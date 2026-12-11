@@ -11,6 +11,18 @@ Open-source RGB lighting control, written in Rust.
 
 > Status: **Windows 11 (service, CLI, MCP, WinUI 3 app)**. See [docs/PLAN.md](docs/PLAN.md).
 
+## Screenshots
+
+The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
+
+![Devices page: one card per device with its status and current lighting](docs/images/ui-devices.png)
+
+| Device detail | Effects |
+| --- | --- |
+| ![Device detail: colour picker, brightness, hardware mode and effect controls](docs/images/ui-device-detail.png) | ![Effects page: built-in effects with an auto-generated parameter editor](docs/images/ui-effects.png) |
+| **Profiles** | **Status & settings** |
+| ![Profiles page: save, load and delete named lighting snapshots](docs/images/ui-profiles.png) | ![Status page: service info, conflicts, connected clients and change attribution](docs/images/ui-status.png) |
+
 ## Install
 
 > **Unsigned binaries:** MVP releases ship as unsigned `.zip` archives (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Lightsmith` service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
