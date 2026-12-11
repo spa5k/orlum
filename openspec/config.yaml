@@ -1,0 +1,244 @@
+schema: spec-driven
+
+context: |
+  Lightsmith: open-source Rust RGB lighting controller, licensed GPL-3.0-or-later.
+  Background and rationale are in docs/PLAN.md. Its sections 18b/18c (review outcome
+  and owner decisions) override older sections.
+
+  MVP = "headless Lightsmith for Windows 11", delivered as five ordered changes:
+    mvp-01-foundation -> mvp-02-engine-ipc-cli -> mvp-03-hardware ->
+    mvp-04-effects-profiles -> mvp-05-agent-mcp-release
+  Out of the MVP:
+  - native UIs (a WinUI tray app is the first post-MVP change)
+  - SMBus/PawnIO (the second post-MVP change; easier now that we run as a service)
+  - MSI and code signing
+  - OpenRGB interop (post-MVP; targets the LATEST SDK protocol, v6, by default, with
+    v4/5 fallback)
+  - the canvas editor, layers/blend modes, the undo stack and WASM plugins
+  - Linux/macOS builds
+
+  Designs must not preclude Linux/macOS (keep OS code behind cfg/traits), but MVP
+  specs and tasks target Windows. Default to the latest stable versions of the
+  toolchain and crates: Rust edition 2024, MSRV = current stable, latest major
+  versions of deps.
+
+  Shared contracts. Every change must use these names exactly.
+
+  Crates:
+  - Cargo workspace: lightsmith-core, lightsmith-drivers, lightsmith-effects,
+    lightsmith-engine, lightsmith-proto, lightsmith-client, lightsmith-cli (binary
+    `lightsmith`), lightsmithd (binary `lightsmithd`), lightsmith-mcp (library, run as
+    `lightsmith mcp`).
+  - Wire types shared by proto and effects live in lightsmith-core: ParamSpec,
+    ParamValue, EffectInfo, LinearRgb, LedPos and DeviceStatus. The Effect trait and
+    the built-in effects live in lightsmith-effects.
+
+  Process model:
+  - `lightsmithd` runs as a **Windows service** named "Lightsmith" (LocalSystem,
+    automatic start), using the windows-service crate.
+    - It handles SERVICE_CONTROL_STOP/SHUTDOWN and SERVICE_CONTROL_POWEREVENT for
+      suspend/resume reapply.
+    - `lightsmithd install|uninstall|start|stop` need an elevated prompt and fail
+      with permission_denied (exit 5) otherwise. `install` creates the data
+      directories with ACLs, registers the service and starts it.
+    - `lightsmithd run` runs the same engine in the foreground as the current user,
+      for development.
+    - `lightsmithd install` copies lightsmithd.exe and lightsmith.exe into
+      %ProgramFiles%\Lightsmith. The service never runs from a user-writable path.
+      It also:
+      - adds that folder to the machine PATH
+      - registers the service from there
+      - creates the inbound "Lightsmith (mDNS)" firewall rule
+      - starts the service
+
+      If the service is already installed, it fails with already_exists (exit 9).
+      `lightsmithd install --force` upgrades in place: stop, replace binaries,
+      start. `uninstall` reverses all of it, but keeps %ProgramData%\Lightsmith
+      unless `--purge` is given.
+    - The service also handles SERVICE_CONTROL_SESSIONCHANGE, forwarded to the
+      engine for the console-user tracking that Dynamic Lighting detection needs.
+  - Per-user features (screen/audio/reactive, Dynamic Lighting provider) come later
+    via a user-session helper or tray app. Nothing in the MVP needs one.
+
+  IPC:
+  - **Transport.** Windows named pipe `\\.\pipe\lightsmith`. Tests set
+    LIGHTSMITH_INSTANCE, giving `\\.\pipe\lightsmith-<instance>`. The pipe is created
+    with FILE_FLAG_FIRST_PIPE_INSTANCE and PIPE_REJECT_REMOTE_CLIENTS.
+  - **DACL.** SYSTEM and Administrators get full access, Interactive Users (S-1-5-4)
+    get read/write. In `run` mode the DACL is owner-only.
+  - **Trust.** The client verifies the server process (GetNamedPipeServerProcessId and
+    its token) is either LocalSystem or the same user as the client. Otherwise it
+    refuses with permission_denied and reason `untrusted_server`.
+  - **Framing.** u32 little-endian length, then a UTF-8 JSON payload. Max 1 MiB.
+    Payload is JSON-RPC 2.0, with events as JSON-RPC notifications.
+  - **Handshake.** The first call must be `daemon.hello {protocol: 1, client: {name,
+    kind}}`, where kind is ui|cli|mcp|other. The result is {protocol,
+    daemon_version, capabilities}.
+  - **Methods:**
+    - daemon.hello, daemon.status (includes clients, last_changes attribution and
+      warnings)
+    - devices.list, devices.get, devices.rescan
+    - state.get, state.set_color, state.set_mode, state.set_effect, state.off
+    - effects.list
+    - profiles.list, profiles.load, profiles.save {name, overwrite, selector?},
+      profiles.delete
+    - events.subscribe, diagnostics.conflicts
+  - **Notifications:** device.added, device.removed, device.changed, device.error,
+    state.changed, profile.changed.
+  - **Forward compatibility.** Clients ignore unknown fields and unknown
+    notification types.
+  - **Privileges.** No MVP method needs elevation. config.toml lives in an
+    admin-writable directory, and changes take effect on service restart.
+
+  Error codes are stable snake_case strings in JSON-RPC error.data.code, with optional
+  data.reason. They map to CLI exit codes:
+
+  | Code | Exit |
+  |---|---|
+  | (success) | 0 |
+  | invalid_params / usage | 2 |
+  | not_found | 3 |
+  | daemon_unavailable | 4 |
+  | permission_denied | 5 |
+  | device_io | 6 |
+  | ownership_conflict | 7 |
+  | unsupported | 8 |
+  | already_exists | 9 |
+  | rate_limited | 10 |
+  | internal | 1 |
+
+  Wire shapes:
+  - **Source.** Serialized internally tagged by `kind`, e.g.
+    {"kind":"static","colors":[...]}, {"kind":"hardware_mode","mode_name":...,"params":{...}},
+    {"kind":"effect","effect_id":...,"params":{...}}, {"kind":"off"}. The same shape
+    is used in IPC, state.toml and profiles.
+  - **ParamValue variants:** bool, number(f64), color, color_list, enum(string).
+  - **Per-device mutation results.** Every state.* method and profiles.load returns
+    {devices:[{id, outcome, code?, message?}]}.
+    - outcome values:
+      - applied
+      - deferred: desired state recorded, but not yet written because the device is
+        busy, offline or opening. It is applied when the device becomes available.
+      - skipped: unsupported under a broad selector
+      - absent: in the profile or state, but not connected
+      - failed
+    - An explicit device id that is unsupported fails the whole call with
+      unsupported.
+    - The CLI exit code is 0 if any device is applied or deferred. Otherwise it is
+      the code of the first failure.
+    - Commands to an access_denied device give failed with code
+      permission_denied. A busy or offline device gives deferred.
+  - **Install hooks.** mvp-02 defines an install/uninstall hook list. Later changes
+    register into it; mvp-03 adds the mDNS firewall rule.
+  - **Wire names:** state.set_mode takes `mode_name`. devices.rescan reports opening
+    devices. state.changed carries brightness. ParamSpec keeps a `type` key for the
+    param kind, which is separate from Source's `kind`.
+  - **Desired-state entry:** {source, brightness (0.0–1.0, default 1.0)}. Workers
+    apply brightness in linear light before encoding. state.set_color,
+    state.set_effect and state.set_mode accept an optional brightness. For a
+    hardware_mode source, brightness is stored but not applied (the mode's own
+    params.brightness applies). The CLI exposes that as `mode --mode-brightness`.
+  - **state.get** returns {devices:[{id, source, brightness, status}],
+    active_profile?}. active_profile is set by profiles.load and cleared by any
+    later state.* mutation (mvp-04).
+  - **profiles.save {name, overwrite, selector?}** returns {name, overwritten}.
+  - **effects.list** returns {effects:[EffectInfo]}.
+  - **Error type** is `lightsmith_core::Error` (with ErrorCode).
+
+  Device status (DeviceStatus, in core): ok | offline | busy | access_denied |
+  unsupported | error. Each device record carries `status` and an optional `hint`.
+
+  Device ownership:
+  - Exactly one Lightsmith process drives hardware. It holds the named mutex
+    `Global\Lightsmith.HardwareOwner`. The service grants Interactive Users
+    SYNCHRONIZE on it so user processes can detect it.
+  - `lightsmith --standalone` and `lightsmithd run` take the same mutex. They fail
+    with ownership_conflict if it is held.
+
+  Desired-state model:
+  - Each managed device has exactly one Source: Off | Static{colors} |
+    HardwareMode{mode_name, params} | Effect{effect_id, params} | External (reserved,
+    unused in the MVP). A device never targeted is "unmanaged" (source null) and is
+    never written to.
+  - mvp-02 keeps state in memory. mvp-04 adds state.toml autosave/restore and
+    profiles (named snapshots of the same structure).
+  - Standalone never reads or writes state.toml.
+  - On-exit behavior and suspend/resume reapply are owned by mvp-02.
+
+  Files:
+  - Service data dir: %ProgramData%\Lightsmith\. `lightsmithd run` and standalone use
+    %LOCALAPPDATA%\Lightsmith\. LIGHTSMITH_HOME overrides both.
+  - Contents: config.toml (admin-writable only), state.toml, profiles\<name>.toml,
+    logs\.
+  - mvp-02 owns the config.toml loader and validation. Later changes add their own
+    sections: [virtual] (mvp-01), [hid] and [wled] (mvp-03), [effects] (mvp-04).
+
+  Device ids:
+  - Format: "<bus>:<vid4>:<pid4>:<discriminator>" (lowercase hex).
+  - The discriminator is the serial if present. Otherwise it is a hash of the
+    container ID or USB port chain, with "#<n>" (n >= 2) for identical siblings.
+  - Multiple HID interfaces of one physical device merge into one device.
+  - Network devices: `net:0000:0000:<mac12>` when discovered, or
+    `net:0000:0000:h<hash>` when configured manually. Virtual devices: as defined in
+    mvp-01.
+  - Device kinds and enums serialize as snake_case.
+
+  Selectors (resolved only by the engine): `all`, an exact device id,
+  `kind:<kind>`, `name:<glob>`, `zone:<device-id>/<zone-name>`. Several selectors
+  are comma-separated (union). A selector matching nothing is not_found.
+
+  Color input: #rgb, #rrggbb, rrggbb, rgb(), hsl(), CSS named colors, `off`, and
+  Kelvin like `2700k`. Effects render linear f32 RGB, and device workers apply
+  brightness and quantize to the device's format.
+
+  Effect ids (kebab-case): static, breathing, spectrum-cycle, rainbow-wave, gradient.
+
+  CLI:
+  - Every command supports `--json`. Success prints
+    {"schema":"lightsmith.v1","ok":true,"data":...,"warnings":[...]?} to stdout.
+    Failure prints {"schema":"lightsmith.v1","ok":false,"error":{code,message,hint}}
+    to stderr.
+  - The CLI never prompts. Destructive or consent-requiring actions take `--yes` or
+    `--force`.
+
+  Agents:
+  - Agent policy (attribution, rate limits) is advisory, not a security boundary. If
+    someone points their agent at Lightsmith, what it does is up to them.
+  - Attribution is recorded as `mcp:<client name>` in daemon.status last_changes.
+
+  Windows Dynamic Lighting "takeover":
+  - MVP: detect it (diagnostics.conflicts).
+  - MVP: `lightsmith fix dynamic-lighting --yes` turns off Windows' Dynamic Lighting
+    control for the current user, run in the user's context. The exact registry
+    values must be verified by a spike first. If they can't be changed reliably, the
+    command prints exact manual steps instead.
+  - Post-MVP: the tray app registers as the Dynamic Lighting ambient/background
+    controller (MSIX + com.microsoft.windows.lighting AppExtension) and proxies
+    LampArray devices to the service, so Windows hands control to Lightsmith
+    cleanly.
+
+  Licensing:
+  - GPL-3.0-or-later.
+  - Ported OpenRGB code is allowed only from files whose upstream SPDX tag is
+    GPL-2.0-or-later (GPL-2.0-only files cannot be combined with GPL-3). Ports keep
+    attribution.
+  - Translating code to Rust does not change this. Otherwise reimplement from
+    protocol docs or USB captures.
+  - Release zips include THIRD-PARTY-LICENSES.
+
+  Hardware: the owner's device list is still unknown. Vendor-specific HID drivers are
+  specified generically, with a placeholder task to pick 1–3 drivers once the owner
+  lists their hardware.
+
+rules:
+  proposal:
+    - State explicitly what is out of scope for this change.
+    - Name the capabilities this change adds; each capability belongs to exactly one MVP change.
+  specs:
+    - Only ADDED requirements in capabilities owned by this change. Never MODIFY or REMOVE capabilities owned by another MVP change.
+    - Use SHALL/MUST; every requirement has at least one WHEN/THEN scenario, and error paths get scenarios too.
+  design:
+    - Record decisions with alternatives considered; reference docs/PLAN.md sections instead of repeating them.
+  tasks:
+    - Tasks are small (about half a day or less), ordered, and each ends in something testable.
+    - Include test tasks next to the code they test, not batched at the end.

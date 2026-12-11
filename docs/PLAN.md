@@ -471,8 +471,13 @@ built with `rmcp` (the official Rust MCP SDK).
 - **CI (GitHub Actions)** runs a matrix of windows-latest, ubuntu-latest and
   macos-latest:
   - `cargo fmt --check`, `clippy -D warnings` and `cargo test`
-  - a `cargo deny` check for license compatibility with GPL-2.0-or-later
-    (no Apache-2.0-only deps that conflict with GPL-2.0)
+  - a `cargo deny` license check. Source is GPL-2.0-or-later. Distributed binaries
+    are effectively **GPL-3.0-or-later**, because some deps are Apache-2.0
+    (e.g. `rmcp`).
+    - Allowed: MIT, BSD, ISC, Zlib, Apache-2.0, MPL-2.0, GPL-*-or-later.
+    - Denied: GPL-2.0-only, LGPL-2.1-only.
+    - Every file ported from OpenRGB must carry an `SPDX-License-Identifier:
+      GPL-2.0-or-later` header upstream. Files without that tag are not ported.
 
   Windows CI also builds the WinUI app.
 - **GitHub** (`spa5k/lightsmith`):
@@ -542,10 +547,10 @@ All deps must pass `cargo deny` against GPL-2.0-or-later compatibility.
 - **Hardware damage via SMBus writes.** Mitigated by the allowlist, ID-before-write,
   opt-in, and going last in the roadmap.
 - **PawnIO availability and behavior** (admin requirement, controller coverage,
-  issues reported on 25H2). Mitigated by testing on our boards early in P5 and
+  issues reported on 25H2). Mitigated by testing on our boards early in P6 and
   keeping it behind a trait so it can be swapped.
 - **WinUI 3 tooling friction** (unpackaged deploy, `dotnet build` without the VS IDE).
-  Mitigated by a spike at the start of P4. The fallback is Visual Studio Community.
+  Mitigated by a spike at the start of P5. The fallback is Visual Studio Community.
 - **UniFFI C# generator maturity** (third-party). Fallback: the C# app speaks the
   IPC protocol directly with a small hand-written CBOR client.
 - **Device coverage expectations.** Mitigated by being explicit in
@@ -569,6 +574,96 @@ All deps must pass `cargo deny` against GPL-2.0-or-later compatibility.
   - Windows is the first platform.
   - The CLI has a `--standalone` mode.
   - Agents are first-class clients: CLI `--json` contract + MCP server.
+
+## 18b. Review outcome (2026-12-11, independent review by Claude Fable 5.2)
+
+**These supersede the conflicting parts of §§2–17.** The detailed MVP spec lives in
+`openspec/`.
+
+1. **Licensing.** Binaries ship as GPL-3.0-or-later (Apache-2.0 deps). The
+   cargo-deny rule is inverted (see §14), and every ported OpenRGB file is checked
+   for its SPDX tag.
+2. **Dynamic Lighting.** "Set Lightsmith as background controller" isn't possible
+   for a hidapi daemon. The only supported mode is "Dynamic Lighting off for the
+   device". A spike measures contention before LampArray work begins.
+3. **The MVP daemon is per-user, not a LocalSystem service.** It autostarts at
+   logon, has an owner-only pipe and needs no admin. The privileged piece comes
+   later as a small **SMBus broker service**, and the engine stays unprivileged.
+4. **Pipe hardening:**
+   - `FILE_FLAG_FIRST_PIPE_INSTANCE`, against squatting.
+   - `PIPE_REJECT_REMOTE_CLIENTS`.
+   - An explicit SDDL (owner-only in the MVP).
+   - Clients verify the server process owner.
+   - A 1 MiB frame cap.
+5. **Agent policy is advisory, not a security boundary.** Client names are
+   self-declared. The real boundary is the OS token.
+6. **A desired-state model.** Each device has an explicit `Source`
+   (`Off | Static | HardwareMode | Effect | External`) with defined transitions.
+   The state is autosaved to `state.toml` and restored at start. Profiles are named
+   snapshots of it.
+7. **Workers:**
+   - A latest-frame slot plus a **bounded ordered command queue**.
+   - A per-device `keepalive_interval`.
+   - Unchanged frames are skipped.
+   - On failure: an error event, then backoff and reopen.
+8. **Stable device identity.** Container ID or port chain plus an ordinal when
+   there's no serial. Multiple HID interfaces are merged into one device.
+9. **IPC is length-prefixed JSON (v1), not CBOR.** C#/Swift clients speak it
+   directly, so UniFFI is dropped for now. String-tagged messages, and unknown
+   events are skipped.
+10. **OpenRGB interop targets SDK protocol 6** (OpenRGB 1.0), with a v4/5 fallback.
+    Deferred past the MVP. The compat server and import client must not share a
+    default port.
+11. **IPC starts first.** Devices are published as they appear, so one slow device
+    blocks nothing.
+12. **Suspend/resume:** `RegisterSuspendResumeNotification` (process). Modern
+    Standby gets handled explicitly.
+13. **PawnIO:**
+    - Ship upstream signed modules only.
+    - Load them through PawnIOLib.
+    - Confirm licensing with the author.
+    - Take the cross-vendor global SMBus mutex around transfers.
+14. **Conflict detection moves into the MVP.** Warn about running vendor software
+    and Dynamic Lighting being on.
+15. **Events:** a bounded per-subscriber queue. `FramePreview` is dropped first, and
+    a client is disconnected on overflow. Selectors are resolved by the daemon.
+16. **Color:** render in linear float, quantize in the worker. RGBW-capable output
+    is supported.
+17. **Standalone** is the same request handler called in-process. The named mutex is
+    the only ownership check.
+
+**Deferred past MVP:** undo stack, MCP resources/prompts, `lightsmith schema`, agent
+skill, `[agents]` policy, WASM, layers/blend modes, canvas editor, OpenRGB interop,
+UniFFI, Event Log, MSI/cargo-dist, Linux/macOS.
+
+## 18c. Owner decisions on the review (2026-12-12)
+
+These override 18b where they conflict.
+
+- **License → GPL-3.0-or-later.** Translating OpenRGB code to Rust is still a
+  derivative work. Only port files tagged GPL-2.0-or-later upstream; anything else
+  gets reimplemented from docs or captures.
+- **The daemon is a Windows service (LocalSystem) from the MVP onward**, reversing
+  18b #3.
+  - Pipe `\\.\pipe\lightsmith`, with Interactive Users read/write and remote
+    clients rejected.
+  - Clients verify the server is LocalSystem (or the same user in dev `run` mode).
+  - Data lives in `%ProgramData%\Lightsmith`.
+  - `lightsmithd install` runs from an elevated prompt. There's still no MSI in the
+    MVP.
+  - Per-user features come later via a user-session helper or tray app.
+- **Dynamic Lighting: take it over.**
+  - MVP: detection, plus `lightsmith fix dynamic-lighting --yes` (registry values to
+    be verified by a spike).
+  - Post-MVP: the tray app registers as Windows' ambient lighting controller, so
+    Windows hands LampArray devices to us properly.
+- **Pipe hardening, the state model and JSON IPC:** accepted.
+- **Agent policy:** advisory. What a user's agent does is up to them.
+- **"Latest by default":**
+  - OpenRGB interop targets SDK protocol 6, with v4/5 fallback.
+  - Rust edition 2024, current stable, latest crate majors.
+- **The MVP spec** lives in `openspec/changes/mvp-0{1..5}-*`. Shared contracts are in
+  `openspec/config.yaml`.
 
 ## 19. Open questions
 1. **What RGB hardware do you own?** Motherboard, RAM, GPU, keyboard, mouse, AIO,
