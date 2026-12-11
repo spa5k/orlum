@@ -1,0 +1,29 @@
+Lightsmith — Third-Party Licenses
+=================================
+
+Lightsmith itself is licensed under GPL-3.0-or-later (see LICENSE).
+This file lists the third-party crates linked into the Lightsmith Windows
+release binaries along with their versions, SPDX license expressions, and
+full license texts.
+
+Overview
+--------
+{{#each overview}}
+- {{{name}}} ({{{id}}}): {{{count}}}
+{{/each}}
+
+Licenses
+--------
+{{#each licenses}}
+
+================================================================================
+{{{name}}} ({{{id}}})
+================================================================================
+
+Used by:
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}{{#if crate.license}} ({{{crate.license}}}){{/if}}{{#if crate.repository}} — {{{crate.repository}}}{{/if}}
+{{/each}}
+
+{{{text}}}
+{{/each}}
