@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
+using System.Runtime.InteropServices;
 using Lightsmith.App.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
 
 namespace Lightsmith.App;
 
@@ -27,8 +29,13 @@ public partial class App : Application
     /// <summary>Navigation in the main window's frame; set when <see cref="MainWindow"/> is created.</summary>
     public static NavigationService Navigation { get; internal set; } = null!;
 
-    /// <summary>The main window (single instance). Tray code (task 5.x) shows/hides it.</summary>
+    /// <summary>The main window (single instance). Closing it hides it to the tray.</summary>
     public MainWindow? MainWindow { get; private set; }
+
+    /// <summary>The tray icon, or null if it could not be created (then closing the window quits).</summary>
+    public TrayService? Tray { get; private set; }
+
+    private DispatcherQueue _dispatcher = null!;
 
     /// <summary>
     /// Set to true by <see cref="ExitApplication"/>. While false, <see cref="OnMainWindowClosing"/> may keep the
@@ -38,21 +45,55 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var dispatcher = DispatcherQueue.GetForCurrentThread();
-        Connection = new ConnectionService(dispatcher);
+        _dispatcher = DispatcherQueue.GetForCurrentThread();
+        Connection = new ConnectionService(_dispatcher);
         Store = new LightingStore(Connection);
 
-        // TRAY EXTENSION POINT (task 5.1): single-instance redirection and `--tray` (start hidden) go here,
-        // before the window is activated.
         MainWindow = new MainWindow();
+        try
+        {
+            Tray = new TrayService(_dispatcher);
+        }
+        catch (Exception)
+        {
+            // No tray icon (e.g. no notification area): the app still works, closing the window quits it.
+            Tray = null;
+        }
+
+        // Later launches (single instance, see Program) arrive here instead of starting a second process.
+        AppInstance.GetCurrent().Activated += OnRedirectedActivation;
+
         Connection.Start();
+        if (Tray is not null && Program.HasArg(Environment.GetCommandLineArgs().Skip(1), Program.TrayArg))
+        {
+            return; // `--tray`: start hidden; the window is shown on first Open.
+        }
         MainWindow.Activate();
+    }
+
+    /// <summary>Another launch was redirected to us (raised on a background thread).</summary>
+    private void OnRedirectedActivation(object? sender, AppActivationArguments e)
+    {
+        var argv = e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch
+            ? Program.SplitCommandLine(launch.Arguments)
+            : [];
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (Program.HasArg(argv, Program.ExitArg))
+            {
+                ExitApplication();
+            }
+            else if (!Program.HasArg(argv, Program.TrayArg))
+            {
+                ShowMainWindow();
+            }
+        });
     }
 
     /// <summary>Bring the main window to the front (restoring it if minimized or hidden).</summary>
     public void ShowMainWindow()
     {
-        if (MainWindow is null)
+        if (MainWindow is null || IsExiting)
         {
             return;
         }
@@ -62,32 +103,56 @@ public partial class App : Application
             p.Restore();
         }
         MainWindow.Activate();
+        // Activate alone only flashes the taskbar button when another app is in the foreground; the tray click
+        // or the redirecting launch (AllowSetForegroundWindow) gave us the right to take the foreground.
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow));
     }
 
     /// <summary>
     /// The ONE place that decides what closing the main window does. Called from
-    /// <c>MainWindow.AppWindow.Closing</c>. Today closing quits the app. Task 5.1 (close-to-tray) changes it to:
-    /// <c>if (!IsExiting) { args.Cancel = true; sender.Hide(); }</c>.
+    /// <c>MainWindow.AppWindow.Closing</c>: hide to the tray, or quit when there is no tray icon or when
+    /// <see cref="ExitApplication"/> is closing the window.
     /// </summary>
     internal void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (!IsExiting)
+        if (IsExiting)
+        {
+            return;
+        }
+        if (Tray is null)
         {
             ExitApplication();
+            return;
         }
+        args.Cancel = true;
+        sender.Hide();
     }
 
-    /// <summary>Quit for real (tray "Exit" calls this): stop the connection, close the window, exit.</summary>
-    public void ExitApplication()
+    /// <summary>
+    /// Quit for real (tray "Exit", <c>--exit</c>, or closing the window without a tray icon): remove the tray
+    /// icon, stop the connection, close the window, exit the process.
+    /// </summary>
+    public async void ExitApplication()
     {
         if (IsExiting)
         {
             return;
         }
         IsExiting = true;
-        _ = Connection.StopAsync();
-        // TRAY EXTENSION POINT (task 5.2): dispose the tray icon here.
+        Tray?.Dispose();
+        Tray = null;
+        try
+        {
+            await Connection.StopAsync().WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception)
+        {
+            // Exiting anyway.
+        }
         MainWindow?.Close();
         Exit();
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
 }
