@@ -142,15 +142,12 @@ impl Token {
         // ERROR_INSUFFICIENT_BUFFER failure is ignored.
         let _ = unsafe { GetTokenInformation(self.0, class, None, 0, &mut len) };
         let mut buf = vec![0u64; (len as usize).div_ceil(8).max(1)];
-        // SAFETY: `buf` provides at least `len` writable, aligned bytes.
+        // Pass exactly the queried size: fixed-size classes such as TokenElevation fail with
+        // ERROR_BAD_LENGTH when the length is larger than the structure.
+        let size = len;
+        // SAFETY: `buf` provides at least `size` writable, aligned bytes.
         unsafe {
-            GetTokenInformation(
-                self.0,
-                class,
-                Some(buf.as_mut_ptr().cast()),
-                (buf.len() * 8) as u32,
-                &mut len,
-            )
+            GetTokenInformation(self.0, class, Some(buf.as_mut_ptr().cast()), size, &mut len)
         }
         .map_err(|e| Error::internal(format!("cannot query the process token: {e}")))?;
         Ok(buf)
