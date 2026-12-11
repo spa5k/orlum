@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lightsmith contributors
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Lightsmith.Client;
+
+namespace Lightsmith.App.Services;
+
+/// <summary>
+/// App-wide observable model of devices, state, profiles and effects (design D3). Reloads everything on
+/// every (re)connect and applies <c>device.*</c>, <c>state.changed</c> and <c>profile.changed</c>
+/// notifications. UI thread only. Available as <see cref="App.Store"/>.
+/// </summary>
+public sealed partial class LightingStore : ObservableObject
+{
+    private readonly ConnectionService _connection;
+
+    public LightingStore(ConnectionService connection)
+    {
+        _connection = connection;
+        _connection.Connected += async (_, _) => await RefreshAsync();
+        _connection.NotificationReceived += (_, n) => Apply(n);
+    }
+
+    /// <summary>All devices, in <c>devices.list</c> order (added devices are appended).</summary>
+    public ObservableCollection<DeviceItem> Devices { get; } = [];
+
+    /// <summary>Saved profiles (<c>profiles.list</c>), refreshed on <c>profile.changed</c>.</summary>
+    public ObservableCollection<ProfileSummary> Profiles { get; } = [];
+
+    /// <summary>Available effects (<c>effects.list</c>).</summary>
+    public ObservableCollection<EffectInfo> Effects { get; } = [];
+
+    /// <summary>Last loaded profile (from <c>state.get</c>); cleared by any later state mutation.</summary>
+    [ObservableProperty]
+    public partial string? ActiveProfile { get; private set; }
+
+    /// <summary>True while <see cref="RefreshAsync"/> runs.</summary>
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    /// <summary>True once a refresh has completed on the current connection.</summary>
+    [ObservableProperty]
+    public partial bool IsLoaded { get; private set; }
+
+    /// <summary>Error of the last refresh, if any.</summary>
+    [ObservableProperty]
+    public partial LightsmithException? LastError { get; private set; }
+
+    /// <summary>Raised after <see cref="RefreshAsync"/> completed successfully.</summary>
+    public event EventHandler? Refreshed;
+
+    /// <summary>Raised for <c>device.error</c> notifications (e.g. to show an InfoBar).</summary>
+    public event EventHandler<DeviceErrorNotification>? DeviceError;
+
+    /// <summary>Find a device item by id (null if unknown).</summary>
+    public DeviceItem? FindDevice(string id) => Devices.FirstOrDefault(d => d.Id == id);
+
+    /// <summary>Reload devices, state, profiles and effects from the daemon.</summary>
+    public async Task RefreshAsync()
+    {
+        if (_connection.Client is not { IsConnected: true } client)
+        {
+            return;
+        }
+        IsLoading = true;
+        try
+        {
+            var devicesTask = client.ListDevicesAsync();
+            var stateTask = client.GetStateAsync();
+            var profilesTask = client.ListProfilesAsync();
+            var effectsTask = client.ListEffectsAsync();
+            await Task.WhenAll(devicesTask, stateTask, profilesTask, effectsTask);
+
+            SyncDevices(devicesTask.Result);
+            ApplyState(stateTask.Result);
+            Replace(Profiles, profilesTask.Result);
+            Replace(Effects, effectsTask.Result);
+            LastError = null;
+            IsLoaded = true;
+            Refreshed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (LightsmithException e)
+        {
+            LastError = e;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    /// <summary>Reload only the profile list and active profile.</summary>
+    public async Task RefreshProfilesAsync()
+    {
+        if (_connection.Client is not { IsConnected: true } client)
+        {
+            return;
+        }
+        try
+        {
+            var profiles = await client.ListProfilesAsync();
+            var state = await client.GetStateAsync();
+            Replace(Profiles, profiles);
+            ActiveProfile = state.ActiveProfile;
+        }
+        catch (LightsmithException e)
+        {
+            LastError = e;
+        }
+    }
+
+    private void SyncDevices(IReadOnlyList<DeviceSummary> devices)
+    {
+        var ids = devices.Select(d => d.Id).ToHashSet();
+        for (var i = Devices.Count - 1; i >= 0; i--)
+        {
+            if (!ids.Contains(Devices[i].Id))
+            {
+                Devices.RemoveAt(i);
+            }
+        }
+        for (var i = 0; i < devices.Count; i++)
+        {
+            var existing = FindDevice(devices[i].Id);
+            if (existing is null)
+            {
+                Devices.Insert(Math.Min(i, Devices.Count), new DeviceItem(devices[i]));
+            }
+            else
+            {
+                existing.UpdateSummary(devices[i]);
+                var at = Devices.IndexOf(existing);
+                if (at != i && i < Devices.Count)
+                {
+                    Devices.Move(at, i);
+                }
+            }
+        }
+    }
+
+    private void ApplyState(StateGetResult state)
+    {
+        foreach (var s in state.Devices)
+        {
+            if (FindDevice(s.Id) is { } item)
+            {
+                item.UpdateSource(s.Source, s.Brightness);
+                item.UpdateStatus(s.Status);
+            }
+        }
+        ActiveProfile = state.ActiveProfile;
+    }
+
+    private void Apply(LightsmithNotification n)
+    {
+        switch (n)
+        {
+            case DeviceAddedNotification a:
+                if (FindDevice(a.Device.Id) is { } dup)
+                {
+                    dup.UpdateSummary(a.Device);
+                }
+                else
+                {
+                    Devices.Add(new DeviceItem(a.Device));
+                }
+                break;
+            case DeviceChangedNotification c:
+                if (FindDevice(c.Device.Id) is { } changed)
+                {
+                    changed.UpdateSummary(c.Device);
+                }
+                else
+                {
+                    Devices.Add(new DeviceItem(c.Device));
+                }
+                break;
+            case DeviceRemovedNotification r:
+                if (FindDevice(r.Id) is { } removed)
+                {
+                    Devices.Remove(removed);
+                }
+                break;
+            case DeviceErrorNotification e:
+                DeviceError?.Invoke(this, e);
+                break;
+            case StateChangedNotification s:
+                FindDevice(s.Id)?.UpdateSource(s.Source, s.Brightness);
+                // Any state mutation clears the active profile; profiles.load sets it again and is
+                // followed by profile.changed {action: loaded}, which refreshes it below.
+                ActiveProfile = null;
+                break;
+            case ProfileChangedNotification:
+                _ = RefreshProfilesAsync();
+                break;
+        }
+    }
+
+    private static void Replace<T>(ObservableCollection<T> target, IReadOnlyList<T> items)
+    {
+        target.Clear();
+        foreach (var item in items)
+        {
+            target.Add(item);
+        }
+    }
+}
