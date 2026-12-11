@@ -65,6 +65,13 @@ jobs:
           RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p lightsmith-cli -p lightsmithd
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish Windows UI
+        run: dotnet publish ui/windows/Lightsmith.App -c Release -r win-x64 -o dist/ui-publish
+
       - name: Install cargo-about
         uses: taiki-e/install-action@cargo-about
 
@@ -77,10 +84,11 @@ jobs:
           $zipName = "lightsmith-$tag-windows-x64.zip"
           $distDir = Join-Path $PWD "dist"
           $stageDir = Join-Path $distDir "stage"
+          $uiPublishDir = Join-Path $distDir "ui-publish"
           $zipPath = Join-Path $distDir $zipName
           $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
 
-          Remove-Item -Path $distDir -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path $stageDir, $zipPath, $sumsPath -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
           $releaseDir = "target/x86_64-pc-windows-msvc/release"
@@ -89,21 +97,28 @@ jobs:
           Copy-Item -Path "LICENSE" -Destination $stageDir
           Copy-Item -Path "THIRD-PARTY-LICENSES" -Destination $stageDir
           Copy-Item -Path "README.md" -Destination $stageDir
+          Copy-Item -Path $uiPublishDir -Destination (Join-Path $stageDir "ui") -Recurse
 
           Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -Force
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
           try {
-            $entries = @($archive.Entries | ForEach-Object { $_.FullName } | Sort-Object)
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Where-Object { -not $_.EndsWith('/') } | Sort-Object)
           } finally {
             $archive.Dispose()
           }
-          $expected = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "lightsmith.exe", "lightsmithd.exe" | Sort-Object)
-          Write-Host "Zip contents ($zipName):"
-          $entries | ForEach-Object { Write-Host "  $_" }
-          if (($entries -join ",") -ne ($expected -join ",")) {
-            Write-Error "Unexpected zip contents. Expected: $($expected -join ', '); got: $($entries -join ', ')"
+          $requiredRoot = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "lightsmith.exe", "lightsmithd.exe" | Sort-Object)
+          $rootEntries = @($entries | Where-Object { $_ -notlike "ui/*" } | Sort-Object)
+          Write-Host "Zip root contents ($zipName):"
+          $rootEntries | ForEach-Object { Write-Host "  $_" }
+          Write-Host "Zip ui/ file count: $(($entries | Where-Object { $_ -like 'ui/*' }).Count)"
+          if (($rootEntries -join ",") -ne ($requiredRoot -join ",")) {
+            Write-Error "Unexpected root zip contents. Expected: $($requiredRoot -join ', '); got: $($rootEntries -join ', ')"
+            exit 1
+          }
+          if ($entries -notcontains "ui/Lightsmith.UI.exe") {
+            Write-Error "Missing ui/Lightsmith.UI.exe in zip archive."
             exit 1
           }
 
@@ -141,19 +156,21 @@ jobs:
              Expand-Archive .\__ZIP__ -DestinationPath .\lightsmith
              ```
              *(Or right-click the zip → Properties → check **Unblock** before extracting.)*
-          3. **Install the service from an elevated (Administrator) terminal** in the extracted folder:
+          3. **Install the service and app from an elevated (Administrator) terminal** in the extracted folder:
              ```pwsh
              .\lightsmithd.exe install
              ```
-             This copies `lightsmithd.exe` and `lightsmith.exe` into `%ProgramFiles%\Lightsmith`, adds it to the machine `PATH`, creates the inbound `"Lightsmith (mDNS)"` Windows Firewall rule, registers the `Lightsmith` service (`LocalSystem`, automatic start), and starts it. Running without elevation exits `5` (`permission_denied`).
-          4. **Run `lightsmith` from a new normal prompt** (no elevation required):
-             ```pwsh
-             lightsmith devices
-             ```
+             This copies `lightsmithd.exe`, `lightsmith.exe`, and the Windows app (`ui\`) into `%ProgramFiles%\Lightsmith`, adds a `"Lightsmith"` Start Menu shortcut, adds `%ProgramFiles%\Lightsmith` to the machine `PATH`, creates the inbound `"Lightsmith (mDNS)"` Windows Firewall rule, registers the `Lightsmith` service (`LocalSystem`, automatic start), and starts it. Running without elevation exits `5` (`permission_denied`).
+          4. **Launch the app or run `lightsmith` from a new normal prompt** (no elevation required):
+             - Open **Lightsmith** from the Start Menu, or
+             - Run the CLI:
+               ```pwsh
+               lightsmith devices
+               ```
 
           ### Where Lightsmith runs from
 
-          Where you unzip the release does not matter (and you can delete the unzip folder after installing). `lightsmithd install` copies both binaries into the administrator-only `%ProgramFiles%\Lightsmith` folder and registers the `LocalSystem` service exclusively from `%ProgramFiles%\Lightsmith\lightsmithd.exe`.
+          Where you unzip the release does not matter (and you can delete the unzip folder after installing). `lightsmithd install` copies both binaries and the `ui\` folder into the administrator-only `%ProgramFiles%\Lightsmith` folder and registers the `LocalSystem` service exclusively from `%ProgramFiles%\Lightsmith\lightsmithd.exe`.
 
           ### Upgrade & Uninstall
 
@@ -161,8 +178,8 @@ jobs:
             ```pwsh
             .\lightsmithd.exe install --force
             ```
-            Stops the service, replaces both binaries, and restarts it while preserving state and profiles in `%ProgramData%\Lightsmith`. Running `lightsmithd install` without `--force` when already installed fails with `already_exists` (exit `9`).
-          - **Uninstall (elevated):** `lightsmithd uninstall` removes the service, firewall rule, `PATH` entry, and `%ProgramFiles%\Lightsmith`, keeping `%ProgramData%\Lightsmith` unless `--purge` is passed.
+            Stops the service, replaces both binaries and the `ui\` folder (printing a warning without failing the service upgrade if `Lightsmith.UI.exe` is running), and restarts the service while preserving state and profiles in `%ProgramData%\Lightsmith`. Running `lightsmithd install` without `--force` when already installed fails with `already_exists` (exit `9`).
+          - **Uninstall (elevated):** `lightsmithd uninstall` removes the service, Start Menu shortcut, firewall rule, `PATH` entry, and `%ProgramFiles%\Lightsmith` (including `ui\`), keeping `%ProgramData%\Lightsmith` unless `--purge` is passed.
           '@
 
           $notes = $notesTemplate.Replace('__TAG__', $tag).Replace('__ZIP__', $zipName)
