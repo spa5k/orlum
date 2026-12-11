@@ -22,17 +22,17 @@
 
 ## 4. Pages
 
-- [ ] 4.1 Devices page: card grid (kind icon, name, status badge and hint, source text, swatch), empty state with Rescan, navigation to detail. Verify live updates against virtual devices.
-- [ ] 4.2 Device detail page: zones list with zone selection, `ColorPicker` with the 50 ms latest-wins throttle, brightness slider, hardware mode picker with generated params, effect picker, Off; mutation failures shown in an `InfoBar`. Verify each control against a virtual device.
-- [ ] 4.3 Reusable `ParamEditor` control generated from `ParamSpec` (bool, number, color, color_list, enum). Verify with every built-in effect.
-- [ ] 4.4 Effects page: list, `ParamEditor`, selector choice (all / kind / device), Apply. Verify `rainbow-wave` on all virtual devices.
-- [ ] 4.5 Profiles page: list with active marker, load, save with overwrite confirmation, delete with confirmation; refresh on `profile.changed`. Verify the full cycle.
-- [ ] 4.6 Status/Settings page: daemon status, warnings, clients, last changes, conflicts, "Start with Windows" toggle (HKCU Run value `Lightsmith` → `"<exe>" --tray`). Verify the conflict list shows OpenRGB when it runs and the toggle adds/removes the value.
+- [x] 4.1 Devices page: card grid (kind icon, name, status badge and hint, source text, swatch), empty state with Rescan, navigation to detail. Verify live updates against virtual devices.
+- [x] 4.2 Device detail page: zones list with zone selection, `ColorPicker` with the 50 ms latest-wins throttle, brightness slider, hardware mode picker with generated params, effect picker, Off; mutation failures shown in an `InfoBar`. Verify each control against a virtual device.
+- [x] 4.3 Reusable `ParamEditor` control generated from `ParamSpec` (bool, number, color, color_list, enum). Verify with every built-in effect.
+- [x] 4.4 Effects page: list, `ParamEditor`, selector choice (all / kind / device), Apply. Verify `rainbow-wave` on all virtual devices.
+- [x] 4.5 Profiles page: list with active marker, load, save with overwrite confirmation, delete with confirmation; refresh on `profile.changed`. Verify the full cycle.
+- [x] 4.6 Status/Settings page: daemon status, warnings, clients, last changes, conflicts, "Start with Windows" toggle (HKCU Run value `Lightsmith` → `"<exe>" --tray`). Verify the conflict list shows OpenRGB when it runs and the toggle adds/removes the value.
 
 ## 5. Tray and lifecycle
 
-- [ ] 5.1 Single instance with activation redirect, `--tray` start hidden, close-to-tray, Exit. Verify a second launch focuses the first.
-- [ ] 5.2 Tray icon and menu: Open, profiles (load on click, refreshed on `profile.changed`), Off all, Exit. Verify each item.
+- [x] 5.1 Single instance with activation redirect, `--tray` start hidden, close-to-tray, Exit. Verify a second launch focuses the first.
+- [x] 5.2 Tray icon and menu: Open, profiles (load on click, refreshed on `profile.changed`), Off all, Exit. Verify each item.
 
 ## 6. Install, release and docs
 
