@@ -31,7 +31,7 @@ The first vendor HID driver is **MSI Mystic Light** (`msi_mysticlight`, openspec
 
 | Device | VID:PID | Source & license provenance | Status |
 | --- | --- | --- | --- |
-| MSI / MYSTIC LIGHT (MAG X870E TOMAHAWK WIFI) | `0db0:0076` | Ported from OpenRGB `Controllers/MSIMotherboardController/` @ `efb0857028a05ed28ad186a5c0ca322935bc89e9`, all ported files `GPL-2.0-or-later` (see below) | Driver implemented (761 variant); read-only probe done; **live writes not yet tested** (task 3.x, needs owner approval) |
+| MSI / MYSTIC LIGHT (MAG X870E TOMAHAWK WIFI) | `0db0:0076` | Ported from OpenRGB `Controllers/MSIMotherboardController/` @ `efb0857028a05ed28ad186a5c0ca322935bc89e9`, all ported files `GPL-2.0-or-later` (see below) | Driver implemented (761 variant); read-only probe done; **live smoke test passed** 2026-12-12 (see below) |
 
 ## MSI Mystic Light provenance (add-msi-mysticlight-driver task 1.1)
 
@@ -76,6 +76,20 @@ Decoded `0x50` setup report (state left by OpenRGB, which was running):
 
 Driver open (read-only path, same run): `MSI Mystic Light (MAG X870E TOMAHAWK WIFI (MS-7E59))`, kind `motherboard`, vendor `MSI`; zones `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`, each linear, 0 LEDs (from the report), resizable `0..=240`; modes `["Direct"]`; caps `direct`, `per_led`, `resizable_zones`; no hardware modes, no save to flash; min frame interval 50 ms.
 
+## MSI Mystic Light live smoke test (task 3.x, 2026-12-12)
+
+Run with the owner watching, OpenRGB ended and the `Lightsmith` service stopped, using `lightsmith --standalone` (debug build) with `[hid.msi_mysticlight]` set to 60 LEDs on each of JAF and JARGB 1-3.
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Open | `devices` | `ok`, 240 LEDs, 4 zones; nothing written |
+| All red | `color <id> red` | `applied`; setup report `0x50` sent once (LED counts 0 -> 60) and read back with the new counts, save byte `00`; owner confirmed everything on the board's ARGB headers turned red |
+| Zone walk | `color zone:<id>/<zone> <colour>` for JAF, JARGB 1, JARGB 2, JARGB 3 | all `applied`; only the CPU cooler is connected, and it lit on the **JARGB 3** step (magenta) and was dark on the others, so zone addressing is correct |
+| Mode | `mode <id> Direct` | `applied` (the 761 variant has no hardware modes) |
+| Off | `off <id>` | `applied`; cooler dark |
+| Leave | `color <id> white` | `applied`; owner chose solid white as the end state |
+
+Notes: the lighting OpenRGB showed before the test cannot be read back, so it was not restored; LED counts were left at 60 (volatile, nothing saved to flash). Not checked: behaviour across a power cycle, 240-LED frames, sustained effect frame rates, and the service (LocalSystem) path, because the installed service is still the previous build.
 ## Hardware verification status
 
 The following hardware and service checks from `mvp-03-hardware` have **NOT been run** yet:

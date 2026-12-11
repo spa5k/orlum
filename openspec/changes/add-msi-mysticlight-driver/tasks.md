@@ -17,6 +17,6 @@
 
 ## 3. Live hardware check (owner approval required)
 
-- [ ] 3.1 Ask the owner to quit OpenRGB and approve the elevated step (stop the service, or `lightsmithd install --force`). Verify that OpenRGB no longer appears in `diagnostics.conflicts`.
-- [ ] 3.2 Smoke test: static colour on each zone, one hardware mode, `off`, then restore the previous lighting. Verify visually with the owner and by re-reading the report.
-- [ ] 3.3 Record the results in `docs/hardware-inventory.md` and update the vendor driver selection table.
+- [x] 3.1 Ask the owner to quit OpenRGB and approve the elevated step (stop the service, or `lightsmithd install --force`). Verify that OpenRGB no longer appears in `diagnostics.conflicts`.
+- [x] 3.2 Smoke test: static colour on each zone, one hardware mode, `off`, then restore the previous lighting. Verify visually with the owner and by re-reading the report. *(No hardware modes exist on this variant; the previous lighting cannot be read back, so the owner chose solid white as the end state.)*
+- [x] 3.3 Record the results in `docs/hardware-inventory.md` and update the vendor driver selection table.
