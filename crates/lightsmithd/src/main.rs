@@ -34,13 +34,13 @@ enum Command {
     /// Service entry point used by the Service Control Manager.
     #[command(hide = true)]
     Service,
-    /// Install and start the Lightsmith service (elevated).
+    /// Install and start the Lightsmith service (and Windows app if present) (elevated).
     Install {
         /// Upgrade an existing installation in place.
         #[arg(long)]
         force: bool,
     },
-    /// Stop and remove the Lightsmith service (elevated).
+    /// Stop and remove the Lightsmith service, app, and Start Menu shortcut (elevated).
     Uninstall {
         /// Also delete the service data directory.
         #[arg(long)]

@@ -9,7 +9,7 @@ Open-source RGB lighting control, written in Rust.
 - **Interoperable.** Optionally speaks the OpenRGB SDK protocol, so existing
   tools can drive Lightsmith, and it can import devices from a running OpenRGB server.
 
-> Status: **MVP (headless, Windows 11)**. See [docs/PLAN.md](docs/PLAN.md).
+> Status: **Windows 11 (service, CLI, MCP, WinUI 3 app)**. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Install
 
@@ -39,17 +39,17 @@ Open-source RGB lighting control, written in Rust.
    .\lightsmithd.exe install
    ```
 
-   `lightsmithd install` copies both `lightsmithd.exe` and `lightsmith.exe` into `%ProgramFiles%\Lightsmith`, adds `%ProgramFiles%\Lightsmith` to the machine `PATH`, creates `%ProgramData%\Lightsmith` with administrator-only write ACLs, creates the inbound `"Lightsmith (mDNS)"` Windows Firewall rule, registers the `Lightsmith` Windows service (`LocalSystem`, automatic start), and starts it.
+   `lightsmithd install` copies `lightsmithd.exe`, `lightsmith.exe`, and (when present) the `ui\` folder into `%ProgramFiles%\Lightsmith`, creates the all-users Start Menu shortcut (`Lightsmith`), adds `%ProgramFiles%\Lightsmith` to the machine `PATH`, creates `%ProgramData%\Lightsmith` with administrator-only write ACLs, creates the inbound `"Lightsmith (mDNS)"` Windows Firewall rule, registers the `Lightsmith` Windows service (`LocalSystem`, automatic start), and starts it.
 
    If you run `lightsmithd install` (or `uninstall`, `start`, `stop`) without Administrator rights, it fails with `permission_denied` (exit code `5`) — reopen the terminal as Administrator and retry.
 
-4. **Use `lightsmith` from a new normal prompt.** Open a new non-elevated terminal and run:
+4. **Launch the Windows app or use `lightsmith` from a new normal prompt.** Open **Lightsmith** from the Start Menu, or open a new non-elevated terminal and run:
 
    ```pwsh
    lightsmith devices
    ```
 
-   Everyday `lightsmith` commands need no elevation, and you can delete the extracted unzip folder afterwards.
+   Everyday app and `lightsmith` usage needs no elevation, and you can delete the extracted unzip folder afterwards.
 
 ### Upgrade and uninstall
 
@@ -59,7 +59,7 @@ Open-source RGB lighting control, written in Rust.
   .\lightsmithd.exe install --force
   ```
 
-  This stops the service, replaces both executables in `%ProgramFiles%\Lightsmith`, updates the service registration, and starts the service while keeping your config, state, and profiles in `%ProgramData%\Lightsmith`. Running `lightsmithd install` without `--force` when the service is already installed fails with `already_exists` (exit code `9`) and hints to pass `--force`.
+  This stops the service, replaces both executables and the `ui\` folder in `%ProgramFiles%\Lightsmith` (printing a warning without blocking the service upgrade if `Lightsmith.UI.exe` is running), refreshes the Start Menu shortcut, updates the service registration, and starts the service while keeping your config, state, and profiles in `%ProgramData%\Lightsmith`. Running `lightsmithd install` without `--force` when the service is already installed fails with `already_exists` (exit code `9`) and hints to pass `--force`.
 
 - **Start / stop (elevated):** `lightsmithd start` and `lightsmithd stop`.
 
@@ -69,7 +69,7 @@ Open-source RGB lighting control, written in Rust.
   lightsmithd uninstall
   ```
 
-  This stops and removes the `Lightsmith` service, removes the `"Lightsmith (mDNS)"` firewall rule, removes `%ProgramFiles%\Lightsmith` from the machine `PATH`, and deletes `%ProgramFiles%\Lightsmith` (files still in use are scheduled for deletion at the next reboot). `%ProgramData%\Lightsmith` is kept unless you pass `--purge`:
+  This stops and removes the `Lightsmith` service, removes the `"Lightsmith"` Start Menu shortcut, removes the `"Lightsmith (mDNS)"` firewall rule, removes `%ProgramFiles%\Lightsmith` from the machine `PATH`, and deletes `%ProgramFiles%\Lightsmith` (including `ui\`; files still in use are scheduled for deletion at the next reboot). `%ProgramData%\Lightsmith` is kept unless you pass `--purge`:
 
   ```pwsh
   lightsmithd uninstall --purge
@@ -77,7 +77,28 @@ Open-source RGB lighting control, written in Rust.
 
 ## Where Lightsmith runs from
 
-The folder where you unzip the release does not matter (unzipping into `Downloads` is fine, and you can delete that folder once installed). `lightsmithd install` copies both executables into `%ProgramFiles%\Lightsmith` — an administrator-only directory — and registers the `LocalSystem` service strictly from `%ProgramFiles%\Lightsmith\lightsmithd.exe`. The service never runs from a user-writable path.
+The folder where you unzip the release does not matter (unzipping into `Downloads` is fine, and you can delete that folder once installed). `lightsmithd install` copies both executables and the `ui\` folder into `%ProgramFiles%\Lightsmith` — an administrator-only directory — and registers the `LocalSystem` service strictly from `%ProgramFiles%\Lightsmith\lightsmithd.exe`. The service never runs from a user-writable path.
+
+## Windows app
+
+Lightsmith includes a native WinUI 3 desktop app (`Lightsmith.UI.exe`) for controlling devices, picking colours, applying effects, managing profiles, and inspecting daemon status and conflicts. It includes a system tray icon with quick profile switching and **Off all**; closing the window keeps the app running in the tray, and an optional **Start with Windows** toggle is available in Status/Settings.
+
+- **Launch after install:** open **Lightsmith** from the Start Menu, or run `%ProgramFiles%\Lightsmith\ui\Lightsmith.UI.exe`.
+- **Service connection:** the app connects to the `Lightsmith` service over the same local named pipe as the CLI and requires the service to be installed (`lightsmithd install` from an elevated prompt).
+- **Build from source:** requires the .NET 10 SDK and Visual Studio Build Tools with the Windows SDK (no Visual Studio IDE needed):
+
+  ```pwsh
+  dotnet build ui/windows/Lightsmith.sln
+  dotnet publish ui/windows/Lightsmith.App -c Release -r win-x64 -o <out>
+  ```
+
+- **Development mode (virtual devices):** run a user-mode daemon and the app against an isolated instance:
+
+  ```pwsh
+  $env:LIGHTSMITH_HOME = "$env:TEMP\lightsmith-dev"; $env:LIGHTSMITH_INSTANCE = "dev"
+  lightsmithd run --virtual        # terminal 1
+  .\Lightsmith.UI.exe              # terminal 2, same two env vars set
+  ```
 
 ## Usage
 

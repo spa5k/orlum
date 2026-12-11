@@ -16,3 +16,5 @@ pub mod security;
 pub mod server;
 #[cfg(windows)]
 mod service;
+#[cfg(windows)]
+mod ui_install;

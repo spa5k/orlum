@@ -27,6 +27,7 @@ use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
 use crate::hooks::{InstallHook, hooks};
 use crate::security::{apply_data_dir_acl, is_elevated};
+use crate::ui_install;
 
 /// Windows service name.
 pub const SERVICE_NAME: &str = "Lightsmith";
@@ -87,8 +88,13 @@ pub fn install(force: bool) -> Result<()> {
 
     // Steps 2-5 with rollback of what this run created.
     let mut rollback = Rollback::default();
+    let mut ui_present = false;
     let result = (|| -> Result<()> {
         copy_binaries(&exe, &src_cli, &install_dir, &mut rollback)?;
+        let ui = ui_install::install_ui(&src_dir, &install_dir, force)?;
+        rollback.created_ui_dir = ui.created_ui_dir;
+        rollback.created_shortcut = ui.created_shortcut;
+        ui_present = ui.ui_present;
         rollback.path_added = path_add(&install_dir)?;
         broadcast_environment_change();
         create_data_dir(&data_dir)?;
@@ -134,6 +140,9 @@ pub fn install(force: bool) -> Result<()> {
         install_dir.display()
     );
     println!("Open a new terminal to use `lightsmith` from the PATH.");
+    if ui_present {
+        println!("Launch the Lightsmith app from the Start Menu (Lightsmith).");
+    }
     Ok(())
 }
 
@@ -160,6 +169,8 @@ pub fn uninstall(purge: bool) -> Result<()> {
             );
         }
     }
+
+    ui_install::remove_shortcut();
 
     let install_dir = install_dir()?;
     match path_remove(&install_dir) {
@@ -412,6 +423,8 @@ fn stop_and_wait(service: &Service) -> Result<()> {
 #[derive(Default)]
 struct Rollback {
     created_install_dir: bool,
+    created_ui_dir: bool,
+    created_shortcut: Option<PathBuf>,
     copied: Vec<PathBuf>,
     path_added: bool,
     hooks_done: Vec<InstallHook>,
@@ -435,9 +448,16 @@ impl Rollback {
             broadcast_environment_change();
             self.path_added = false;
         }
+        if let Some(lnk) = self.created_shortcut.take() {
+            let _ = std::fs::remove_file(lnk);
+        }
         if self.created_install_dir {
             let _ = std::fs::remove_dir_all(install_dir);
         } else {
+            if self.created_ui_dir {
+                let _ = std::fs::remove_dir_all(install_dir.join(ui_install::UI_DIR));
+                self.created_ui_dir = false;
+            }
             for file in self.copied.drain(..) {
                 let _ = std::fs::remove_file(file);
             }
@@ -530,12 +550,11 @@ fn remove_dir_or_schedule(dir: &Path) -> bool {
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            let removed = if path.is_dir() {
-                std::fs::remove_dir_all(&path).is_ok()
-            } else {
-                std::fs::remove_file(&path).is_ok()
-            };
-            if !removed {
+            if path.is_dir() {
+                if remove_dir_or_schedule(&path) {
+                    scheduled = true;
+                }
+            } else if std::fs::remove_file(&path).is_err() {
                 schedule_delete(&path);
                 scheduled = true;
             }
