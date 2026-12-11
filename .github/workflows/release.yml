@@ -1,0 +1,184 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build and publish Windows release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches workspace version
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $tagVersion = $tag -replace '^v', ''
+          $inSection = $false
+          $cargoVersion = $null
+          foreach ($line in Get-Content -Path Cargo.toml) {
+            if ($line -match '^\s*\[workspace\.package\]\s*$') {
+              $inSection = $true
+              continue
+            }
+            if ($inSection -and $line -match '^\s*\[') {
+              break
+            }
+            if ($inSection -and $line -match '^\s*version\s*=\s*"([^"]+)"') {
+              $cargoVersion = $Matches[1]
+              break
+            }
+          }
+          if (-not $cargoVersion) {
+            Write-Error "Could not find [workspace.package] version in Cargo.toml."
+            exit 1
+          }
+          if ($tagVersion -ne $cargoVersion) {
+            Write-Error "Release tag '$tag' (version '$tagVersion') does not match Cargo.toml [workspace.package] version '$cargoVersion'."
+            exit 1
+          }
+          Write-Host "Verified release tag '$tag' matches workspace version '$cargoVersion'."
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Tests are deferred for the initial release workflow; re-enable once CI/release test gating is turned on.
+      # - name: Test workspace
+      #   run: cargo test --workspace --locked
+
+      - name: Build release binaries
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p lightsmith-cli -p lightsmithd
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@cargo-about
+
+      - name: Generate THIRD-PARTY-LICENSES
+        run: cargo about generate --locked about.hbs -o THIRD-PARTY-LICENSES
+
+      - name: Stage release archive and checksums
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zipName = "lightsmith-$tag-windows-x64.zip"
+          $distDir = Join-Path $PWD "dist"
+          $stageDir = Join-Path $distDir "stage"
+          $zipPath = Join-Path $distDir $zipName
+          $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
+
+          Remove-Item -Path $distDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+
+          $releaseDir = "target/x86_64-pc-windows-msvc/release"
+          Copy-Item -Path (Join-Path $releaseDir "lightsmith.exe") -Destination $stageDir
+          Copy-Item -Path (Join-Path $releaseDir "lightsmithd.exe") -Destination $stageDir
+          Copy-Item -Path "LICENSE" -Destination $stageDir
+          Copy-Item -Path "THIRD-PARTY-LICENSES" -Destination $stageDir
+          Copy-Item -Path "README.md" -Destination $stageDir
+
+          Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -Force
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName } | Sort-Object)
+          } finally {
+            $archive.Dispose()
+          }
+          $expected = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "lightsmith.exe", "lightsmithd.exe" | Sort-Object)
+          Write-Host "Zip contents ($zipName):"
+          $entries | ForEach-Object { Write-Host "  $_" }
+          if (($entries -join ",") -ne ($expected -join ",")) {
+            Write-Error "Unexpected zip contents. Expected: $($expected -join ', '); got: $($entries -join ', ')"
+            exit 1
+          }
+
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($sumsPath, "$hash  $zipName`n", $utf8NoBom)
+          Write-Host "SHA256SUMS.txt: $hash  $zipName"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zipName = "lightsmith-$tag-windows-x64.zip"
+          $distDir = Join-Path $PWD "dist"
+          $zipPath = Join-Path $distDir $zipName
+          $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
+          $notesPath = Join-Path $distDir "release-notes.md"
+
+          $notesTemplate = @'
+          ## Lightsmith __TAG__ (Windows 11, x64)
+
+          > **Unsigned binaries / SmartScreen warning:** MVP releases ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Lightsmith` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
+
+          ### Install
+
+          1. **Verify the checksum** against `SHA256SUMS.txt`:
+             ```pwsh
+             Get-FileHash .\__ZIP__ -Algorithm SHA256
+             Get-Content .\SHA256SUMS.txt
+             ```
+          2. **Unblock and unzip anywhere** (for example `%USERPROFILE%\Downloads\lightsmith`):
+             ```pwsh
+             Unblock-File .\__ZIP__
+             Expand-Archive .\__ZIP__ -DestinationPath .\lightsmith
+             ```
+             *(Or right-click the zip → Properties → check **Unblock** before extracting.)*
+          3. **Install the service from an elevated (Administrator) terminal** in the extracted folder:
+             ```pwsh
+             .\lightsmithd.exe install
+             ```
+             This copies `lightsmithd.exe` and `lightsmith.exe` into `%ProgramFiles%\Lightsmith`, adds it to the machine `PATH`, creates the inbound `"Lightsmith (mDNS)"` Windows Firewall rule, registers the `Lightsmith` service (`LocalSystem`, automatic start), and starts it. Running without elevation exits `5` (`permission_denied`).
+          4. **Run `lightsmith` from a new normal prompt** (no elevation required):
+             ```pwsh
+             lightsmith devices
+             ```
+
+          ### Where Lightsmith runs from
+
+          Where you unzip the release does not matter (and you can delete the unzip folder after installing). `lightsmithd install` copies both binaries into the administrator-only `%ProgramFiles%\Lightsmith` folder and registers the `LocalSystem` service exclusively from `%ProgramFiles%\Lightsmith\lightsmithd.exe`.
+
+          ### Upgrade & Uninstall
+
+          - **Upgrade:** Verify, unblock, and unzip the new release anywhere, then run from an elevated prompt in the new folder:
+            ```pwsh
+            .\lightsmithd.exe install --force
+            ```
+            Stops the service, replaces both binaries, and restarts it while preserving state and profiles in `%ProgramData%\Lightsmith`. Running `lightsmithd install` without `--force` when already installed fails with `already_exists` (exit `9`).
+          - **Uninstall (elevated):** `lightsmithd uninstall` removes the service, firewall rule, `PATH` entry, and `%ProgramFiles%\Lightsmith`, keeping `%ProgramData%\Lightsmith` unless `--purge` is passed.
+          '@
+
+          $notes = $notesTemplate.Replace('__TAG__', $tag).Replace('__ZIP__', $zipName)
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($notesPath, $notes, $utf8NoBom)
+
+          $ghArgs = @(
+            "release", "create", $tag,
+            $zipPath, $sumsPath,
+            "--title", "Lightsmith $tag",
+            "--notes-file", $notesPath
+          )
+          if ($tag -like "*-*") {
+            $ghArgs += "--prerelease"
+          }
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }

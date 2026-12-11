@@ -1,0 +1,646 @@
+# Lightsmith for AI Agents
+
+Single reference for AI agents, MCP hosts, and scripts controlling Lightsmith on Windows 11.
+
+## Overview
+
+Lightsmith exposes two machine-friendly interfaces over the same lighting engine:
+
+- **MCP server (`lightsmith mcp`)** — a stdio Model Context Protocol server with six schema-described tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`).
+- **JSON CLI (`lightsmith --json`)** — deterministic JSON envelopes on stdout/stderr with stable exit codes `0`–`10` and zero interactive prompts.
+
+By default, both connect to the `Lightsmith` Windows service over the local named pipe `\\.\pipe\lightsmith`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:lightsmith-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
+
+Recommended agent flow:
+
+1. Call `list_devices` (or `lightsmith --json devices`) first to discover device ids, kinds, zones, statuses, and conflicts.
+2. Inspect current lighting and recent attribution with `get_state` (or `lightsmith --json state`).
+3. Apply changes with `set_color`, `apply_effect`, or `load_profile`.
+4. Snapshot setups with `save_profile` (confirming with the user before passing `overwrite: true`).
+
+## Quick setup (MCP)
+
+### Claude Code
+
+With Lightsmith installed (`%ProgramFiles%\Lightsmith` on `PATH`):
+
+```pwsh
+claude mcp add lightsmith -- lightsmith mcp
+```
+
+Restart Claude Code after running this command; it will list the `lightsmith` server with six tools.
+
+On a machine without the `Lightsmith` Windows service installed, use standalone mode instead:
+
+```pwsh
+claude mcp add lightsmith -- lightsmith mcp --standalone
+```
+
+> Standalone mode takes the `Global\Lightsmith.HardwareOwner` mutex for the entire session and exits with code `7` (`ownership_conflict`) if the service or another Lightsmith daemon is running. Effects stop when the standalone MCP process exits.
+
+### Generic MCP client configuration
+
+For Claude Desktop, Cursor, or any other stdio MCP client:
+
+```json
+{
+  "mcpServers": {
+    "lightsmith": {
+      "command": "lightsmith",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Add `"--standalone"` to `"args"` only if no Lightsmith service or daemon is running. If `lightsmith` is not on the client's `PATH`, set `"command"` to `"C:\\Program Files\\Lightsmith\\lightsmith.exe"`.
+
+### Lifecycle guarantees
+
+- `lightsmith mcp` connects to the daemon **lazily** on the first tool call: `initialize` and `tools/list` succeed even when the service is stopped.
+- **stdout** carries only MCP JSON-RPC frames; all logs and diagnostics go to **stderr**.
+- When stdin reaches EOF, the server closes its daemon connection and exits `0`.
+
+## CLI JSON contract
+
+Every `lightsmith` command supports `--json`.
+
+- **The CLI never prompts and never reads stdin.** Consent-requiring or destructive operations require explicit flags (`--force` or `--yes`).
+- **Forward compatibility:** consumers MUST ignore unknown JSON fields and unknown event types in `watch`.
+
+### Success envelope (stdout)
+
+A successful command writes exactly one JSON line to **stdout** and exits `0`:
+
+```json
+{"schema":"lightsmith.v1","ok":true,"data":{...},"warnings":[{"code":"device_skipped","message":"...","hint":"..."}]}
+```
+
+`warnings` is an optional array of `{code, message, hint?}` and is omitted when empty. Warnings never change the exit code.
+
+Real output example (`lightsmith --json --standalone --virtual color kind:keyboard red`):
+
+```json
+{"schema":"lightsmith.v1","ok":true,"data":{"devices":[{"id":"virtual:0000:0002:kbd0","outcome":"applied"}]}}
+```
+
+### Failure envelope (stderr)
+
+A failed command writes nothing to stdout and exactly one JSON line to **stderr**:
+
+```json
+{"schema":"lightsmith.v1","ok":false,"error":{"code":"not_found","message":"selector 'name:*Missing*' matched no device","hint":"Run `lightsmith devices` to list device ids, kinds, names and zones."}}
+```
+
+`hint` is a recovery hint string (or `null` when none applies). CLI argument syntax errors (missing argument, unknown flag, malformed `--param`) use error code `usage` (exit `2`).
+
+### Per-device mutation outcomes
+
+Every `state.*` mutation (`color`, `mode`, `off`, `effect apply`) and `profile load` returns `data.devices: [{id, outcome, code?, message?}]` with `outcome` one of:
+
+| Outcome | Meaning |
+| --- | --- |
+| `applied` | Change written (or accepted with `--no-wait`) |
+| `deferred` | Desired state recorded; device is `busy`, `offline`, `opening`, or in `error` and will receive it once available |
+| `skipped` | Unsupported under a broad selector (`all`, `kind:`, `name:`); also emitted as a `device_skipped` warning in CLI mode |
+| `absent` | Listed in a loaded profile but not currently connected |
+| `failed` | Write failed (carries `code`, e.g. `device_io` or `permission_denied`) |
+
+Exit rule: for `color`, `mode`, `off`, and `effect apply`, the exit code is `0` if at least one device is `applied` or `deferred`, otherwise the first failure's code. For `profile load`, the exit code is `0` unless a device is `failed`.
+
+`lightsmith watch` emits NDJSON on stdout, one flushed line per event:
+
+```json
+{"schema":"lightsmith.v1","event":"state.changed","data":{"id":"virtual:0000:0002:kbd0","source":{"kind":"static","colors":["#ff0000"]},"brightness":1.0}}
+```
+
+## Exit codes and error codes
+
+IPC, CLI, and MCP share one error-code table. MCP tool calls do not define MCP-only error codes; every tool failure returns `isError: true` with text JSON `{"ok":false,"error":{"code","message","hint"}}` (plus optional `reason` such as `"untrusted_server"`, or `retry_after_ms` on `rate_limited`). MCP protocol errors (`ErrorData`) are reserved for unknown tools and schema validation failures.
+
+| Error code | Exit code | Meaning |
+| --- | --- | --- |
+| *(success)* | `0` | Command succeeded |
+| `internal` | `1` | Unexpected internal error |
+| `invalid_params` | `2` | Invalid argument, selector, color, brightness, or parameter value |
+| `usage` | `2` | CLI argument syntax error (maps to `invalid_params` in MCP) |
+| `not_found` | `3` | Unknown device, mode, effect, or profile, or selector matched nothing |
+| `daemon_unavailable` | `4` | Service/daemon not running, pipe busy, or request timed out |
+| `permission_denied` | `5` | Access denied, command not elevated, or untrusted pipe server (`untrusted_server`) |
+| `device_io` | `6` | Hardware I/O failure reading or writing a device |
+| `ownership_conflict` | `7` | Another Lightsmith process owns `Global\Lightsmith.HardwareOwner` |
+| `unsupported` | `8` | Operation unsupported by the target device, daemon capability, or build |
+| `already_exists` | `9` | Profile already exists without `--force`/`overwrite: true`, or service already installed |
+| `rate_limited` | `10` | Per-session MCP lighting change rate limit exceeded (10 calls/s, burst 10) |
+
+## Selectors
+
+Selectors are resolved exclusively by the engine. Multiple terms may be combined as a comma-separated union (deduplicated in device-id order).
+
+| Form | Meaning | Example |
+| --- | --- | --- |
+| `all` | Every connected device | `all` |
+| `<bus>:<vid4>:<pid4>:<discriminator>` | Exact device id from `devices` / `list_devices` | `virtual:0000:0002:kbd0` |
+| `kind:<kind>` | Every device of a kind | `kind:keyboard` |
+| `name:<glob>` | Anchored, case-insensitive glob (`*` = any chars, `?` = one char) | `name:*Keyboard*` |
+| `zone:<device-id>/<zone-name>` | One zone of one device (case-insensitive zone name; finest addressable target) | `zone:virtual:0000:0004:mouse0/Logo` |
+| `<sel1>, <sel2>` | Comma-separated union | `kind:keyboard, kind:mouse` |
+
+### Valid `kind:` values
+
+`motherboard`, `dram`, `gpu`, `keyboard`, `mouse`, `mousepad`, `headset`, `cooler`, `fan_hub`, `led_strip`, `light`, `speaker`, `other`.
+
+### Matching and quoting rules
+
+- **`name:<glob>`** is anchored to the full device name and matches **case-insensitively** (`*` matches zero or more characters; `?` matches one character).
+- **Quoting:** values containing commas, double quotes, backslashes, or leading/trailing whitespace must be wrapped in double quotes using `\"` and `\\` escapes, for example `name:"K70 RGB, MK.2"`.
+- **`zone:` scope:** `color` and `set_color` accept `zone:` selectors. Whole-device operations (`mode`, `off`, `effect apply`, `apply_effect`) reject `zone:` selectors with `invalid_params`.
+- **Explicit vs broad selectors:** exact device ids and `zone:` selectors are *explicit* (an unsupported operation fails the whole call with `unsupported`). `all`, `kind:`, and `name:` are *broad* (unsupported devices report `skipped`, failing with `unsupported` only if every matched device is skipped).
+
+### Valid and invalid selector examples
+
+| Selector | Expected result (against default virtual devices) |
+| --- | --- |
+| `all` | Valid — matches all devices |
+| `virtual:0000:0002:kbd0` | Valid — matches the virtual keyboard by exact id |
+| `kind:keyboard` | Valid — matches all keyboards |
+| `name:*keyboard*` | Valid — case-insensitive glob match |
+| `zone:virtual:0000:0004:mouse0/Logo` | Valid — targets the `Logo` zone on `mouse0` |
+| `kind:keyboard, kind:mouse` | Valid — union of keyboards and mice |
+| `keyboard` | **Invalid** → `invalid_params` (exit `2`); hint suggests `kind:keyboard` |
+| `kind:toaster` | **Invalid** → `invalid_params` (exit `2`); unknown device kind |
+| `zone:virtual:0000:0002:kbd0` | **Invalid** → `invalid_params` (exit `2`); missing `/<zone-name>` |
+| `name:*Trident*` | **No match** → `not_found` (exit `3`); call `list_devices` / `lightsmith devices` |
+| `kind:gpu` | **No match** (when no GPU is present) → `not_found` (exit `3`) |
+
+## Colors
+
+Accepted color input forms (case-insensitive; transparency is rejected):
+
+| Form | Example | Normalized `#rrggbb` |
+| --- | --- | --- |
+| `#rgb` (3-digit hex with `#`) | `#f80` | `#ff8800` |
+| `#rrggbb` (6-digit hex with `#`) | `#ff8800` | `#ff8800` |
+| `rrggbb` (bare 6-digit hex) | `ff8800` | `#ff8800` |
+| `rgb(r, g, b)` or `rgb(r% g% b%)` | `rgb(255, 136, 0)` | `#ff8800` |
+| `hsl(h, s%, l%)` | `hsl(32, 100%, 50%)` | `#ff8800` |
+| CSS named colors | `red`, `teal`, `rebeccapurple` | `#ff0000`, `#008080`, `#663399` |
+| `off` | `off` | `#000000` |
+| Kelvin (`1000k`–`40000k`) | `2700k`, `6500k` | `#ffa757`, `#fffefa` |
+
+- Bare 3-digit hex (`f80`), out-of-range RGB channels, out-of-range Kelvin (`500k`), `transparent`, and `rgba()`/`hsla()` with alpha `< 1` fail with `invalid_params` (exit `2`).
+- **`brightness`** is an optional number in `0.0`–`1.0`, applied in linear light before quantizing to the device's output format (`rgb` or `rgbw`). Values outside `0.0`–`1.0` fail with `invalid_params`.
+- **Effect color parameters** in `apply_effect` accept `#rrggbb` strings (and `color_list` takes a JSON array of `#rrggbb` strings in MCP, or comma-separated values in CLI `--param colors=#ff0000,#0000ff`).
+
+## MCP tools
+
+`lightsmith mcp` exposes **exactly six tools**. Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
+
+| Tool | Title | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+| --- | --- | --- | --- | --- | --- |
+| `list_devices` | List lighting devices | `true` | — | — | `false` |
+| `get_state` | Get lighting state | `true` | — | — | `false` |
+| `set_color` | Set a static color | `false` | `false` | `true` | `false` |
+| `apply_effect` | Apply a lighting effect | `false` | `false` | `true` | `false` |
+| `load_profile` | Load a lighting profile | `false` | `false` | `true` | `false` |
+| `save_profile` | Save a lighting profile | `false` | `true` | `false` | `false` |
+
+### `list_devices`
+
+Discover known devices, zones, capabilities, statuses, and active conflicts.
+
+- **Inputs:**
+  - `selector` *(string, optional, default `"all"`)* — filter returned devices.
+- **Output:**
+  - `devices`: array of `{id, name, vendor, kind, status, hint?, led_count, zones: [{name, led_count}], capabilities}`.
+  - `conflicts`: array of `{kind, name, detail}` (running vendor RGB software or Windows Dynamic Lighting; empty if `diagnostics.conflicts` is unavailable).
+  - If `devices` is empty, an extra text note explains that the user may need to connect hardware or resolve reported `conflicts`.
+
+### `get_state`
+
+Read current desired lighting state and change attribution without modifying any device.
+
+- **Inputs:**
+  - `selector` *(string, optional, default `"all"`)* — filter returned devices.
+- **Output:**
+  - `devices`: array of `{id, source, brightness, status, last_change}` where `source` is `kind`-tagged (`static`, `hardware_mode`, `effect`, `off`, `external`) or `null` when unmanaged, and `last_change` is `{client, method, at}` (e.g. `client: "mcp:claude-code"`) or `null`.
+  - `active_profile`: loaded profile name or `null` (cleared by any later `set_color`/`apply_effect`/state mutation).
+
+### `set_color`
+
+Set matched devices or zones to one static color (stops any running effect on targeted devices). Subject to the shared 10 calls/s session rate limit.
+
+- **Inputs:**
+  - `selector` *(string, required)* — target devices or zones.
+  - `color` *(string, required)* — any accepted color form.
+  - `brightness` *(number `0.0`–`1.0`, optional)* — desired-state brightness.
+- **Output:**
+  - `devices`: per-device mutation outcomes `[{id, outcome, code?, message?}]`.
+  - `color`: normalized `#rrggbb` string (before brightness scaling).
+  - `brightness`: brightness value sent, or `null`.
+
+### `apply_effect`
+
+Run a built-in software lighting effect on devices supporting Direct mode (devices without Direct mode are `skipped` under broad selectors). Subject to the shared 10 calls/s session rate limit.
+
+- **Inputs:**
+  - `effect` *(string, required)* — one of the five contract effect ids below.
+  - `selector` *(string, optional, default `"all"`)* — whole-device target selector.
+  - `params` *(object, optional)* — parameter overrides by key (omitted keys take defaults).
+  - `brightness` *(number `0.0`–`1.0`, optional)* — desired-state brightness.
+- **Output:**
+  - `devices`: per-device mutation outcomes `[{id, outcome, code?, message?}]`.
+  - `effect`: applied effect id.
+  - `params`: effective parameter map with defaults filled in.
+
+Built-in effects:
+
+| Effect id | Parameter | Type | Range / Values | Default |
+| --- | --- | --- | --- | --- |
+| `static` | `color` | color | `#rrggbb` | `"#ffffff"` |
+| `breathing` | `color` | color | `#rrggbb` | `"#ffffff"` |
+| | `period_s` | number | `0.5`–`30`, step `0.1` (s) | `4.0` |
+| | `min_level` | number | `0`–`1`, step `0.01` | `0.0` |
+| `spectrum-cycle` | `period_s` | number | `1`–`120`, step `0.5` (s) | `10.0` |
+| `rainbow-wave` | `period_s` | number | `0.5`–`60`, step `0.1` (s) | `5.0` |
+| | `wavelength` | number | `0.1`–`4`, step `0.05` | `1.0` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `"right"` |
+| `gradient` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff0000", "#0000ff"]` |
+| | `direction` | enum | `horizontal`, `vertical` | `"horizontal"` |
+| | `speed` | number | `0`–`2`, step `0.05` (cycles/s) | `0.0` |
+
+### `load_profile`
+
+Apply a saved lighting profile by name.
+
+- **Inputs:**
+  - `name` *(string, required)* — stored profile name.
+- **Output:**
+  - `name`: profile name.
+  - `devices`: per-device mutation outcomes `[{id, outcome, code?, message?}]` (disconnected devices are `absent`).
+  - If `name` does not exist, fails with `not_found` and a hint listing existing profile names.
+
+### `save_profile`
+
+Snapshot the current desired lighting state of all devices into a named profile.
+
+- **Inputs:**
+  - `name` *(string, required)* — 1–64 chars from `a-z`, `0-9`, `-`, `_`, starting with a letter or digit.
+  - `overwrite` *(boolean, optional, default `false`)* — always sent explicitly; if `false` and the profile exists, fails with `already_exists`. Only pass `true` after confirming with the user.
+- **Output:**
+  - `name`: normalized profile name.
+  - `overwritten`: `true` if an existing profile was replaced, `false` if newly created.
+
+## Examples
+
+Each example shows both the CLI form and the MCP tool-call form.
+
+### 1. List devices
+
+**CLI:**
+
+```pwsh
+lightsmith --json devices
+```
+
+```json
+{
+  "schema": "lightsmith.v1",
+  "ok": true,
+  "data": {
+    "devices": [
+      {
+        "id": "virtual:0000:0002:kbd0",
+        "kind": "keyboard",
+        "vendor": "Lightsmith",
+        "name": "Virtual Keyboard",
+        "location": "virtual:0000:0002:kbd0",
+        "serial": "kbd0",
+        "status": "ok",
+        "hint": null,
+        "zones": [{"name": "Keys", "shape": "matrix", "led_count": 104, "resizable": null}],
+        "modes": ["Direct", "Static", "Breathing", "Rainbow", "Wave"],
+        "caps": {"direct": true, "per_led": true, "hardware_modes": true, "hardware_brightness": false, "resizable_zones": false, "save_to_flash": true, "output_format": "rgb"},
+        "min_frame_interval_ms": 16,
+        "keepalive_interval_ms": null
+      }
+    ]
+  }
+}
+```
+
+**MCP (`list_devices`):**
+
+```json
+// Tool call: list_devices
+{}
+```
+
+```json
+// structuredContent
+{
+  "devices": [
+    {
+      "id": "virtual:0000:0002:kbd0",
+      "name": "Virtual Keyboard",
+      "vendor": "Lightsmith",
+      "kind": "keyboard",
+      "status": "ok",
+      "led_count": 104,
+      "zones": [{"name": "Keys", "led_count": 104}],
+      "capabilities": {"direct": true, "per_led": true, "hardware_modes": true, "hardware_brightness": false, "resizable_zones": false, "save_to_flash": true, "output_format": "rgb"}
+    }
+  ],
+  "conflicts": []
+}
+```
+
+### 2. Set all devices to a color
+
+**CLI:**
+
+```pwsh
+lightsmith --json color all 2700k --brightness 0.5
+```
+
+```json
+{
+  "schema": "lightsmith.v1",
+  "ok": true,
+  "data": {
+    "devices": [
+      {"id": "virtual:0000:0001:strip0", "outcome": "applied"},
+      {"id": "virtual:0000:0002:kbd0", "outcome": "applied"}
+    ]
+  }
+}
+```
+
+**MCP (`set_color`):**
+
+```json
+// Tool call: set_color
+{"selector": "all", "color": "2700k", "brightness": 0.5}
+```
+
+```json
+// structuredContent
+{
+  "devices": [
+    {"id": "virtual:0000:0001:strip0", "outcome": "applied"},
+    {"id": "virtual:0000:0002:kbd0", "outcome": "applied"}
+  ],
+  "color": "#ffa757",
+  "brightness": 0.5
+}
+```
+
+### 3. Color one device kind
+
+**CLI:**
+
+```pwsh
+lightsmith --json color kind:keyboard "#ff0080"
+```
+
+```json
+{
+  "schema": "lightsmith.v1",
+  "ok": true,
+  "data": {
+    "devices": [
+      {"id": "virtual:0000:0002:kbd0", "outcome": "applied"}
+    ]
+  }
+}
+```
+
+**MCP (`set_color`):**
+
+```json
+// Tool call: set_color
+{"selector": "kind:keyboard", "color": "#ff0080"}
+```
+
+```json
+// structuredContent
+{
+  "devices": [
+    {"id": "virtual:0000:0002:kbd0", "outcome": "applied"}
+  ],
+  "color": "#ff0080",
+  "brightness": null
+}
+```
+
+### 4. Run `rainbow-wave`
+
+**CLI:**
+
+```pwsh
+lightsmith --json effect apply rainbow-wave all --param period_s=4 --param direction=right
+```
+
+```json
+{
+  "schema": "lightsmith.v1",
+  "ok": true,
+  "data": {
+    "devices": [
+      {"id": "virtual:0000:0001:strip0", "outcome": "applied"},
+      {"id": "virtual:0000:0002:kbd0", "outcome": "applied"}
+    ]
+  }
+}
+```
+
+**MCP (`apply_effect`):**
+
+```json
+// Tool call: apply_effect
+{
+  "effect": "rainbow-wave",
+  "selector": "all",
+  "params": {"period_s": 4, "direction": "right"}
+}
+```
+
+```json
+// structuredContent
+{
+  "devices": [
+    {"id": "virtual:0000:0001:strip0", "outcome": "applied"},
+    {"id": "virtual:0000:0002:kbd0", "outcome": "applied"}
+  ],
+  "effect": "rainbow-wave",
+  "params": {"direction": "right", "period_s": 4.0, "wavelength": 1.0}
+}
+```
+
+### 5. Save a profile safely (handling `already_exists`)
+
+First attempt omits `--force` / `overwrite` so an existing profile is never silently clobbered.
+
+**CLI:**
+
+```pwsh
+lightsmith --json profile save gaming
+```
+
+Stderr (exit `9`):
+
+```json
+{
+  "schema": "lightsmith.v1",
+  "ok": false,
+  "error": {
+    "code": "already_exists",
+    "message": "profile 'gaming' already exists",
+    "hint": "use --force or overwrite:true"
+  }
+}
+```
+
+After the user confirms overwriting `gaming`:
+
+```pwsh
+lightsmith --json profile save gaming --force
+```
+
+```json
+{"schema":"lightsmith.v1","ok":true,"data":{"name":"gaming","overwritten":true}}
+```
+
+**MCP (`save_profile`):**
+
+```json
+// Tool call: save_profile
+{"name": "gaming"}
+```
+
+Tool error (`isError: true`):
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "already_exists",
+    "message": "profile 'gaming' already exists",
+    "hint": "A profile with this name already exists. Retry with `overwrite: true` only if the user agreed to replace it, otherwise pick another name."
+  }
+}
+```
+
+After the user confirms:
+
+```json
+// Tool call: save_profile
+{"name": "gaming", "overwrite": true}
+```
+
+```json
+// structuredContent
+{"name": "gaming", "overwritten": true}
+```
+
+### 6. Recover from `daemon_unavailable`
+
+**CLI:**
+
+```pwsh
+lightsmith --json state
+```
+
+Stderr (exit `4`):
+
+```json
+{
+  "schema": "lightsmith.v1",
+  "ok": false,
+  "error": {
+    "code": "daemon_unavailable",
+    "message": "the Lightsmith daemon is not running (no pipe \\\\.\\pipe\\lightsmith)",
+    "hint": "run `lightsmithd start` from an elevated prompt, or add `--standalone` to run without the daemon"
+  }
+}
+```
+
+**MCP (`get_state`):**
+
+```json
+// Tool call: get_state
+{}
+```
+
+Tool error (`isError: true`):
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "daemon_unavailable",
+    "message": "the Lightsmith daemon is not running (no pipe \\\\.\\pipe\\lightsmith)",
+    "hint": "The Lightsmith service is not running. Ask the user to start it with `lightsmithd start` or install it with `lightsmithd install` (both from an elevated prompt), or to run `lightsmith mcp --standalone` on a machine without the service. Developers can run `lightsmithd run`."
+  }
+}
+```
+
+**Recovery:** ask the user to run `lightsmithd start` (or `lightsmithd install` if not yet installed) from an elevated terminal, or run `lightsmithd run` during development, or switch to `--standalone` (`lightsmith mcp --standalone`) on a machine without the service. In MCP mode, the server stays alive and reconnects automatically on the next tool call once the service is up.
+
+### 7. Handle `rate_limited`
+
+`set_color` and `apply_effect` share a per-session token bucket of 10 calls/s (burst 10). Calling an 11th lighting change within one second is rejected locally without contacting the daemon. Read-only (`list_devices`, `get_state`) and profile tools are never rate-limited.
+
+**MCP (`set_color`, 11th rapid call):**
+
+```json
+// Tool error (isError: true)
+{
+  "ok": false,
+  "error": {
+    "code": "rate_limited",
+    "message": "too many lighting changes in this MCP session (limit: 10 per second)",
+    "hint": "Retry after 100 ms (retry_after_ms: 100). Batch targets into one call with a comma-separated selector, e.g. `kind:keyboard, kind:mouse`.",
+    "retry_after_ms": 100
+  }
+}
+```
+
+Wait at least `retry_after_ms`, and batch multiple targets into a single call with a comma-separated selector:
+
+```json
+// Tool call: set_color
+{"selector": "kind:keyboard, kind:mouse", "color": "blue"}
+```
+
+**CLI:** the CLI maps `rate_limited` to exit code `10` if ever returned by a server. Batch multiple targets in one command with a quoted comma-separated selector:
+
+```pwsh
+lightsmith --json color "kind:keyboard, kind:mouse" blue
+```
+
+## Limits and policy
+
+- **Advisory, not a security boundary.** Client names (`clientInfo.name`, sanitized to at most 64 characters with control characters stripped, or `unknown` if omitted), change attribution (`mcp:<client-name>` in `daemon.status` `last_changes` and `get_state` `last_change`), and the per-session rate limit (10 calls/s, burst 10 on `set_color` and `apply_effect`) are **advisory only**.
+- **Access model.** Access to the `Lightsmith` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `lightsmithd run`). Any interactive user on the machine can reach the service directly through `lightsmith`, and `lightsmith mcp` grants no capabilities beyond what `lightsmith` already has for that user. No MCP tool requires elevation.
+- **User responsibility.** If a user points their agent at Lightsmith, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
+- **No per-LED streaming.** The finest addressable target in the MVP is a device zone (`zone:<device-id>/<zone-name>`).
+
+### Deferred past the MVP
+
+The following features are intentionally out of scope for the MVP and are not available yet:
+
+- Undo / undo stack
+- MCP resources and MCP prompts (and additional tools such as `describe_layout`, `set_leds`, `set_mode`, `list_effects`, `set_effect_param`, `list_profiles`, `delete_profile`, `undo`, `rescan`)
+- `lightsmith schema`
+- Installable agent skill (`packaging/agent-skill/`)
+- `[agents]` policy configuration in `config.toml`
+- Streamable-HTTP (or any non-stdio) MCP transport
+
+## Troubleshooting
+
+- **Service not running (`daemon_unavailable`, exit `4`):** Run `lightsmith daemon status` to check connectivity. Ask the user to start the service (`lightsmithd start`) or install it (`lightsmithd install`) from an elevated prompt. If no service is installed, use `--standalone` (`lightsmith mcp --standalone`), or `lightsmithd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`).
+- **Untrusted pipe server (`permission_denied`, `reason: "untrusted_server"`, exit `5`):** Before writing any data to `\\.\pipe\lightsmith`, `lightsmith-client` verifies via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Lightsmith` service PID) or as the current user. If another process squats the pipe, nothing is sent and both CLI and MCP fail with `untrusted_server`. Check for a rogue process holding the pipe and reinstall the service with `lightsmithd install --force` from an elevated prompt.
+- **Non-elevated install (`permission_denied`, `reason: "not_elevated"`, exit `5`):** `lightsmithd install`, `uninstall`, `start`, and `stop` require Administrator privileges. Reopen the terminal as Administrator and re-run. Everyday `lightsmith` and `lightsmith mcp` calls do not require elevation.
+- **Hardware ownership conflict (`ownership_conflict`, exit `7`):** Only one Lightsmith process can hold `Global\Lightsmith.HardwareOwner`. If `lightsmith --standalone`, `lightsmith mcp --standalone`, or `lightsmithd run` exits `7`, drop `--standalone` to talk to the running service, or stop the other Lightsmith instance.
+- **Busy devices or competing software:** Check `conflicts` in `list_devices` (or `warning:` lines in `lightsmith devices`). Devices held exclusively by vendor software (e.g. iCUE, SignalRGB, OpenRGB, Armoury Crate, MSI Center, G HUB, Synapse, NZXT CAM, L-Connect) report status `busy` and outcome `deferred` until the conflicting software is closed. Relay the device's `hint` to the user.
