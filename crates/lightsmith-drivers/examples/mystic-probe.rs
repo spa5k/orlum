@@ -69,13 +69,15 @@ fn main() {
         iface.interface_number, iface.usage_page, iface.usage
     );
 
-    let mut t = match lightsmith_drivers::hid::transport::open_interface(&iface.path, "Mystic Light probe") {
-        Ok(t) => t,
-        Err(e) => {
-            println!("open failed: {e}");
-            return;
-        }
-    };
+    let mut t =
+        match lightsmith_drivers::hid::transport::open_interface(&iface.path, "Mystic Light probe")
+        {
+            Ok(t) => t,
+            Err(e) => {
+                println!("open failed: {e}");
+                return;
+            }
+        };
 
     match t.report_descriptor() {
         Ok(d) => {

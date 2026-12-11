@@ -7,7 +7,7 @@
 | Bus | Driver | Devices matched | Direct | Hardware modes | RGBW | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
 | `virtual` | `virtual` | Opt-in demo devices (disabled by default) | Yes | Yes | Strip optional | Automated tests |
-| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | Read-only probe on MAG X870E TOMAHAWK WIFI; live writes not yet tested |
+| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | Smoke-tested on MAG X870E TOMAHAWK WIFI; set LED counts per header in `[hid.msi_mysticlight]` |
 | `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | Compile & golden-tested only (no hardware test yet) |
 | `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | Unit & fake-controller tested (no ESP32 hardware test yet) |
 
