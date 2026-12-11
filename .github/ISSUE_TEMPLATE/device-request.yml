@@ -1,0 +1,62 @@
+name: Device support request
+description: Request support for an RGB device
+labels: ["device-request"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Vendor and model
+      description: Full manufacturer and product name.
+      placeholder: "Corsair K70 RGB Pro"
+    validations:
+      required: true
+
+  - type: input
+    id: vid
+    attributes:
+      label: USB VID (Vendor ID)
+      description: 4-digit hexadecimal USB Vendor ID (e.g. from Device Manager or `lightsmith --json devices`).
+      placeholder: "1b1c"
+    validations:
+      required: true
+
+  - type: input
+    id: pid
+    attributes:
+      label: USB PID (Product ID)
+      description: 4-digit hexadecimal USB Product ID.
+      placeholder: "1b93"
+    validations:
+      required: true
+
+  - type: textarea
+    id: devices_json
+    attributes:
+      label: "`lightsmith --json devices` output"
+      description: Paste the output of `lightsmith --json devices` (or note if the device does not appear).
+      render: json
+    validations:
+      required: true
+
+  - type: dropdown
+    id: openrgb_support
+    attributes:
+      label: OpenRGB support
+      description: Does OpenRGB currently support this device?
+      options:
+        - "Yes (works in OpenRGB)"
+        - "Partial / in progress"
+        - "No"
+        - "Unknown"
+    validations:
+      required: true
+
+  - type: textarea
+    id: capture
+    attributes:
+      label: USB capture or protocol notes (optional)
+      description: >-
+        Attach or link a USBPcap/Wireshark capture of the vendor software changing colors/modes,
+        or link to protocol documentation or the upstream OpenRGB controller source file.
+    validations:
+      required: false

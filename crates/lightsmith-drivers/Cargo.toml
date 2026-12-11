@@ -1,0 +1,36 @@
+[package]
+name = "lightsmith-drivers"
+description = "Driver contracts (Device, Detector, Bus, Transport) and the device drivers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+lightsmith-core.workspace = true
+serde.workspace = true
+tracing.workspace = true
+serde_json = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
+mdns-sd = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# hidapi is only built with its `windows-native` backend; other OSes get a stub HID bus.
+hidapi = { workspace = true, optional = true }
+windows = { workspace = true, optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+    "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_System_Com",
+] }
+
+[features]
+default = ["virtual", "hid", "net"]
+virtual = []
+hid = ["dep:hidapi", "dep:windows"]
+net = ["dep:ureq", "dep:serde_json", "dep:mdns-sd", "dep:windows"]

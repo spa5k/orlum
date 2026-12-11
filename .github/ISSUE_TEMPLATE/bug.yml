@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a bug in Lightsmith
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Lightsmith version
+      description: Output of `lightsmith --version` and `lightsmithd --version`.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows_build
+    attributes:
+      label: Windows build
+      description: Run `winver` or `systeminfo` to find your Windows 11 version and OS build.
+      placeholder: "Windows 11 24H2 (Build 26100.xxxx)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands or actions that trigger the issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead (include CLI output or error codes).
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: >-
+        Logs from `%ProgramData%\Lightsmith\logs\` (Windows service),
+        `%LOCALAPPDATA%\Lightsmith\logs\` (`lightsmithd run` / standalone),
+        or `%LIGHTSMITH_HOME%\logs\` if overridden.
+      render: text
+    validations:
+      required: false
