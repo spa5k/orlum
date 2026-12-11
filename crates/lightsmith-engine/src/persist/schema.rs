@@ -1,0 +1,535 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lightsmith contributors
+//! Versioned TOML schema (schema 1), serialization, migration, and validation (design D8).
+
+use std::collections::BTreeMap;
+use std::str::FromStr;
+
+use lightsmith_core::{
+    DeviceId, EffectInfo, Error, ParamKind, ParamSpec, ParamValue, Result, Source, parse_color,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::hooks::{DesiredEntry, DesiredSnapshot};
+
+/// Current file schema version emitted by `state.toml` and profile writers.
+pub const CURRENT_SCHEMA: u32 = 1;
+
+/// File-level schema or parse error during two-phase TOML loading.
+#[derive(Debug)]
+pub(crate) enum SchemaError {
+    InvalidToml(String),
+    MissingSchema,
+    InvalidSchema(String),
+    NewerSchema { found: i64, supported: u32 },
+    InvalidDevices(String),
+}
+
+/// One individually invalid device entry skipped while loading `state.toml`.
+#[derive(Debug)]
+pub(crate) struct SkippedEntry {
+    pub device_id: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize)]
+struct PersistedFile {
+    schema: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
+    devices: BTreeMap<DeviceId, PersistedEntry>,
+}
+
+#[derive(Debug, Serialize)]
+struct PersistedEntry {
+    brightness: f64,
+    source: Source,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawEntry {
+    #[serde(default = "default_brightness")]
+    brightness: f64,
+    source: Source,
+}
+
+fn default_brightness() -> f64 {
+    1.0
+}
+
+/// Serialize a [`DesiredSnapshot`] to versioned TOML (`schema = 1`).
+///
+/// Unmanaged (`source: None`) and reserved (`Source::External`) entries are omitted.
+/// Uniform `Source::Static` color lists collapse to a single color.
+pub(crate) fn serialize_snapshot(
+    snapshot: &DesiredSnapshot,
+    description: Option<&str>,
+) -> Result<String> {
+    let mut devices = BTreeMap::new();
+    for (id, entry) in snapshot {
+        let Some(source) = &entry.source else {
+            continue;
+        };
+        if matches!(source, Source::External) {
+            continue;
+        }
+        devices.insert(
+            id.clone(),
+            PersistedEntry {
+                brightness: f32_to_clean_f64(entry.brightness.clamp(0.0, 1.0)),
+                source: normalize_source_for_write(source),
+            },
+        );
+    }
+
+    let file = PersistedFile {
+        schema: CURRENT_SCHEMA,
+        description: description.map(str::to_owned),
+        devices,
+    };
+
+    toml::to_string_pretty(&file)
+        .map_err(|err| Error::internal(format!("failed to serialize TOML: {err}")))
+}
+
+/// Two-phase load: parse into `toml::Value`, require and validate integer `schema`, and run
+/// migrations up to [`CURRENT_SCHEMA`].
+pub(crate) fn parse_versioned_table(text: &str) -> std::result::Result<toml::Table, SchemaError> {
+    let value: toml::Value = toml::from_str(text).map_err(|err| {
+        let position = err
+            .span()
+            .map(|span| {
+                let (line, col) = line_col(text, span.start);
+                format!(" at line {line}, column {col}")
+            })
+            .unwrap_or_default();
+        let detail = err.message().trim();
+        SchemaError::InvalidToml(format!("invalid TOML{position}: {detail}"))
+    })?;
+
+    let mut table = match value {
+        toml::Value::Table(t) => t,
+        _ => {
+            return Err(SchemaError::InvalidToml(
+                "top-level document must be a TOML table".to_owned(),
+            ));
+        }
+    };
+
+    let Some(schema_val) = table.get("schema") else {
+        return Err(SchemaError::MissingSchema);
+    };
+    let Some(schema) = schema_val.as_integer() else {
+        return Err(SchemaError::InvalidSchema(format!(
+            "'schema' must be a positive integer, got {}",
+            schema_val.type_str()
+        )));
+    };
+    if schema < 1 {
+        return Err(SchemaError::InvalidSchema(format!(
+            "'schema' must be >= 1, got {schema}"
+        )));
+    }
+    if schema > i64::from(CURRENT_SCHEMA) {
+        return Err(SchemaError::NewerSchema {
+            found: schema,
+            supported: CURRENT_SCHEMA,
+        });
+    }
+
+    migrate_table(&mut table, schema as u32);
+    Ok(table)
+}
+
+/// Parse device entries leniently for `state.toml`: valid entries are kept and invalid ones
+/// are returned in `skipped` so the caller can emit `state_entry_skipped` warnings.
+pub(crate) fn parse_state_entries(
+    table: &toml::Table,
+) -> std::result::Result<(DesiredSnapshot, Vec<SkippedEntry>), SchemaError> {
+    let Some(devices_val) = table.get("devices") else {
+        return Ok((DesiredSnapshot::new(), Vec::new()));
+    };
+    let Some(devices_table) = devices_val.as_table() else {
+        return Err(SchemaError::InvalidDevices(format!(
+            "'devices' must be a table, got {}",
+            devices_val.type_str()
+        )));
+    };
+
+    let mut snapshot = DesiredSnapshot::new();
+    let mut skipped = Vec::new();
+
+    for (raw_id, entry_val) in devices_table {
+        let device_id = match DeviceId::from_str(raw_id) {
+            Ok(id) => id,
+            Err(err) => {
+                skipped.push(SkippedEntry {
+                    device_id: raw_id.clone(),
+                    reason: err.message().to_owned(),
+                });
+                continue;
+            }
+        };
+
+        match parse_entry(entry_val) {
+            Ok(entry) => {
+                snapshot.insert(device_id, entry);
+            }
+            Err(reason) => {
+                skipped.push(SkippedEntry {
+                    device_id: device_id.to_string(),
+                    reason,
+                });
+            }
+        }
+    }
+
+    Ok((snapshot, skipped))
+}
+
+/// Parse and strictly validate a profile TOML file.
+///
+/// Any syntax, schema, or entry error fails the whole parse. Error messages reference
+/// `profile_name` (never a filesystem path).
+pub(crate) fn parse_profile_snapshot(profile_name: &str, text: &str) -> Result<DesiredSnapshot> {
+    let table = parse_versioned_table(text).map_err(|err| match err {
+        SchemaError::InvalidToml(msg) => {
+            Error::invalid_params(format!("profile '{profile_name}' has {msg}"))
+        }
+        SchemaError::MissingSchema => Error::invalid_params(format!(
+            "profile '{profile_name}' is missing required 'schema' field"
+        )),
+        SchemaError::InvalidSchema(msg) => {
+            Error::invalid_params(format!("profile '{profile_name}': {msg}"))
+        }
+        SchemaError::NewerSchema { found, supported } => Error::unsupported(format!(
+            "profile '{profile_name}' uses schema {found}, but this version supports up to schema {supported}"
+        ))
+        .with_hint("Upgrade Lightsmith to load profiles created by a newer version."),
+        SchemaError::InvalidDevices(msg) => {
+            Error::invalid_params(format!("profile '{profile_name}': {msg}"))
+        }
+    })?;
+
+    if let Some(desc) = table.get("description")
+        && !desc.is_str()
+    {
+        return Err(Error::invalid_params(format!(
+            "profile '{profile_name}': 'description' must be a string, got {}",
+            desc.type_str()
+        )));
+    }
+
+    let Some(devices_val) = table.get("devices") else {
+        return Ok(DesiredSnapshot::new());
+    };
+    let Some(devices_table) = devices_val.as_table() else {
+        return Err(Error::invalid_params(format!(
+            "profile '{profile_name}': 'devices' must be a table, got {}",
+            devices_val.type_str()
+        )));
+    };
+
+    let mut snapshot = DesiredSnapshot::new();
+    for (raw_id, entry_val) in devices_table {
+        let device_id = DeviceId::from_str(raw_id).map_err(|err| {
+            Error::invalid_params(format!(
+                "profile '{profile_name}' has invalid device id '{raw_id}': {}",
+                err.message()
+            ))
+        })?;
+        let entry = parse_entry(entry_val).map_err(|reason| {
+            Error::invalid_params(format!(
+                "profile '{profile_name}', device '{device_id}': {reason}"
+            ))
+        })?;
+        snapshot.insert(device_id, entry);
+    }
+
+    Ok(snapshot)
+}
+
+/// Convert typed [`ParamValue`]s into raw JSON values for [`crate::hooks::EffectProvider::validate`].
+pub(crate) fn params_to_json(
+    params: &BTreeMap<String, ParamValue>,
+) -> Result<BTreeMap<String, serde_json::Value>> {
+    let mut out = BTreeMap::new();
+    for (k, v) in params {
+        let json_val = serde_json::to_value(v).map_err(|err| {
+            Error::invalid_params(format!("parameter '{k}' has invalid value: {err}"))
+        })?;
+        out.insert(k.clone(), json_val);
+    }
+    Ok(out)
+}
+
+/// Validate and normalize an effect source against the engine's `effects.list` metadata.
+///
+/// Used by `ProfilesHandler` before `apply_entries` so unknown effects or bad params fail
+/// the whole `profiles.load` up front with `invalid_params`.
+pub(crate) fn validate_effect_against_infos(
+    profile_name: &str,
+    device_id: &DeviceId,
+    effect_id: &str,
+    params: &BTreeMap<String, ParamValue>,
+    effects: &[EffectInfo],
+) -> Result<BTreeMap<String, ParamValue>> {
+    let Some(info) = effects.iter().find(|e| e.id == effect_id) else {
+        let available: Vec<&str> = effects.iter().map(|e| e.id.as_str()).collect();
+        let err = Error::invalid_params(format!(
+            "profile '{profile_name}', device '{device_id}': unknown effect '{effect_id}'"
+        ));
+        return Err(if available.is_empty() {
+            err
+        } else {
+            err.with_hint(format!("Available effects: {}.", available.join(", ")))
+        });
+    };
+
+    for key in params.keys() {
+        if !info.params.iter().any(|spec| spec.key == *key) {
+            let err = Error::invalid_params(format!(
+                "profile '{profile_name}', device '{device_id}', effect '{effect_id}': unknown parameter '{key}'"
+            ));
+            let err = if info.params.is_empty() {
+                err.with_hint(format!("Effect '{effect_id}' takes no parameters."))
+            } else {
+                let keys: Vec<&str> = info.params.iter().map(|p| p.key.as_str()).collect();
+                err.with_hint(format!("Valid parameters: {}.", keys.join(", ")))
+            };
+            return Err(err);
+        }
+    }
+
+    let mut normalized = BTreeMap::new();
+    for spec in &info.params {
+        let value = match params.get(&spec.key) {
+            Some(val) => validate_param(profile_name, device_id, effect_id, spec, val)?,
+            None => spec.default.clone(),
+        };
+        normalized.insert(spec.key.clone(), value);
+    }
+
+    Ok(normalized)
+}
+
+fn validate_param(
+    profile_name: &str,
+    device_id: &DeviceId,
+    effect_id: &str,
+    spec: &ParamSpec,
+    val: &ParamValue,
+) -> Result<ParamValue> {
+    let ctx = || format!("profile '{profile_name}', device '{device_id}', effect '{effect_id}'");
+    match &spec.kind {
+        ParamKind::Color => match val {
+            ParamValue::Color(rgb) => Ok(ParamValue::Color(*rgb)),
+            ParamValue::Enum(s) => parse_color(s).map(ParamValue::Color).map_err(|e| {
+                Error::invalid_params(format!(
+                    "{}, parameter '{}': {}",
+                    ctx(),
+                    spec.key,
+                    e.message()
+                ))
+            }),
+            other => Err(Error::invalid_params(format!(
+                "{}, parameter '{}' must be a color, got {}",
+                ctx(),
+                spec.key,
+                param_type_name(other)
+            ))),
+        },
+        ParamKind::ColorList { min_len, max_len } => match val {
+            ParamValue::ColorList(colors) => {
+                if !(*min_len..=*max_len).contains(&colors.len()) {
+                    return Err(Error::invalid_params(format!(
+                        "{}, parameter '{}' requires {min_len}..={max_len} colors, got {}",
+                        ctx(),
+                        spec.key,
+                        colors.len()
+                    )));
+                }
+                Ok(ParamValue::ColorList(colors.clone()))
+            }
+            other => Err(Error::invalid_params(format!(
+                "{}, parameter '{}' must be a list of {min_len}..={max_len} colors, got {}",
+                ctx(),
+                spec.key,
+                param_type_name(other)
+            ))),
+        },
+        ParamKind::Number { min, max, step, .. } => match val {
+            ParamValue::Number(v) => {
+                if !v.is_finite() || !(*min..=*max).contains(v) {
+                    return Err(Error::invalid_params(format!(
+                        "{}, parameter '{}' value {v} is outside allowed range {min}..={max}",
+                        ctx(),
+                        spec.key
+                    )));
+                }
+                let snapped = if step.is_finite() && *step > 0.0 {
+                    snap_to_step(*v, *min, *max, *step)
+                } else if *v == 0.0 {
+                    0.0
+                } else {
+                    *v
+                };
+                Ok(ParamValue::Number(snapped))
+            }
+            other => Err(Error::invalid_params(format!(
+                "{}, parameter '{}' must be a number in range {min}..={max}, got {}",
+                ctx(),
+                spec.key,
+                param_type_name(other)
+            ))),
+        },
+        ParamKind::Enum { options } => match val {
+            ParamValue::Enum(s) if options.iter().any(|opt| opt == s) => {
+                Ok(ParamValue::Enum(s.clone()))
+            }
+            ParamValue::Enum(s) => Err(Error::invalid_params(format!(
+                "{}, invalid value '{s}' for parameter '{}' (allowed: {})",
+                ctx(),
+                spec.key,
+                options.join(", ")
+            ))),
+            other => Err(Error::invalid_params(format!(
+                "{}, parameter '{}' must be one of [{}], got {}",
+                ctx(),
+                spec.key,
+                options.join(", "),
+                param_type_name(other)
+            ))),
+        },
+        ParamKind::Bool => match val {
+            ParamValue::Bool(b) => Ok(ParamValue::Bool(*b)),
+            other => Err(Error::invalid_params(format!(
+                "{}, parameter '{}' must be a boolean, got {}",
+                ctx(),
+                spec.key,
+                param_type_name(other)
+            ))),
+        },
+    }
+}
+
+fn parse_entry(value: &toml::Value) -> std::result::Result<DesiredEntry, String> {
+    if !value.is_table() {
+        return Err(format!("expected a table, got {}", value.type_str()));
+    }
+    let raw =
+        RawEntry::deserialize(value.clone()).map_err(|err| err.message().trim().to_owned())?;
+
+    if !raw.brightness.is_finite() || !(0.0..=1.0).contains(&raw.brightness) {
+        return Err(format!(
+            "brightness {} is out of range; expected 0.0–1.0",
+            raw.brightness
+        ));
+    }
+
+    match &raw.source {
+        Source::Off => {}
+        Source::Static { colors } => {
+            if colors.is_empty() {
+                return Err("static source must contain at least one color".to_owned());
+            }
+        }
+        Source::HardwareMode { mode_name, .. } => {
+            if mode_name.trim().is_empty() {
+                return Err("hardware_mode source 'mode_name' cannot be empty".to_owned());
+            }
+        }
+        Source::Effect { effect_id, .. } => {
+            if effect_id.trim().is_empty() {
+                return Err("effect source 'effect_id' cannot be empty".to_owned());
+            }
+        }
+        Source::External => {
+            return Err("external source is reserved and not supported".to_owned());
+        }
+    }
+
+    Ok(DesiredEntry {
+        source: Some(raw.source),
+        brightness: raw.brightness as f32,
+    })
+}
+
+fn normalize_source_for_write(source: &Source) -> Source {
+    match source {
+        Source::Static { colors } if colors.len() > 1 && colors.iter().all(|c| *c == colors[0]) => {
+            Source::Static {
+                colors: vec![colors[0]],
+            }
+        }
+        other => other.clone(),
+    }
+}
+
+fn f32_to_clean_f64(v: f32) -> f64 {
+    if !v.is_finite() {
+        return 1.0;
+    }
+    v.to_string().parse::<f64>().unwrap_or(f64::from(v))
+}
+
+fn migrate_table(table: &mut toml::Table, version: u32) {
+    if version < CURRENT_SCHEMA {
+        // Future schema migrations (e.g. v1 -> v2) run sequentially here.
+        table.insert(
+            "schema".to_owned(),
+            toml::Value::Integer(i64::from(CURRENT_SCHEMA)),
+        );
+    }
+}
+
+fn line_col(text: &str, offset: usize) -> (usize, usize) {
+    let prefix = &text[..offset.min(text.len())];
+    let line = prefix.matches('\n').count() + 1;
+    let col = prefix.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (line, col)
+}
+
+fn param_type_name(val: &ParamValue) -> &'static str {
+    match val {
+        ParamValue::Bool(_) => "boolean",
+        ParamValue::Number(_) => "number",
+        ParamValue::Color(_) => "color",
+        ParamValue::ColorList(_) => "color_list",
+        ParamValue::Enum(_) => "string",
+        _ => "unknown",
+    }
+}
+
+fn snap_to_step(v: f64, min: f64, max: f64, step: f64) -> f64 {
+    let steps = ((v - min) / step).round();
+    let decimal_scale = match (decimal_places(min), decimal_places(step)) {
+        (Some(p_min), Some(p_step)) => Some(10_f64.powi(p_min.max(p_step))),
+        _ => None,
+    };
+
+    let clean = |x: f64| match decimal_scale {
+        Some(scale) => (x * scale).round() / scale,
+        None => x,
+    };
+
+    let mut snapped = clean(min + steps * step);
+    if snapped > max {
+        let prev = clean(min + (steps - 1.0) * step);
+        snapped = if prev >= min { prev } else { max };
+    }
+    snapped = snapped.clamp(min, max);
+    if snapped == 0.0 { 0.0 } else { snapped }
+}
+
+fn decimal_places(x: f64) -> Option<i32> {
+    for p in 0..=9 {
+        let scale = 10_f64.powi(p);
+        let scaled = x * scale;
+        if (scaled - scaled.round()).abs() <= 1e-9 * scaled.abs().max(1.0) {
+            return Some(p);
+        }
+    }
+    None
+}
