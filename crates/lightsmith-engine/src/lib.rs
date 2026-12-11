@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The device engine: workers, registry, desired state, selectors and the request handler.
+
+pub mod config;
+pub mod diagnostics;
+mod engine;
+pub mod events;
+mod handler;
+pub mod hooks;
+pub mod ownership;
+pub mod persist;
+mod select;
+mod worker;
+
+pub use config::{EngineConfig, OnExit};
+pub use engine::{Engine, EngineOptions, HostMode, WAIT_SCAN_BOUND};
+pub use events::{SUBSCRIPTION_CAPACITY, Subscription};
+pub use handler::{WAIT_BOUND, summary_of};
+pub use hooks::{
+    DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, FrameSink, StatePersistence,
+};
+pub use worker::COMMAND_QUEUE_CAPACITY;

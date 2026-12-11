@@ -1,0 +1,898 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lightsmith contributors
+//! The engine: device registry, scanning, desired-state store and lifecycle.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use crossbeam_channel::Sender;
+use lightsmith_core::paths::Paths;
+use lightsmith_core::{
+    Caps, DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
+};
+use lightsmith_drivers::{
+    Bus, Candidate, Detector, DriversConfig, classify_open_error, find_detector,
+};
+use lightsmith_proto::types::{
+    ClientInfo, ConnectedClient, DevicesRescanResult, LastChange, Notification, Warning,
+    capabilities,
+};
+use time::OffsetDateTime;
+
+use crate::config::{EngineConfig, OnExit};
+use crate::diagnostics::conflicts::ConflictState;
+use crate::events::{EventBus, Subscription, lock};
+use crate::hooks::{DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, StatePersistence};
+use crate::worker::{self, WorkerCtx, WorkerShared};
+
+/// Bound for `devices.list {wait_scan: true}`.
+pub const WAIT_SCAN_BOUND: Duration = Duration::from_secs(5);
+/// How long `devices.rescan` waits for the opens it started.
+const RESCAN_WAIT: Duration = Duration::from_secs(1);
+
+/// Session-change listener: `(session_id, reason)`.
+pub type SessionListener = Box<dyn Fn(u32, u32) + Send + Sync>;
+
+/// Reports `(spawn index, published id)` when a rescan-started open finishes.
+type OpenReport = Sender<(usize, Option<DeviceId>)>;
+
+/// How the engine is hosted; reported as `daemon.status` `mode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HostMode {
+    Service,
+    Run,
+    Standalone,
+}
+
+impl HostMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Service => "service",
+            Self::Run => "run",
+            Self::Standalone => "standalone",
+        }
+    }
+}
+
+/// Everything the host passes to [`Engine::new`].
+pub struct EngineOptions {
+    pub mode: HostMode,
+    /// Data root (`config.toml` lives at `paths.config_file()`).
+    pub paths: Paths,
+    /// Test instance name; `Some(_)` forces virtual-only buses.
+    pub instance: Option<String>,
+    /// `--virtual`: enable the virtual bus regardless of configuration.
+    pub virtual_override: bool,
+    pub daemon_version: String,
+    /// Already loaded by the host via [`crate::config::load`].
+    pub config: EngineConfig,
+    pub config_warnings: Vec<Warning>,
+    pub effect_provider: Option<Arc<dyn EffectProvider>>,
+    pub persistence: Option<Arc<dyn StatePersistence>>,
+}
+
+pub(crate) struct Store {
+    pub entries: DesiredSnapshot,
+    pub active_profile: Option<String>,
+    pub last_changes: BTreeMap<DeviceId, LastChange>,
+    /// Devices an effect provider is currently rendering.
+    pub effects: BTreeSet<DeviceId>,
+}
+
+#[derive(Default)]
+struct ScanState {
+    pending: usize,
+    opening: BTreeSet<DeviceId>,
+    initial_done: bool,
+}
+
+/// The device engine. Shared by the daemon and standalone mode through
+/// [`lightsmith_proto::session::RequestHandler`].
+pub struct Engine {
+    pub(crate) me: Weak<Engine>,
+    pub(crate) mode: HostMode,
+    pub(crate) paths: Paths,
+    pub(crate) instance: Option<String>,
+    pub(crate) daemon_version: String,
+    config: EngineConfig,
+    pub(crate) effect_provider: Option<Arc<dyn EffectProvider>>,
+    pub(crate) persistence: Option<Arc<dyn StatePersistence>>,
+    pub(crate) started_at: OffsetDateTime,
+    pub(crate) started: Instant,
+    buses: Vec<Box<dyn Bus>>,
+    pub(crate) devices: RwLock<BTreeMap<DeviceId, Arc<WorkerShared>>>,
+    pub(crate) store: Mutex<Store>,
+    pub(crate) events: Arc<EventBus>,
+    scan: Mutex<ScanState>,
+    scan_cv: Condvar,
+    threads: Mutex<Vec<JoinHandle<()>>>,
+    pub(crate) clients: Mutex<BTreeMap<u64, ConnectedClient>>,
+    next_client: AtomicU64,
+    warnings: Mutex<Vec<Warning>>,
+    capabilities: Mutex<Vec<String>>,
+    session_listeners: Mutex<Vec<SessionListener>>,
+    suspended: AtomicBool,
+    shutting_down: AtomicBool,
+    started_flag: AtomicBool,
+    /// Serializes plan-then-commit of mutations.
+    pub(crate) mutation: Mutex<()>,
+    rescan_lock: Mutex<()>,
+    /// Background (hotplug/discovery) rescans: 0 idle, 1 running, 2 running + one queued.
+    bg_rescan: AtomicU8,
+    pub(crate) conflict_state: ConflictState,
+}
+
+impl Engine {
+    /// Build an engine. Performs no I/O; call [`Engine::start`] to restore and scan.
+    pub fn new(opts: EngineOptions) -> Arc<Engine> {
+        let mut caps = vec![
+            capabilities::DEVICES.to_owned(),
+            capabilities::STATE_STATIC.to_owned(),
+            capabilities::STATE_MODE.to_owned(),
+            capabilities::STATE_OFF.to_owned(),
+            capabilities::EVENTS.to_owned(),
+        ];
+        if opts.effect_provider.is_some() {
+            caps.push(capabilities::STATE_EFFECT.to_owned());
+            caps.push(capabilities::EFFECTS.to_owned());
+        }
+
+        #[cfg(windows)]
+        caps.push(capabilities::DIAGNOSTICS_CONFLICTS.to_owned());
+
+        let mut virt = opts.config.r#virtual.clone();
+        virt.enabled = opts.virtual_override || opts.config.virtual_enabled();
+        // A named test instance only ever sees the virtual bus.
+        let mut drivers_cfg = DriversConfig::new().with_virtual(virt);
+        if opts.instance.is_none() {
+            if opts.config.buses.hid {
+                drivers_cfg.hid = Some(opts.config.hid.clone());
+            }
+            if opts.config.buses.wled {
+                drivers_cfg.wled = Some(opts.config.wled.clone());
+            }
+        }
+        let buses = lightsmith_drivers::buses(&drivers_cfg);
+        tracing::info!(
+            buses = ?buses.iter().map(|b| b.name()).collect::<Vec<_>>(),
+            "driver buses enabled"
+        );
+
+        let now = OffsetDateTime::now_utc();
+        Arc::new_cyclic(|me| Engine {
+            me: me.clone(),
+            mode: opts.mode,
+            paths: opts.paths,
+            instance: opts.instance,
+            daemon_version: opts.daemon_version,
+            config: opts.config,
+            effect_provider: opts.effect_provider,
+            persistence: opts.persistence,
+            started_at: now,
+            started: Instant::now(),
+            buses,
+            devices: RwLock::new(BTreeMap::new()),
+            store: Mutex::new(Store {
+                entries: BTreeMap::new(),
+                active_profile: None,
+                last_changes: BTreeMap::new(),
+                effects: BTreeSet::new(),
+            }),
+            events: Arc::new(EventBus::default()),
+            scan: Mutex::new(ScanState::default()),
+            scan_cv: Condvar::new(),
+            threads: Mutex::new(Vec::new()),
+            clients: Mutex::new(BTreeMap::new()),
+            next_client: AtomicU64::new(1),
+            warnings: Mutex::new(opts.config_warnings),
+            capabilities: Mutex::new(caps),
+            session_listeners: Mutex::new(Vec::new()),
+            suspended: AtomicBool::new(false),
+            shutting_down: AtomicBool::new(false),
+            started_flag: AtomicBool::new(false),
+            mutation: Mutex::new(()),
+            rescan_lock: Mutex::new(()),
+            bg_rescan: AtomicU8::new(0),
+            conflict_state: ConflictState::default(),
+        })
+    }
+
+    /// Restore state from the persistence provider and start the initial scan on a
+    /// background thread. Returns immediately. Calling it twice has no effect.
+    pub fn start(&self) {
+        if self.started_flag.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let Some(me) = self.me.upgrade() else {
+            return;
+        };
+        for bus in &self.buses {
+            let weak = self.me.clone();
+            let bus_name = bus.name();
+            bus.set_change_notifier(Arc::new(move || {
+                tracing::debug!(bus = bus_name, "bus change notification");
+                if let Some(e) = weak.upgrade() {
+                    e.request_background_rescan();
+                }
+            }));
+        }
+        self.start_conflict_watch();
+        let handle = std::thread::Builder::new()
+            .name("lightsmith-scan".to_owned())
+            .spawn(move || {
+                if let Some(p) = me.persistence.clone() {
+                    match p.load() {
+                        Ok(entries) => {
+                            let n = entries.len();
+                            lock(&me.store).entries.extend(entries);
+                            tracing::info!(entries = n, "restored desired state");
+                        }
+                        Err(e) => {
+                            tracing::warn!(error = %e, "failed to restore desired state");
+                            me.add_warning(Warning {
+                                code: "state_restore_failed".to_owned(),
+                                message: format!("could not restore the saved state: {e}"),
+                                hint: e.hint().map(str::to_owned),
+                            });
+                        }
+                    }
+                }
+                me.scan_buses(None);
+                let mut scan = lock(&me.scan);
+                scan.initial_done = true;
+                drop(scan);
+                me.scan_cv.notify_all();
+            });
+        match handle {
+            Ok(h) => lock(&self.threads).push(h),
+            Err(e) => tracing::error!(error = %e, "failed to spawn scan thread"),
+        }
+    }
+
+    /// The configuration the engine was built with.
+    pub fn config(&self) -> &EngineConfig {
+        &self.config
+    }
+
+    pub fn mode(&self) -> HostMode {
+        self.mode
+    }
+
+    pub fn paths(&self) -> &Paths {
+        &self.paths
+    }
+
+    pub fn instance(&self) -> Option<&str> {
+        self.instance.as_deref()
+    }
+
+    /// Subscribe to notifications (design D7). An empty `events` list means every event.
+    pub fn subscribe(
+        &self,
+        events: Vec<String>,
+        waker: Box<dyn Fn() + Send + Sync>,
+    ) -> Arc<Subscription> {
+        self.events.subscribe(events, waker)
+    }
+
+    /// Publish a notification to every subscriber (used by later changes, e.g.
+    /// `profile.changed`).
+    pub fn publish(&self, n: Notification) {
+        self.events.publish(n);
+    }
+
+    pub fn add_warning(&self, w: Warning) {
+        let mut ws = lock(&self.warnings);
+        if !ws
+            .iter()
+            .any(|x| x.code == w.code && x.message == w.message)
+        {
+            ws.push(w);
+        }
+    }
+
+    pub fn clear_warnings(&self, code: &str) {
+        lock(&self.warnings).retain(|w| w.code != code);
+    }
+
+    pub fn warnings(&self) -> Vec<Warning> {
+        lock(&self.warnings).clone()
+    }
+
+    /// Advertise an extra capability in `daemon.hello` (e.g. `profiles`).
+    pub fn add_capability(&self, cap: &str) {
+        let mut caps = lock(&self.capabilities);
+        if !caps.iter().any(|c| c == cap) {
+            caps.push(cap.to_owned());
+        }
+    }
+
+    pub(crate) fn capability_list(&self) -> Vec<String> {
+        lock(&self.capabilities).clone()
+    }
+
+    /// Register a listener for session-change events (mvp-03 console-user tracking).
+    pub fn add_session_listener(&self, listener: SessionListener) {
+        lock(&self.session_listeners).push(listener);
+    }
+
+    /// Forward a session change to the registered listeners. Never touches devices.
+    pub fn session_changed(&self, session_id: u32, reason: u32) {
+        let listeners = lock(&self.session_listeners);
+        if listeners.is_empty() {
+            tracing::debug!(session_id, reason, "session change (no listener)");
+            return;
+        }
+        for l in listeners.iter() {
+            l(session_id, reason);
+        }
+    }
+
+    /// Pause all device writes, including keepalives.
+    pub fn suspend(&self) {
+        tracing::info!("suspend: pausing device writes");
+        self.suspended.store(true, Ordering::SeqCst);
+        for d in self.device_list() {
+            d.set_suspended(true);
+        }
+    }
+
+    /// Resume writes, reopen failed devices and force a reapply of every desired state.
+    pub fn resume(&self) {
+        tracing::info!("resume: reapplying desired state");
+        self.suspended.store(false, Ordering::SeqCst);
+        for d in self.device_list() {
+            d.set_suspended(false);
+        }
+    }
+
+    /// Rescan every bus: publish new devices, remove vanished ones (same as `devices.rescan`).
+    pub fn rescan(&self) -> DevicesRescanResult {
+        let _guard = lock(&self.rescan_lock);
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let (spawned, removed) = self.scan_buses(Some(tx));
+        let deadline = Instant::now() + RESCAN_WAIT;
+        let mut result = DevicesRescanResult {
+            removed,
+            ..DevicesRescanResult::default()
+        };
+        let mut pending: BTreeSet<usize> = (0..spawned.len()).collect();
+        while !pending.is_empty() {
+            match rx.recv_deadline(deadline) {
+                Ok((idx, published)) => {
+                    pending.remove(&idx);
+                    if let Some(id) = published {
+                        result.added.push(id);
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        for idx in pending {
+            if let Some(Some(id)) = spawned.get(idx) {
+                result.opening.push(id.clone());
+            }
+        }
+        result.added.sort();
+        result.opening.sort();
+        result
+    }
+
+    /// Queue a rescan on a background thread (bus change notifications: HID hotplug, mDNS).
+    /// Coalesces: while one runs, at most one more is queued.
+    pub fn request_background_rescan(&self) {
+        if self.is_shutting_down() || !self.started_flag.load(Ordering::SeqCst) {
+            return;
+        }
+        // 0 -> 1 starts a thread; 1 -> 2 queues one; 2 stays.
+        let prev = self
+            .bg_rescan
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |s| Some((s + 1).min(2)))
+            .unwrap_or(2);
+        if prev != 0 {
+            return;
+        }
+        let Some(me) = self.me.upgrade() else {
+            self.bg_rescan.store(0, Ordering::SeqCst);
+            return;
+        };
+        let spawn = std::thread::Builder::new()
+            .name("lightsmith-rescan".to_owned())
+            .spawn(move || {
+                loop {
+                    if !me.is_shutting_down() {
+                        // Let the initial scan finish first so it is not duplicated.
+                        me.wait_scan(WAIT_SCAN_BOUND);
+                        let r = me.rescan();
+                        tracing::info!(
+                            added = r.added.len(),
+                            removed = r.removed.len(),
+                            opening = r.opening.len(),
+                            "background rescan"
+                        );
+                    }
+                    // 2 -> 1: run the queued one; 1 -> 0: done.
+                    let prev = me.bg_rescan.fetch_sub(1, Ordering::SeqCst);
+                    if prev <= 1 {
+                        break;
+                    }
+                }
+            });
+        if let Err(e) = spawn {
+            tracing::error!(error = %e, "failed to spawn rescan thread");
+            self.bg_rescan.store(0, Ordering::SeqCst);
+        }
+    }
+
+    /// Whether the initial scan is complete (no open in progress).
+    pub fn scan_complete(&self) -> bool {
+        let s = lock(&self.scan);
+        s.initial_done && s.pending == 0
+    }
+
+    /// Block until the initial scan completes or `bound` passes.
+    pub fn wait_scan(&self, bound: Duration) {
+        let deadline = Instant::now() + bound;
+        let mut s = lock(&self.scan);
+        while !(s.initial_done && s.pending == 0) {
+            let now = Instant::now();
+            if now >= deadline {
+                return;
+            }
+            s = self
+                .scan_cv
+                .wait_timeout(s, deadline - now)
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
+        }
+    }
+
+    /// Ids of every published device.
+    pub fn device_ids(&self) -> Vec<DeviceId> {
+        self.read_devices().keys().cloned().collect()
+    }
+
+    /// Current info and status of a published device.
+    pub fn device(&self, id: &DeviceId) -> Option<(DeviceInfo, StatusInfo)> {
+        self.read_devices().get(id).map(|d| (d.info(), d.status()))
+    }
+
+    /// Copy of the whole desired-state store (including devices not connected).
+    pub fn desired_snapshot(&self) -> DesiredSnapshot {
+        lock(&self.store).entries.clone()
+    }
+
+    pub fn active_profile(&self) -> Option<String> {
+        lock(&self.store).active_profile.clone()
+    }
+
+    /// Set (or clear) the active profile reported by `state.get`. Any later `state.*`
+    /// mutation clears it.
+    pub fn set_active_profile(&self, name: Option<String>) {
+        lock(&self.store).active_profile = name;
+    }
+
+    /// Apply on-exit behavior, flush the persistence provider and close every device,
+    /// bounded by `deadline`.
+    pub fn shutdown(&self, deadline: Duration) {
+        if self.shutting_down.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let end = Instant::now() + deadline;
+        tracing::info!("engine shutdown");
+        let running: Vec<DeviceId> = {
+            let mut store = lock(&self.store);
+            std::mem::take(&mut store.effects).into_iter().collect()
+        };
+        if let Some(p) = &self.effect_provider
+            && !running.is_empty()
+        {
+            p.stop(&running);
+        }
+        let entries = self.desired_snapshot();
+        for d in self.device_list() {
+            d.bump_epoch();
+            let managed = entries
+                .get(&d.id)
+                .and_then(|e| e.source.as_ref())
+                .is_some_and(|s| !matches!(s, Source::External));
+            let action = if managed {
+                self.config.on_exit.for_device(&d.id).clone()
+            } else {
+                OnExit::Keep
+            };
+            d.request_stop(action);
+        }
+        if let Some(p) = &self.persistence {
+            p.flush(end);
+        }
+        let threads = std::mem::take(&mut *lock(&self.threads));
+        loop {
+            if threads.iter().all(JoinHandle::is_finished) {
+                break;
+            }
+            if Instant::now() >= end {
+                for t in threads.iter().filter(|t| !t.is_finished()) {
+                    tracing::warn!(
+                        thread = t.thread().name().unwrap_or("?"),
+                        "device did not finish on-exit handling before the deadline"
+                    );
+                }
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        for t in threads {
+            let _ = t.join();
+        }
+    }
+
+    pub(crate) fn is_shutting_down(&self) -> bool {
+        self.shutting_down.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn read_devices(
+        &self,
+    ) -> std::sync::RwLockReadGuard<'_, BTreeMap<DeviceId, Arc<WorkerShared>>> {
+        self.devices
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn write_devices(
+        &self,
+    ) -> std::sync::RwLockWriteGuard<'_, BTreeMap<DeviceId, Arc<WorkerShared>>> {
+        self.devices
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn device_list(&self) -> Vec<Arc<WorkerShared>> {
+        self.read_devices().values().cloned().collect()
+    }
+
+    pub(crate) fn new_client_id(&self) -> u64 {
+        self.next_client.fetch_add(1, Ordering::SeqCst)
+    }
+
+    pub(crate) fn scan_running(&self) -> bool {
+        !self.scan_complete()
+    }
+
+    /// Enumerate every bus and open unknown candidates. Returns the provisional ids of the
+    /// spawned opens (by spawn index) and the removed device ids.
+    fn scan_buses(&self, report: Option<OpenReport>) -> (Vec<Option<DeviceId>>, Vec<DeviceId>) {
+        let mut spawned = Vec::new();
+        let mut removed = Vec::new();
+        for bus in &self.buses {
+            let bus_name = bus.name();
+            let candidates = match bus.scan() {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::warn!(bus = bus_name, error = %e, "bus scan failed");
+                    continue;
+                }
+            };
+            let mut seen = BTreeSet::new();
+            let mut all_identified = true;
+            for cand in candidates {
+                let Some(detector) = find_detector(bus.as_ref(), &cand) else {
+                    continue;
+                };
+                let known = detector.identify(&cand);
+                match &known {
+                    Some(id) => {
+                        seen.insert(id.clone());
+                        if let Some(d) = self.read_devices().get(id) {
+                            // Published but never/no longer opened: retry now.
+                            if d.status().status != DeviceStatus::Ok {
+                                d.retry_open();
+                            }
+                            continue;
+                        }
+                        if lock(&self.scan).opening.contains(id) {
+                            continue;
+                        }
+                    }
+                    None => all_identified = false,
+                }
+                let idx = spawned.len();
+                spawned.push(known.clone());
+                self.spawn_open(
+                    bus_name,
+                    detector,
+                    cand,
+                    known,
+                    report.clone().map(|tx| (idx, tx)),
+                );
+            }
+            if all_identified {
+                let gone: Vec<DeviceId> = self
+                    .read_devices()
+                    .iter()
+                    .filter(|(id, d)| d.bus == bus_name && !seen.contains(*id))
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                for id in gone {
+                    self.remove_device(&id);
+                    removed.push(id);
+                }
+            }
+        }
+        (spawned, removed)
+    }
+
+    fn remove_device(&self, id: &DeviceId) {
+        let Some(shared) = self.write_devices().remove(id) else {
+            return;
+        };
+        let was_effect = lock(&self.store).effects.remove(id);
+        if was_effect && let Some(p) = &self.effect_provider {
+            p.stop(std::slice::from_ref(id));
+        }
+        shared.bump_epoch();
+        shared.request_stop(OnExit::Keep);
+        tracing::info!(device_id = %id, bus = shared.bus, driver = shared.driver, "device removed");
+        self.events
+            .publish(Notification::DeviceRemoved { id: id.clone() });
+    }
+
+    fn spawn_open(
+        &self,
+        bus: &'static str,
+        detector: &'static dyn Detector,
+        cand: Candidate,
+        known: Option<DeviceId>,
+        report: Option<(usize, OpenReport)>,
+    ) {
+        let Some(me) = self.me.upgrade() else {
+            return;
+        };
+        {
+            let mut scan = lock(&self.scan);
+            scan.pending += 1;
+            if let Some(id) = &known {
+                scan.opening.insert(id.clone());
+            }
+        }
+        let label = cand.label();
+        let name = format!("lightsmith-dev:{label}");
+        let spawn = std::thread::Builder::new().name(name).spawn(move || {
+            let published = me.open_and_run(bus, detector, cand, known.clone(), report);
+            // `open_and_run` returns only after an unpublished open or after the worker stops.
+            let _ = published;
+        });
+        match spawn {
+            Ok(h) => {
+                let mut threads = lock(&self.threads);
+                threads.retain(|t| !t.is_finished());
+                threads.push(h);
+            }
+            Err(e) => {
+                tracing::error!(bus, candidate = %label, error = %e, "failed to spawn open thread");
+                let mut scan = lock(&self.scan);
+                scan.pending -= 1;
+            }
+        }
+    }
+
+    fn finish_open(&self, known: Option<&DeviceId>) {
+        let mut scan = lock(&self.scan);
+        scan.pending = scan.pending.saturating_sub(1);
+        if let Some(id) = known {
+            scan.opening.remove(id);
+        }
+        drop(scan);
+        self.scan_cv.notify_all();
+    }
+
+    /// Open one candidate; on success (or a classified failure) publish it and run its
+    /// worker on this thread.
+    fn open_and_run(
+        self: Arc<Self>,
+        bus: &'static str,
+        detector: &'static dyn Detector,
+        cand: Candidate,
+        known: Option<DeviceId>,
+        report: Option<(usize, OpenReport)>,
+    ) -> bool {
+        let driver = detector.name();
+        let label = cand.label();
+        let send_report = |id: Option<DeviceId>| {
+            if let Some((idx, tx)) = &report {
+                let _ = tx.send((*idx, id));
+            }
+        };
+
+        let (shared, dev) = match detector.open(&cand) {
+            Ok(dev) => {
+                let info = dev.info().clone();
+                if self.is_shutting_down() || self.read_devices().contains_key(&info.id) {
+                    let mut dev = dev;
+                    let _ = dev.close();
+                    self.finish_open(known.as_ref());
+                    send_report(None);
+                    return false;
+                }
+                tracing::info!(device_id = %info.id, bus, driver, name = %info.name, "device opened");
+                let (shared, cmd_rx, wake_rx) =
+                    WorkerShared::new(info, StatusInfo::ok(), true, bus, driver);
+                ((shared, cmd_rx, wake_rx), Some(dev))
+            }
+            Err(e) => match (classify_open_error(&e), known.clone()) {
+                (Some(status), Some(id)) if !self.is_shutting_down() => {
+                    let hint = self
+                        .conflict_hint(&id, status)
+                        .unwrap_or_else(|| e.hint().unwrap_or(e.message()).to_owned());
+                    tracing::warn!(device_id = %id, bus, driver, candidate = %label, status = %status, error = %e, "device open failed; will retry");
+                    let info = synthesized_info(id, &label);
+                    let (shared, cmd_rx, wake_rx) = WorkerShared::new(
+                        info,
+                        StatusInfo::new(status).with_hint(hint),
+                        false,
+                        bus,
+                        driver,
+                    );
+                    ((shared, cmd_rx, wake_rx), None)
+                }
+                _ => {
+                    tracing::warn!(device_id = "", bus, driver, candidate = %label, error = %e, "failed to open device; not published");
+                    self.finish_open(known.as_ref());
+                    send_report(None);
+                    return false;
+                }
+            },
+        };
+        let (shared, cmd_rx, wake_rx) = shared;
+        let id = shared.id.clone();
+        if self.suspended.load(Ordering::SeqCst) {
+            shared.set_suspended(true);
+        }
+        self.write_devices().insert(id.clone(), Arc::clone(&shared));
+        if known.as_ref() != Some(&id) {
+            lock(&self.scan).opening.remove(&id);
+        }
+        self.events.publish(Notification::DeviceAdded {
+            device: shared.summary(),
+        });
+        if dev.is_some() {
+            self.device_opened(&shared, true);
+        }
+        self.finish_open(known.as_ref());
+        send_report(Some(id));
+
+        let ctx = WorkerCtx {
+            shared,
+            cmd_rx,
+            wake_rx,
+            events: Arc::clone(&self.events),
+            engine: Arc::downgrade(&self),
+            reopen: Box::new(move || detector.open(&cand)),
+        };
+        drop(self);
+        worker::run(ctx, dev);
+        true
+    }
+
+    /// Called when a device has a live handle. On the first open, apply its desired entry
+    /// (restored by a provider or recorded while it was unavailable).
+    pub(crate) fn device_opened(&self, shared: &Arc<WorkerShared>, initial: bool) {
+        if !initial {
+            return;
+        }
+        let entry = lock(&self.store).entries.get(&shared.id).cloned();
+        if let Some(entry) = entry {
+            self.apply_entry_to_worker(shared, &entry);
+        }
+    }
+
+    /// Push a desired entry to a device's worker without validation through the planner
+    /// (restore path). Problems are logged.
+    fn apply_entry_to_worker(&self, shared: &Arc<WorkerShared>, entry: &DesiredEntry) {
+        let info = shared.info();
+        shared.set_brightness(entry.brightness);
+        let id = &shared.id;
+        let result: lightsmith_core::Result<()> = match &entry.source {
+            None | Some(Source::External) => Ok(()),
+            Some(Source::Static { colors }) => {
+                if info.caps.direct {
+                    shared.submit_static(colors.clone());
+                    Ok(())
+                } else {
+                    Err(lightsmith_core::Error::unsupported(
+                        "device has no direct mode",
+                    ))
+                }
+            }
+            Some(Source::Off) => {
+                if info.caps.direct {
+                    shared.submit_static(vec![Rgb::BLACK]);
+                    Ok(())
+                } else {
+                    info.mode_by_name_ignore_case("Off")
+                        .and_then(|(i, _)| shared.send_mode(i, ModeSettings::default()).map(|_| ()))
+                }
+            }
+            Some(Source::HardwareMode { mode_name, params }) => {
+                info.mode_by_name_ignore_case(mode_name).and_then(|(i, m)| {
+                    m.params.validate(params)?;
+                    shared.send_mode(i, params.clone()).map(|_| ())
+                })
+            }
+            Some(Source::Effect { effect_id, params }) => match &self.effect_provider {
+                Some(p) if info.caps.direct => {
+                    let epoch = shared.bump_epoch();
+                    let target = EffectTarget {
+                        info: info.clone(),
+                        sink: shared.sink(epoch),
+                    };
+                    let r = p.start(effect_id, params, vec![target]);
+                    if r.is_ok() {
+                        lock(&self.store).effects.insert(id.clone());
+                    }
+                    r
+                }
+                Some(_) => Err(lightsmith_core::Error::unsupported(
+                    "device has no direct mode",
+                )),
+                None => Err(lightsmith_core::Error::unsupported(
+                    "effects are not available in this build",
+                )),
+            },
+        };
+        if let Err(e) = result {
+            tracing::warn!(device_id = %id, bus = shared.bus, driver = shared.driver, error = %e, "could not apply restored state");
+        }
+    }
+}
+
+fn synthesized_info(id: DeviceId, label: &str) -> DeviceInfo {
+    DeviceInfo {
+        id,
+        kind: DeviceKind::Other,
+        vendor: String::new(),
+        name: label.to_owned(),
+        location: label.to_owned(),
+        serial: None,
+        zones: Vec::new(),
+        modes: Vec::new(),
+        caps: Caps::default(),
+        min_frame_interval: Duration::from_millis(16),
+        keepalive_interval: None,
+    }
+}
+
+/// Format a time as RFC 3339 UTC.
+pub(crate) fn rfc3339(t: OffsetDateTime) -> String {
+    t.format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default()
+}
+
+/// Guard returned by `register_client`; unregisters the client on drop.
+pub(crate) struct ClientGuard {
+    pub engine: Weak<Engine>,
+    pub id: u64,
+}
+
+impl Drop for ClientGuard {
+    fn drop(&mut self) {
+        if let Some(e) = self.engine.upgrade() {
+            lock(&e.clients).remove(&self.id);
+        }
+    }
+}
+
+pub(crate) fn connected(client: &ClientInfo) -> ConnectedClient {
+    ConnectedClient {
+        name: client.name.clone(),
+        kind: client.kind,
+        connected_at: rfc3339(OffsetDateTime::now_utc()),
+    }
+}
+
+pub(crate) fn status_key(s: DeviceStatus) -> String {
+    s.as_str().to_owned()
+}

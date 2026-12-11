@@ -1,0 +1,542 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lightsmith contributors
+//! `config.toml` loader: typed sections, lenient validation and warnings (design D9).
+//!
+//! Loading never fails. A bad value falls back to its default with `config_invalid`, an
+//! unknown key gives `config_unknown_key`, unparseable TOML gives `config_parse_error` with
+//! all defaults, and a newer `schema` gives `config_unsupported_schema` with all defaults.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::path::Path;
+use std::str::FromStr;
+
+use lightsmith_core::{DeviceId, Error, Result};
+use lightsmith_drivers::hid::HidConfig;
+use lightsmith_drivers::net::{WledConfig, WledDeviceConfig};
+use lightsmith_drivers::virt::VirtualConfig;
+use lightsmith_proto::types::Warning;
+use serde::Deserialize;
+
+/// Highest `config.toml` schema this build understands.
+pub const SUPPORTED_SCHEMA: i64 = 1;
+
+/// Top-level sections owned by later changes. They are kept raw (no unknown-key warnings);
+/// their owners validate them through [`EngineConfig::section`].
+pub const RAW_SECTIONS: &[&str] = &["hid", "wled", "effects"];
+
+/// `[buses]`: which driver buses are scanned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BusesConfig {
+    pub r#virtual: bool,
+    pub hid: bool,
+    pub wled: bool,
+}
+
+impl Default for BusesConfig {
+    fn default() -> Self {
+        Self {
+            r#virtual: false,
+            hid: true,
+            wled: true,
+        }
+    }
+}
+
+/// `[engine]`: reserved for engine tuning knobs (none defined yet).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EngineSection {}
+
+/// `[daemon]`: daemon host settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DaemonConfig {
+    /// Default log filter (overridden by `--log-level` and `LIGHTSMITH_LOG`).
+    pub log_level: String,
+}
+
+impl Default for DaemonConfig {
+    fn default() -> Self {
+        Self {
+            log_level: "info".to_owned(),
+        }
+    }
+}
+
+/// What a device does when the engine shuts down.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum OnExit {
+    /// Leave the device as it is.
+    #[default]
+    Keep,
+    /// Turn the device off (black frame or "Off" mode).
+    Off,
+    /// Switch to the named hardware mode.
+    Mode(String),
+}
+
+impl fmt::Display for OnExit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Keep => f.write_str("keep"),
+            Self::Off => f.write_str("off"),
+            Self::Mode(name) => write!(f, "mode:{name}"),
+        }
+    }
+}
+
+impl FromStr for OnExit {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s.trim() {
+            "keep" => Ok(Self::Keep),
+            "off" => Ok(Self::Off),
+            other => match other.strip_prefix("mode:") {
+                Some(name) if !name.trim().is_empty() => Ok(Self::Mode(name.trim().to_owned())),
+                _ => Err(
+                    Error::invalid_params(format!("invalid on-exit behavior '{s}'"))
+                        .with_hint("Valid values: keep, off, mode:<name>."),
+                ),
+            },
+        }
+    }
+}
+
+/// `[on_exit]`: default behavior plus per-device overrides.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OnExitConfig {
+    pub default: OnExit,
+    pub devices: BTreeMap<DeviceId, OnExit>,
+}
+
+impl OnExitConfig {
+    /// Effective on-exit behavior for one device.
+    pub fn for_device(&self, id: &DeviceId) -> &OnExit {
+        self.devices.get(id).unwrap_or(&self.default)
+    }
+}
+
+/// Typed, validated `config.toml`.
+#[derive(Debug, Clone, Default)]
+pub struct EngineConfig {
+    pub schema: i64,
+    pub buses: BusesConfig,
+    pub engine: EngineSection,
+    pub daemon: DaemonConfig,
+    pub on_exit: OnExitConfig,
+    pub r#virtual: VirtualConfig,
+    /// `[hid]`, validated (defaults when absent or invalid).
+    pub hid: HidConfig,
+    /// `[wled]`, validated (defaults when absent; entries with an empty host dropped).
+    pub wled: WledConfig,
+    raw_sections: BTreeMap<String, toml::Value>,
+}
+
+impl EngineConfig {
+    /// Raw table of a section owned by a later change (`hid`, `wled`, `effects`).
+    pub fn section(&self, name: &str) -> Option<&toml::Value> {
+        self.raw_sections.get(name)
+    }
+
+    /// Whether the virtual bus is enabled by configuration alone (`[buses] virtual` or
+    /// `[virtual] enabled`).
+    pub fn virtual_enabled(&self) -> bool {
+        self.buses.r#virtual || self.r#virtual.enabled
+    }
+}
+
+/// Load `config.toml` from `path`. A missing file yields defaults with no warnings.
+pub fn load(path: &Path) -> (EngineConfig, Vec<Warning>) {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return (defaults(), Vec::new());
+        }
+        Err(err) => {
+            let w = warning(
+                "config_parse_error",
+                format!("cannot read {}: {err}; using defaults", path.display()),
+            );
+            log_warnings(std::slice::from_ref(&w));
+            return (defaults(), vec![w]);
+        }
+    };
+    let (cfg, warnings) = load_str(&text);
+    log_warnings(&warnings);
+    (cfg, warnings)
+}
+
+/// Parse and validate `config.toml` text.
+pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
+    let mut warnings = Vec::new();
+    let table: toml::Table = match toml::from_str(text) {
+        Ok(t) => t,
+        Err(err) => {
+            let position = err
+                .span()
+                .map(|span| {
+                    let (line, col) = line_col(text, span.start);
+                    format!(" at line {line}, column {col}")
+                })
+                .unwrap_or_default();
+            let detail = err.message().trim().to_owned();
+            warnings.push(
+                warning(
+                    "config_parse_error",
+                    format!(
+                        "config.toml is not valid TOML{position}: {detail}; using all defaults"
+                    ),
+                )
+                .with_hint("Fix the file and restart Lightsmith."),
+            );
+            return (defaults(), warnings);
+        }
+    };
+
+    let mut cfg = defaults();
+
+    if let Some(value) = table.get("schema") {
+        match value.as_integer() {
+            Some(schema) if schema > SUPPORTED_SCHEMA => {
+                warnings.push(warning(
+                    "config_unsupported_schema",
+                    format!(
+                        "config.toml schema {schema} is newer than the supported schema {SUPPORTED_SCHEMA}; using all defaults"
+                    ),
+                ));
+                return (defaults(), warnings);
+            }
+            Some(schema) if schema >= 1 => cfg.schema = schema,
+            _ => warnings.push(invalid("schema", value, "a positive integer", "1")),
+        }
+    }
+
+    for (key, value) in &table {
+        match key.as_str() {
+            "schema" => {}
+            "buses" => load_buses(value, &mut cfg.buses, &mut warnings),
+            "engine" => {
+                if let Some(t) = expect_table("engine", value, &mut warnings) {
+                    for k in t.keys() {
+                        warnings.push(unknown(&format!("engine.{k}")));
+                    }
+                }
+            }
+            "daemon" => load_daemon(value, &mut cfg.daemon, &mut warnings),
+            "on_exit" => load_on_exit(value, &mut cfg.on_exit, &mut warnings),
+            "virtual" => load_virtual(value, &mut cfg.r#virtual, &mut warnings),
+            name if RAW_SECTIONS.contains(&name) => {
+                match name {
+                    "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
+                    "wled" => load_wled(value, &mut cfg.wled, &mut warnings),
+                    _ => {}
+                }
+                cfg.raw_sections.insert(name.to_owned(), value.clone());
+            }
+            other => warnings.push(unknown(other)),
+        }
+    }
+
+    (cfg, warnings)
+}
+
+/// Validate a test instance name (`[a-z0-9-]{1,32}`).
+pub fn validate_instance(name: &str) -> Result<()> {
+    let ok = !name.is_empty()
+        && name.len() <= 32
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    if ok {
+        Ok(())
+    } else {
+        Err(
+            Error::invalid_params(format!("invalid instance name '{name}'"))
+                .with_hint("Instance names use 1-32 characters from a-z, 0-9 and '-'."),
+        )
+    }
+}
+
+fn defaults() -> EngineConfig {
+    EngineConfig {
+        schema: SUPPORTED_SCHEMA,
+        ..EngineConfig::default()
+    }
+}
+
+fn load_buses(value: &toml::Value, out: &mut BusesConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("buses", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        let (slot, default) = match k.as_str() {
+            "virtual" => (&mut out.r#virtual, false),
+            "hid" => (&mut out.hid, true),
+            "wled" => (&mut out.wled, true),
+            _ => {
+                warnings.push(unknown(&format!("buses.{k}")));
+                continue;
+            }
+        };
+        match v.as_bool() {
+            Some(b) => *slot = b,
+            None => warnings.push(invalid(
+                &format!("buses.{k}"),
+                v,
+                "a boolean",
+                &default.to_string(),
+            )),
+        }
+    }
+}
+
+fn load_hid(value: &toml::Value, out: &mut HidConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("hid", value, warnings) else {
+        return;
+    };
+    let default = HidConfig::default();
+    for (k, v) in t {
+        match k.as_str() {
+            "debounce_ms" => match v.as_integer().and_then(|n| u64::try_from(n).ok()) {
+                Some(n) => out.debounce_ms = n,
+                None => warnings.push(invalid(
+                    "hid.debounce_ms",
+                    v,
+                    "a non-negative integer",
+                    &default.debounce_ms.to_string(),
+                )),
+            },
+            _ => warnings.push(unknown(&format!("hid.{k}"))),
+        }
+    }
+}
+
+fn load_wled(value: &toml::Value, out: &mut WledConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("wled", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "discovery" => match v.as_bool() {
+                Some(b) => out.discovery = b,
+                None => warnings.push(invalid("wled.discovery", v, "a boolean", "true")),
+            },
+            "device" => {
+                let Some(entries) = v.as_array() else {
+                    warnings.push(invalid("wled.device", v, "an array of tables", "none"));
+                    continue;
+                };
+                for (i, entry) in entries.iter().enumerate() {
+                    if let Some(d) = load_wled_device(i, entry, warnings) {
+                        out.device.push(d);
+                    }
+                }
+            }
+            _ => warnings.push(unknown(&format!("wled.{k}"))),
+        }
+    }
+}
+
+fn load_wled_device(
+    index: usize,
+    value: &toml::Value,
+    warnings: &mut Vec<Warning>,
+) -> Option<WledDeviceConfig> {
+    let key = format!("wled.device[{index}]");
+    let t = expect_table(&key, value, warnings)?;
+    let host = match t.get("host").map(|h| h.as_str().map(str::trim)) {
+        Some(Some(h)) if !h.is_empty() => h.to_owned(),
+        _ => {
+            warnings.push(
+                warning(
+                    "config_invalid",
+                    format!("{key}.host: missing or empty host; entry ignored"),
+                )
+                .with_hint("Each [[wled.device]] needs host = \"<ip-or-hostname>\"."),
+            );
+            return None;
+        }
+    };
+    let mut d = WledDeviceConfig {
+        host,
+        name: None,
+        keepalive_ms: None,
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "host" => {}
+            "name" => match v.as_str() {
+                Some(n) if !n.trim().is_empty() => d.name = Some(n.trim().to_owned()),
+                _ => warnings.push(invalid(&format!("{key}.name"), v, "a string", "none")),
+            },
+            "keepalive_ms" => match v.as_integer().and_then(|n| u64::try_from(n).ok()) {
+                Some(n) if n > 0 => d.keepalive_ms = Some(n),
+                _ => warnings.push(invalid(
+                    &format!("{key}.keepalive_ms"),
+                    v,
+                    "a positive integer",
+                    "the driver default",
+                )),
+            },
+            _ => warnings.push(unknown(&format!("{key}.{k}"))),
+        }
+    }
+    Some(d)
+}
+
+fn load_daemon(value: &toml::Value, out: &mut DaemonConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("daemon", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "log_level" => match v.as_str() {
+                Some(s) if !s.trim().is_empty() => out.log_level = s.trim().to_owned(),
+                _ => warnings.push(invalid(
+                    "daemon.log_level",
+                    v,
+                    "a log filter string",
+                    "info",
+                )),
+            },
+            _ => warnings.push(unknown(&format!("daemon.{k}"))),
+        }
+    }
+}
+
+fn load_on_exit(value: &toml::Value, out: &mut OnExitConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("on_exit", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "default" => match v.as_str().map(OnExit::from_str) {
+                Some(Ok(b)) => out.default = b,
+                _ => warnings.push(invalid(
+                    "on_exit.default",
+                    v,
+                    "one of keep, off, mode:<name>",
+                    "keep",
+                )),
+            },
+            "devices" => {
+                let Some(devices) = expect_table("on_exit.devices", v, warnings) else {
+                    continue;
+                };
+                for (id, behavior) in devices {
+                    let key = format!("on_exit.devices.\"{id}\"");
+                    let Ok(device_id) = DeviceId::from_str(id) else {
+                        warnings.push(
+                            warning(
+                                "config_invalid",
+                                format!("{key}: '{id}' is not a valid device id; entry ignored"),
+                            )
+                            .with_hint("Device ids look like virtual:0000:0001:strip0."),
+                        );
+                        continue;
+                    };
+                    match behavior.as_str().map(OnExit::from_str) {
+                        Some(Ok(b)) => {
+                            out.devices.insert(device_id, b);
+                        }
+                        _ => warnings.push(invalid(
+                            &key,
+                            behavior,
+                            "one of keep, off, mode:<name>",
+                            "the [on_exit] default",
+                        )),
+                    }
+                }
+            }
+            _ => warnings.push(unknown(&format!("on_exit.{k}"))),
+        }
+    }
+}
+
+fn load_virtual(value: &toml::Value, out: &mut VirtualConfig, warnings: &mut Vec<Warning>) {
+    if expect_table("virtual", value, warnings).is_none() {
+        return;
+    }
+    match VirtualConfig::deserialize(value.clone()) {
+        Ok(cfg) => match cfg.validate() {
+            Ok(()) => *out = cfg,
+            Err(err) => warnings.push(warning(
+                "config_invalid",
+                format!(
+                    "virtual: {}; using the default virtual configuration",
+                    err.message()
+                ),
+            )),
+        },
+        Err(err) => warnings.push(warning(
+            "config_invalid",
+            format!(
+                "virtual: {}; using the default virtual configuration",
+                err.to_string().trim()
+            ),
+        )),
+    }
+}
+
+fn expect_table<'a>(
+    key: &str,
+    value: &'a toml::Value,
+    warnings: &mut Vec<Warning>,
+) -> Option<&'a toml::Table> {
+    match value.as_table() {
+        Some(t) => Some(t),
+        None => {
+            warnings.push(invalid(key, value, "a table", "defaults"));
+            None
+        }
+    }
+}
+
+fn warning(code: &str, message: String) -> Warning {
+    Warning {
+        code: code.to_owned(),
+        message,
+        hint: None,
+    }
+}
+
+trait WithHint {
+    fn with_hint(self, hint: &str) -> Self;
+}
+
+impl WithHint for Warning {
+    fn with_hint(mut self, hint: &str) -> Self {
+        self.hint = Some(hint.to_owned());
+        self
+    }
+}
+
+fn invalid(key: &str, value: &toml::Value, expected: &str, default: &str) -> Warning {
+    warning(
+        "config_invalid",
+        format!(
+            "{key}: expected {expected}, got {} {value}; using default {default}",
+            value.type_str()
+        ),
+    )
+}
+
+fn unknown(key: &str) -> Warning {
+    warning(
+        "config_unknown_key",
+        format!("unknown config key '{key}' ignored"),
+    )
+}
+
+fn line_col(text: &str, offset: usize) -> (usize, usize) {
+    let prefix = &text[..offset.min(text.len())];
+    let line = prefix.matches('\n').count() + 1;
+    let col = prefix.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (line, col)
+}
+
+fn log_warnings(warnings: &[Warning]) {
+    for w in warnings {
+        tracing::warn!(code = %w.code, "{}", w.message);
+    }
+}

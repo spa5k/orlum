@@ -1,0 +1,142 @@
+# Lightsmith IPC Protocol (v1)
+
+Wire contract between `lightsmithd` and all clients (CLI, MCP, native UIs).
+
+## Transport & Security
+
+- **Windows named pipe:** `\\.\pipe\lightsmith` (or `\\.\pipe\lightsmith-<instance>` when `LIGHTSMITH_INSTANCE` is set).
+- Created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and `PIPE_REJECT_REMOTE_CLIENTS`.
+- **DACL:** Service mode grants `SYSTEM` and `Administrators` full access and `Interactive Users` (`S-1-5-4`) read/write (without `FILE_CREATE_PIPE_INSTANCE`). Foreground `run` mode is owner-only.
+- **Client trust check:** Before sending any bytes, clients verify via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Lightsmith` service PID) or the same user; otherwise they fail locally with `permission_denied` / `untrusted_server`.
+
+## Framing
+
+Every message in either direction is one length-prefixed frame:
+
+- **Header:** 4-byte unsigned little-endian integer `N`.
+- **Payload:** `N` bytes of UTF-8 JSON encoding a single JSON object.
+- **Bounds:** `1 <= N <= 1,048,576` (1 MiB, `MAX_FRAME`).
+
+Receivers validate `N` before allocating:
+
+- `N == 0` → server replies with `id: null`, JSON-RPC code `-32600`, `data.code: "invalid_params"`, `data.reason: "empty_frame"`, then closes the connection.
+- `N > 1 MiB` → server replies with `id: null`, JSON-RPC code `-32600`, `data.code: "invalid_params"`, `data.reason: "frame_too_large"`, then closes the connection.
+- Senders refuse locally to write payloads `> 1 MiB` with `invalid_params`.
+- Clean EOF before a header closes the connection cleanly; EOF mid-frame discards the partial frame and closes.
+
+## JSON-RPC 2.0 Envelope
+
+- **Request:** `{"jsonrpc":"2.0","id":<number|string>,"method":"<name>","params":{...}}` (`params` optional, defaults to `{}`).
+- **Response:** `{"jsonrpc":"2.0","id":<echoed>,"result":...}` or `{"jsonrpc":"2.0","id":<echoed>,"error":{code,message,data}}`.
+- **Notification (server → client):** `{"jsonrpc":"2.0","method":"<name>","params":{...}}` (no `id`).
+- Batch arrays are rejected with `-32600` (`invalid_params`). Client-sent notifications (no `id`) are ignored.
+- Requests on one connection are processed in order; responses are returned in the same order. Notifications may be interleaved.
+
+## Handshake & Versioning
+
+The first request on every connection MUST be `daemon.hello` (within 5 s, else the server closes the connection):
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"daemon.hello","params":{"protocol":1,"client":{"name":"lightsmith-cli","kind":"cli"}}}
+```
+
+- `client.name`: 1–64 characters, no control characters.
+- `client.kind`: `"ui" | "cli" | "mcp" | "other"`.
+- `protocol`: highest version supported by the client. Server replies with `min(client, 1)` if `>= 1`, otherwise fails with `unsupported` (`reason: "protocol_version"`, `data.supported: {"min":1,"max":1}`).
+- Any other method before `daemon.hello` fails with `-32600`, `invalid_params`, `reason: "handshake_required"`.
+- A repeated `daemon.hello` fails with `invalid_params`.
+- Result: `{"protocol":1,"daemon_version":"<semver>","capabilities":[...]}`.
+
+### Capabilities
+
+`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`.
+
+Calling a contract method whose capability is not advertised fails with `-32006` (`unsupported`).
+
+## Methods
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `daemon.hello` | `{protocol, client: {name, kind}}` | `{protocol, daemon_version, capabilities}` |
+| `daemon.status` | `{}` | `StatusResult` (see below) |
+| `devices.list` | `{selector?, wait_scan?}` | `{devices: [DeviceSummary]}` |
+| `devices.get` | `{id}` | `{device: DeviceDetail}` |
+| `devices.rescan` | `{}` | `{added, removed, opening}` |
+| `state.get` | `{selector?}` | `{devices: [{id, source, brightness, status}], active_profile?}` |
+| `state.set_color` | `{selector, color, brightness?, wait?}` | `MutationResult` |
+| `state.set_mode` | `{selector, mode_name, params?: {speed?, brightness?, colors?, direction?}, brightness?, wait?}` | `MutationResult` |
+| `state.set_effect` | `{selector, effect_id, params?: {<key>: <value>}, brightness?, wait?}` | `MutationResult` |
+| `state.off` | `{selector, wait?}` | `MutationResult` |
+| `effects.list` | `{}` | `{effects: [EffectInfo]}` |
+| `profiles.list` | `{}` | `{profiles: [{name, modified, device_count?, valid?, error?}]}` |
+| `profiles.load` | `{name, wait?}` | `MutationResult` |
+| `profiles.save` | `{name, overwrite, selector?}` | `{name, overwritten}` |
+| `profiles.delete` | `{name}` | `{}` |
+| `events.subscribe` | `{events?: [string]}` | `{subscribed: [string]}` |
+| `diagnostics.conflicts` | `{}` | `{conflicts: [{kind, name, detail}], checked_at?, software?, dynamic_lighting?, hint?}` |
+
+### Key Result Shapes
+
+- **`DeviceSummary`:** `{id, kind, vendor, name, location, serial, status, hint, zones: [{name, shape, led_count, resizable: {min, max}|null}], modes: [string], caps, min_frame_interval_ms, keepalive_interval_ms}`.
+- **`DeviceDetail`:** flattens `DeviceSummary` and adds `mode_params: [ModeInfo]` and `zone_leds: [{zone, leds: [{name, local_pos: {x, y}}]}]`.
+- **`Source`:** internally tagged by `kind`: `{"kind":"off"}`, `{"kind":"static","colors":["#rrggbb",...]}`, `{"kind":"hardware_mode","mode_name":"...","params":{...}}`, `{"kind":"effect","effect_id":"...","params":{...}}`, `{"kind":"external"}`, or `null` when unmanaged.
+- **`MutationResult`:** `{devices: [{id, outcome, code?, message?}]}` where `outcome` is `applied | deferred | skipped | absent | failed`. Exit code is `0` if any device is `applied` or `deferred`, otherwise the first failure's code.
+
+### `daemon.status` Fields
+
+```json
+{
+  "daemon_version": "0.1.0",
+  "protocol": 1,
+  "pid": 1234,
+  "mode": "service",
+  "started_at": "2026-01-01T00:00:00Z",
+  "uptime_s": 42,
+  "instance": null,
+  "data_dir": "C:\\ProgramData\\Lightsmith",
+  "log_dir": "C:\\ProgramData\\Lightsmith\\logs",
+  "scan": "complete",
+  "devices": {"total": 5, "by_status": {"ok": 4, "error": 1}},
+  "clients": [{"name": "lightsmith-cli", "kind": "cli", "connected_at": "2026-01-01T00:00:40Z"}],
+  "last_changes": [{"device_id": "virtual:0000:0000:strip", "client": "mcp:claude-code", "method": "state.set_color", "at": "2026-01-01T00:00:41Z"}],
+  "warnings": [{"code": "config_unknown_key", "message": "...", "hint": "..."}]
+}
+```
+
+`mode` is `service | run | standalone`; `scan` is `running | complete`; all timestamps are RFC 3339 UTC strings.
+
+## Notifications
+
+Connections receive notifications only after `events.subscribe`. Omitting `events` subscribes to all; unknown names are ignored; repeated calls replace the subscription set. Each subscriber has a bounded queue (capacity 256) that coalesces `state.changed` and `device.changed` per device at >=75% full and disconnects on overflow.
+
+| Notification | Params |
+| --- | --- |
+| `device.added` | `{device: DeviceSummary}` |
+| `device.changed` | `{device: DeviceSummary}` |
+| `device.removed` | `{id}` |
+| `device.error` | `{id, code, message}` |
+| `state.changed` | `{id, source, brightness}` |
+| `profile.changed` | `{name, action: "loaded" \| "saved" \| "deleted"}` |
+
+## Error Codes
+
+Clients MUST branch on `error.data.code` only. `daemon_unavailable` and `untrusted_server` are client-local and never appear on the wire.
+
+| `error.data.code` | JSON-RPC `code` | CLI Exit | Notes |
+| --- | --- | --- | --- |
+| `invalid_params` | `-32602` (`-32700` parse, `-32600` invalid request) | `2` | `reason`: `parse_error`, `invalid_request`, `handshake_required`, `frame_too_large`, `empty_frame` |
+| `not_found` | `-32001` | `3` | |
+| `permission_denied` | `-32003` | `5` | |
+| `device_io` | `-32004` | `6` | |
+| `ownership_conflict` | `-32005` | `7` | |
+| `unsupported` | `-32006` (`-32601` unknown method) | `8` | `reason`: `method_not_found`, `protocol_version` (with `data.supported`) |
+| `already_exists` | `-32009` | `9` | |
+| `rate_limited` | `-32010` | `10` | Optional `data.retry_after_ms` |
+| `internal` | `-32603` | `1` | |
+
+## Forward Compatibility
+
+- Servers ignore unknown fields in request `params`.
+- Clients ignore unknown fields in results and notifications, and skip notifications with unknown method names.
+- Clients treat unknown enum strings (e.g. a new `kind`, `status`, or warning `code`) as opaque values without failing.
+- New fields may only be added as optional; removing or retyping a field requires incrementing `PROTOCOL_VERSION`.

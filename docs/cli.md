@@ -1,0 +1,244 @@
+# `lightsmith` CLI reference
+
+`lightsmith` controls RGB lighting through the Lightsmith daemon (`lightsmithd`). It never
+prompts, never pages and never reads stdin, so it is safe in scripts and for agents.
+
+- Output goes to **stdout**; errors, hints and warnings go to **stderr**.
+- Colors and selectors are checked locally before anything is contacted, so a bad color is
+  exit 2 even with no daemon running.
+- Terminal colors are used only when stdout/stderr is a terminal and `NO_COLOR` is unset.
+
+## Global flags
+
+Every command accepts these flags (before or after the subcommand):
+
+| Flag | Meaning |
+| --- | --- |
+| `--json` | Print one `lightsmith.v1` JSON document instead of human-readable text |
+| `--standalone` | Run an in-process engine as the current user, without the daemon |
+| `--virtual` | Enable the virtual demo devices (only meaningful with `--standalone`) |
+| `--timeout <MS>` | Request timeout in milliseconds (default `5000`) |
+| `--instance <NAME>` | Hidden: talk to test instance `NAME` (see [Instances](#instances)) |
+| `--version`, `-V` | Print the version |
+| `--help`, `-h` | Print help (`--help` also explains standalone persistence) |
+
+## Commands
+
+| Command | Effect |
+| --- | --- |
+| `devices [<selector>]` | List devices (waits for the initial scan) and conflict warnings |
+| `info <selector-or-id>` | Full details of each matched device: zones, LED counts, modes, caps |
+| `state [<selector>]` | Desired source, brightness and status of each device |
+| `daemon status` | Daemon version, pid, mode, uptime, device counts, clients, last changes, warnings |
+| `color <selector> <color> [--brightness B] [--no-wait]` | Set a static color |
+| `mode <selector> <mode> [--speed N] [--mode-brightness N] [--color C]... [--direction D] [--brightness B] [--no-wait]` | Switch to a hardware mode |
+| `off <selector> [--no-wait]` | Turn devices off |
+| `watch [--events a,b,...]` | Stream daemon events until Ctrl+C |
+| `effect list` | List software effects and their parameters |
+| `effect apply <effect> <selector> [--param k=v]... [--brightness B] [--no-wait]` | Apply an effect through the daemon |
+| `effect run <effect> <selector> [--param k=v]... [--brightness B]` | Apply an effect in-process and render until Ctrl+C (`--standalone` only) |
+| `profile list` | List saved profiles |
+| `profile load <name> [--no-wait]` | Apply a saved profile |
+| `profile save <name> [--force] [--selector S]` | Save the current state as a profile |
+| `profile delete <name>` | Delete a profile |
+| `fix dynamic-lighting [--yes]` | Turn off Windows Dynamic Lighting for the current user |
+
+## JSON output
+
+With `--json`, a successful command prints exactly one document on stdout:
+
+```json
+{"schema":"lightsmith.v1","ok":true,"data":{...},"warnings":[{"code":"device_skipped","message":"...","hint":"..."}]}
+```
+
+`warnings` is omitted when empty. A failure prints nothing on stdout and one document on stderr:
+
+```json
+{"schema":"lightsmith.v1","ok":false,"error":{"code":"not_found","message":"...","hint":"..."}}
+```
+
+Argument errors (unknown command, missing argument, `--param` without `=`) use the code `usage`.
+`watch` always prints NDJSON, one flushed line per event:
+
+```json
+{"schema":"lightsmith.v1","event":"state.changed","data":{"id":"...","source":{...},"brightness":1.0}}
+```
+
+## Exit codes
+
+| Exit | Code | Meaning |
+| --- | --- | --- |
+| 0 | *(success)* | |
+| 1 | `internal` | Unexpected internal error |
+| 2 | `invalid_params`, `usage` | Bad argument, color, selector or parameter |
+| 3 | `not_found` | Unknown device, mode, effect or profile, or a selector that matched nothing |
+| 4 | `daemon_unavailable` | Daemon not running, pipe busy, or a request timed out |
+| 5 | `permission_denied` | Access denied, or the pipe server is not trusted (`untrusted_server`) |
+| 6 | `device_io` | A device write failed |
+| 7 | `ownership_conflict` | Another Lightsmith process owns the hardware |
+| 8 | `unsupported` | The daemon, device or build does not support the operation |
+| 9 | `already_exists` | The profile exists (use `--force`) |
+| 10 | `rate_limited` | Too many requests |
+
+## Selectors
+
+Selectors are resolved by the engine. Several are comma-separated (union).
+
+| Selector | Matches |
+| --- | --- |
+| `all` | Every device |
+| `<bus>:<vid4>:<pid4>:<discriminator>` | One device by exact id, e.g. `virtual:0000:0002:kbd0` |
+| `kind:<kind>` | A device kind: `keyboard`, `mouse`, `mousepad`, `headset`, `led_strip`, `dram`, `gpu`, `motherboard`, `cooler`, `fan_hub`, `light`, `speaker`, `other` |
+| `name:<glob>` | Device name, case-insensitive `*` / `?` glob |
+| `zone:<device-id>/<zone-name>` | One zone of one device |
+
+A selector that matches nothing fails with `not_found` (exit 3). `mode`, `off` and `effect`
+apply to whole devices; `color` also accepts `zone:` selectors. Quote values that contain
+commas: `name:"K70 RGB, MK.2"`.
+
+## Color forms
+
+`#rgb`, `#rrggbb`, bare `rrggbb`, `rgb(255,0,128)`, `rgb(100% 0% 50%)`, `hsl(330,100%,50%)`,
+CSS named colors (`red`, `hotpink`), Kelvin (`2700k`, range `1000k`-`40000k`) and
+`off` (black). Transparency is not supported.
+
+## Lighting commands
+
+- `color` sets a static color. `--brightness` is the desired-state brightness (`0.0`-`1.0`),
+  applied in linear light by the daemon (white at `0.5` gives 188 on each 8-bit channel).
+- `mode` selects a hardware mode by name (case-insensitive). `--speed`, `--color` (repeat for
+  several color slots) and `--direction` are the mode's own parameters, validated against the
+  mode's ranges shown by `lightsmith info`. `--mode-brightness` is the mode's own brightness
+  parameter, while `--brightness` is the stored desired-state brightness (not applied to
+  hardware modes).
+- `off` writes black, or selects the device's `Off` mode.
+- `color`, `mode` and `off` wait for the writes by default (bounded). `--no-wait` returns as
+  soon as the change is recorded.
+
+The output lists one outcome per device:
+
+| Outcome | Meaning |
+| --- | --- |
+| `applied` | Written to the device |
+| `deferred` | Recorded; the device is busy, offline or opening, and gets it later |
+| `skipped` | Not supported under a broad selector such as `all` or `kind:` |
+| `absent` | Listed in a profile but not connected |
+| `failed` | The write failed (with a code such as `device_io` or `permission_denied`) |
+
+Exit rule: `0` if any device is `applied` or `deferred`, otherwise the first failure's code.
+`skipped` devices do not fail the command; each is reported as a `device_skipped` warning.
+
+## Effects
+
+Effects are rendered by Lightsmith and need devices with Direct mode. `--param key=value` may be
+repeated; values are sent as numbers or booleans when they parse as one and as strings
+otherwise. A `--param` without `=` is a usage error. A daemon build without the effect host
+answers `unsupported` (exit 8).
+
+| Effect | Parameter | Type | Range | Default |
+| --- | --- | --- | --- | --- |
+| `static` | `color` | color | | `#ffffff` |
+| `breathing` | `color` | color | | `#ffffff` |
+| | `period_s` | number | 0.5-30, step 0.1 | `4` |
+| | `min_level` | number | 0-1, step 0.01 | `0` |
+| `spectrum-cycle` | `period_s` | number | 1-120, step 0.5 | `10` |
+| `rainbow-wave` | `period_s` | number | 0.5-60, step 0.1 | `5` |
+| | `wavelength` | number | 0.1-4, step 0.05 | `1` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `right` |
+| `gradient` | `colors` | color_list | 2-8 colors | `#ff0000,#0000ff` |
+| | `direction` | enum | `horizontal`, `vertical` | `horizontal` |
+| | `speed` | number | 0-2 cycles/s, step 0.05 | `0` |
+
+A `color_list` is comma-separated (`--param colors=ff0000,00ff00,0000ff`). Omitted parameters
+take their defaults; out-of-range values fail with `invalid_params` (exit 2).
+
+```sh
+lightsmith effect apply breathing kind:keyboard --param color=ff0080 --param period_s=3
+lightsmith --standalone effect run rainbow-wave all
+```
+
+`effect run` needs `--standalone`, and `effect apply` needs the daemon; each rejects the other
+mode with exit 2 and a hint. `effect run` renders until Ctrl+C, then releases the hardware and
+exits 0.
+
+## Profiles
+
+A profile is a named snapshot of the desired state stored as `profiles\<name>.toml` in the
+daemon's data directory. Names are 1-64 characters from `a-z`, `0-9`, `-` and `_`, starting
+with a letter or digit (uppercase input is lowercased). A daemon build without the profile store
+answers `unsupported` (exit 8).
+
+- `profile save <name>` fails with `already_exists` (exit 9) if the name exists; `--force`
+  overwrites it. `--selector` saves only the matching devices.
+- `profile load <name>` replaces the state of the devices it lists and leaves others unchanged.
+  It exits 0 unless a device `failed`; devices that are not connected are `absent`.
+- `profile save` needs the daemon and exits 2 with `--standalone`.
+
+## Standalone mode
+
+`lightsmith --standalone` runs the engine in the CLI's own process as the current user:
+
+- It takes the machine-wide hardware ownership mutex first. If the daemon or the service already
+  owns the hardware it exits 7 and asks you to drop `--standalone`.
+- It uses the user data directory (`%LOCALAPPDATA%\Lightsmith\`, or `LIGHTSMITH_HOME`) and reads
+  its `config.toml`.
+- It never reads or writes `state.toml`: only the requested change is applied, and on-exit
+  behavior is skipped. Static colors and hardware modes stay on the devices after exit, but a
+  daemon started later does not know about them.
+- Software effects run only while `effect run` is running.
+- A device that needs keepalive writes may revert after the command exits; the CLI then adds a
+  `keepalive_required` warning.
+- `daemon status` and `watch` need the daemon and exit 2 with `--standalone`.
+
+`--virtual` enables the virtual demo devices (seven devices: an LED strip, a keyboard, four DRAM
+modules and a mouse), which is the easiest way to try commands without hardware:
+
+```sh
+lightsmith --standalone --virtual devices
+lightsmith --standalone --virtual color all ff0080 --brightness 0.5
+```
+
+## Windows Dynamic Lighting
+
+When Windows Dynamic Lighting is on, it can compete with Lightsmith for LampArray devices;
+`lightsmith devices` then adds a `dynamic_lighting_enabled` warning. The `fix dynamic-lighting`
+command turns the setting off for your account without elevation and without the daemon. It
+never prompts and requires `--yes`; without it nothing is read or written and the command
+exits 2. In the current build the setting cannot be changed automatically: with `--yes` nothing
+is changed, the hint holds the exact manual steps (`Settings > Personalization > Dynamic
+Lighting > turn off 'Use Dynamic Lighting on my devices'`) and the command exits 8
+(`unsupported`).
+
+## Warning codes
+
+| Code | Where | Meaning |
+| --- | --- | --- |
+| `device_skipped` | mutation commands | A device matched by a broad selector does not support the change |
+| `keepalive_required` | standalone mutations | The device may revert when the command exits |
+| `vendor_software_running` | `devices` | Another RGB application (for example iCUE or SignalRGB) is running |
+| `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names `lightsmith fix dynamic-lighting --yes` |
+| `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
+| `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
+
+Warnings never change the exit code. In human mode they are `warning:` lines (plus `hint:`) on
+stderr.
+
+## Data directories
+
+| Mode | Directory |
+| --- | --- |
+| Windows service | `%ProgramData%\Lightsmith\` |
+| `lightsmithd run` and `lightsmith --standalone` | `%LOCALAPPDATA%\Lightsmith\` |
+| Any mode with `LIGHTSMITH_HOME` set | `%LIGHTSMITH_HOME%\` |
+
+Layout: `config.toml` (admin-writable in service scope, read at start), `state.toml` (the
+daemon's saved desired state), `profiles\` and `logs\` (daily files, 7 kept). The daemon is
+installed with `lightsmithd install` from an elevated prompt, or run in the foreground for
+development with `lightsmithd run` (`--virtual` adds the demo devices).
+
+## Instances
+
+`LIGHTSMITH_INSTANCE=<name>` or `--instance <name>` (1-32 characters from `a-z`, `0-9`, `-`)
+selects an isolated test instance: the pipe `\\.\pipe\lightsmith-<name>` and the ownership mutex
+`Global\Lightsmith.HardwareOwner-<name>`. A test instance only sees virtual devices, so tests and
+experiments never touch real hardware or a running service.
