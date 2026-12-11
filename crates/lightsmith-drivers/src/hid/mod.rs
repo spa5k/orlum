@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! HID bus: enumeration, interface merging, stable ids, hotplug and the generic LampArray
+//! driver (openspec change mvp-03-hardware, design D1–D7).
+//!
+//! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
+
+pub mod descriptor;
+#[cfg(windows)]
+mod devnode;
+#[cfg(windows)]
+mod enumerate;
+#[cfg(windows)]
+mod hotplug;
+pub mod lamparray;
+#[cfg(windows)]
+pub mod transport;
+
+use serde::{Deserialize, Serialize};
+
+use lightsmith_core::{DeviceId, Result};
+
+use crate::{Bus, Candidate, Detector};
+
+/// HID usage page "Lighting and Illumination".
+pub const LIGHTING_PAGE: u16 = 0x59;
+/// LampArray application collection usage on [`LIGHTING_PAGE`].
+pub const LAMPARRAY_USAGE: u16 = 0x01;
+
+/// `[hid]` section of config.toml.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HidConfig {
+    /// Hotplug debounce in milliseconds.
+    pub debounce_ms: u64,
+}
+
+impl Default for HidConfig {
+    fn default() -> Self {
+        Self { debounce_ms: 500 }
+    }
+}
+
+/// One HID interface (top-level collection) of a physical device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HidInterface {
+    /// OS device path used to open this collection.
+    pub path: String,
+    /// USB interface number (`-1` when unknown, e.g. Bluetooth).
+    pub interface_number: i32,
+    pub usage_page: u16,
+    pub usage: u16,
+}
+
+/// One physical HID device with all its interfaces merged (design D2).
+#[derive(Debug, Clone, Serialize)]
+pub struct HidCandidate {
+    /// Stable id derived from enumeration data alone.
+    #[serde(serialize_with = "ser_display")]
+    pub id: DeviceId,
+    pub vid: u16,
+    pub pid: u16,
+    pub manufacturer: Option<String>,
+    pub product: Option<String>,
+    /// Usable serial (trimmed; empty/whitespace/all-zero serials are `None`).
+    pub serial: Option<String>,
+    /// Instance id of the physical device devnode (grouping key).
+    pub instance_id: String,
+    /// Port chain (`DEVPKEY_Device_LocationPaths[0]`), else the instance id.
+    pub location: String,
+    pub interfaces: Vec<HidInterface>,
+}
+
+fn ser_display<S: serde::Serializer>(id: &DeviceId, s: S) -> std::result::Result<S::Ok, S::Error> {
+    s.collect_str(id)
+}
+
+impl HidCandidate {
+    /// Human-readable location string identifying this candidate.
+    pub fn label(&self) -> String {
+        match &self.product {
+            Some(p) => format!("{} ({p}) at {}", self.id, self.location),
+            None => format!("{} at {}", self.id, self.location),
+        }
+    }
+
+    /// Interfaces with the given usage page.
+    pub fn interfaces_on_page(&self, usage_page: u16) -> impl Iterator<Item = &HidInterface> {
+        self.interfaces
+            .iter()
+            .filter(move |i| i.usage_page == usage_page)
+    }
+
+    /// The LampArray top-level collection (usage page 0x59, usage 0x01), if any.
+    pub fn lamparray_interface(&self) -> Option<&HidInterface> {
+        self.interfaces_on_page(LIGHTING_PAGE)
+            .find(|i| i.usage == LAMPARRAY_USAGE)
+    }
+}
+
+/// Ordered detector table: vendor detectors first (alphabetical; none yet), LampArray last.
+pub static HID_DETECTORS: &[&dyn Detector] = &[
+    // Vendor-specific detectors go here (task group 8).
+    &lamparray::DETECTOR,
+];
+
+/// Enumerate and merge all present HID devices without opening them for I/O.
+pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
+    #[cfg(windows)]
+    {
+        enumerate::scan()
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+struct HidBus {
+    #[cfg_attr(not(windows), allow(dead_code))]
+    cfg: HidConfig,
+    #[cfg(windows)]
+    hotplug: std::sync::Mutex<Option<hotplug::Hotplug>>,
+}
+
+impl Bus for HidBus {
+    fn name(&self) -> &'static str {
+        "hid"
+    }
+
+    fn scan(&self) -> Result<Vec<Candidate>> {
+        Ok(scan_candidates()?.into_iter().map(Candidate::Hid).collect())
+    }
+
+    fn detectors(&self) -> &'static [&'static dyn Detector] {
+        HID_DETECTORS
+    }
+
+    fn set_change_notifier(&self, notify: std::sync::Arc<dyn Fn() + Send + Sync>) {
+        #[cfg(windows)]
+        {
+            let mut slot = self
+                .hotplug
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // Drop any previous subscription before registering the new one.
+            slot.take();
+            let debounce = std::time::Duration::from_millis(self.cfg.debounce_ms);
+            match hotplug::Hotplug::start(debounce, notify) {
+                Ok(h) => *slot = Some(h),
+                Err(error) => tracing::warn!(bus = "hid", %error, "HID hotplug unavailable"),
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = notify;
+    }
+}
+
+/// Build the HID bus.
+pub fn bus(cfg: &HidConfig) -> Box<dyn Bus> {
+    Box::new(HidBus {
+        cfg: cfg.clone(),
+        #[cfg(windows)]
+        hotplug: std::sync::Mutex::new(None),
+    })
+}
