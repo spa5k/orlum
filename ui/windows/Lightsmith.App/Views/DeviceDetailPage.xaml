@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Lightsmith contributors -->
+<Page
+    x:Class="Lightsmith.App.Views.DeviceDetailPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:Lightsmith.App.Services"
+    NavigationCacheMode="Disabled">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource PageMaxWidth}" HorizontalAlignment="Stretch">
+            <TextBlock Style="{StaticResource PageTitleStyle}" Text="Device" />
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind ViewModel.DeviceId, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

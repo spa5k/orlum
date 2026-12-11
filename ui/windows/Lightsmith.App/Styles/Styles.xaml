@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Lightsmith contributors -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.ThemeDictionaries>
+        <!-- Status badge brushes, one per DeviceStatus (use via DeviceStatusToBrush or {ThemeResource}). -->
+        <ResourceDictionary x:Key="Default">
+            <StaticResource x:Key="StatusOkBrush" ResourceKey="SystemFillColorSuccessBrush" />
+            <StaticResource x:Key="StatusOfflineBrush" ResourceKey="SystemFillColorNeutralBrush" />
+            <StaticResource x:Key="StatusBusyBrush" ResourceKey="SystemFillColorCautionBrush" />
+            <StaticResource x:Key="StatusAccessDeniedBrush" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="StatusUnsupportedBrush" ResourceKey="SystemFillColorNeutralBrush" />
+            <StaticResource x:Key="StatusErrorBrush" ResourceKey="SystemFillColorCriticalBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <StaticResource x:Key="StatusOkBrush" ResourceKey="SystemFillColorSuccessBrush" />
+            <StaticResource x:Key="StatusOfflineBrush" ResourceKey="SystemFillColorNeutralBrush" />
+            <StaticResource x:Key="StatusBusyBrush" ResourceKey="SystemFillColorCautionBrush" />
+            <StaticResource x:Key="StatusAccessDeniedBrush" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="StatusUnsupportedBrush" ResourceKey="SystemFillColorNeutralBrush" />
+            <StaticResource x:Key="StatusErrorBrush" ResourceKey="SystemFillColorCriticalBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <StaticResource x:Key="StatusOkBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="StatusOfflineBrush" ResourceKey="SystemColorGrayTextColorBrush" />
+            <StaticResource x:Key="StatusBusyBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="StatusAccessDeniedBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="StatusUnsupportedBrush" ResourceKey="SystemColorGrayTextColorBrush" />
+            <StaticResource x:Key="StatusErrorBrush" ResourceKey="SystemColorHighlightColorBrush" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Page layout -->
+    <Thickness x:Key="PageMargin">36,24,36,24</Thickness>
+    <x:Double x:Key="PageMaxWidth">1200</x:Double>
+
+    <!-- Page title: <TextBlock Style="{StaticResource PageTitleStyle}" Text="Devices" /> -->
+    <Style x:Key="PageTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+        <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+
+    <!-- Section header inside a page -->
+    <Style x:Key="SectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+        <Setter Property="Margin" Value="0,16,0,8" />
+    </Style>
+
+    <!-- Card: <Border Style="{StaticResource CardStyle}">...</Border> -->
+    <Style x:Key="CardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <!-- Colour swatch: <Border Style="{StaticResource SwatchStyle}" Background="{x:Bind Item.SwatchBrush, Mode=OneWay}" /> -->
+    <Style x:Key="SwatchStyle" TargetType="Border">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- Small swatch for lists -->
+    <Style x:Key="SmallSwatchStyle" TargetType="Border" BasedOn="{StaticResource SwatchStyle}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <!-- Status badge pill: Border (Background = DeviceStatusToBrush) containing a StatusBadgeTextStyle TextBlock -->
+    <Style x:Key="StatusBadgeStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,1,8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="StatusBadgeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Secondary / caption text -->
+    <Style x:Key="SecondaryTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+</ResourceDictionary>

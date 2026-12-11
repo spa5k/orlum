@@ -3,3 +3,7 @@
 bin/
 obj/
 .vs/
+# Windows UI (dotnet) build and publish output
+ui/**/bin/
+ui/**/obj/
+ui/**/publish/
