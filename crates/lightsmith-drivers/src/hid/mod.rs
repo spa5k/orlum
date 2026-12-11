@@ -12,6 +12,7 @@ mod enumerate;
 #[cfg(windows)]
 mod hotplug;
 pub mod lamparray;
+pub mod msi_mysticlight;
 #[cfg(windows)]
 pub mod transport;
 
@@ -32,11 +33,17 @@ pub const LAMPARRAY_USAGE: u16 = 0x01;
 pub struct HidConfig {
     /// Hotplug debounce in milliseconds.
     pub debounce_ms: u64,
+    /// `[hid.msi_mysticlight]`: LED count per ARGB header zone (e.g. `"JARGB 1" = 30`).
+    /// Headers not listed keep the count read from the controller.
+    pub msi_mysticlight: std::collections::BTreeMap<String, usize>,
 }
 
 impl Default for HidConfig {
     fn default() -> Self {
-        Self { debounce_ms: 500 }
+        Self {
+            debounce_ms: 500,
+            msi_mysticlight: std::collections::BTreeMap::new(),
+        }
     }
 }
 
@@ -97,11 +104,8 @@ impl HidCandidate {
     }
 }
 
-/// Ordered detector table: vendor detectors first (alphabetical; none yet), LampArray last.
-pub static HID_DETECTORS: &[&dyn Detector] = &[
-    // Vendor-specific detectors go here (task group 8).
-    &lamparray::DETECTOR,
-];
+/// Ordered detector table: vendor detectors first (alphabetical), LampArray last.
+pub static HID_DETECTORS: &[&dyn Detector] = &[&msi_mysticlight::DETECTOR, &lamparray::DETECTOR];
 
 /// Enumerate and merge all present HID devices without opening them for I/O.
 pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
@@ -157,6 +161,7 @@ impl Bus for HidBus {
 
 /// Build the HID bus.
 pub fn bus(cfg: &HidConfig) -> Box<dyn Bus> {
+    msi_mysticlight::configure(&cfg.msi_mysticlight);
     Box::new(HidBus {
         cfg: cfg.clone(),
         #[cfg(windows)]

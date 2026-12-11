@@ -7,6 +7,7 @@
 | Bus | Driver | Devices matched | Direct | Hardware modes | RGBW | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
 | `virtual` | `virtual` | Opt-in demo devices (disabled by default) | Yes | Yes | Strip optional | Automated tests |
+| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | Read-only probe on MAG X870E TOMAHAWK WIFI; live writes not yet tested |
 | `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | Compile & golden-tested only (no hardware test yet) |
 | `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | Unit & fake-controller tested (no ESP32 hardware test yet) |
 
@@ -28,6 +29,18 @@ By default, enabling the virtual bus creates 7 devices:
 - `virtual:0000:0002:kbd0` — Virtual Keyboard (`keyboard`, 104-key ANSI matrix)
 - `virtual:0000:0003:dimm0`..`dimm3` — 4× Virtual DRAM (`dram`, 8 LEDs each)
 - `virtual:0000:0004:mouse0` — Virtual Mouse (`mouse`, 1 LED `Logo` zone)
+
+## MSI Mystic Light (`hid` bus)
+
+The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor collection (usage page `0xFF00` usage `0x01`, or `0x0001`/`0x00`) and opens nothing else. It is ported from OpenRGB (`GPL-2.0-or-later` files, see [hardware-inventory.md](hardware-inventory.md)).
+
+- **Variant:** chosen from the report descriptor. Only the 761 variant (feature `0x50` setup 290 bytes, `0x51` per-LED 727 bytes) is driven. Legacy 112/162/185-byte controllers (report `0x52`) and unknown layouts are published as `unsupported` with a hint; nothing is written.
+- **Board config:** from `HKLM\HARDWARE\DESCRIPTION\System\BIOS\BaseBoardProduct`, matched against the upstream 761 board table. Unknown boards, and boards with an IO Shield (JPIPE 1) zone, are published as `unsupported` with the board name in the hint.
+- **Zones:** `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`: linear, resizable `0..=240`, initial length read from the controller (0 if unset — resize the zones to the LEDs actually connected).
+- **Modes:** `Direct` only (per-LED). The 761 protocol has no hardware effects upstream.
+- **Safety:** opening is read-only. Writes are built from the setup report read at open (only the header rows' direct-mode bytes and LED counts change; the trailing presumed save byte is forced to 0), sent only when they differ, and every report's id and exact length are checked before sending. `save_to_flash` returns `unsupported`. Close restores nothing; a power cycle brings back the board's own lighting.
+- **Conflicts:** MSI Center, OpenRGB and SignalRGB drive the same controller; quit them first.
+- **Current status:** read-only probe verified on the owner's MAG X870E TOMAHAWK WIFI; **live writes not yet tested**.
 
 ## Generic HID LampArray (`hid` bus)
 
