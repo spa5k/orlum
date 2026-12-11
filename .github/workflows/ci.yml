@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test workspace
+        run: cargo test --workspace
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
+
+      - name: Check dependencies (cargo-deny)
+        run: cargo deny check
+
+      - name: Check SPDX headers
+        shell: pwsh
+        run: pwsh tools/check-spdx.ps1
+
+  portable:
+    name: Portable crates (Ubuntu)
+    runs-on: ubuntu-latest
+    env:
+      PORTABLE_CRATES: lightsmith-core lightsmith-proto lightsmith-effects
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build and test portable crates
+        shell: bash
+        run: |
+          set -euo pipefail
+          for crate in $PORTABLE_CRATES; do
+            cargo build -p "$crate"
+            cargo test -p "$crate"
+          done
+
+      - name: Build and test lightsmith-drivers (virtual)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build -p lightsmith-drivers --no-default-features --features virtual
+          cargo test -p lightsmith-drivers --no-default-features --features virtual

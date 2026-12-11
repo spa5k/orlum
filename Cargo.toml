@@ -1,0 +1,63 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/lightsmith-core",
+    "crates/lightsmith-drivers",
+    "crates/lightsmith-effects",
+    "crates/lightsmith-engine",
+    "crates/lightsmith-proto",
+    "crates/lightsmith-client",
+    "crates/lightsmith-cli",
+    "crates/lightsmithd",
+    "crates/lightsmith-mcp",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.100"
+publish = false
+repository = "https://github.com/spa5k/lightsmith"
+
+# Shared dependency table. Crates reference these with `workspace = true`.
+[workspace.dependencies]
+lightsmith-core = { path = "crates/lightsmith-core" }
+lightsmith-drivers = { path = "crates/lightsmith-drivers" }
+lightsmith-effects = { path = "crates/lightsmith-effects" }
+lightsmith-engine = { path = "crates/lightsmith-engine" }
+lightsmith-proto = { path = "crates/lightsmith-proto" }
+lightsmith-client = { path = "crates/lightsmith-client" }
+lightsmith-mcp = { path = "crates/lightsmith-mcp" }
+lightsmithd = { path = "crates/lightsmithd" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+toml = "1"
+serde_ignored = "0.1"
+thiserror = "2"
+anyhow = "1"
+csscolorparser = "0.9"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+directories = "6"
+crossbeam-channel = "0.5"
+fastrand = "2"
+time = { version = "0.3", features = ["formatting", "macros", "local-offset", "serde"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "io-std", "time", "sync", "signal"] }
+clap = { version = "4", features = ["derive"] }
+windows = "0.101"
+windows-service = "0.8"
+hidapi = { version = "2", default-features = false, features = ["windows-native"] }
+ureq = { version = "3", features = ["json"] }
+mdns-sd = "0.22"
+palette = "0.7"
+rmcp = "3"
+schemars = "1"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
