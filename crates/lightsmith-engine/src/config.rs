@@ -306,6 +306,24 @@ fn load_hid(value: &toml::Value, out: &mut HidConfig, warnings: &mut Vec<Warning
                     &default.debounce_ms.to_string(),
                 )),
             },
+            "msi_mysticlight" => {
+                let Some(zones) = expect_table("hid.msi_mysticlight", v, warnings) else {
+                    continue;
+                };
+                for (zone, n) in zones {
+                    match n.as_integer().and_then(|n| usize::try_from(n).ok()) {
+                        Some(n) if n <= 240 => {
+                            out.msi_mysticlight.insert(zone.clone(), n);
+                        }
+                        _ => warnings.push(invalid(
+                            &format!("hid.msi_mysticlight.{zone}"),
+                            n,
+                            "an LED count from 0 to 240",
+                            "the count read from the controller",
+                        )),
+                    }
+                }
+            }
             _ => warnings.push(unknown(&format!("hid.{k}"))),
         }
     }

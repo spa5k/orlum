@@ -53,7 +53,7 @@ pub(crate) fn classify_open(code: Option<i32>, what: &str, detail: &str) -> Erro
 /// hidapi silently falls back to a no-access handle when a read/write open fails, which
 /// would hide sharing violations. A plain read/write `CreateFileW` probe first gives the
 /// real Win32 error for classification.
-pub(crate) fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
+pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     use std::os::windows::fs::OpenOptionsExt;
     const FILE_SHARE_READ_WRITE: u32 = 0x1 | 0x2;
     let probe = std::fs::OpenOptions::new()
@@ -67,11 +67,10 @@ pub(crate) fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     }
     let cpath =
         CString::new(path).map_err(|_| Error::device_io(format!("invalid HID path for {what}")))?;
-    // Opening by path needs no device list; `HidApi::new()` would enumerate every HID
-    // interface again on each open.
-    #[allow(deprecated)]
-    let api = hidapi::HidApi::new_without_enumerate()
-        .map_err(|e| Error::device_io(format!("hidapi init failed: {e}")))?;
+    // `HidApi::new_without_enumerate` panics once the bus scan has initialised hidapi with
+    // discovery in this process, so pay for the enumeration on open instead.
+    let api =
+        hidapi::HidApi::new().map_err(|e| Error::device_io(format!("hidapi init failed: {e}")))?;
     let device = api
         .open_path(&cpath)
         .map_err(|e| classify_open(os_code(&e), what, &e.to_string()))?;

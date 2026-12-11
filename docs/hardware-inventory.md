@@ -25,16 +25,56 @@ cargo run -p lightsmith-drivers --example hid-inventory
 - **Competing RGB software:** `OpenRGB` was running on this machine and is detected by Lightsmith's conflict detection (`diagnostics.conflicts` / `vendor_software_running` warning in `lightsmith devices`).
 - **Windows Dynamic Lighting:** Disabled for the current user account during this capture.
 
-## Vendor driver selection (pending)
+## Vendor driver selection
 
-Selection of 1–3 vendor-specific HID drivers (`mvp-03-hardware` tasks 1.3 and 8.x) is **still pending the owner's decision**.
-
-- The **MSI Mystic Light** motherboard RGB controller (`hid:0db0:0076:<redacted>`, interface `0`, usage page `0xff00`/usage `0x0001`) is the most likely first vendor driver candidate.
-- Any candidate derived from OpenRGB (including Rust translations) must come strictly from an upstream file tagged `GPL-2.0-or-later` at a pinned 40-hex commit, or be reimplemented from protocol documentation / USBPcap captures.
+The first vendor HID driver is **MSI Mystic Light** (`msi_mysticlight`, openspec change `add-msi-mysticlight-driver`). Further vendor drivers are still pending the owner's decision.
 
 | Device | VID:PID | Source & license provenance | Status |
 | --- | --- | --- | --- |
-| MSI / MYSTIC LIGHT (candidate) | `0db0:0076` | Pending provenance review / capture decision | Pending owner decision |
+| MSI / MYSTIC LIGHT (MAG X870E TOMAHAWK WIFI) | `0db0:0076` | Ported from OpenRGB `Controllers/MSIMotherboardController/` @ `efb0857028a05ed28ad186a5c0ca322935bc89e9`, all ported files `GPL-2.0-or-later` (see below) | Driver implemented (761 variant); read-only probe done; **live writes not yet tested** (task 3.x, needs owner approval) |
+
+## MSI Mystic Light provenance (add-msi-mysticlight-driver task 1.1)
+
+Upstream: OpenRGB, pinned commit `efb0857028a05ed28ad186a5c0ca322935bc89e9`. Each file below was checked for its SPDX tag before porting; all carry `SPDX-License-Identifier: GPL-2.0-or-later`.
+
+| Upstream file | SPDX tag | Ported into |
+| --- | --- | --- |
+| `Controllers/MSIMotherboardController/MSIMotherboardControllerDetect.cpp` | `GPL-2.0-or-later` | `crates/lightsmith-drivers/src/hid/msi_mysticlight/mod.rs` (VID/PID, collections, variant probe idea) |
+| `Controllers/MSIMotherboardController/MSIMotherboardCommon.h` | `GPL-2.0-or-later` | `.../msi_mysticlight/protocol.rs` (per-LED report layout, zone ids) |
+| `Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp` | `GPL-2.0-or-later` | `.../msi_mysticlight/protocol.rs`, `boards.rs`, `device.rs` (setup rows, direct template, board table, update flow) |
+| `Controllers/MSIMotherboardController/MSIMotherboard761Controller/RGBController_MSIMotherboard761.cpp` | `GPL-2.0-or-later` | `.../msi_mysticlight/device.rs` (zone names, sizes, Direct mode) |
+| `MSIMotherboard{112,162,185}Controller/*` | `GPL-2.0-or-later` | not ported (only recognised by report id `0x52` and published as `unsupported`) |
+
+**Variant and board config on this machine:** the 761 variant. Board `MAG X870E TOMAHAWK WIFI (MS-7E59)` (registry `BaseBoardProduct`), upstream key `MSI MAG X870E TOMAHAWK WIFI (MS-7E59)` → `zone_set1` (JAF, JARGB 1, JARGB 2, JARGB 3; no onboard LEDs, no JRGB, no JPIPE).
+
+## MSI Mystic Light read-only probe (task 1.2, 2026-12-12)
+
+```pwsh
+cargo run -p lightsmith-drivers --example mystic-probe
+```
+
+Run on the owner's machine with OpenRGB and the Lightsmith service running (HID opens are shared). The probe sends **no** feature or output report; it only reads the report descriptor and GET_FEATURE reports.
+
+- Device: `MSI` / `MYSTIC LIGHT`, one collection `0:ff00/0001` (serial redacted).
+- Report descriptor feature reports (total bytes incl. id): `0x50` 290, `0x51` 727, `0x90`–`0x93` 302, `0xb0`–`0xb3` 761, `0xf0` 64. Input/output `0x01` and `0xfa`, 64 bytes. **No report `0x52`**, so the legacy 112/162/185 variants do not apply.
+- `GET 0x52` (upstream's length probe): fails with Win32 error 87 → upstream would fall through to the 761 path.
+- `GET 0x50`: 290 bytes. Parse → serialize is byte-identical.
+- `GET 0x51` answers with the 290-byte `0x50` report, so the per-LED report cannot be read back.
+- Note: the 761-byte `0x51` "probe" upstream's detector sends does not match the descriptor (`0x51` is 727 bytes); Lightsmith never sends it.
+
+Decoded `0x50` setup report (state left by OpenRGB, which was running):
+
+| Row | Header | Bytes 1–15 | LED count (byte 16) |
+| --- | --- | --- | --- |
+| 0 | JARGB 1 | `09 ff 00 00 00 ff 00 00 00 ff ff ff ff 03 15` | 0 |
+| 1 | JARGB 2 | same | 0 |
+| 2 | JARGB 3 | same | 0 |
+| 3 | JAF | same | 0 |
+| 4–16 | JPIPE 1–5, JRGB 1–2, Onboard 1–6 | all `00` | 0 |
+| 17 | "Select all" | `09 ff 00 00 00 ff 00 00 00 ff ff ff ff 03 95` | 0 |
+| trailing byte 289 | presumed save flag | `00` | |
+
+Driver open (read-only path, same run): `MSI Mystic Light (MAG X870E TOMAHAWK WIFI (MS-7E59))`, kind `motherboard`, vendor `MSI`; zones `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`, each linear, 0 LEDs (from the report), resizable `0..=240`; modes `["Direct"]`; caps `direct`, `per_led`, `resizable_zones`; no hardware modes, no save to flash; min frame interval 50 ms.
 
 ## Hardware verification status
 
