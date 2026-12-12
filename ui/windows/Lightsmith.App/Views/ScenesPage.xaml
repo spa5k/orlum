@@ -1,14 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Lightsmith contributors -->
-<!-- Scenes (task 4.8). Placeholder: the shell navigates here; the page content is filled in by task 4.8. -->
+<!--
+    Scenes (task 4.8, design D4): every scene with icon, name and preview, the current one marked; switch, save,
+    update with confirmation, rename, icon, reorder (drag, Alt+Up/Down) and delete with confirmation. Starter scenes
+    when the list is empty. No automations. Built in code (ScenesPage.xaml.cs).
+-->
 <views:ShellPage
     x:Class="Lightsmith.App.Views.ScenesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Lightsmith.App.Views"
     xmlns:controls="using:Lightsmith.App.Controls">
-    <controls:PageScaffold x:Name="PageLayout" Title="Scenes" Subtitle="Saved looks you can switch with one click.">
+    <controls:PageScaffold x:Name="PageLayout" Title="Scenes" Subtitle="One click sets all your lights.">
+        <controls:PageScaffold.HeaderContent>
+            <Button x:Name="NewSceneButton" Style="{StaticResource AccentButtonStyle}" Click="OnNewSceneClicked"
+                    AutomationProperties.Name="New scene" AutomationProperties.HelpText="Save how all your lights look right now as a scene">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="New scene" />
+                </StackPanel>
+            </Button>
+        </controls:PageScaffold.HeaderContent>
         <StackPanel x:Name="Sections" />
     </controls:PageScaffold>
 </views:ShellPage>

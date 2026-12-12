@@ -73,6 +73,9 @@ public partial class App : Application
     /// <summary>The tray icon, or null if it could not be created (then closing the window quits).</summary>
     public TrayService? Tray { get; private set; }
 
+    /// <summary>Low-battery and device-disconnected notifications (task 5.2); null without a tray icon.</summary>
+    public NotificationService? Notifications { get; private set; }
+
     private DispatcherQueue _dispatcher = null!;
 
     /// <summary>
@@ -99,6 +102,10 @@ public partial class App : Application
         {
             // No tray icon (e.g. no notification area): the app still works, closing the window quits it.
             Tray = null;
+        }
+        if (Tray is not null)
+        {
+            Notifications = new NotificationService(_dispatcher);
         }
 
         // Later launches (single instance, see Program) arrive here instead of starting a second process.
@@ -151,7 +158,8 @@ public partial class App : Application
 
     /// <summary>
     /// The ONE place that decides what closing the main window does. Called from
-    /// <c>MainWindow.AppWindow.Closing</c>: hide to the tray, or quit when there is no tray icon or when
+    /// <c>MainWindow.AppWindow.Closing</c>: hide to the tray when "Keep running in the tray" is on
+    /// (<see cref="UiSettings.KeepInTray"/>), or quit when it is off, when there is no tray icon, or when
     /// <see cref="ExitApplication"/> is closing the window.
     /// </summary>
     internal void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -160,8 +168,9 @@ public partial class App : Application
         {
             return;
         }
-        if (Tray is null)
+        if (Tray is null || !Settings.Current.KeepInTray)
         {
+            args.Cancel = true; // ExitApplication closes the window itself once the connection has stopped.
             ExitApplication();
             return;
         }
@@ -180,6 +189,8 @@ public partial class App : Application
             return;
         }
         IsExiting = true;
+        Notifications?.Dispose();
+        Notifications = null;
         Tray?.Dispose();
         Tray = null;
         try

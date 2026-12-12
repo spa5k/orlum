@@ -25,6 +25,8 @@
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="S" Modifiers="Control,Shift" Invoked="OnSceneSwitcherAccelerator" />
             <KeyboardAccelerator Key="F6" Invoked="OnF6Accelerator" />
+            <KeyboardAccelerator Key="E" Modifiers="Control" Invoked="OnSearchAccelerator" />
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchAccelerator" />
         </Grid.KeyboardAccelerators>
 
         <!-- Custom title bar (drag region). Caption buttons are drawn by the system on the right. -->
@@ -62,12 +64,19 @@
             PaneOpening="OnPaneChanged"
             PaneClosing="OnPaneChanged"
             DisplayModeChanged="OnNavDisplayModeChanged">
-            <!-- Search (task 4.11 fills in the behaviour). Present now so the pane layout is final. -->
+            <!-- Search (task 4.11, design D9): MainWindow.Search.cs and Services/SearchIndex.cs. Ctrl+E or Ctrl+F focuses it. -->
             <NavigationView.AutoSuggestBox>
-                <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search" QueryIcon="Find" AutomationProperties.Name="Search" />
+                <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search (Ctrl+E)" QueryIcon="Find" UpdateTextOnSelect="False"
+                                AutomationProperties.Name="Search" AutomationProperties.HelpText="Find a page, a setting, a device or a scene"
+                                TextChanged="OnSearchTextChanged" QuerySubmitted="OnSearchQuerySubmitted" GotFocus="OnSearchGotFocus" />
             </NavigationView.AutoSuggestBox>
+            <!-- The footer has a fixed height and a divider on top: NavigationView sizes the scrolling item list from the
+                 footer's height when the pane is laid out, so a footer that grew later (a scene with preview dots) let the
+                 last items run under it. Now the list always ends above the line. -->
             <NavigationView.PaneFooter>
-                <controls:SceneSwitcher x:Name="SceneSwitcher" Margin="4,4,4,0" />
+                <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource LsDividerBrush}" Padding="0,4,0,0">
+                    <controls:SceneSwitcher x:Name="SceneSwitcher" Margin="4,0,4,0" Height="64" />
+                </Border>
             </NavigationView.PaneFooter>
 
             <Grid>
