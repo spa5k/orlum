@@ -5,25 +5,25 @@ Prerequisites: `add-windows-ui` archived; `add-zone-resize-cli`, `add-scenes`, `
 ## 1. Foundations
 
 - [x] 1.1 Archive `add-windows-ui` (`openspec archive add-windows-ui`) so `openspec/specs/windows-ui/spec.md` exists, then re-run `openspec validate redesign-windows-ui --strict`. Verify that every MODIFIED and REMOVED requirement name matches the base spec.
-- [ ] 1.2 Extend `Lightsmith.Client`: DTOs and typed methods for `properties.get/set`, `property.changed`, `profiles.set_meta`, the new device fields (`model`, `firmware_version`, `properties`) and profile summary fields; expose hello capabilities; allow re-subscribing with a different event list. Verify with a console smoke run against the virtual daemon.
+- [x] 1.2 Extend `Lightsmith.Client`: DTOs and typed methods for `properties.get/set`, `property.changed`, `profiles.set_meta`, the new device fields (`model`, `firmware_version`, `properties`) and profile summary fields; expose hello capabilities; allow re-subscribing with a different event list. Verify with a console smoke run against the virtual daemon.
 - [ ] 1.3 Create `Lightsmith.App.Tests` (plain .NET test project in the solution) and add DTO round-trip tests for the shapes in 1.2. Verify `dotnet test ui/windows/Lightsmith.sln` passes.
-- [ ] 1.4 Add `SettingsService` (`%LOCALAPPDATA%\Lightsmith\ui\settings.json`: theme, tray, notifications, remembered lighting, user zone names; defaults on parse failure). Verify with unit tests, including a corrupt file.
+- [x] 1.4 Add `SettingsService` (`%LOCALAPPDATA%\Lightsmith\ui\settings.json`: theme, tray, notifications, remembered lighting, user zone names; defaults on parse failure). Verify with unit tests, including a corrupt file. (tests deferred per owner)
 
 ## 2. Catalog and art
 
 - [ ] 2.1 Spike: render a token-coloured catalog SVG with Win2D (`CanvasSvgDocument`) in the unpackaged .NET 10 app, in light and dark theme, at 100 % and 200 % scale. If it does not work, record the finding in design D7 and switch the plan to PNG-only (and add the PNG requirement to the built-in catalog). Verify with a test page showing every built-in category image.
 - [ ] 2.2 Implement `CatalogService`: load indexes from the three roots, match and fallback chain, theme/scale variant choice, SVG subset guard, in-memory LRU and the disk cache. Verify with unit tests mirroring `lightsmith dev catalog resolve` cases, a broken pack, and a deleted cache.
 - [ ] 2.3 Build the `DeviceArt` control: image, callouts with leader lines bound to values, connectors, and the preview layer over `points`/`path`/`area` layouts. Include its automation peer (group + focusable callouts) and keyboard navigation from the start. Verify with the virtual mouse and the motherboard entry, with Narrator and Accessibility Insights.
-- [ ] 2.4 Port the preview maths for `static`, `breathing`, `spectrum-cycle`, `rainbow-wave`, `gradient` to C#; 30 fps timer that stops when hidden, off-page or reduced motion is on. Verify with unit tests against sample points taken from the Rust effects.
+- [x] 2.4 Port the preview maths for `static`, `breathing`, `spectrum-cycle`, `rainbow-wave`, `gradient` to C#; 30 fps timer that stops when hidden, off-page or reduced motion is on. Verify with unit tests against sample points taken from the Rust effects. (maths and animation predicate done; UI timer in visual pass; tests deferred per owner)
 
 ## 3. Shell
 
 - [ ] 3.1 Add the theme resources (light, dark, high contrast; accent `#2F6BD9` / `#7AA7F2`), type ramp and shared controls ported from the sample's `Ui.cs` as XAML controls with peers: card, grouped row, section header, segmented control, status pill. Verify contrast for accent-on-surface in both themes and that high contrast uses system colours.
 - [ ] 3.2 Build the new `MainWindow` shell: sidebar with search box, groups, footer; navigation built from `LightingStore` devices per design D2 (fixed order, live add/remove); old pages temporarily reachable under a "Classic" item. Verify by plugging virtual devices in and out (daemon restart with different `--virtual` sets) and with navigation unit tests.
 - [ ] 3.3 Build the sidebar scene switcher (design D3): current scene / Custom / No scenes, flyout list, save-current, manage link, collapsed-pane mode, `Ctrl+Shift+S`, automation peer, live-region announcement on switch. Verify each scenario of the "Sidebar scene switcher" requirement and with Narrator.
-- [ ] 3.4 Implement capability detection from `daemon.hello` and gate features on it. Verify against a daemon built without the phase 2 capabilities (or a stub) that no phase 2 method is called.
-- [ ] 3.5 Implement `PropertyStore` (descriptors, values, `property.changed`, latest-wins write throttle, revert on rejection) and the visibility-driven subscription (design D8). Verify with the virtual headset and by checking with `lightsmith watch` on a second client that polling stops when the window hides.
-- [ ] 3.6 Implement the section decision function (design D5) and the shared "can't control this yet" and status/hint views. Verify with unit tests for: no data, partial data, not-`ok` status.
+- [x] 3.4 Implement capability detection from `daemon.hello` and gate features on it. Verify against a daemon built without the phase 2 capabilities (or a stub) that no phase 2 method is called.
+- [x] 3.5 Implement `PropertyStore` (descriptors, values, `property.changed`, latest-wins write throttle, revert on rejection) and the visibility-driven subscription (design D8). Verify with the virtual headset and by checking with `lightsmith watch` on a second client that polling stops when the window hides.
+- [x] 3.6 Implement the section decision function (design D5) and the shared "can't control this yet" and status/hint views. Verify with unit tests for: no data, partial data, not-`ok` status. (decision function done; shared XAML views in visual pass; tests deferred per owner)
 
 ## 4. Pages
 

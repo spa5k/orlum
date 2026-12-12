@@ -25,6 +25,10 @@ public static class ErrorReasons
     public const string Timeout = "timeout";
     public const string Busy = "busy";
     public const string FrameTooLarge = "frame_too_large";
+    public const string ReadOnly = "read_only";
+    public const string OutOfRange = "out_of_range";
+    public const string UnknownProperty = "unknown_property";
+    public const string NotElevated = "not_elevated";
 }
 
 /// <summary>
