@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
-using Lightsmith.App.Views;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 
@@ -29,10 +28,6 @@ public sealed class NavigationService
         }
         return _frame.Navigate(pageType, parameter, transition ?? new EntranceNavigationTransitionInfo());
     }
-
-    /// <summary>Open the detail page of a device; <see cref="DeviceDetailPage"/> receives <paramref name="deviceId"/> as a string.</summary>
-    public bool NavigateToDevice(string deviceId) =>
-        Navigate(typeof(DeviceDetailPage), deviceId, new DrillInNavigationTransitionInfo());
 
     public bool GoBack()
     {
