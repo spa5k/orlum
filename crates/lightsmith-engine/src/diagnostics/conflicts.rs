@@ -392,10 +392,14 @@ impl Engine {
                     .filter(|(id, _)| entry.affects(id))
                     .map(|(id, _)| id.clone())
                     .collect(),
-                hint: Some(format!(
-                    "Quit {} or disable its control of the affected devices.",
-                    entry.short
-                )),
+                hint: Some(if entry.id == "openrgb" {
+                    "Quit OpenRGB or disable its control of the affected devices. As an alternative to quitting it, turn on the OpenRGB bridge (`[openrgb] enabled = true` in config.toml) to drive its devices through OpenRGB.".to_owned()
+                } else {
+                    format!(
+                        "Quit {} or disable its control of the affected devices.",
+                        entry.short
+                    )
+                }),
             });
         }
 

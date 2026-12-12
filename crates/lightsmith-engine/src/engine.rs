@@ -164,6 +164,9 @@ impl Engine {
             if opts.config.buses.wled {
                 drivers_cfg.wled = Some(opts.config.wled.clone());
             }
+            if opts.config.openrgb.enabled {
+                drivers_cfg.openrgb = Some(opts.config.openrgb.clone());
+            }
         }
         // The `os` bus is read-only (host and GPU sensors). A named test instance scans it
         // only when `[sensors] enabled = true` is written explicitly.

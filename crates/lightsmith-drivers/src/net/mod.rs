@@ -7,6 +7,7 @@ pub mod discovery;
 #[cfg(windows)]
 pub mod firewall;
 pub mod http;
+pub mod openrgb;
 pub mod wled;
 
 use std::sync::{Arc, Mutex};

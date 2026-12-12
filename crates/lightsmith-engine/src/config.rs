@@ -13,6 +13,7 @@ use std::str::FromStr;
 
 use lightsmith_core::{DeviceId, Error, Result};
 use lightsmith_drivers::hid::HidConfig;
+use lightsmith_drivers::net::openrgb::OpenRgbConfig;
 use lightsmith_drivers::net::{WledConfig, WledDeviceConfig};
 use lightsmith_drivers::virt::VirtualConfig;
 use lightsmith_proto::types::Warning;
@@ -197,6 +198,8 @@ pub struct EngineConfig {
     pub sensors: SensorsConfig,
     /// `[drivers]` (add-broad-device-support).
     pub drivers: DriversSection,
+    /// `[openrgb]`: the OpenRGB bridge (add-broad-device-support D7).
+    pub openrgb: OpenRgbConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -296,6 +299,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "zones" => load_zones(value, &mut cfg.zones, &mut warnings),
             "sensors" => load_sensors(value, &mut cfg.sensors, &mut warnings),
             "drivers" => load_drivers(value, &mut cfg.drivers, &mut warnings),
+            "openrgb" => load_openrgb(value, &mut cfg.openrgb, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -397,6 +401,40 @@ fn load_sensors(value: &toml::Value, out: &mut SensorsConfig, warnings: &mut Vec
                 )),
             },
             _ => warnings.push(unknown(&format!("sensors.{k}"))),
+        }
+    }
+}
+
+fn load_openrgb(value: &toml::Value, out: &mut OpenRgbConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("openrgb", value, warnings) else {
+        return;
+    };
+    let default = OpenRgbConfig::default();
+    for (k, v) in t {
+        match k.as_str() {
+            "enabled" => match v.as_bool() {
+                Some(b) => out.enabled = b,
+                None => warnings.push(invalid("openrgb.enabled", v, "a boolean", "false")),
+            },
+            "host" => match v.as_str().map(str::trim) {
+                Some(h) if !h.is_empty() => out.host = h.to_owned(),
+                _ => warnings.push(invalid(
+                    "openrgb.host",
+                    v,
+                    "a host name or IP address",
+                    &default.host,
+                )),
+            },
+            "port" => match v.as_integer().and_then(|n| u16::try_from(n).ok()) {
+                Some(p) if p > 0 => out.port = p,
+                _ => warnings.push(invalid(
+                    "openrgb.port",
+                    v,
+                    "a port number from 1 to 65535",
+                    &default.port.to_string(),
+                )),
+            },
+            _ => warnings.push(unknown(&format!("openrgb.{k}"))),
         }
     }
 }
@@ -772,5 +810,27 @@ mod drivers_tests {
             load_str("[drivers]\nexperimental = \"yes\"\nenable = \"x\"\nbogus = 1\n");
         assert_eq!(warnings.len(), 3, "{warnings:?}");
         assert_eq!(cfg.drivers, DriversSection::default());
+    }
+}
+
+#[cfg(test)]
+mod openrgb_tests {
+    use super::*;
+
+    #[test]
+    fn openrgb_defaults_values_and_warnings() {
+        let (cfg, _) = load_str("");
+        assert_eq!(cfg.openrgb, OpenRgbConfig::default());
+        assert!(!cfg.openrgb.enabled);
+        let (cfg, warnings) =
+            load_str("[openrgb]\nenabled = true\nhost = \" 10.0.0.2 \"\nport = 6743\n");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(cfg.openrgb.enabled);
+        assert_eq!(cfg.openrgb.host, "10.0.0.2");
+        assert_eq!(cfg.openrgb.port, 6743);
+        let (cfg, warnings) =
+            load_str("[openrgb]\nenabled = 1\nhost = \"\"\nport = 70000\nbogus = 1\n");
+        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        assert_eq!(cfg.openrgb, OpenRgbConfig::default());
     }
 }
