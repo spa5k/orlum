@@ -32,8 +32,8 @@
 
 ## 6. OpenRGB bridge
 
-- [ ] 6.1 Add `net/openrgb/proto.rs` with the header and the controller-data parser for protocol versions 0 to 5. Verify with unit tests on hand-built blobs.
-- [ ] 6.2 Add the client, bus, device and `[openrgb]` config; skip natively driven controllers. Verify against an in-process fake server test (list, frame, server gone).
+- [x] 6.1 Add `net/openrgb/proto.rs` with the header and the controller-data parser for protocol versions 0 to 5. Verify with unit tests on hand-built blobs.
+- [x] 6.2 Add the client, bus, device and `[openrgb]` config; skip natively driven controllers. Verify against an in-process fake server test (list, frame, server gone).
 
 ## 7. GPU lighting
 
