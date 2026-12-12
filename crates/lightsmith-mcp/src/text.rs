@@ -91,14 +91,14 @@ Shares the 10-changes-per-second limit with set_color.\n\nAvailable effects:\n",
 }
 
 pub fn load_profile_description() -> String {
-    "Apply a stored lighting profile by name. Use it when the user names a saved setup (for example \"gaming\"). \
+    "Apply a stored lighting profile by name. A profile is what the Lightsmith app calls a scene. Use it when the user names a saved setup or scene (for example \"gaming\"); pass the profile `name`, not the scene's display name. \
 Returns {name, devices: [{id, outcome, code?, message?}]}: devices listed in the profile but not connected are `absent`, devices that cannot take their entry are `skipped`. \
-An unknown name fails with `not_found` and a hint listing the existing profiles."
+An unknown name fails with `not_found` and a hint listing the existing profiles, each with its scene display name in parentheses when one is set (for example `evening (\"Evening\")`)."
         .to_owned()
 }
 
 pub fn save_profile_description() -> String {
-    "Save the current lighting state of all devices as a named profile, to restore later with load_profile. \
+    "Save the current lighting state of all devices as a named profile (what the Lightsmith app calls a scene), to restore later with load_profile. \
 Returns {name, overwritten}. Without `overwrite: true`, saving over an existing profile fails with `already_exists`; only retry with `overwrite: true` after the user agreed to replace that profile. \
 Names are 1–64 characters from a-z, 0-9, `-` and `_`, starting with a letter or digit."
         .to_owned()

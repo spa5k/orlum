@@ -33,11 +33,38 @@ pub(crate) struct SkippedEntry {
 }
 
 #[derive(Debug, Serialize)]
-struct PersistedFile {
+struct PersistedFile<'a> {
     schema: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    meta: Option<&'a ProfileMeta>,
     devices: BTreeMap<DeviceId, PersistedEntry>,
+}
+
+/// Optional `[meta]` table of a profile file: scene metadata (add-scenes design D2).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct ProfileMeta {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
+}
+
+impl ProfileMeta {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.display_name.is_none() && self.icon.is_none() && self.order.is_none()
+    }
+}
+
+/// A strictly validated profile file.
+#[derive(Debug, Clone)]
+pub(crate) struct ParsedProfile {
+    pub snapshot: DesiredSnapshot,
+    pub description: Option<String>,
+    pub meta: ProfileMeta,
 }
 
 #[derive(Debug, Serialize)]
@@ -66,6 +93,15 @@ pub(crate) fn serialize_snapshot(
     snapshot: &DesiredSnapshot,
     description: Option<&str>,
 ) -> Result<String> {
+    serialize_profile(snapshot, description, None)
+}
+
+/// [`serialize_snapshot`] plus an optional `[meta]` table (omitted when empty).
+pub(crate) fn serialize_profile(
+    snapshot: &DesiredSnapshot,
+    description: Option<&str>,
+    meta: Option<&ProfileMeta>,
+) -> Result<String> {
     let mut devices = BTreeMap::new();
     for (id, entry) in snapshot {
         let Some(source) = &entry.source else {
@@ -86,6 +122,7 @@ pub(crate) fn serialize_snapshot(
     let file = PersistedFile {
         schema: CURRENT_SCHEMA,
         description: description.map(str::to_owned),
+        meta: meta.filter(|m| !m.is_empty()),
         devices,
     };
 
@@ -192,7 +229,7 @@ pub(crate) fn parse_state_entries(
 ///
 /// Any syntax, schema, or entry error fails the whole parse. Error messages reference
 /// `profile_name` (never a filesystem path).
-pub(crate) fn parse_profile_snapshot(profile_name: &str, text: &str) -> Result<DesiredSnapshot> {
+pub(crate) fn parse_profile_file(profile_name: &str, text: &str) -> Result<ParsedProfile> {
     let table = parse_versioned_table(text).map_err(|err| match err {
         SchemaError::InvalidToml(msg) => {
             Error::invalid_params(format!("profile '{profile_name}' has {msg}"))
@@ -220,9 +257,18 @@ pub(crate) fn parse_profile_snapshot(profile_name: &str, text: &str) -> Result<D
             desc.type_str()
         )));
     }
+    let description = table
+        .get("description")
+        .and_then(toml::Value::as_str)
+        .map(str::to_owned);
+    let meta = parse_meta_lenient(profile_name, &table);
 
     let Some(devices_val) = table.get("devices") else {
-        return Ok(DesiredSnapshot::new());
+        return Ok(ParsedProfile {
+            snapshot: DesiredSnapshot::new(),
+            description,
+            meta,
+        });
     };
     let Some(devices_table) = devices_val.as_table() else {
         return Err(Error::invalid_params(format!(
@@ -247,7 +293,75 @@ pub(crate) fn parse_profile_snapshot(profile_name: &str, text: &str) -> Result<D
         snapshot.insert(device_id, entry);
     }
 
-    Ok(snapshot)
+    Ok(ParsedProfile {
+        snapshot,
+        description,
+        meta,
+    })
+}
+
+/// Read the optional `[meta]` table. Bad values are dropped with a warning; they never make
+/// the profile invalid (add-scenes design D2).
+fn parse_meta_lenient(profile_name: &str, table: &toml::Table) -> ProfileMeta {
+    let mut meta = ProfileMeta::default();
+    let Some(raw) = table.get("meta") else {
+        return meta;
+    };
+    let Some(raw) = raw.as_table() else {
+        tracing::warn!(
+            profile = profile_name,
+            "profile [meta] must be a table, got {}; ignored",
+            raw.type_str()
+        );
+        return meta;
+    };
+
+    if let Some(v) = raw.get("display_name") {
+        match v
+            .as_str()
+            .map(lightsmith_proto::types::check_scene_display_name)
+        {
+            Some(Ok(name)) => meta.display_name = Some(name),
+            Some(Err(err)) => tracing::warn!(
+                profile = profile_name,
+                error = %err.message(),
+                "ignoring invalid scene display_name"
+            ),
+            None => tracing::warn!(
+                profile = profile_name,
+                "ignoring scene display_name: expected a string, got {}",
+                v.type_str()
+            ),
+        }
+    }
+    if let Some(v) = raw.get("icon") {
+        match v.as_str() {
+            Some(icon) if lightsmith_proto::types::check_scene_icon(icon).is_ok() => {
+                meta.icon = Some(icon.to_owned());
+            }
+            _ => tracing::warn!(
+                profile = profile_name,
+                icon = %v,
+                "ignoring unknown scene icon"
+            ),
+        }
+    }
+    if let Some(v) = raw.get("order") {
+        match v.as_integer().and_then(|n| i32::try_from(n).ok()) {
+            Some(order) => meta.order = Some(order),
+            None => tracing::warn!(
+                profile = profile_name,
+                order = %v,
+                "ignoring scene order: expected a 32-bit integer"
+            ),
+        }
+    }
+    for key in raw.keys() {
+        if !matches!(key.as_str(), "display_name" | "icon" | "order") {
+            tracing::debug!(profile = profile_name, key = %key, "ignoring unknown [meta] key");
+        }
+    }
+    meta
 }
 
 /// Convert typed [`ParamValue`]s into raw JSON values for [`crate::hooks::EffectProvider::validate`].

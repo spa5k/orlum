@@ -637,6 +637,18 @@ The following features are intentionally out of scope for the MVP and are not av
 - `[agents]` policy configuration in `config.toml`
 - Streamable-HTTP (or any non-stdio) MCP transport
 
+## Scenes are profiles
+
+The Lightsmith app and CLI call a saved profile a **scene**. They are the same thing: the
+`load_profile` and `save_profile` tools work on scenes, under the profile `name` (lowercase,
+`a-z 0-9 - _`). A scene can also have a display name ("Movie night"), an icon and an order. If
+the user names a scene by its display name and `load_profile` fails with `not_found`, the hint
+lists every profile as `name ("Display name")`; retry with the matching `name`. To list scenes
+with their display names from a shell, use `lightsmith --json scene list` (same output as
+`lightsmith --json profile list`). Changing a display name, icon or order is
+`lightsmith scene edit <name> --display-name "..." --icon <id> --order <n>`; there is no MCP
+tool for it.
+
 ## Wrong number of lights on a strip (zone resize)
 
 Addressable headers and strips do not report how many lights are connected, so drivers use a

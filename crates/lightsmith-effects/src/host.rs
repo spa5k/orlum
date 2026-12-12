@@ -11,7 +11,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
-use lightsmith_core::{DeviceId, DeviceInfo, EffectInfo, Error, LinearRgb, ParamValue, Result};
+use lightsmith_core::{
+    DeviceId, DeviceInfo, EffectInfo, Error, LedPos, LinearRgb, ParamValue, Result,
+};
 use lightsmith_engine::{EffectProvider, EffectTarget, FrameSink};
 use serde_json::Value;
 
@@ -198,6 +200,32 @@ impl EffectProvider for EffectHost {
                 targets,
             })
             .map_err(|_| Error::internal("effect host thread is not running"))
+    }
+
+    fn preview(
+        &self,
+        effect_id: &str,
+        params: &BTreeMap<String, ParamValue>,
+        samples: usize,
+    ) -> Option<Vec<LinearRgb>> {
+        let info = self.registry.info(effect_id)?;
+        let mut raw = BTreeMap::new();
+        for (key, value) in params {
+            raw.insert(key.clone(), serde_json::to_value(value).ok()?);
+        }
+        let normalized = crate::validate(info, &raw).ok()?;
+        let mut effect = self.registry.create(effect_id, &normalized).ok()?;
+        let samples = samples.max(1);
+        let span = (samples - 1).max(1) as f32;
+        let layout: Vec<LedPos> = (0..samples)
+            .map(|i| LedPos {
+                x: i as f32 / span,
+                y: 0.5,
+            })
+            .collect();
+        let mut out = vec![LinearRgb::BLACK; samples];
+        effect.render(0.0, &layout, &mut out);
+        Some(out.into_iter().map(clamp_linear).collect())
     }
 
     fn stop(&self, devices: &[DeviceId]) {

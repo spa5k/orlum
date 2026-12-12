@@ -68,10 +68,11 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 | `state.set_effect` | `{selector, effect_id, params?: {<key>: <value>}, brightness?, wait?}` | `MutationResult` |
 | `state.off` | `{selector, wait?}` | `MutationResult` |
 | `effects.list` | `{}` | `{effects: [EffectInfo]}` |
-| `profiles.list` | `{}` | `{profiles: [{name, modified, device_count?, valid?, error?}]}` |
+| `profiles.list` | `{}` | `{profiles: [{name, modified, device_count?, valid?, error?, display_name?, icon?, order?, preview?}]}` |
 | `profiles.load` | `{name, wait?}` | `MutationResult` |
-| `profiles.save` | `{name, overwrite, selector?}` | `{name, overwritten}` |
+| `profiles.save` | `{name, overwrite, selector?, display_name?, icon?, order?}` | `{name, overwritten}` |
 | `profiles.delete` | `{name}` | `{}` |
+| `profiles.set_meta` | `{name, display_name?, icon?, order?}` (`null` clears) | profile summary (a `profiles.list` entry) |
 | `events.subscribe` | `{events?: [string]}` | `{subscribed: [string]}` |
 | `diagnostics.conflicts` | `{}` | `{conflicts: [{kind, name, detail}], checked_at?, software?, dynamic_lighting?, hint?}` |
 
@@ -142,6 +143,52 @@ Advertised as the `zone_resize` capability in `daemon.hello`.
   (`[hid.msi_mysticlight]`), the driver default, then the count the controller reports, clamped
   to the zone's range (a clamped value adds a `config_invalid` warning to `daemon.status`).
 
+## Scenes (`profiles.set_meta`, scene metadata)
+
+"Scene" is the user-facing word for a profile; no method, notification or field is renamed.
+Advertised as the `scene_meta` capability in `daemon.hello`.
+
+- **Profile file:** an optional `[meta]` table with `display_name` (1-48 characters after
+  trimming, no control characters), `icon` (one of `scene`, `power`, `work`, `moon`, `sun`,
+  `game`, `film`, `music`, `focus`, `party`, `sleep`, `heart`) and `order` (32-bit integer).
+  All three are optional. An invalid value is dropped with a daemon warning; the profile stays
+  valid. Daemons older than this change ignore the table (the profile loader only reads
+  `schema`, `description` and `devices`).
+
+  ```toml
+  schema = 1
+
+  [meta]
+  display_name = "Evening"
+  icon = "moon"
+  order = 30
+
+  [devices."virtual:0000:0001:strip0"]
+  ...
+  ```
+
+- **`profiles.list`** entries gain optional `display_name`, `icon`, `order` and, for valid
+  profiles, `preview: {colors: ["#rrggbb", ...], lights_on}`. Entries are sorted by `order`,
+  then `name`, with entries lacking `order` last. The preview holds 1-16 colours: every saved
+  device in device-id order (`static`: its zone colours; `effect`: the effect rendered by the
+  daemon's own effect code at t = 0 across 16 positions; `hardware_mode`: the mode's colour
+  params, else grey), with the desired-state brightness applied (not to hardware modes, which
+  it does not scale), then sampled evenly down to 16. When nothing is lit it is
+  `{colors: ["#000000"], lights_on: false}`. Invalid profiles have no preview. Previews never
+  touch a device and are cached per file modification time.
+- **`profiles.save`** accepts optional `display_name`, `icon` and `order`. When it overwrites a
+  profile, a metadata field that is not given keeps its stored value.
+- **`profiles.set_meta`** `{name, display_name?, icon?, order?}` returns the updated profile
+  summary (a `profiles.list` entry). A field that is present is set, `null` clears it, and an
+  absent field is left alone. The saved sources and `active_profile` do not change.
+  `profile.changed` is emitted with action `updated`. Errors: unknown profile `not_found` (the
+  hint lists the existing names); a bad value `invalid_params` (an unknown icon's hint lists
+  the ids) and nothing is written; a profile file that no longer validates fails with its load
+  error.
+- **Current scene** (for UIs): the `active_profile` from `state.get`. When it is null the
+  lighting was changed since the last load and UIs show "Custom". Switching is one
+  `profiles.load`; `absent` devices are normal, only `failed` is an error.
+
 ## Notifications
 
 Connections receive notifications only after `events.subscribe`. Omitting `events` subscribes to all; unknown names are ignored; repeated calls replace the subscription set. Each subscriber has a bounded queue (capacity 256) that coalesces `state.changed` and `device.changed` per device at >=75% full and disconnects on overflow.
@@ -153,7 +200,7 @@ Connections receive notifications only after `events.subscribe`. Omitting `event
 | `device.removed` | `{id}` |
 | `device.error` | `{id, code, message}` |
 | `state.changed` | `{id, source, brightness}` |
-| `profile.changed` | `{name, action: "loaded" \| "saved" \| "deleted"}` |
+| `profile.changed` | `{name, action: "loaded" \| "saved" \| "deleted" \| "updated"}` |
 
 ## Error Codes
 

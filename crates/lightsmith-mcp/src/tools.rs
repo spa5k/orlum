@@ -517,7 +517,16 @@ impl Tools {
                         let names = c
                             .profiles_list()
                             .await
-                            .map(|l| l.profiles.into_iter().map(|p| p.name).collect::<Vec<_>>())
+                            .map(|l| {
+                                // `evening ("Evening")` when a scene display name is set.
+                                l.profiles
+                                    .into_iter()
+                                    .map(|p| match p.display_name {
+                                        Some(d) => format!("{} ({d:?})", p.name),
+                                        None => p.name,
+                                    })
+                                    .collect::<Vec<_>>()
+                            })
                             .ok();
                         Ok(Err((e, names)))
                     }
@@ -556,6 +565,7 @@ impl Tools {
                     name: args.name,
                     overwrite: args.overwrite.unwrap_or(false),
                     selector: None,
+                    ..ProfilesSaveParams::default()
                 })
                 .await
             })

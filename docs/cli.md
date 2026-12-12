@@ -174,6 +174,57 @@ answers `unsupported` (exit 8).
   It exits 0 unless a device `failed`; devices that are not connected are `absent`.
 - `profile save` needs the daemon and exits 2 with `--standalone`.
 
+## Scenes
+
+A **scene** is a saved profile. `lightsmith scene ...` works on the same `profiles\<name>.toml`
+files as `lightsmith profile ...`, which stays available; only the help and human output say
+"scene". `scene list|load|save|delete` take the same arguments, exit codes and `--json` output
+as the `profile` forms.
+
+| Command | Effect |
+| --- | --- |
+| `scene list` | List scenes: display name, name, `*` on the current scene, lights on or off |
+| `scene load <name>` | Switch to a scene (same as `profile load`) |
+| `scene save <name> [--force] [--selector S] [--display-name T] [--icon ID] [--order N]` | Save the current lighting as a scene (daemon only) |
+| `scene edit <name> [--display-name T] [--icon ID] [--order N] [--clear FIELD]...` | Change a scene's display name, icon or order |
+| `scene delete <name>` | Delete a scene (same as `profile delete`) |
+| `scene starter [--force]` | Create the starter scenes for the connected devices (daemon only) |
+
+- `<name>` is the profile name (1-64 characters from `a-z 0-9 - _`). The **display name** is
+  free text, 1-48 characters after trimming, without control characters; two scenes may share
+  one.
+- **Icon ids:** `scene`, `power`, `work`, `moon`, `sun`, `game`, `film`, `music`, `focus`,
+  `party`, `sleep`, `heart`. Any other id exits 2 (`invalid_params`) and the hint lists these.
+- **Order:** an integer. Lists sort by order, then name; scenes without an order come last.
+- `scene edit` sets each given field; `--clear display-name|icon|order` (repeatable) removes
+  one. It prints the updated summary (`--json`: the `profiles.set_meta` result). An unknown scene
+  exits 3 and the hint lists the existing names. A daemon without the `scene_meta` capability
+  exits 8 (`unsupported`); so do `scene save` with metadata flags and `scene starter`.
+- `scene save --force` over an existing scene keeps its display name, icon and order unless
+  they are given again.
+- `scene list` marks nothing as current and prints `Current: Custom` when the lighting was
+  changed after the last scene was loaded (`active_profile` is null).
+- `scene starter` creates `lights-off` (all off), `work` (static `#fff1dc` at 0.7), `evening`
+  (`breathing` `#ffb05c` at 0.35) and `gaming` (`rainbow-wave` at 1.0) with display names,
+  icons and order 10-40. It applies each one to every device, saves it, and then puts the
+  earlier lighting back (through a temporary `starter-restore-tmp` profile). Existing scenes of
+  those names are skipped unless `--force`. With no lighting device connected it exits 3 and
+  creates nothing. Devices Lightsmith was not controlling before cannot be handed back, so they
+  keep the last starter scene and a `device_not_restored` warning names them. `--json` data is
+  `{created: [...], skipped: [...]}`.
+- `scene save` and `scene starter` exit 2 with `--standalone`, like `profile save`.
+
+```sh
+lightsmith scene starter
+# Created scene 'lights-off'. ... Created scene 'gaming'.
+lightsmith scene edit evening --display-name "Evening" --icon moon --order 30
+# Scene 'evening' updated: display name Evening, icon moon, order 30.
+lightsmith scene list
+#   Lights off (lights-off)  lights off  [power]
+# * Evening (evening)  lights on  [moon]
+lightsmith scene edit evening --clear icon
+```
+
 ## Zones
 
 Addressable (ARGB) headers and strips cannot tell how many lights are plugged into them, so

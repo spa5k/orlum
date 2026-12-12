@@ -11,8 +11,9 @@ use crate::PROTOCOL_VERSION;
 use crate::types::{
     ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
     HelloParams, Notification, OffParams, ProfilesDeleteParams, ProfilesListParams,
-    ProfilesLoadParams, ProfilesSaveParams, Request, ResizeZoneParams, Response, SetColorParams,
-    SetEffectParams, SetModeParams, StateGetParams, StatusParams, SubscribeParams,
+    ProfilesLoadParams, ProfilesSaveParams, ProfilesSetMetaParams, Request, ResizeZoneParams,
+    Response, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, StatusParams,
+    SubscribeParams,
 };
 
 /// JSON-RPC protocol version string.
@@ -249,6 +250,9 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         }
         "profiles.delete" => {
             decode_params::<ProfilesDeleteParams>(&method, params).map(Request::ProfilesDelete)
+        }
+        "profiles.set_meta" => {
+            decode_params::<ProfilesSetMetaParams>(&method, params).map(Request::ProfilesSetMeta)
         }
         "events.subscribe" => {
             decode_params::<SubscribeParams>(&method, params).map(Request::EventsSubscribe)

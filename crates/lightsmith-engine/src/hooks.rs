@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use lightsmith_core::{DeviceId, DeviceInfo, EffectInfo, ParamValue, Result, Source};
+use lightsmith_core::{DeviceId, DeviceInfo, EffectInfo, LinearRgb, ParamValue, Result, Source};
 use serde::{Deserialize, Serialize};
 
 pub use crate::worker::FrameSink;
@@ -65,6 +65,18 @@ pub trait EffectProvider: Send + Sync {
     ) -> Result<()>;
     /// Stop rendering for these devices.
     fn stop(&self, devices: &[DeviceId]);
+    /// Render one still frame of an effect at `t = 0` across `samples` positions spread evenly
+    /// left to right, for scene previews (add-scenes design D4). Never touches a device.
+    /// `None` when the effect is unknown, its params are invalid, or previews are unsupported.
+    fn preview(
+        &self,
+        effect_id: &str,
+        params: &BTreeMap<String, ParamValue>,
+        samples: usize,
+    ) -> Option<Vec<LinearRgb>> {
+        let _ = (effect_id, params, samples);
+        None
+    }
 }
 
 /// One device handed to [`EffectProvider::start`].
