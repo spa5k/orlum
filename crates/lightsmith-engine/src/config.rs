@@ -150,6 +150,30 @@ impl SensorsConfig {
     }
 }
 
+/// `[drivers]`: which drivers may open devices (add-broad-device-support design D2).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DriversSection {
+    /// Allow every experimental driver.
+    pub experimental: bool,
+    /// Experimental drivers allowed by name.
+    pub enable: Vec<String>,
+    /// Drivers never used (verified ones too). Wins over `enable`.
+    pub disable: Vec<String>,
+    /// Load protocol packs from `<data_root>\protocols\*.toml`.
+    pub user_packs: bool,
+}
+
+impl DriversSection {
+    /// The driver gate the buses apply.
+    pub fn gate(&self) -> lightsmith_drivers::DriverGate {
+        lightsmith_drivers::DriverGate {
+            experimental: self.experimental,
+            enable: self.enable.iter().cloned().collect(),
+            disable: self.disable.iter().cloned().collect(),
+        }
+    }
+}
+
 /// `[zones."<device-id>"]` tables: device id (as written, unknown ids kept) to zone name
 /// to LED count. Counts are kept as written; the engine clamps them to the zone's range.
 pub type ZonesConfig = BTreeMap<String, BTreeMap<String, usize>>;
@@ -171,6 +195,8 @@ pub struct EngineConfig {
     pub zones: ZonesConfig,
     /// `[sensors]` (add-device-capabilities).
     pub sensors: SensorsConfig,
+    /// `[drivers]` (add-broad-device-support).
+    pub drivers: DriversSection,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -269,6 +295,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "virtual" => load_virtual(value, &mut cfg.r#virtual, &mut warnings),
             "zones" => load_zones(value, &mut cfg.zones, &mut warnings),
             "sensors" => load_sensors(value, &mut cfg.sensors, &mut warnings),
+            "drivers" => load_drivers(value, &mut cfg.drivers, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -370,6 +397,41 @@ fn load_sensors(value: &toml::Value, out: &mut SensorsConfig, warnings: &mut Vec
                 )),
             },
             _ => warnings.push(unknown(&format!("sensors.{k}"))),
+        }
+    }
+}
+
+fn load_drivers(value: &toml::Value, out: &mut DriversSection, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("drivers", value, warnings) else {
+        return;
+    };
+    let names = |key: &str, v: &toml::Value, warnings: &mut Vec<Warning>| -> Vec<String> {
+        let list = v.as_array().and_then(|a| {
+            a.iter()
+                .map(|x| x.as_str().map(|s| s.trim().to_owned()))
+                .collect::<Option<Vec<String>>>()
+        });
+        match list {
+            Some(list) => list.into_iter().filter(|s| !s.is_empty()).collect(),
+            None => {
+                warnings.push(invalid(key, v, "an array of driver names", "none"));
+                Vec::new()
+            }
+        }
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "experimental" => match v.as_bool() {
+                Some(b) => out.experimental = b,
+                None => warnings.push(invalid("drivers.experimental", v, "a boolean", "false")),
+            },
+            "user_packs" => match v.as_bool() {
+                Some(b) => out.user_packs = b,
+                None => warnings.push(invalid("drivers.user_packs", v, "a boolean", "false")),
+            },
+            "enable" => out.enable = names("drivers.enable", v, warnings),
+            "disable" => out.disable = names("drivers.disable", v, warnings),
+            _ => warnings.push(unknown(&format!("drivers.{k}"))),
         }
     }
 }
@@ -666,5 +728,49 @@ fn line_col(text: &str, offset: usize) -> (usize, usize) {
 fn log_warnings(warnings: &[Warning]) {
     for w in warnings {
         tracing::warn!(code = %w.code, "{}", w.message);
+    }
+}
+
+#[cfg(test)]
+mod drivers_tests {
+    use super::*;
+    use lightsmith_drivers::Stability;
+
+    #[test]
+    fn defaults_allow_verified_only() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        let gate = cfg.drivers.gate();
+        assert!(gate.allows_named("msi_mysticlight", Stability::Verified));
+        assert!(!gate.allows_named("razer_chroma", Stability::Experimental));
+        assert!(!cfg.drivers.user_packs);
+    }
+
+    #[test]
+    fn enable_disable_and_flags() {
+        let (cfg, warnings) = load_str(
+            "[drivers]\nenable = [\"razer_chroma\", \" qmk_via \"]\ndisable = [\"lamparray\", \"qmk_via\"]\nuser_packs = true\n",
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let gate = cfg.drivers.gate();
+        assert!(gate.allows_named("razer_chroma", Stability::Experimental));
+        assert!(!gate.allows_named("qmk_via", Stability::Experimental));
+        assert!(!gate.allows_named("lamparray", Stability::Verified));
+        assert!(!gate.allows_named("nzxt_hue2", Stability::Experimental));
+        assert!(cfg.drivers.user_packs);
+        let (cfg, _) = load_str("[drivers]\nexperimental = true\n");
+        assert!(
+            cfg.drivers
+                .gate()
+                .allows_named("nzxt_hue2", Stability::Experimental)
+        );
+    }
+
+    #[test]
+    fn wrong_types_warn_and_fall_back() {
+        let (cfg, warnings) =
+            load_str("[drivers]\nexperimental = \"yes\"\nenable = \"x\"\nbogus = 1\n");
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        assert_eq!(cfg.drivers, DriversSection::default());
     }
 }

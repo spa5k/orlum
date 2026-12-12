@@ -402,6 +402,48 @@ context: |
   redistribution. Do not drop or defer a feature merely because it needs such a
   library. The device-support safety rules above still apply.
 
+  ---------------------------------------------------------------------------------
+  Broad device support contracts (added 2026-12-13; docs/PLAN.md §18e; change
+  add-broad-device-support). Everything above stays valid.
+
+  Driver stability and gating:
+  - Every detector has a stability: `verified` (confirmed on real hardware) or
+    `experimental` (written from protocol notes). Experimental drivers open devices
+    only when the user opts in.
+  - config.toml section `[drivers]`: `experimental` (bool, default false; allow all
+    experimental drivers), `enable` ([driver name]), `disable` ([driver name]; wins,
+    and applies to verified drivers too), `user_packs` (bool, default false).
+  - A device that only a switched-off driver claims is published with status
+    `unsupported` and a hint naming the driver and the `[drivers]` line that enables
+    it. It is never opened. The open error reason is `experimental_disabled`.
+  - A new driver whose protocol is unverified on real hardware MUST be experimental.
+
+  Protocol packs:
+  - Repository folder `assets/protocols/<vendor>/<pack-id>.toml`, compiled into
+    lightsmith-drivers. Format: change add-broad-device-support, design D3.
+  - The pack `id` is the driver name. User packs: `<data_root>\protocols\*.toml`,
+    read only with `[drivers] user_packs = true`, always experimental.
+  - Packs never contain save-to-flash, firmware or bootloader packets.
+  - CLI: `lightsmith dev pack check [path]` (hidden developer tool).
+
+  Buses and config sections (broad device support):
+  - New bus name `openrgb` (devices an OpenRGB SDK server exposes):
+    `openrgb:0000:0000:h<hash>`. Section `[openrgb]`: enabled (default false), host,
+    port.
+  - Network light sections, each with enabled (default false) and optional
+    `[[<name>.device]]` host entries: `[govee]`, `[elgato]`, `[nanoleaf]` (device
+    entries also take `token`). Their devices are on the `net` bus.
+  - `[sensors] nvapi` (bool, default true): look for NVIDIA illumination zones through
+    the driver's nvapi64.dll (experimental driver name `nvapi_illum`).
+  - Driver names added: `qmk_via`, `logitech_hidpp`, `openrgb`, `govee`, `elgato`,
+    `nanoleaf`, `nvapi_illum`, and one per protocol pack.
+
+  Brand protocol notes: docs/protocols/<brand>.md (research notes from public sources
+  and static inspection of vendor software; unverified on hardware). Vendor installers
+  and anything extracted from them stay outside the repository. Reading device
+  databases, manifests and strings is allowed for these notes; decompiling or
+  disassembling vendor binaries is not, and no vendor code enters the repository.
+
 rules:
   proposal:
     - State explicitly what is out of scope for this change.

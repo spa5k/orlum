@@ -11,6 +11,7 @@ pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::time::Duration;
 
@@ -144,10 +145,90 @@ impl Candidate {
     }
 }
 
+/// How far a driver has been confirmed on real hardware (openspec change
+/// add-broad-device-support, design D1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Stability {
+    /// Confirmed on real hardware by a maintainer or the owner. On by default.
+    Verified,
+    /// Written from protocol notes only. Off until the user opts in through `[drivers]`.
+    Experimental,
+}
+
+/// Which drivers may open devices (the `[drivers]` section of config.toml).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DriverGate {
+    /// Allow every experimental driver.
+    pub experimental: bool,
+    /// Experimental drivers allowed by name.
+    pub enable: BTreeSet<String>,
+    /// Drivers never used, verified ones included. Wins over `enable`.
+    pub disable: BTreeSet<String>,
+}
+
+impl DriverGate {
+    /// A gate that allows every driver (tests and tools that pick drivers themselves).
+    pub fn allow_all() -> Self {
+        Self {
+            experimental: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a driver with this name and stability may open devices.
+    pub fn allows_named(&self, name: &str, stability: Stability) -> bool {
+        if self.disable.contains(name) {
+            return false;
+        }
+        match stability {
+            Stability::Verified => true,
+            Stability::Experimental => self.experimental || self.enable.contains(name),
+        }
+    }
+
+    /// Whether `detector` may open devices.
+    pub fn allows(&self, detector: &dyn Detector) -> bool {
+        self.allows_named(detector.name(), detector.stability())
+    }
+}
+
+/// Reason tag of the error a switched-off driver's device is published with.
+pub const REASON_EXPERIMENTAL_DISABLED: &str = "experimental_disabled";
+
+/// The error a device is published with when only a switched-off driver claims it. Nothing
+/// was opened or written.
+pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
+    let name = detector.name();
+    let what = id.map_or_else(|| "this device".to_owned(), |id| format!("device '{id}'"));
+    let (why, how) = match detector.stability() {
+        Stability::Experimental => (
+            format!("the driver '{name}' for {what} is experimental and switched off"),
+            format!(
+                "The '{name}' driver has not been tested on real hardware. To try it, add `enable = [\"{name}\"]` under `[drivers]` in config.toml and restart Lightsmith. Nothing was sent to the device."
+            ),
+        ),
+        Stability::Verified => (
+            format!("the driver '{name}' for {what} is disabled"),
+            format!(
+                "The '{name}' driver is listed in `[drivers] disable` in config.toml. Remove it there and restart Lightsmith to use this device."
+            ),
+        ),
+    };
+    Error::unsupported(why)
+        .with_reason(REASON_EXPERIMENTAL_DISABLED)
+        .with_hint(how)
+}
+
 /// Matches bus candidates and opens live [`Device`] instances.
 pub trait Detector: Sync {
     /// Stable driver/detector name.
     fn name(&self) -> &'static str;
+
+    /// How far this driver has been confirmed on hardware. Experimental drivers open devices
+    /// only when the bus's [`DriverGate`] allows them.
+    fn stability(&self) -> Stability {
+        Stability::Verified
+    }
 
     /// Cheap check whether this detector claims `c`.
     fn matches(&self, c: &Candidate) -> bool;
@@ -174,6 +255,16 @@ pub trait Bus: Send + Sync {
     /// Ordered static detector table; the first matching detector wins.
     fn detectors(&self) -> &'static [&'static dyn Detector];
 
+    /// Which of this bus's drivers may open devices. Defaults to "verified drivers only".
+    fn gate(&self) -> &DriverGate {
+        static VERIFIED_ONLY: DriverGate = DriverGate {
+            experimental: false,
+            enable: BTreeSet::new(),
+            disable: BTreeSet::new(),
+        };
+        &VERIFIED_ONLY
+    }
+
     /// Give the bus a callback to invoke (from any thread, cheaply) when its
     /// candidate set may have changed (hotplug, network discovery). The engine
     /// answers with a rescan. Buses without change events ignore it.
@@ -182,9 +273,38 @@ pub trait Bus: Send + Sync {
     }
 }
 
-/// Return the first detector on `bus` that matches `c`.
+/// Return the first detector on `bus` that matches `c` and that the bus's gate allows.
 pub fn find_detector(bus: &dyn Bus, c: &Candidate) -> Option<&'static dyn Detector> {
-    bus.detectors().iter().copied().find(|d| d.matches(c))
+    match find_claim(bus, c)? {
+        Claim::Open(d) => Some(d),
+        Claim::Gated(_) => None,
+    }
+}
+
+/// Which detector claims a candidate, and whether it may open it.
+#[derive(Clone, Copy)]
+pub enum Claim {
+    /// The first matching detector the gate allows.
+    Open(&'static dyn Detector),
+    /// No allowed detector matches; this is the first switched-off one that does. The device
+    /// is published as `unsupported` with [`gated_error`] and never opened.
+    Gated(&'static dyn Detector),
+}
+
+/// Match `c` against the bus's detector table in order, honouring the bus's [`DriverGate`].
+pub fn find_claim(bus: &dyn Bus, c: &Candidate) -> Option<Claim> {
+    let gate = bus.gate();
+    let mut gated = None;
+    for d in bus.detectors().iter().copied() {
+        if !d.matches(c) {
+            continue;
+        }
+        if gate.allows(d) {
+            return Some(Claim::Open(d));
+        }
+        gated.get_or_insert(d);
+    }
+    gated.map(Claim::Gated)
 }
 
 /// Failure recorded during bus scanning or candidate opening.
@@ -242,11 +362,18 @@ pub fn detect(buses: &[&dyn Bus]) -> DetectReport {
         };
 
         for candidate in &candidates {
-            let Some(detector) = find_detector(bus, candidate) else {
-                continue;
+            let (detector, allowed) = match find_claim(bus, candidate) {
+                Some(Claim::Open(d)) => (d, true),
+                Some(Claim::Gated(d)) => (d, false),
+                None => continue,
             };
             let device_id = detector.identify(candidate);
-            match detector.open(candidate) {
+            let opened = if allowed {
+                detector.open(candidate)
+            } else {
+                Err(gated_error(detector, device_id.as_ref()))
+            };
+            match opened {
                 Ok(device) => {
                     tracing::debug!(
                         device_id = %device.info().id,
@@ -324,7 +451,7 @@ pub fn classify_open_error(e: &Error) -> Option<DeviceStatus> {
         "busy" => Some(DeviceStatus::Busy),
         "access_denied" => Some(DeviceStatus::AccessDenied),
         "offline" => Some(DeviceStatus::Offline),
-        "unsupported" => Some(DeviceStatus::Unsupported),
+        "unsupported" | REASON_EXPERIMENTAL_DISABLED => Some(DeviceStatus::Unsupported),
         _ => None,
     }
 }
@@ -333,6 +460,8 @@ pub fn classify_open_error(e: &Error) -> Option<DeviceStatus> {
 #[non_exhaustive]
 #[derive(Debug, Clone, Default)]
 pub struct DriversConfig {
+    /// Which drivers may open devices (`[drivers]`). The default allows verified drivers only.
+    pub gate: DriverGate,
     #[cfg(feature = "virtual")]
     pub virt: Option<virt::VirtualConfig>,
     /// `Some` enables the HID bus.
@@ -360,8 +489,49 @@ impl DriversConfig {
     }
 }
 
-/// Construct all enabled driver buses according to `cfg` and compiled cargo features.
+/// A bus with the configured [`DriverGate`] attached.
+struct GatedBus {
+    inner: Box<dyn Bus>,
+    gate: DriverGate,
+}
+
+impl Bus for GatedBus {
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+
+    fn scan(&self) -> Result<Vec<Candidate>> {
+        self.inner.scan()
+    }
+
+    fn detectors(&self) -> &'static [&'static dyn Detector] {
+        self.inner.detectors()
+    }
+
+    fn gate(&self) -> &DriverGate {
+        &self.gate
+    }
+
+    fn set_change_notifier(&self, notify: std::sync::Arc<dyn Fn() + Send + Sync>) {
+        self.inner.set_change_notifier(notify);
+    }
+}
+
+/// Construct all enabled driver buses according to `cfg` and compiled cargo features. Every
+/// bus carries `cfg.gate`.
 pub fn buses(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
+    buses_ungated(cfg)
+        .into_iter()
+        .map(|inner| {
+            Box::new(GatedBus {
+                inner,
+                gate: cfg.gate.clone(),
+            }) as Box<dyn Bus>
+        })
+        .collect()
+}
+
+fn buses_ungated(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     #[allow(unused_mut)]
     let mut list: Vec<Box<dyn Bus>> = Vec::new();
     #[cfg(feature = "virtual")]
@@ -384,4 +554,137 @@ pub fn buses(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     }
     let _ = cfg;
     list
+}
+
+#[cfg(all(test, feature = "virtual"))]
+mod gate_tests {
+    use super::*;
+
+    struct Fake {
+        name: &'static str,
+        stability: Stability,
+        matches: bool,
+    }
+
+    impl Detector for Fake {
+        fn name(&self) -> &'static str {
+            self.name
+        }
+        fn stability(&self) -> Stability {
+            self.stability
+        }
+        fn matches(&self, _: &Candidate) -> bool {
+            self.matches
+        }
+        fn open(&self, _: &Candidate) -> Result<Box<dyn Device>> {
+            Err(Error::internal("not opened in tests"))
+        }
+    }
+
+    static EXP: Fake = Fake {
+        name: "exp",
+        stability: Stability::Experimental,
+        matches: true,
+    };
+    static OTHER: Fake = Fake {
+        name: "other",
+        stability: Stability::Verified,
+        matches: false,
+    };
+    static VER: Fake = Fake {
+        name: "ver",
+        stability: Stability::Verified,
+        matches: true,
+    };
+
+    struct FakeBus {
+        table: &'static [&'static dyn Detector],
+        gate: DriverGate,
+    }
+
+    impl Bus for FakeBus {
+        fn name(&self) -> &'static str {
+            "fake"
+        }
+        fn scan(&self) -> Result<Vec<Candidate>> {
+            Ok(Vec::new())
+        }
+        fn detectors(&self) -> &'static [&'static dyn Detector] {
+            self.table
+        }
+        fn gate(&self) -> &DriverGate {
+            &self.gate
+        }
+    }
+
+    fn candidate() -> Candidate {
+        let cfg = virt::VirtualConfig {
+            enabled: true,
+            ..Default::default()
+        };
+        virt::VirtualBus::new(cfg)
+            .scan()
+            .expect("virtual scan")
+            .into_iter()
+            .next()
+            .expect("a virtual candidate")
+    }
+
+    fn gate(experimental: bool, enable: &[&str], disable: &[&str]) -> DriverGate {
+        DriverGate {
+            experimental,
+            enable: enable.iter().map(|s| (*s).to_owned()).collect(),
+            disable: disable.iter().map(|s| (*s).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn gate_rules() {
+        let default = DriverGate::default();
+        assert!(default.allows(&VER));
+        assert!(!default.allows(&EXP));
+        assert!(gate(true, &[], &[]).allows(&EXP));
+        assert!(gate(false, &["exp"], &[]).allows(&EXP));
+        assert!(!gate(true, &["exp"], &["exp"]).allows(&EXP));
+        assert!(!gate(false, &[], &["ver"]).allows(&VER));
+        assert!(DriverGate::allow_all().allows(&EXP));
+    }
+
+    #[test]
+    fn claim_prefers_allowed_detector() {
+        static TABLE: &[&dyn Detector] = &[&EXP, &OTHER, &VER];
+        let c = candidate();
+        let bus = FakeBus {
+            table: TABLE,
+            gate: DriverGate::default(),
+        };
+        assert!(matches!(find_claim(&bus, &c), Some(Claim::Open(d)) if d.name() == "ver"));
+        let bus = FakeBus {
+            table: TABLE,
+            gate: gate(false, &["exp"], &[]),
+        };
+        assert!(matches!(find_claim(&bus, &c), Some(Claim::Open(d)) if d.name() == "exp"));
+    }
+
+    #[test]
+    fn claim_reports_switched_off_driver() {
+        static TABLE: &[&dyn Detector] = &[&OTHER, &EXP];
+        let c = candidate();
+        let bus = FakeBus {
+            table: TABLE,
+            gate: DriverGate::default(),
+        };
+        assert!(matches!(find_claim(&bus, &c), Some(Claim::Gated(d)) if d.name() == "exp"));
+        assert!(find_detector(&bus, &c).is_none());
+        let e = gated_error(&EXP, None);
+        assert_eq!(e.reason(), Some(REASON_EXPERIMENTAL_DISABLED));
+        assert!(e.hint().is_some_and(|h| h.contains("enable = [\"exp\"]")));
+        assert_eq!(classify_open_error(&e), Some(DeviceStatus::Unsupported));
+        static NONE: &[&dyn Detector] = &[&OTHER];
+        let bus = FakeBus {
+            table: NONE,
+            gate: DriverGate::default(),
+        };
+        assert!(find_claim(&bus, &c).is_none());
+    }
 }
