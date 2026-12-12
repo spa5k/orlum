@@ -1,0 +1,400 @@
+# Razer Chroma "standard matrix" protocol (older keyboards, laptops, mice): custom frames,
+# one row per report.
+#
+# Protocol facts from OpenRazer (driver/razercommon.h, driver/razercommon.c,
+# driver/razerchromacommon.c, driver/razerkbd_driver.c, driver/razermouse_driver.c,
+# daemon/openrazer_daemon/hardware/*.py, all GPL-2.0-or-later)
+# @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd: a 90-byte report {status, transaction id,
+# remaining packets (2), protocol type, data size, command class, command id, 80 argument
+# bytes, crc, reserved}; crc = XOR of report bytes 2..=87. On Windows hidapi the report id (0)
+# comes first, so every offset below is +1: 91-byte feature reports, XOR over bytes 3..=88
+# stored at byte 89.
+# Custom frame row (razer_chroma_standard_matrix_set_custom_frame): class 0x03, id 0x0b, data
+# size 0x46, args {0xff (frame id), row, first col, last col, RGB...}. Apply
+# (razer_chroma_standard_matrix_effect_custom_frame(NOSTORE)): class 0x03, id 0x0a, data size
+# 0x02, args {0x05 (custom frame), 0x00 (no store)}.
+#
+# Device list: OpenRazer's per-PID switch cases (frame and apply commands, transaction ids)
+# and daemon MATRIX_DIMS, cross-checked against OpenRGB
+# Controllers/RazerController/RazerDevices.cpp (matrix type STANDARD, rows x cols) and
+# RazerControllerDetect.cpp (Windows interface number, usage page, usage), both SPDX
+# GPL-2.0-or-later, @ fbe93df29f3362c0b9b787700989ee6106deb1b6. A device is listed only when
+# both drive it with these two commands, agree on the matrix size, and OpenRGB gives a
+# Windows interface. Transaction ids are OpenRazer's (the devices' daily driver on Linux):
+# 0xff for most, 0x3f for the BlackWidow Chroma V2 and Naga Hex V2, and for the Blade (Late
+# 2016) 0x3f on the frame rows and 0xff on the apply packet (params tid / tid_fx). OpenRGB
+# sends 0x3f (0x1f on the 2022+ Blades) to all of them instead.
+# Hardware modes are left out on purpose: the standard-matrix effect commands (class 0x03,
+# id 0x0a) carry no storage flag, so it cannot be shown that they are not saved on the device.
+# keepalive_ms resends the last frame: OpenRGB keeps the Blade 14 (2021, 2022) lighting from
+# timing out with a request every 2.5 s.
+# Golden vectors were computed independently from the report layout above.
+
+schema = 1
+id = "razer_chroma_std"
+name = "Razer Chroma (standard matrix)"
+vendor = "Razer"
+status = "experimental"
+notes = "docs/protocols/razer.md"
+min_frame_interval_ms = 33
+keepalive_ms = 2500
+
+[params]
+tid = 0xff
+tid_fx = 0xff
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow Chroma"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0203
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Naga Hex V2"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0050
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x3f, tid_fx = 0x3f }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow Chroma Tournament Edition"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0209
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade (2016)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x020f
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow Chroma Overwatch"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0211
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Core"
+kind = "other"
+vid = 0x1532
+pid = 0x0215
+interface = { number = 0, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "LEDs", rows = 1, cols = 9 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow X Chroma"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0216
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow X Chroma Tournament Edition"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x021a
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Stealth (Late 2016)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0220
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer BlackWidow Chroma V2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0221
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x3f, tid_fx = 0x3f }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade (Late 2016)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0224
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x3f }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Pro (2017)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0225
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 25 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Stealth (2017)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x022d
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Pro (2017 FullHD)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x022f
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 25 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Stealth (Late 2017)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0232
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2018 Advanced)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0233
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Pro (2019)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0234
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2019 Advanced)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x023a
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2018 Mercury)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0240
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2019 Mercury)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0245
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Pro (Late 2019)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x024c
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2019 Studio)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x024d
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2020 Advanced)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0253
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Pro 17 (2020)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0256
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (2021 Advanced)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x026d
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 14 (2021)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0270
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade 15 (Late 2021 Advanced)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0276
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Blade Pro 17 (2021)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0279
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer Blade 15 (2022)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x028a
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer Blade 14 (2022)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x028c
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer Blade 14 (2023)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x029d
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[direct]
+order = "rgb"
+by_row = true
+
+# Custom frame: one matrix row (frame id 0xff, first column 0, last column count - 1).
+[[direct.packet]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x46, 0x03, 0x0b, 0xff, "row", 0x00, "count - 1", "colors"]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# Set effect "custom frame" (no store): shows the rows sent above.
+[[direct.commit]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid_fx", 0x00, 0x00, 0x00, 0x02, 0x03, 0x0a, 0x05, 0x00]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# BlackWidow Chroma (transaction id 0xff): six 22-LED rows, then the apply packet.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#000080"
+expect = [
+  "00 00 ff 00 00 00 46 03 0b ff 00 00 15 ff 00 00 00 ff 00 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 00 00 00 00 00 00 00 00 a4 00",
+  "00 00 ff 00 00 00 46 03 0b ff 01 00 15 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 00 00 00 00 00 00 00 00 a5 00",
+  "00 00 ff 00 00 00 46 03 0b ff 02 00 15 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 00 00 00 00 00 00 00 00 a6 00",
+  "00 00 ff 00 00 00 46 03 0b ff 03 00 15 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 00 00 00 00 00 00 00 00 a7 00",
+  "00 00 ff 00 00 00 46 03 0b ff 04 00 15 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 00 00 00 00 00 00 00 00 a0 00",
+  "00 00 ff 00 00 00 46 03 0b ff 05 00 15 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 80 00 00 00 00 00 00 00 00 00 00 a1 00",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e 00",
+]
+
+# Naga Hex V2 (transaction id 0x3f): one 3-LED row.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#112233", "#445566", "#778899"]
+expect = [
+  "00 00 3f 00 00 00 46 03 0b ff 00 00 02 11 22 33 44 55 66 77 88 99 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 a2 00",
+  "00 00 3f 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e 00",
+]
+
+# Blade (Late 2016): rows with transaction id 0x3f, the apply packet with 0xff.
+[[example]]
+device = 10
+what = "frame"
+fill = "#ffffff"
+expect = [
+  "00 00 3f 00 00 00 46 03 0b ff 00 00 0f ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 be 00",
+  "00 00 3f 00 00 00 46 03 0b ff 01 00 0f ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 bf 00",
+  "00 00 3f 00 00 00 46 03 0b ff 02 00 0f ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 bc 00",
+  "00 00 3f 00 00 00 46 03 0b ff 03 00 0f ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 bd 00",
+  "00 00 3f 00 00 00 46 03 0b ff 04 00 0f ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ba 00",
+  "00 00 3f 00 00 00 46 03 0b ff 05 00 0f ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 bb 00",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e 00",
+]
+
+# Blade Pro (2017): the widest rows (25 LEDs).
+[[example]]
+device = 11
+what = "frame"
+fill = "#010101"
+expect = [
+  "00 00 ff 00 00 00 46 03 0b ff 00 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 a8 00",
+  "00 00 ff 00 00 00 46 03 0b ff 01 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 a9 00",
+  "00 00 ff 00 00 00 46 03 0b ff 02 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 aa 00",
+  "00 00 ff 00 00 00 46 03 0b ff 03 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 ab 00",
+  "00 00 ff 00 00 00 46 03 0b ff 04 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 ac 00",
+  "00 00 ff 00 00 00 46 03 0b ff 05 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 ad 00",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e 00",
+]

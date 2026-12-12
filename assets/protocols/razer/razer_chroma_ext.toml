@@ -1,17 +1,43 @@
 # Razer Chroma "extended matrix" protocol: custom frames, one row per report.
 #
 # Protocol facts from OpenRazer (driver/razercommon.h, driver/razercommon.c,
-# driver/razerchromacommon.c, GPL-2.0-or-later) @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd:
-# a 90-byte report {status, transaction id, remaining packets (2), protocol type, data size,
-# command class, command id, 80 argument bytes, crc, reserved}; crc = XOR of report bytes
-# 2..=87. On Windows hidapi the report id (0) comes first, so every offset below is +1:
-# 91-byte feature reports, XOR over bytes 3..=88 stored at byte 89.
-# Custom frame row: class 0x0f, id 0x03, data size 0x47, args {0, 0, row, first col,
-# last col, RGB...}. Apply: "set effect custom frame" class 0x0f, id 0x02, data size 0x0c,
-# args {0x00 (no store), 0x00, 0x08}. Matrix sizes and transaction ids are from OpenRazer's
-# driver and daemon device tables, checked against OpenRGB's RazerDevices.cpp and the
-# interface (number, usage page, usage) against RazerControllerDetect.cpp (GPL-2.0-or-later)
-# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# driver/razerchromacommon.c, driver/razerkbd_driver.c, driver/razermouse_driver.c,
+# driver/razeraccessory_driver.c, daemon/openrazer_daemon/hardware/*.py, all
+# GPL-2.0-or-later) @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd: a 90-byte report {status,
+# transaction id, remaining packets (2), protocol type, data size, command class, command id,
+# 80 argument bytes, crc, reserved}; crc = XOR of report bytes 2..=87. On Windows hidapi the
+# report id comes first, so every offset below is +1: 91-byte feature reports, XOR over bytes
+# 3..=88 stored at byte 89.
+# Custom frame row: class 0x0f, id 0x03, args {0, 0, row, first col, last col, RGB...}. The data
+# size is 0x47 for most devices (razer_chroma_extended_matrix_set_custom_frame); devices that
+# OpenRazer drives through razer_chroma_extended_matrix_set_custom_frame2(..., 0) use
+# "row length + 5" (params dsz_var = 1, dsz_fixed = 0), as OpenRGB does for every device.
+# Apply: "set effect custom frame" class 0x0f, id 0x02, data size 0x0c, args {0x00 (no store),
+# 0x00, 0x08}.
+#
+# Device list: OpenRazer's per-PID switch cases (frame and apply commands, transaction ids,
+# battery reads) and daemon MATRIX_DIMS, cross-checked against OpenRGB
+# Controllers/RazerController/RazerDevices.cpp (matrix type, transaction id, rows x cols, LED
+# id) and RazerControllerDetect.cpp (Windows interface number, usage page, usage), both
+# SPDX GPL-2.0-or-later, @ fbe93df29f3362c0b9b787700989ee6106deb1b6. A device is listed only
+# when OpenRazer and OpenRGB give the same matrix size and OpenRGB gives a Windows interface
+# (DetectRazerControllers, Windows branch). Devices marked "OpenRGB only" have no OpenRazer
+# driver; their values all come from OpenRGB. Where the transaction ids differ, the
+# OpenRazer value is used (it is the devices' daily driver on Linux) and the device says so:
+# OpenRazer sends the custom frame of the BlackWidow V3 family with 0x1f and every effect
+# command with 0x3f (params tid / tid_fx). LED ids for the modes come from OpenRazer's static
+# effect where it has one (it differs from OpenRGB on the Mouse Dock Chroma, Tartarus V2 and
+# Pro, DeathStalker V2 Pro and Pro TKL, Nommo Chroma and Pro and Kraken Kitty Edition), else
+# from OpenRGB.
+# The Leviathan V2 and V2 X use report id 7 (OpenRGB RazerController.cpp, param rid).
+# Matrix zones that OpenRGB splits into full-width row groups (Huntsman Elite underglow,
+# Nommo speakers, Chroma HDK and case kit channels) are separate zones; param row0 is the
+# matrix row of the zone's first row.
+#
+# Battery (wireless devices, from OpenRazer razer_attr_read_charge_level / _charge_status):
+# class 0x07, id 0x80 (level 0..255) or 0x84 (charging 0/1), data size 0x02, with the
+# transaction id OpenRazer uses for that read (param tid_batt); the answer is in argument 1
+# (byte 10 here). Only devices with params battery / charging send these reads.
 # Modes use variable storage 0x00 ("no store"): nothing is saved to the device.
 # Golden vectors were computed independently from the report layout above.
 
@@ -24,8 +50,16 @@ notes = "docs/protocols/razer.md"
 min_frame_interval_ms = 33
 
 [params]
+rid = 0x00
 tid = 0x3f
-led_id = 0x05
+tid_fx = 0x3f
+led_id = 0x00
+dsz_var = 0
+dsz_fixed = 0x47
+row0 = 0
+battery = 0
+charging = 0
+tid_batt = 0x3f
 
 [[device]]
 name = "Razer Huntsman"
@@ -33,6 +67,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x0227
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
@@ -41,6 +76,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x021e
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
@@ -49,7 +85,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0099
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, led_id = 0x00 }
+params = { tid = 0x1f, tid_fx = 0x1f }
 zones = [{ name = "Mouse", rows = 1, cols = 11 }]
 
 [[device]]
@@ -58,18 +94,831 @@ kind = "mousepad"
 vid = 0x1532
 pid = 0x0c04
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x00 }
 zones = [{ name = "Mousepad", rows = 1, cols = 19 }]
+
+[[device]]
+name = "Razer Lancehead 2017 (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0059
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 16 }]
+
+[[device]]
+name = "Razer Lancehead 2017 (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x005a
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 16 }]
+
+[[device]]
+name = "Razer DeathAdder Elite"
+kind = "mouse"
+vid = 0x1532
+pid = 0x005c
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+[[device]]
+name = "Razer Lancehead Tournament Edition"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0060
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Mouse", rows = 1, cols = 16 }]
+
+[[device]]
+name = "Razer Basilisk"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0064
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+[[device]]
+name = "Razer Basilisk Essential"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0065
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Mamba Hyperflux (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0069
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+[[device]]
+name = "Razer Mamba Elite"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006c
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Mouse", rows = 1, cols = 20 }]
+
+[[device]]
+name = "Razer Lancehead 2019 (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006f
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 16 }]
+
+[[device]]
+name = "Razer Lancehead 2019 (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0070
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 16 }]
+
+[[device]]
+name = "Razer Viper"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0078
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x04 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Viper Ultimate (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x007a
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Viper Ultimate (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x007b
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer DeathAdder V2 (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x007c
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer DeathAdder V2 (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x007d
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Mouse Dock Chroma"
+kind = "other"
+vid = 0x1532
+pid = 0x007e
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Base", rows = 1, cols = 1 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Basilisk V2"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0085
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+[[device]]
+name = "Razer Basilisk Ultimate"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0086
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 14 }]
+
+[[device]]
+name = "Razer Basilisk Ultimate (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0088
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 14 }]
+
+[[device]]
+name = "Razer Viper Mini"
+kind = "mouse"
+vid = 0x1532
+pid = 0x008a
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x04 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer DeathAdder V2 Mini"
+kind = "mouse"
+vid = 0x1532
+pid = 0x008c
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Naga Left Handed"
+kind = "mouse"
+vid = 0x1532
+pid = 0x008d
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+[[device]]
+name = "Razer Naga Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x008f
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+[[device]]
+name = "Razer Naga Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0090
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Naga Classic"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0093
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00aa
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 13 }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00ab
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 13 }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro 35K (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00cc
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 13 }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro 35K (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00cd
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 13 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Basilisk V4 Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00e2
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Mouse", rows = 1, cols = 13 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Basilisk V4 Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00e3
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Mouse", rows = 1, cols = 13 }]
+
+[[device]]
+name = "Razer Mouse Dock V2 Pro"
+kind = "other"
+vid = 0x1532
+pid = 0x00f1
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0xff, tid_fx = 0xff, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Base", rows = 1, cols = 8 }]
+
+[[device]]
+name = "Razer Huntsman Elite"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0226
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 22 },
+  { name = "Underglow", rows = 3, cols = 22, params = { row0 = 6 } },
+]
+
+[[device]]
+name = "Razer BlackWidow Elite"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0228
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Cynosa Chroma"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x022a
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Tartarus V2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x022b
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keypad", rows = 4, cols = 6 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer BlackWidow 2019"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0241
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman Tournament Edition"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0243
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer Tartarus Pro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0244
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keypad", rows = 1, cols = 21 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow V3"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x024e
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman Mini"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0257
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 15 }]
+
+[[device]]
+name = "Razer BlackWidow V3 Mini (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0258
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 5, cols = 16 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow V3 Pro (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x025a
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow V3 Pro (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x025c
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Ornata Chroma V2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x025d
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Cynosa V2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x025e
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Huntsman V2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x026c
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer BlackWidow V3 Mini (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0271
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 5, cols = 16 }]
+
+[[device]]
+name = "Razer Huntsman Mini Analog"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0282
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 15 }]
+
+[[device]]
+name = "Razer Ornata V3"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x028f
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 1, cols = 10 }]
+
+[[device]]
+name = "Razer DeathStalker V2 Pro (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0290
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x9f.
+[[device]]
+name = "Razer DeathStalker V2 Pro (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0292
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer BlackWidow V4 X"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0293
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Ornata V3 X"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0294
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 1, cols = 1 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer DeathStalker V2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0295
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer DeathStalker V2 Pro TKL (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0296
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer DeathStalker V2 Pro TKL (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0298
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Razer Ornata V3 Rev2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a1
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 1, cols = 10 }]
+
+[[device]]
+name = "Razer Ornata V3 X Rev2"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a2
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Ornata V3 TKL"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a3
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 1, cols = 8 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Huntsman V3 Pro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a6
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer BlackWidow V4 Pro 75% (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b3
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer BlackWidow V4 Pro 75% (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b4
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer BlackWidow V4 Low Profile TKL (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02d2
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer BlackWidow V4 Low Profile TKL (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02d4
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer BlackWidow V4 TKL (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02d5
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer BlackWidow V4 TKL (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02d7
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Huntsman V3 HE Magnetic Mini"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02e4
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Nommo Chroma"
+kind = "speaker"
+vid = 0x1532
+pid = 0x0517
+interface = { number = 1, usage_page = 0x01, usage = 0x03 }
+zones = [
+  { name = "Right Speaker", rows = 1, cols = 24 },
+  { name = "Left Speaker", rows = 1, cols = 24, params = { row0 = 1 } },
+]
+
+[[device]]
+name = "Razer Nommo Pro"
+kind = "speaker"
+vid = 0x1532
+pid = 0x0518
+interface = { number = 1, usage_page = 0x01, usage = 0x03 }
+zones = [
+  { name = "Left Speaker", rows = 1, cols = 8 },
+  { name = "Right Speaker", rows = 1, cols = 8, params = { row0 = 1 } },
+]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Leviathan V2"
+kind = "speaker"
+vid = 0x1532
+pid = 0x0532
+interface = { number = 2, usage_page = 0x0c, usage = 0x01 }
+params = { rid = 7, tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Speaker Underglow", rows = 2, cols = 9 }]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Leviathan V2 X"
+kind = "speaker"
+vid = 0x1532
+pid = 0x054a
+interface = { number = 0, usage_page = 0x0c, usage = 0x01 }
+params = { rid = 7, tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Speaker Underglow", rows = 1, cols = 14 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer BlackWidow V3 TKL"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0a24
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer Goliathus"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c01
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mousepad", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Goliathus Extended"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c02
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mousepad", rows = 1, cols = 1 }]
+
+[[device]]
+name = "Razer Strider Chroma"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c05
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mousepad", rows = 1, cols = 19 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer Goliathus Chroma 3XL"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c06
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mousepad", rows = 1, cols = 1 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x1f.
+[[device]]
+name = "Razer Firefly V2 Pro"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c08
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mousepad", rows = 1, cols = 17 }]
+
+[[device]]
+name = "Razer Base Station Chroma"
+kind = "other"
+vid = 0x1532
+pid = 0x0f08
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "LED Strip", rows = 1, cols = 15 }]
+
+[[device]]
+name = "Razer Chroma HDK"
+kind = "led_strip"
+vid = 0x1532
+pid = 0x0f09
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [
+  { name = "Channel 1", rows = 1, cols = 16 },
+  { name = "Channel 2", rows = 1, cols = 16, params = { row0 = 1 } },
+  { name = "Channel 3", rows = 1, cols = 16, params = { row0 = 2 } },
+  { name = "Channel 4", rows = 1, cols = 16, params = { row0 = 3 } },
+]
+
+# OpenRGB only (OpenRazer has no driver for it).
+[[device]]
+name = "Razer Chroma PC Case Lighting Kit"
+kind = "led_strip"
+vid = 0x1532
+pid = 0x0f0e
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x05 }
+zones = [
+  { name = "Channel 1", rows = 1, cols = 16 },
+  { name = "Channel 2", rows = 1, cols = 16, params = { row0 = 1 } },
+]
+
+[[device]]
+name = "Lian Li O11 Dynamic - Razer Edition"
+kind = "led_strip"
+vid = 0x1532
+pid = 0x0f13
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Case LEDs", rows = 4, cols = 16 }]
+
+[[device]]
+name = "Razer Kraken Kitty Edition"
+kind = "headset"
+vid = 0x1532
+pid = 0x0f19
+interface = { number = 1, usage_page = 0x01, usage = 0x03 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "Headset", rows = 1, cols = 4 }]
+
+# Transaction id from OpenRazer; OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Core X"
+kind = "other"
+vid = 0x1532
+pid = 0x0f1a
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "LEDs", rows = 1, cols = 16 }]
+
+[[device]]
+name = "Razer Mouse Bungee V3 Chroma"
+kind = "other"
+vid = 0x1532
+pid = 0x0f1d
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "LED Strip", rows = 1, cols = 8 }]
+
+[[device]]
+name = "Razer Base Station V2 Chroma"
+kind = "other"
+vid = 0x1532
+pid = 0x0f20
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "LED Strip", rows = 1, cols = 8 }]
+
+[[device]]
+name = "Razer Laptop Stand Chroma V2"
+kind = "led_strip"
+vid = 0x1532
+pid = 0x0f2b
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+zones = [{ name = "LED Strip", rows = 1, cols = 15 }]
 
 [direct]
 order = "rgb"
+scope = "zone"
 by_row = true
 
 # Custom frame: one matrix row (first column 0, last column count - 1).
 [[direct.packet]]
 write = "feature"
 len = 91
-data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x47, 0x0f, 0x03, 0x00, 0x00, "row", 0x00, "count - 1", "colors"]
+data = ["rid", 0x00, "tid", 0x00, 0x00, 0x00, "count * 3 + 5 * dsz_var + dsz_fixed", 0x0f, 0x03, 0x00, 0x00, "row0 + row", 0x00, "count - 1", "colors"]
 checksum = { algo = "xor", from = 3, to = 88, at = 89 }
 reply = { read = "feature", len = 91 }
 
@@ -77,7 +926,7 @@ reply = { read = "feature", len = 91 }
 [[direct.commit]]
 write = "feature"
 len = 91
-data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x0c, 0x0f, 0x02, 0x00, 0x00, 0x08]
+data = ["rid", 0x00, "tid_fx", 0x00, 0x00, 0x00, 0x0c, 0x0f, 0x02, 0x00, 0x00, 0x08]
 checksum = { algo = "xor", from = 3, to = 88, at = 89 }
 reply = { read = "feature", len = 91 }
 
@@ -88,7 +937,7 @@ colors = 1
 [[mode.packets]]
 write = "feature"
 len = 91
-data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x09, 0x0f, 0x02, 0x00, "led_id", 0x01, 0x00, 0x00, 0x01, "c0.r", "c0.g", "c0.b"]
+data = ["rid", 0x00, "tid_fx", 0x00, 0x00, 0x00, 0x09, 0x0f, 0x02, 0x00, "led_id", 0x01, 0x00, 0x00, 0x01, "c0.r", "c0.g", "c0.b"]
 checksum = { algo = "xor", from = 3, to = 88, at = 89 }
 reply = { read = "feature", len = 91 }
 
@@ -98,9 +947,28 @@ name = "Spectrum"
 [[mode.packets]]
 write = "feature"
 len = 91
-data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x06, 0x0f, 0x02, 0x00, "led_id", 0x03]
+data = ["rid", 0x00, "tid_fx", 0x00, 0x00, 0x00, 0x06, 0x0f, 0x02, 0x00, "led_id", 0x03]
 checksum = { algo = "xor", from = 3, to = 88, at = 89 }
 reply = { read = "feature", len = 91 }
+
+# Battery level: argument 1 of the answer is 0..255.
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { write = "feature", len = 91, data = ["rid", 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x80], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "battery" }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x80]], skip = 8 }
+value = { offset = 10, len = 1, mul = 0.39215686, min = 0, max = 100 }
+
+# Charging: argument 1 of the answer is 1 while charging.
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { write = "feature", len = 91, data = ["rid", 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x84], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "charging" }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x84]], skip = 8 }
+value = { offset = 10, len = 1 }
+true_values = [1]
 
 # Basilisk V3 (transaction id 0x1f), one 11-LED row, then the apply packet.
 [[example]]
@@ -138,6 +1006,73 @@ expect = [
   "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
 ]
 
+# Mamba Elite (transaction id 0x1f): data size is row length + 5 = 0x41 for 20 LEDs.
+[[example]]
+device = 11
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#0000ff"
+expect = [
+  "00 00 1f 00 00 00 41 0f 03 00 00 00 00 13 ff 00 00 00 ff 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 5e 00",
+  "00 00 1f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# BlackWidow V3: rows with transaction id 0x1f, the apply packet with 0x3f (as OpenRazer).
+[[example]]
+device = 43
+what = "frame"
+colors = ["#ffffff"]
+fill = "#010203"
+expect = [
+  "00 00 1f 00 00 00 47 0f 03 00 00 00 00 15 ff ff ff 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 a1 00",
+  "00 00 1f 00 00 00 47 0f 03 00 00 01 00 15 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 5f 00",
+  "00 00 1f 00 00 00 47 0f 03 00 00 02 00 15 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 5c 00",
+  "00 00 1f 00 00 00 47 0f 03 00 00 03 00 15 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 5d 00",
+  "00 00 1f 00 00 00 47 0f 03 00 00 04 00 15 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 5a 00",
+  "00 00 1f 00 00 00 47 0f 03 00 00 05 00 15 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 5b 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# Huntsman Elite: keyboard zone rows 0..5, underglow zone rows 6..8 (row0 = 6).
+[[example]]
+device = 36
+what = "frame"
+fill = "#0a0b0c"
+expect = [
+  "00 00 3f 00 00 00 47 0f 03 00 00 00 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 5e 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 01 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 5f 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 02 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 5c 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 03 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 5d 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 04 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 5a 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 05 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 5b 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 06 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 58 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 07 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 59 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 08 00 15 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 00 00 00 00 00 00 00 00 00 56 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# Nommo Pro: one 8-LED zone per speaker, rows 0 and 1.
+[[example]]
+device = 73
+what = "frame"
+colors = ["#ff0000"]
+fill = "#000010"
+expect = [
+  "00 00 3f 00 00 00 47 0f 03 00 00 00 00 07 ff 00 00 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 a3 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 01 00 07 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 10 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4d 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# Leviathan V2 X: report id 7, transaction id 0x1f, 14 LEDs, variable data size.
+[[example]]
+device = 75
+what = "frame"
+fill = "#204060"
+expect = [
+  "07 00 1f 00 00 00 2f 0f 03 00 00 00 00 0d 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 20 40 60 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 2e 00",
+  "07 00 1f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
 # Static on the Huntsman backlight (LED id 0x05), no store.
 [[example]]
 device = 0
@@ -148,6 +1083,16 @@ expect = [
   "00 00 3f 00 00 00 09 0f 02 00 05 01 00 00 01 ff 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7e 00",
 ]
 
+# Static on the BlackWidow V3 (effect commands use transaction id 0x3f).
+[[example]]
+device = 43
+what = "mode"
+mode = "Static"
+colors = ["#00ff80"]
+expect = [
+  "00 00 3f 00 00 00 09 0f 02 00 05 01 00 00 01 00 ff 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7e 00",
+]
+
 # Spectrum on the Basilisk V3 (LED id 0x00, transaction id 0x1f).
 [[example]]
 device = 2
@@ -155,4 +1100,13 @@ what = "mode"
 mode = "Spectrum"
 expect = [
   "00 00 1f 00 00 00 06 0f 02 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00",
+]
+
+# Spectrum on the Leviathan V2 X (report id 7).
+[[example]]
+device = 75
+what = "mode"
+mode = "Spectrum"
+expect = [
+  "07 00 1f 00 00 00 06 0f 02 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00",
 ]
