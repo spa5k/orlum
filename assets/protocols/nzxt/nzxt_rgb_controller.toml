@@ -1,0 +1,87 @@
+# NZXT RGB Controller (2023): per-LED colours on its three LED channels.
+#
+# Protocol facts from liquidctl (liquidctl/driver/smart_device.py, Nzxt2023RgbController,
+# GPL-3.0-or-later) @ 292dc561361cfbc0cdee155c26662131fe160989: 64-byte output reports,
+# zero-padded; the channel is a bit mask (LED 1 = 0x01, LED 2 = 0x02, LED 3 = 0x04); per-LED
+# colours ("super-fixed", _write_individual_color) are GRB, LEDs 0-19 in
+# [0x22, 0x10, channel, 0x00, 20 LEDs] and LEDs 20-39 in [0x22, 0x11, channel, 0x00, 20 LEDs],
+# applied with [0x22, 0xa0, channel, 0x00, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x80, 0x00,
+# 0x32, 0x00, 0x00, 0x01]. Device ids and the channel count (3) from
+# Nzxt2023RgbController._MATCHES, matching OpenRGB (Controllers/NZXTHue2Controller/
+# NZXTHue2Devices.cpp, GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6, which
+# sends the second report only when a channel has more than 20 LEDs, as this pack does.
+# OpenRGB's apply report has 0x28 in byte 7; liquidctl's 0x08 is followed.
+# Nothing here writes to device memory. The controller has no fan channels.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "nzxt_rgb_controller"
+name = "NZXT RGB Controller (2023)"
+vendor = "NZXT"
+status = "experimental"
+notes = "docs/protocols/nzxt.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "LED 1"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x01 }
+
+[[zone]]
+name = "LED 2"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x02 }
+
+[[zone]]
+name = "LED 3"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x04 }
+
+[[device]]
+name = "NZXT RGB Controller"
+kind = "led_strip"
+vid = 0x1e71
+pid = 0x2012
+
+[[device]]
+name = "NZXT RGB Controller"
+kind = "led_strip"
+vid = 0x1e71
+pid = 0x2021
+
+[direct]
+order = "grb"
+scope = "zone"
+chunk = 20
+commit_scope = "zone"
+
+# LEDs 0-19 (0x10) and 20-39 (0x11) of one channel, zero-padded.
+[[direct.packet]]
+len = 64
+data = [0x22, "0x10 + chunk", "channel", 0x00, "colors"]
+
+# Apply the channel's LEDs.
+[[direct.commit]]
+len = 64
+data = [0x22, 0xa0, "channel", 0x00, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x80, 0x00, 0x32, 0x00, 0x00, 0x01]
+
+# Three channels of 40 LEDs: two colour reports and the apply report each.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#010203"
+expect = [
+  "22 10 01 00 00 ff 00 ff 00 00 00 00 ff 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 11 01 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 a0 01 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+  "22 10 02 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 11 02 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 a0 02 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+  "22 10 04 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 11 04 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 a0 04 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+]

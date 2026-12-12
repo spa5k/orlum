@@ -1,0 +1,148 @@
+# Lian Li Strimer L Connect: per-LED colours on its twelve strips (six 24-pin ATX strips of
+# 20 LEDs, six 8-pin GPU strips of 27 LEDs).
+#
+# Protocol facts from OpenRGB (Controllers/LianLiController/LianLiStrimerLConnectController/
+# LianLiStrimerLConnectController.cpp / .h and RGBController_LianLiStrimerLConnect.cpp, and
+# Controllers/LianLiController/LianLiControllerDetect.cpp, all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 255-byte output reports with report id 0xe0,
+# zero-padded, on interface 1 (usage page 0xff72, usage 0xa1). Per strip: colours in R, B, G
+# order [0xe0, 0x30 | strip, LEDs...], then the mode report [0xe0, 0x10 | strip, mode, speed,
+# direction, brightness]; after all strips the apply report [0xe0, 0x2c, 0x0f, 0xff].
+# OpenRGB's Direct mode is mode 0x01 with its unset (zero) speed, brightness and direction
+# indexes, which its tables turn into speed 0x02, direction 0x01 and brightness 0x08; those
+# exact bytes are sent here. OpenRGB limits frames to one per 90 ms (Direct stutters at higher
+# rates). Strip counts and sizes from RGBController_LianLiStrimerLConnect.cpp.
+# Nothing here writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "lianli_strimer_l_connect"
+name = "Lian Li Strimer L Connect"
+vendor = "Lian Li"
+status = "experimental"
+notes = "docs/protocols/lian-li.md"
+min_frame_interval_ms = 90
+
+[interface]
+number = 1
+usage_page = 0xff72
+usage = 0xa1
+
+[[zone]]
+name = "24-pin ATX Strip 0"
+leds = 20
+params = { strip = 0 }
+
+[[zone]]
+name = "24-pin ATX Strip 1"
+leds = 20
+params = { strip = 1 }
+
+[[zone]]
+name = "24-pin ATX Strip 2"
+leds = 20
+params = { strip = 2 }
+
+[[zone]]
+name = "24-pin ATX Strip 3"
+leds = 20
+params = { strip = 3 }
+
+[[zone]]
+name = "24-pin ATX Strip 4"
+leds = 20
+params = { strip = 4 }
+
+[[zone]]
+name = "24-pin ATX Strip 5"
+leds = 20
+params = { strip = 5 }
+
+[[zone]]
+name = "8-pin GPU Strip 0"
+leds = 27
+params = { strip = 6 }
+
+[[zone]]
+name = "8-pin GPU Strip 1"
+leds = 27
+params = { strip = 7 }
+
+[[zone]]
+name = "8-pin GPU Strip 2"
+leds = 27
+params = { strip = 8 }
+
+[[zone]]
+name = "8-pin GPU Strip 3"
+leds = 27
+params = { strip = 9 }
+
+[[zone]]
+name = "8-pin GPU Strip 4"
+leds = 27
+params = { strip = 10 }
+
+[[zone]]
+name = "8-pin GPU Strip 5"
+leds = 27
+params = { strip = 11 }
+
+[[device]]
+name = "Lian Li Strimer L Connect"
+kind = "led_strip"
+vid = 0x0cf2
+pid = 0xa200
+
+[direct]
+order = "rbg"
+scope = "zone"
+
+# One strip: its colours, then its mode report (Direct: mode 0x01, speed 0x02,
+# direction 0x01, brightness 0x08).
+[[direct.packet]]
+len = 255
+data = [0xe0, "0x30 | strip", "colors"]
+
+[[direct.packet]]
+len = 255
+data = [0xe0, "0x10 | strip", 0x01, 0x02, 0x01, 0x08]
+
+# Apply all strips.
+[[direct.commit]]
+len = 255
+data = [0xe0, 0x2c, 0x0f, 0xff]
+
+# All twelve strips (colour and mode report each), then the apply report.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#0a0b0c"
+expect = [
+  "e0 30 ff 00 00 00 00 ff 00 ff 00 12 56 34 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 10 01 02 01 08 ..",
+  "e0 31 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 11 01 02 01 08 ..",
+  "e0 32 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 12 01 02 01 08 ..",
+  "e0 33 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 13 01 02 01 08 ..",
+  "e0 34 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 14 01 02 01 08 ..",
+  "e0 35 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 15 01 02 01 08 ..",
+  "e0 36 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 16 01 02 01 08 ..",
+  "e0 37 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 17 01 02 01 08 ..",
+  "e0 38 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 18 01 02 01 08 ..",
+  "e0 39 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 19 01 02 01 08 ..",
+  "e0 3a 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 1a 01 02 01 08 ..",
+  "e0 3b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 1b 01 02 01 08 ..",
+  "e0 2c 0f ff ..",
+]

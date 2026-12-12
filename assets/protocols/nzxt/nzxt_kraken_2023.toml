@@ -1,0 +1,79 @@
+# NZXT Kraken 2023 / 2024 coolers: liquid temperature, pump and fan readings (read only).
+#
+# Protocol facts from liquidctl (liquidctl/driver/kraken3.py, KrakenZ3, GPL-3.0-or-later)
+# @ 292dc561361cfbc0cdee155c26662131fe160989, and its protocol notes
+# (docs/developer/protocol/nzxt_x3-z3-2023.md, same licence and commit): the 64-byte output
+# report "get cooling info" [0x74, 0x01] (zero-padded) is answered by an input report
+# starting 0x75 0x01 with liquid temperature in byte 15 (degrees; byte 16 holds tenths and is
+# not read), pump speed in bytes 17-18 (little endian), pump duty in byte 19, fan speed in
+# bytes 23-24 and fan duty in byte 25. Device ids from KrakenZ3._MATCHES; 1e71:300c ("Kraken
+# 2023 Elite (broken)" in liquidctl) is left out. liquidctl gives these coolers no colour
+# channels, so this pack has no lights (OpenRGB drives 1e71:3012 and 3014 lighting with
+# other reports; liquidctl, the cooler's Linux driver, is followed). The LCD is not driven.
+# The request is a read; no pump or fan speed packet is ever sent. Nothing here writes to
+# device memory.
+
+schema = 1
+id = "nzxt_kraken_2023"
+name = "NZXT Kraken 2023 / 2024"
+vendor = "NZXT"
+status = "experimental"
+notes = "docs/protocols/nzxt.md"
+
+[[device]]
+name = "NZXT Kraken 2023"
+kind = "cooler"
+vid = 0x1e71
+pid = 0x300e
+
+[[device]]
+name = "NZXT Kraken 2024 Elite RGB"
+kind = "cooler"
+vid = 0x1e71
+pid = 0x3012
+
+[[device]]
+name = "NZXT Kraken 2024 Plus"
+kind = "cooler"
+vid = 0x1e71
+pid = 0x3014
+
+[[property]]
+id = "sensors.liquid_temperature"
+label = "Liquid temperature"
+unit = "celsius"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 15, len = 1 }
+
+[[property]]
+id = "fans.pump_speed"
+label = "Pump speed"
+unit = "rpm"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 17, len = 2, endian = "le" }
+
+[[property]]
+id = "fans.pump_duty"
+label = "Pump duty"
+unit = "percent"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 19, len = 1, min = 0, max = 100 }
+
+[[property]]
+id = "fans.fan_speed"
+label = "Fan speed"
+unit = "rpm"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 23, len = 2, endian = "le" }
+
+[[property]]
+id = "fans.fan_duty"
+label = "Fan duty"
+unit = "percent"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 25, len = 1, min = 0, max = 100 }
