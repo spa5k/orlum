@@ -15,13 +15,15 @@ Open-source RGB lighting control, written in Rust.
 
 The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 
-![Devices page: one card per device with its status and current lighting](docs/images/ui-devices.png)
+![Home: a greeting, the Lights switch and one tile per device, with the scene switcher at the bottom of the sidebar](docs/images/ui-home.png)
 
-| Device detail | Effects |
+| Mouse | Lighting |
 | --- | --- |
-| ![Device detail: colour picker, brightness, hardware mode and effect controls](docs/images/ui-device-detail.png) | ![Effects page: built-in effects with an auto-generated parameter editor](docs/images/ui-effects.png) |
-| **Profiles** | **Status & settings** |
-| ![Profiles page: save, load and delete named lighting snapshots](docs/images/ui-profiles.png) | ![Status page: service info, conflicts, connected clients and change attribution](docs/images/ui-status.png) |
+| ![Mouse page: a picture of the mouse with what each button does, then the button, pointer and lighting settings](docs/images/ui-device.png) | ![Lighting page: one look for every device, or a different one per device, with effect settings and brightness](docs/images/ui-lighting.png) |
+| **Scenes** | **System health** |
+| ![Scenes page: saved scenes with a preview of their colours; the current one is marked "On now"](docs/images/ui-scenes.png) | ![System health page: temperature, load and fan readings, each with a chart of the last minute](docs/images/ui-system-health.png) |
+| **Settings** | |
+| ![Settings page: start with Windows, keep running in the tray, theme, notifications and service details](docs/images/ui-settings.png) | |
 
 ## Install
 
@@ -93,7 +95,26 @@ The folder where you unzip the release does not matter (unzipping into `Download
 
 ## Windows app
 
-Lightsmith includes a native WinUI 3 desktop app (`Lightsmith.UI.exe`) for controlling devices, picking colours, applying effects, managing profiles, and inspecting daemon status and conflicts. It includes a system tray icon with quick profile switching and **Off all**; closing the window keeps the app running in the tray, and an optional **Start with Windows** toggle is available in Status/Settings.
+Lightsmith includes a native WinUI 3 desktop app (`Lightsmith.UI.exe`). The sidebar only lists what you have:
+
+- **Home:** a greeting, how many devices are connected, a **Lights** switch for everything, and one tile per device.
+- **Devices** (Mouse, Keyboard, Headset, Microphone, Graphics card, and one item per other kind such as Memory or Light strip): a picture of the device with its current values, then its settings (buttons, pointer, sound, battery, power) and its lighting. Several devices of one kind share a page with a device picker.
+- **This PC:** **Cooling & lights** (motherboard, coolers, fan hubs and their light strips) and **System health** (temperatures, load and fans, each with a chart of the last minute).
+- **Lighting:** one colour or effect for every device, or turn off **Sync all devices** to give each its own.
+- **Scenes:** saved looks for all your lights. Switch, save, rename, pick an icon, reorder (drag, or Alt+Up / Alt+Down) and delete. With no scenes yet, it offers starter scenes.
+- **Add a device:** look again for devices, see apps that get in the way, and what to do when a device isn't listed.
+- **Settings:** theme, **Start with Windows**, **Keep running in the tray**, notifications (low battery, device disconnected), service details and artwork credits.
+
+The **scene switcher** at the bottom of the sidebar shows the current scene; click it, or press Ctrl+Shift+S, to switch to another or save the current lighting as a new scene. Ctrl+E searches every page and setting. The notification-area icon lists your scenes and has **Turn all lights off**; with **Keep running in the tray** on, closing the window keeps the app running there.
+
+The app shows how many lights each strip has but does not change it. If a strip has more or fewer lights than Lightsmith thinks (colours and effects don't line up), set the count from a terminal, elevated when Lightsmith runs as a service (**Cooling & lights → Wrong number of lights?** shows the command with your device and zone filled in):
+
+```pwsh
+lightsmith devices                                   # find the device id
+lightsmith info <device>                             # zone names and the allowed range
+lightsmith zone resize <device> <zone> <count>       # e.g. lightsmith zone resize kind:led_strip Main 42
+lightsmith zone resize <device> <zone> --default     # back to the driver default
+```
 
 - **Launch after install:** open **Lightsmith** from the Start Menu, or run `%ProgramFiles%\Lightsmith\ui\Lightsmith.UI.exe`.
 - **Service connection:** the app connects to the `Lightsmith` service over the same local named pipe as the CLI and requires the service to be installed (`lightsmithd install` from an elevated prompt).

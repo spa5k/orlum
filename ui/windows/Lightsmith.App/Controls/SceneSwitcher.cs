@@ -31,14 +31,15 @@ public sealed partial class ColorDots : StackPanel
         Children.Clear();
         foreach (var c in colors)
         {
-            Children.Add(new Ellipse
+            var dot = new Ellipse
             {
                 Width = 8,
                 Height = 8,
                 Fill = new SolidColorBrush(c),
-                Stroke = (Brush)Application.Current.Resources["LsLedStrokeBrush"],
                 StrokeThickness = 1,
-            });
+            };
+            ThemeBrushes.Bind(dot, Shape.StrokeProperty, "LsLedStrokeBrush");
+            Children.Add(dot);
         }
         Visibility = colors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -79,6 +80,7 @@ public sealed partial class SceneSwitcher : Button
     private readonly StackPanel _actions = new() { Spacing = 0 };
     private bool _isOpen;
     private bool _rebuilding;
+    private string? _switchingTo;
 
     public SceneSwitcher()
     {
@@ -90,7 +92,7 @@ public sealed partial class SceneSwitcher : Button
         AccessKey = "S";
 
         _caption.Style = (Style)Application.Current.Resources["LsSmallTextStyle"];
-        _caption.Foreground = (Brush)Application.Current.Resources["LsTextSecondaryBrush"];
+        ThemeBrushes.Bind(_caption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         _name.Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"];
         _texts.Children.Add(_caption);
         _texts.Children.Add(_name);
@@ -130,7 +132,9 @@ public sealed partial class SceneSwitcher : Button
             }
         };
         panel.Children.Add(_list);
-        panel.Children.Add(new Border { Height = 1, Background = (Brush)Application.Current.Resources["LsDividerBrush"], Margin = new Thickness(0, 4, 0, 4) });
+        var divider = new Border { Height = 1, Margin = new Thickness(0, 4, 0, 4) };
+        ThemeBrushes.Bind(divider, Border.BackgroundProperty, "LsDividerBrush");
+        panel.Children.Add(divider);
         panel.Children.Add(_actions);
         _flyout.Content = panel;
         _flyout.FlyoutPresenterStyle = FlyoutStyle();
@@ -285,7 +289,8 @@ public sealed partial class SceneSwitcher : Button
         {
             var isCurrent = scene.Name == current;
             var name = SceneService.DisplayName(scene);
-            var check = new FontIcon { Glyph = Glyphs.Check, FontSize = 12, Opacity = isCurrent ? 1 : 0, Foreground = (Brush)Application.Current.Resources["LsAccentTextBrush"] };
+            var check = new FontIcon { Glyph = Glyphs.Check, FontSize = 12, Opacity = isCurrent ? 1 : 0 };
+            ThemeBrushes.Bind(check, IconElement.ForegroundProperty, "LsAccentTextBrush");
             var icon = new FontIcon { Glyph = SceneService.Glyph(scene.Icon), FontSize = 16 };
             var dots = new ColorDots();
             dots.SetColors(SceneService.PreviewColors(scene));
@@ -371,9 +376,23 @@ public sealed partial class SceneSwitcher : Button
         {
             return;
         }
+        // Enter on a list item can raise both ItemClick and SelectionChanged: load (and announce) it once.
+        if (_switchingTo == scene.Name)
+        {
+            return;
+        }
+        _switchingTo = scene.Name;
         SetBusy(true);
-        var ok = await SceneService.LoadAsync(scene);
-        SetBusy(false);
+        bool ok;
+        try
+        {
+            ok = await SceneService.LoadAsync(scene);
+        }
+        finally
+        {
+            _switchingTo = null;
+            SetBusy(false);
+        }
         Focus(FocusState.Programmatic);
         if (ok)
         {
@@ -445,9 +464,11 @@ public sealed partial class SceneSwitcher : Button
 
     private void SetBusy(bool busy)
     {
-        _busy.IsActive = busy;
-        _busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        _icon.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        // With Windows "Animation effects" off the spinner is not shown; the icon stays and the button is disabled.
+        var spin = busy && PreviewTimer.AnimationsEnabled;
+        _busy.IsActive = spin;
+        _busy.Visibility = spin ? Visibility.Visible : Visibility.Collapsed;
+        _icon.Visibility = spin ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SetOpen(bool open)

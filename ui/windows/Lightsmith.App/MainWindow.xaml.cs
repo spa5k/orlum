@@ -459,7 +459,14 @@ public sealed partial class MainWindow : Window
     /// <summary>Have Narrator (and other screen readers) read <paramref name="text"/> now (a live announcement).</summary>
     public void Announce(string text)
     {
-        var peer = FrameworkElementAutomationPeer.FromElement(RootGrid) ?? FrameworkElementAutomationPeer.CreatePeerForElement(RootGrid);
+        // Raise from an element that is in the UI Automation tree: a Grid has no automation peer, so a notification
+        // "from" RootGrid was never raised. Prefer the focused element (where the screen reader is), else the shell.
+        AutomationPeer? peer = null;
+        if (RootGrid.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is UIElement focused)
+        {
+            peer = FrameworkElementAutomationPeer.FromElement(focused) ?? FrameworkElementAutomationPeer.CreatePeerForElement(focused);
+        }
+        peer ??= FrameworkElementAutomationPeer.FromElement(NavView) ?? FrameworkElementAutomationPeer.CreatePeerForElement(NavView);
         peer?.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted,
             AutomationNotificationProcessing.ImportantMostRecent, text, "LightsmithAnnouncement");
     }

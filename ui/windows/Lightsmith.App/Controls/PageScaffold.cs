@@ -59,7 +59,7 @@ public sealed partial class PageScaffold : UserControl
             Margin = new Thickness(0, 4, 0, 0),
             Visibility = Visibility.Collapsed,
         };
-        _subtitle.SetValue(TextBlock.ForegroundProperty, Application.Current.Resources["LsTextSecondaryBrush"]);
+        ThemeBrushes.Bind(_subtitle, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         _header = new ContentPresenter { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         _body = new ContentPresenter { Margin = new Thickness(0, 20, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
@@ -73,11 +73,12 @@ public sealed partial class PageScaffold : UserControl
         Grid.SetColumn(_header, 1);
         head.Children.Add(_header);
 
+        var maxWidth = (double)Application.Current.Resources["LsPageContentMaxWidth"];
         var column = new StackPanel
         {
-            MaxWidth = (double)Application.Current.Resources["LsPageContentMaxWidth"],
+            MaxWidth = maxWidth,
             Padding = (Thickness)Application.Current.Resources["LsPagePadding"],
-            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
         column.Children.Add(head);
         column.Children.Add(_body);
@@ -91,6 +92,9 @@ public sealed partial class PageScaffold : UserControl
             // No scroll anchoring: content that fills in after load (device tiles, sections) must not move the view.
             VerticalAnchorRatio = double.NaN,
         };
+        // An explicit width: a Stretch column capped by MaxWidth was centred by its (smaller) desired width but drawn
+        // at MaxWidth, so on viewports wider than 1000 px pages with narrow content slid right and were clipped.
+        _scroll.SizeChanged += (_, e) => column.Width = Math.Max(0, Math.Min(e.NewSize.Width, maxWidth));
         Content = _scroll;
     }
 

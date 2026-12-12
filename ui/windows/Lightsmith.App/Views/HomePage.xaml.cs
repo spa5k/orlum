@@ -268,11 +268,11 @@ public sealed partial class HomePage : ShellPage
         var card = new Border
         {
             Child = content,
-            Background = (Brush)Application.Current.Resources["LsCardBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["LsCardStrokeBrush"],
             BorderThickness = new Thickness(1),
             CornerRadius = (CornerRadius)Application.Current.Resources["LsCardCornerRadius"],
         };
+        ThemeBrushes.Bind(card, Border.BackgroundProperty, "LsCardBrush");
+        ThemeBrushes.Bind(card, Border.BorderBrushProperty, "LsCardStrokeBrush");
         var item = new GridViewItem { Content = card, Tag = d.Id, Margin = new Thickness(0, 0, 12, 12), Padding = new Thickness(0) };
         foreach (var t in new UIElement[] { title, name, pills })
         {
