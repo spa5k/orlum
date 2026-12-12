@@ -5,10 +5,12 @@
 
 mod cli;
 mod commands;
+mod dev;
 mod output;
 mod prop;
 mod scene;
 mod standalone;
+mod support;
 mod zone;
 
 use std::process::ExitCode;

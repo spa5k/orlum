@@ -10,6 +10,7 @@ mod errors;
 mod props;
 mod ratelimit;
 mod server;
+mod support;
 pub mod text;
 mod tools;
 

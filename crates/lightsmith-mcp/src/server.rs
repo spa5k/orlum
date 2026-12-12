@@ -36,9 +36,9 @@ use std::sync::Arc;
 
 use rmcp::handler::server::tool::schema_for_input;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
-    ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetPromptRequestParams,
+    GetPromptResponse, Implementation, ListPromptsResult, ListToolsResult, PaginatedRequestParams,
+    ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -102,7 +102,7 @@ fn lighting_change(title: &str) -> ToolAnnotations {
 }
 
 fn tool_defs(tools: &Tools) -> Vec<Tool> {
-    vec![
+    let mut defs = vec![
         def::<ListDevicesArgs, ListDevicesOut>(
             "list_devices",
             "List lighting devices",
@@ -155,7 +155,9 @@ fn tool_defs(tools: &Tools) -> Vec<Tool> {
             crate::props::set_property_description(),
             lighting_change("Change a device property"),
         ),
-    ]
+    ];
+    defs.extend(crate::support::tool_defs());
+    defs
 }
 
 fn parse_args<T: DeserializeOwned>(
@@ -184,9 +186,14 @@ fn encode(out: ToolOutput) -> CallToolResult {
 
 impl ServerHandler for LightsmithServer {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new(SERVER_NAME, self.version.clone()))
-            .with_instructions(text::INSTRUCTIONS)
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_prompts()
+                .build(),
+        )
+        .with_server_info(Implementation::new(SERVER_NAME, self.version.clone()))
+        .with_instructions(text::INSTRUCTIONS)
     }
 
     async fn list_tools(
@@ -201,6 +208,24 @@ impl ServerHandler for LightsmithServer {
         self.defs.iter().find(|t| t.name == name).cloned()
     }
 
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        Ok(ListPromptsResult::with_all_items(
+            crate::support::prompt_defs(),
+        ))
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetPromptResponse, ErrorData> {
+        crate::support::get_prompt(request)
+    }
+
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
@@ -212,6 +237,10 @@ impl ServerHandler for LightsmithServer {
                 format!("unknown tool '{name}'"),
                 None,
             ));
+        }
+        if crate::support::is_support_tool(name) {
+            let out = crate::support::call_support_tool(name, request.arguments)?;
+            return Ok(encode(out).into());
         }
         let client_name = context.client_info().map(|i| i.name);
         self.tools.backend.set_client_name(client_name.as_deref());

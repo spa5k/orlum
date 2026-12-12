@@ -196,7 +196,7 @@ context: |
   CLI:
   - Every command supports `--json`. Success prints
     {"schema":"lightsmith.v1","ok":true,"data":...,"warnings":[...]?} to stdout.
-    Failure prints {"schema":"lightsmith.v1","ok":false,"error":{code,message,hint}}
+    Failure prints {"schema":"lightsmith.v1","ok":false,"error":{code,message,hint,reason?}}
     to stderr.
   - The CLI never prompts. Destructive or consent-requiring actions take `--yes` or
     `--force`.

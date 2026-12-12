@@ -384,6 +384,8 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
         Command::Fix(args) => match args.command {
             FixCommand::DynamicLighting { yes } => fix_dynamic_lighting(yes),
         },
+        Command::Support(args) => crate::support::run(args, out).await,
+        Command::Dev(args) => crate::dev::run(args, out).await,
     }
 }
 

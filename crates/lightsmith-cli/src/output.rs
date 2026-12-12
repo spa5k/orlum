@@ -71,6 +71,7 @@ impl Output {
                     code: err.code(),
                     message: err.message(),
                     hint: err.hint(),
+                    reason: err.reason(),
                 },
             };
             let line = serde_json::to_string(&env).unwrap_or_else(|e| {
@@ -507,6 +508,8 @@ struct ErrorBody<'a> {
     code: lightsmith_core::ErrorCode,
     message: &'a str,
     hint: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<&'a str>,
 }
 
 #[derive(Serialize)]

@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lightsmith contributors
+//! Golden-packet tests for {{DEVICE_DISPLAY}} (`{{VID_LOWER}}:{{PID_LOWER}}`).
+//!
+//! Golden files under `golden/` were exported with `lightsmith dev pcap2golden` from support
+//! session `{{SESSION_ID}}`. Replace the placeholder check below with assertions comparing
+//! `RecordingTransport::ops()` against each golden trace once `protocol.rs` and `device.rs`
+//! are implemented.
+
+use crate::transport::{RecordingTransport, Transport, TransportOp};
+
+/// One parsed operation from a `lightsmith.golden.v1` file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum GoldenOp {
+    SendFeature(Vec<u8>),
+    Write(Vec<u8>),
+    ExpectFeatureReply(Vec<u8>),
+    ExpectInput(Vec<u8>),
+}
+
+fn parse_golden(text: &str) -> Vec<GoldenOp> {
+    let mut ops = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.splitn(3, ' ');
+        let kind = parts.next().unwrap_or("");
+        let _iface = parts.next().unwrap_or("0");
+        let hex_str = parts.next().unwrap_or("");
+        let bytes: Vec<u8> = hex_str
+            .split_whitespace()
+            .filter_map(|h| u8::from_str_radix(h, 16).ok())
+            .collect();
+        match kind {
+            "SEND_FEATURE" => ops.push(GoldenOp::SendFeature(bytes)),
+            "WRITE" => ops.push(GoldenOp::Write(bytes)),
+            "EXPECT_FEATURE_REPLY" => ops.push(GoldenOp::ExpectFeatureReply(bytes)),
+            "EXPECT_INPUT" => ops.push(GoldenOp::ExpectInput(bytes)),
+            _ => {}
+        }
+    }
+    ops
+}
+
+#[test]
+fn golden_traces_round_trip_recording_transport() {
+    let traces: &[(&str, &str)] = &[
+{{GOLDEN_INCLUDES}}
+    ];
+
+    for (name, text) in traces {
+        let ops = parse_golden(text);
+        let mut transport = RecordingTransport::new();
+        let mut expected = Vec::new();
+        for op in ops {
+            match op {
+                GoldenOp::SendFeature(bytes) => {
+                    transport.send_feature_report(&bytes).expect(name);
+                    expected.push(TransportOp::SendFeatureReport(bytes));
+                }
+                GoldenOp::Write(bytes) => {
+                    transport.write(&bytes).expect(name);
+                    expected.push(TransportOp::Write(bytes));
+                }
+                GoldenOp::ExpectFeatureReply(_) | GoldenOp::ExpectInput(_) => {}
+            }
+        }
+        assert_eq!(transport.ops(), expected.as_slice(), "mismatch in {name}");
+    }
+}

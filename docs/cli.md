@@ -364,3 +364,52 @@ development with `lightsmithd run` (`--virtual` adds the demo devices).
 selects an isolated test instance: the pipe `\\.\pipe\lightsmith-<name>` and the ownership mutex
 `Global\Lightsmith.HardwareOwner-<name>`. A test instance only sees virtual devices, so tests and
 experiments never touch real hardware or a running service.
+
+## Device support kit (`support` and `dev`)
+
+The `support` command group runs strictly in the invoking user's process, does not require the
+Lightsmith service, never makes network requests, and stores local session data under
+`%LOCALAPPDATA%\Lightsmith\support\<session-id>\` (or `%LIGHTSMITH_HOME%\support\`). Every command
+supports `--json`, never prompts, and uses the shared `lightsmith.v1` envelope and error codes.
+
+See [docs/device-support/README.md](device-support/README.md) for the user guide and
+[docs/agents/device-support.md](agents/device-support.md) for the AI agent playbook.
+
+### `support` commands
+
+| Command | Level | Effect |
+| --- | --- | --- |
+| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
+| `support probe [<device> \| --vid H --pid H] [--session S] --read-reports --yes` | 1 Read | Issue read-only HID `GET_FEATURE` / `GET_INPUT` for declared report IDs only, once each, ≤ 10/s; saves `probe.json` |
+| `support session start [<device> \| --vid H --pid H] [--name SLUG]` | 0 Passive | Create a session folder with `session.json` (random per-session redaction salt) and redacted `enumerate.json` |
+| `support session list` | 0 Passive | List local support sessions and their status |
+| `support session clean <session> \| --all --yes` | 0 Passive | Delete one session, or every session with `--all --yes` |
+| `support capture check [<session>]` | 0 Passive | Report USBPcap/Wireshark installation, elevation, target USB root hub, and plain-language next step (installs nothing) |
+| `support capture start [<session>] [--duration S] [--device FILTER]` | 0 Passive | Record the target root hub via `USBPcapCMD.exe` in the foreground until Ctrl+C or `--duration` (requires USBPcap and an elevated shell) |
+| `support capture import <session> <file> [--offset-ms MS]` | 0 Passive | Validate and import a hand-recorded USB `.pcapng` or `.pcap` file into the session |
+| `support mark [<session>] "<label>" [--kind normal\|firmware\|save]` | 0 Passive | Append a UTC + monotonic timestamped mark to `marks.jsonl` (defaults to the latest session and `normal`) |
+| `support analyze [<session>] [--offset-ms MS]` | 0 Passive | Isolate the target device, segment by marks, compute candidate byte diffs, omit firmware payloads, and write `analysis.json` and `notes.md` |
+| `support bundle [<session>] [--include-pcap] [--include-standard-input]` | 0 Passive | Redact, run the fail-closed UTF-8/UTF-16LE leftover scan, stage `bundle\`, and build a deterministic `.zip` archive (clears prior approval) |
+| `support review [<session>] [--approve]` | 0 Passive | Print `REVIEW.md` (files, sizes, redaction counts, exclusions, warnings); `--approve` binds human approval to the bundle's exact SHA-256 |
+| `support report [<session>] [--template device-request\|capture-submission] [--repo O/R] [--open \| --gh] [--yes]` | 0 Passive | Render a GitHub issue draft; `--open --yes` or `--gh --yes` submits only after the bundle is approved and prints the archive path to attach manually |
+| `support replay <session> --mark "<label>" --confirm-device <vid4>:<pid4> --accept-risk --yes` | 2 Replay | Byte-identical, 20 ms-paced replay of ≤ 64 captured host-to-device HID reports for one `normal` mark (refuses `save`/`firmware`/DFU/bootloaders; holds `Global\Lightsmith.HardwareOwner`) |
+
+### Hidden `dev` commands (contributors)
+
+`lightsmith dev` is hidden from top-level `--help` and operates on a repository checkout:
+
+| Command | Effect |
+| --- | --- |
+| `dev pcap2golden <session> --out <dir> [--force]` | Export one `lightsmith.golden.v1` file per `normal` mark (skips `save`/`firmware` marks with warnings; refuses traversal or overwrite without `--force`) |
+| `dev new-driver <name> --from <session> --repo <checkout> [--force]` | Scaffold a draft HID driver under `crates/lightsmith-drivers/src/hid/<name>/` and `docs/protocols/<vendor>-<model>.md` with SPDX headers, `// CANDIDATE:` markers, `unsupported` status, and `HID_DETECTORS` untouched |
+
+### Consent flags and error reasons
+
+Missing consent or review prerequisites fail deterministically with exit code and `error.reason` in `--json` mode:
+
+| Error code | `error.reason` | Exit | Trigger |
+| --- | --- | --- | --- |
+| `invalid_params` | `consent_required` | `2` | Missing `--yes` (`session clean --all`, `report --open\|--gh`), missing `--read-reports --yes` (`probe`), or missing `--accept-risk --yes` (`replay`) |
+| `invalid_params` | `not_reviewed` | `2` | `support report --open --yes` or `--gh --yes` before approving the current bundle with `support review --approve` |
+| `unsupported` | `usbpcap_not_installed` | `8` | `support capture start` when USBPcap is not installed |
+| `permission_denied` | `not_elevated` | `5` | `support capture start` in a non-elevated shell |

@@ -721,3 +721,46 @@ A non-elevated call against the service fails with `permission_denied`, reason
 - **Non-elevated install (`permission_denied`, `reason: "not_elevated"`, exit `5`):** `lightsmithd install`, `uninstall`, `start`, and `stop` require Administrator privileges. Reopen the terminal as Administrator and re-run. Everyday `lightsmith` and `lightsmith mcp` calls do not require elevation.
 - **Hardware ownership conflict (`ownership_conflict`, exit `7`):** Only one Lightsmith process can hold `Global\Lightsmith.HardwareOwner`. If `lightsmith --standalone`, `lightsmith mcp --standalone`, or `lightsmithd run` exits `7`, drop `--standalone` to talk to the running service, or stop the other Lightsmith instance.
 - **Busy devices or competing software:** Check `conflicts` in `list_devices` (or `warning:` lines in `lightsmith devices`). Devices held exclusively by vendor software (e.g. iCUE, SignalRGB, OpenRGB, Armoury Crate, MSI Center, G HUB, Synapse, NZXT CAM, L-Connect) report status `busy` and outcome `deferred` until the conflicting software is closed. Relay the device's `hint` to the user.
+
+## Device support tools and prompt
+
+In addition to the lighting tools, `lightsmith mcp` exposes seven local device-support tools and one MCP prompt so an agent can help a device owner collect descriptors, mark capture steps, analyze traffic, build a redacted bundle, and render a draft GitHub issue — without needing the Lightsmith service.
+
+See the full agent playbook in [docs/agents/device-support.md](agents/device-support.md) (served verbatim by the `device_support` MCP prompt).
+
+### Support tools
+
+| Tool | Title | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+| --- | --- | --- | --- | --- | --- |
+| `support_enumerate` | Enumerate USB HID devices passively | `true` | — | — | `false` |
+| `support_start_session` | Start a device support session | `false` | `false` | `false` | `false` |
+| `support_status` | Get device support status | `true` | — | — | `false` |
+| `support_mark` | Record a timestamped capture mark | `false` | `false` | `false` | `false` |
+| `support_analyze` | Analyze a captured support session | `false` | `false` | `true` | `false` |
+| `support_bundle` | Build a redacted support bundle | `false` | `false` | `true` | `false` |
+| `support_report_draft` | Render a draft GitHub issue report | `true` | — | — | `false` |
+
+### Deliberately excluded from MCP
+
+The following device-support operations are **not** exposed as MCP tools and must be run or explicitly authorized by the user in their own terminal:
+
+- `support probe --read-reports --yes` (Level 1 HID report reads)
+- `support replay` (Level 2 captured-command replay)
+- `support review --approve` (human privacy approval bound to bundle hash)
+- `support report --open --yes` / `--gh --yes` (opening a browser or creating a GitHub issue)
+- `support capture start` (elevated foreground USBPcap recording)
+- `support session clean` (deleting local support sessions)
+
+### MCP prompt: `device_support`
+
+Requesting prompt `device_support` (optional argument: `device`) returns the version-matched device support playbook (`docs/agents/device-support.md`).
+
+```json
+// Tool call: support_enumerate
+{"vid": "093a", "pid": "522c"}
+```
+
+```json
+// Tool call: support_status
+{}
+```

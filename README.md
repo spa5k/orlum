@@ -202,6 +202,25 @@ See [docs/supported-devices.md](docs/supported-devices.md) for details, conflict
 
 When Windows Dynamic Lighting is enabled, `lightsmith devices` emits a `dynamic_lighting_enabled` warning. Running `lightsmith fix dynamic-lighting --yes` currently leaves registry settings unchanged, prints the exact manual Settings steps (`Settings > Personalization > Dynamic Lighting > turn off 'Use Dynamic Lighting on my devices'`), and exits `8` (`unsupported`) while automatic registry writes await verification.
 
+## Help us support your device
+
+Own an unsupported keyboard, mouse, headset, or RGB controller? Use the built-in **device support kit** — by hand or guided by your own AI coding agent — to gather redacted descriptors and optional vendor-app captures safely on your machine:
+
+```pwsh
+# List connected USB HID devices passively (sends nothing to any device)
+lightsmith support enumerate
+
+# Start a local session, build a redacted bundle, inspect it, and render an issue draft
+lightsmith support session start --vid <vid> --pid <pid>
+lightsmith support bundle
+lightsmith support review
+lightsmith support report --template device-request
+```
+
+AI agents connected to `lightsmith mcp` can load the built-in `device_support` prompt (or read [docs/agents/device-support.md](docs/agents/device-support.md)) to walk through the workflow step by step while keeping every risky or outward action under your explicit control. Raw USB captures never leave your machine, personal data is redacted and fail-closed scanned, and nothing is submitted until you review and approve the bundle.
+
+See the [Device support user guide](docs/device-support/README.md) and the [Maintainer guide](docs/device-support/maintainers.md).
+
 ## Building from source
 
 Requires Windows 11 and a stable Rust toolchain (configured via `rust-toolchain.toml`):
@@ -216,6 +235,10 @@ cargo build --workspace
 - [Agent and MCP guide](docs/agents.md)
 - [IPC protocol](docs/protocol.md)
 - [Supported devices](docs/supported-devices.md)
+- [Help us support your device](docs/device-support/README.md)
+- [Device support agent playbook](docs/agents/device-support.md)
+- [Device support maintainer guide](docs/device-support/maintainers.md)
+- [Accepted protocol notes](docs/protocols/README.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License

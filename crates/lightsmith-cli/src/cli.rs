@@ -144,6 +144,13 @@ pub enum Command {
     /// Serve the Model Context Protocol over stdio for AI agents (add --standalone to run
     /// without a daemon).
     Mcp,
+
+    /// Collect descriptors, labelled captures, and redacted support bundles for unsupported devices.
+    Support(crate::support::SupportArgs),
+
+    /// Hidden developer tools for contributors (`dev pcap2golden`, `dev new-driver`).
+    #[command(hide = true)]
+    Dev(crate::dev::DevArgs),
 }
 
 #[derive(Debug, Args)]
