@@ -38,6 +38,11 @@ pub enum RecordedEvent {
     SaveToFlash {
         at: Instant,
     },
+    /// Property values written (ids only; values are kept by the device).
+    PropertyWrite {
+        at: Instant,
+        ids: Vec<String>,
+    },
     Close {
         at: Instant,
     },

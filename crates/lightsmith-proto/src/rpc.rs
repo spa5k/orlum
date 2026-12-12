@@ -11,9 +11,9 @@ use crate::PROTOCOL_VERSION;
 use crate::types::{
     ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
     HelloParams, Notification, OffParams, ProfilesDeleteParams, ProfilesListParams,
-    ProfilesLoadParams, ProfilesSaveParams, ProfilesSetMetaParams, Request, ResizeZoneParams,
-    Response, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, StatusParams,
-    SubscribeParams,
+    ProfilesLoadParams, ProfilesSaveParams, ProfilesSetMetaParams, PropertiesGetParams,
+    PropertiesSetParams, Request, ResizeZoneParams, Response, SetColorParams, SetEffectParams,
+    SetModeParams, StateGetParams, StatusParams, SubscribeParams,
 };
 
 /// JSON-RPC protocol version string.
@@ -259,6 +259,12 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         }
         "diagnostics.conflicts" => {
             decode_params::<ConflictsParams>(&method, params).map(Request::DiagnosticsConflicts)
+        }
+        "properties.get" => {
+            decode_params::<PropertiesGetParams>(&method, params).map(Request::PropertiesGet)
+        }
+        "properties.set" => {
+            decode_params::<PropertiesSetParams>(&method, params).map(Request::PropertiesSet)
         }
         _ => Err(Error::unsupported(format!("unknown method '{method}'"))
             .with_reason("method_not_found")),

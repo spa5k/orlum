@@ -11,7 +11,7 @@ pub const SELECTOR_GRAMMAR: &str = "\
 Selector grammar (the `selector` argument):
 - `all`: every device. Example: `all`
 - an exact device id `<bus>:<vid4>:<pid4>:<discriminator>` as returned by list_devices. Example: `hid:1b1c:1b2d:a1b2c3d4`
-- `kind:<kind>`: every device of a kind (motherboard, dram, gpu, keyboard, mouse, mousepad, headset, cooler, fan_hub, led_strip, light, speaker, other). Example: `kind:keyboard`
+- `kind:<kind>`: every device of a kind (motherboard, dram, gpu, keyboard, mouse, mousepad, headset, cooler, fan_hub, led_strip, light, speaker, microphone, system, other). Example: `kind:keyboard`
 - `name:<glob>`: devices whose name matches a case-insensitive glob (`*` and `?`); quote values containing commas. Example: `name:*Strix*`
 - `zone:<device-id>/<zone-name>`: one zone of one device (the finest target; there is no per-LED control). Example: `zone:hid:1b1c:1b2d:a1b2c3d4/Logo`
 - a comma-separated union of the above. Example: `kind:keyboard, kind:mouse`
@@ -41,6 +41,7 @@ Lightsmith controls the RGB lighting of this Windows PC (keyboards, mice, RAM, G
 Start with list_devices to learn device ids, kinds, zones and statuses, then use set_color or apply_effect with a selector. \
 Use get_state to see what each device currently shows and who changed it last. \
 Profiles are named snapshots: load_profile applies one, save_profile stores the current state. \
+Non-lighting settings and readings (battery, DPI, buttons, audio, sensors) are device properties: read them with get_properties and change one with set_property. \
 Always confirm with the user before overwriting an existing profile (save_profile with overwrite: true). \
 Tool errors are JSON {\"ok\":false,\"error\":{\"code\",\"message\",\"hint\"}}; follow the hint to self-correct. \
 Policy: the client name, change attribution and rate limit (10 lighting changes per second) are advisory, not a security boundary. \
@@ -50,7 +51,7 @@ If a user points their agent at Lightsmith, what the agent does is up to that us
 pub fn list_devices_description() -> String {
     format!(
         "List the RGB lighting devices Lightsmith knows about. Call this first to learn device ids, names, kinds, zones and statuses before targeting devices, and again whenever a selector matches nothing. \
-Returns {{devices: [{{id, name, vendor, kind, status, hint?, led_count, zones: [{{name, led_count}}], capabilities}}], conflicts: [...]}}. \
+Returns {{devices: [{{id, name, vendor, kind, status, hint?, led_count, zones: [{{name, led_count}}], capabilities, properties: [{{id, label, access}}]}}], conflicts: [...]}}. \
 A device whose status is not `ok` may carry a `hint` to relay to the user. `conflicts` lists vendor RGB software or Windows Dynamic Lighting that may fight Lightsmith for the hardware.\n\n\
 The optional `selector` filters the list (default `all`).\n\n{SELECTOR_GRAMMAR}"
     )

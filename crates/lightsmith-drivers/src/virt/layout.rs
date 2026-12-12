@@ -181,6 +181,20 @@ fn default_device_name(kind: VirtualKind, ordinal: usize) -> String {
                 format!("Virtual Mouse {}", ordinal + 1)
             }
         }
+        VirtualKind::Headset => {
+            if ordinal == 0 {
+                "Virtual Headset".to_owned()
+            } else {
+                format!("Virtual Headset {}", ordinal + 1)
+            }
+        }
+        VirtualKind::System => {
+            if ordinal == 0 {
+                "Virtual PC".to_owned()
+            } else {
+                format!("Virtual PC {}", ordinal + 1)
+            }
+        }
     }
 }
 
@@ -203,15 +217,20 @@ pub(crate) fn build_device_info(
         VirtualKind::Keyboard => vec![build_keyboard_zone()?],
         VirtualKind::Dram => vec![Zone::linear("DIMM", DRAM_LEDS, None)?],
         VirtualKind::Mouse => vec![Zone::single("Logo")?],
+        VirtualKind::Headset => vec![Zone::linear("Ear cups", 2, None)?],
+        // A sensor device has no lights (not a lighting target).
+        VirtualKind::System => Vec::new(),
     };
+    let lit = spec.kind != VirtualKind::System;
+    let direct = spec.direct && lit;
 
     let mut caps = Caps::default();
-    caps.direct = spec.direct;
-    caps.per_led = spec.direct;
+    caps.direct = direct;
+    caps.per_led = direct;
     caps.hardware_brightness = false;
     caps.resizable_zones = spec.kind == VirtualKind::Strip;
     caps.save_to_flash = spec.kind == VirtualKind::Keyboard;
-    caps.hardware_modes = true;
+    caps.hardware_modes = lit;
     caps.output_format = if spec.kind == VirtualKind::Strip {
         spec.format.unwrap_or(OutputFormat::Rgb)
     } else {
@@ -232,10 +251,16 @@ pub(crate) fn build_device_info(
         location,
         serial: Some(serial),
         zones,
-        modes: build_modes(spec.kind, spec.direct),
+        modes: if lit {
+            build_modes(spec.kind, direct)
+        } else {
+            Vec::new()
+        },
         caps,
         min_frame_interval: Duration::from_millis(spec.min_frame_interval_ms),
         keepalive_interval: spec.keepalive_ms.map(Duration::from_millis),
+        firmware_version: super::props::firmware_for(spec.kind),
+        properties: super::props::specs_for(spec.kind).0,
     };
 
     info.validate()?;

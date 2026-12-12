@@ -302,6 +302,8 @@ impl LampArrayDevice {
                 caps: Caps::default(),
                 min_frame_interval: MIN_FRAME_INTERVAL_FLOOR,
                 keepalive_interval: None,
+                firmware_version: None,
+                properties: Vec::new(),
             },
             transport,
             layout,

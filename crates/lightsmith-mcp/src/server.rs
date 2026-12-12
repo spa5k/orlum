@@ -46,6 +46,7 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::props::{GetPropertiesArgs, GetPropertiesOut, SetPropertyArgs, SetPropertyOut};
 use crate::text;
 use crate::tools::{
     ApplyEffectArgs, ApplyEffectOut, GetStateArgs, GetStateOut, ListDevicesArgs, ListDevicesOut,
@@ -142,6 +143,18 @@ fn tool_defs(tools: &Tools) -> Vec<Tool> {
                 .idempotent(false)
                 .open_world(false),
         ),
+        def::<GetPropertiesArgs, GetPropertiesOut>(
+            "get_properties",
+            "Read device properties",
+            crate::props::get_properties_description(),
+            read_only("Read device properties"),
+        ),
+        def::<SetPropertyArgs, SetPropertyOut>(
+            "set_property",
+            "Change a device property",
+            crate::props::set_property_description(),
+            lighting_change("Change a device property"),
+        ),
     ]
 }
 
@@ -211,6 +224,8 @@ impl ServerHandler for LightsmithServer {
             "apply_effect" => t.apply_effect(parse_args(name, args)?).await,
             "load_profile" => t.load_profile(parse_args(name, args)?).await,
             "save_profile" => t.save_profile(parse_args(name, args)?).await,
+            "get_properties" => t.get_properties(parse_args(name, args)?).await,
+            "set_property" => t.set_property(parse_args(name, args)?).await,
             _ => unreachable!("checked above"),
         };
         Ok(encode(out).into())

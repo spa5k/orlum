@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
-//! The six MVP tools: argument/result types and the logic that maps them onto IPC calls.
+//! The MVP tools: argument/result types and the logic that maps them onto IPC calls.
 //!
 //! This module uses only our own types; rmcp stays in `server`.
 
@@ -111,6 +111,17 @@ pub struct DeviceEntry {
     pub zones: Vec<ZoneEntry>,
     /// Capability flags (direct, per_led, hardware_brightness, ...).
     pub capabilities: Map<String, Value>,
+    /// Property ids (read them with get_properties); empty for lighting-only devices.
+    pub properties: Vec<PropertyEntry>,
+}
+
+/// One property in list_devices (read its value with get_properties).
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct PropertyEntry {
+    pub id: String,
+    pub label: String,
+    /// `read` or `read_write`.
+    pub access: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -208,7 +219,7 @@ pub enum ToolOutput {
     Err(Value),
 }
 
-fn ok<T: Serialize>(v: &T) -> ToolOutput {
+pub(crate) fn ok<T: Serialize>(v: &T) -> ToolOutput {
     match serde_json::to_value(v) {
         Ok(v) => ToolOutput::Ok(v, Vec::new()),
         Err(e) => fail(
@@ -218,7 +229,7 @@ fn ok<T: Serialize>(v: &T) -> ToolOutput {
     }
 }
 
-fn fail(err: &Error, topic: Topic) -> ToolOutput {
+pub(crate) fn fail(err: &Error, topic: Topic) -> ToolOutput {
     ToolOutput::Err(error_json(err, topic, None))
 }
 
@@ -228,7 +239,7 @@ fn convert<T: serde::de::DeserializeOwned>(v: impl Serialize) -> Result<T> {
         .map_err(|e| Error::internal(format!("unexpected result shape: {e}")))
 }
 
-fn outcomes(m: &MutationResult) -> Result<Vec<DeviceOutcomeOut>> {
+pub(crate) fn outcomes(m: &MutationResult) -> Result<Vec<DeviceOutcomeOut>> {
     convert(&m.devices)
 }
 
@@ -250,7 +261,7 @@ pub struct Tools {
 }
 
 impl Tools {
-    fn rate_check(&self) -> std::result::Result<(), ToolOutput> {
+    pub(crate) fn rate_check(&self) -> std::result::Result<(), ToolOutput> {
         self.limiter.try_acquire().map_err(|ms| {
             let err = Error::rate_limited("too many lighting changes in this MCP session (limit: 10 per second)")
                 .with_hint(format!(
@@ -313,6 +324,18 @@ impl Tools {
                     Ok(Value::Object(m)) => m,
                     _ => Map::new(),
                 },
+                properties: d
+                    .properties
+                    .iter()
+                    .map(|p| PropertyEntry {
+                        id: p.id.clone(),
+                        label: p.label.clone(),
+                        access: serde_json::to_value(p.access)
+                            .ok()
+                            .and_then(|v| v.as_str().map(str::to_owned))
+                            .unwrap_or_default(),
+                    })
+                    .collect(),
             })
             .collect::<Vec<_>>();
         let conflicts = conflicts

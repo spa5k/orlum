@@ -376,6 +376,11 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
             let conn = Session::open(&globals).await?;
             crate::zone::run(args, conn.client(), out).await
         }
+        Command::Prop(args) => {
+            crate::prop::check(&args)?;
+            let conn = Session::open(&globals).await?;
+            crate::prop::run(args, conn.client(), conn.engine(), out).await
+        }
         Command::Fix(args) => match args.command {
             FixCommand::DynamicLighting { yes } => fix_dynamic_lighting(yes),
         },

@@ -4,6 +4,7 @@
 mod config;
 mod device;
 mod layout;
+mod props;
 mod recording;
 
 use std::time::Duration;
@@ -137,7 +138,13 @@ impl Detector for VirtualDetector {
         let info =
             layout::build_device_info(vc.id.clone(), vc.serial.clone(), vc.ordinal, &vc.spec)?;
         let recorder = recording::register_device(&info.id);
-        let device = VirtualDevice::new(info, vc.spec.write_latency_ms, vc.spec.fault, recorder);
+        let device = VirtualDevice::new(
+            info,
+            vc.spec.kind,
+            vc.spec.write_latency_ms,
+            vc.spec.fault,
+            recorder,
+        );
 
         Ok(Box::new(device))
     }

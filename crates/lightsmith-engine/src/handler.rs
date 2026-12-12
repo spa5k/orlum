@@ -157,6 +157,8 @@ impl RequestHandler for Engine {
             )
             .with_hint("Profiles arrive in a later Lightsmith version.")),
             Request::DiagnosticsConflicts(_) => Ok(Response::Conflicts(self.conflicts())),
+            Request::PropertiesGet(p) => self.properties_get(p).map(Response::PropertiesGet),
+            Request::PropertiesSet(p) => self.properties_set(client, p).map(Response::Mutation),
             Request::Hello(_) | Request::EventsSubscribe(_) => Err(Error::internal(format!(
                 "'{}' is handled by the session layer",
                 request.method()
@@ -249,7 +251,7 @@ impl Engine {
         let color = parse_color(&p.color)?;
         let guard = lock(&self.mutation);
         let devices = self.read_devices().clone();
-        let targets = resolve(&p.selector, &devices)?;
+        let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         let current = self.desired_snapshot();
         let plan = plan_targets(&targets, &devices, |shared, target| {
             if !shared.opened_once.load(std::sync::atomic::Ordering::SeqCst) {
@@ -307,7 +309,7 @@ impl Engine {
         let settings = p.params.clone().unwrap_or_default();
         let guard = lock(&self.mutation);
         let devices = self.read_devices().clone();
-        let targets = resolve(&p.selector, &devices)?;
+        let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         if targets.values().any(Target::has_zones) {
             return Err(Error::invalid_params(
                 "hardware modes apply to whole devices; zone selectors are not allowed",
@@ -361,7 +363,7 @@ impl Engine {
     fn off(&self, client: &ClientInfo, p: OffParams) -> Result<MutationResult> {
         let guard = lock(&self.mutation);
         let devices = self.read_devices().clone();
-        let targets = resolve(&p.selector, &devices)?;
+        let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         if targets.values().any(Target::has_zones) {
             return Err(Error::invalid_params(
                 "off applies to whole devices; zone selectors are not allowed",
@@ -404,7 +406,7 @@ impl Engine {
         let params = provider.validate(&p.effect_id, &raw)?;
         let guard = lock(&self.mutation);
         let devices = self.read_devices().clone();
-        let targets = resolve(&p.selector, &devices)?;
+        let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         if targets.values().any(Target::has_zones) {
             return Err(Error::unsupported(
                 "effects apply to whole devices; zone selectors are not supported",
@@ -459,6 +461,13 @@ impl Engine {
                 && shared.opened_once.load(std::sync::atomic::Ordering::SeqCst)
             {
                 crate::resize::refit_entry_colors(&mut entry.source, shared.info().led_count());
+            }
+            if devices
+                .get(&id)
+                .is_some_and(|d| crate::props::is_zoneless(d))
+            {
+                // Devices without zones are not lighting targets (device-model D4).
+                continue;
             }
             let Some(shared) = devices.get(&id) else {
                 plan.outcomes.push(DeviceOutcome {
@@ -578,7 +587,13 @@ impl Engine {
                     },
                 );
             }
-            for (id, entry) in absent {
+            for (id, mut entry) in absent {
+                // Stored `daemon` property values are not part of a lighting entry.
+                if let Some(old) = store.entries.get(&id)
+                    && entry.properties.is_empty()
+                {
+                    entry.properties = old.properties.clone();
+                }
                 store.entries.insert(id, entry);
             }
             let snapshot = self.persistence.as_ref().map(|_| store.entries.clone());

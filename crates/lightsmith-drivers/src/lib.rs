@@ -5,14 +5,18 @@
 pub mod hid;
 #[cfg(feature = "net")]
 pub mod net;
+#[cfg(all(windows, feature = "os-sensors"))]
+pub mod os;
 pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;
 
 use std::fmt;
+use std::time::Duration;
 
 use lightsmith_core::{
-    DeviceId, DeviceInfo, DeviceStatus, Error, ModeSettings, OutputFormat, Result, Rgb, Rgbw,
+    DeviceId, DeviceInfo, DeviceStatus, Error, ModeSettings, OutputFormat, ParamValue,
+    PropertySpec, Result, Rgb, Rgbw,
 };
 
 /// Borrowed device pixel frame in either RGB or RGBW format.
@@ -73,6 +77,37 @@ pub trait Device: Send {
         )))
     }
 
+    /// Non-lighting property descriptors (add-device-capabilities design D4). Defaults to
+    /// the descriptors in [`Device::info`] (empty for lighting-only devices).
+    fn properties(&self) -> Vec<PropertySpec> {
+        self.info().properties.clone()
+    }
+
+    /// Read the current values of `ids`. Ids the device cannot read right now are left out
+    /// of the result (the engine reports them as `unavailable`). Runs on the worker.
+    fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
+        let _ = ids;
+        Ok(Vec::new())
+    }
+
+    /// Write already-validated values (the engine checked type, range, step, options and
+    /// access against the descriptors). Runs on the worker, ordered with frames and modes.
+    /// A driver writes to the device's persistent memory only for properties it declares
+    /// with persistence `device` (design D8).
+    fn write_properties(&mut self, values: &[(String, ParamValue)]) -> Result<()> {
+        let _ = values;
+        Err(Error::unsupported(format!(
+            "device '{}' has no writable properties",
+            self.info().id
+        )))
+    }
+
+    /// How often volatile properties are polled while a client watches `property.changed`
+    /// (the engine applies a 1 s floor). `None`: the device has no volatile properties.
+    fn property_poll_interval(&self) -> Option<Duration> {
+        None
+    }
+
     /// Cleanly close the device handle.
     fn close(&mut self) -> Result<()>;
 }
@@ -87,6 +122,8 @@ pub enum Candidate {
     Hid(hid::HidCandidate),
     #[cfg(feature = "net")]
     Net(net::NetCandidate),
+    #[cfg(all(windows, feature = "os-sensors"))]
+    Os(os::OsCandidate),
 }
 
 impl Candidate {
@@ -99,6 +136,8 @@ impl Candidate {
             Self::Hid(c) => c.label(),
             #[cfg(feature = "net")]
             Self::Net(c) => c.label(),
+            #[cfg(all(windows, feature = "os-sensors"))]
+            Self::Os(c) => c.label(),
             #[cfg(not(any(feature = "virtual", feature = "hid", feature = "net")))]
             _ => match *self {},
         }
@@ -302,6 +341,9 @@ pub struct DriversConfig {
     /// `Some` enables the WLED network bus.
     #[cfg(feature = "net")]
     pub wled: Option<net::WledConfig>,
+    /// `Some` enables the read-only `os` sensor bus (`[sensors]`, Windows only).
+    #[cfg(all(windows, feature = "os-sensors"))]
+    pub sensors: Option<os::OsConfig>,
 }
 
 impl DriversConfig {
@@ -335,6 +377,10 @@ pub fn buses(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     #[cfg(feature = "net")]
     if let Some(wled_cfg) = &cfg.wled {
         list.push(net::bus(wled_cfg));
+    }
+    #[cfg(all(windows, feature = "os-sensors"))]
+    if let Some(os_cfg) = &cfg.sensors {
+        list.push(Box::new(os::OsBus::new(os_cfg.clone())));
     }
     let _ = cfg;
     list

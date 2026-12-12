@@ -96,6 +96,8 @@ impl MysticLightDevice {
             caps,
             min_frame_interval: MIN_FRAME_INTERVAL,
             keepalive_interval: None,
+            firmware_version: None,
+            properties: Vec::new(),
         };
         info.validate()?;
         let last_sent = vec![None; headers.len()];

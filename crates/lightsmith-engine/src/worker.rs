@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Lightsmith contributors
 //! Per-device worker: latest-frame slot, bounded command queue and deadline loop (design D2).
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Select, Sender, TrySendError};
 use lightsmith_core::{
-    DeviceId, DeviceInfo, DeviceStatus, Error, LinearRgb, ModeSettings, OutputFormat, Result, Rgb,
-    Rgbw, StatusInfo,
+    DeviceId, DeviceInfo, DeviceStatus, Error, LinearRgb, ModeSettings, OutputFormat, ParamValue,
+    Result, Rgb, Rgbw, StatusInfo,
 };
 use lightsmith_drivers::{Device, Frame, classify_open_error};
 use lightsmith_proto::types::{DeviceSummary, Notification};
@@ -23,6 +24,30 @@ pub const COMMAND_QUEUE_CAPACITY: usize = 32;
 
 const BACKOFF_START: Duration = Duration::from_millis(500);
 const BACKOFF_MAX: Duration = Duration::from_secs(30);
+
+/// Floor for property polling and for volatile `property.changed` per device (design D5).
+pub(crate) const PROPERTY_MIN_INTERVAL: Duration = Duration::from_secs(1);
+/// Consecutive failed property reads before the device reports `error` (system-sensors spec).
+const READ_STRIKES: u32 = 3;
+
+/// Reply to a [`Command::ReadProperties`]: the values read (ids the device could not read are
+/// missing).
+pub(crate) type ReadReply = Result<BTreeMap<String, ParamValue>>;
+
+/// The device description the engine publishes: the driver's info with its property
+/// descriptors (add-device-capabilities design D4).
+pub(crate) fn published_info(dev: &dyn Device) -> DeviceInfo {
+    let mut info = dev.info().clone();
+    info.properties = dev.properties();
+    info
+}
+
+/// Per-device property cache and read-failure tracking.
+#[derive(Default)]
+struct PropState {
+    values: BTreeMap<String, (ParamValue, Instant)>,
+    poll_interval: Option<Duration>,
+}
 
 /// What the worker renders into a frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +74,16 @@ pub(crate) enum Command {
         zone: String,
         len: usize,
         reply: Sender<ResizeReply>,
+    },
+    /// Read property values (add-device-capabilities design D4), ordered with frames.
+    ReadProperties {
+        ids: Vec<String>,
+        reply: Sender<ReadReply>,
+    },
+    /// Write validated property values. `reply` is `None` for reapply-after-open writes.
+    WriteProperties {
+        values: Vec<(String, ParamValue)>,
+        reply: Option<Sender<Result<()>>>,
     },
 }
 
@@ -93,6 +128,7 @@ pub(crate) struct WorkerShared {
     /// Retry the reopen immediately (rescan of a device without a handle).
     retry: AtomicBool,
     exit_action: Mutex<Option<OnExit>>,
+    props: Mutex<PropState>,
 }
 
 impl WorkerShared {
@@ -125,8 +161,88 @@ impl WorkerShared {
             reapply: AtomicBool::new(false),
             retry: AtomicBool::new(false),
             exit_action: Mutex::new(None),
+            props: Mutex::new(PropState::default()),
         });
         (shared, cmd_rx, wake_rx)
+    }
+
+    /// Record the open device's property poll interval (1 s floor).
+    pub(crate) fn set_poll_interval(&self, interval: Option<Duration>) {
+        lock(&self.props).poll_interval = interval.map(|d| d.max(PROPERTY_MIN_INTERVAL));
+    }
+
+    /// The device's property poll interval, if it has volatile properties.
+    pub(crate) fn poll_interval(&self) -> Option<Duration> {
+        lock(&self.props).poll_interval
+    }
+
+    /// Split `ids` into cached values still fresh and ids that need a device read. A volatile
+    /// value is fresh while younger than the poll interval (or always, without one); any
+    /// cached non-volatile value is fresh.
+    pub(crate) fn cached(&self, ids: &[String]) -> (BTreeMap<String, ParamValue>, Vec<String>) {
+        let info = self.info();
+        let props = lock(&self.props);
+        let mut fresh = BTreeMap::new();
+        let mut stale = Vec::new();
+        for id in ids {
+            let volatile = info.property(id).is_some_and(|p| p.volatile);
+            match props.values.get(id) {
+                Some((v, at))
+                    if !volatile || props.poll_interval.is_none_or(|i| at.elapsed() < i) =>
+                {
+                    fresh.insert(id.clone(), v.clone());
+                }
+                _ => stale.push(id.clone()),
+            }
+        }
+        (fresh, stale)
+    }
+
+    /// Cached value of one property, whatever its age.
+    pub(crate) fn cached_value(&self, id: &str) -> Option<ParamValue> {
+        lock(&self.props).values.get(id).map(|(v, _)| v.clone())
+    }
+
+    /// Queue a property read. The returned receiver gets the worker's reply.
+    pub(crate) fn send_read_properties(&self, ids: Vec<String>) -> Result<Receiver<ReadReply>> {
+        let (reply, rx) = crossbeam_channel::bounded(1);
+        self.send_command(Command::ReadProperties { ids, reply })?;
+        Ok(rx)
+    }
+
+    /// Queue a property write; with `want_reply`, the receiver gets the worker's result.
+    pub(crate) fn send_write_properties(
+        &self,
+        values: Vec<(String, ParamValue)>,
+        want_reply: bool,
+    ) -> Result<Option<Receiver<Result<()>>>> {
+        let (reply, rx) = if want_reply {
+            let (tx, rx) = crossbeam_channel::bounded(1);
+            (Some(tx), Some(rx))
+        } else {
+            (None, None)
+        };
+        self.send_command(Command::WriteProperties { values, reply })?;
+        Ok(rx)
+    }
+
+    fn send_command(&self, cmd: Command) -> Result<()> {
+        match self.cmd_tx.try_send(cmd) {
+            Ok(()) => {
+                self.wake();
+                Ok(())
+            }
+            Err(TrySendError::Full(_)) => Err(Error::device_io(format!(
+                "command queue of device '{}' is full",
+                self.id
+            ))
+            .with_reason("queue_full")
+            .with_hint("The device is not keeping up; retry later.")),
+            Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
+                "worker of device '{}' has stopped",
+                self.id
+            ))),
+        }
     }
 
     pub(crate) fn info(&self) -> DeviceInfo {
@@ -457,6 +573,15 @@ struct Worker {
     error_episode: bool,
     /// Reopened, but the forced reapply has not been written yet.
     recovering: bool,
+    /// When volatile properties were last considered for polling.
+    last_poll: Option<Instant>,
+    /// Volatile changes not yet announced (at most one notification per second).
+    volatile_pending: BTreeMap<String, ParamValue>,
+    last_volatile_emit: Option<Instant>,
+    /// Consecutive failed property reads.
+    read_failures: u32,
+    /// The current `error` status was set by failed reads (cleared by the next good read).
+    read_error: bool,
 }
 
 /// Run the worker loop on the current thread until it is stopped.
@@ -475,6 +600,11 @@ pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
         next_reopen: None,
         error_episode: false,
         recovering: false,
+        last_poll: None,
+        volatile_pending: BTreeMap::new(),
+        last_volatile_emit: None,
+        read_failures: 0,
+        read_error: false,
         dev,
     };
     if w.dev.is_none() {
@@ -527,6 +657,25 @@ impl Worker {
                         let r = self.resize(&zone, len);
                         let _ = reply.send(r);
                     }
+                    Command::ReadProperties { ids, reply } => {
+                        let r = self.read_props(&ids);
+                        let _ = reply.send(r);
+                    }
+                    Command::WriteProperties { values, reply } => {
+                        let r = self.write_props(values);
+                        if let Err(e) = &r {
+                            tracing::warn!(
+                                device_id = %self.ctx.shared.id,
+                                bus = self.ctx.shared.bus,
+                                driver = self.ctx.shared.driver,
+                                error = %e,
+                                "property write failed"
+                            );
+                        }
+                        if let Some(reply) = reply {
+                            let _ = reply.send(r);
+                        }
+                    }
                 }
             }
 
@@ -558,6 +707,11 @@ impl Worker {
                 }
             }
 
+            if self.dev.is_some() && !suspended {
+                self.poll_properties(now);
+            }
+            self.flush_volatile(now);
+
             // Sleep until the next deadline or until woken by a command/frame/control.
             let deadline = if suspended {
                 None
@@ -572,6 +726,10 @@ impl Worker {
                 }
             } else {
                 self.keepalive_at()
+            };
+            let deadline = match (deadline, self.property_deadline(suspended)) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
             };
             if let Some(d) = deadline
                 && d <= Instant::now()
@@ -600,7 +758,7 @@ impl Worker {
         };
         let old_range = dev.info().zone_range(zone).ok();
         dev.resize_zone(zone, len)?;
-        let info = dev.info().clone();
+        let info = published_info(dev.as_ref());
         // Refit a per-LED static frame now so the next write is not padded with black.
         if let (Some(range), Some(Current::Frame(Render::Static(colors)))) =
             (old_range, self.current.as_mut())
@@ -622,6 +780,201 @@ impl Worker {
             self.dirty = true;
         }
         Ok(Some(info))
+    }
+
+    /// Read properties from the open device, update the cache and announce changes.
+    fn read_props(&mut self, ids: &[String]) -> ReadReply {
+        let Some(dev) = self.dev.as_mut() else {
+            return Err(Error::device_io(format!(
+                "device '{}' is not available",
+                self.ctx.shared.id
+            ))
+            .with_reason("offline"));
+        };
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        match dev.read_properties(&refs) {
+            Ok(values) => {
+                let got: BTreeMap<String, ParamValue> = values
+                    .into_iter()
+                    .filter(|(id, _)| ids.contains(id))
+                    .collect();
+                if got.is_empty() && !ids.is_empty() {
+                    self.read_failed("the device returned no readings");
+                } else {
+                    self.read_succeeded();
+                }
+                self.record_values(&got, false);
+                Ok(got)
+            }
+            Err(e) => {
+                self.read_failed(e.message());
+                Err(e)
+            }
+        }
+    }
+
+    /// Write validated values; on success the cache is updated and the write announced.
+    fn write_props(&mut self, values: Vec<(String, ParamValue)>) -> Result<()> {
+        let Some(dev) = self.dev.as_mut() else {
+            return Err(Error::device_io(format!(
+                "device '{}' is not available",
+                self.ctx.shared.id
+            ))
+            .with_reason("offline"));
+        };
+        dev.write_properties(&values)?;
+        tracing::info!(
+            device_id = %self.ctx.shared.id,
+            bus = self.ctx.shared.bus,
+            driver = self.ctx.shared.driver,
+            properties = %values.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(","),
+            "properties written"
+        );
+        let map: BTreeMap<String, ParamValue> = values.into_iter().collect();
+        self.record_values(&map, true);
+        Ok(())
+    }
+
+    /// Update the cache. Changed non-volatile values (and every written value) are announced
+    /// at once; changed volatile readings are coalesced to one notification per second.
+    fn record_values(&mut self, values: &BTreeMap<String, ParamValue>, written: bool) {
+        if values.is_empty() {
+            return;
+        }
+        let info = self.ctx.shared.info();
+        let now = Instant::now();
+        let mut immediate = BTreeMap::new();
+        {
+            let mut props = lock(&self.ctx.shared.props);
+            for (id, v) in values {
+                let prev = props.values.insert(id.clone(), (v.clone(), now));
+                let changed = prev.is_some_and(|(p, _)| &p != v);
+                let volatile = info.property(id).is_some_and(|p| p.volatile);
+                if written || (changed && !volatile) {
+                    immediate.insert(id.clone(), v.clone());
+                } else if changed {
+                    self.volatile_pending.insert(id.clone(), v.clone());
+                }
+            }
+        }
+        if !immediate.is_empty() {
+            self.ctx.events.publish(Notification::PropertyChanged {
+                id: self.ctx.shared.id.clone(),
+                values: immediate,
+            });
+        }
+        self.flush_volatile(now);
+    }
+
+    fn flush_volatile(&mut self, now: Instant) {
+        if self.volatile_pending.is_empty()
+            || self
+                .last_volatile_emit
+                .is_some_and(|t| now < t + PROPERTY_MIN_INTERVAL)
+        {
+            return;
+        }
+        self.last_volatile_emit = Some(now);
+        let values = std::mem::take(&mut self.volatile_pending);
+        self.ctx
+            .events
+            .publish_volatile(Notification::PropertyChanged {
+                id: self.ctx.shared.id.clone(),
+                values,
+            });
+    }
+
+    /// Poll volatile properties at the device's interval, but only while a subscriber named
+    /// `property.changed` (design D5): otherwise nothing is sent to the device.
+    fn poll_properties(&mut self, now: Instant) {
+        let Some(interval) = self.ctx.shared.poll_interval() else {
+            return;
+        };
+        if self.last_poll.is_some_and(|t| now < t + interval) {
+            return;
+        }
+        self.last_poll = Some(now);
+        if !self.ctx.events.has_volatile_subscriber() {
+            return;
+        }
+        let ids: Vec<String> = self
+            .ctx
+            .shared
+            .info()
+            .properties
+            .iter()
+            .filter(|p| p.volatile)
+            .map(|p| p.id.clone())
+            .collect();
+        if !ids.is_empty() {
+            let _ = self.read_props(&ids);
+        }
+    }
+
+    /// Next wake-up needed for property polling or a coalesced volatile notification.
+    fn property_deadline(&self, suspended: bool) -> Option<Instant> {
+        let poll = if suspended || self.dev.is_none() {
+            None
+        } else {
+            self.ctx
+                .shared
+                .poll_interval()
+                .map(|i| self.last_poll.map_or_else(Instant::now, |t| t + i))
+        };
+        let flush = (!self.volatile_pending.is_empty()).then(|| {
+            self.last_volatile_emit
+                .map_or_else(Instant::now, |t| t + PROPERTY_MIN_INTERVAL)
+        });
+        match (poll, flush) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    /// Three failed reads in a row put the device in `error` (system-sensors spec).
+    fn read_failed(&mut self, msg: &str) {
+        self.read_failures = self.read_failures.saturating_add(1);
+        tracing::debug!(
+            device_id = %self.ctx.shared.id,
+            bus = self.ctx.shared.bus,
+            driver = self.ctx.shared.driver,
+            failures = self.read_failures,
+            error = msg,
+            "property read failed"
+        );
+        if self.read_failures >= READ_STRIKES
+            && !self.read_error
+            && self.shared().status().status == DeviceStatus::Ok
+        {
+            self.read_error = true;
+            tracing::warn!(
+                device_id = %self.ctx.shared.id,
+                bus = self.ctx.shared.bus,
+                driver = self.ctx.shared.driver,
+                error = msg,
+                "property reads keep failing"
+            );
+            let status = StatusInfo::new(DeviceStatus::Error).with_hint(format!(
+                "Readings failed {READ_STRIKES} times in a row ({msg}). They recover on the next successful read; if not, check the device or its driver."
+            ));
+            if self.shared().set_status(status) {
+                self.ctx.events.publish(Notification::DeviceChanged {
+                    device: self.shared().summary(),
+                });
+            }
+        }
+    }
+
+    fn read_succeeded(&mut self) {
+        self.read_failures = 0;
+        if self.read_error {
+            self.read_error = false;
+            if self.shared().set_status(StatusInfo::ok()) {
+                self.ctx.events.publish(Notification::DeviceChanged {
+                    device: self.shared().summary(),
+                });
+            }
+        }
     }
 
     fn next_frame_at(&self) -> Option<Instant> {
@@ -756,7 +1109,7 @@ impl Worker {
     fn try_reopen(&mut self) {
         match (self.ctx.reopen)() {
             Ok(dev) => {
-                let info = dev.info().clone();
+                let info = published_info(dev.as_ref());
                 tracing::info!(
                     device_id = %info.id,
                     bus = self.shared().bus,
@@ -764,6 +1117,8 @@ impl Worker {
                     "device reopened"
                 );
                 self.shared().set_info(info);
+                self.shared()
+                    .set_poll_interval(dev.property_poll_interval());
                 self.dev = Some(dev);
                 self.next_reopen = None;
                 self.needs_direct = true;

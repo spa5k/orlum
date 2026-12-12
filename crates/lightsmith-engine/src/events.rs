@@ -5,7 +5,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 
-use lightsmith_proto::types::Notification;
+use lightsmith_proto::types::{Notification, PROPERTY_CHANGED, PROPERTY_CHANGED_NON_VOLATILE};
 
 /// Maximum queued notifications per subscriber.
 pub const SUBSCRIPTION_CAPACITY: usize = 256;
@@ -55,15 +55,49 @@ impl Subscription {
         lock(&self.state).closed
     }
 
+    /// Whether this subscriber named `property.changed` explicitly (volatile readings).
+    fn wants_volatile(&self) -> bool {
+        let st = lock(&self.state);
+        !st.closed
+            && st
+                .filter
+                .as_ref()
+                .is_some_and(|f| f.contains(PROPERTY_CHANGED))
+    }
+
     /// Returns `true` if the notification was enqueued (and the waker should run).
-    fn push(&self, n: &Notification) -> bool {
+    /// `volatile` marks a `property.changed` carrying sensor/battery readings, which only
+    /// subscribers that named the event receive (add-device-capabilities design D5).
+    fn push(&self, n: &Notification, volatile: bool) -> bool {
         let mut st = lock(&self.state);
         if st.closed || st.overflowed {
             return false;
         }
-        if let Some(filter) = &st.filter
-            && !filter.contains(n.method())
-        {
+        let is_property = matches!(n, Notification::PropertyChanged { .. });
+        let allowed = match (&st.filter, is_property) {
+            (Some(filter), true) if volatile => filter.contains(PROPERTY_CHANGED),
+            (Some(filter), true) => {
+                filter.contains(PROPERTY_CHANGED) || filter.contains(PROPERTY_CHANGED_NON_VOLATILE)
+            }
+            (None, true) => !volatile,
+            (Some(filter), false) => filter.contains(n.method()),
+            (None, false) => true,
+        };
+        if !allowed {
+            return false;
+        }
+        // Under pressure, property updates merge into a queued one for the same device or
+        // are dropped, before anything else is (design D5).
+        if is_property && st.queue.len() >= COALESCE_AT {
+            if let Notification::PropertyChanged { id, values } = n
+                && let Some(Notification::PropertyChanged { values: queued, .. }) =
+                    st.queue.iter_mut().find(
+                        |q| matches!(q, Notification::PropertyChanged { id: qid, .. } if qid == id),
+                    )
+            {
+                queued.extend(values.iter().map(|(k, v)| (k.clone(), v.clone())));
+                return true;
+            }
             return false;
         }
         if st.queue.len() >= COALESCE_AT
@@ -133,10 +167,31 @@ impl EventBus {
             subs.iter().filter_map(Weak::upgrade).collect()
         };
         for sub in live {
-            if sub.push(&n) {
+            if sub.push(&n, false) {
                 (sub.waker)();
             }
         }
+    }
+
+    /// Publish a volatile `property.changed` (only to subscribers that named it).
+    pub(crate) fn publish_volatile(&self, n: Notification) {
+        let live: Vec<Arc<Subscription>> = {
+            let subs = lock(&self.subs);
+            subs.iter().filter_map(Weak::upgrade).collect()
+        };
+        for sub in live {
+            if sub.push(&n, true) {
+                (sub.waker)();
+            }
+        }
+    }
+
+    /// Whether any live subscriber named `property.changed` (volatile polling runs only then).
+    pub(crate) fn has_volatile_subscriber(&self) -> bool {
+        lock(&self.subs)
+            .iter()
+            .filter_map(Weak::upgrade)
+            .any(|s| s.wants_volatile())
     }
 }
 

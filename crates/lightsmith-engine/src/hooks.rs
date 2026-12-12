@@ -17,6 +17,10 @@ pub struct DesiredEntry {
     pub source: Option<Source>,
     #[serde(default = "default_brightness")]
     pub brightness: f32,
+    /// Property values with persistence `daemon`, reapplied after open and resume
+    /// (add-device-capabilities design D6). Never saved into profiles.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub properties: BTreeMap<String, ParamValue>,
 }
 
 fn default_brightness() -> f32 {
@@ -28,6 +32,7 @@ impl Default for DesiredEntry {
         Self {
             source: None,
             brightness: 1.0,
+            properties: BTreeMap::new(),
         }
     }
 }
