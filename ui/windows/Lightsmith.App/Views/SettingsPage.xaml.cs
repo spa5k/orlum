@@ -752,7 +752,7 @@ public sealed partial class SettingsPage : ShellPage
         target.Children.Add(list);
     }
 
-    // ------------------------------------------------------------------ formatting helpers (ported from StatusViewModel)
+    // ------------------------------------------------------------------ formatting helpers
 
     private static string ReadAppVersion()
     {

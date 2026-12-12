@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Lightsmith contributors -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain .NET tests for Lightsmith.Client (task 1.3). Target framework, runtime and platform come from
+       ../Directory.Build.props so the project reference to Lightsmith.Client resolves. -->
+  <PropertyGroup>
+    <RootNamespace>Lightsmith.App.Tests</RootNamespace>
+    <AssemblyName>Lightsmith.App.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lightsmith.Client\Lightsmith.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

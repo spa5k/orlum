@@ -320,7 +320,7 @@ public sealed partial class ParamEditor : UserControl
 
     /// <summary>
     /// Build an interactive colour-swatch list with add/remove controls respecting <paramref name="minLen"/> and
-    /// <paramref name="maxLen"/>. Shared with hardware mode parameter editing on <c>DeviceDetailPage</c>.
+    /// <paramref name="maxLen"/>.
     /// </summary>
     public static UIElement BuildColorListEditor(List<string> colors, int minLen, int maxLen, Action onChanged)
     {

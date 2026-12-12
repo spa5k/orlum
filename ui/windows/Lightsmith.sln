@@ -9,6 +9,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Lightsmith.App", "Lightsmit
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Lightsmith.Design", "Lightsmith.Design\Lightsmith.Design.csproj", "{CC8C8E86-8308-4031-A083-9B2A2186551C}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Lightsmith.App.Tests", "Lightsmith.App.Tests\Lightsmith.App.Tests.csproj", "{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -27,6 +29,10 @@ Global
 		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Debug|x64.Build.0 = Debug|x64
 		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Release|x64.ActiveCfg = Release|x64
 		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Release|x64.Build.0 = Release|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.ActiveCfg = Debug|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.Build.0 = Debug|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.ActiveCfg = Release|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -31,7 +31,6 @@ namespace Lightsmith.App;
 /// </summary>
 public sealed partial class MainWindow : Window
 {
-    private const string ClassicKey = "classic";
     private const string DevCatalogKey = "dev:catalog";
     private const string DevCoolingKey = "dev:cooling";
 
@@ -46,15 +45,6 @@ public sealed partial class MainWindow : Window
         [NavKeys.AddDevice] = typeof(AddDevicePage),
         [NavKeys.Settings] = typeof(SettingsPage),
     };
-
-    /// <summary>The old pages, reachable under "Classic" until task 7.1 removes them.</summary>
-    private static readonly (string Key, string Title, string Glyph, Type Page)[] ClassicPages =
-    [
-        ("classic:devices", "Devices", "", typeof(DevicesPage)),
-        ("classic:effects", "Effects", "", typeof(EffectsPage)),
-        ("classic:profiles", "Profiles", "", typeof(ProfilesPage)),
-        ("classic:status", "Status & settings", "", typeof(StatusPage)),
-    ];
 
     private readonly Dictionary<string, object> _items = new(StringComparer.Ordinal);
     private readonly HashSet<DeviceItem> _watchedDevices = [];
@@ -179,7 +169,7 @@ public sealed partial class MainWindow : Window
         {
             return typeof(CoolingLightsPage);
         }
-        return ClassicPages.FirstOrDefault(c => c.Key == key).Page;
+        return null;
     }
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -214,9 +204,7 @@ public sealed partial class MainWindow : Window
         string? key = ContentFrame.Content switch
         {
             ShellPage p => p.Request.Key,
-            DeviceDetailPage => "classic:devices",
-            Page p => ClassicPages.FirstOrDefault(c => c.Page == p.GetType()).Key
-                ?? (p is CatalogTestPage ? DevCatalogKey : null),
+            CatalogTestPage => DevCatalogKey,
             _ => null,
         };
         var item = key is not null && _items.TryGetValue(key, out var o) ? o as NavigationViewItem : null;
@@ -281,19 +269,6 @@ public sealed partial class MainWindow : Window
             var item = Item(entry.Key, entry.Title, entry.Glyph);
             (entry.Group == NavGroup.Footer ? footer : menu).Add(item);
         }
-
-        menu.Add(Separator("sep:classic"));
-        var classic = Item(ClassicKey, "Classic pages", Glyphs.Classic);
-        classic.SelectsOnInvoked = false;
-        ToolTipService.SetToolTip(classic, "The previous pages, kept while the new ones are finished");
-        if (classic.MenuItems.Count == 0)
-        {
-            foreach (var (key, title, glyph, _) in ClassicPages)
-            {
-                classic.MenuItems.Add(Item(key, title, glyph));
-            }
-        }
-        menu.Add(classic);
 
         if (CatalogTestPage.IsDevEnabled)
         {

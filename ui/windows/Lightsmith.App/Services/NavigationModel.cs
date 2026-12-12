@@ -189,7 +189,6 @@ public static class Glyphs
     public const string Scenes = "";
     public const string Add = "";
     public const string Settings = "";
-    public const string Classic = "";
     public const string Info = "";
     public const string Warning = "";
     public const string Help = "";

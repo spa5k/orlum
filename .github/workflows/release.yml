@@ -103,9 +103,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $releaseDir "lightsmith.exe") dev catalog index assets/devices --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # dotnet publish already places the catalog in ui/assets/devices (Content link in Lightsmith.App.csproj);
+          # replace it with the checked copy so Copy-Item does not nest a second one at ui/assets/devices/devices.
           $catalogDir = Join-Path $stageDir "ui/assets/devices"
+          Remove-Item -Path $catalogDir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path (Split-Path -Parent $catalogDir) -Force | Out-Null
           Copy-Item -Path "assets/devices" -Destination $catalogDir -Recurse
+          if (Test-Path (Join-Path $catalogDir "devices")) { Write-Error "Nested ui/assets/devices/devices in staging."; exit 1 }
 
           Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -Force
 

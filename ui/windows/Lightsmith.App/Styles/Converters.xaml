@@ -8,11 +8,4 @@
     <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     <conv:BoolNegationConverter x:Key="BoolNegation" />
     <conv:NullToVisibilityConverter x:Key="NullToVisibility" />
-    <conv:DeviceStatusToBrushConverter x:Key="DeviceStatusToBrush" />
-    <conv:DeviceStatusToTextConverter x:Key="DeviceStatusToText" />
-    <conv:DeviceKindToGlyphConverter x:Key="DeviceKindToGlyph" />
-    <conv:DeviceKindToTextConverter x:Key="DeviceKindToText" />
-    <conv:ColorToBrushConverter x:Key="ColorToBrush" />
-    <conv:HexToBrushConverter x:Key="HexToBrush" />
-    <conv:BrightnessToPercentConverter x:Key="BrightnessToPercent" />
 </ResourceDictionary>
