@@ -21,7 +21,7 @@
 
 - [x] 4.1 Redraw the sample's category illustrations as token-coloured SVGs (hero and tile) for every device kind plus `other`, with generic zone layouts and default callouts (mouse buttons). Verify with `dev catalog check` and by eye against `ui/windows/Lightsmith.Design/screenshots/`. Verified with `dev catalog check` and a token-substituted preview in dark and light themes.
 - [x] 4.2 Add metadata entries (inheriting category art) for the owner's devices: MSI MAG X870E Tomahawk WiFi with four connectors and zone names, HyperX Cloud Alpha Wireless, SC900 Pro, Razer Seiren V3 Mini, the graphics card (matched on its `os` bus id; name it for the GPU model unless the device's `model` field can identify the board maker). Take zone names from `lightsmith info`. Verify with `dev catalog check` and with the resolver test in 5.1. Sources: hardware inventory and the Windows display adapter list (RTX 5070 Ti, `os:10de:2c05`). No Lightsmith driver exposes zones for the headset, mouse or microphone yet, so those entries have no zones. The SC900 Pro is filed under `pixart/` (its USB vendor id).
-- [ ] 4.3 Generate `catalog.index.json` and `ATTRIBUTION.md` and commit them. Verify `dev catalog index --check` passes.
+- [x] 4.3 Generate `catalog.index.json` and `ATTRIBUTION.md` and commit them. Verify `dev catalog index --check` passes. (both files are committed; `dev catalog check` and `dev catalog index --check` pass on Windows and on Ubuntu under WSL, 2026-12-13)
 
 ## 5. Reference resolver and distribution
 

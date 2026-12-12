@@ -31,8 +31,8 @@
 
 - [x] 5.1 Give the virtual mouse its properties and add a virtual headset and a virtual system device with slowly varying synthetic readings. Verify with `lightsmith --standalone --virtual prop list`. (verified with `lightsmithd run --virtual` and `--standalone --virtual`)
 - [x] 5.2 Implement the `os` bus and the host device (processor and memory load) behind feature `os-sensors`, plus the `[sensors]` config section with validation. Verify on Windows as a user (standalone) and note the service check for task 7.2. (verified as a user with `--standalone --virtual` and `[sensors] enabled = true`)
-- [ ] 5.3 Implement the NVML GPU device (dynamic load, per-GPU device, optional readings, three-strikes error status). Verify on the owner's machine and by forcing a load failure. (implemented and verified on the owner's GPU; forced load failure not run)
-- [ ] 5.4 Keep the Linux CI build green: `os` code is `cfg(windows)` and the portable crates build with the new core types. Verify with the Linux commands from `AGENTS.md`. (code is `cfg(windows)`-gated and `--no-default-features --features virtual` builds; Linux build not run locally)
+- [x] 5.3 Implement the NVML GPU device (dynamic load, per-GPU device, optional readings, three-strikes error status). Verify on the owner's machine and by forcing a load failure. (implemented and verified on the owner's GPU; load failure forced in two unit tests in `os/nvml.rs`: a missing library and a System32 library without the NVML exports both return `unsupported`)
+- [x] 5.4 Keep the Linux CI build green: `os` code is `cfg(windows)` and the portable crates build with the new core types. Verify with the Linux commands from `AGENTS.md`. (verified 2026-12-13 on Ubuntu under WSL with the `AGENTS.md` Linux commands: all pass)
 
 ## 6. Research spikes (results go into design D9; no product code)
 
@@ -45,4 +45,4 @@
 
 - [x] 7.1 Update `docs/protocol.md` (model, methods, notification, `os` bus, id-stability note), `docs/cli.md`, `docs/agents.md` (new tools, well-known ids), `docs/supported-devices.md` (properties column) and add the property hooks to the driver-writing guide. Verify examples against `lightsmithd run --virtual`. (examples run against `lightsmithd run --virtual`)
 - [ ] 7.2 Owner check with the installed service: `lightsmith prop get kind:system` and `kind:gpu` return plausible values as LocalSystem; record in `docs/hardware-inventory.md`. (owner step, not run)
-- [ ] 7.3 Run the CI commands from `AGENTS.md`. Verify all pass. (fmt, clippy, test, check-spdx pass; `cargo deny` not installed locally, not run)
+- [x] 7.3 Run the CI commands from `AGENTS.md`. Verify all pass. (2026-12-13: fmt, clippy `-D warnings`, `cargo test --workspace`, `cargo deny check` (cargo-deny 0.22.3, after the `deny.toml` fix for path dependencies and `webpki-roots`), check-spdx and `openspec validate --all --strict` pass on Windows; the portable-crate commands and the catalog step pass on Ubuntu under WSL. GitHub Actions itself is not starting jobs: account billing, owner item)
