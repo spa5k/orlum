@@ -1,14 +1,270 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Lightsmith contributors -->
-<!-- Settings (task 4.10). Placeholder: the shell navigates here; the page content is filled in by task 4.10. -->
+<!--
+    Settings (task 4.10, design D4, D10): General (Start with Windows, Keep running in the tray), Appearance
+    (Theme: Use Windows setting / Light / Dark), Notifications (low battery only when a device reports
+    battery.level; device disconnected always), Service & diagnostics (daemon status, warnings, clients and
+    last changes with attribution), and About (version, licence, source code and catalog artwork credits).
+-->
 <views:ShellPage
     x:Class="Lightsmith.App.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Lightsmith.App.Views"
     xmlns:controls="using:Lightsmith.App.Controls">
-    <controls:PageScaffold x:Name="PageLayout" Title="Settings" Subtitle="How the app looks and behaves.">
-        <StackPanel x:Name="Sections" />
+    <controls:PageScaffold
+        x:Name="PageLayout"
+        Title="Settings"
+        Subtitle="How Lightsmith looks, starts and connects to your devices.">
+        <StackPanel Spacing="0">
+            <!-- General -->
+            <StackPanel x:Name="GeneralSection">
+                <controls:SectionHeader Title="General" Margin="0,0,0,12" />
+                <controls:SettingsGroup AutomationProperties.Name="General">
+                    <controls:SettingsRow
+                        Header="Start with Windows"
+                        Description="Opens Lightsmith quietly in the notification area when you sign in."
+                        Glyph="&#xE7E8;">
+                        <ToggleSwitch
+                            x:Name="StartWithWindowsSwitch"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            AutomationProperties.Name="Start with Windows"
+                            Toggled="OnStartWithWindowsToggled" />
+                    </controls:SettingsRow>
+                    <controls:SettingsRow
+                        Header="Keep running in the tray"
+                        Description="Keep Lightsmith in the notification area when you close the window."
+                        Glyph="&#xE768;">
+                        <ToggleSwitch
+                            x:Name="KeepInTraySwitch"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            AutomationProperties.Name="Keep running in the tray"
+                            Toggled="OnKeepInTrayToggled" />
+                    </controls:SettingsRow>
+                </controls:SettingsGroup>
+            </StackPanel>
+
+            <!-- Appearance -->
+            <StackPanel x:Name="AppearanceSection">
+                <controls:SectionHeader Title="Appearance" />
+                <controls:SettingsGroup AutomationProperties.Name="Appearance">
+                    <controls:SettingsRow
+                        Header="Theme"
+                        Description="Choose light, dark, or match your Windows setting."
+                        Glyph="&#xE790;"
+                        StackBelowWidth="760">
+                        <controls:SegmentedControl
+                            x:Name="ThemeSegmented"
+                            AutomationProperties.Name="Theme"
+                            SelectionChanged="OnThemeSelectionChanged">
+                            <x:String>Use Windows setting</x:String>
+                            <x:String>Light</x:String>
+                            <x:String>Dark</x:String>
+                        </controls:SegmentedControl>
+                    </controls:SettingsRow>
+                </controls:SettingsGroup>
+            </StackPanel>
+
+            <!-- Notifications -->
+            <StackPanel x:Name="NotificationsSection">
+                <controls:SectionHeader Title="Notifications" />
+                <controls:SettingsGroup AutomationProperties.Name="Notifications">
+                    <controls:SettingsRow
+                        x:Name="LowBatteryRow"
+                        Header="Low battery"
+                        Description="Let you know when a wireless device drops below 15%."
+                        Glyph="&#xE83F;"
+                        Visibility="Collapsed">
+                        <ToggleSwitch
+                            x:Name="LowBatterySwitch"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            AutomationProperties.Name="Low battery notification"
+                            Toggled="OnLowBatteryToggled" />
+                    </controls:SettingsRow>
+                    <controls:SettingsRow
+                        x:Name="DeviceDisconnectedRow"
+                        Header="Device disconnected"
+                        Description="Let you know when a device is unplugged or goes out of range."
+                        Glyph="&#xEA8F;">
+                        <ToggleSwitch
+                            x:Name="DeviceDisconnectedSwitch"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            AutomationProperties.Name="Device disconnected notification"
+                            Toggled="OnDeviceDisconnectedToggled" />
+                    </controls:SettingsRow>
+                </controls:SettingsGroup>
+            </StackPanel>
+
+            <!-- Service & diagnostics -->
+            <StackPanel x:Name="DiagnosticsSection">
+                <controls:SectionHeader
+                    Title="Service &amp; diagnostics"
+                    Caption="Details from the background service that talks to your devices.">
+                    <controls:SectionHeader.Action>
+                        <Button
+                            x:Name="RefreshDiagnosticsButton"
+                            AutomationProperties.Name="Refresh service status and diagnostics"
+                            ToolTipService.ToolTip="Refresh service status and diagnostics now"
+                            Click="OnRefreshDiagnosticsClicked">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ProgressRing
+                                    x:Name="RefreshSpinner"
+                                    Width="14"
+                                    Height="14"
+                                    IsActive="False"
+                                    Visibility="Collapsed"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon
+                                    x:Name="RefreshIcon"
+                                    Glyph="&#xE72C;"
+                                    FontSize="14"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="Refresh" />
+                            </StackPanel>
+                        </Button>
+                    </controls:SectionHeader.Action>
+                </controls:SectionHeader>
+
+                <StackPanel Spacing="12">
+                    <!-- Service warnings -->
+                    <StackPanel x:Name="WarningsPanel" Spacing="8" Visibility="Collapsed" />
+
+                    <!-- Daemon status overview -->
+                    <controls:Card AutomationProperties.Name="Background service">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnSpacing="12" RowSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <TextBlock Text="Background service" Style="{StaticResource LsBodyStrongTextStyle}" VerticalAlignment="Center" />
+                                    <controls:StatusPill x:Name="ConnectionPill" Text="Disconnected" Kind="Neutral" />
+                                </StackPanel>
+                                <TextBlock
+                                    x:Name="LastUpdatedText"
+                                    Grid.Column="1"
+                                    Style="{StaticResource LsSmallTextStyle}"
+                                    VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Grid x:Name="ServiceDetailsGrid" ColumnSpacing="24" RowSpacing="10" />
+
+                            <Border Height="1" Background="{ThemeResource LsDividerBrush}" />
+
+                            <StackPanel Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Data folder" Style="{StaticResource LsCaptionTextStyle}" />
+                                    <TextBlock
+                                        x:Name="DataDirText"
+                                        Text="—"
+                                        FontFamily="Cascadia Mono, Consolas"
+                                        FontSize="12"
+                                        TextWrapping="Wrap"
+                                        IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Logs folder" Style="{StaticResource LsCaptionTextStyle}" />
+                                    <TextBlock
+                                        x:Name="LogDirText"
+                                        Text="—"
+                                        FontFamily="Cascadia Mono, Consolas"
+                                        FontSize="12"
+                                        TextWrapping="Wrap"
+                                        IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </controls:Card>
+
+                    <!-- Connected clients -->
+                    <controls:Card AutomationProperties.Name="Connected clients">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Connected clients" Style="{StaticResource LsBodyStrongTextStyle}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ClientsCountText" Grid.Column="1" Text="None" Style="{StaticResource LsCaptionTextStyle}" VerticalAlignment="Center" />
+                            </Grid>
+                            <StackPanel x:Name="ClientsList" Spacing="8" />
+                        </StackPanel>
+                    </controls:Card>
+
+                    <!-- Last changes with attribution -->
+                    <controls:Card AutomationProperties.Name="Last changes">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Last changes" Style="{StaticResource LsBodyStrongTextStyle}" />
+                                <TextBlock Text="Which app, command or AI tool last changed each device." Style="{StaticResource LsCaptionTextStyle}" />
+                            </StackPanel>
+                            <StackPanel x:Name="ChangesList" Spacing="10" />
+                        </StackPanel>
+                    </controls:Card>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- About -->
+            <StackPanel x:Name="AboutSection">
+                <controls:SectionHeader Title="About" />
+                <controls:SettingsGroup AutomationProperties.Name="About">
+                    <Grid Padding="20,16,20,16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Image
+                            Source="ms-appx:///Assets/Lightsmith.png"
+                            Width="44"
+                            Height="44"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Lightsmith" Style="{StaticResource LsSectionTitleTextStyle}" />
+                            <TextBlock
+                                x:Name="AboutVersionText"
+                                Style="{StaticResource LsCaptionTextStyle}"
+                                IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                    </Grid>
+                    <controls:SettingsRow
+                        Header="Free and open source"
+                        Description="Licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later)."
+                        Glyph="&#xE8D7;" />
+                    <controls:SettingsRow
+                        Header="Source code"
+                        Description="Read the code, report a problem or suggest a device."
+                        Glyph="&#xE943;"
+                        StackBelowWidth="540">
+                        <HyperlinkButton
+                            x:Name="SourceCodeLink"
+                            Content="github.com/spa5k/lightsmith"
+                            Padding="6,4,6,4"
+                            AutomationProperties.Name="Open Lightsmith source code on GitHub" />
+                    </controls:SettingsRow>
+                    <controls:SettingsRow
+                        Header="Artwork credits"
+                        Description="Where the device illustrations in the installed catalog come from."
+                        Glyph="&#xEB9F;"
+                        StackBelowWidth="540">
+                        <Button
+                            x:Name="ArtworkCreditsButton"
+                            Content="View credits"
+                            AutomationProperties.Name="View artwork credits"
+                            Click="OnViewArtworkCreditsClicked" />
+                    </controls:SettingsRow>
+                </controls:SettingsGroup>
+            </StackPanel>
+        </StackPanel>
     </controls:PageScaffold>
 </views:ShellPage>
