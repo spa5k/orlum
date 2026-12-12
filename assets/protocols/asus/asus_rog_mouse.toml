@@ -1,0 +1,116 @@
+# ASUS ROG mice with the Aura "direct" packet (0x51 0x29).
+#
+# Protocol facts from OpenRGB Controllers/AsusAuraUSBController/AsusAuraMouseController/
+# AsusAuraMouseController.cpp (SendDirect) / .h, AsusAuraMouseDevices.h (direct flag and LED
+# maps), RGBController_AsusAuraMouse.cpp and AsusAuraMouseControllerDetect.cpp (all
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report
+# id 0) on USB interface 0, usage page 0xff01; up to 5 LEDs per report:
+# [0x00, 0x51, 0x29, LED count, 0x00, first LED, count x R G B]. Only models whose device table
+# entry has direct = true and an LED map are listed. Physical LED order from the LED maps:
+# Gladius III / Keris AimPoint: logo 0; Spatha X: logo 0, wheel 1, underglow 2-4; Chakram X:
+# underglow 0-6, logo 7, wheel 8; Strix Impact III: logo 0, wheel 1. OpenRGB sends nothing else
+# for Direct (no mode packet, no reads). The save command [0x50, 0x03] is not used, so nothing
+# is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "asus_rog_mouse"
+name = "ASUS ROG mice (Aura direct)"
+vendor = "ASUS"
+status = "experimental"
+notes = "docs/protocols/asus.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+usage_page = 0xff01
+
+[[zone]]
+name = "Logo"
+leds = 1
+
+[[device]]
+name = "ASUS ROG Gladius III Wireless AimPoint (USB)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a70
+
+[[device]]
+name = "ASUS ROG Gladius III Wireless AimPoint (2.4 GHz)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a72
+
+[[device]]
+name = "ASUS ROG Keris Wireless AimPoint (USB)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a66
+
+[[device]]
+name = "ASUS ROG Keris Wireless AimPoint (2.4 GHz)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a68
+
+[[device]]
+name = "ASUS ROG Spatha X (USB)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1977
+zones = [{ name = "Logo", leds = 1 }, { name = "Scroll Wheel", leds = 1 }, { name = "Underglow", leds = 3 }]
+
+[[device]]
+name = "ASUS ROG Spatha X (2.4 GHz)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1979
+zones = [{ name = "Logo", leds = 1 }, { name = "Scroll Wheel", leds = 1 }, { name = "Underglow", leds = 3 }]
+
+[[device]]
+name = "ASUS ROG Chakram X (USB)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a18
+zones = [{ name = "Underglow", leds = 7 }, { name = "Logo", leds = 1 }, { name = "Scroll Wheel", leds = 1 }]
+
+[[device]]
+name = "ASUS ROG Chakram X (2.4 GHz)"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a1a
+zones = [{ name = "Underglow", leds = 7 }, { name = "Logo", leds = 1 }, { name = "Scroll Wheel", leds = 1 }]
+
+[[device]]
+name = "ASUS ROG Strix Impact III"
+kind = "mouse"
+vid = 0x0b05
+pid = 0x1a88
+zones = [{ name = "Logo", leds = 1 }, { name = "Scroll Wheel", leds = 1 }]
+
+[direct]
+order = "rgb"
+chunk = 5
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x51, 0x29, "count", 0x00, "start", "colors"]
+
+# Chakram X: 9 LEDs in two reports (5 + 4).
+[[example]]
+device = 6
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff", "#ffffff", "#123456", "#abcdef"]
+expect = [
+  "00 51 29 05 00 00 ff 00 00 00 ff 00 00 00 ff ff ff 00 00 ff ff ..",
+  "00 51 29 04 00 05 ff 00 ff ff ff ff 12 34 56 ab cd ef ..",
+]
+
+# Keris Wireless AimPoint: one logo LED.
+[[example]]
+device = 2
+what = "frame"
+fill = "#ff8000"
+expect = [
+  "00 51 29 01 00 00 ff 80 00 ..",
+]

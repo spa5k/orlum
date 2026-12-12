@@ -1,0 +1,78 @@
+# HyperX Pulsefire FPS Pro / Core / Raid: direct colour feature report.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMouseController/HyperXMouseControllerDetect.cpp,
+# HyperXPulsefireFPSProController/HyperXPulsefireFPSProController.cpp / .h /
+# RGBController_HyperXPulsefireFPSPro.cpp and HyperXPulsefireRaidController/
+# HyperXPulsefireRaidController.cpp / .h / RGBController_HyperXPulsefireRaid.cpp (all
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6: one 264-byte feature report with
+# report id 0x07: [0x07, 0x0a (direct), R G B of each LED from byte 2, 0xa0 at byte 8]. FPS Pro
+# and Core have one LED (logo), the Raid two (scroll wheel, logo). USB interface 1, usage page
+# 0xff01 (the Raid also usage 0x01). The 10 ms pause follows the Raid code. Nothing here selects
+# a profile or writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "hyperx_pulsefire"
+name = "HyperX Pulsefire FPS Pro / Core / Raid"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 1
+usage_page = 0xff01
+
+[[zone]]
+name = "Logo"
+leds = 1
+
+[[device]]
+name = "HyperX Pulsefire FPS Pro"
+kind = "mouse"
+vid = 0x0951
+pid = 0x16d7
+
+[[device]]
+name = "HyperX Pulsefire Core"
+kind = "mouse"
+vid = 0x0951
+pid = 0x16de
+
+[[device]]
+name = "HyperX Pulsefire Core (HP)"
+kind = "mouse"
+vid = 0x03f0
+pid = 0x0d8f
+
+[[device]]
+name = "HyperX Pulsefire Raid"
+kind = "mouse"
+vid = 0x0951
+pid = 0x16e4
+interface = { number = 1, usage_page = 0xff01, usage = 0x01 }
+zones = [{ name = "Scroll Wheel", leds = 1 }, { name = "Logo", leds = 1 }]
+
+[direct]
+order = "rgb"
+
+[[direct.packet]]
+write = "feature"
+len = 264
+data = [0x07, 0x0a, "colors:2", 0xa0]
+delay_ms = 10
+
+[[example]]
+what = "frame"
+colors = ["#ff8000"]
+expect = [
+  "07 0a ff 80 00 00 00 00 a0 ..",
+]
+
+[[example]]
+device = 3
+what = "frame"
+colors = ["#00ff00", "#0000ff"]
+expect = [
+  "07 0a 00 ff 00 00 00 ff a0 ..",
+]

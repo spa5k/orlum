@@ -1,0 +1,59 @@
+# HyperX Pulsefire Haste: logo colour.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMouseController/HyperXMouseControllerDetect.cpp
+# and HyperXPulsefireHasteController/HyperXPulsefireHasteController.cpp / .h /
+# RGBController_HyperXPulsefireHaste.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: two 65-byte feature reports (report id 0) per
+# update: direct setup [0x00, 0x04, 0xf2, 0 x 5, 0x02] and colour [0x00, 0x81, R, G, B, 0, 0, 0,
+# 0x02]. On Windows OpenRGB opens interface 3, usage page 0xff90. Nothing is written to device
+# memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "hyperx_pulsefire_haste"
+name = "HyperX Pulsefire Haste"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 3
+usage_page = 0xff90
+
+[[zone]]
+name = "Logo"
+leds = 1
+
+[[device]]
+name = "HyperX Pulsefire Haste"
+kind = "mouse"
+vid = 0x0951
+pid = 0x1727
+
+[[device]]
+name = "HyperX Pulsefire Haste (HP)"
+kind = "mouse"
+vid = 0x03f0
+pid = 0x0f8f
+
+[direct]
+order = "rgb"
+
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [0x00, 0x04, 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02]
+
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [0x00, 0x81, "colors", 0x00, 0x00, 0x00, 0x02]
+
+[[example]]
+what = "frame"
+colors = ["#20c0ff"]
+expect = [
+  "00 04 f2 00 00 00 00 00 02 ..",
+  "00 81 20 c0 ff 00 00 00 02 ..",
+]

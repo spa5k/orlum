@@ -1,0 +1,90 @@
+# SteelSeries Sensei 310 / Sensei TEN / Rival 310: logo and scroll wheel colour.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesSenseiController/
+# SteelSeriesSenseiController.cpp (SetColor), RGBController_SteelSeriesSensei.cpp,
+# SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte OUTPUT reports (hid_write) behind
+# report id 0 (66 bytes) on USB interface 0, one per zone (0 = logo, 1 = scroll wheel).
+# Payload offsets: 0x00 = 0x5b, 0x02 = zone, 0x13 = 0x01 (static colour), 0x1b = 0x01 (colour
+# count), 0x1c..0x1e = R G B, 0x1f..0x21 = R G B again. The save command [0x59] is not used,
+# so nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_sensei"
+name = "SteelSeries Sensei / Rival 310"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { zid = 0x00 }
+
+[[zone]]
+name = "Scroll Wheel"
+leds = 1
+params = { zid = 0x01 }
+
+[[device]]
+name = "SteelSeries Rival 310"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1720
+
+[[device]]
+name = "SteelSeries Rival 310 CS:GO Howl Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x171e
+
+[[device]]
+name = "SteelSeries Rival 310 PUBG Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1736
+
+[[device]]
+name = "SteelSeries Sensei TEN"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1832
+
+[[device]]
+name = "SteelSeries Sensei TEN CS:GO Neon Rider Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1834
+
+[[device]]
+name = "SteelSeries Sensei 310"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1722
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Wire offsets (report id first): 0x01 command, 0x03 zone, 0x14 static flag, 0x1c colour
+# count, 0x1d..0x22 the colour twice.
+[[direct.packet]]
+len = 66
+data = [
+  0x00, 0x5b, 0x00, "zid", 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, "colors", "r", "g", "b",
+]
+
+# Logo #112233, wheel #ff00ff.
+[[example]]
+what = "frame"
+colors = ["#112233", "#ff00ff"]
+expect = [
+  "00 5b 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 11 22 33 11 22 33 ..",
+  "00 5b 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 01 ff 00 ff ff 00 ff ..",
+]

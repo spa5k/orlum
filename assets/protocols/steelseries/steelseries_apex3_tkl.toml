@@ -1,0 +1,68 @@
+# SteelSeries Apex 3 TKL: eight lighting zones.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesApex8ZoneController/
+# SteelSeriesApex8ZoneController.cpp / .h, SteelSeriesApex3Controller/RGBController_SteelSeriesApex3.cpp
+# / .h, SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report id 0) on interface
+# 1, usage page 0xffc0, usage 1. Colours: [0x00, 0x21 + mode, 0xff, 8 x R G B] with mode
+# 0 = Direct and 1 = Rainbow Wave (no colours); brightness [0x00, 0x23, 0x00..0x10]. OpenRGB has
+# no save for this model; nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_apex3_tkl"
+name = "SteelSeries Apex 3 TKL"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "SteelSeries Apex 3 TKL"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1622
+interface = { number = 1, usage_page = 0xffc0, usage = 0x01 }
+zones = [{ name = "Keyboard", leds = 8 }]
+
+[direct]
+order = "rgb"
+
+# Full brightness (0x10).
+[[direct.init]]
+len = 65
+data = [0x00, 0x23, 0x10]
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x21, 0xff, "colors"]
+
+[[mode]]
+name = "Rainbow Wave"
+brightness = [0, 16]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x22, 0xff]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x23, "brightness"]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#0000ff"
+expect = [
+  "00 23 10 ..",
+  "00 21 ff ff 00 00 00 ff 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Rainbow Wave"
+brightness = 8
+expect = [
+  "00 22 ff ..",
+  "00 23 08 ..",
+]

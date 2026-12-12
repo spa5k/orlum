@@ -1,0 +1,81 @@
+# SteelSeries Rival 3 (wired): four separately lit zones.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesRival3Controller/
+# SteelSeriesRival3Controller.cpp / .h, RGBController_SteelSeriesRival3.cpp,
+# SteelSeriesMouseController/SteelSeriesMouseController.h, SteelSeriesDevices.h and
+# SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: output reports on USB interface 3, report id 0.
+# Colour: [0x00, 0x05, 0x00, zone, R, G, B, brightness] (8 bytes), zones front 1, middle 2,
+# rear 3, logo 4, brightness 0x00..0x64. Effect: [0x00, 0x06, 0x00, effect] (4 bytes),
+# 0x04 = steady (Direct); OpenRGB sends it after the colours on every update. The save command
+# [0x09] is not used, so nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_rival3"
+name = "SteelSeries Rival 3"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 3
+
+[[zone]]
+name = "Front"
+leds = 1
+params = { zid = 0x01 }
+
+[[zone]]
+name = "Middle"
+leds = 1
+params = { zid = 0x02 }
+
+[[zone]]
+name = "Rear"
+leds = 1
+params = { zid = 0x03 }
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { zid = 0x04 }
+
+[[device]]
+name = "SteelSeries Rival 3"
+kind = "mouse"
+vid = 0x1038
+pid = 0x184c
+
+[[device]]
+name = "SteelSeries Rival 3 (old firmware)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1824
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Colour at full brightness (0x64).
+[[direct.packet]]
+len = 8
+data = [0x00, 0x05, 0x00, "zid", "colors", 0x64]
+
+# Effect "steady" for all zones.
+[[direct.commit]]
+len = 4
+data = [0x00, 0x06, 0x00, 0x04]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#ffffff"
+expect = [
+  "00 05 00 01 ff 00 00 64",
+  "00 05 00 02 00 ff 00 64",
+  "00 05 00 03 00 00 ff 64",
+  "00 05 00 04 ff ff ff 64",
+  "00 06 00 04",
+]

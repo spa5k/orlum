@@ -1,0 +1,47 @@
+# Corsair MM800 RGB Polaris mousepad (legacy Corsair peripheral protocol).
+#
+# Protocol facts from OpenRGB Controllers/CorsairPeripheralController/CorsairPeripheralController.cpp
+# / .h, RGBController_CorsairPeripheral.cpp and CorsairPeripheralControllerDetect.cpp (all
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report
+# id 0) on the vendor collection, usage page 0xffc2. Software lighting control (sent once):
+# [0x00, 0x07 write, 0x05 lighting control, 0x02 software, 0x00, 0x04 (mousemat)]. Colours:
+# [0x00, 0x07 write, 0x22 submit colours, 15 (LED count), 0x00, 15 x R G B]. OpenRGB first reads
+# the firmware info only to learn the device type, which this pack knows from the product id;
+# no reply is needed for lighting. Nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "corsair_mm800"
+name = "Corsair MM800 RGB Polaris"
+vendor = "Corsair"
+status = "experimental"
+notes = "docs/protocols/corsair.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "Corsair MM800 RGB Polaris"
+kind = "mousepad"
+vid = 0x1b1c
+pid = 0x1b3b
+interface = { usage_page = 0xffc2 }
+zones = [{ name = "Mousemat Zone", leds = 15 }]
+
+[direct]
+order = "rgb"
+
+[[direct.init]]
+len = 65
+data = [0x00, 0x07, 0x05, 0x02, 0x00, 0x04]
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x07, 0x22, "count", 0x00, "colors"]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#102030"
+expect = [
+  "00 07 05 02 00 04 ..",
+  "00 07 22 0f 00 ff 00 00 00 ff 00 00 00 ff 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ..",
+]

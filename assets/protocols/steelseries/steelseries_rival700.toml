@@ -1,0 +1,62 @@
+# SteelSeries Rival 700 / 710: logo and scroll wheel colour.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesRivalController/
+# SteelSeriesRivalController.cpp (SetRival700Color), RGBController_SteelSeriesRival.cpp,
+# SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: one 578-byte feature report behind report id 0
+# (579 bytes) per zone on USB interface 0: [0x05, 0x00, zone, R, G, B, 0 x 5, zone, 0x01];
+# zone 0 = logo, 1 = scroll wheel. OpenRGB sends no effect packet for this model, and the save
+# command [0x09] is not used, so nothing is written to device memory. The OLED screen and
+# haptics are not driven.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_rival700"
+name = "SteelSeries Rival 700 / 710"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { zid = 0x00 }
+
+[[zone]]
+name = "Scroll Wheel"
+leds = 1
+params = { zid = 0x01 }
+
+[[device]]
+name = "SteelSeries Rival 700"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1700
+
+[[device]]
+name = "SteelSeries Rival 710"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1730
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+[[direct.packet]]
+write = "feature"
+len = 579
+data = [0x00, 0x05, 0x00, "zid", "colors", 0x00, 0x00, 0x00, 0x00, 0x00, "zid", 0x01]
+
+# Logo #ff8000, wheel #0000ff.
+[[example]]
+what = "frame"
+colors = ["#ff8000", "#0000ff"]
+expect = [
+  "00 05 00 00 ff 80 00 00 00 00 00 00 00 01 ..",
+  "00 05 00 01 00 00 ff 00 00 00 00 00 01 01 ..",
+]

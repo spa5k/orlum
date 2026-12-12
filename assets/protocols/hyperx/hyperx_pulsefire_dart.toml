@@ -1,0 +1,77 @@
+# HyperX Pulsefire Dart (wired and wireless): scroll wheel and logo colour.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMouseController/HyperXMouseControllerDetect.cpp
+# and HyperXPulsefireDartController/HyperXPulsefireDartController.cpp / .h /
+# RGBController_HyperXPulsefireDart.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report id 0), one per LED:
+# [0x00, 0xd2, led, mode, 0x08, R, G, B, R, G, B, brightness, speed]; led 0x10 = scroll wheel,
+# 0x00 = logo; mode 0x00 = static, brightness 0x64 = full, speed 0x00 for static. OpenRGB pauses
+# 2 ms after each report. Wireless receiver: interface 2, usage page 0xff00; cable: interface 1,
+# usage page 0xff13. The save command [0xde, 0xff] is not used, so nothing is written to device
+# memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "hyperx_pulsefire_dart"
+name = "HyperX Pulsefire Dart"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "Scroll Wheel"
+leds = 1
+params = { led = 0x10 }
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { led = 0x00 }
+
+[[device]]
+name = "HyperX Pulsefire Dart (Wireless)"
+kind = "mouse"
+vid = 0x0951
+pid = 0x16e1
+interface = { number = 2, usage_page = 0xff00 }
+
+[[device]]
+name = "HyperX Pulsefire Dart (Wireless, HP)"
+kind = "mouse"
+vid = 0x03f0
+pid = 0x068e
+interface = { number = 2, usage_page = 0xff00 }
+
+[[device]]
+name = "HyperX Pulsefire Dart (Wired)"
+kind = "mouse"
+vid = 0x0951
+pid = 0x16e2
+interface = { number = 1, usage_page = 0xff13 }
+
+[[device]]
+name = "HyperX Pulsefire Dart (Wired, HP)"
+kind = "mouse"
+vid = 0x03f0
+pid = 0x088e
+interface = { number = 1, usage_page = 0xff13 }
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Static mode, full brightness, speed 0.
+[[direct.packet]]
+len = 65
+data = [0x00, 0xd2, "led", 0x00, 0x08, "colors", "r", "g", "b", 0x64, 0x00]
+delay_ms = 2
+
+[[example]]
+device = 2
+what = "frame"
+colors = ["#123456", "#ff0000"]
+expect = [
+  "00 d2 10 00 08 12 34 56 12 34 56 64 00 ..",
+  "00 d2 00 00 08 ff 00 00 ff 00 00 64 00 ..",
+]

@@ -1,0 +1,68 @@
+# MSI 3-zone laptop keyboard (SteelSeries-made controller, 1770:ff00).
+#
+# Protocol facts from OpenRGB Controllers/MSI3ZoneController/MSI3ZoneController.cpp,
+# RGBController_MSI3Zone.cpp and MSI3ZoneControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6 (which credits bparker06/msi-keyboard for the
+# protocol): 8-byte FEATURE reports with report id 0x01: [0x01, 0x02, 0x40 (set colour), region,
+# R, G, B, 0xec]. OpenRGB writes regions 1..4 with its four LEDs (keyboard left, middle, right,
+# aux) and then regions 5, 6 and 7 with the aux colour again. Any interface of the device
+# (OpenRGB uses no interface filter). The mode command (0x41) is not sent and nothing is written
+# to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "msi_3zone_laptop"
+name = "MSI 3-Zone laptop keyboard"
+vendor = "MSI"
+status = "experimental"
+notes = "docs/protocols/msi.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "MSI 3-Zone Laptop Keyboard"
+kind = "keyboard"
+vid = 0x1770
+pid = 0xff00
+zones = [{ name = "Keyboard", leds = 3 }, { name = "Aux", leds = 1 }]
+
+[direct]
+order = "rgb"
+chunk = 1
+
+# Region = LED index + 1.
+[[direct.packet]]
+write = "feature"
+len = 8
+data = [0x01, 0x02, 0x40, "start + 1", "colors", 0xec]
+
+# After the aux LED (the last chunk): regions 5, 6 and 7 with the same colour.
+[[direct.packet]]
+write = "feature"
+len = 8
+data = [0x01, 0x02, 0x40, 0x05, "r", "g", "b", 0xec]
+when = "last"
+
+[[direct.packet]]
+write = "feature"
+len = 8
+data = [0x01, 0x02, 0x40, 0x06, "r", "g", "b", 0xec]
+when = "last"
+
+[[direct.packet]]
+write = "feature"
+len = 8
+data = [0x01, 0x02, 0x40, 0x07, "r", "g", "b", 0xec]
+when = "last"
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"]
+expect = [
+  "01 02 40 01 ff 00 00 ec",
+  "01 02 40 02 00 ff 00 ec",
+  "01 02 40 03 00 00 ff ec",
+  "01 02 40 04 ff ff ff ec",
+  "01 02 40 05 ff ff ff ec",
+  "01 02 40 06 ff ff ff ec",
+  "01 02 40 07 ff ff ff ec",
+]
