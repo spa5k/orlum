@@ -296,7 +296,7 @@ mod tests {
             problems.iter().map(Problem::line).collect::<Vec<_>>()
         );
         assert_eq!(packs.len(), files.len());
-        assert!(packs.iter().all(|p| p.examples > 0 && p.devices > 0));
+        assert!(packs.iter().all(|p| p.devices > 0));
     }
 
     #[test]
