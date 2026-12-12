@@ -9,7 +9,7 @@ use lightsmithd::runtime::{self, RunArgs};
 #[derive(Debug, Parser)]
 #[command(
     name = "lightsmithd",
-    version,
+    version = lightsmith_core::version::VERSION_STRING.as_str(),
     about = "The Lightsmith daemon and Windows service"
 )]
 struct Cli {

@@ -16,6 +16,7 @@ pub mod property;
 pub mod selector;
 pub mod source;
 pub mod status;
+pub mod version;
 pub mod zone;
 
 pub use color::{LinearRgb, OutputFormat, Rgb, Rgbw, parse_color};
@@ -33,4 +34,5 @@ pub use property::{
 pub use selector::{NameGlob, Selector, format_selectors, parse_selectors};
 pub use source::Source;
 pub use status::{DeviceStatus, StatusInfo};
+pub use version::VERSION_STRING;
 pub use zone::{Led, LedPos, MatrixMap, Zone, ZoneShape};

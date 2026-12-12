@@ -8,7 +8,7 @@ use clap::{Args, Parser, Subcommand};
 #[derive(Debug, Parser)]
 #[command(
     name = "lightsmith",
-    version,
+    version = lightsmith_core::version::VERSION_STRING.as_str(),
     about = "Control RGB lighting devices via the Lightsmith daemon or in standalone mode.",
     after_long_help = "Standalone mode (--standalone):\n  Runs an in-process engine as the current user using %LOCALAPPDATA%\\Lightsmith\\\n  (or LIGHTSMITH_HOME). It never reads or writes state.toml and skips on-exit\n  behavior. Static colors and hardware modes remain on devices after exit, though\n  a daemon started later will not know about them. Software effects run only while\n  `lightsmith --standalone effect run` stays running."
 )]
