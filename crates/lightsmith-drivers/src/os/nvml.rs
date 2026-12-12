@@ -22,7 +22,7 @@ use windows::Win32::Foundation::{FreeLibrary, HMODULE};
 use windows::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
-use windows::core::{PCSTR, w};
+use windows::core::{PCSTR, PCWSTR, w};
 
 use crate::{Device, Frame};
 
@@ -132,8 +132,14 @@ unsafe fn sym<T: Copy>(module: HMODULE, name: &CStr) -> Option<T> {
 impl Nvml {
     /// Load `nvml.dll` from System32 and initialise it.
     pub(super) fn load() -> Result<Nvml> {
+        Self::load_named(w!("nvml.dll"))
+    }
+
+    /// Load the named System32 library as NVML. `name` must be a NUL-terminated wide string
+    /// (a `w!` literal); only tests pass anything other than `nvml.dll`.
+    fn load_named(name: PCWSTR) -> Result<Nvml> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
-        let module = unsafe { LoadLibraryExW(w!("nvml.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
+        let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
             .map_err(|e| Error::unsupported(format!("nvml.dll is not available: {e}")))?;
         // SAFETY: `module` is loaded and `nvmlInit_v2` takes no arguments.
         let init: Option<FnVoid> = unsafe { sym(module, c"nvmlInit_v2") };
@@ -517,5 +523,26 @@ impl Device for GpuDevice {
 
     fn close(&mut self) -> Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lightsmith_core::ErrorCode;
+
+    use super::*;
+
+    /// A missing library is reported as `unsupported`, never a panic (task 5.3).
+    #[test]
+    fn missing_library_is_unsupported() {
+        let err = Nvml::load_named(w!("lightsmith-no-such-library.dll")).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::Unsupported);
+    }
+
+    /// A System32 library without the NVML exports is rejected before anything is called.
+    #[test]
+    fn library_without_nvml_exports_is_unsupported() {
+        let err = Nvml::load_named(w!("version.dll")).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::Unsupported);
     }
 }

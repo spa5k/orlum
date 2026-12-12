@@ -30,10 +30,15 @@ allow = [
     "LGPL-2.1-or-later",
     "LGPL-3.0-or-later",
 ]
+# webpki-roots is Mozilla's root certificate list as data, under the permissive
+# CDLA-Permissive-2.0 (no copyleft, GPL-compatible). Allowed for that crate only.
+exceptions = [{ allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" }]
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Workspace crates depend on each other by path and are never published.
+allow-wildcard-paths = true
 highlight = "all"
 
 [sources]
