@@ -638,7 +638,9 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
             Some(z) => (z.as_slice(), format!("{field}.zones")),
             None => (f.zones.as_slice(), "zone".to_owned()),
         };
-        if zone_defs.is_empty() {
+        // A property-only pack (battery and similar) describes a device without lights.
+        let lights = f.direct.is_some() || !f.modes.is_empty();
+        if zone_defs.is_empty() && lights {
             return bad(
                 format!("{field}.zones"),
                 "the device has no zones (add `zones` or pack-level [[zone]] tables)",

@@ -14,16 +14,16 @@
 
 ## 3. Protocol packs
 
-- [ ] 3.1 Add `hid/pack/` schema, expression parser and validator, and `build.rs` embedding `assets/protocols/**/*.toml`. Verify with unit tests for tokens, expressions, each checksum algorithm and each validation rule in the spec.
-- [ ] 3.2 Add the renderer (frames, chunking, by-row, init/commit/release, modes) and `[[example]]` checking. Verify with unit tests on a synthetic pack and a test that validates every embedded pack and its examples.
-- [ ] 3.3 Add the pack device and detectors (open the named interface only, frames, modes, properties, release on close, save unsupported) and register them between the code detectors and `lamparray`. Verify on `RecordingTransport`.
-- [ ] 3.4 Load user packs from `<data_root>\protocols\` when `user_packs = true`, forced experimental, with daemon warnings for rejected files. Verify with a temp-dir test.
-- [ ] 3.5 Add `lightsmith dev pack check [path]`. Verify that it exits 0 on the repository and 2 on a broken pack.
+- [x] 3.1 Add `hid/pack/` schema, expression parser and validator, and `build.rs` embedding `assets/protocols/**/*.toml`. Verify with unit tests for tokens, expressions, each checksum algorithm and each validation rule in the spec.
+- [x] 3.2 Add the renderer (frames, chunking, by-row, init/commit/release, modes) and `[[example]]` checking. Verify with unit tests on a synthetic pack and a test that validates every embedded pack and its examples.
+- [x] 3.3 Add the pack device and detectors (open the named interface only, frames, modes, properties, release on close, save unsupported) and register them between the code detectors and `lamparray`. Verify on `RecordingTransport`.
+- [x] 3.4 Load user packs from `<data_root>\protocols\` when `user_packs = true`, forced experimental, with daemon warnings for rejected files. Verify with a temp-dir test.
+- [x] 3.5 Add `lightsmith dev pack check [path]`. Verify that it exits 0 on the repository and 2 on a broken pack.
 
 ## 4. Packs from the research
 
 - [ ] 4.1 Write packs for the families the notes rate medium or high confidence and that fit schema 1, each with at least one example per packet kind. Review every pack against a second source. Verify with `lightsmith dev pack check`.
-- [ ] 4.2 Add packs or properties for the owner's devices where the notes allow (HyperX Cloud Alpha Wireless battery, Compx receiver, SC900 Pro). Verify with examples; record owner verification steps in `docs/hardware-inventory.md`.
+- [x] 4.2 Add packs or properties for the owner's devices where the notes allow (HyperX Cloud Alpha Wireless battery, Compx receiver, SC900 Pro). Verify with examples; record owner verification steps in `docs/hardware-inventory.md`.
 
 ## 5. Generic HID drivers
 
