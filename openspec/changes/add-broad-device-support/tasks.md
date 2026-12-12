@@ -41,9 +41,9 @@
 
 ## 8. Network lights
 
-- [ ] 8.1 Add `govee` (LAN API). Verify with a loopback UDP test.
-- [ ] 8.2 Add `elgato` (HTTP 9123). Verify with a fake HTTP test.
-- [ ] 8.3 Add `nanoleaf` (OpenAPI and external control). Verify with a fake server test.
+- [x] 8.1 Add `govee` (LAN API). Verify with a loopback UDP test.
+- [x] 8.2 Add `elgato` (HTTP 9123). Verify with a fake HTTP test.
+- [x] 8.3 Add `nanoleaf` (OpenAPI and external control). Verify with a fake server test.
 
 ## 9. Catalog and docs
 
