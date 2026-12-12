@@ -26,7 +26,7 @@ public sealed class NavigationService
         {
             return false;
         }
-        return _frame.Navigate(pageType, parameter, transition ?? new EntranceNavigationTransitionInfo());
+        return _frame.Navigate(pageType, parameter, transition ?? DefaultTransition());
     }
 
     public bool GoBack()
@@ -35,7 +35,21 @@ public sealed class NavigationService
         {
             return false;
         }
-        _frame.GoBack();
+        // The back entry replays the transition recorded when it was navigated to; suppress it when Windows
+        // "Animation effects" is off now (the setting may have changed since).
+        if (PreviewTimer.AnimationsEnabled)
+        {
+            _frame.GoBack();
+        }
+        else
+        {
+            _frame.GoBack(new SuppressNavigationTransitionInfo());
+        }
         return true;
     }
+
+    /// <summary>Entrance transition, or none when Windows "Animation effects" is off.</summary>
+    public static NavigationTransitionInfo DefaultTransition() => PreviewTimer.AnimationsEnabled
+        ? new EntranceNavigationTransitionInfo()
+        : new SuppressNavigationTransitionInfo();
 }

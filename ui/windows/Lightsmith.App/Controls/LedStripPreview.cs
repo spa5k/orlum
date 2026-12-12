@@ -27,13 +27,14 @@ public sealed partial class LedStripPreview : UserControl
     {
         IsTabStop = false;
         Height = 22;
-        Content = new Border
+        var well = new Border
         {
             Child = _grid,
-            Background = (Brush)Application.Current.Resources["LsWellBrush"],
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(6, 5, 6, 5),
         };
+        ThemeBrushes.Bind(well, Border.BackgroundProperty, "LsWellBrush");
+        Content = well;
     }
 
     /// <summary>Text alternative for the preview.</summary>

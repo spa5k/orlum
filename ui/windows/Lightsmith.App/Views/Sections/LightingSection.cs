@@ -102,8 +102,8 @@ public sealed class LightingSection : IDisposable
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(14),
                 Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Parse(hex)),
-                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["LsCardStrokeBrush"],
             };
+            ThemeBrushes.Bind(b, Control.BorderBrushProperty, "LsCardStrokeBrush");
             AutomationProperties.SetName(b, name);
             ToolTipService.SetToolTip(b, name);
             b.Click += (_, _) => OnColorPicked(hex);

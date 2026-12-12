@@ -383,4 +383,25 @@
         </Setter>
     </Style>
 
+    <!--
+        Card-looking list items built in code (Scenes rows, Lighting gallery tiles). Defined here so the brushes are
+        ThemeResources and follow the theme chosen in Settings; code that read Application.Current.Resources got the
+        Windows app-mode brushes instead.
+    -->
+    <Style x:Key="LsSceneRowItemStyle" TargetType="ListViewItem">
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="{ThemeResource LsCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource LsCardCornerRadius}" />
+    </Style>
+    <Style x:Key="LsGalleryTileItemStyle" TargetType="GridViewItem">
+        <Setter Property="Margin" Value="0,0,8,8" />
+        <Setter Property="Background" Value="{ThemeResource LsCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource LsCardCornerRadius}" />
+    </Style>
 </ResourceDictionary>

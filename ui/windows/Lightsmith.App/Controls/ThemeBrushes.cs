@@ -12,6 +12,20 @@ namespace Lightsmith.App.Controls;
 /// </summary>
 internal static class ThemeBrushes
 {
+    /// <summary>
+    /// Set <paramref name="property"/> on <paramref name="element"/> to the <paramref name="key"/> brush for the
+    /// element's own theme, and keep it in step when the app theme changes. Use this instead of
+    /// <c>Application.Current.Resources[key]</c>, which resolves against the Windows app mode rather than the theme
+    /// chosen in Settings (so secondary text went near-white in the app's Light theme while Windows was dark).
+    /// </summary>
+    public static void Bind(FrameworkElement element, DependencyProperty property, string key)
+    {
+        void Apply() => element.SetValue(property, Resolve(element, key));
+        Apply();
+        element.Loaded += (_, _) => Apply();
+        element.ActualThemeChanged += (_, _) => Apply();
+    }
+
     public static Brush Resolve(FrameworkElement element, string key)
     {
         var resources = Application.Current.Resources;

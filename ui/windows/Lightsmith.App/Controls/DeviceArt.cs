@@ -632,7 +632,8 @@ public sealed partial class DeviceArt : UserControl
 
             protected override string GetClassNameCore() => "DeviceArtPreview";
 
-            protected override string GetLocalizedControlTypeCore() => "preview";
+            // No "preview" control type: the name already starts with "Preview: …" (Axe rule
+            // NameExcludesLocalizedControlType), so it stays a plain image.
 
             protected override IList<AutomationPeer>? GetChildrenCore() => null;
         }

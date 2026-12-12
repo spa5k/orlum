@@ -59,7 +59,7 @@ public sealed partial class ScenesPage : ShellPage
     {
         InitializeComponent();
         AutomationProperties.SetName(_list, "Scenes");
-        _list.ItemContainerStyle = ItemStyle();
+        _list.ItemContainerStyle = (Style)Application.Current.Resources["LsSceneRowItemStyle"];
         _list.ItemClick += OnItemClick;
         _list.DragItemsCompleted += OnDragCompleted;
         _list.PreviewKeyDown += OnListPreviewKeyDown;
@@ -256,9 +256,9 @@ public sealed partial class ScenesPage : ShellPage
         {
             Text = description,
             Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
-            Foreground = (Brush)Application.Current.Resources["LsTextSecondaryBrush"],
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
+        ThemeBrushes.Bind(desc, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(titleRow);
         texts.Children.Add(desc);
@@ -272,9 +272,9 @@ public sealed partial class ScenesPage : ShellPage
             Glyph = Glyphs.Check,
             FontSize = 14,
             Opacity = isCurrent ? 1 : 0,
-            Foreground = (Brush)Application.Current.Resources["LsAccentTextBrush"],
             VerticalAlignment = VerticalAlignment.Center,
         };
+        ThemeBrushes.Bind(check, IconElement.ForegroundProperty, "LsAccentTextBrush");
         var more = new Button
         {
             Content = new FontIcon { Glyph = "\uE712", FontSize = 14 },
@@ -404,8 +404,10 @@ public sealed partial class ScenesPage : ShellPage
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        _starterBusy.IsActive = busy;
-        _starterBusy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        // No spinner with Windows "Animation effects" off; the disabled buttons show the wait.
+        var spin = busy && PreviewTimer.AnimationsEnabled;
+        _starterBusy.IsActive = spin;
+        _starterBusy.Visibility = spin ? Visibility.Visible : Visibility.Collapsed;
         NewSceneButton.IsEnabled = !busy && App.Connection.IsConnected;
         _starterButton.IsEnabled = !busy && App.Connection.IsConnected;
     }
@@ -729,17 +731,4 @@ public sealed partial class ScenesPage : ShellPage
         _ => id,
     };
 
-    /// <summary>Scene rows are cards with a gap between them; the selection outline marks a scene chosen from search.</summary>
-    private static Style ItemStyle()
-    {
-        var style = new Style(typeof(ListViewItem));
-        style.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, 0, 8)));
-        style.Setters.Add(new Setter(PaddingProperty, new Thickness(0)));
-        style.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
-        style.Setters.Add(new Setter(BackgroundProperty, Application.Current.Resources["LsCardBrush"]));
-        style.Setters.Add(new Setter(BorderBrushProperty, Application.Current.Resources["LsCardStrokeBrush"]));
-        style.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(1)));
-        style.Setters.Add(new Setter(CornerRadiusProperty, Application.Current.Resources["LsCardCornerRadius"]));
-        return style;
-    }
 }

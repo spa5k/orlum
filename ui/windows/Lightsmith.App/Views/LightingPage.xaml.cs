@@ -221,7 +221,7 @@ public sealed partial class LightingPage : ShellPage
         _targetGroup.Items.Add(_targetRow);
         _styleSection.Children.Add(_targetGroup);
 
-        _gallery.ItemContainerStyle = TileContainerStyle();
+        _gallery.ItemContainerStyle = (Style)Application.Current.Resources["LsGalleryTileItemStyle"];
         _styleSection.Children.Add(_gallery);
 
         // Colour: quick colours and a custom colour.
@@ -235,8 +235,8 @@ public sealed partial class LightingPage : ShellPage
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(14),
                 Background = new SolidColorBrush(Parse(hex)),
-                BorderBrush = (Brush)Application.Current.Resources["LsCardStrokeBrush"],
             };
+            ThemeBrushes.Bind(b, Control.BorderBrushProperty, "LsCardStrokeBrush");
             AutomationProperties.SetName(b, name);
             ToolTipService.SetToolTip(b, name);
             b.Click += (_, _) => OnColorPicked(hex);
@@ -413,10 +413,10 @@ public sealed partial class LightingPage : ShellPage
         var note = new TextBlock
         {
             Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
-            Foreground = (Brush)Application.Current.Resources["LsTextSecondaryBrush"],
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
         };
+        ThemeBrushes.Bind(note, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(name);
         texts.Children.Add(kind);
@@ -590,7 +590,7 @@ public sealed partial class LightingPage : ShellPage
         foreach (var item in _gallery.Items.OfType<GridViewItem>())
         {
             var selected = ((Tile)item.Tag).Id == tileId;
-            item.BorderBrush = (Brush)Application.Current.Resources[selected ? "LsAccentBrush" : "LsCardStrokeBrush"];
+            item.BorderBrush = ThemeBrushes.Resolve(this, selected ? "LsAccentBrush" : "LsCardStrokeBrush");
             item.BorderThickness = new Thickness(selected ? 2 : 1);
             if (item.Content is StackPanel { Children: [_, TextBlock label] })
             {
@@ -959,17 +959,6 @@ public sealed partial class LightingPage : ShellPage
     private static Color Parse(string hex) =>
         ColorUtil.TryParseHex(hex, out var r, out var g, out var b) ? Color.FromArgb(255, r, g, b) : Microsoft.UI.Colors.White;
 
-    /// <summary>Gallery tiles look like cards; the selected one gets the accent outline (and the check from GridViewItem).</summary>
-    private static Style TileContainerStyle()
-    {
-        var style = new Style(typeof(GridViewItem));
-        style.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, 8, 8)));
-        style.Setters.Add(new Setter(BackgroundProperty, Application.Current.Resources["LsCardBrush"]));
-        style.Setters.Add(new Setter(BorderBrushProperty, Application.Current.Resources["LsCardStrokeBrush"]));
-        style.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(1)));
-        style.Setters.Add(new Setter(CornerRadiusProperty, Application.Current.Resources["LsCardCornerRadius"]));
-        return style;
-    }
 
     private sealed partial class PercentFormatter : Microsoft.UI.Xaml.Data.IValueConverter
     {
