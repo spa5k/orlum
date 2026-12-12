@@ -193,7 +193,47 @@ pub fn is_elevated() -> bool {
     elevated && is_admin_member()
 }
 
+/// Whether the client of the named pipe `pipe` (a connected server-end handle on which a
+/// message has been read) holds an elevated Administrators token (zone-resize design D3).
+///
+/// Impersonates the client just long enough to open its token, then reverts. The token is
+/// checked as-is: under UAC a filtered (non-elevated) admin token carries Administrators as
+/// deny-only, so the membership check fails for it. Any failure counts as "not elevated".
+pub fn pipe_client_is_elevated_admin(pipe: HANDLE) -> bool {
+    use windows::Win32::Security::RevertToSelf;
+    use windows::Win32::System::Pipes::ImpersonateNamedPipeClient;
+    use windows::Win32::System::Threading::{GetCurrentThread, OpenThreadToken};
+
+    // SAFETY: `pipe` is a valid, connected named-pipe server handle for this call.
+    if let Err(e) = unsafe { ImpersonateNamedPipeClient(pipe) } {
+        tracing::debug!(error = %e, "cannot impersonate the pipe client");
+        return false;
+    }
+    let mut token = HANDLE::default();
+    // SAFETY: GetCurrentThread returns a pseudo handle; `token` is a valid out pointer.
+    // `OpenAsSelf` checks access against the service's own token, not the client's.
+    let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &mut token) };
+    // SAFETY: ends the impersonation started above on this thread.
+    if let Err(e) = unsafe { RevertToSelf() } {
+        // Continuing would run this thread as the client; stop instead.
+        tracing::error!(error = %e, "RevertToSelf failed after impersonating a pipe client");
+        std::process::abort();
+    }
+    if let Err(e) = opened {
+        tracing::debug!(error = %e, "cannot open the pipe client's token");
+        return false;
+    }
+    let token = Token(token);
+    admin_member(Some(token.0))
+}
+
 fn is_admin_member() -> bool {
+    admin_member(None)
+}
+
+/// Whether `token` (an impersonation token, or the calling thread's effective token for
+/// `None`) is an enabled member of Administrators.
+fn admin_member(token: Option<HANDLE>) -> bool {
     // SECURITY_MAX_SID_SIZE is 68 bytes.
     let mut sid_buf = [0u64; 9];
     let mut size = (sid_buf.len() * 8) as u32;
@@ -205,8 +245,9 @@ fn is_admin_member() -> bool {
         return false;
     }
     let mut member = BOOL(0);
-    // SAFETY: `sid` is a valid SID; `None` checks the calling thread's effective token.
-    unsafe { CheckTokenMembership(None, sid, &mut member) }.is_ok() && member.as_bool()
+    // SAFETY: `sid` is a valid SID; `token` is a valid impersonation token handle, or `None`
+    // to check the calling thread's effective token.
+    unsafe { CheckTokenMembership(token, sid, &mut member) }.is_ok() && member.as_bool()
 }
 
 /// Set owner Administrators and the protected data-directory DACL on `path`, and reset every

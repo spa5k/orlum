@@ -34,6 +34,7 @@ lightsmithd = { path = "crates/lightsmithd" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 toml = "1"
+toml_edit = "0.25"
 serde_ignored = "0.1"
 thiserror = "2"
 anyhow = "1"

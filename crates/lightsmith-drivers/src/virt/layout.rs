@@ -194,11 +194,11 @@ pub(crate) fn build_device_info(
     let zones = match spec.kind {
         VirtualKind::Strip => {
             let leds = spec.leds.unwrap_or(STRIP_DEFAULT_LEDS);
-            vec![Zone::linear(
-                "Main",
-                leds,
-                Some(STRIP_MIN_LEDS..=STRIP_MAX_LEDS),
-            )?]
+            // The strip's default length is the length it was created with.
+            vec![
+                Zone::linear("Main", leds, Some(STRIP_MIN_LEDS..=STRIP_MAX_LEDS))?
+                    .with_default_led_count(leds)?,
+            ]
         }
         VirtualKind::Keyboard => vec![build_keyboard_zone()?],
         VirtualKind::Dram => vec![Zone::linear("DIMM", DRAM_LEDS, None)?],

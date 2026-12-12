@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lightsmith_core::{DeviceId, Error, Result, Source};
-use lightsmith_proto::session::RequestHandler;
+use lightsmith_proto::session::{CallerPrivilege, RequestHandler};
 use lightsmith_proto::types::{
     ClientInfo, DevicesListParams, EffectsListParams, Notification, ProfileAction,
     ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListResult, ProfilesLoadParams,
@@ -191,6 +191,21 @@ impl RequestHandler for ProfilesHandler {
             Request::ProfilesLoad(p) => self.handle_load(client, p),
             Request::ProfilesDelete(p) => self.handle_delete(p),
             other => self.engine.handle(client, other),
+        }
+    }
+
+    fn handle_as(
+        &self,
+        client: &ClientInfo,
+        privilege: CallerPrivilege,
+        request: Request,
+    ) -> Result<Response> {
+        match request {
+            Request::ProfilesList(_)
+            | Request::ProfilesSave(_)
+            | Request::ProfilesLoad(_)
+            | Request::ProfilesDelete(_) => self.handle(client, request),
+            other => self.engine.handle_as(client, privilege, other),
         }
     }
 }

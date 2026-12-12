@@ -14,7 +14,7 @@ use lightsmith_core::{
     Caps, DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
 };
 use lightsmith_drivers::{
-    Bus, Candidate, Detector, DriversConfig, classify_open_error, find_detector,
+    Bus, Candidate, Detector, Device, DriversConfig, classify_open_error, find_detector,
 };
 use lightsmith_proto::types::{
     ClientInfo, ConnectedClient, DevicesRescanResult, LastChange, Notification, Warning,
@@ -22,11 +22,12 @@ use lightsmith_proto::types::{
 };
 use time::OffsetDateTime;
 
-use crate::config::{EngineConfig, OnExit};
+use crate::config::{EngineConfig, OnExit, ZonesConfig};
 use crate::diagnostics::conflicts::ConflictState;
 use crate::events::{EventBus, Subscription, lock};
 use crate::hooks::{DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, StatePersistence};
 use crate::worker::{self, WorkerCtx, WorkerShared};
+use crate::zones::{self as zone_counts, CountOrigin};
 
 /// Bound for `devices.list {wait_scan: true}`.
 pub const WAIT_SCAN_BOUND: Duration = Duration::from_secs(5);
@@ -123,6 +124,11 @@ pub struct Engine {
     /// Background (hotplug/discovery) rescans: 0 idle, 1 running, 2 running + one queued.
     bg_rescan: AtomicU8,
     pub(crate) conflict_state: ConflictState,
+    /// Live `[zones."<device-id>"]` counts: loaded from `config.toml`, updated by
+    /// `devices.resize_zone` (zone-resize D2).
+    pub(crate) zone_config: RwLock<ZonesConfig>,
+    /// `<device-id>/<zone>` keys already warned about (both sections set, clamped value).
+    zone_warned: Mutex<BTreeSet<String>>,
 }
 
 impl Engine {
@@ -134,6 +140,7 @@ impl Engine {
             capabilities::STATE_MODE.to_owned(),
             capabilities::STATE_OFF.to_owned(),
             capabilities::EVENTS.to_owned(),
+            capabilities::ZONE_RESIZE.to_owned(),
         ];
         if opts.effect_provider.is_some() {
             caps.push(capabilities::STATE_EFFECT.to_owned());
@@ -162,6 +169,7 @@ impl Engine {
         );
 
         let now = OffsetDateTime::now_utc();
+        let zone_config = opts.config.zones.clone();
         Arc::new_cyclic(|me| Engine {
             me: me.clone(),
             mode: opts.mode,
@@ -197,6 +205,8 @@ impl Engine {
             rescan_lock: Mutex::new(()),
             bg_rescan: AtomicU8::new(0),
             conflict_state: ConflictState::default(),
+            zone_config: RwLock::new(zone_config),
+            zone_warned: Mutex::new(BTreeSet::new()),
         })
     }
 
@@ -292,6 +302,11 @@ impl Engine {
         {
             ws.push(w);
         }
+    }
+
+    /// Keep only the warnings for which `keep` returns `true`.
+    pub(crate) fn retain_warnings(&self, keep: impl Fn(&Warning) -> bool) {
+        lock(&self.warnings).retain(|w| keep(w));
     }
 
     pub fn clear_warnings(&self, code: &str) {
@@ -708,7 +723,8 @@ impl Engine {
         };
 
         let (shared, dev) = match detector.open(&cand) {
-            Ok(dev) => {
+            Ok(mut dev) => {
+                self.fit_zone_counts(dev.as_mut(), bus, driver);
                 let info = dev.info().clone();
                 if self.is_shutting_down() || self.read_devices().contains_key(&info.id) {
                     let mut dev = dev;
@@ -770,11 +786,111 @@ impl Engine {
             wake_rx,
             events: Arc::clone(&self.events),
             engine: Arc::downgrade(&self),
-            reopen: Box::new(move || detector.open(&cand)),
+            reopen: {
+                let weak = Arc::downgrade(&self);
+                Box::new(move || {
+                    let mut dev = detector.open(&cand)?;
+                    if let Some(engine) = weak.upgrade() {
+                        engine.fit_zone_counts(dev.as_mut(), bus, driver);
+                    }
+                    Ok(dev)
+                })
+            },
         };
         drop(self);
         worker::run(ctx, dev);
         true
+    }
+
+    /// Resolved LED count of one zone of a device (design D4), or `None` when the zone is
+    /// not resizable.
+    pub(crate) fn resolve_zone_count(
+        &self,
+        id: &DeviceId,
+        bus: &str,
+        driver: &str,
+        zone: &lightsmith_core::Zone,
+    ) -> Option<zone_counts::Resolved> {
+        let configured = zone_counts::configured(
+            &self
+                .zone_config
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            id,
+            zone.name(),
+        );
+        let legacy = zone_counts::legacy(&self.config.hid.msi_mysticlight, driver, zone.name());
+        let resolved = zone_counts::resolve(zone, configured, legacy)?;
+        let key = format!("{id}/{}", zone.name());
+        if configured.is_some() && legacy.is_some() && lock(&self.zone_warned).insert(key.clone()) {
+            tracing::warn!(
+                device_id = %id,
+                bus,
+                driver,
+                zone = zone.name(),
+                "both [zones] and [hid.msi_mysticlight] set this zone's LED count; using [zones]"
+            );
+        }
+        if let Some(raw) = resolved.clamped_from {
+            let w = Warning {
+                code: "config_invalid".to_owned(),
+                message: format!(
+                    "{} is outside {}..={}; using {}",
+                    zone_counts::clamp_warning_prefix(raw, id, zone.name()),
+                    zone.resizable().map_or(0, |r| *r.start()),
+                    zone.resizable().map_or(0, |r| *r.end()),
+                    resolved.count
+                ),
+                hint: Some(format!(
+                    "Run `lightsmith zone resize {id} \"{}\" <count>` with a count in range.",
+                    zone.name()
+                )),
+            };
+            if lock(&self.zone_warned).insert(format!("{key}#clamped")) {
+                tracing::warn!(device_id = %id, bus, driver, zone = zone.name(), "{}", w.message);
+            }
+            self.add_warning(w);
+        }
+        Some(resolved)
+    }
+
+    /// Apply the resolved LED count of every resizable zone to a freshly opened device.
+    /// Sends nothing to the hardware: drivers only record the new length.
+    pub(crate) fn fit_zone_counts(&self, dev: &mut dyn Device, bus: &str, driver: &str) {
+        let info = dev.info().clone();
+        for zone in &info.zones {
+            let Some(r) = self.resolve_zone_count(&info.id, bus, driver, zone) else {
+                continue;
+            };
+            if r.count == zone.len() {
+                continue;
+            }
+            match dev.resize_zone(zone.name(), r.count) {
+                Ok(()) => tracing::info!(
+                    device_id = %info.id,
+                    bus,
+                    driver,
+                    zone = zone.name(),
+                    from = zone.len(),
+                    to = r.count,
+                    origin = match r.origin {
+                        CountOrigin::Zones => "zones",
+                        CountOrigin::Legacy => "legacy",
+                        CountOrigin::Default => "default",
+                        CountOrigin::Controller => "controller",
+                    },
+                    "zone LED count set"
+                ),
+                Err(e) => tracing::warn!(
+                    device_id = %info.id,
+                    bus,
+                    driver,
+                    zone = zone.name(),
+                    error = %e,
+                    "could not set the zone LED count"
+                ),
+            }
+        }
     }
 
     /// Called when a device has a live handle. On the first open, apply its desired entry
@@ -783,7 +899,15 @@ impl Engine {
         if !initial {
             return;
         }
-        let entry = lock(&self.store).entries.get(&shared.id).cloned();
+        let entry = {
+            let mut store = lock(&self.store);
+            let n = shared.info().led_count();
+            store.entries.get_mut(&shared.id).map(|e| {
+                // A state saved at another zone length is refitted (zone-resize D5).
+                crate::resize::refit_entry_colors(&mut e.source, n);
+                e.clone()
+            })
+        };
         if let Some(entry) = entry {
             self.apply_entry_to_worker(shared, &entry);
         }

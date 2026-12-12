@@ -132,6 +132,9 @@ pub enum Command {
     /// Fix known lighting environment conflicts.
     Fix(FixArgs),
 
+    /// Change addressable (ARGB) zones, such as how many lights they have.
+    Zone(crate::zone::ZoneArgs),
+
     /// Serve the Model Context Protocol over stdio for AI agents (add --standalone to run
     /// without a daemon).
     Mcp,

@@ -12,7 +12,7 @@ use lightsmith_core::{
     parse_color,
 };
 use lightsmith_proto::PROTOCOL_VERSION;
-use lightsmith_proto::session::RequestHandler;
+use lightsmith_proto::session::{CallerPrivilege, RequestHandler};
 use lightsmith_proto::types::{
     ClientInfo, DeviceCounts, DeviceDetail, DeviceOutcome, DeviceState, DeviceSummary,
     DevicesGetResult, DevicesListResult, EffectsListResult, LastChange, MutationResult,
@@ -109,6 +109,9 @@ impl RequestHandler for Engine {
                 }))
             }
             Request::DevicesRescan(_) => Ok(Response::DevicesRescan(self.rescan())),
+            Request::DevicesResizeZone(_) => {
+                self.handle_as(client, CallerPrivilege::UNPRIVILEGED, request)
+            }
             Request::StateGet(p) => {
                 let devices = self.read_devices().clone();
                 let ids: Vec<DeviceId> = match p.selector.as_deref() {
@@ -157,6 +160,20 @@ impl RequestHandler for Engine {
                 "'{}' is handled by the session layer",
                 request.method()
             ))),
+        }
+    }
+
+    fn handle_as(
+        &self,
+        client: &ClientInfo,
+        privilege: CallerPrivilege,
+        request: Request,
+    ) -> Result<Response> {
+        match request {
+            Request::DevicesResizeZone(p) => self
+                .resize_zone(client, privilege, p)
+                .map(Response::DevicesResizeZone),
+            other => self.handle(client, other),
         }
     }
 }
@@ -436,7 +453,12 @@ impl Engine {
         let guard = lock(&self.mutation);
         let devices = self.read_devices().clone();
         let mut plan = Plan::default();
-        for (id, entry) in entries {
+        for (id, mut entry) in entries {
+            if let Some(shared) = devices.get(&id)
+                && shared.opened_once.load(std::sync::atomic::Ordering::SeqCst)
+            {
+                crate::resize::refit_entry_colors(&mut entry.source, shared.info().led_count());
+            }
             let Some(shared) = devices.get(&id) else {
                 plan.outcomes.push(DeviceOutcome {
                     id: id.clone(),

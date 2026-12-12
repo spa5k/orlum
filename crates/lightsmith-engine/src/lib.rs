@@ -9,8 +9,10 @@ mod handler;
 pub mod hooks;
 pub mod ownership;
 pub mod persist;
+mod resize;
 mod select;
 mod worker;
+pub mod zones;
 
 pub use config::{EngineConfig, OnExit};
 pub use engine::{Engine, EngineOptions, HostMode, WAIT_SCAN_BOUND};

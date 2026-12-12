@@ -33,11 +33,22 @@ pub(crate) enum Render {
     Linear(Vec<LinearRgb>),
 }
 
+/// Reply to a [`Command::Resize`]: the new device info, or `None` when the device has no
+/// open handle (the count applies at the next open).
+pub(crate) type ResizeReply = Result<Option<DeviceInfo>>;
+
 pub(crate) enum Command {
     SetMode {
         index: usize,
         settings: ModeSettings,
         seq: u64,
+    },
+    /// Change a resizable zone's LED count (zone-resize design D5). Ordered with frames and
+    /// mode changes through this queue.
+    Resize {
+        zone: String,
+        len: usize,
+        reply: Sender<ResizeReply>,
     },
 }
 
@@ -213,6 +224,27 @@ impl WorkerShared {
                 drop(slot);
                 self.wake();
                 Ok(seq)
+            }
+            Err(TrySendError::Full(_)) => Err(Error::device_io(format!(
+                "command queue of device '{}' is full",
+                self.id
+            ))
+            .with_reason("queue_full")
+            .with_hint("The device is not keeping up; retry later.")),
+            Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
+                "worker of device '{}' has stopped",
+                self.id
+            ))),
+        }
+    }
+
+    /// Queue a zone resize. The returned receiver gets the worker's reply.
+    pub(crate) fn send_resize(&self, zone: String, len: usize) -> Result<Receiver<ResizeReply>> {
+        let (reply, rx) = crossbeam_channel::bounded(1);
+        match self.cmd_tx.try_send(Command::Resize { zone, len, reply }) {
+            Ok(()) => {
+                self.wake();
+                Ok(rx)
             }
             Err(TrySendError::Full(_)) => Err(Error::device_io(format!(
                 "command queue of device '{}' is full",
@@ -491,6 +523,10 @@ impl Worker {
                             self.apply_current();
                         }
                     }
+                    Command::Resize { zone, len, reply } => {
+                        let r = self.resize(&zone, len);
+                        let _ = reply.send(r);
+                    }
                 }
             }
 
@@ -554,6 +590,38 @@ impl Worker {
                 }
             }
         }
+    }
+
+    /// Resize a zone on the open device. Records only (no hardware write); the current
+    /// frame is re-encoded at the new length on the next pass.
+    fn resize(&mut self, zone: &str, len: usize) -> ResizeReply {
+        let Some(dev) = self.dev.as_mut() else {
+            return Ok(None);
+        };
+        let old_range = dev.info().zone_range(zone).ok();
+        dev.resize_zone(zone, len)?;
+        let info = dev.info().clone();
+        // Refit a per-LED static frame now so the next write is not padded with black.
+        if let (Some(range), Some(Current::Frame(Render::Static(colors)))) =
+            (old_range, self.current.as_mut())
+        {
+            *colors = crate::zones::refit_zone_colors(colors, range, len);
+        }
+        tracing::info!(
+            device_id = %info.id,
+            bus = self.ctx.shared.bus,
+            driver = self.ctx.shared.driver,
+            zone,
+            len,
+            "zone resized"
+        );
+        self.ctx.shared.set_info(info.clone());
+        self.last_encoded = None;
+        if matches!(self.current, Some(Current::Frame(_))) {
+            self.force = true;
+            self.dirty = true;
+        }
+        Ok(Some(info))
     }
 
     fn next_frame_at(&self) -> Option<Instant> {

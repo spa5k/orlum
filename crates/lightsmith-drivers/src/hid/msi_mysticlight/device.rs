@@ -26,6 +26,11 @@ use super::protocol::{
 use crate::transport::Transport;
 use crate::{Device, Frame, check_frame_len};
 
+/// Driver default LED count of each ARGB header (`JAF`, `JARGB 1..3`), used when nothing is
+/// configured. The per-LED report has a fixed size, so a count above the real strip costs
+/// nothing on the wire (openspec change add-zone-resize-cli, design D4).
+pub const DEFAULT_LEDS: usize = 60;
+
 /// Feature reports are slow control transfers; up to four 727-byte reports per frame.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -61,13 +66,14 @@ impl MysticLightDevice {
         let zones = headers
             .iter()
             .map(|h| {
+                // Opened with the count the controller reports; the engine then resolves the
+                // configured count, falling back to the driver default (zone-resize D4).
                 Zone::linear(
                     h.name,
-                    // A configured count wins over the count read from the controller.
-                    super::configured_leds(h.name)
-                        .map_or(usize::from(shadow.led_count(h.row)), |n| n.min(MAX_LEDS)),
+                    usize::from(shadow.led_count(h.row)).min(MAX_LEDS),
                     Some(0..=MAX_LEDS),
-                )
+                )?
+                .with_default_led_count(DEFAULT_LEDS)
             })
             .collect::<Result<Vec<_>>>()?;
         let mut caps = Caps::default();

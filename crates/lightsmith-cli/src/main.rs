@@ -7,6 +7,7 @@ mod cli;
 mod commands;
 mod output;
 mod standalone;
+mod zone;
 
 use std::process::ExitCode;
 

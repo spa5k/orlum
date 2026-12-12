@@ -23,6 +23,8 @@ pub mod capabilities {
     pub const PROFILES: &str = "profiles";
     pub const EVENTS: &str = "events";
     pub const DIAGNOSTICS_CONFLICTS: &str = "diagnostics.conflicts";
+    /// `devices.resize_zone` is available (add-zone-resize-cli).
+    pub const ZONE_RESIZE: &str = "zone_resize";
 }
 
 /// All contract IPC method names.
@@ -32,6 +34,7 @@ pub const METHODS: &[&str] = &[
     "devices.list",
     "devices.get",
     "devices.rescan",
+    "devices.resize_zone",
     "state.get",
     "state.set_color",
     "state.set_mode",
@@ -293,6 +296,75 @@ pub struct DevicesRescanResult {
     pub removed: Vec<DeviceId>,
     #[serde(default)]
     pub opening: Vec<DeviceId>,
+}
+
+/// Parameters for `devices.resize_zone`: `{id, zone, led_count}` or `{id, zone, default:
+/// true}`. Exactly one of `led_count` and `default: true` must be given.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawResizeZoneParams")]
+pub struct ResizeZoneParams {
+    /// Exact device id (not a selector).
+    pub id: DeviceId,
+    /// Zone name, matched case-insensitively.
+    pub zone: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub led_count: Option<u32>,
+    /// Remove the configured count and return to the driver default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
+}
+
+#[derive(Deserialize)]
+struct RawResizeZoneParams {
+    id: DeviceId,
+    zone: String,
+    #[serde(default)]
+    led_count: Option<u32>,
+    #[serde(default)]
+    default: Option<bool>,
+}
+
+impl TryFrom<RawResizeZoneParams> for ResizeZoneParams {
+    type Error = String;
+
+    fn try_from(raw: RawResizeZoneParams) -> std::result::Result<Self, Self::Error> {
+        let default = raw.default.unwrap_or(false);
+        match (raw.led_count, default) {
+            (Some(_), true) => Err("give either led_count or default: true, not both".to_owned()),
+            (None, false) => Err("give led_count or default: true".to_owned()),
+            _ if raw.zone.trim().is_empty() => Err("zone cannot be empty".to_owned()),
+            (led_count, default) => Ok(Self {
+                id: raw.id,
+                zone: raw.zone,
+                led_count,
+                default,
+            }),
+        }
+    }
+}
+
+/// Where the LED count reported by `devices.resize_zone` comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZoneCountSource {
+    /// A value in `config.toml`.
+    Config,
+    /// The driver default.
+    Default,
+}
+
+/// Result of `devices.resize_zone`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResizeZoneResult {
+    pub id: DeviceId,
+    /// The zone's canonical name.
+    pub zone: String,
+    pub led_count: u32,
+    pub previous: u32,
+    pub source: ZoneCountSource,
+    /// Notes such as "the device is offline; the count applies when it opens again".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<Warning>,
 }
 
 /// Parameters for `daemon.status`.
@@ -626,6 +698,8 @@ pub enum Request {
     DevicesGet(DevicesGetParams),
     #[serde(rename = "devices.rescan")]
     DevicesRescan(DevicesRescanParams),
+    #[serde(rename = "devices.resize_zone")]
+    DevicesResizeZone(ResizeZoneParams),
     #[serde(rename = "state.get")]
     StateGet(StateGetParams),
     #[serde(rename = "state.set_color")]
@@ -661,6 +735,7 @@ impl Request {
             Self::DevicesList(_) => "devices.list",
             Self::DevicesGet(_) => "devices.get",
             Self::DevicesRescan(_) => "devices.rescan",
+            Self::DevicesResizeZone(_) => "devices.resize_zone",
             Self::StateGet(_) => "state.get",
             Self::StateSetColor(_) => "state.set_color",
             Self::StateSetMode(_) => "state.set_mode",
@@ -686,6 +761,7 @@ pub enum Response {
     DevicesList(DevicesListResult),
     DevicesGet(DevicesGetResult),
     DevicesRescan(DevicesRescanResult),
+    DevicesResizeZone(ResizeZoneResult),
     StateGet(StateGetResult),
     Mutation(MutationResult),
     EffectsList(EffectsListResult),
