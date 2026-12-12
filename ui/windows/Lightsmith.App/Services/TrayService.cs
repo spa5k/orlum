@@ -9,10 +9,12 @@ using Microsoft.UI.Dispatching;
 namespace Lightsmith.App.Services;
 
 /// <summary>
-/// The notification-area icon (design D6, task 5.2). <c>H.NotifyIcon</c>'s core <see cref="TrayIcon"/> owns the
-/// <c>Shell_NotifyIconW</c> registration (including re-adding the icon after an Explorer restart); the context
-/// menu is a native Win32 popup menu built fresh every time it opens, so the profile list and the enabled
-/// state always match <see cref="App.Store"/> and <see cref="App.Connection"/>.
+/// The notification-area icon (design D6; redesign task 5.1). <c>H.NotifyIcon</c>'s core <see cref="TrayIcon"/> owns
+/// the <c>Shell_NotifyIconW</c> registration (including re-adding the icon after an Explorer restart); the context
+/// menu is a native Win32 popup menu built fresh every time it opens, so the scenes (display names, sidebar order,
+/// the current one checked) and the enabled state always match <see cref="App.Store"/> and <see cref="App.Connection"/>.
+/// Menu: Open Lightsmith, the scenes, Turn all lights off, Exit. Notifications (<see cref="Notify"/>) are shown from
+/// this icon (failed menu actions, <see cref="NotificationService"/>).
 /// Created, used and disposed on the UI thread only.
 /// </summary>
 public sealed class TrayService : IDisposable
@@ -21,6 +23,7 @@ public sealed class TrayService : IDisposable
     private const uint CmdOff = 2;
     private const uint CmdExit = 3;
     private const uint CmdProfileBase = 100;
+    private const int MaxInlineScenes = 10;
 
     private readonly DispatcherQueue _dispatcher;
     private readonly TrayIcon _icon;
@@ -146,32 +149,46 @@ public sealed class TrayService : IDisposable
             return;
         }
         var connected = App.Connection.IsConnected;
-        var profiles = App.Store.Profiles.Select(p => p.Name).ToList();
+        // Scenes in the same order and with the same names as the sidebar switcher (design D3, task 5.1).
+        var scenes = connected ? SceneService.Ordered(App.Store.Profiles).ToList() : [];
         var active = App.Store.ActiveProfile;
 
         var menu = Native.CreatePopupMenu();
-        var sub = Native.CreatePopupMenu();
+        var sub = IntPtr.Zero;
         try
         {
             Native.AppendMenuW(menu, Native.MF_STRING, CmdOpen, "Open Lightsmith");
             Native.SetMenuDefaultItem(menu, CmdOpen, 0);
-            if (profiles.Count == 0)
+            Native.AppendMenuW(menu, Native.MF_SEPARATOR, 0, null);
+            if (scenes.Count == 0)
             {
-                Native.AppendMenuW(sub, Native.MF_STRING | Native.MF_GRAYED, 0, connected ? "No profiles" : "Not connected");
+                Native.AppendMenuW(menu, Native.MF_STRING | Native.MF_GRAYED, 0, connected ? "No scenes yet" : "Not connected");
             }
-            for (var i = 0; i < profiles.Count; i++)
+            else
             {
-                var flags = Native.MF_STRING
-                    | (connected ? 0 : Native.MF_GRAYED)
-                    | (profiles[i] == active ? Native.MF_CHECKED : 0);
-                // '&' would be taken as an accelerator prefix.
-                Native.AppendMenuW(sub, flags, CmdProfileBase + (uint)i, profiles[i].Replace("&", "&&"));
+                // Up to MaxInlineScenes scenes sit in the menu itself; a longer list goes into a "Scenes" submenu.
+                var target = menu;
+                if (scenes.Count > MaxInlineScenes)
+                {
+                    sub = Native.CreatePopupMenu();
+                    target = sub;
+                }
+                for (var i = 0; i < scenes.Count; i++)
+                {
+                    var flags = Native.MF_STRING | (scenes[i].Name == active ? Native.MF_CHECKED : 0);
+                    // '&' would be taken as an accelerator prefix.
+                    Native.AppendMenuW(target, flags, CmdProfileBase + (uint)i, SceneService.DisplayName(scenes[i]).Replace("&", "&&"));
+                }
+                if (sub != IntPtr.Zero)
+                {
+                    Native.AppendMenuW(menu, Native.MF_POPUP, (nuint)sub, "Scenes");
+                    sub = IntPtr.Zero; // owned by `menu` now
+                }
             }
-            Native.AppendMenuW(menu, Native.MF_POPUP, (nuint)sub, "Profiles");
-            Native.AppendMenuW(menu, Native.MF_STRING | (connected ? 0 : Native.MF_GRAYED), CmdOff, "Turn all off");
+            Native.AppendMenuW(menu, Native.MF_SEPARATOR, 0, null);
+            Native.AppendMenuW(menu, Native.MF_STRING | (connected ? 0 : Native.MF_GRAYED), CmdOff, "Turn all lights off");
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, 0, null);
             Native.AppendMenuW(menu, Native.MF_STRING, CmdExit, "Exit");
-            sub = IntPtr.Zero; // owned by `menu` now
 
             // Standard notification-area menu dance: the owner must be foreground so the menu closes on an
             // outside click, and WM_NULL afterwards (KB135788).
@@ -193,14 +210,26 @@ public sealed class TrayService : IDisposable
                     App.Current.ShowMainWindow();
                     break;
                 case CmdOff:
-                    _ = RunAsync("Turn all off", c => c.OffAsync("all"));
+                    // Same as the master switch: remembers the lighting (so "Lights on" brings it back), then
+                    // state.off for selector "all".
+                    _ = MasterLights.TurnOffAsync();
                     break;
                 case CmdExit:
                     App.Current.ExitApplication();
                     break;
-                case var c when c >= CmdProfileBase && c - CmdProfileBase < profiles.Count:
-                    var name = profiles[(int)(c - CmdProfileBase)];
-                    _ = RunAsync($"Load profile \"{name}\"", cl => cl.LoadProfileAsync(name));
+                case var c when c >= CmdProfileBase && c - CmdProfileBase < scenes.Count:
+                    var scene = scenes[(int)(c - CmdProfileBase)];
+                    var display = SceneService.DisplayName(scene);
+                    _ = RunAsync($"Switching to {display}", async cl =>
+                    {
+                        var result = await cl.LoadProfileAsync(scene.Name, wait: true);
+                        if (result.Failures.Any())
+                        {
+                            Notify($"{display} is on, but not on every device",
+                                string.Join("\n", result.Failures.Select(f => $"{App.Store.FindDevice(f.Id)?.Name ?? f.Id}: {f.Message ?? "it did not respond"}")),
+                                NotificationIcon.Warning);
+                        }
+                    });
                     break;
             }
         }
