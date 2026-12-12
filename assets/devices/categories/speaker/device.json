@@ -1,0 +1,49 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/speaker",
+  "display_name": "Speaker",
+  "short_name": "Speaker",
+  "kind": "speaker",
+  "images": {
+    "hero": {
+      "aspect": 0.6364,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 0.6364,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.1929,
+            0.8864
+          ],
+          [
+            0.8071,
+            0.8864
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

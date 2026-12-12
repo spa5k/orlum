@@ -1,0 +1,44 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/light",
+  "display_name": "Light",
+  "short_name": "Light",
+  "kind": "light",
+  "images": {
+    "hero": {
+      "aspect": 0.7273,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 0.7273,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "area",
+        "rect": [
+          0.125,
+          0.0909,
+          0.75,
+          0.5455
+        ]
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

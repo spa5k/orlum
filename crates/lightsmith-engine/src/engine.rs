@@ -1000,6 +1000,7 @@ fn synthesized_info(id: DeviceId, label: &str) -> DeviceInfo {
         caps: Caps::default(),
         min_frame_interval: Duration::from_millis(16),
         keepalive_interval: None,
+        model: None,
         firmware_version: None,
         properties: Vec::new(),
     }

@@ -1,0 +1,73 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/mousepad",
+  "display_name": "Mouse pad",
+  "short_name": "Mouse pad",
+  "kind": "mousepad",
+  "images": {
+    "hero": {
+      "aspect": 1.5,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 1.5,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.0733,
+            0.03
+          ],
+          [
+            0.9267,
+            0.03
+          ],
+          [
+            0.98,
+            0.11
+          ],
+          [
+            0.98,
+            0.89
+          ],
+          [
+            0.9267,
+            0.97
+          ],
+          [
+            0.0733,
+            0.97
+          ],
+          [
+            0.02,
+            0.89
+          ],
+          [
+            0.02,
+            0.11
+          ]
+        ],
+        "closed": true
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

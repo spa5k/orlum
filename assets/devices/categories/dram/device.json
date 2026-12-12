@@ -1,0 +1,49 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/dram",
+  "display_name": "Memory",
+  "short_name": "Memory",
+  "kind": "dram",
+  "images": {
+    "hero": {
+      "aspect": 3.0,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 3.0,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.05,
+            0.1375
+          ],
+          [
+            0.95,
+            0.1375
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

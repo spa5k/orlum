@@ -191,6 +191,7 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
         name: format!("MSI Mystic Light ({product})"),
         location: format!("HID: {}", h.location),
         serial: h.serial.clone(),
+        model: Some(product.trim().to_owned()),
     };
     let dev = device::MysticLightDevice::new(meta, Box::new(transport), shadow)?;
     tracing::info!(

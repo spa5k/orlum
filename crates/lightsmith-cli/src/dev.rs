@@ -24,6 +24,9 @@ pub struct DevArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum DevCommand {
+    /// Check, index and resolve the device catalog (`assets/devices`) or an asset pack.
+    Catalog(crate::dev_catalog::CatalogArgs),
+
     /// Export one golden-packet trace per `normal` mark from an analyzed support session.
     Pcap2golden {
         /// Support session id.
@@ -53,8 +56,12 @@ pub enum DevCommand {
 }
 
 pub async fn run(args: DevArgs, out: &Output) -> Result<()> {
+    if let DevCommand::Catalog(args) = args.command {
+        return crate::dev_catalog::run(args, out);
+    }
     let store = SupportStore::default_user()?;
     match args.command {
+        DevCommand::Catalog(_) => unreachable!("handled above"),
         DevCommand::Pcap2golden {
             session,
             out: out_dir,

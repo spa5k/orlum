@@ -443,6 +443,7 @@ impl GpuDevice {
             caps: Caps::default(),
             min_frame_interval: Duration::from_secs(1),
             keepalive_interval: None,
+            model: None,
             firmware_version: lib.driver_version().map(|v| format!("driver {v}")),
             properties,
         };

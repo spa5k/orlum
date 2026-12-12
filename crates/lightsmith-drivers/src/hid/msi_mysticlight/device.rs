@@ -40,6 +40,8 @@ pub struct DeviceMeta {
     pub name: String,
     pub location: String,
     pub serial: Option<String>,
+    /// Board product string (registry `BaseBoardProduct`), published as the device `model`.
+    pub model: Option<String>,
 }
 
 /// An opened 761-variant controller.
@@ -96,6 +98,7 @@ impl MysticLightDevice {
             caps,
             min_frame_interval: MIN_FRAME_INTERVAL,
             keepalive_interval: None,
+            model: meta.model,
             firmware_version: None,
             properties: Vec::new(),
         };

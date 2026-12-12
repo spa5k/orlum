@@ -95,6 +95,8 @@ pub fn install(force: bool) -> Result<()> {
         rollback.created_ui_dir = ui.created_ui_dir;
         rollback.created_shortcut = ui.created_shortcut;
         ui_present = ui.ui_present;
+        let catalog = crate::catalog_install::install_catalog(&src_dir, &install_dir);
+        rollback.created_ui_dir |= catalog.created_ui_dir;
         rollback.path_added = path_add(&install_dir)?;
         broadcast_environment_change();
         create_data_dir(&data_dir)?;

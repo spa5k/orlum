@@ -3,6 +3,8 @@
 //! The Lightsmith daemon / Windows service.
 
 #[cfg(windows)]
+mod catalog_install;
+#[cfg(windows)]
 pub mod daemon;
 pub mod hooks;
 #[cfg(windows)]

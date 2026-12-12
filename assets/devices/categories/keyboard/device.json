@@ -1,0 +1,89 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/keyboard",
+  "display_name": "Keyboard",
+  "short_name": "Keyboard",
+  "kind": "keyboard",
+  "images": {
+    "hero": {
+      "aspect": 2.5862,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 2.5862,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.057,
+            0.1724
+          ],
+          [
+            0.9437,
+            0.1724
+          ],
+          [
+            0.9437,
+            0.3034
+          ],
+          [
+            0.057,
+            0.3034
+          ],
+          [
+            0.057,
+            0.4345
+          ],
+          [
+            0.9437,
+            0.4345
+          ],
+          [
+            0.9437,
+            0.5655
+          ],
+          [
+            0.057,
+            0.5655
+          ],
+          [
+            0.057,
+            0.6966
+          ],
+          [
+            0.9437,
+            0.6966
+          ],
+          [
+            0.9437,
+            0.8276
+          ],
+          [
+            0.057,
+            0.8276
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

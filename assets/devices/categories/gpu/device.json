@@ -1,0 +1,71 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/gpu",
+  "display_name": "Graphics card",
+  "short_name": "Graphics card",
+  "kind": "gpu",
+  "images": {
+    "hero": {
+      "aspect": 2.0,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 2.0,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.5958,
+            0.2313
+          ],
+          [
+            0.9083,
+            0.2313
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "fans",
+      "label": "Fans",
+      "anchor": [
+        0.5208,
+        0.5083
+      ],
+      "side": "bottom",
+      "binds": "fan"
+    },
+    {
+      "id": "temperature",
+      "label": "Temperature",
+      "anchor": [
+        0.2583,
+        0.5083
+      ],
+      "side": "left",
+      "binds": "temp.gpu"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/spa5k/lightsmith/assets/devices/catalog.schema.json",
+  "title": "Lightsmith device catalog entry (device.json)",
+  "description": "One device model or device category: names, images, callouts, zone layouts and connectors. Positions are [x, y] normalized to the hero image box (0,0 top-left, 1,1 bottom-right). pack.json uses #/$defs/pack. See docs/assets.md. `lightsmith dev catalog check` enforces this schema and the rules it cannot express.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "display_name", "kind"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Editor hint, e.g. \"../../catalog.schema.json\". Ignored by Lightsmith."
+    },
+    "schema": {
+      "const": 1,
+      "description": "Entry format version."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^(categories/[a-z0-9_]+|[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*)$",
+      "description": "The entry folder relative to the catalog root: `<vendor>/<model>` or `categories/<kind>`."
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Full product name shown as plain text (never a logo)."
+    },
+    "short_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short name for tiles and navigation, e.g. \"Motherboard\"."
+    },
+    "vendor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Maker name as plain text."
+    },
+    "kind": {
+      "$ref": "#/$defs/kind"
+    },
+    "match": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/match" },
+      "description": "Keys that select this entry for a live device. Category entries have none: they are chosen by kind."
+    },
+    "inherits": {
+      "type": "string",
+      "description": "Another entry id (normally `categories/<kind>`) whose images, callouts, zones and connectors are used for anything this entry omits. One level only; categories cannot inherit."
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hero": { "$ref": "#/$defs/imageSet", "description": "Device page image, drawn about 480 px tall." },
+        "tile": { "$ref": "#/$defs/imageSet", "description": "Home and list image, drawn about 160 px tall." }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/connector" },
+      "description": "Motherboard and hub connectors."
+    },
+    "zones": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/zone" },
+      "description": "Per lighting zone: friendly name and where its lights are drawn."
+    },
+    "callouts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/callout" },
+      "description": "Labelled leader lines from points on the art."
+    },
+    "license": {
+      "$ref": "#/$defs/license"
+    }
+  },
+  "$defs": {
+    "kind": {
+      "enum": [
+        "motherboard", "dram", "gpu", "keyboard", "mouse", "mousepad", "headset", "cooler",
+        "fan_hub", "led_strip", "light", "speaker", "microphone", "system", "other"
+      ],
+      "description": "Device kind. Navigation uses it only when the daemon reports `other`."
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[x, y] in the hero image box, 0..1, origin top-left."
+    },
+    "side": {
+      "enum": ["left", "right", "top", "bottom"],
+      "description": "Which side of the anchor the label sits on."
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bus", "vid", "pid"],
+      "properties": {
+        "bus": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "Bus name from the device id: hid, net, os, virtual, ..." },
+        "vid": { "type": "string", "pattern": "^[0-9a-f]{4}$", "description": "Vendor id, 4 lower-case hex digits." },
+        "pid": { "type": "string", "pattern": "^[0-9a-f]{4}$", "description": "Product id, 4 lower-case hex digits." },
+        "model": { "type": "string", "minLength": 1, "description": "Compared case-insensitively with the device record's `model`." }
+      }
+    },
+    "imageSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aspect", "tint", "light"],
+      "properties": {
+        "aspect": { "type": "number", "exclusiveMinimum": 0, "description": "Width / height; must match the files within 2 %." },
+        "tint": {
+          "enum": ["theme", "none"],
+          "description": "`theme`: the SVG uses only the token colours #010101-#050505 and is recoloured to the theme. `none`: full-colour art drawn as is."
+        },
+        "light": { "$ref": "#/$defs/variant" },
+        "dark": { "$ref": "#/$defs/variant", "description": "Optional; the light variant is used when absent." }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "svg": { "type": "string", "pattern": "\\.svg$", "description": "SVG file in the entry folder." },
+        "png": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "1x": { "type": "string", "pattern": "\\.png$" },
+            "2x": { "type": "string", "pattern": "\\.png$" },
+            "4x": { "type": "string", "pattern": "\\.png$" }
+          },
+          "description": "PNG files per display scale."
+        }
+      }
+    },
+    "connector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "type", "anchor", "side"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "zone": { "type": "string", "minLength": 1, "description": "Daemon zone name; the UI shows its light count and state." },
+        "label": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["argb_header", "rgb_header", "fan_header", "pump_header", "usb"] },
+        "anchor": { "$ref": "#/$defs/point" },
+        "side": { "$ref": "#/$defs/side" }
+      }
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["zone", "layout"],
+      "properties": {
+        "zone": { "type": "string", "minLength": 1, "description": "Daemon zone name (case-insensitive), or `*` for the generic layout used for any zone the entry does not name." },
+        "friendly_name": { "type": "string", "minLength": 1 },
+        "editable_name": { "type": "boolean" },
+        "layout": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "leds"],
+              "properties": {
+                "type": { "const": "points" },
+                "leds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/point" }, "description": "One position per LED." }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "points"],
+              "properties": {
+                "type": { "const": "path" },
+                "points": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/point" }, "description": "Polyline; LEDs are spread evenly along it." },
+                "closed": { "type": "boolean", "default": false }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "rect"],
+              "properties": {
+                "type": { "const": "area" },
+                "rect": {
+                  "type": "array",
+                  "items": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "description": "[x, y, w, h]; the area shows the zone's average colour."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "callout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "anchor", "side"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "anchor": { "$ref": "#/$defs/point" },
+        "side": { "$ref": "#/$defs/side" },
+        "binds": {
+          "type": "string",
+          "pattern": "^(zone:.+|[a-z0-9_]+(\\.[a-z0-9_]+)*)$",
+          "description": "A property id or id prefix (e.g. buttons.4) or zone:<zone-name>. The UI hides the callout when the live device lacks it."
+        }
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spdx", "author", "source"],
+      "description": "Where the entry's art and metadata come from. Allowed: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, GPL-3.0-or-later (enforcement deferred; the checker warns).",
+      "properties": {
+        "spdx": { "type": "string" },
+        "author": { "type": "string" },
+        "source": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "pack": {
+      "title": "Lightsmith asset pack (pack.json)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "id", "name", "version", "license"],
+      "properties": {
+        "$schema": { "type": "string" },
+        "schema": { "const": 1 },
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Packs within one root are ordered by id." },
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "license": { "type": "string", "minLength": 1, "description": "SPDX id of the pack as a whole." },
+        "homepage": { "type": "string" }
+      }
+    }
+  }
+}

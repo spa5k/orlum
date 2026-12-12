@@ -137,6 +137,7 @@ impl HostDevice {
             caps: Caps::default(),
             min_frame_interval: Duration::from_secs(1),
             keepalive_interval: None,
+            model: None,
             firmware_version: bios_value("BIOSVersion"),
             properties: vec![
                 PropertySpec::number(

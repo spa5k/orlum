@@ -98,6 +98,14 @@ jobs:
           Copy-Item -Path "THIRD-PARTY-LICENSES" -Destination $stageDir
           Copy-Item -Path "README.md" -Destination $stageDir
           Copy-Item -Path $uiPublishDir -Destination (Join-Path $stageDir "ui") -Recurse
+          # Built-in device catalog (add-device-catalog-assets): ui/assets/devices/.
+          & (Join-Path $releaseDir "lightsmith.exe") dev catalog check assets/devices
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $releaseDir "lightsmith.exe") dev catalog index assets/devices --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $catalogDir = Join-Path $stageDir "ui/assets/devices"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $catalogDir) -Force | Out-Null
+          Copy-Item -Path "assets/devices" -Destination $catalogDir -Recurse
 
           Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -Force
 
@@ -121,6 +129,17 @@ jobs:
             Write-Error "Missing ui/Lightsmith.UI.exe in zip archive."
             exit 1
           }
+          $catalogRequired = @("ui/assets/devices/catalog.index.json", "ui/assets/devices/ATTRIBUTION.md")
+          foreach ($kind in @("motherboard", "dram", "gpu", "keyboard", "mouse", "mousepad", "headset", "cooler", "fan_hub", "led_strip", "light", "speaker", "microphone", "system", "other")) {
+            $catalogRequired += "ui/assets/devices/categories/$kind/device.json"
+          }
+          foreach ($required in $catalogRequired) {
+            if ($entries -notcontains $required) {
+              Write-Error "Missing $required in zip archive."
+              exit 1
+            }
+          }
+          Write-Host "Zip device catalog file count: $(($entries | Where-Object { $_ -like 'ui/assets/devices/*' }).Count)"
 
           $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)

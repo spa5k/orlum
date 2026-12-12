@@ -1,0 +1,49 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/led_strip",
+  "display_name": "Light strip",
+  "short_name": "Light strip",
+  "kind": "led_strip",
+  "images": {
+    "hero": {
+      "aspect": 5.3333,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 5.3333,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.0875,
+            0.5
+          ],
+          [
+            0.9297,
+            0.5
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

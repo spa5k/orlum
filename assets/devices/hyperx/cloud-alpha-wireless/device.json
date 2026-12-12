@@ -1,0 +1,23 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "hyperx/cloud-alpha-wireless",
+  "display_name": "HyperX Cloud Alpha Wireless",
+  "short_name": "Headset",
+  "vendor": "HyperX",
+  "kind": "headset",
+  "match": [
+    {
+      "bus": "hid",
+      "vid": "03f0",
+      "pid": "098d"
+    }
+  ],
+  "inherits": "categories/headset",
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art."
+  }
+}

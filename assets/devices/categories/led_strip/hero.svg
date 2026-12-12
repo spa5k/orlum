@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 60" fill="none">
+  <rect x="2" y="24" width="12" height="12" rx="2" fill="#010101"/>
+  <rect x="12" y="18" width="304" height="24" rx="6" fill="#020202" stroke="#010101" stroke-width="2"/>
+  <rect x="22" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="38" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="46.5" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="62.5" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="71" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="87" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="95.5" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="111.5" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="120" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="136" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="144.5" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="160.5" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="169" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="185" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="193.5" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="209.5" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="218" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="234" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="242.5" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="258.5" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="267" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="283" y="28" width="3" height="4" rx="1" fill="#040404"/>
+  <rect x="291.5" y="24" width="12" height="12" rx="2" fill="#050505" stroke="#010101" stroke-width="1"/>
+  <rect x="307.5" y="28" width="3" height="4" rx="1" fill="#040404"/>
+</svg>

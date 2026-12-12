@@ -259,6 +259,7 @@ pub(crate) fn build_device_info(
         caps,
         min_frame_interval: Duration::from_millis(spec.min_frame_interval_ms),
         keepalive_interval: spec.keepalive_ms.map(Duration::from_millis),
+        model: None,
         firmware_version: super::props::firmware_for(spec.kind),
         properties: super::props::specs_for(spec.kind).0,
     };
