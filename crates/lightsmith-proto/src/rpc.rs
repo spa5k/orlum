@@ -11,8 +11,8 @@ use crate::PROTOCOL_VERSION;
 use crate::types::{
     ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
     HelloParams, Notification, OffParams, ProfilesDeleteParams, ProfilesListParams,
-    ProfilesLoadParams, ProfilesSaveParams, Request, Response, SetColorParams, SetEffectParams,
-    SetModeParams, StateGetParams, StatusParams, SubscribeParams,
+    ProfilesLoadParams, ProfilesSaveParams, Request, ResizeZoneParams, Response, SetColorParams,
+    SetEffectParams, SetModeParams, StateGetParams, StatusParams, SubscribeParams,
 };
 
 /// JSON-RPC protocol version string.
@@ -220,6 +220,9 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         }
         "devices.rescan" => {
             decode_params::<DevicesRescanParams>(&method, params).map(Request::DevicesRescan)
+        }
+        "devices.resize_zone" => {
+            decode_params::<ResizeZoneParams>(&method, params).map(Request::DevicesResizeZone)
         }
         "state.get" => decode_params::<StateGetParams>(&method, params).map(Request::StateGet),
         "state.set_color" => {

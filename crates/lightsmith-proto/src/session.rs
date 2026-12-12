@@ -11,6 +11,22 @@ use crate::types::{
     SubscribeParams, SubscribeResult,
 };
 
+/// What the transport knows about the caller's privilege, passed with each request
+/// (add-zone-resize-cli design D3). Only `devices.resize_zone` reads it, and only in service
+/// scope. The default is "not elevated" so an unknown caller fails closed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct CallerPrivilege {
+    /// The caller's token is an elevated member of Administrators.
+    pub elevated: bool,
+}
+
+impl CallerPrivilege {
+    /// A caller with an elevated Administrators token.
+    pub const ELEVATED: Self = Self { elevated: true };
+    /// A caller without elevation (or whose privilege is unknown).
+    pub const UNPRIVILEGED: Self = Self { elevated: false };
+}
+
 /// Engine-side handler invoked by [`Session`] for authenticated requests.
 pub trait RequestHandler: Send + Sync {
     fn daemon_version(&self) -> String;
@@ -19,6 +35,17 @@ pub trait RequestHandler: Send + Sync {
     fn register_client(&self, client: &ClientInfo) -> Box<dyn Any + Send>;
     /// Every method except `daemon.hello` and `events.subscribe`. May block up to ~2 s (wait options).
     fn handle(&self, client: &ClientInfo, request: Request) -> Result<Response>;
+    /// [`RequestHandler::handle`] with the caller's privilege. Handlers that check
+    /// privilege (or wrap one that does) override it; the default ignores it.
+    fn handle_as(
+        &self,
+        client: &ClientInfo,
+        privilege: CallerPrivilege,
+        request: Request,
+    ) -> Result<Response> {
+        let _ = privilege;
+        self.handle(client, request)
+    }
 }
 
 /// Outcome of handling one request in [`Session::handle`].
@@ -64,11 +91,23 @@ impl Session {
         self.client.is_some()
     }
 
-    /// Process one decoded [`Request`] against `handler`.
+    /// Process one decoded [`Request`] against `handler` with an unknown (unprivileged)
+    /// caller.
     pub fn handle(
         &mut self,
         handler: &dyn RequestHandler,
         request: Request,
+    ) -> Result<SessionReply> {
+        self.handle_as(handler, request, CallerPrivilege::UNPRIVILEGED)
+    }
+
+    /// Process one decoded [`Request`] against `handler` on behalf of a caller with
+    /// `privilege`.
+    pub fn handle_as(
+        &mut self,
+        handler: &dyn RequestHandler,
+        request: Request,
+        privilege: CallerPrivilege,
     ) -> Result<SessionReply> {
         match request {
             Request::Hello(params) => self.handle_hello(handler, params),
@@ -82,7 +121,7 @@ impl Session {
                 match other {
                     Request::EventsSubscribe(params) => Ok(handle_subscribe(params)),
                     req => {
-                        let response = handler.handle(client, req)?;
+                        let response = handler.handle_as(client, privilege, req)?;
                         Ok(SessionReply::Response(response))
                     }
                 }

@@ -97,6 +97,10 @@ pub struct Zone {
     resizable: Option<RangeInclusive<usize>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     matrix: Option<MatrixMap>,
+    /// Driver default LED count of a resizable zone (used when nothing is configured).
+    /// Not part of the wire or file formats.
+    #[serde(skip)]
+    default_led_count: Option<usize>,
 }
 
 impl Zone {
@@ -116,6 +120,7 @@ impl Zone {
             leds: vec![led],
             resizable: None,
             matrix: None,
+            default_led_count: None,
         })
     }
 
@@ -157,6 +162,7 @@ impl Zone {
             leds,
             resizable,
             matrix: None,
+            default_led_count: None,
         })
     }
 
@@ -185,6 +191,7 @@ impl Zone {
             leds: built,
             resizable: None,
             matrix: None,
+            default_led_count: None,
         })
     }
 
@@ -259,6 +266,7 @@ impl Zone {
                 height,
                 cells: map,
             }),
+            default_led_count: None,
         })
     }
 
@@ -276,6 +284,7 @@ impl Zone {
             leds,
             resizable,
             matrix,
+            default_led_count: None,
         };
         zone.validate()?;
         Ok(zone)
@@ -439,6 +448,32 @@ impl Zone {
         }
         self.leds = build_linear_leds(&self.name, new_len);
         Ok(())
+    }
+
+    /// Set the driver default LED count of a resizable zone. Fails with `invalid_params`
+    /// when the zone is not resizable or `count` is outside its resizable range.
+    pub fn with_default_led_count(mut self, count: usize) -> Result<Self> {
+        match self.resizable {
+            Some(ref range) if range.contains(&count) => {
+                self.default_led_count = Some(count);
+                Ok(self)
+            }
+            Some(ref range) => Err(Error::invalid_params(format!(
+                "zone '{}' default length {count} is outside resizable range {}..={}",
+                self.name,
+                range.start(),
+                range.end()
+            ))),
+            None => Err(Error::invalid_params(format!(
+                "zone '{}' is not resizable and cannot have a default length",
+                self.name
+            ))),
+        }
+    }
+
+    /// Driver default LED count of a resizable zone, if the driver set one.
+    pub fn default_led_count(&self) -> Option<usize> {
+        self.default_led_count
     }
 
     pub fn name(&self) -> &str {

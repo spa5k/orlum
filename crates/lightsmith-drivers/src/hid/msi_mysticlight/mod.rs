@@ -29,30 +29,6 @@ pub const PID: u16 = 0x0076;
 /// Driver name.
 pub const DRIVER: &str = "msi_mysticlight";
 
-/// Configured LED count per zone (`[hid.msi_mysticlight]`), keyed by lowercased zone name.
-static ZONE_LEDS: std::sync::RwLock<std::collections::BTreeMap<String, usize>> =
-    std::sync::RwLock::new(std::collections::BTreeMap::new());
-
-/// Set the configured LED counts (called when the HID bus is built).
-pub fn configure(zone_leds: &std::collections::BTreeMap<String, usize>) {
-    let mut map = ZONE_LEDS
-        .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *map = zone_leds
-        .iter()
-        .map(|(k, v)| (k.trim().to_ascii_lowercase(), *v))
-        .collect();
-}
-
-/// Configured LED count for `zone`, if any.
-pub fn configured_leds(zone: &str) -> Option<usize> {
-    ZONE_LEDS
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&zone.to_ascii_lowercase())
-        .copied()
-}
-
 /// The MSI Mystic Light detector (registered before LampArray).
 pub static DETECTOR: MysticLightDetector = MysticLightDetector;
 

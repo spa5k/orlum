@@ -637,6 +637,25 @@ The following features are intentionally out of scope for the MVP and are not av
 - `[agents]` policy configuration in `config.toml`
 - Streamable-HTTP (or any non-stdio) MCP transport
 
+## Wrong number of lights on a strip (zone resize)
+
+Addressable headers and strips do not report how many lights are connected, so drivers use a
+default (60 per MSI Mystic Light header). Symptoms of a wrong count: only part of a strip
+lights up, or an effect looks compressed or cut off. `list_devices` reports each zone's
+`led_count` and `resizable` range, so compare it with what the user describes.
+
+There is **no MCP tool** to change a count, on purpose: the change is rare, persistent and
+machine-wide, and against the Windows service it needs an elevated terminal. Give the user the
+command to run themselves, from an elevated terminal (Run as administrator):
+
+```sh
+lightsmith zone resize <device-id> "<zone>" <count>
+lightsmith zone resize <device-id> "<zone>" --default   # back to the driver default
+```
+
+A non-elevated call against the service fails with `permission_denied`, reason
+`not_elevated` (exit 5). The new count applies immediately and is saved in `config.toml`.
+
 ## Troubleshooting
 
 - **Service not running (`daemon_unavailable`, exit `4`):** Run `lightsmith daemon status` to check connectivity. Ask the user to start the service (`lightsmithd start`) or install it (`lightsmithd install`) from an elevated prompt. If no service is installed, use `--standalone` (`lightsmith mcp --standalone`), or `lightsmithd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`).

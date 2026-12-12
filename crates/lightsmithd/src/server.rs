@@ -10,10 +10,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use lightsmith_core::{Error, Result};
-use lightsmith_engine::{Engine, Subscription};
+use lightsmith_engine::{Engine, HostMode, Subscription};
 use lightsmith_proto::frame::{read_frame_async, write_frame_async};
 use lightsmith_proto::rpc::{decode_request, encode_notification, encode_response};
-use lightsmith_proto::session::{RequestHandler, Session, SessionReply};
+use lightsmith_proto::session::{CallerPrivilege, RequestHandler, Session, SessionReply};
+use lightsmith_proto::types::Request;
 use tokio::io::{AsyncWrite, ReadHalf};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::{Notify, mpsc, watch};
@@ -179,6 +180,8 @@ async fn serve(
     handler: Arc<dyn RequestHandler>,
     _active: ActiveGuard,
 ) {
+    // Raw server-end handle, kept for the caller-privilege check (valid while the halves live).
+    let raw = pipe.as_raw_handle() as usize;
     let (rd, mut wr) = tokio::io::split(pipe);
     let (ftx, mut frx) = mpsc::channel::<FrameResult>(4);
     let reader = tokio::spawn(read_loop(rd, ftx));
@@ -202,7 +205,7 @@ async fn serve(
                     Step::Close
                 }
                 Some(Ok(Some(bytes))) => {
-                    handle_frame(&bytes, &engine, &handler, &mut session, &mut sub, &notify).await
+                    handle_frame(&bytes, raw, &engine, &handler, &mut session, &mut sub, &notify).await
                 }
             },
             _ = notify.notified(), if sub.is_some() => {
@@ -236,6 +239,7 @@ async fn serve(
 
 async fn handle_frame(
     bytes: &[u8],
+    raw_pipe: usize,
     engine: &Arc<Engine>,
     handler: &Arc<dyn RequestHandler>,
     session: &mut Option<Session>,
@@ -252,13 +256,14 @@ async fn handle_frame(
         Err((id, e)) => return Step::Reply(encode_response(id, &Err(e))),
     };
 
+    let privilege = caller_privilege(engine.mode(), raw_pipe, &request);
     let Some(mut s) = session.take() else {
         return Step::Close;
     };
     let eng = Arc::clone(handler);
     // `handle` may block up to ~2 s (wait options), so it runs on the blocking pool.
     let joined = tokio::task::spawn_blocking(move || {
-        let reply = s.handle(&*eng, request);
+        let reply = s.handle_as(&*eng, request, privilege);
         (s, reply)
     })
     .await;
@@ -277,6 +282,22 @@ async fn handle_frame(
         Err(e) => Err(e),
     };
     Step::Reply(encode_response(id, &result))
+}
+
+/// Caller privilege for one request (zone-resize design D3). Only `devices.resize_zone` in
+/// service scope needs it, so only then is the client's token checked. The `run` pipe is
+/// owner-only, so its caller is the user who started the daemon.
+fn caller_privilege(mode: HostMode, raw_pipe: usize, request: &Request) -> CallerPrivilege {
+    match (mode, request) {
+        (HostMode::Service, Request::DevicesResizeZone(_)) => {
+            let pipe = HANDLE(raw_pipe as *mut std::ffi::c_void);
+            CallerPrivilege {
+                elevated: crate::security::pipe_client_is_elevated_admin(pipe),
+            }
+        }
+        (HostMode::Service, _) => CallerPrivilege::UNPRIVILEGED,
+        _ => CallerPrivilege::ELEVATED,
+    }
 }
 
 /// Attach or replace the connection's subscription. An empty filtered list unsubscribes

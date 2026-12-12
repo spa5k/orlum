@@ -296,7 +296,10 @@ context: |
 
   Zone resize (add-zone-resize-cli):
   - Method: devices.resize_zone {id, zone, led_count | default: true} returns {id,
-    zone, led_count, previous, source} where source is config | default.
+    zone, led_count, previous, source, warnings?} where source is config | default.
+    Warning codes: `device_offline` (saved, applied when the device returns) and
+    `resize_pending` (the device has not confirmed yet). Error reasons:
+    `out_of_range` (invalid_params) and `not_elevated` (permission_denied).
   - It is persisted to config.toml as `[zones."<device-id>"]` with `"<zone-name>" =
     <count>`, and applied without a restart. It is the first IPC method that writes
     config.toml and the first that needs elevation: in service scope the calling

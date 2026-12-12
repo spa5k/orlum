@@ -105,6 +105,43 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 
 `mode` is `service | run | standalone`; `scan` is `running | complete`; all timestamps are RFC 3339 UTC strings.
 
+## Zone resize (`devices.resize_zone`)
+
+Advertised as the `zone_resize` capability in `daemon.hello`.
+
+| Params | Result |
+| --- | --- |
+| `{id, zone, led_count}` or `{id, zone, default: true}` | `{id, zone, led_count, previous, source, warnings?}` |
+
+- `id` is an exact device id (never a selector). `zone` matches a zone name
+  case-insensitively; the result carries the canonical name. Exactly one of `led_count` and
+  `default: true` must be given, otherwise `invalid_params`.
+- `source` is `config` (the count comes from `config.toml`) or `default` (the driver default).
+  `warnings` is present only when non-empty, e.g. `device_offline` when the device has no open
+  handle: the count is saved and applied at its next open.
+- Errors: unknown device or zone `not_found`; a zone without a resizable range `unsupported`;
+  `led_count` outside the range `invalid_params` with reason `out_of_range` (the hint states the
+  range); `config.toml` unreadable, unparseable or not replaceable `internal` (the hint names
+  the path; nothing is applied).
+- **Privilege:** the first method that needs elevation. In service scope the daemon checks the
+  pipe client's token (impersonate, open the thread token, revert) and accepts the call only
+  from an elevated member of Administrators; anyone else gets `permission_denied` with reason
+  `not_elevated` and nothing changes. In `lightsmithd run` (owner-only pipe) and standalone mode
+  the current user may call it. No other method's privilege changes.
+- **Persistence:** written to `config.toml` in the data directory as
+  `[zones."<device-id>"]` `"<zone>" = <count>` (`default: true` removes the key, and the table
+  when it is empty). The rest of the file, comments included, is preserved, and the file is
+  replaced atomically. The daemon writes no other part of `config.toml`.
+- **Apply:** the resize goes through the device's ordered command queue, so it never
+  interleaves with a frame. A `static` per-LED colour list is refitted (the zone's part is
+  truncated, or padded by repeating its last colour), a running effect is restarted over the
+  new LED positions, and `device.changed` (plus `state.changed` when colours were refitted) is
+  emitted. A saved state or profile applied to a device of another length is refitted the same
+  way.
+- **Count precedence at device open:** `[zones."<device-id>"]`, the legacy driver section
+  (`[hid.msi_mysticlight]`), the driver default, then the count the controller reports, clamped
+  to the zone's range (a clamped value adds a `config_invalid` warning to `daemon.status`).
+
 ## Notifications
 
 Connections receive notifications only after `events.subscribe`. Omitting `events` subscribes to all; unknown names are ignored; repeated calls replace the subscription set. Each subscriber has a bounded queue (capacity 256) that coalesces `state.changed` and `device.changed` per device at >=75% full and disconnects on overflow.

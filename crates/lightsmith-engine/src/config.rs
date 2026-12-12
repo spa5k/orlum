@@ -116,6 +116,10 @@ impl OnExitConfig {
     }
 }
 
+/// `[zones."<device-id>"]` tables: device id (as written, unknown ids kept) to zone name
+/// to LED count. Counts are kept as written; the engine clamps them to the zone's range.
+pub type ZonesConfig = BTreeMap<String, BTreeMap<String, usize>>;
+
 /// Typed, validated `config.toml`.
 #[derive(Debug, Clone, Default)]
 pub struct EngineConfig {
@@ -129,6 +133,8 @@ pub struct EngineConfig {
     pub hid: HidConfig,
     /// `[wled]`, validated (defaults when absent; entries with an empty host dropped).
     pub wled: WledConfig,
+    /// `[zones."<device-id>"]`: configured LED count per zone name (zone-resize D2).
+    pub zones: ZonesConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -225,6 +231,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "daemon" => load_daemon(value, &mut cfg.daemon, &mut warnings),
             "on_exit" => load_on_exit(value, &mut cfg.on_exit, &mut warnings),
             "virtual" => load_virtual(value, &mut cfg.r#virtual, &mut warnings),
+            "zones" => load_zones(value, &mut cfg.zones, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -286,6 +293,32 @@ fn load_buses(value: &toml::Value, out: &mut BusesConfig, warnings: &mut Vec<War
                 "a boolean",
                 &default.to_string(),
             )),
+        }
+    }
+}
+
+fn load_zones(value: &toml::Value, out: &mut ZonesConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("zones", value, warnings) else {
+        return;
+    };
+    for (id, zones) in t {
+        let key = format!("zones.\"{id}\"");
+        let Some(zones) = expect_table(&key, zones, warnings) else {
+            continue;
+        };
+        let entry = out.entry(id.clone()).or_default();
+        for (zone, n) in zones {
+            match n.as_integer().and_then(|n| usize::try_from(n).ok()) {
+                Some(n) => {
+                    entry.insert(zone.clone(), n);
+                }
+                None => warnings.push(invalid(
+                    &format!("{key}.\"{zone}\""),
+                    n,
+                    "a non-negative LED count",
+                    "the driver default",
+                )),
+            }
         }
     }
 }

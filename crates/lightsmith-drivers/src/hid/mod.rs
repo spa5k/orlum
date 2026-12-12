@@ -34,7 +34,8 @@ pub struct HidConfig {
     /// Hotplug debounce in milliseconds.
     pub debounce_ms: u64,
     /// `[hid.msi_mysticlight]`: LED count per ARGB header zone (e.g. `"JARGB 1" = 30`).
-    /// Headers not listed keep the count read from the controller.
+    /// Legacy fallback: `[zones."<device-id>"]` wins; headers listed in neither get the
+    /// driver default (the engine resolves the count, zone-resize design D4).
     pub msi_mysticlight: std::collections::BTreeMap<String, usize>,
 }
 
@@ -161,7 +162,6 @@ impl Bus for HidBus {
 
 /// Build the HID bus.
 pub fn bus(cfg: &HidConfig) -> Box<dyn Bus> {
-    msi_mysticlight::configure(&cfg.msi_mysticlight);
     Box::new(HidBus {
         cfg: cfg.clone(),
         #[cfg(windows)]

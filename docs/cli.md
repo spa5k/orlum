@@ -174,6 +174,49 @@ answers `unsupported` (exit 8).
   It exits 0 unless a device `failed`; devices that are not connected are `absent`.
 - `profile save` needs the daemon and exits 2 with `--standalone`.
 
+## Zones
+
+Addressable (ARGB) headers and strips cannot tell how many lights are plugged into them, so
+each driver gives such a zone a default count (60 per MSI Mystic Light header; see
+[supported-devices.md](supported-devices.md)). If only part of a strip lights up, or an effect
+looks squashed, set the real count:
+
+| Command | Effect |
+| --- | --- |
+| `zone resize <device> <zone> <count>` | Set the number of lights on a resizable zone and save it |
+| `zone resize <device> <zone> --default` | Remove the saved count and use the driver default again |
+
+- `<device>` is a device id, or a selector that matches exactly one device (`kind:motherboard`).
+  A selector that matches several devices exits 2 (`invalid_params`) and the hint lists their
+  ids. `<zone>` is matched case-insensitively; quote names with spaces (`"JARGB 1"`).
+- The change applies at once, without a restart, and is saved to `config.toml` as
+  `[zones."<device-id>"]` `"<zone>" = <count>`. Comments and other settings in the file are
+  kept.
+- **Elevation:** against the Windows service, run it from an elevated terminal (Run as
+  administrator). Otherwise it exits 5 (`permission_denied`, reason `not_elevated`) and changes
+  nothing. With `lightsmithd run` and `--standalone` the current user may run it (standalone
+  writes the user-scope `config.toml`).
+- A count outside the zone's range exits 2 (`invalid_params`, reason `out_of_range`; the hint
+  gives the range). A zone with a fixed number of lights exits 8 (`unsupported`). An unknown
+  device or zone exits 3. A count that is not a whole number exits 2 (`usage`).
+- If the device is offline, the count is still saved and applies when it opens again (a
+  `device_offline` warning says so).
+- `lightsmith info <device>` shows each zone's current count and range.
+
+```sh
+lightsmith zone resize kind:motherboard "JARGB 1" 30
+# JARGB 1: 60 -> 30 lights (saved)
+lightsmith zone resize kind:motherboard "JARGB 1" --default
+# JARGB 1: 30 -> 60 lights (driver default)
+lightsmith --json zone resize kind:motherboard "JARGB 1" 30
+# {"schema":"lightsmith.v1","ok":true,"data":{"id":"...","zone":"JARGB 1","led_count":30,"previous":60,"source":"config"}}
+```
+
+`source` is `config` when the count comes from `config.toml` and `default` when it is the
+driver default. A count is chosen in this order: `[zones."<device-id>"]`, the older
+`[hid.msi_mysticlight]` section, the driver default, then what the controller reports. A saved
+count outside the zone's range is clamped and `daemon status` shows a `config_invalid` warning.
+
 ## Standalone mode
 
 `lightsmith --standalone` runs the engine in the CLI's own process as the current user:

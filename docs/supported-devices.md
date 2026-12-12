@@ -7,7 +7,7 @@
 | Bus | Driver | Devices matched | Direct | Hardware modes | RGBW | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
 | `virtual` | `virtual` | Opt-in demo devices (disabled by default) | Yes | Yes | Strip optional | Automated tests |
-| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | Smoke-tested on MAG X870E TOMAHAWK WIFI; set LED counts per header in `[hid.msi_mysticlight]` |
+| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | Smoke-tested on MAG X870E TOMAHAWK WIFI; 60 LEDs per header by default, change with `lightsmith zone resize` |
 | `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | Compile & golden-tested only (no hardware test yet) |
 | `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | Unit & fake-controller tested (no ESP32 hardware test yet) |
 
@@ -36,11 +36,31 @@ The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor co
 
 - **Variant:** chosen from the report descriptor. Only the 761 variant (feature `0x50` setup 290 bytes, `0x51` per-LED 727 bytes) is driven. Legacy 112/162/185-byte controllers (report `0x52`) and unknown layouts are published as `unsupported` with a hint; nothing is written.
 - **Board config:** from `HKLM\HARDWARE\DESCRIPTION\System\BIOS\BaseBoardProduct`, matched against the upstream 761 board table. Unknown boards, and boards with an IO Shield (JPIPE 1) zone, are published as `unsupported` with the board name in the hint.
-- **Zones:** `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`: linear, resizable `0..=240`, initial length read from the controller (0 if unset — resize the zones to the LEDs actually connected).
+- **Zones:** `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`: linear, resizable `0..=240`, **60 LEDs each by default** (see [Default LED counts](#default-led-counts)). Set the real count with `lightsmith zone resize`.
 - **Modes:** `Direct` only (per-LED). The 761 protocol has no hardware effects upstream.
 - **Safety:** opening is read-only. Writes are built from the setup report read at open (only the header rows' direct-mode bytes and LED counts change; the trailing presumed save byte is forced to 0), sent only when they differ, and every report's id and exact length are checked before sending. `save_to_flash` returns `unsupported`. Close restores nothing; a power cycle brings back the board's own lighting.
 - **Conflicts:** MSI Center, OpenRGB and SignalRGB drive the same controller; quit them first.
 - **Current status:** read-only probe verified on the owner's MAG X870E TOMAHAWK WIFI; **live writes not yet tested**.
+
+## Default LED counts
+
+Addressable zones cannot report how many lights are attached, so each driver with resizable
+zones has a default. Change a count with `lightsmith zone resize <device> <zone> <count>` (see
+[cli.md](cli.md#zones)); it is saved as `[zones."<device-id>"]` in `config.toml`.
+
+| Driver | Zones | Default | Range |
+| --- | --- | --- | --- |
+| `msi_mysticlight` | `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3` | 60 | `0..=240` |
+| `virtual` | strip `Main` | the strip's configured length (60 unless set in `[virtual]`) | `1..=300` |
+| `wled` | — | not resizable (the controller reports its own count) | — |
+| `lamparray` | — | not resizable (the device reports its lamps) | — |
+
+The count is chosen in this order: `[zones."<device-id>"]`, the older `[hid.msi_mysticlight]`
+section (still honoured; `[zones]` wins when both name the zone), the driver default, then the
+count the controller reports. 60 is often not the real length; lights beyond the configured
+count stay dark, and a count above the real strip only lays effects out over lights that are
+not there. On the 761 Mystic Light variant the per-LED report has a fixed size, so the count
+costs nothing on the wire.
 
 ## Generic HID LampArray (`hid` bus)
 
