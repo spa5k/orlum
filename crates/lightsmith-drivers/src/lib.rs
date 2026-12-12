@@ -563,7 +563,9 @@ fn buses_ungated(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     }
     #[cfg(all(windows, feature = "os-sensors"))]
     if let Some(os_cfg) = &cfg.sensors {
-        list.push(Box::new(os::OsBus::new(os_cfg.clone())));
+        list.push(Box::new(
+            os::OsBus::new(os_cfg.clone()).with_gate(cfg.gate.clone()),
+        ));
     }
     let _ = cfg;
     list

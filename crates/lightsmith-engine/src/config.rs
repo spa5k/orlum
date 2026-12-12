@@ -130,6 +130,9 @@ pub struct SensorsConfig {
     pub enabled: Option<bool>,
     /// Read NVIDIA GPUs through the system's NVML library.
     pub nvml: bool,
+    /// Look for NVIDIA illumination zones through the system's NVAPI library (experimental
+    /// driver `nvapi_illum`; also needs `[drivers]` to allow it).
+    pub nvapi: bool,
     /// Sensor poll interval in milliseconds (at least 1000).
     pub interval_ms: u64,
 }
@@ -139,6 +142,7 @@ impl Default for SensorsConfig {
         Self {
             enabled: None,
             nvml: true,
+            nvapi: true,
             interval_ms: SENSORS_DEFAULT_INTERVAL_MS,
         }
     }
@@ -378,6 +382,10 @@ fn load_sensors(value: &toml::Value, out: &mut SensorsConfig, warnings: &mut Vec
             "nvml" => match v.as_bool() {
                 Some(b) => out.nvml = b,
                 None => warnings.push(invalid("sensors.nvml", v, "a boolean", "true")),
+            },
+            "nvapi" => match v.as_bool() {
+                Some(b) => out.nvapi = b,
+                None => warnings.push(invalid("sensors.nvapi", v, "a boolean", "true")),
             },
             "interval_ms" => match v.as_integer().and_then(|n| u64::try_from(n).ok()) {
                 Some(n) if n >= SENSORS_MIN_INTERVAL_MS => out.interval_ms = n,
