@@ -465,3 +465,13 @@ The iCUE device database (names, PIDs, effect metadata) ships inside the downloa
   - The Corsair-wide `CorsairDeviceGuard` idea: a process-wide/global mutex serialising access to Corsair HID devices is worth porting because several Corsair devices break under concurrent writes.
 - **Avoid:** the `0x13` hardware-profile property on legacy peripherals (profile store), DRAM configuration buffer 0 (command list), and leaving V2 peripherals in software mode on close (volume-knob freeze). Always return devices to hardware mode on shutdown.
 - **iCUE SDK:** only as an optional integration bridge for users who insist on running iCUE; never the primary driver path (requires iCUE running, equal elevation, and third-party control enabled).
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- MM800 is matched by usage page `ffc2` only, not by "interface 1".
+- HeadsetControl's upstream is `Sapd/HeadsetControl`.
+- Void V2 receivers: HeadsetControl opens interface 4 with no usage, not usage page FF42.
+- Virtuoso SE receiver: interface 3.

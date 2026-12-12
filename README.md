@@ -218,6 +218,14 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
 - **Virtual devices** — opt-in demo set (strip, 104-key keyboard, 4 DRAM modules, mouse) for development and testing.
 - **Generic HID LampArray** — USB/Bluetooth devices exposing HID Usage Page `0x59` (compile-verified; no physical hardware test yet).
 - **WLED controllers** — networked strips over UDP DDP (`4048`), with automatic `_wled._tcp` mDNS discovery or manual `[[wled.device]]` hosts in `config.toml`.
+- **Experimental drivers (off until you turn them on)** — written from public protocol notes and not yet confirmed on real hardware:
+  - **Protocol packs:** 52 TOML-described HID drivers covering 292 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
+  - **Generic keyboards and mice:** QMK/VIA keyboards and Logitech HID++ devices.
+  - **OpenRGB bridge:** devices from a running OpenRGB SDK server.
+  - **Network lights:** Govee (LAN control), Elgato Key Light, Nanoleaf.
+  - **NVIDIA graphics card lighting** through the installed NVIDIA driver (NVAPI).
+
+  Enable one with `[drivers] enable = ["<driver>"]` in `config.toml`, or all with `experimental = true`.
 
 See [docs/supported-devices.md](docs/supported-devices.md) for details, conflict detection, and limitations.
 

@@ -409,3 +409,12 @@ Nothing in this file has been tested on hardware by the author.
     — clearly code, not templates.
   - HUE+ serial (COM port at 256000 baud) — small dedicated driver.
   - E-series PSUs (`7793:*`, SeaSonic protocol) — separate driver, lower priority.
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- Kraken X3 status reports start `0x75 0x02` (liquidctl test data). `0x75 0x01` is the Z3 / 2023 reply.
+- The apply packet with bytes 10/12/15 = 0x64/0x32/0x01 is HUE 2 (Smart Device V2) only. liquidctl's Kraken X3 / Z3 apply uses byte 7 = 0x08 and byte 10 = 0x80.
+- Kraken X2: the logo is GRB and the ring is RGB, not the other way round.

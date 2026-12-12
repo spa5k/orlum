@@ -3,7 +3,7 @@
 ## 1. Brand research
 
 - [ ] 1.1 Run analyzer helpers per brand group; each writes `docs/protocols/<brand>.md` with sources, licence tags, device tables, packet layouts and confidence. Verify that each file has the seven sections and that no vendor code is pasted.
-- [ ] 1.2 Extend `docs/protocols/README.md` with the brand-note kind and an index of the notes. Verify links resolve.
+- [x] 1.2 Extend `docs/protocols/README.md` with the brand-note kind and an index of the notes. Verify links resolve.
 
 ## 2. Driver gating
 
@@ -22,7 +22,7 @@
 
 ## 4. Packs from the research
 
-- [ ] 4.1 Write packs for the families the notes rate medium or high confidence and that fit schema 1, each with at least one example per packet kind. Review every pack against a second source. Verify with `lightsmith dev pack check`.
+- [x] 4.1 Write packs for the families the notes rate medium or high confidence and that fit schema 1, each with at least one example per packet kind. Review every pack against a second source. Verify with `lightsmith dev pack check`.
 - [x] 4.2 Add packs or properties for the owner's devices where the notes allow (HyperX Cloud Alpha Wireless battery, Compx receiver, SC900 Pro). Verify with examples; record owner verification steps in `docs/hardware-inventory.md`.
 
 ## 5. Generic HID drivers
@@ -48,7 +48,7 @@
 ## 9. Catalog and docs
 
 - [x] 9.1 Add `tools/gen-pack-docs.py`, which writes `docs/supported-devices-packs.md` (every pack and device) from the packs. No per-device catalog entries are generated (design D10). Verify by running it and `lightsmith dev catalog check`.
-- [ ] 9.2 Update `docs/supported-devices.md` (every driver and pack with stability and how to enable it), `docs/PLAN.md` §18g, `README.md` device summary and `docs/hardware-inventory.md` (owner verification steps).
+- [x] 9.2 Update `docs/supported-devices.md` (every driver and pack with stability and how to enable it), `docs/PLAN.md` §18g, `README.md` device summary and `docs/hardware-inventory.md` (owner verification steps).
 - [ ] 9.3 Run the full CI command list from `AGENTS.md` and the Linux portable builds where possible. Verify all pass before each merge to main.
 
 ## 10. Owner verification (needs the owner)

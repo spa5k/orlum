@@ -336,3 +336,10 @@ Nothing in this file has been tested on hardware by the author.
   - Firmware-string sniffing to pick the right variant on `0cf2:a101` (AL v1.7 HID vs AL v1.0
     control transfers) and `0cf2:a100` (only fw v1.8 is supported by the SL driver).
   - SL Infinity fan-array mapping (two HID channels per fan) as a layout translation layer.
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- Strimer L Connect brightness: OpenRGB's Direct mode sends brightness byte 0x08, which the table above calls 0%. Unresolved; the pack keeps the bytes OpenRGB sends and is rated low confidence.

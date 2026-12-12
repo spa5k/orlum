@@ -397,3 +397,13 @@ Packaging and static inspection findings (no binary was run, no decompiler used 
 - **Real code beyond a simple driver**: Alloy Elite/FPS RGB needs the two per-key offset remap tables as data; the Alloy Origins Core needs its GRB run-length frame packing and a 50 ms keep-alive task; the Cloud Stinger Core Wireless needs the fresh-reply polling discipline.
 - **Not recommended early**: headset EQ/7.1 features on the DSP boxes (toggle/DSP-restart pitfalls, NGENUITY interference), QuadCast 2 (unmapped protocol), DRAM (see kingston-fury.md - requires an SMBus access layer, a separate infrastructure decision).
 - **Safety**: exclude from any generated protocol pack the opcodes `D2`-companion save `de ff` (Dart), `87 01` (Cloud 3), the QuadCast save transactions (`53`/`23` + EOT), and the QuadCast 2 S save sequence - these write device flash. All other documented traffic is runtime-only.
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- The Alloy Origins family is not a simple template: each colour is sent as `81 R G B` and key positions are skipped.
+- Alloy Origins 2 65 has 74 LEDs, not 76.
+- Cloud II Wireless (03f0:0696 / 018b) is selected by usage ff90:0303; HeadsetControl hints interface 0, not 3.
+- Cloud III S Wireless (03f0:02cc) was missing from the device table; HeadsetControl supports its battery read.

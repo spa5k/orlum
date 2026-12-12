@@ -408,3 +408,16 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 - **Needs real code:** Rival 650 (four-packet stateful sequence with mirrored fields), Rival 700 (578-byte feature with repeated zone field), Sensei family RGB-gradient builder (duration/percent encoding), Apex 111-key key-code mapping plus the Gen1→Gen3 firmware-version probe, Arctis Nova chatmix/stateful frame skipping (`0xB0` drain), and wireless read-back synchronisation. None of this is large; one driver module per family suffices.
 - **Never implement:** any save command (`0x09` legacy, `0x59` Sensei, `0x11` Aerox, `06 09`/`00 09` headsets, Apex 3 TZone `06 00 08`+`09`) — they write the device's onboard profiles/EEPROM; Lightsmith should drive volatile state only. The Rival 3 Wireless save must be skipped even if a future capture suggests it works.
 - **Bridge, not dependency:** GameSense HTTP is the right answer for "any SteelSeries device while GG runs", but Lightsmith's native drivers should claim devices directly; if both are active they will fight over the hardware.
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- Sensei TEN / Sensei 310 / Rival 310 colour packets are output reports, not feature reports.
+- Aerox 5: the fourth zone is a separate "Reactive" command (0x26), not the layout of the other three.
+- Rival 3 is matched by interface 3 only; the source gives no `ffc0` usage page.
+- Aerox 3/5/9: OpenRGB sends feature report 0x2d on open. Its own comment says that packet sets DPI presets, so the packs leave it out. If colours do not apply on hardware, look there first.
+- HeadsetControl's upstream is `Sapd/HeadsetControl`.
+- Arctis 1 and Arctis 9: status byte 0xFF is marked unused by HeadsetControl; it does not mean charging or offline.
+- Arctis 7+ and GameBuds are Nova-class, not "legacy 31-byte". The 7+ (offline flag in byte 1), Nova 7 (state in byte 3) and Nova 5 / 3P (level in byte 3, charging in byte 4) have different reply layouts.

@@ -288,3 +288,10 @@ Vendor DLLs a third-party program could load at run time: `MysticLight_SDK.dll` 
 - **Needs real code**: the GPU I²C transports (NvAPI marshalling, port selection ≠ 1, 20 ms pacing, block writes with BGR order); the 185 per-LED `0x53` direct path and the 112/162 zone-based direct switching; the 761 setup-array + five-packet flow (already implemented in Lightsmith — extend, don't rewrite); SteelSeries laptop KLC/ALC (matrix maps and 30-LED chunking with commit); Clutch GM11 (palette upload state machine); CoreLiquid fan/display features (status feeds are mandatory for fan control).
 - **Avoid**: the `0x52` save byte (last byte, 185-family and CoreLiquid `0xB8`), the GPU `0x3F` commit in automatic flows, the monitor store-flash bytes (`0x71` offset 77, `0x72` offset 167), and the disabled "untested" motherboard PID list (upstream documented a bricking risk there).
 - **Priority order for Lightsmith**: (1) Mystic Light 112/162/185 motherboard variants (biggest installed base, minimal code once the `0x52` template exists); (2) CoreLiquid K360 lighting (reuses the same template; fans/properties later); (3) MSI GPU v1/v2 I²C; (4) keyboards (GK30 and MysticLight64 via protocol pack, KLC/ALC with real code); (5) Clutch GM11 and monitors; (6) Mystic Light SMBus/SuperIO paths and the SDK bridge last.
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- The 3-zone laptop keyboard (1770:ff00) uses feature reports with report id 1, not output reports, and writes regions 1-7 (4 LEDs), not three zones.
