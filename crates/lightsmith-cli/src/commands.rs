@@ -43,7 +43,7 @@ const DYNAMIC_LIGHTING_MANUAL_STEPS: &str =
 
 /// Which per-device outcomes make a mutation succeed for the CLI exit code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ExitRule {
+pub(crate) enum ExitRule {
     /// `state.*`: exit 0 only if some device is `applied` or `deferred`.
     AnyAppliedOrDeferred,
     /// `profiles.load`: exit 0 unless some device `failed` (`absent`/`skipped` alone is still 0).
@@ -351,6 +351,7 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
                         name,
                         overwrite: force,
                         selector,
+                        ..ProfilesSaveParams::default()
                     })
                     .await?;
                 out.emit(&saved, &[], || out.render_profile_saved(&saved));
@@ -364,6 +365,11 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
                 Ok(())
             }
         },
+        Command::Scene(args) => {
+            crate::scene::check(&args, globals.standalone)?;
+            let conn = Session::open(&globals).await?;
+            crate::scene::run(args, conn.client(), conn.engine(), out).await
+        }
         Command::Mcp => mcp(&globals).await,
         Command::Zone(args) => {
             crate::zone::check(&args)?;
@@ -580,7 +586,7 @@ async fn effect_run(
 }
 
 /// Print a mutation result and apply the contract exit rule.
-fn mutation_exit(
+pub(crate) fn mutation_exit(
     result: &MutationResult,
     rule: ExitRule,
     standalone_engine: Option<&Engine>,

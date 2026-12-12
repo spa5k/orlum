@@ -6,13 +6,14 @@ use std::sync::{Mutex, MutexGuard};
 
 mod handler;
 mod io;
+mod preview;
 mod profiles;
 mod schema;
 mod state;
 
 pub use handler::ProfilesHandler;
 pub use io::atomic_write;
-pub use profiles::ProfileStore;
+pub use profiles::{MetaPatch, ProfileStore};
 pub use schema::CURRENT_SCHEMA;
 pub use state::{
     DEFAULT_DEBOUNCE, DEFAULT_MAX_DELAY, StateFileStore, WARN_STATE_ENTRY_SKIPPED,

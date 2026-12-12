@@ -151,7 +151,8 @@ impl RequestHandler for Engine {
             Request::ProfilesList(_)
             | Request::ProfilesLoad(_)
             | Request::ProfilesSave(_)
-            | Request::ProfilesDelete(_) => Err(Error::unsupported(
+            | Request::ProfilesDelete(_)
+            | Request::ProfilesSetMeta(_) => Err(Error::unsupported(
                 "profiles are not available in this build",
             )
             .with_hint("Profiles arrive in a later Lightsmith version.")),

@@ -129,6 +129,9 @@ pub enum Command {
     /// List, load, save, or delete lighting profiles.
     Profile(ProfileArgs),
 
+    /// List, switch, save, edit or delete scenes (a scene is a saved profile).
+    Scene(crate::scene::SceneArgs),
+
     /// Fix known lighting environment conflicts.
     Fix(FixArgs),
 

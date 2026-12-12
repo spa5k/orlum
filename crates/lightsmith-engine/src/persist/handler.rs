@@ -11,12 +11,12 @@ use lightsmith_proto::session::{CallerPrivilege, RequestHandler};
 use lightsmith_proto::types::{
     ClientInfo, DevicesListParams, EffectsListParams, Notification, ProfileAction,
     ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListResult, ProfilesLoadParams,
-    ProfilesSaveParams, Request, Response, capabilities,
+    ProfilesSaveParams, ProfilesSetMetaParams, Request, Response, capabilities,
 };
 
 use crate::Engine;
 use crate::hooks::DesiredSnapshot;
-use crate::persist::profiles::{ProfileStore, normalize_name};
+use crate::persist::profiles::{MetaPatch, ProfileStore, normalize_name};
 use crate::persist::schema::validate_effect_against_infos;
 
 /// Wraps [`Engine`] and handles `profiles.*`; every other method is delegated unchanged.
@@ -29,6 +29,7 @@ impl ProfilesHandler {
     /// Wrap `engine` with `store` and advertise the `profiles` capability.
     pub fn new(engine: Arc<Engine>, store: ProfileStore) -> Arc<ProfilesHandler> {
         engine.add_capability(capabilities::PROFILES);
+        engine.add_capability(capabilities::SCENE_META);
         Arc::new(Self { engine, store })
     }
 
@@ -43,12 +44,20 @@ impl ProfilesHandler {
     }
 
     fn handle_list(&self) -> Result<Response> {
-        let profiles = self.store.list()?;
+        let profiles = self
+            .store
+            .list_with_previews(self.engine.effect_provider.as_deref())?;
         Ok(Response::ProfilesList(ProfilesListResult { profiles }))
     }
 
     fn handle_save(&self, client: &ClientInfo, p: ProfilesSaveParams) -> Result<Response> {
         let normalized = normalize_name(&p.name)?;
+        let patch = MetaPatch {
+            display_name: p.display_name.map(Some),
+            icon: p.icon.map(Some),
+            order: p.order.map(Some),
+        }
+        .validated()?;
         let selected_ids = match p.selector {
             Some(selector) => Some(self.resolve_selector(client, selector)?),
             None => None,
@@ -71,7 +80,9 @@ impl ProfilesHandler {
             snapshot.insert(id, entry);
         }
 
-        let result = self.store.save(&normalized, &snapshot, p.overwrite)?;
+        let result = self
+            .store
+            .save_with_meta(&normalized, &snapshot, p.overwrite, &patch)?;
         self.engine.publish(Notification::ProfileChanged {
             name: result.name.clone(),
             action: ProfileAction::Saved,
@@ -146,6 +157,27 @@ impl ProfilesHandler {
         Ok(Response::ProfilesDelete(ProfilesDeleteResult {}))
     }
 
+    /// `profiles.set_meta` (add-scenes design D3): change scene metadata only. The saved
+    /// sources and the active profile are left alone.
+    fn handle_set_meta(&self, p: ProfilesSetMetaParams) -> Result<Response> {
+        let normalized = normalize_name(&p.name)?;
+        let patch = MetaPatch {
+            display_name: p.display_name,
+            icon: p.icon,
+            order: p.order,
+        }
+        .validated()?;
+        self.store.set_meta(&normalized, &patch)?;
+        let summary = self
+            .store
+            .summary(&normalized, self.engine.effect_provider.as_deref())?;
+        self.engine.publish(Notification::ProfileChanged {
+            name: normalized,
+            action: ProfileAction::Updated,
+        });
+        Ok(Response::ProfilesSetMeta(summary))
+    }
+
     fn resolve_selector(
         &self,
         client: &ClientInfo,
@@ -174,8 +206,10 @@ impl RequestHandler for ProfilesHandler {
 
     fn capabilities(&self) -> Vec<String> {
         let mut caps = self.engine.capabilities();
-        if !caps.iter().any(|c| c == capabilities::PROFILES) {
-            caps.push(capabilities::PROFILES.to_owned());
+        for cap in [capabilities::PROFILES, capabilities::SCENE_META] {
+            if !caps.iter().any(|c| c == cap) {
+                caps.push(cap.to_owned());
+            }
         }
         caps
     }
@@ -190,6 +224,7 @@ impl RequestHandler for ProfilesHandler {
             Request::ProfilesSave(p) => self.handle_save(client, p),
             Request::ProfilesLoad(p) => self.handle_load(client, p),
             Request::ProfilesDelete(p) => self.handle_delete(p),
+            Request::ProfilesSetMeta(p) => self.handle_set_meta(p),
             other => self.engine.handle(client, other),
         }
     }
@@ -204,7 +239,8 @@ impl RequestHandler for ProfilesHandler {
             Request::ProfilesList(_)
             | Request::ProfilesSave(_)
             | Request::ProfilesLoad(_)
-            | Request::ProfilesDelete(_) => self.handle(client, request),
+            | Request::ProfilesDelete(_)
+            | Request::ProfilesSetMeta(_) => self.handle(client, request),
             other => self.engine.handle_as(client, privilege, other),
         }
     }
