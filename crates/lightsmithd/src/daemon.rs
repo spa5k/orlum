@@ -142,7 +142,7 @@ impl Daemon {
 
         let pipe_name = lightsmith_client::pipe_name::pipe_name(instance.as_deref());
         tracing::info!(
-            version = env!("CARGO_PKG_VERSION"),
+            version = lightsmith_core::version::VERSION_STRING.as_str(),
             pid = std::process::id(),
             mode = opts.mode.as_str(),
             pipe = %pipe_name,
