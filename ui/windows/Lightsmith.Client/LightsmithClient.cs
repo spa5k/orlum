@@ -62,6 +62,12 @@ public sealed class LightsmithClient : IAsyncDisposable, IDisposable
     /// <summary>Result of the <c>daemon.hello</c> handshake.</summary>
     public HelloResult Hello { get; private set; } = new();
 
+    /// <summary>Capabilities advertised by the daemon in <c>daemon.hello</c>.</summary>
+    public IReadOnlyList<string> Capabilities => Hello.Capabilities;
+
+    /// <summary>Event names confirmed by the most recent <see cref="SubscribeAsync"/> call on this connection.</summary>
+    public IReadOnlyList<string> SubscribedEvents { get; private set; } = [];
+
     /// <summary>True until the connection is lost or disposed.</summary>
     public bool IsConnected => _closed is null && !_disposed;
 
@@ -198,19 +204,97 @@ public sealed class LightsmithClient : IAsyncDisposable, IDisposable
     public Task<MutationResult> LoadProfileAsync(string name, bool? wait = null, CancellationToken ct = default)
         => CallAsync<MutationResult>("profiles.load", new { name, wait }, ct);
 
-    /// <summary><c>profiles.save</c>. Fails with <c>already_exists</c> when the name exists and <paramref name="overwrite"/> is false.</summary>
-    public Task<ProfilesSaveResult> SaveProfileAsync(string name, bool overwrite, string? selector = null, CancellationToken ct = default)
-        => CallAsync<ProfilesSaveResult>("profiles.save", new { name, overwrite, selector }, ct);
+    /// <summary>
+    /// <c>profiles.save</c>. Fails with <c>already_exists</c> when the name exists and <paramref name="overwrite"/> is false.
+    /// Optional metadata fields (<paramref name="displayName"/>, <paramref name="icon"/>, <paramref name="order"/>) require
+    /// the <c>scene_meta</c> capability; when omitted on overwrite, stored metadata is preserved.
+    /// </summary>
+    public Task<ProfilesSaveResult> SaveProfileAsync(
+        string name,
+        bool overwrite,
+        string? selector = null,
+        string? displayName = null,
+        string? icon = null,
+        int? order = null,
+        CancellationToken ct = default)
+        => CallAsync<ProfilesSaveResult>("profiles.save",
+            new { name, overwrite, selector, display_name = displayName, icon, order }, ct);
+
+    /// <summary>
+    /// <c>profiles.set_meta</c> (requires <see cref="Client.Capabilities.SceneMeta"/>): update scene metadata
+    /// without changing saved sources or <c>active_profile</c>. Each field is three-state:
+    /// <see cref="MetaField{T}.Unchanged"/> leaves it alone, <see cref="MetaField{T}.Clear"/> clears it, and
+    /// <see cref="MetaField{T}.Set"/> sets a new value.
+    /// </summary>
+    public Task<ProfileSummary> SetProfileMetaAsync(
+        string name,
+        MetaField<string> displayName = default,
+        MetaField<string> icon = default,
+        MetaField<int> order = default,
+        CancellationToken ct = default)
+    {
+        var p = new JsonObject { ["name"] = name };
+        if (displayName.IsSpecified)
+        {
+            p["display_name"] = displayName.IsClear ? null : JsonValue.Create(displayName.Value);
+        }
+        if (icon.IsSpecified)
+        {
+            p["icon"] = icon.IsClear ? null : JsonValue.Create(icon.Value);
+        }
+        if (order.IsSpecified)
+        {
+            p["order"] = order.IsClear ? null : JsonValue.Create(order.Value);
+        }
+        return CallAsync<ProfileSummary>("profiles.set_meta", p, ct);
+    }
 
     public Task DeleteProfileAsync(string name, CancellationToken ct = default)
         => CallAsync<JsonElement>("profiles.delete", new { name }, ct);
 
+    /// <summary>
+    /// <c>properties.get</c> (requires <see cref="Client.Capabilities.Properties"/>): read non-lighting property
+    /// values without changing any device.
+    /// </summary>
+    public Task<PropertiesGetResult> GetPropertiesAsync(
+        string? selector = null,
+        IEnumerable<string>? ids = null,
+        CancellationToken ct = default)
+        => CallAsync<PropertiesGetResult>("properties.get", new { selector, ids = ids?.ToArray() }, ct);
+
+    /// <summary>
+    /// <c>properties.set</c> (requires <see cref="Client.Capabilities.Properties"/>): write one or more
+    /// non-lighting properties (all-or-nothing per device). Values may be <c>bool</c>, <c>double</c>/<c>int</c>,
+    /// a <c>string</c>, or a <see cref="JsonElement"/>/<see cref="JsonNode"/>.
+    /// </summary>
+    public Task<MutationResult> SetPropertiesAsync(
+        string selector,
+        IReadOnlyDictionary<string, object?> values,
+        CancellationToken ct = default)
+        => CallAsync<MutationResult>("properties.set", new { selector, values }, ct);
+
+    /// <summary>Convenience wrapper over <see cref="SetPropertiesAsync"/> for changing a single property.</summary>
+    public Task<MutationResult> SetPropertyAsync(
+        string selector,
+        string propertyId,
+        object? value,
+        CancellationToken ct = default)
+        => SetPropertiesAsync(selector, new Dictionary<string, object?> { [propertyId] = value }, ct);
+
     public Task<ConflictsResult> GetConflictsAsync(CancellationToken ct = default)
         => CallAsync<ConflictsResult>("diagnostics.conflicts", new { }, ct);
 
-    /// <summary><c>events.subscribe</c> (null = all events). Attach <see cref="NotificationReceived"/> first.</summary>
-    public Task<SubscribeResult> SubscribeAsync(IEnumerable<string>? events = null, CancellationToken ct = default)
-        => CallAsync<SubscribeResult>("events.subscribe", new { events = events?.ToArray() }, ct);
+    /// <summary>
+    /// <c>events.subscribe</c> (null = all non-volatile events; name <see cref="EventNames.PropertyChanged"/>
+    /// explicitly to opt in to volatile readings). May be called repeatedly on the same connection to replace
+    /// the active event list. Attach <see cref="NotificationReceived"/> first.
+    /// </summary>
+    public async Task<SubscribeResult> SubscribeAsync(IEnumerable<string>? events = null, CancellationToken ct = default)
+    {
+        var result = await CallAsync<SubscribeResult>("events.subscribe", new { events = events?.ToArray() }, ct).ConfigureAwait(false);
+        SubscribedEvents = result.Subscribed;
+        return result;
+    }
 
     // ------------------------------------------------------------------ JSON-RPC core
 
@@ -246,7 +330,9 @@ public sealed class LightsmithClient : IAsyncDisposable, IDisposable
             ["jsonrpc"] = "2.0",
             ["id"] = id,
             ["method"] = method,
-            ["params"] = JsonSerializer.SerializeToNode(parameters ?? new { }, LightsmithJson.Options),
+            ["params"] = parameters is JsonNode node
+                ? node.DeepClone()
+                : JsonSerializer.SerializeToNode(parameters ?? new { }, LightsmithJson.Options),
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(envelope, LightsmithJson.Options);
         if (bytes.Length > Framing.MaxFrame)
@@ -440,8 +526,22 @@ public sealed class LightsmithClient : IAsyncDisposable, IDisposable
             EventNames.ProfileChanged => new ProfileChangedNotification(
                 Str("name"),
                 p.TryGetProperty("action", out var a) ? a.Deserialize<ProfileAction>(o) : ProfileAction.Unknown),
+            EventNames.PropertyChanged => DecodePropertyChanged(Str("id"), p),
             _ => null,
         };
+    }
+
+    private static PropertyChangedNotification DecodePropertyChanged(string id, JsonElement p)
+    {
+        var values = new Dictionary<string, JsonElement>();
+        if (p.TryGetProperty("values", out var ve) && ve.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in ve.EnumerateObject())
+            {
+                values[prop.Name] = prop.Value.Clone();
+            }
+        }
+        return new PropertyChangedNotification(id, values);
     }
 
     private static LightsmithException FromRpcError(JsonElement err)

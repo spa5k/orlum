@@ -24,6 +24,11 @@ public static class LightsmithJson
         o.Converters.Add(new TolerantEnumConverter<DeviceStatus>(DeviceStatus.Error));
         o.Converters.Add(new TolerantEnumConverter<Outcome>(Outcome.Failed));
         o.Converters.Add(new TolerantEnumConverter<ProfileAction>(ProfileAction.Unknown));
+        o.Converters.Add(new TolerantEnumConverter<PropertyAccess>(PropertyAccess.Read));
+        o.Converters.Add(new TolerantEnumConverter<PropertyPersistence>(PropertyPersistence.None));
+        o.Converters.Add(new TolerantEnumConverter<PropertyType>(PropertyType.Unknown));
+        o.Converters.Add(new TolerantEnumConverter<PropertyGroup>(PropertyGroup.Unknown));
+        o.Converters.Add(new TolerantEnumConverter<PropertyUnit>(PropertyUnit.Unknown));
         o.MakeReadOnly(populateMissingResolver: true);
         return o;
     }

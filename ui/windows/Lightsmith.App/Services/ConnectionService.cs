@@ -18,6 +18,8 @@ public sealed partial class ConnectionService : ObservableObject
 
     private readonly DispatcherQueue _dispatcher;
     private readonly CancellationTokenSource _stop = new();
+    private readonly object _subscriptionLock = new();
+    private string[]? _desiredEvents;
     private TaskCompletionSource _wake = NewSignal();
     private Task? _loop;
 
@@ -37,6 +39,7 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>True between a successful hello+subscribe and the loss of the connection.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasZoneResize), nameof(HasSceneMeta), nameof(HasProperties))]
     public partial bool IsConnected { get; private set; }
 
     /// <summary>True while a connection attempt is in progress.</summary>
@@ -53,7 +56,21 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary><c>daemon.hello</c> result of the current connection.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasZoneResize), nameof(HasSceneMeta), nameof(HasProperties))]
     public partial HelloResult? Hello { get; private set; }
+
+    /// <summary>Whether the connected daemon announced <paramref name="capability"/> in <c>daemon.hello</c>.</summary>
+    public bool HasCapability(string capability) =>
+        IsConnected && (Hello?.Capabilities.Contains(capability) ?? false);
+
+    /// <summary>Whether the connected daemon supports <c>devices.resize_zone</c>.</summary>
+    public bool HasZoneResize => HasCapability(Capabilities.ZoneResize);
+
+    /// <summary>Whether the connected daemon supports scene metadata (<c>profiles.set_meta</c>).</summary>
+    public bool HasSceneMeta => HasCapability(Capabilities.SceneMeta);
+
+    /// <summary>Whether the connected daemon supports device properties (<c>properties.*</c>).</summary>
+    public bool HasProperties => HasCapability(Capabilities.Properties);
 
     /// <summary>Raised on the UI thread after hello + subscribe succeeded.</summary>
     public event EventHandler? Connected;
@@ -79,6 +96,26 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>Skip the current backoff delay and try to connect now.</summary>
     public void RetryNow() => _wake.TrySetResult();
+
+    /// <summary>
+    /// Replace the active <c>events.subscribe</c> event list on the current connection and remember it for
+    /// future reconnects (design D8). Pass <c>null</c> for the daemon's default (non-volatile) event list.
+    /// Automatically omits <see cref="EventNames.PropertyChanged"/> if the connected daemon does not
+    /// advertise the <c>properties</c> capability.
+    /// </summary>
+    public async Task<SubscribeResult?> SetSubscriptionAsync(IEnumerable<string>? events, CancellationToken ct = default)
+    {
+        var snapshot = events?.ToArray();
+        lock (_subscriptionLock)
+        {
+            _desiredEvents = snapshot;
+        }
+        if (Client is not { IsConnected: true } client)
+        {
+            return null;
+        }
+        return await client.SubscribeAsync(EffectiveEventsFor(client, snapshot), ct).ConfigureAwait(false);
+    }
 
     /// <summary>Stop reconnecting and close the connection.</summary>
     public async Task StopAsync()
@@ -123,7 +160,12 @@ public sealed partial class ConnectionService : ObservableObject
                         NotificationReceived?.Invoke(this, n);
                     }
                 });
-                await client.SubscribeAsync(ct: ct);
+                string[]? desired;
+                lock (_subscriptionLock)
+                {
+                    desired = _desiredEvents;
+                }
+                await client.SubscribeAsync(EffectiveEventsFor(client, desired), ct);
                 backoff = MinBackoff;
                 var connected = client;
                 OnUi(() =>
@@ -206,6 +248,19 @@ public sealed partial class ConnectionService : ObservableObject
         {
             _dispatcher.TryEnqueue(() => action());
         }
+    }
+
+    private static IEnumerable<string>? EffectiveEventsFor(LightsmithClient client, string[]? desired)
+    {
+        if (desired is null)
+        {
+            return null;
+        }
+        if (!client.HasCapability(Capabilities.Properties))
+        {
+            return desired.Where(e => !string.Equals(e, EventNames.PropertyChanged, StringComparison.Ordinal)).ToArray();
+        }
+        return desired;
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

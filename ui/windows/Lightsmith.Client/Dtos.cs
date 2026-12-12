@@ -4,6 +4,7 @@
 // DTOs mirroring crates/lightsmith-proto/src/types.rs and the lightsmith-core types they embed.
 // Property names map to snake_case through LightsmithJson.Options; unknown members are ignored.
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Lightsmith.Client;
 
@@ -16,7 +17,64 @@ public enum DeviceStatus { Ok, Offline, Busy, AccessDenied, Unsupported, Error }
 public enum Outcome { Applied, Deferred, Skipped, Absent, Failed }
 
 /// <summary><c>profile.changed</c> action (unknown → Unknown).</summary>
-public enum ProfileAction { Loaded, Saved, Deleted, Unknown }
+public enum ProfileAction { Loaded, Saved, Deleted, Updated, Unknown }
+
+/// <summary>Whether a device property can be changed (<c>read</c> | <c>read_write</c>).</summary>
+public enum PropertyAccess { Read, ReadWrite }
+
+/// <summary>Where a written property value lives (<c>device</c> | <c>daemon</c> | <c>none</c>).</summary>
+public enum PropertyPersistence { Device, Daemon, None }
+
+/// <summary>Value type of a device property (<c>bool</c> | <c>number</c> | <c>enum</c>; unknown → Unknown).</summary>
+public enum PropertyType { Bool, Number, Enum, Unknown }
+
+/// <summary>Capability group a device property belongs to (unknown → Unknown).</summary>
+public enum PropertyGroup
+{
+    Battery,
+    Connection,
+    Pointer,
+    Buttons,
+    Audio,
+    Microphone,
+    Power,
+    Fans,
+    Sensors,
+    Unknown,
+}
+
+/// <summary>Unit of a <c>number</c> property (unknown → Unknown).</summary>
+public enum PropertyUnit
+{
+    Percent,
+    Celsius,
+    Rpm,
+    Hz,
+    Dpi,
+    Db,
+    Minutes,
+    Unknown,
+}
+
+/// <summary>Capability names advertised in <c>daemon.hello</c>.</summary>
+public static class Capabilities
+{
+    public const string Devices = "devices";
+    public const string StateStatic = "state.static";
+    public const string StateMode = "state.mode";
+    public const string StateOff = "state.off";
+    public const string StateEffect = "state.effect";
+    public const string Effects = "effects";
+    public const string Profiles = "profiles";
+    public const string Events = "events";
+    public const string DiagnosticsConflicts = "diagnostics.conflicts";
+    /// <summary><c>devices.resize_zone</c> is available.</summary>
+    public const string ZoneResize = "zone_resize";
+    /// <summary>Scene metadata (<c>profiles.set_meta</c>, <c>display_name</c>/<c>icon</c>/<c>order</c>/<c>preview</c>) is available.</summary>
+    public const string SceneMeta = "scene_meta";
+    /// <summary><c>properties.get</c>/<c>properties.set</c>, <c>property.changed</c> and <c>DeviceSummary.properties</c> are available.</summary>
+    public const string Properties = "properties";
+}
 
 /// <summary>Client kinds for <c>daemon.hello</c> / <c>daemon.status</c> (strings on the wire).</summary>
 public static class ClientKinds
@@ -42,10 +100,12 @@ public static class DeviceKinds
     public const string LedStrip = "led_strip";
     public const string Light = "light";
     public const string Speaker = "speaker";
+    public const string Microphone = "microphone";
+    public const string System = "system";
     public const string Other = "other";
 
     public static readonly IReadOnlyList<string> All =
-        [Motherboard, Dram, Gpu, Keyboard, Mouse, Mousepad, Headset, Cooler, FanHub, LedStrip, Light, Speaker, Other];
+        [Motherboard, Dram, Gpu, Keyboard, Mouse, Mousepad, Headset, Cooler, FanHub, LedStrip, Light, Speaker, Microphone, System, Other];
 }
 
 /// <summary>Event names for <c>events.subscribe</c>.</summary>
@@ -57,6 +117,99 @@ public static class EventNames
     public const string DeviceError = "device.error";
     public const string StateChanged = "state.changed";
     public const string ProfileChanged = "profile.changed";
+    public const string PropertyChanged = "property.changed";
+
+    /// <summary>All events except <see cref="PropertyChanged"/> (does not trigger volatile sensor polling).</summary>
+    public static readonly IReadOnlyList<string> BaseEvents =
+        [DeviceAdded, DeviceChanged, DeviceRemoved, DeviceError, StateChanged, ProfileChanged];
+
+    /// <summary>All contract events including <see cref="PropertyChanged"/> (enables volatile polling while subscribed).</summary>
+    public static readonly IReadOnlyList<string> AllEvents =
+        [DeviceAdded, DeviceChanged, DeviceRemoved, DeviceError, StateChanged, ProfileChanged, PropertyChanged];
+}
+
+/// <summary>Scene icon ids accepted in <c>[meta] icon</c> and <c>profiles.set_meta</c>.</summary>
+public static class SceneIcons
+{
+    public const string Scene = "scene";
+    public const string Power = "power";
+    public const string Work = "work";
+    public const string Moon = "moon";
+    public const string Sun = "sun";
+    public const string Game = "game";
+    public const string Film = "film";
+    public const string Music = "music";
+    public const string Focus = "focus";
+    public const string Party = "party";
+    public const string Sleep = "sleep";
+    public const string Heart = "heart";
+
+    public static readonly IReadOnlyList<string> All =
+        [Scene, Power, Work, Moon, Sun, Game, Film, Music, Focus, Party, Sleep, Heart];
+}
+
+/// <summary>Well-known device property ids (<c>openspec/config.yaml</c>).</summary>
+public static class PropertyIds
+{
+    public const string BatteryLevel = "battery.level";
+    public const string BatteryCharging = "battery.charging";
+    public const string ConnectionType = "connection.type";
+    public const string ConnectionLink = "connection.link";
+    public const string PointerDpi = "pointer.dpi";
+    public const string PointerPollingRateHz = "pointer.polling_rate_hz";
+    public const string AudioSidetone = "audio.sidetone";
+    public const string AudioSidetoneLevel = "audio.sidetone_level";
+    public const string AudioEqPreset = "audio.eq_preset";
+    public const string MicGain = "mic.gain";
+    public const string MicMute = "mic.mute";
+    public const string MicMonitor = "mic.monitor";
+    public const string PowerAutoOffMinutes = "power.auto_off_minutes";
+
+    public static string ButtonAction(int n) => $"buttons.{n}.action";
+    public static string EqBand(int n) => $"audio.eq.band{n}";
+    public static string FanRpm(int n) => $"fan.{n}.rpm";
+    public static string FanDuty(int n) => $"fan.{n}.duty";
+    public static string Temp(string name) => $"temp.{name}";
+    public static string Load(string name) => $"load.{name}";
+
+    /// <summary>True for a <c>buttons.&lt;n&gt;.action</c> id.</summary>
+    public static bool IsButtonAction(string id)
+    {
+        if (!id.StartsWith("buttons.", StringComparison.Ordinal) || !id.EndsWith(".action", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        var middle = id.AsSpan("buttons.".Length, id.Length - "buttons.".Length - ".action".Length);
+        if (middle.IsEmpty)
+        {
+            return false;
+        }
+        foreach (var c in middle)
+        {
+            if (c is < '0' or > '9')
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+/// <summary>Display helpers for <see cref="PropertyUnit"/>.</summary>
+public static class PropertyUnitUtil
+{
+    /// <summary>Short display suffix (<c>%</c>, <c>°C</c>, <c>rpm</c>, ...).</summary>
+    public static string Suffix(PropertyUnit? unit) => unit switch
+    {
+        PropertyUnit.Percent => "%",
+        PropertyUnit.Celsius => "°C",
+        PropertyUnit.Rpm => "rpm",
+        PropertyUnit.Hz => "Hz",
+        PropertyUnit.Dpi => "dpi",
+        PropertyUnit.Db => "dB",
+        PropertyUnit.Minutes => "min",
+        _ => "",
+    };
 }
 
 // ---------------------------------------------------------------- daemon.hello
@@ -109,6 +262,37 @@ public sealed record Caps
     public string OutputFormat { get; init; } = "rgb";
 }
 
+/// <summary>One allowed value of an <c>enum</c> device property.</summary>
+public sealed record PropertyOption
+{
+    /// <summary>Stable snake_case value.</summary>
+    public string Value { get; init; } = "";
+    /// <summary>Plain-English display label.</summary>
+    public string Label { get; init; } = "";
+}
+
+/// <summary>Self-describing descriptor of one non-lighting device property (<c>lightsmith_core::PropertySpec</c>).</summary>
+public sealed record PropertySpec
+{
+    public string Id { get; init; } = "";
+    public PropertyGroup Group { get; init; } = PropertyGroup.Unknown;
+    public string Label { get; init; } = "";
+    public PropertyAccess Access { get; init; } = PropertyAccess.Read;
+    public PropertyType Type { get; init; } = PropertyType.Unknown;
+    public double? Min { get; init; }
+    public double? Max { get; init; }
+    public double? Step { get; init; }
+    public PropertyUnit? Unit { get; init; }
+    public IReadOnlyList<PropertyOption> Options { get; init; } = [];
+    public bool Volatile { get; init; }
+    public PropertyPersistence Persistence { get; init; } = PropertyPersistence.None;
+    public string? Hint { get; init; }
+
+    /// <summary>True when <see cref="Access"/> is <see cref="PropertyAccess.ReadWrite"/>.</summary>
+    [JsonIgnore]
+    public bool IsWritable => Access == PropertyAccess.ReadWrite;
+}
+
 /// <summary>Summary of a device (<c>devices.list</c>, <c>device.added</c>, <c>device.changed</c>).</summary>
 public record DeviceSummary
 {
@@ -127,6 +311,12 @@ public record DeviceSummary
     public Caps Caps { get; init; } = new();
     public ulong MinFrameIntervalMs { get; init; }
     public ulong? KeepaliveIntervalMs { get; init; }
+    /// <summary>Optional driver-supplied stable model key (e.g. a board name).</summary>
+    public string? Model { get; init; }
+    /// <summary>Optional firmware version text reported by the driver.</summary>
+    public string? FirmwareVersion { get; init; }
+    /// <summary>Non-lighting property descriptors; empty for lighting-only devices.</summary>
+    public IReadOnlyList<PropertySpec> Properties { get; init; } = [];
 }
 
 /// <summary>Hardware mode parameter ranges (<c>ModeParams</c>).</summary>
@@ -341,6 +531,49 @@ public sealed record EffectsListResult
 
 // ---------------------------------------------------------------- profiles
 
+/// <summary>Colour preview of a saved scene: 1–16 representative <c>#rrggbb</c> colours with brightness applied.</summary>
+public sealed record ScenePreview
+{
+    public IReadOnlyList<string> Colors { get; init; } = [];
+    public bool LightsOn { get; init; }
+}
+
+/// <summary>
+/// Three-state patch field for <c>profiles.set_meta</c>: <see cref="Unchanged"/> omits the field from JSON,
+/// <see cref="Clear"/> sends explicit <c>null</c> to clear the stored metadata, and <see cref="Set"/> sets a value.
+/// </summary>
+public readonly record struct MetaField<T>
+{
+    private readonly bool _hasValue;
+
+    private MetaField(bool isSpecified, bool hasValue, T? value)
+    {
+        IsSpecified = isSpecified;
+        _hasValue = hasValue;
+        Value = value;
+    }
+
+    /// <summary>True when the field will be included in the request (either <see cref="Set"/> or <see cref="Clear"/>).</summary>
+    public bool IsSpecified { get; }
+
+    /// <summary>True when the field will be serialized as explicit <c>null</c> to clear the stored value.</summary>
+    public bool IsClear => IsSpecified && !_hasValue;
+
+    /// <summary>Value to set (meaningful only when <see cref="IsSpecified"/> is true and <see cref="IsClear"/> is false).</summary>
+    public T? Value { get; }
+
+    /// <summary>Leave the stored metadata value untouched.</summary>
+    public static MetaField<T> Unchanged => default;
+
+    /// <summary>Clear the stored metadata value (serializes as <c>null</c>).</summary>
+    public static MetaField<T> Clear => new(true, false, default);
+
+    /// <summary>Set the stored metadata value (a null reference maps to <see cref="Clear"/>).</summary>
+    public static MetaField<T> Set(T value) => value is null ? Clear : new(true, true, value);
+
+    public static implicit operator MetaField<T>(T value) => Set(value);
+}
+
 public sealed record ProfileSummary
 {
     public string Name { get; init; } = "";
@@ -348,6 +581,14 @@ public sealed record ProfileSummary
     public int? DeviceCount { get; init; }
     public bool? Valid { get; init; }
     public string? Error { get; init; }
+    /// <summary>Human-readable scene name from <c>[meta]</c> (null when unset).</summary>
+    public string? DisplayName { get; init; }
+    /// <summary>Scene icon id (see <see cref="SceneIcons"/>).</summary>
+    public string? Icon { get; init; }
+    /// <summary>Optional sort key; lower values appear first.</summary>
+    public int? Order { get; init; }
+    /// <summary>Colour preview computed by the daemon (valid profiles only).</summary>
+    public ScenePreview? Preview { get; init; }
 }
 
 public sealed record ProfilesListResult
@@ -359,6 +600,24 @@ public sealed record ProfilesSaveResult
 {
     public string Name { get; init; } = "";
     public bool Overwritten { get; init; }
+}
+
+// ---------------------------------------------------------------- properties
+
+/// <summary>Current property values of one device in <c>properties.get</c>.</summary>
+public sealed record DeviceProperties
+{
+    public string Id { get; init; } = "";
+    /// <summary>Property id → untagged JSON value (bool, number or string).</summary>
+    public IReadOnlyDictionary<string, JsonElement> Values { get; init; } = new Dictionary<string, JsonElement>();
+    /// <summary>Requested property ids the device could not read right now.</summary>
+    public IReadOnlyList<string> Unavailable { get; init; } = [];
+}
+
+/// <summary>Result of <c>properties.get</c>.</summary>
+public sealed record PropertiesGetResult
+{
+    public IReadOnlyList<DeviceProperties> Devices { get; init; } = [];
 }
 
 // ---------------------------------------------------------------- events.subscribe
@@ -420,3 +679,7 @@ public sealed record DeviceErrorNotification(string Id, string Code, string Mess
 public sealed record StateChangedNotification(string Id, Source? Source, float Brightness) : LightsmithNotification(EventNames.StateChanged);
 
 public sealed record ProfileChangedNotification(string Name, ProfileAction Action) : LightsmithNotification(EventNames.ProfileChanged);
+
+/// <summary><c>property.changed</c>: one or more property values changed on a device.</summary>
+public sealed record PropertyChangedNotification(string Id, IReadOnlyDictionary<string, JsonElement> Values)
+    : LightsmithNotification(EventNames.PropertyChanged);
