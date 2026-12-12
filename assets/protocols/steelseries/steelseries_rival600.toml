@@ -1,0 +1,98 @@
+# SteelSeries Rival 600: eight separately lit LEDs.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesRivalController/
+# SteelSeriesRivalController.cpp (SetRival600Color), RGBController_SteelSeriesRival.cpp,
+# SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: one 7-byte output report per LED on USB
+# interface 0, report id 0x1c: [0x1c, 0x27, 0x00, 1 << led, R, G, B]. LED values: scroll wheel
+# 0, logo 1, left top / middle / bottom 2 / 4 / 6, right top / middle / bottom 3 / 5 / 7.
+# OpenRGB sends no effect or init packet for this model, and the save command [0x09] is not
+# used, so nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_rival600"
+name = "SteelSeries Rival 600"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { mask = 0x02 }
+
+[[zone]]
+name = "Scroll Wheel"
+leds = 1
+params = { mask = 0x01 }
+
+[[zone]]
+name = "Left Top"
+leds = 1
+params = { mask = 0x04 }
+
+[[zone]]
+name = "Left Middle"
+leds = 1
+params = { mask = 0x10 }
+
+[[zone]]
+name = "Left Bottom"
+leds = 1
+params = { mask = 0x40 }
+
+[[zone]]
+name = "Right Top"
+leds = 1
+params = { mask = 0x08 }
+
+[[zone]]
+name = "Right Middle"
+leds = 1
+params = { mask = 0x20 }
+
+[[zone]]
+name = "Right Bottom"
+leds = 1
+params = { mask = 0x80 }
+
+[[device]]
+name = "SteelSeries Rival 600"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1724
+
+[[device]]
+name = "SteelSeries Rival 600 Dota 2 Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x172e
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+[[direct.packet]]
+len = 7
+data = [0x1c, 0x27, 0x00, "mask", "colors"]
+
+# Logo red, wheel green, the side LEDs #010203.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#010203"
+expect = [
+  "1c 27 00 02 ff 00 00",
+  "1c 27 00 01 00 ff 00",
+  "1c 27 00 04 01 02 03",
+  "1c 27 00 10 01 02 03",
+  "1c 27 00 40 01 02 03",
+  "1c 27 00 08 01 02 03",
+  "1c 27 00 20 01 02 03",
+  "1c 27 00 80 01 02 03",
+]

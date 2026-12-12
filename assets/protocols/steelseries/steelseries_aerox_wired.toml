@@ -1,0 +1,94 @@
+# SteelSeries Aerox 3 / Aerox 5 (wired-only models): front, middle and rear zones.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesAerox3Controller/
+# SteelSeriesAerox3Controller.cpp / .h, SteelSeriesAerox5Controller/SteelSeriesAerox5Controller.cpp
+# / .h, SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report id 0) on
+# interface 3, usage page 0xffc0, usage 1. Colour: [0x00, 0x21, 1 << zone, ...] with the zone's
+# R G B at payload offset 3 + zone * 3 (zones 0 front, 1 middle, 2 rear); brightness:
+# [0x00, 0x23, 0x00..0x64]. The Aerox 5 "Reactive" entry (command 0x26) is a reaction colour,
+# not a LED, and is left out. OpenRGB also sends a feature report 0x2d on open; its own comment
+# says it sets the DPI presets ("sensitivity"), so it is NOT sent here (rivalcfg, MIT, uses
+# 0x2d only as the sensitivity command and sets colours without it). The save command [0x11]
+# is not used, so nothing is written to device memory. The 2 ms pause follows the Aerox 5 code.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_aerox_wired"
+name = "SteelSeries Aerox 3 / 5 (wired)"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 3
+usage_page = 0xffc0
+usage = 0x01
+
+# z0 / z1 / z2 pick the template that puts the colour at the zone's offset.
+[[zone]]
+name = "Front"
+leds = 1
+params = { mask = 0x01, z0 = 1, z1 = 0, z2 = 0 }
+
+[[zone]]
+name = "Middle"
+leds = 1
+params = { mask = 0x02, z0 = 0, z1 = 1, z2 = 0 }
+
+[[zone]]
+name = "Rear"
+leds = 1
+params = { mask = 0x04, z0 = 0, z1 = 0, z2 = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 3"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1836
+
+[[device]]
+name = "SteelSeries Aerox 5"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1850
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Full brightness.
+[[direct.init]]
+len = 65
+data = [0x00, 0x23, 0x64]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x21, "mask", "colors"]
+when = "z0"
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x21, "mask", 0x00, 0x00, 0x00, "colors"]
+when = "z1"
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x21, "mask", 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, "colors"]
+when = "z2"
+delay_ms = 2
+
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+expect = [
+  "00 23 64 ..",
+  "00 21 01 ff 00 00 ..",
+  "00 21 02 00 00 00 00 ff 00 ..",
+  "00 21 04 00 00 00 00 00 00 00 00 ff ..",
+]

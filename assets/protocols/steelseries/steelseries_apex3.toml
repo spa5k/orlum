@@ -1,0 +1,47 @@
+# SteelSeries Apex 3: ten lighting zones.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesApexTZoneController/
+# SteelSeriesApexTZoneController.cpp / .h, SteelSeriesApex3Controller/RGBController_SteelSeriesApex3.cpp,
+# SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 33-byte output reports (report id 0) on USB
+# interface 3. Every update sends brightness [0x00, 0x0a, 0x00, 0x00..0x64] and then the
+# colours [0x00, 0x0b, 0x00, 10 x R G B]. The save sequence ([0x06, 0x00, 0x08] then [0x09])
+# is not used, so nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_apex3"
+name = "SteelSeries Apex 3"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "SteelSeries Apex 3"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x161a
+interface = { number = 3 }
+zones = [{ name = "Keyboard", leds = 10 }]
+
+[direct]
+order = "rgb"
+
+# Brightness 0x64 (full), then the ten zone colours.
+[[direct.packet]]
+len = 33
+data = [0x00, 0x0a, 0x00, 0x64]
+
+[[direct.packet]]
+len = 33
+data = [0x00, 0x0b, 0x00, "colors"]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#010203"]
+fill = "#808080"
+expect = [
+  "00 0a 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 0b 00 ff 00 00 00 ff 00 00 00 ff 01 02 03 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80 80",
+]

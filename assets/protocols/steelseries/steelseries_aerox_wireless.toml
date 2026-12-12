@@ -1,0 +1,208 @@
+# SteelSeries Aerox 3 / 5 / 9 Wireless (2.4 GHz and wired mode) and Rival 3 Wireless.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesAeroxWirelessController/
+# SteelSeriesAeroxWirelessController.cpp / .h, SteelSeriesDevices.h and
+# SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 64-byte output reports (report id 0) on
+# interface 3, usage page 0xffc0, usage 1. Colour: [0x00, 0x21, 0x01, zone, R, G, B] (zones 0
+# front, 1 middle, 2 rear); brightness [0x00, 0x23, 0..10] (OpenRGB sends brightness / 10).
+# Through the 2.4 GHz receiver the command byte is OR-ed with 0x40 and every write is followed
+# by one 64-byte input read. Rival 3 Wireless: [0x00, 0x13, zone, R, G, B], scroll wheel zone 1,
+# never flagged. The Aerox 9 "Reactive" entry (command 0x26) is a reaction colour, not a LED, and
+# is left out. OpenRGB also sends a feature report 0x2d on open; its own comment says it sets
+# the DPI presets, so it is NOT sent here. The save command [0x11] is not used, so nothing is
+# written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_aerox_wireless"
+name = "SteelSeries Aerox Wireless"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 3
+usage_page = 0xffc0
+usage = 0x01
+
+# aw: Aerox in wired mode; ar: Aerox through the receiver; r3: Rival 3 Wireless.
+[params]
+aw = 1
+ar = 0
+r3 = 0
+
+[[zone]]
+name = "Front"
+leds = 1
+params = { zid = 0x00 }
+
+[[zone]]
+name = "Middle"
+leds = 1
+params = { zid = 0x01 }
+
+[[zone]]
+name = "Rear"
+leds = 1
+params = { zid = 0x02 }
+
+[[device]]
+name = "SteelSeries Aerox 3 Wireless (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1838
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 3 Wireless (wired)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x183a
+
+[[device]]
+name = "SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1878
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 3 CS2 Dragon Lore Edition Wireless (wired)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x187a
+
+[[device]]
+name = "SteelSeries Aerox 3 Wireless Gen 2 (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1890
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 5 Wireless (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1852
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 5 Wireless (wired)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1854
+
+[[device]]
+name = "SteelSeries Aerox 5 Destiny 2 Edition Wireless (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x185c
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 5 Destiny 2 Edition Wireless (wired)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x185e
+
+[[device]]
+name = "SteelSeries Aerox 5 Diablo IV Edition Wireless (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1860
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 5 Diablo IV Edition Wireless (wired)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1862
+
+[[device]]
+name = "SteelSeries Aerox 9 Wireless (2.4 GHz)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1858
+params = { aw = 0, ar = 1 }
+
+[[device]]
+name = "SteelSeries Aerox 9 Wireless (wired)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x185a
+
+[[device]]
+name = "SteelSeries Rival 3 Wireless"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1830
+params = { aw = 0, r3 = 1 }
+zones = [{ name = "Scroll Wheel", leds = 1, params = { zid = 0x01 } }]
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Full brightness (10 steps).
+[[direct.init]]
+len = 64
+data = [0x00, 0x23, 0x0a]
+when = "aw | r3"
+
+[[direct.init]]
+len = 64
+data = [0x00, 0x63, 0x0a]
+when = "ar"
+reply = { read = "input", len = 64 }
+
+[[direct.packet]]
+len = 64
+data = [0x00, 0x21, 0x01, "zid", "colors"]
+when = "aw"
+
+[[direct.packet]]
+len = 64
+data = [0x00, 0x61, 0x01, "zid", "colors"]
+when = "ar"
+reply = { read = "input", len = 64 }
+
+[[direct.packet]]
+len = 64
+data = [0x00, 0x13, "zid", "colors"]
+when = "r3"
+
+# Aerox 3 Wireless in wired mode.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+expect = [
+  "00 23 0a ..",
+  "00 21 01 00 ff 00 00 ..",
+  "00 21 01 01 00 ff 00 ..",
+  "00 21 01 02 00 00 ff ..",
+]
+
+# Aerox 9 Wireless through the receiver (0x40 flag).
+[[example]]
+device = 11
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 63 0a ..",
+  "00 61 01 00 10 20 30 ..",
+  "00 61 01 01 10 20 30 ..",
+  "00 61 01 02 10 20 30 ..",
+]
+
+# Rival 3 Wireless scroll wheel.
+[[example]]
+device = 13
+what = "frame"
+colors = ["#abcdef"]
+expect = [
+  "00 23 0a ..",
+  "00 13 01 ab cd ef ..",
+]

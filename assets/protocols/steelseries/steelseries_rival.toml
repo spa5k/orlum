@@ -1,0 +1,161 @@
+# SteelSeries Rival 100 / 105 / 106 / 110 and Rival 300 family (legacy Rival protocol).
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesRivalController/
+# SteelSeriesRivalController.cpp, RGBController_SteelSeriesRival.cpp, SteelSeriesDevices.h and
+# SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 9-byte output reports behind report id 0
+# (10 bytes on the wire) on USB interface 0. Colour: Rival 100 family [0x05, 0x00, R, G, B],
+# Rival 300 family [0x08, zone + 1, R, G, B] (zone 0 = logo, 1 = scroll wheel). Effect:
+# [0x07, zone id, effect] with effect 0x01 = steady (Direct); the Rival 100 uses zone id 0x00,
+# the Rival 300 zone + 1 for each zone. The save command [0x09] (SaveMode) is not used, so
+# nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_rival"
+name = "SteelSeries Rival 100 / 300"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+
+# ccmd: colour command; ez: zone id of the first effect packet; wheel: 1 with a wheel zone.
+[params]
+ccmd = 0x08
+ez = 0x01
+wheel = 1
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { zid = 0x01 }
+
+[[zone]]
+name = "Scroll Wheel"
+leds = 1
+params = { zid = 0x02 }
+
+[[device]]
+name = "SteelSeries Rival 100"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1702
+params = { ccmd = 0x05, ez = 0x00, wheel = 0 }
+zones = [{ name = "Logo", leds = 1, params = { zid = 0x00 } }]
+
+[[device]]
+name = "SteelSeries Rival 100 Dota 2 Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x170c
+params = { ccmd = 0x05, ez = 0x00, wheel = 0 }
+zones = [{ name = "Logo", leds = 1, params = { zid = 0x00 } }]
+
+[[device]]
+name = "SteelSeries Rival 105"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1814
+params = { ccmd = 0x05, ez = 0x00, wheel = 0 }
+zones = [{ name = "Logo", leds = 1, params = { zid = 0x00 } }]
+
+[[device]]
+name = "SteelSeries Rival 106"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1816
+params = { ccmd = 0x05, ez = 0x00, wheel = 0 }
+zones = [{ name = "Logo", leds = 1, params = { zid = 0x00 } }]
+
+[[device]]
+name = "SteelSeries Rival 110"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1729
+params = { ccmd = 0x05, ez = 0x00, wheel = 0 }
+zones = [{ name = "Logo", leds = 1, params = { zid = 0x00 } }]
+
+[[device]]
+name = "SteelSeries Rival 300"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1710
+
+[[device]]
+name = "Acer Predator Gaming Mouse (Rival 300)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1714
+
+[[device]]
+name = "SteelSeries Rival 300 CS:GO Fade Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1394
+
+[[device]]
+name = "SteelSeries Rival 300 CS:GO Fade Edition (stm32)"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1716
+
+[[device]]
+name = "SteelSeries Rival 300 CS:GO Hyperbeast Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x171a
+
+[[device]]
+name = "SteelSeries Rival 300 Dota 2 Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1392
+
+[[device]]
+name = "SteelSeries Rival 300 HP Omen Edition"
+kind = "mouse"
+vid = 0x1038
+pid = 0x1718
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Effect "steady" on every zone, so the colours below show as set.
+[[direct.init]]
+len = 10
+data = [0x00, 0x07, "ez", 0x01]
+
+[[direct.init]]
+len = 10
+data = [0x00, 0x07, 0x02, 0x01]
+when = "wheel"
+
+[[direct.packet]]
+len = 10
+data = [0x00, "ccmd", "zid", "colors"]
+
+# Rival 300: steady effect on both zones, logo red, wheel green.
+[[example]]
+device = 5
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+expect = [
+  "00 07 01 01 00 00 00 00 00 00",
+  "00 07 02 01 00 00 00 00 00 00",
+  "00 08 01 ff 00 00 00 00 00 00",
+  "00 08 02 00 ff 00 00 00 00 00",
+]
+
+# Rival 100: one logo LED.
+[[example]]
+device = 0
+what = "frame"
+fill = "#123456"
+expect = [
+  "00 07 00 01 00 00 00 00 00 00",
+  "00 05 00 12 34 56 00 00 00 00",
+]

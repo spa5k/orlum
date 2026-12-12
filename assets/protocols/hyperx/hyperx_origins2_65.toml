@@ -1,0 +1,54 @@
+# HyperX Origins 2 65 (HP): 74 per-key LEDs in protocol order.
+#
+# Protocol facts from OpenRGB Controllers/HyperXKeyboardController/HyperXOrigins2_65Controller/
+# HyperXOrigins2_65Controller.cpp / .h, RGBController_HyperXOrigins2_65.cpp and
+# HyperXOrigins2_65ControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: output reports with report id 0x44, 65 bytes, on
+# USB interface 3. Every update sends the direct init [0x44, 0x01, 0x04, 0x00] and then four
+# colour reports [0x44, 0x02, sequence 0..3, 0x00, up to 20 x R G B]. The keys are numbered
+# 0..73 in a linear protocol order; OpenRGB's 5 x 15 key matrix has gaps and reordered cells,
+# so the keyboard is exposed here as one linear 74-LED zone in that protocol order.
+# Nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "hyperx_origins2_65"
+name = "HyperX Origins 2 65"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "HyperX Origins 2 65 (HP)"
+kind = "keyboard"
+vid = 0x03f0
+pid = 0x0cc2
+interface = { number = 3 }
+zones = [{ name = "Keyboard", leds = 74 }]
+
+[direct]
+order = "rgb"
+chunk = 20
+
+# Direct init before the first chunk of every frame ("1 >> chunk" is 1 only for chunk 0).
+[[direct.packet]]
+len = 65
+data = [0x44, 0x01, 0x04, 0x00]
+when = "1 >> chunk"
+
+[[direct.packet]]
+len = 65
+data = [0x44, 0x02, "chunk", 0x00, "colors"]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#0000ff"
+expect = [
+  "44 01 04 00 ..",
+  "44 02 00 00 ff 00 00 00 ff 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00",
+  "44 02 01 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00",
+  "44 02 02 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00",
+  "44 02 03 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff ..",
+]
