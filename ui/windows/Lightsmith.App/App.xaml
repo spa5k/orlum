@@ -11,6 +11,9 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Styles/Styles.xaml" />
                 <ResourceDictionary Source="ms-appx:///Styles/Converters.xaml" />
+                <!-- Redesign (task 3.1): theme tokens, type ramp and the shared controls' styles. -->
+                <ResourceDictionary Source="ms-appx:///Styles/Theme.xaml" />
+                <ResourceDictionary Source="ms-appx:///Styles/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

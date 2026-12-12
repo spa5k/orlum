@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
         ["effects"] = typeof(EffectsPage),
         ["profiles"] = typeof(ProfilesPage),
         ["status"] = typeof(StatusPage),
+        ["dev-catalog"] = typeof(CatalogTestPage),
     };
 
     public MainWindow()
@@ -41,8 +42,19 @@ public sealed partial class MainWindow : Window
         }
         AppWindow.Closing += (sender, args) => App.Current.OnMainWindowClosing(sender, args);
 
+        // Developer page (catalog and shared controls), only with LIGHTSMITH_UI_DEV=1.
+        if (CatalogTestPage.IsDevEnabled)
+        {
+            NavView.FooterMenuItems.Insert(0, new NavigationViewItem
+            {
+                Content = "Developer: catalog",
+                Tag = "dev-catalog",
+                Icon = new FontIcon { Glyph = "\uE8B9" },
+            });
+        }
+
         App.Navigation = new NavigationService(ContentFrame);
-        ContentFrame.Navigate(typeof(DevicesPage));
+        ContentFrame.Navigate(CatalogTestPage.OpenAtStart ? typeof(CatalogTestPage) : typeof(DevicesPage));
 
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtons();
         UpdateCaptionButtons();
