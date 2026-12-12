@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Live virtual device implementation.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use lightsmith_core::{DeviceInfo, Error, ModeSettings, Result};
+use lightsmith_core::{DeviceInfo, Error, ModeSettings, ParamValue, Result, fnv1a_64};
 
 use crate::{Device, Frame, check_frame_len};
 
-use super::config::VirtualFault;
+use super::config::{VirtualFault, VirtualKind};
+use super::props;
 use super::recording::{DeviceRecorder, RecordedEvent, RecordedFrame};
 
 /// In-memory virtual [`Device`] supporting zones, modes, latency simulation,
@@ -17,20 +19,32 @@ pub struct VirtualDevice {
     write_latency: Duration,
     fault: Option<VirtualFault>,
     recorder: DeviceRecorder,
+    kind: VirtualKind,
+    /// Values of non-volatile properties, held in memory.
+    values: BTreeMap<String, ParamValue>,
+    opened: Instant,
+    salt: u64,
 }
 
 impl VirtualDevice {
     pub(crate) fn new(
         info: DeviceInfo,
+        kind: VirtualKind,
         write_latency_ms: u64,
         fault: Option<VirtualFault>,
         recorder: DeviceRecorder,
     ) -> Self {
+        let (_, values) = props::specs_for(kind);
+        let salt = fnv1a_64(info.id.to_string().as_bytes());
         Self {
             info,
             write_latency: Duration::from_millis(write_latency_ms),
             fault,
             recorder,
+            kind,
+            values,
+            opened: Instant::now(),
+            salt,
         }
     }
 
@@ -187,6 +201,50 @@ impl Device for VirtualDevice {
             "virtual device saved to flash"
         );
         Ok(())
+    }
+
+    fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
+        let mut out = Vec::with_capacity(ids.len());
+        for &id in ids {
+            let value = self
+                .values
+                .get(id)
+                .cloned()
+                .or_else(|| props::synthetic(id, self.opened, self.salt));
+            if let Some(v) = value {
+                out.push((id.to_owned(), v));
+            }
+        }
+        Ok(out)
+    }
+
+    fn write_properties(&mut self, values: &[(String, ParamValue)]) -> Result<()> {
+        if self.info.properties.is_empty() {
+            return Err(Error::unsupported(format!(
+                "device '{}' has no writable properties",
+                self.info.id
+            )));
+        }
+        self.simulate_latency();
+        for (id, v) in values {
+            self.values.insert(id.clone(), v.clone());
+        }
+        self.recorder.push(RecordedEvent::PropertyWrite {
+            at: Instant::now(),
+            ids: values.iter().map(|(id, _)| id.clone()).collect(),
+        });
+        tracing::debug!(
+            device_id = %self.info.id,
+            bus = "virtual",
+            driver = "virtual",
+            count = values.len(),
+            "virtual properties written"
+        );
+        Ok(())
+    }
+
+    fn property_poll_interval(&self) -> Option<Duration> {
+        props::poll_interval_for(self.kind)
     }
 
     fn close(&mut self) -> Result<()> {

@@ -78,12 +78,62 @@ These are engine- or review-enforced, not agent policy; agent policy stays advis
 | This PC (`os:0000:0000:host`) | System health | Processor load, memory load (Windows APIs, unprivileged) | Processor temperature (kernel access on AMD via PawnIO), motherboard temperature |
 | Gigabyte RTX 5070 Ti (`os:10de:…:gpu0`) | Graphics card, System health | Temperature, load, fan speed (%, and rpm if NVML reports it), memory use via NVML | Fan control and "rest when cool"; lighting (OpenRGB drives Gigabyte cards over I²C; needs the SMBus/NVAPI work and a GPL-2.0-or-later check of the upstream files) |
 | MSI MAG X870E Tomahawk (`hid:0db0:0076`) | Cooling & lights | Lighting only (done) | Fan speeds, fan control, board temperature: Super I/O chip via PawnIO `LpcIO`. The chip model on this board is **not verified** |
-| HyperX Cloud Alpha Wireless (`hid:03f0:098d`, vendor page `0xff43`) | Headset | Nothing yet | Battery, auto power-off, sidetone, mic mute state. The open-source HeadsetControl project is **believed** to document this headset; that, its exact licence terms, and whether the HP-branded PID `098d` behaves the same are **unverified**. Equalizer: **unknown** whether the device stores one or the vendor app does it in software |
+| HyperX Cloud Alpha Wireless (`hid:03f0:098d`, vendor page `0xff43`) | Headset | Nothing yet | Battery, auto power-off, sidetone: **documented** by HeadsetControl for exactly VID `03f0` PID `098d`, under GPL-3.0-or-later (task 6.2 below). Mic mute state and equalizer: **not covered** by that source; unknown whether the device stores an equalizer or the vendor app does it in software |
 | SC900 Pro mouse (`hid:093a:522c`, Pixart, vendor pages `0xff00/0xff01/0xff05`) | Mouse | Nothing yet | Everything (battery, DPI, polling rate, buttons, sleep). **No public protocol documentation is known to us.** First customer of `add-device-support-kit` |
-| Razer Seiren V3 Mini (`hid:1532:056a`) | Microphone | Nothing yet | Its HID interface exposes only consumer controls. Gain and mute are probably standard USB Audio controls owned by Windows, not a HID protocol. Spike in task 6.1 decides whether the service can use the Windows audio endpoint or whether this belongs in the per-user UI process. Monitoring and noise reduction: **unknown** |
+| Razer Seiren V3 Mini (`hid:1532:056a`) | Microphone | Nothing yet | Its HID interface exposes only consumer controls. Gain and mute are standard USB Audio controls owned by Windows, reachable through the capture endpoint; the endpoint maps to the HID device by container id (**verified**, task 6.1 below). Whether the LocalSystem service may set them: **provisional go, owner check pending**. Monitoring and noise reduction: **unknown** |
 | Compx 2.4G receiver (`hid:3554:fa09`) | Keyboard | Nothing yet | Confirmed by the owner as their **keyboard's** wireless receiver. Protocol unknown; vendor page `ff02`/`ff04` collections are the place to start; first target for the device support kit |
 | USB Audio (`hid:0db0:cd0e`) | — | Not planned | — |
 | A keyboard | Keyboard | Virtual keyboard only | The owner has no keyboard with a known lighting protocol on the inventory |
+
+#### Task 6.1: Seiren V3 Mini through the Windows audio endpoint
+
+- **Verified (read-only, as a normal user, 2026-12-12):** the USB composite device, its HID
+  consumer-control collection, its `MEDIA` node and the capture endpoint
+  "Microphone (Razer Seiren V3 Mini)" all report the same `DEVPKEY_Device_ContainerId`. So a
+  driver can pair the HID device (`hid:1532:056a`) with its audio endpoint by container id,
+  without matching names. Nothing was read from or written to the endpoint's volume or mute.
+- **Known (documentation):** a USB Audio Class microphone exposes gain and mute as Feature Unit
+  controls; Windows presents them as the endpoint's `IAudioEndpointVolume`
+  (`GetMasterVolumeLevelScalar`/`SetMasterVolumeLevelScalar`, `GetMute`/`SetMute`, plus
+  `GetVolumeRange` in dB). Endpoint volume is a per-endpoint, machine-wide setting, not a
+  per-user one, and the MMDevice API (`IMMDeviceEnumerator`) is plain COM that does not need an
+  interactive desktop.
+- **Owner check (not run; needs the service as LocalSystem):** that `IMMDeviceEnumerator` sees
+  the capture endpoint from session 0 and that `SetMasterVolumeLevelScalar`/`SetMute` take
+  effect and show in the Windows sound settings. This cannot be run from a user session.
+- **Provisional decision: go.** `mic.gain` (percent, mapped onto the endpoint's dB range) and
+  `mic.mute` come from the endpoint volume in the service, paired by container id. **On no-go**
+  (the owner check fails), microphone gain and mute belong in the per-user UI process, which
+  sets them through the same API in the user's session, and the service publishes no `mic.*`
+  properties for this device. `mic.monitor` ("Listen to this device") and noise reduction stay
+  unknown; noise reduction is probably done in Razer's software, not in the device.
+
+#### Task 6.2: HyperX Cloud Alpha Wireless, desk research
+
+- **Project:** HeadsetControl, `https://github.com/Sapd/HeadsetControl`.
+- **File:** `lib/devices/hyperx_cloud_alpha_wireless.hpp` at commit
+  `00b117333f12d641a07a963aa4c21564945c835a` (default branch head on 2026-12-12; the file last
+  changed in `d4fb352721a715aefc07968be30225cc5a7e554f`).
+- **Licence:** GPL-3.0-or-later. The repository `license` file is the GPL v3 text, the README
+  says "Released under GPL v3", and the program notice (`cli/main.cpp`) reads "either version 3
+  of the License, or (at your option) any later version". The device file itself carries no
+  licence header, so the project notice applies. This is compatible with Lightsmith's
+  GPL-3.0-or-later; it is **not** an OpenRGB file, so `AGENTS.md` has no porting rule for it
+  yet. Porting needs the owner's approval and a matching rule (attribution line, commit).
+- **PID `098d`:** covered explicitly (`VENDOR_HP = 0x03f0`, `SUPPORTED_PRODUCT_IDS { 0x098d }`).
+- **Features documented there:** battery status (percent), inactive time (auto power-off),
+  sidetone, voice prompts. **Not covered:** microphone mute state, equalizer, charging state.
+- Nothing was ported or copied in this change.
+
+#### Task 6.4: follow-up driver changes to open (one per device)
+
+| Change | Device | Properties | Source of truth | Depends on |
+| --- | --- | --- | --- | --- |
+| `add-hyperx-cloud-alpha-wireless` | HyperX Cloud Alpha Wireless | `battery.level`, `power.auto_off_minutes`, `audio.sidetone` | HeadsetControl (GPL-3.0-or-later, above) once the owner approves a porting rule; otherwise a capture | Owner decision on porting from HeadsetControl; a confirming capture from `add-device-support-kit` |
+| `add-seiren-mic-endpoint` | Razer Seiren V3 Mini | `mic.gain`, `mic.mute` | Windows Core Audio endpoint (no device protocol) | Owner LocalSystem check (task 6.1); no capture needed |
+| `add-sc900-mouse` | SC900 Pro mouse | battery, DPI, polling rate, buttons, sleep | None known | Capture from `add-device-support-kit` |
+| `add-compx-keyboard-receiver` | Compx `3554:fa09` keyboard receiver | battery, connection, lighting if any | None known | Capture from `add-device-support-kit` |
+| `add-msi-board-sensors` | MSI MAG X870E Tomahawk | `fan.<n>.rpm`, `fan.<n>.duty`, `temp.<name>` | Super I/O datasheet / PawnIO `LpcIO` | Verifying the board's Super I/O chip model |
 
 Consequence: after this change, System health and the Graphics card readings are real, virtual devices exercise everything else, and the Mouse, Headset and Microphone pages show the honest "not supported on this device yet" state from `redesign-windows-ui` until their driver changes land.
 
@@ -91,6 +141,20 @@ Consequence: after this change, System health and the Graphics card readings are
 A bus like any other (`Bus::scan` yields candidates; a detector opens them), compiled under `cfg(windows)` + feature `os-sensors`, enabled by `[sensors] enabled = true` (default true; `nvml = true`; `interval_ms = 2000`, floor 1000).
 - **Host:** `GetSystemTimes` deltas for processor load, `GlobalMemoryStatusEx` for memory. Works as LocalSystem and as a user. Device name from the registry `BaseBoardProduct`/`SystemProductName` ("This PC" fallback).
 - **NVIDIA GPU:** `nvml.dll` loaded from the system directory at run time; absent or failing to initialise → no GPU device, one info log, no warning to the user. One device per GPU index; id `os:10de:<pci device id>:gpu<n>`; name from NVML.
+- **NVML route (task 1.1, decided):** no wrapper crate. `nvml.dll` is loaded with the `windows`
+  crate the drivers already depend on (`LoadLibraryExW` with `LOAD_LIBRARY_SEARCH_SYSTEM32`, then
+  `GetProcAddress` for the dozen entry points used), so there is no new dependency and
+  `cargo deny` is unaffected. Searching `System32` only keeps a planted `nvml.dll` in the working
+  directory or on `PATH` from being loaded into a LocalSystem service. The function signatures are
+  declared from NVIDIA's public NVML API reference; no NVIDIA header or binary is copied or
+  shipped. Why this is acceptable under GPL-3.0-or-later: `nvml.dll` is part of the installed
+  NVIDIA display driver, a component of the system the program runs on, loaded at run time and
+  never distributed with Lightsmith; GPLv3 section 1 excludes such System Libraries from the
+  Corresponding Source, and the owner's vendor-library rule in `config.yaml` allows using it.
+  Optional entry points (fan count, fan rpm) may be missing in older drivers; the GPU device then
+  publishes only the readings that work at open. Verified with
+  `cargo run -p lightsmith-drivers --example sensors-probe` (read-only) on the owner's machine:
+  GPU temperature, load, memory use and three fans were read.
 - These devices have no zones. `state.*` broad selectors and `profiles.save` skip zoneless devices silently (contract in `config.yaml`), so `lightsmith color all red` does not start reporting `skipped` for "This PC".
 - When a lighting driver for the same physical GPU exists later, the two records must merge into one device. Out of scope; noted so ids are not relied on to be permanent for `os:` GPUs (documented in `docs/protocol.md`).
 *Alternative:* a separate `sensors.*` API. Rejected: a second model for the same idea; pages would need two code paths.

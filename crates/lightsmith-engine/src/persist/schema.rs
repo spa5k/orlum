@@ -40,6 +40,10 @@ struct PersistedFile<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     meta: Option<&'a ProfileMeta>,
     devices: BTreeMap<DeviceId, PersistedEntry>,
+    /// `state.toml` only: `[properties."<device-id>"]` values with persistence `daemon`
+    /// (add-device-capabilities design D6). Never written into profiles.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    properties: BTreeMap<DeviceId, BTreeMap<String, ParamValue>>,
 }
 
 /// Optional `[meta]` table of a profile file: scene metadata (add-scenes design D2).
@@ -93,7 +97,7 @@ pub(crate) fn serialize_snapshot(
     snapshot: &DesiredSnapshot,
     description: Option<&str>,
 ) -> Result<String> {
-    serialize_profile(snapshot, description, None)
+    serialize_file(snapshot, description, None, true)
 }
 
 /// [`serialize_snapshot`] plus an optional `[meta]` table (omitted when empty).
@@ -102,6 +106,24 @@ pub(crate) fn serialize_profile(
     description: Option<&str>,
     meta: Option<&ProfileMeta>,
 ) -> Result<String> {
+    serialize_file(snapshot, description, meta, false)
+}
+
+fn serialize_file(
+    snapshot: &DesiredSnapshot,
+    description: Option<&str>,
+    meta: Option<&ProfileMeta>,
+    with_properties: bool,
+) -> Result<String> {
+    let properties = if with_properties {
+        snapshot
+            .iter()
+            .filter(|(_, e)| !e.properties.is_empty())
+            .map(|(id, e)| (id.clone(), e.properties.clone()))
+            .collect()
+    } else {
+        BTreeMap::new()
+    };
     let mut devices = BTreeMap::new();
     for (id, entry) in snapshot {
         let Some(source) = &entry.source else {
@@ -124,6 +146,7 @@ pub(crate) fn serialize_profile(
         description: description.map(str::to_owned),
         meta: meta.filter(|m| !m.is_empty()),
         devices,
+        properties,
     };
 
     toml::to_string_pretty(&file)
@@ -182,6 +205,52 @@ pub(crate) fn parse_versioned_table(text: &str) -> std::result::Result<toml::Tab
 /// Parse device entries leniently for `state.toml`: valid entries are kept and invalid ones
 /// are returned in `skipped` so the caller can emit `state_entry_skipped` warnings.
 pub(crate) fn parse_state_entries(
+    table: &toml::Table,
+) -> std::result::Result<(DesiredSnapshot, Vec<SkippedEntry>), SchemaError> {
+    let (mut snapshot, mut skipped) = parse_state_devices(table)?;
+    parse_state_properties(table, &mut snapshot, &mut skipped);
+    Ok((snapshot, skipped))
+}
+
+/// `[properties."<device-id>"]` in `state.toml`: stored `daemon`-persistence values. Bad
+/// entries are skipped; values are checked against the descriptors when reapplied.
+fn parse_state_properties(
+    table: &toml::Table,
+    snapshot: &mut DesiredSnapshot,
+    skipped: &mut Vec<SkippedEntry>,
+) {
+    let Some(props) = table.get("properties").and_then(toml::Value::as_table) else {
+        return;
+    };
+    for (raw_id, values) in props {
+        let Ok(device_id) = DeviceId::from_str(raw_id) else {
+            skipped.push(SkippedEntry {
+                device_id: raw_id.clone(),
+                reason: "invalid device id in [properties]".to_owned(),
+            });
+            continue;
+        };
+        let Some(values) = values.as_table() else {
+            continue;
+        };
+        let mut out = BTreeMap::new();
+        for (key, v) in values {
+            let value = match v {
+                toml::Value::Boolean(b) => ParamValue::Bool(*b),
+                toml::Value::Integer(n) => ParamValue::Number(*n as f64),
+                toml::Value::Float(f) => ParamValue::Number(*f),
+                toml::Value::String(s) => ParamValue::Enum(s.clone()),
+                _ => continue,
+            };
+            out.insert(key.clone(), value);
+        }
+        if !out.is_empty() {
+            snapshot.entry(device_id).or_default().properties = out;
+        }
+    }
+}
+
+fn parse_state_devices(
     table: &toml::Table,
 ) -> std::result::Result<(DesiredSnapshot, Vec<SkippedEntry>), SchemaError> {
     let Some(devices_val) = table.get("devices") else {
@@ -567,6 +636,7 @@ fn parse_entry(value: &toml::Value) -> std::result::Result<DesiredEntry, String>
     Ok(DesiredEntry {
         source: Some(raw.source),
         brightness: raw.brightness as f32,
+        properties: BTreeMap::new(),
     })
 }
 

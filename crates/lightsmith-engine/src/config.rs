@@ -116,6 +116,40 @@ impl OnExitConfig {
     }
 }
 
+/// Default `[sensors] interval_ms`.
+pub const SENSORS_DEFAULT_INTERVAL_MS: u64 = 2000;
+/// Floor for `[sensors] interval_ms`.
+pub const SENSORS_MIN_INTERVAL_MS: u64 = 1000;
+
+/// `[sensors]`: the read-only `os` bus (add-device-capabilities design D10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SensorsConfig {
+    /// `enabled` as written; `None` when absent. Absent means on, except in a named test
+    /// instance, which scans the `os` bus only when `enabled = true` is written explicitly.
+    pub enabled: Option<bool>,
+    /// Read NVIDIA GPUs through the system's NVML library.
+    pub nvml: bool,
+    /// Sensor poll interval in milliseconds (at least 1000).
+    pub interval_ms: u64,
+}
+
+impl Default for SensorsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: None,
+            nvml: true,
+            interval_ms: SENSORS_DEFAULT_INTERVAL_MS,
+        }
+    }
+}
+
+impl SensorsConfig {
+    /// Whether the `os` bus is scanned (`named_instance`: a `LIGHTSMITH_INSTANCE` test run).
+    pub fn is_enabled(&self, named_instance: bool) -> bool {
+        self.enabled.unwrap_or(!named_instance)
+    }
+}
+
 /// `[zones."<device-id>"]` tables: device id (as written, unknown ids kept) to zone name
 /// to LED count. Counts are kept as written; the engine clamps them to the zone's range.
 pub type ZonesConfig = BTreeMap<String, BTreeMap<String, usize>>;
@@ -135,6 +169,8 @@ pub struct EngineConfig {
     pub wled: WledConfig,
     /// `[zones."<device-id>"]`: configured LED count per zone name (zone-resize D2).
     pub zones: ZonesConfig,
+    /// `[sensors]` (add-device-capabilities).
+    pub sensors: SensorsConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -232,6 +268,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "on_exit" => load_on_exit(value, &mut cfg.on_exit, &mut warnings),
             "virtual" => load_virtual(value, &mut cfg.r#virtual, &mut warnings),
             "zones" => load_zones(value, &mut cfg.zones, &mut warnings),
+            "sensors" => load_sensors(value, &mut cfg.sensors, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -293,6 +330,46 @@ fn load_buses(value: &toml::Value, out: &mut BusesConfig, warnings: &mut Vec<War
                 "a boolean",
                 &default.to_string(),
             )),
+        }
+    }
+}
+
+fn load_sensors(value: &toml::Value, out: &mut SensorsConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("sensors", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "enabled" => match v.as_bool() {
+                Some(b) => out.enabled = Some(b),
+                None => warnings.push(invalid("sensors.enabled", v, "a boolean", "true")),
+            },
+            "nvml" => match v.as_bool() {
+                Some(b) => out.nvml = b,
+                None => warnings.push(invalid("sensors.nvml", v, "a boolean", "true")),
+            },
+            "interval_ms" => match v.as_integer().and_then(|n| u64::try_from(n).ok()) {
+                Some(n) if n >= SENSORS_MIN_INTERVAL_MS => out.interval_ms = n,
+                Some(n) => {
+                    out.interval_ms = SENSORS_MIN_INTERVAL_MS;
+                    warnings.push(
+                        warning(
+                            "config_invalid",
+                            format!(
+                                "sensors.interval_ms: {n} is below the minimum {SENSORS_MIN_INTERVAL_MS}; using {SENSORS_MIN_INTERVAL_MS}"
+                            ),
+                        )
+                        .with_hint("Set [sensors] interval_ms to 1000 or more."),
+                    );
+                }
+                None => warnings.push(invalid(
+                    "sensors.interval_ms",
+                    v,
+                    "a whole number of milliseconds",
+                    &SENSORS_DEFAULT_INTERVAL_MS.to_string(),
+                )),
+            },
+            _ => warnings.push(unknown(&format!("sensors.{k}"))),
         }
     }
 }

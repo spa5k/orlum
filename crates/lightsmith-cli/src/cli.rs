@@ -138,6 +138,9 @@ pub enum Command {
     /// Change addressable (ARGB) zones, such as how many lights they have.
     Zone(crate::zone::ZoneArgs),
 
+    /// List, read or change device properties (battery, DPI, sensors, ...).
+    Prop(crate::prop::PropArgs),
+
     /// Serve the Model Context Protocol over stdio for AI agents (add --standalone to run
     /// without a daemon).
     Mcp,

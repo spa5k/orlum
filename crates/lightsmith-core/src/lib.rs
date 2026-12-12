@@ -12,6 +12,7 @@ pub mod logging;
 pub mod mode;
 pub mod params;
 pub mod paths;
+pub mod property;
 pub mod selector;
 pub mod source;
 pub mod status;
@@ -25,6 +26,10 @@ pub use kind::DeviceKind;
 pub use mode::{Direction, ModeInfo, ModeParams, ModeSettings};
 pub use params::{EffectInfo, ParamKind, ParamSpec, ParamValue};
 pub use paths::{Paths, Scope, normalize_profile_name, validate_profile_name};
+pub use property::{
+    PropertyAccess, PropertyGroup, PropertyOption, PropertyPersistence, PropertySpec, PropertyType,
+    PropertyUnit,
+};
 pub use selector::{NameGlob, Selector, format_selectors, parse_selectors};
 pub use source::Source;
 pub use status::{DeviceStatus, StatusInfo};

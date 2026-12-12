@@ -13,9 +13,10 @@ use lightsmith_proto::types::{
     DevicesListParams, DevicesListResult, DevicesRescanParams, DevicesRescanResult,
     EffectsListParams, EffectsListResult, HelloResult, MutationResult, Notification, OffParams,
     ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams, ProfilesListResult,
-    ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult, Request, SetColorParams,
-    SetEffectParams, SetModeParams, StateGetParams, StateGetResult, StatusParams, StatusResult,
-    SubscribeParams, SubscribeResult,
+    ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult, PropertiesGetParams,
+    PropertiesGetResult, PropertiesSetParams, Request, SetColorParams, SetEffectParams,
+    SetModeParams, StateGetParams, StateGetResult, StatusParams, StatusResult, SubscribeParams,
+    SubscribeResult,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -200,6 +201,16 @@ impl Client {
             }))
             .await?;
         Ok(())
+    }
+
+    /// `properties.get` (add-device-capabilities).
+    pub async fn properties_get(&self, p: PropertiesGetParams) -> Result<PropertiesGetResult> {
+        self.call(Request::PropertiesGet(p)).await
+    }
+
+    /// `properties.set` (add-device-capabilities).
+    pub async fn properties_set(&self, p: PropertiesSetParams) -> Result<MutationResult> {
+        self.call(Request::PropertiesSet(p)).await
     }
 
     pub async fn conflicts(&self) -> Result<ConflictsResult> {

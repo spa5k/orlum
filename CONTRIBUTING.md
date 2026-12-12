@@ -53,6 +53,30 @@ Example header (passes `pwsh tools/check-spdx.ps1`):
 // Copyright (C) 2026 Lightsmith Contributors
 ```
 
+## Device properties in a driver
+
+Settings and readings that are not lighting are exposed as properties (see
+[docs/protocol.md](docs/protocol.md#device-properties-propertiesget-propertiesset)). A driver
+adds them with four `Device` trait methods, all with defaults, so lighting-only drivers change
+nothing:
+
+- `properties()` — the descriptors (`PropertySpec`, built with `PropertySpec::number`,
+  `boolean` or `enumeration`, then `writable(persistence)`, `with_unit`, `with_step`,
+  `volatile`). Use the well-known ids in `lightsmith_core::property::ids` where one fits; ids
+  must be stable across releases. The default returns `DeviceInfo::properties`.
+- `read_properties(&mut self, ids)` — read the requested values. Return only the ones that
+  could be read; missing ids are reported as `unavailable`. An `Err` counts toward the
+  three-strikes `error` status.
+- `write_properties(&mut self, values)` — write already validated values (range, step,
+  options and access are checked by the engine against the descriptors). The default returns
+  `unsupported`.
+- `property_poll_interval()` — how often volatile readings may be polled while someone watches
+  them (never more than once per second).
+
+Reads and writes run on the device's worker thread, between frames, so a driver never has to
+lock against its own frame writer. Set `DeviceInfo::firmware_version` when the device reports
+one. A device with properties and no zones is treated as a non-lighting device.
+
 ## Requesting Support for a New Device
 
 To request support for an RGB device, open a **Device support request** issue using the repository issue form (`.github/ISSUE_TEMPLATE/device-request.yml`) and provide:

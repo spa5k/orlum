@@ -141,6 +141,7 @@ impl Engine {
             capabilities::STATE_OFF.to_owned(),
             capabilities::EVENTS.to_owned(),
             capabilities::ZONE_RESIZE.to_owned(),
+            capabilities::PROPERTIES.to_owned(),
         ];
         if opts.effect_provider.is_some() {
             caps.push(capabilities::STATE_EFFECT.to_owned());
@@ -161,6 +162,15 @@ impl Engine {
             if opts.config.buses.wled {
                 drivers_cfg.wled = Some(opts.config.wled.clone());
             }
+        }
+        // The `os` bus is read-only (host and GPU sensors). A named test instance scans it
+        // only when `[sensors] enabled = true` is written explicitly.
+        #[cfg(windows)]
+        if opts.config.sensors.is_enabled(opts.instance.is_some()) {
+            drivers_cfg.sensors = Some(lightsmith_drivers::os::OsConfig {
+                nvml: opts.config.sensors.nvml,
+                interval: Duration::from_millis(opts.config.sensors.interval_ms),
+            });
         }
         let buses = lightsmith_drivers::buses(&drivers_cfg);
         tracing::info!(
@@ -361,6 +371,7 @@ impl Engine {
         self.suspended.store(false, Ordering::SeqCst);
         for d in self.device_list() {
             d.set_suspended(false);
+            self.reapply_properties(&d);
         }
     }
 
@@ -725,7 +736,7 @@ impl Engine {
         let (shared, dev) = match detector.open(&cand) {
             Ok(mut dev) => {
                 self.fit_zone_counts(dev.as_mut(), bus, driver);
-                let info = dev.info().clone();
+                let info = worker::published_info(dev.as_ref());
                 if self.is_shutting_down() || self.read_devices().contains_key(&info.id) {
                     let mut dev = dev;
                     let _ = dev.close();
@@ -736,6 +747,7 @@ impl Engine {
                 tracing::info!(device_id = %info.id, bus, driver, name = %info.name, "device opened");
                 let (shared, cmd_rx, wake_rx) =
                     WorkerShared::new(info, StatusInfo::ok(), true, bus, driver);
+                shared.set_poll_interval(dev.property_poll_interval());
                 ((shared, cmd_rx, wake_rx), Some(dev))
             }
             Err(e) => match (classify_open_error(&e), known.clone()) {
@@ -896,6 +908,8 @@ impl Engine {
     /// Called when a device has a live handle. On the first open, apply its desired entry
     /// (restored by a provider or recorded while it was unavailable).
     pub(crate) fn device_opened(&self, shared: &Arc<WorkerShared>, initial: bool) {
+        // Values the device forgets on power loss come back after every open (design D6).
+        self.reapply_properties(shared);
         if !initial {
             return;
         }
@@ -986,6 +1000,8 @@ fn synthesized_info(id: DeviceId, label: &str) -> DeviceInfo {
         caps: Caps::default(),
         min_frame_interval: Duration::from_millis(16),
         keepalive_interval: None,
+        firmware_version: None,
+        properties: Vec::new(),
     }
 }
 

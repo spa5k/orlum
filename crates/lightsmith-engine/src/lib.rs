@@ -9,12 +9,13 @@ mod handler;
 pub mod hooks;
 pub mod ownership;
 pub mod persist;
+mod props;
 mod resize;
 mod select;
 mod worker;
 pub mod zones;
 
-pub use config::{EngineConfig, OnExit};
+pub use config::{EngineConfig, OnExit, SensorsConfig};
 pub use engine::{Engine, EngineOptions, HostMode, WAIT_SCAN_BOUND};
 pub use events::{SUBSCRIPTION_CAPACITY, Subscription};
 pub use handler::{WAIT_BOUND, summary_of};

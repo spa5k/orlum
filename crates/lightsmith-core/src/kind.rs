@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
-const VALID_KINDS_HINT: &str = "Valid device kinds: motherboard, dram, gpu, keyboard, mouse, mousepad, headset, cooler, fan_hub, led_strip, light, speaker, other.";
+const VALID_KINDS_HINT: &str = "Valid device kinds: motherboard, dram, gpu, keyboard, mouse, mousepad, headset, cooler, fan_hub, led_strip, light, speaker, microphone, system, other.";
 
 /// Category of a lighting device.
 #[non_exhaustive]
@@ -27,6 +27,9 @@ pub enum DeviceKind {
     LedStrip,
     Light,
     Speaker,
+    Microphone,
+    /// The computer itself ("This PC"): host sensors, no lights.
+    System,
     Other,
 }
 
@@ -45,6 +48,8 @@ impl DeviceKind {
         Self::LedStrip,
         Self::Light,
         Self::Speaker,
+        Self::Microphone,
+        Self::System,
         Self::Other,
     ];
 
@@ -63,6 +68,8 @@ impl DeviceKind {
             Self::LedStrip => "led_strip",
             Self::Light => "light",
             Self::Speaker => "speaker",
+            Self::Microphone => "microphone",
+            Self::System => "system",
             Self::Other => "other",
         }
     }
@@ -96,6 +103,8 @@ impl FromStr for DeviceKind {
             "led_strip" => Ok(Self::LedStrip),
             "light" => Ok(Self::Light),
             "speaker" => Ok(Self::Speaker),
+            "microphone" => Ok(Self::Microphone),
+            "system" => Ok(Self::System),
             "other" => Ok(Self::Other),
             _ => Err(Error::invalid_params(format!("unknown device kind '{s}'"))
                 .with_hint(VALID_KINDS_HINT)),

@@ -7,7 +7,7 @@ use std::str::FromStr;
 
 use lightsmith_core::{
     Caps, DeviceId, DeviceInfo, DeviceStatus, EffectInfo, Error, ErrorCode, Led, ModeInfo,
-    ModeSettings, Rgb, Source, StatusInfo, ZoneShape,
+    ModeSettings, ParamValue, PropertySpec, Rgb, Source, StatusInfo, ZoneShape,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -28,6 +28,9 @@ pub mod capabilities {
     /// Scene metadata (`profiles.set_meta`, `display_name`/`icon`/`order`/`preview` on
     /// profile summaries) is available (add-scenes).
     pub const SCENE_META: &str = "scene_meta";
+    /// `properties.get`/`properties.set`, `property.changed` and `properties` on device
+    /// records are available (add-device-capabilities).
+    pub const PROPERTIES: &str = "properties";
 }
 
 /// All contract IPC method names.
@@ -51,6 +54,8 @@ pub const METHODS: &[&str] = &[
     "profiles.set_meta",
     "events.subscribe",
     "diagnostics.conflicts",
+    "properties.get",
+    "properties.set",
 ];
 
 /// All contract server notification names.
@@ -61,7 +66,16 @@ pub const EVENT_NAMES: &[&str] = &[
     "device.error",
     "state.changed",
     "profile.changed",
+    "property.changed",
 ];
+
+/// Name of the notification that carries property values.
+pub const PROPERTY_CHANGED: &str = "property.changed";
+
+/// Internal subscription filter entry (never on the wire) used when `events.subscribe` names
+/// no events: the subscriber gets non-volatile `property.changed` only. Volatile readings go
+/// only to subscribers that named `property.changed` (add-device-capabilities design D5).
+pub const PROPERTY_CHANGED_NON_VOLATILE: &str = "property.changed#non_volatile";
 
 /// Client category reported during `daemon.hello`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -180,6 +194,12 @@ pub struct DeviceSummary {
     pub min_frame_interval_ms: u64,
     #[serde(default)]
     pub keepalive_interval_ms: Option<u64>,
+    /// Firmware version text, when the driver knows it (add-device-capabilities).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware_version: Option<String>,
+    /// Non-lighting property descriptors; empty for lighting-only devices.
+    #[serde(default)]
+    pub properties: Vec<PropertySpec>,
 }
 
 impl DeviceSummary {
@@ -219,6 +239,8 @@ impl DeviceSummary {
             caps: info.caps,
             min_frame_interval_ms,
             keepalive_interval_ms,
+            firmware_version: info.firmware_version.clone(),
+            properties: info.properties.clone(),
         }
     }
 }
@@ -791,6 +813,40 @@ pub struct ConflictsResult {
     pub hint: Option<String>,
 }
 
+/// Parameters for `properties.get`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PropertiesGetParams {
+    /// Target selector (default `all`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    /// Only these property ids (default: every property of each matched device).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ids: Option<Vec<String>>,
+}
+
+/// Current property values of one device in [`PropertiesGetResult`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeviceProperties {
+    pub id: DeviceId,
+    pub values: BTreeMap<String, ParamValue>,
+    /// Requested ids the device could not read right now.
+    #[serde(default)]
+    pub unavailable: Vec<String>,
+}
+
+/// Result of `properties.get`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PropertiesGetResult {
+    pub devices: Vec<DeviceProperties>,
+}
+
+/// Parameters for `properties.set`. The result is a [`MutationResult`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PropertiesSetParams {
+    pub selector: String,
+    pub values: BTreeMap<String, ParamValue>,
+}
+
 /// Typed IPC request union.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "method", content = "params")]
@@ -833,6 +889,10 @@ pub enum Request {
     EventsSubscribe(SubscribeParams),
     #[serde(rename = "diagnostics.conflicts")]
     DiagnosticsConflicts(ConflictsParams),
+    #[serde(rename = "properties.get")]
+    PropertiesGet(PropertiesGetParams),
+    #[serde(rename = "properties.set")]
+    PropertiesSet(PropertiesSetParams),
 }
 
 impl Request {
@@ -858,6 +918,8 @@ impl Request {
             Self::ProfilesSetMeta(_) => "profiles.set_meta",
             Self::EventsSubscribe(_) => "events.subscribe",
             Self::DiagnosticsConflicts(_) => "diagnostics.conflicts",
+            Self::PropertiesGet(_) => "properties.get",
+            Self::PropertiesSet(_) => "properties.set",
         }
     }
 }
@@ -882,6 +944,7 @@ pub enum Response {
     ProfilesSetMeta(ProfileSummary),
     Subscribe(SubscribeResult),
     Conflicts(ConflictsResult),
+    PropertiesGet(PropertiesGetResult),
 }
 
 /// Action reported by `profile.changed` notifications.
@@ -920,6 +983,12 @@ pub enum Notification {
     },
     #[serde(rename = "profile.changed")]
     ProfileChanged { name: String, action: ProfileAction },
+    /// Only the changed values (add-device-capabilities design D5).
+    #[serde(rename = "property.changed")]
+    PropertyChanged {
+        id: DeviceId,
+        values: BTreeMap<String, ParamValue>,
+    },
 }
 
 impl Notification {
@@ -932,6 +1001,7 @@ impl Notification {
             Self::DeviceError { .. } => "device.error",
             Self::StateChanged { .. } => "state.changed",
             Self::ProfileChanged { .. } => "profile.changed",
+            Self::PropertyChanged { .. } => "property.changed",
         }
     }
 
@@ -941,7 +1011,8 @@ impl Notification {
             Self::DeviceAdded { device } | Self::DeviceChanged { device } => Some(&device.id),
             Self::DeviceRemoved { id }
             | Self::DeviceError { id, .. }
-            | Self::StateChanged { id, .. } => Some(id),
+            | Self::StateChanged { id, .. }
+            | Self::PropertyChanged { id, .. } => Some(id),
             Self::ProfileChanged { .. } => None,
         }
     }

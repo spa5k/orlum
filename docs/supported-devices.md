@@ -4,12 +4,41 @@
 
 ## Summary
 
-| Bus | Driver | Devices matched | Direct | Hardware modes | RGBW | Verification |
-| --- | --- | --- | --- | --- | --- | --- |
-| `virtual` | `virtual` | Opt-in demo devices (disabled by default) | Yes | Yes | Strip optional | Automated tests |
-| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | Smoke-tested on MAG X870E TOMAHAWK WIFI; 60 LEDs per header by default, change with `lightsmith zone resize` |
-| `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | Compile & golden-tested only (no hardware test yet) |
-| `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | Unit & fake-controller tested (no ESP32 hardware test yet) |
+| Bus | Driver | Devices matched | Direct | Hardware modes | RGBW | Properties | Verification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `virtual` | `virtual` | Opt-in demo devices (disabled by default) | Yes | Yes | Strip optional | Mouse, headset, PC (synthetic) | Automated tests |
+| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | — | Smoke-tested on MAG X870E TOMAHAWK WIFI; 60 LEDs per header by default, change with `lightsmith zone resize` |
+| `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | — | Compile & golden-tested only (no hardware test yet) |
+| `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | — | Unit & fake-controller tested (no ESP32 hardware test yet) |
+| `os` | `host` | This PC (Windows): processor and memory load | — | — | — | `load.cpu`, `load.memory` (read-only) | Verified as a user on the owner's PC |
+| `os` | `nvml` | NVIDIA GPUs through the driver's `nvml.dll` | — | — | — | `temp.gpu`, `load.gpu`, `load.gpu_memory`, `fan.<n>.duty`, `fan.<n>.rpm` (read-only) | Verified as a user on the owner's PC; service (LocalSystem) check pending |
+
+## Sensors (`os` bus)
+
+Read-only devices for readings that come from Windows rather than a lighting controller. They
+have no lights, take no lighting requests and never write anything.
+
+- `os:0000:0000:host` — **This PC** (kind `system`): processor load (from `GetSystemTimes`) and
+  memory load (`GlobalMemoryStatusEx`). The name, vendor and BIOS version come from the
+  registry's BIOS description.
+- `os:10de:<pid4>:gpu<n>` — one per **NVIDIA GPU** (kind `gpu`), read through the NVIDIA
+  driver's own `nvml.dll`, loaded at run time from `System32` only. Lightsmith ships no NVIDIA
+  binary. Without the NVIDIA driver nothing is published and an info line is logged. Only the
+  readings that work when the GPU is opened are published; fan readings are absent on GPUs
+  without fans or without NVML fan support. Three failed reads in a row set the device status to
+  `error`; the next good read clears it.
+
+Turn the bus off, or keep only the host device, in `config.toml`:
+
+```toml
+[sensors]
+enabled = true   # false: no os devices
+nvml = true      # false: no GPU devices
+interval_ms = 2000
+```
+
+A `LIGHTSMITH_INSTANCE` test run scans the `os` bus only when `[sensors] enabled = true` is set
+explicitly.
 
 ## Virtual devices (`virtual` bus)
 
@@ -23,12 +52,16 @@ Virtual devices are **disabled by default** so production installs only show rea
   enabled = true
   ```
 
-By default, enabling the virtual bus creates 7 devices:
+By default, enabling the virtual bus creates 9 devices:
 
 - `virtual:0000:0001:strip0` — Virtual LED Strip (`led_strip`, 60 LEDs, resizable `1..=300`)
 - `virtual:0000:0002:kbd0` — Virtual Keyboard (`keyboard`, 104-key ANSI matrix)
 - `virtual:0000:0003:dimm0`..`dimm3` — 4× Virtual DRAM (`dram`, 8 LEDs each)
-- `virtual:0000:0004:mouse0` — Virtual Mouse (`mouse`, 1 LED `Logo` zone)
+- `virtual:0000:0004:mouse0` — Virtual Mouse (`mouse`, 1 LED `Logo` zone; battery, connection, DPI, polling rate, five button mappings, sleep timer)
+- `virtual:0000:0005:headset0` — Virtual Headset (`headset`, 2-LED `Ear cups` zone; battery, connection, sidetone, 10-band equalizer, microphone level/mute/monitor, sleep timer)
+- `virtual:0000:0006:system0` — Virtual PC (`system`, no lights; slowly varying processor/graphics temperatures, loads and two fans)
+
+The virtual devices keep written property values in memory and record each write.
 
 ## MSI Mystic Light (`hid` bus)
 

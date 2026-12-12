@@ -17,7 +17,8 @@ pub const STRIP_DEFAULT_LEDS: usize = 60;
 /// Default minimum frame interval in milliseconds for virtual devices.
 pub const DEFAULT_MIN_FRAME_INTERVAL_MS: u64 = 16;
 
-const VALID_VIRTUAL_KINDS_HINT: &str = "Valid virtual device kinds: strip, keyboard, dram, mouse.";
+const VALID_VIRTUAL_KINDS_HINT: &str =
+    "Valid virtual device kinds: strip, keyboard, dram, mouse, headset, system.";
 
 /// Device archetype supported by the virtual driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -27,11 +28,22 @@ pub enum VirtualKind {
     Keyboard,
     Dram,
     Mouse,
+    /// Headset with battery, sidetone, equalizer and microphone properties.
+    Headset,
+    /// "This PC"-style sensor device: no zones, synthetic readings.
+    System,
 }
 
 impl VirtualKind {
     /// All valid virtual device kinds.
-    pub const ALL: &'static [Self] = &[Self::Strip, Self::Keyboard, Self::Dram, Self::Mouse];
+    pub const ALL: &'static [Self] = &[
+        Self::Strip,
+        Self::Keyboard,
+        Self::Dram,
+        Self::Mouse,
+        Self::Headset,
+        Self::System,
+    ];
 
     /// Snake_case name used in `[virtual]` configuration.
     pub const fn as_str(self) -> &'static str {
@@ -40,6 +52,8 @@ impl VirtualKind {
             Self::Keyboard => "keyboard",
             Self::Dram => "dram",
             Self::Mouse => "mouse",
+            Self::Headset => "headset",
+            Self::System => "system",
         }
     }
 
@@ -50,6 +64,8 @@ impl VirtualKind {
             Self::Keyboard => 0x0002,
             Self::Dram => 0x0003,
             Self::Mouse => 0x0004,
+            Self::Headset => 0x0005,
+            Self::System => 0x0006,
         }
     }
 
@@ -60,6 +76,8 @@ impl VirtualKind {
             Self::Keyboard => "kbd",
             Self::Dram => "dimm",
             Self::Mouse => "mouse",
+            Self::Headset => "headset",
+            Self::System => "system",
         }
     }
 
@@ -70,6 +88,8 @@ impl VirtualKind {
             Self::Keyboard => DeviceKind::Keyboard,
             Self::Dram => DeviceKind::Dram,
             Self::Mouse => DeviceKind::Mouse,
+            Self::Headset => DeviceKind::Headset,
+            Self::System => DeviceKind::System,
         }
     }
 }
@@ -89,6 +109,8 @@ impl FromStr for VirtualKind {
             "keyboard" => Ok(Self::Keyboard),
             "dram" => Ok(Self::Dram),
             "mouse" => Ok(Self::Mouse),
+            "headset" => Ok(Self::Headset),
+            "system" => Ok(Self::System),
             _ => Err(
                 Error::invalid_params(format!("unknown virtual device kind '{s}'"))
                     .with_hint(VALID_VIRTUAL_KINDS_HINT),
@@ -175,7 +197,8 @@ pub struct VirtualConfig {
 }
 
 impl VirtualConfig {
-    /// Return the default 7-device virtual set: 1 strip, 1 keyboard, 4 DIMMs, 1 mouse.
+    /// Return the default 9-device virtual set: 1 strip, 1 keyboard, 4 DIMMs, 1 mouse,
+    /// 1 headset and 1 system sensor device.
     pub fn default_devices() -> Vec<VirtualDeviceSpec> {
         vec![
             VirtualDeviceSpec::new(VirtualKind::Strip),
@@ -185,10 +208,12 @@ impl VirtualConfig {
             VirtualDeviceSpec::new(VirtualKind::Dram),
             VirtualDeviceSpec::new(VirtualKind::Dram),
             VirtualDeviceSpec::new(VirtualKind::Mouse),
+            VirtualDeviceSpec::new(VirtualKind::Headset),
+            VirtualDeviceSpec::new(VirtualKind::System),
         ]
     }
 
-    /// Return the effective device specs: the configured list if present, otherwise the default 7.
+    /// Return the effective device specs: the configured list if present, otherwise the default 9.
     pub fn effective_devices(&self) -> Vec<VirtualDeviceSpec> {
         self.devices.clone().unwrap_or_else(Self::default_devices)
     }
@@ -269,6 +294,8 @@ pub(crate) struct KindOrdinals {
     keyboard: usize,
     dram: usize,
     mouse: usize,
+    headset: usize,
+    system: usize,
 }
 
 impl KindOrdinals {
@@ -278,6 +305,8 @@ impl KindOrdinals {
             VirtualKind::Keyboard => &mut self.keyboard,
             VirtualKind::Dram => &mut self.dram,
             VirtualKind::Mouse => &mut self.mouse,
+            VirtualKind::Headset => &mut self.headset,
+            VirtualKind::System => &mut self.system,
         };
         let current = *counter;
         *counter += 1;

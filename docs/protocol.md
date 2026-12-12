@@ -49,7 +49,7 @@ The first request on every connection MUST be `daemon.hello` (within 5 s, else t
 
 ### Capabilities
 
-`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`.
+`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`.
 
 Calling a contract method whose capability is not advertised fails with `-32006` (`unsupported`).
 
@@ -74,6 +74,8 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 | `profiles.delete` | `{name}` | `{}` |
 | `profiles.set_meta` | `{name, display_name?, icon?, order?}` (`null` clears) | profile summary (a `profiles.list` entry) |
 | `events.subscribe` | `{events?: [string]}` | `{subscribed: [string]}` |
+| `properties.get` | `{selector?, ids?}` | `{devices: [{id, values, unavailable}]}` (see [Device properties](#device-properties-propertiesget-propertiesset)) |
+| `properties.set` | `{selector, values}` | `MutationResult` |
 | `diagnostics.conflicts` | `{}` | `{conflicts: [{kind, name, detail}], checked_at?, software?, dynamic_lighting?, hint?}` |
 
 ### Key Result Shapes
@@ -189,6 +191,81 @@ Advertised as the `scene_meta` capability in `daemon.hello`.
   lighting was changed since the last load and UIs show "Custom". Switching is one
   `profiles.load`; `absent` devices are normal, only `failed` is an error.
 
+## Device properties (`properties.get`, `properties.set`)
+
+Settings and readings that are not lighting (battery, connection, DPI, button mapping, audio,
+microphone, temperatures, loads, fan speeds) are **device properties**. Daemons that support them
+advertise the hello capability `properties`.
+
+**Descriptors.** `DeviceSummary` (in `devices.list`, `devices.get`, `device.added`,
+`device.changed`) gains `properties: [PropertySpec]` (empty for lighting-only devices) and
+`firmware_version?`. A `PropertySpec` is:
+
+```json
+{"id": "pointer.dpi", "group": "pointer", "label": "Pointer speed", "access": "read_write",
+ "type": "number", "min": 400, "max": 6400, "step": 400, "unit": "dpi",
+ "volatile": false, "persistence": "device"}
+```
+
+| Field | Values |
+| --- | --- |
+| `group` | `battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`, `sensors`, `fans`, `power` |
+| `access` | `read`, `read_write` |
+| `type` | `bool`, `number` (`min`, `max`, `step?`, `unit?`), `enum` (`options: [{value, label}]`) |
+| `unit` | `percent`, `celsius`, `rpm`, `hz`, `dpi`, `db`, `minutes` |
+| `volatile` | `true` for readings that change on their own (sensors, battery) |
+| `persistence` | `device` (the device stores it), `daemon` (Lightsmith stores it in `state.toml` and writes it back after every open and resume), `none` |
+| `hint` | optional help text |
+
+Values are the same untagged JSON as effect parameters: a boolean, a number, or an option
+`value` string. A string sent where a bool or number belongs is converted; a number sent for an
+`enum` property is matched against the option values (`1000` → `"1000"`).
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `properties.get` | `{selector?, ids?}` (default `all`, every property) | `{devices: [{id, values: {<id>: value}, unavailable: [id]}]}` |
+| `properties.set` | `{selector, values: {<id>: value}}` | `MutationResult` |
+
+- `properties.get` never changes a device. Values come from a short-lived cache or one read on
+  the device worker; ids that cannot be read right now are listed in `unavailable`. An id that no
+  matched device has fails with `not_found`, `reason: "unknown_property"`.
+- `properties.set` validates every value against its descriptor before anything is written and
+  is all-or-nothing per device. Rejections are `invalid_params` with `reason` `read_only` or
+  `out_of_range` and a hint stating what the property accepts; when every targeted device rejects
+  the values, the whole call fails with that error. Under a broad selector, devices that lack one
+  of the ids are `skipped` (`not_found`); an exact device id without the property fails the call.
+  A mouse must keep at least one button mapped to `click`.
+- A device that is not available: if every value has persistence `daemon`, the values are stored
+  and the outcome is `deferred`; otherwise the device's outcome is `failed` (`device_io`).
+- Changes are attributed in `daemon.status` `last_changes` with method `properties.set`.
+
+**`property.changed` `{id, values: {<id>: value}}`.** Sent for written values and for
+non-volatile values that change. Volatile readings are **opt-in**: they are polled only while a
+subscriber named `property.changed` explicitly in `events.subscribe`, at most once per second per
+device, and they are dropped first when a subscriber's queue fills. Subscribing with no `events`
+list receives only non-volatile property changes.
+
+**Zoneless devices.** Devices with properties but no lights (for example `kind:system`) are not
+lighting targets: broad selectors in `state.*` and profiles leave them out silently, and an exact
+id fails with `unsupported`.
+
+**`os` bus (read-only sensors).** On Windows the daemon also publishes
+`os:0000:0000:host` (kind `system`: `load.cpu`, `load.memory`) and one
+`os:10de:<pid4>:gpu<n>` per NVIDIA GPU (kind `gpu`, read through the driver's own `nvml.dll`:
+`temp.gpu`, `load.gpu`, `load.gpu_memory`, `fan.<n>.duty`, `fan.<n>.rpm`, only those that read
+at open). Both are read-only; lighting requests never reach them. Configure them in
+`config.toml`:
+
+```toml
+[sensors]
+enabled = true      # default true; a LIGHTSMITH_INSTANCE test run needs it set explicitly
+nvml = true         # look for NVIDIA GPUs
+interval_ms = 2000  # poll interval while someone watches; minimum 1000
+```
+
+**Id stability.** `os:0000:0000:host` never changes. GPU ids use the NVML index, which follows
+the PCI order and can change when GPUs are added or removed.
+
 ## Notifications
 
 Connections receive notifications only after `events.subscribe`. Omitting `events` subscribes to all; unknown names are ignored; repeated calls replace the subscription set. Each subscriber has a bounded queue (capacity 256) that coalesces `state.changed` and `device.changed` per device at >=75% full and disconnects on overflow.
@@ -201,6 +278,7 @@ Connections receive notifications only after `events.subscribe`. Omitting `event
 | `device.error` | `{id, code, message}` |
 | `state.changed` | `{id, source, brightness}` |
 | `profile.changed` | `{name, action: "loaded" \| "saved" \| "deleted" \| "updated"}` |
+| `property.changed` | `{id, values}` (volatile readings only for explicit subscribers; see [Device properties](#device-properties-propertiesget-propertiesset)) |
 
 ## Error Codes
 

@@ -6,6 +6,7 @@
 mod cli;
 mod commands;
 mod output;
+mod prop;
 mod scene;
 mod standalone;
 mod zone;

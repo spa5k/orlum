@@ -41,6 +41,7 @@ Every command accepts these flags (before or after the subcommand):
 | `profile load <name> [--no-wait]` | Apply a saved profile |
 | `profile save <name> [--force] [--selector S]` | Save the current state as a profile |
 | `profile delete <name>` | Delete a profile |
+| `prop list\|get\|set ...` | Read or change device properties (see [Device properties](#device-properties)) |
 | `fix dynamic-lighting [--yes]` | Turn off Windows Dynamic Lighting for the current user |
 
 ## JSON output
@@ -88,7 +89,7 @@ Selectors are resolved by the engine. Several are comma-separated (union).
 | --- | --- |
 | `all` | Every device |
 | `<bus>:<vid4>:<pid4>:<discriminator>` | One device by exact id, e.g. `virtual:0000:0002:kbd0` |
-| `kind:<kind>` | A device kind: `keyboard`, `mouse`, `mousepad`, `headset`, `led_strip`, `dram`, `gpu`, `motherboard`, `cooler`, `fan_hub`, `light`, `speaker`, `other` |
+| `kind:<kind>` | A device kind: `keyboard`, `mouse`, `mousepad`, `headset`, `led_strip`, `dram`, `gpu`, `motherboard`, `cooler`, `fan_hub`, `light`, `speaker`, `microphone`, `system`, `other` |
 | `name:<glob>` | Device name, case-insensitive `*` / `?` glob |
 | `zone:<device-id>/<zone-name>` | One zone of one device |
 
@@ -268,6 +269,33 @@ driver default. A count is chosen in this order: `[zones."<device-id>"]`, the ol
 `[hid.msi_mysticlight]` section, the driver default, then what the controller reports. A saved
 count outside the zone's range is clamped and `daemon status` shows a `config_invalid` warning.
 
+## Device properties
+
+Battery, connection, pointer, button, audio and sensor settings are device properties
+(see [protocol.md](protocol.md#device-properties-propertiesget-propertiesset)).
+
+| Command | Effect |
+| --- | --- |
+| `prop list [<selector>]` | Each property with its label, id, current value (with unit) and whether it can be changed |
+| `prop get <selector> [<id>...]` | Read values (all properties when no id is given); unreadable ones show `unavailable` |
+| `prop set <selector> <id>=<value>...` | Change one or more properties in one call |
+
+`prop set` parses each value by the property's type: `true`/`false` (also `on`/`off`) for
+booleans, a number for numbers, an option value for choices. An argument without `=` exits 2
+(`usage`); a value of the wrong type or out of range exits 2 (`invalid_params`) with a hint that
+states what the property accepts. Read-only properties (sensor readings, battery) cannot be set.
+
+```sh
+lightsmith prop list kind:mouse
+lightsmith prop set kind:mouse pointer.dpi=1600 pointer.polling_rate_hz=1000
+lightsmith prop get kind:system load.cpu temp.cpu
+lightsmith --json prop get kind:headset audio.sidetone
+lightsmith watch --events property.changed   # includes live sensor readings
+```
+
+Plain `lightsmith watch` shows property changes too, but not the live readings of volatile
+properties (sensors, battery); name `property.changed` in `--events` to get them.
+
 ## Standalone mode
 
 `lightsmith --standalone` runs the engine in the CLI's own process as the current user:
@@ -284,8 +312,8 @@ count outside the zone's range is clamped and `daemon status` shows a `config_in
   `keepalive_required` warning.
 - `daemon status` and `watch` need the daemon and exit 2 with `--standalone`.
 
-`--virtual` enables the virtual demo devices (seven devices: an LED strip, a keyboard, four DRAM
-modules and a mouse), which is the easiest way to try commands without hardware:
+`--virtual` enables the virtual demo devices (nine devices: an LED strip, a keyboard, four DRAM
+modules, a mouse, a headset and a PC with sensor readings), which is the easiest way to try commands without hardware:
 
 ```sh
 lightsmith --standalone --virtual devices

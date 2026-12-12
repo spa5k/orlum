@@ -148,7 +148,7 @@ Selectors are resolved exclusively by the engine. Multiple terms may be combined
 
 ### Valid `kind:` values
 
-`motherboard`, `dram`, `gpu`, `keyboard`, `mouse`, `mousepad`, `headset`, `cooler`, `fan_hub`, `led_strip`, `light`, `speaker`, `other`.
+`motherboard`, `dram`, `gpu`, `keyboard`, `mouse`, `mousepad`, `headset`, `cooler`, `fan_hub`, `led_strip`, `light`, `speaker`, `microphone`, `system`, `other`.
 
 ### Matching and quoting rules
 
@@ -194,7 +194,7 @@ Accepted color input forms (case-insensitive; transparency is rejected):
 
 ## MCP tools
 
-`lightsmith mcp` exposes **exactly six tools**. Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
+`lightsmith mcp` exposes **eight tools**: the six lighting tools from the MVP, unchanged, and the two property tools `get_properties` and `set_property`. Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
 
 | Tool | Title | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 | --- | --- | --- | --- | --- | --- |
@@ -204,6 +204,8 @@ Accepted color input forms (case-insensitive; transparency is rejected):
 | `apply_effect` | Apply a lighting effect | `false` | `false` | `true` | `false` |
 | `load_profile` | Load a lighting profile | `false` | `false` | `true` | `false` |
 | `save_profile` | Save a lighting profile | `false` | `true` | `false` | `false` |
+| `get_properties` | Read device properties | `true` | — | — | `false` |
+| `set_property` | Change a device property | `false` | `false` | `true` | `false` |
 
 ### `list_devices`
 
@@ -212,7 +214,7 @@ Discover known devices, zones, capabilities, statuses, and active conflicts.
 - **Inputs:**
   - `selector` *(string, optional, default `"all"`)* — filter returned devices.
 - **Output:**
-  - `devices`: array of `{id, name, vendor, kind, status, hint?, led_count, zones: [{name, led_count}], capabilities}`.
+  - `devices`: array of `{id, name, vendor, kind, status, hint?, led_count, zones: [{name, led_count}], capabilities, properties: [{id, label, access}]}`.
   - `conflicts`: array of `{kind, name, detail}` (running vendor RGB software or Windows Dynamic Lighting; empty if `diagnostics.conflicts` is unavailable).
   - If `devices` is empty, an extra text note explains that the user may need to connect hardware or resolve reported `conflicts`.
 
@@ -290,6 +292,50 @@ Snapshot the current desired lighting state of all devices into a named profile.
 - **Output:**
   - `name`: normalized profile name.
   - `overwritten`: `true` if an existing profile was replaced, `false` if newly created.
+
+### `get_properties`
+
+Read device properties that are not lighting (battery, connection, DPI, polling rate, button
+mapping, audio, microphone, temperatures, loads, fan speeds). Never changes a device.
+
+- **Inputs:**
+  - `selector` *(string, optional, default `"all"`)*.
+  - `ids` *(array of strings, optional)* — property ids to read; default every property.
+- **Output:** `devices`: array of `{id, values: {<property id>: value}, unavailable: [ids]}`.
+- `list_devices` reports each device's property ids, labels and access.
+
+### `set_property`
+
+Change one property on the matched devices. Subject to the same 10 changes/s session limit as
+`set_color` and `apply_effect`.
+
+- **Inputs:**
+  - `selector` *(string, required)*.
+  - `property` *(string, required)* — a property id with access `read_write`.
+  - `value` *(boolean, number or string, required)* — must match the property's type, range,
+    step or options.
+- **Output:** `devices` (per-device outcomes), `property`, `value`.
+- Out-of-range or wrong-type values fail with `invalid_params` (`reason: "out_of_range"`) and a
+  hint stating what the property accepts; read-only properties fail with `reason: "read_only"`.
+  A mouse always keeps at least one button mapped to `click`.
+
+Well-known property ids:
+
+| Group | Ids |
+| --- | --- |
+| battery | `battery.level` (percent), `battery.charging` |
+| connection | `connection.type`, `connection.link` |
+| pointer | `pointer.dpi`, `pointer.polling_rate_hz` |
+| buttons | `buttons.<n>.action` (`click`, `right_click`, `middle_click`, `back`, `forward`, `dpi_cycle`, `none`) |
+| audio | `audio.sidetone`, `audio.sidetone_level`, `audio.eq_preset`, `audio.eq.band<n>` (dB) |
+| microphone | `mic.gain`, `mic.mute`, `mic.monitor` |
+| sensors | `temp.<name>` (°C, e.g. `temp.cpu`, `temp.gpu`), `load.<name>` (percent, e.g. `load.cpu`, `load.memory`, `load.gpu`) |
+| fans | `fan.<n>.rpm`, `fan.<n>.duty` (percent) |
+| power | `power.auto_off_minutes` |
+
+Devices with properties but no lights (kind `system`, or a GPU seen only through its sensors)
+are not lighting targets: `set_color` and `apply_effect` leave them out of broad selectors and
+fail with `unsupported` for their exact id.
 
 ## Examples
 
@@ -621,7 +667,7 @@ lightsmith --json color "kind:keyboard, kind:mouse" blue
 
 ## Limits and policy
 
-- **Advisory, not a security boundary.** Client names (`clientInfo.name`, sanitized to at most 64 characters with control characters stripped, or `unknown` if omitted), change attribution (`mcp:<client-name>` in `daemon.status` `last_changes` and `get_state` `last_change`), and the per-session rate limit (10 calls/s, burst 10 on `set_color` and `apply_effect`) are **advisory only**.
+- **Advisory, not a security boundary.** Client names (`clientInfo.name`, sanitized to at most 64 characters with control characters stripped, or `unknown` if omitted), change attribution (`mcp:<client-name>` in `daemon.status` `last_changes` and `get_state` `last_change`), and the per-session rate limit (10 calls/s, burst 10, shared by `set_color`, `apply_effect` and `set_property`) are **advisory only**.
 - **Access model.** Access to the `Lightsmith` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `lightsmithd run`). Any interactive user on the machine can reach the service directly through `lightsmith`, and `lightsmith mcp` grants no capabilities beyond what `lightsmith` already has for that user. No MCP tool requires elevation.
 - **User responsibility.** If a user points their agent at Lightsmith, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
 - **No per-LED streaming.** The finest addressable target in the MVP is a device zone (`zone:<device-id>/<zone-name>`).

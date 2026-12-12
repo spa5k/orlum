@@ -7,8 +7,8 @@ use lightsmith_core::{Error, Result};
 
 use crate::PROTOCOL_VERSION;
 use crate::types::{
-    ClientInfo, ClientKind, EVENT_NAMES, HelloParams, HelloResult, Request, Response,
-    SubscribeParams, SubscribeResult,
+    ClientInfo, ClientKind, EVENT_NAMES, HelloParams, HelloResult, PROPERTY_CHANGED,
+    PROPERTY_CHANGED_NON_VOLATILE, Request, Response, SubscribeParams, SubscribeResult,
 };
 
 /// What the transport knows about the caller's privilege, passed with each request
@@ -188,6 +188,7 @@ fn validate_client_name(name: &str) -> Result<()> {
 }
 
 fn handle_subscribe(params: SubscribeParams) -> SessionReply {
+    let default_list = params.events.is_none();
     let events: Vec<String> = match params.events {
         None => EVENT_NAMES.iter().map(|&s| s.to_owned()).collect(),
         Some(requested) => {
@@ -203,5 +204,21 @@ fn handle_subscribe(params: SubscribeParams) -> SessionReply {
     let response = Response::Subscribe(SubscribeResult {
         subscribed: events.clone(),
     });
+    // Volatile readings are opt-in: a subscription that named no events gets only the
+    // non-volatile `property.changed` (add-device-capabilities design D5).
+    let events = if default_list {
+        events
+            .into_iter()
+            .map(|e| {
+                if e == PROPERTY_CHANGED {
+                    PROPERTY_CHANGED_NON_VOLATILE.to_owned()
+                } else {
+                    e
+                }
+            })
+            .collect()
+    } else {
+        events
+    };
     SessionReply::Subscribe { events, response }
 }

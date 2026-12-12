@@ -28,10 +28,15 @@ windows = { workspace = true, optional = true, features = [
     "Win32_NetworkManagement_WindowsFirewall",
     "Win32_System_Com",
     "Win32_System_Registry",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
 ] }
 
 [features]
-default = ["virtual", "hid", "net"]
+default = ["virtual", "hid", "net", "os-sensors"]
 virtual = []
 hid = ["dep:hidapi", "dep:windows"]
 net = ["dep:ureq", "dep:serde_json", "dep:mdns-sd", "dep:windows"]
+# Read-only `os` bus: host load and NVIDIA (NVML) readings. Windows only.
+os-sensors = ["dep:windows"]

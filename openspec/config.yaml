@@ -259,7 +259,7 @@ context: |
   - Device records (devices.list, devices.get, device.added, device.changed) gain
     optional fields: `model` (driver-supplied stable model key, e.g. the board
     name), `firmware_version` (string) and `properties` ([PropertySpec]).
-  - A device with no zones is not a lighting device. state.* methods and
+  - A device with no zones is not a lighting device. state.* methods, profiles.load and
     profiles.save leave it out of broad selectors (`all`, `kind:`, `name:`) without
     reporting `skipped`. An explicit id fails with unsupported.
 

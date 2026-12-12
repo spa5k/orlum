@@ -12,6 +12,7 @@ use crate::error::{Error, Result};
 use crate::id::DeviceId;
 use crate::kind::DeviceKind;
 use crate::mode::ModeInfo;
+use crate::property::PropertySpec;
 use crate::zone::Zone;
 
 /// Capabilities advertised by a lighting device.
@@ -51,6 +52,13 @@ pub struct DeviceInfo {
         with = "option_duration_ms"
     )]
     pub keepalive_interval: Option<Duration>,
+    /// Firmware version text, when the driver knows it (add-device-capabilities D2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub firmware_version: Option<String>,
+    /// Non-lighting capability descriptors (add-device-capabilities D1). Empty for
+    /// lighting-only devices.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub properties: Vec<PropertySpec>,
 }
 
 impl DeviceInfo {
@@ -115,6 +123,16 @@ impl DeviceInfo {
             })
     }
 
+    /// `true` for a device without zones: not a lighting target (phase 2 device model).
+    pub fn is_zoneless(&self) -> bool {
+        self.zones.is_empty()
+    }
+
+    /// Look up a property descriptor by id.
+    pub fn property(&self, id: &str) -> Option<&PropertySpec> {
+        self.properties.iter().find(|p| p.id == id)
+    }
+
     /// Validate all structural invariants of this device description.
     pub fn validate(&self) -> Result<()> {
         let mut seen_zones = HashSet::with_capacity(self.zones.len());
@@ -138,6 +156,17 @@ impl DeviceInfo {
                 self.min_frame_interval.as_millis(),
                 self.id
             )));
+        }
+
+        let mut seen_props = HashSet::with_capacity(self.properties.len());
+        for p in &self.properties {
+            p.check()?;
+            if !seen_props.insert(p.id.as_str()) {
+                return Err(Error::invalid_params(format!(
+                    "duplicate property id '{}' on device '{}'",
+                    p.id, self.id
+                )));
+            }
         }
 
         if self.caps.direct && !self.modes.is_empty() && self.modes[0].name != "Direct" {
