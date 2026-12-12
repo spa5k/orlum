@@ -9,12 +9,15 @@ device catalog, and only real data on screen.
 ## MODIFIED Requirements
 
 ### Requirement: Shell
-The main window SHALL use a Mica backdrop and a left navigation pane containing, in this
-order: a search box; Home; a Devices group with one item per connected device kind
-(Mouse, Keyboard, Headset, Microphone, Graphics card, and a generic item for any other
-connected kind); a This PC group with Cooling & lights and System health; Lighting;
-Scenes; and a footer with the scene switcher, Add a device and Settings. The window
-SHALL follow the system light or dark theme unless the user chose a theme in Settings.
+The main window SHALL use a Mica backdrop and a left navigation pane with, in order: a
+search box; Home; a Devices group with one item per connected device kind; a This PC
+group (Cooling & lights, System health); Lighting; Scenes; and a footer with the scene
+switcher, Add a device and Settings. The window SHALL follow the system theme unless the
+user chose one in Settings.
+
+#### Scenario: Device kinds in the sidebar
+- **WHEN** devices of kind mouse, keyboard, headset, microphone or gpu are connected
+- **THEN** the Devices group shows Mouse, Keyboard, Headset, Microphone and Graphics card items for them, and one generic item for each other connected kind
 
 #### Scenario: Theme switch
 - **WHEN** Windows switches between light and dark mode and the app's theme setting is "Use Windows setting"
