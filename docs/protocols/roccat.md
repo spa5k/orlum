@@ -231,3 +231,10 @@ Colour byte order is **R, G, B** throughout. The recurring checksum is an **unsi
 - **Needs real code:** Vulcan multi-chunk frame assembly (seq numbers, 64-byte chunking, per-model layouts and the II Mini slot map + keepalive), Kone XTD busy/ready polling around profile reads, Kone Pro Air settings read-back handshake, Kone XP profile read-modify-write (if hardware mode is ever exposed), and the per-model usage-page/interface selection table for Vulcans.
 - **Never implement at runtime:** every flash-profile path — Burst `0x06` 63 B, Kone Pro `0x06` 69 B, Kova `0x06` 28 B, Kone XP `0x06` `0xAE`, Kone XTD `0x06` settings, Vulcan `0x0D`/`0x11` mode frames. These persist to onboard profiles; Lightsmith should expose them, if at all, only behind an explicit "save to device" action, and drive volatile direct/live packets for everything else.
 - No battery/telemetry protocol exists for any device in this brand — the mice are wired or silent about charge, and the Elo headsets expose no battery; do not promise battery widgets for Roccat/Turtle Beach devices.
+
+## Corrections found while writing the packs
+
+A second pass over the sources while writing the protocol packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- HeadsetControl's upstream is `Sapd/HeadsetControl`.
