@@ -14,7 +14,8 @@ use lightsmith_core::{
     Caps, DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
 };
 use lightsmith_drivers::{
-    Bus, Candidate, Detector, Device, DriversConfig, classify_open_error, find_detector,
+    Bus, Candidate, Claim, Detector, Device, DriversConfig, classify_open_error, find_claim,
+    gated_error,
 };
 use lightsmith_proto::types::{
     ClientInfo, ConnectedClient, DevicesRescanResult, LastChange, Notification, Warning,
@@ -155,6 +156,7 @@ impl Engine {
         virt.enabled = opts.virtual_override || opts.config.virtual_enabled();
         // A named test instance only ever sees the virtual bus.
         let mut drivers_cfg = DriversConfig::new().with_virtual(virt);
+        drivers_cfg.gate = opts.config.drivers.gate();
         if opts.instance.is_none() {
             if opts.config.buses.hid {
                 drivers_cfg.hid = Some(opts.config.hid.clone());
@@ -605,8 +607,12 @@ impl Engine {
             let mut seen = BTreeSet::new();
             let mut all_identified = true;
             for cand in candidates {
-                let Some(detector) = find_detector(bus.as_ref(), &cand) else {
-                    continue;
+                // A device only a switched-off driver claims is published as `unsupported`
+                // with an opt-in hint and never opened (add-broad-device-support D1).
+                let (detector, allowed) = match find_claim(bus.as_ref(), &cand) {
+                    Some(Claim::Open(d)) => (d, true),
+                    Some(Claim::Gated(d)) => (d, false),
+                    None => continue,
                 };
                 let known = detector.identify(&cand);
                 match &known {
@@ -630,6 +636,7 @@ impl Engine {
                 self.spawn_open(
                     bus_name,
                     detector,
+                    allowed,
                     cand,
                     known,
                     report.clone().map(|tx| (idx, tx)),
@@ -670,6 +677,7 @@ impl Engine {
         &self,
         bus: &'static str,
         detector: &'static dyn Detector,
+        allowed: bool,
         cand: Candidate,
         known: Option<DeviceId>,
         report: Option<(usize, OpenReport)>,
@@ -687,7 +695,7 @@ impl Engine {
         let label = cand.label();
         let name = format!("lightsmith-dev:{label}");
         let spawn = std::thread::Builder::new().name(name).spawn(move || {
-            let published = me.open_and_run(bus, detector, cand, known.clone(), report);
+            let published = me.open_and_run(bus, detector, allowed, cand, known.clone(), report);
             // `open_and_run` returns only after an unpublished open or after the worker stops.
             let _ = published;
         });
@@ -721,6 +729,7 @@ impl Engine {
         self: Arc<Self>,
         bus: &'static str,
         detector: &'static dyn Detector,
+        allowed: bool,
         cand: Candidate,
         known: Option<DeviceId>,
         report: Option<(usize, OpenReport)>,
@@ -733,7 +742,14 @@ impl Engine {
             }
         };
 
-        let (shared, dev) = match detector.open(&cand) {
+        let open = |cand: &Candidate, known: Option<&DeviceId>| {
+            if allowed {
+                detector.open(cand)
+            } else {
+                Err(gated_error(detector, known))
+            }
+        };
+        let (shared, dev) = match open(&cand, known.as_ref()) {
             Ok(mut dev) => {
                 self.fit_zone_counts(dev.as_mut(), bus, driver);
                 let info = worker::published_info(dev.as_ref());
@@ -752,10 +768,17 @@ impl Engine {
             }
             Err(e) => match (classify_open_error(&e), known.clone()) {
                 (Some(status), Some(id)) if !self.is_shutting_down() => {
-                    let hint = self
-                        .conflict_hint(&id, status)
-                        .unwrap_or_else(|| e.hint().unwrap_or(e.message()).to_owned());
-                    tracing::warn!(device_id = %id, bus, driver, candidate = %label, status = %status, error = %e, "device open failed; will retry");
+                    let hint = if allowed {
+                        self.conflict_hint(&id, status)
+                    } else {
+                        None
+                    }
+                    .unwrap_or_else(|| e.hint().unwrap_or(e.message()).to_owned());
+                    if allowed {
+                        tracing::warn!(device_id = %id, bus, driver, candidate = %label, status = %status, error = %e, "device open failed; will retry");
+                    } else {
+                        tracing::info!(device_id = %id, bus, driver, candidate = %label, "device has a switched-off driver; published as unsupported");
+                    }
                     let info = synthesized_info(id, &label);
                     let (shared, cmd_rx, wake_rx) = WorkerShared::new(
                         info,
@@ -767,7 +790,9 @@ impl Engine {
                     ((shared, cmd_rx, wake_rx), None)
                 }
                 _ => {
-                    tracing::warn!(device_id = "", bus, driver, candidate = %label, error = %e, "failed to open device; not published");
+                    if allowed {
+                        tracing::warn!(device_id = "", bus, driver, candidate = %label, error = %e, "failed to open device; not published");
+                    }
                     self.finish_open(known.as_ref());
                     send_report(None);
                     return false;
@@ -801,6 +826,9 @@ impl Engine {
             reopen: {
                 let weak = Arc::downgrade(&self);
                 Box::new(move || {
+                    if !allowed {
+                        return Err(gated_error(detector, known.as_ref()));
+                    }
                     let mut dev = detector.open(&cand)?;
                     if let Some(engine) = weak.upgrade() {
                         engine.fit_zone_counts(dev.as_mut(), bus, driver);
