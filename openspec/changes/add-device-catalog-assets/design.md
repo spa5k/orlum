@@ -97,6 +97,8 @@ Drivers set an optional stable `model` string when VID/PID is not enough to tell
 *Alternative:* glob-match the catalog against `name`. Rejected: names are presentation strings and already embed the model in driver-specific ways.
 
 ### D7. Asset licensing policy
+> **Owner decision 2026-12-12 (PLAN §18e): enforcement is deferred.** Until before the first public release the checker only *warns* on licence problems, and a missing `license` block is allowed. The policy below is the target and is not a blocker now.
+
 - **Allowed:** original artwork by the contributor (or with the author's written permission), under `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` or `GPL-3.0-or-later`. Photos or measurements the contributor took themselves may be used as a drawing reference.
 - **Not allowed:** vendor press images, renders, marketing photos, manual scans or anything traced from them; vendor logos, wordmarks and other trademarks drawn in the art; anything under a NonCommercial or NoDerivatives licence; AI output whose source material cannot be stated.
 - **Names:** product and vendor names appear as plain text in `display_name` (nominative use), never as a logo.

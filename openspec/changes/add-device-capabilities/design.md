@@ -81,7 +81,7 @@ These are engine- or review-enforced, not agent policy; agent policy stays advis
 | HyperX Cloud Alpha Wireless (`hid:03f0:098d`, vendor page `0xff43`) | Headset | Nothing yet | Battery, auto power-off, sidetone, mic mute state. The open-source HeadsetControl project is **believed** to document this headset; that, its exact licence terms, and whether the HP-branded PID `098d` behaves the same are **unverified**. Equalizer: **unknown** whether the device stores one or the vendor app does it in software |
 | SC900 Pro mouse (`hid:093a:522c`, Pixart, vendor pages `0xff00/0xff01/0xff05`) | Mouse | Nothing yet | Everything (battery, DPI, polling rate, buttons, sleep). **No public protocol documentation is known to us.** First customer of `add-device-support-kit` |
 | Razer Seiren V3 Mini (`hid:1532:056a`) | Microphone | Nothing yet | Its HID interface exposes only consumer controls. Gain and mute are probably standard USB Audio controls owned by Windows, not a HID protocol. Spike in task 6.1 decides whether the service can use the Windows audio endpoint or whether this belongs in the per-user UI process. Monitoring and noise reduction: **unknown** |
-| Compx 2.4G receiver (`hid:3554:fa09`) | ? | Nothing | **We do not know which product this is** (open question for the owner) |
+| Compx 2.4G receiver (`hid:3554:fa09`) | Keyboard | Nothing yet | Confirmed by the owner as their **keyboard's** wireless receiver. Protocol unknown; vendor page `ff02`/`ff04` collections are the place to start; first target for the device support kit |
 | USB Audio (`hid:0db0:cd0e`) | — | Not planned | — |
 | A keyboard | Keyboard | Virtual keyboard only | The owner has no keyboard with a known lighting protocol on the inventory |
 
@@ -99,7 +99,7 @@ A bus like any other (`Bus::scan` yields candidates; a detector opens them), com
 ## Risks / Trade-offs
 
 - **The model ships before most devices can use it** → virtual devices and the two `os` devices prove it; D9 sets expectations; the UI never shows mock data.
-- **NVML licence/packaging** → nothing NVIDIA-owned is redistributed; task 1.1 confirms the crate's licence passes `cargo deny` and records the reasoning. If it does not, the GPU device is dropped from this change and System health ships with host load only.
+- **NVML packaging** → owner rule (config.yaml, "Vendor and system libraries"): using vendor libraries is explicitly allowed. `nvml.dll` is loaded from the system at run time and nothing NVIDIA-owned is redistributed. Task 1.1 records the wrapper crate's licence; it does not gate the GPU device.
 - **Polling wakes wireless devices and drains batteries** → poll only while subscribed (D5); driver-chosen intervals; battery typically 60 s.
 - **A generic `set` is a wide door** → descriptor validation in the engine, `persistence` shown to users, D8 rules, all writes attributed in `daemon.status` like lighting changes.
 - **Enum labels in English in the daemon** → acceptable for now; ids/values are the localisation keys.

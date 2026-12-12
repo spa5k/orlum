@@ -38,7 +38,7 @@
 
 - [ ] 6.1 Windows audio endpoint spike for the Razer Seiren V3 Mini: can a LocalSystem service read and set capture gain and mute for a USB microphone, and map the endpoint to the HID device by container id? Record go/no-go and, on no-go, that microphone gain belongs in the per-user UI process.
 - [ ] 6.2 HyperX Cloud Alpha Wireless desk research: find the public protocol notes believed to exist, record project, file, commit and exact licence, and whether PID `098d` is covered. Do not port anything in this task.
-- [ ] 6.3 Ask the owner which product the Compx `3554:fa09` receiver belongs to and update `docs/hardware-inventory.md`.
+- [x] 6.3 Ask the owner which product the Compx `3554:fa09` receiver belongs to and update `docs/hardware-inventory.md` (answered 2026-12-12: it is the keyboard's receiver).
 - [ ] 6.4 Update the D9 table with the findings and list the follow-up driver changes to open (one per device), each depending on a capture from `add-device-support-kit` unless a licence-compatible source was confirmed.
 
 ## 7. Docs and checks

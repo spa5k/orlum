@@ -386,9 +386,18 @@ context: |
     addresses are redacted. Nothing leaves the machine unless the user has reviewed
     the bundle and passed the consent flags themselves.
 
-  Asset licensing (add-device-catalog-assets): device art must be original work
-  under CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0 or GPL-3.0-or-later. No vendor press
-  images, renders, photos, logos or trademarks. Product names appear as text only.
+  Asset licensing (add-device-catalog-assets): deferred by the owner (2026-12-12).
+  Record each asset's source and licence in the catalog entry, but the validator
+  only warns on licence fields; nothing blocks on art licensing for now. Revisit
+  before the first public release.
+
+  Vendor and system libraries (owner rule, 2026-12-12; binding for every change):
+  working hardware is the goal. Any vendor or system library, SDK or driver that
+  makes a device work may be used: NVML, NVAPI, AMD ADL/ADLX, vendor HID or USB
+  SDK DLLs, PawnIO and similar. Prefer loading the copy installed on the user's
+  system at run time; bundle a vendor binary only if its licence allows
+  redistribution. Do not drop or defer a feature merely because it needs such a
+  library. The device-support safety rules above still apply.
 
 rules:
   proposal:

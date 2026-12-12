@@ -83,6 +83,10 @@ Resolved by `lightsmith_core::paths::Paths::resolve(Scope)`:
 
 Layout under the resolved root: `config.toml` (admin-writable only in service scope), `state.toml`, `profiles\<name>.toml`, `logs\`.
 
+## Vendor and System Libraries
+
+Working hardware is the goal. Any vendor or system library, SDK or driver that makes a device work may be used (NVML, NVAPI, AMD ADL/ADLX, vendor HID/USB SDK DLLs, PawnIO, and similar). Prefer loading the copy installed on the user's system at run time; bundle a vendor binary only if its licence allows redistribution. Never drop or defer a feature just because it needs such a library. See "Vendor and system libraries" in `openspec/config.yaml`.
+
 ## Licensing, SPDX Headers, and OpenRGB Porting
 
 - License: `GPL-3.0-or-later` (see `LICENSE` and `LICENSES/GPL-3.0-or-later.txt`).

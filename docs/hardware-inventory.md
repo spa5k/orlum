@@ -17,7 +17,7 @@ cargo run -p lightsmith-drivers --example hid-inventory
 | `hid:0db0:0076:<redacted>` | MSI / MYSTIC LIGHT (motherboard RGB) | 0:ff00/0001 | yes | no |
 | `hid:0db0:cd0e:<redacted>` | Generic / USB Audio | 7:ffc0/0001 | no (port chain hashed) | no |
 | `hid:1532:056a:<redacted>` | Razer Seiren V3 Mini | 2:000c/0001 | no (container ID) | no |
-| `hid:3554:fa09:<redacted>` | Compx / 2.4G Wireless Receiver | 0:0001/0006, 1:0001/0002, 1:0001/0006, 1:0001/0080, 1:000c/0001, 1:ff02/0002, 1:ff04/0002 | no (container ID) | no |
+| `hid:3554:fa09:<redacted>` | Compx / 2.4G Wireless Receiver (the owner's **keyboard**) | 0:0001/0006, 1:0001/0002, 1:0001/0006, 1:0001/0080, 1:000c/0001, 1:ff02/0002, 1:ff04/0002 | no (container ID) | no |
 
 ## Machine environment notes
 

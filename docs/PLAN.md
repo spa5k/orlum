@@ -822,25 +822,27 @@ Consequences recorded with these decisions:
   `system`.
 - `ui/windows/Lightsmith.Design` stays in the repository as the visual reference only.
 
+## 18e. Owner answers to the phase 2 questions (2026-12-12)
+- **Compx `3554:fa09`** is the owner's keyboard receiver. The Keyboard page has a real
+  target; its protocol is unknown and is the first job for the device support kit.
+- **Mystic Light default** stays 60 LEDs on all four headers for now (`JAF` included).
+- **Vendor and system libraries (new standing rule):** the goal is working hardware.
+  Any vendor or system library, SDK or driver may be used (NVML, NVAPI, ADL/ADLX,
+  vendor SDK DLLs, PawnIO, ...), preferably loaded from the user's system at run time.
+  Features are not dropped because they need one. Recorded in `openspec/config.yaml`
+  and `AGENTS.md`.
+- **Microphone gain and mute** may live in the per-user UI process first, without CLI
+  or MCP access.
+- **Support kit writes** stay opt-in: passive by default, `support replay` remains the
+  fenced, explicit opt-in write path.
+- **Starter scenes** Lights off, Work, Evening, Gaming: approved.
+- **Art licensing:** deferred. Record sources, but nothing blocks on it until before the
+  first public release.
+
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
-2. **Which product is the Compx `3554:fa09` 2.4G receiver?** (A keyboard? A second
-   mouse?) It decides whether a Keyboard page has anything real behind it.
-3. **Is 60 the right default for the Mystic Light headers,** or would the owner prefer
-   another value (or per-header defaults, e.g. fewer on `JAF`)?
-4. **NVIDIA readings:** is loading the system's NVML library at run time acceptable to
-   the owner (nothing NVIDIA-owned is shipped)? If not, System health starts with
-   processor and memory load only.
-5. **Microphone gain and mute:** if the service cannot manage the Windows audio
-   endpoint, is it acceptable that these controls live in the per-user UI process and
-   are therefore not available through the CLI or MCP at first?
-6. **Replay in the support kit:** keep the fenced write path, or ship the kit strictly
-   read-only at first and add replay later?
-7. **Starter scenes:** are "Lights off, Work, Evening, Gaming" the right four, and
-   should the UI offer them only on an empty Scenes page (current plan)?
-8. **Art:** who draws real product art, and does the owner want a CC0-only policy
-   rather than also allowing CC-BY, CC-BY-SA and GPL-3.0-or-later?
-9. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** keep, or remove once the
-   redesign lands? (`Lightsmith.Design` stays as the reference.)
-10. **The repository slug** used by `support report` (`spa5k/lightsmith`): still
-    correct?
+2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
+   scenes, art licensing~~ Answered: see §18e.
+3. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** not committed; delete locally
+   once no longer needed. (`Lightsmith.Design` stays as the reference.)
+4. **The repository slug** used by `support report` (`spa5k/lightsmith`): assumed correct.
