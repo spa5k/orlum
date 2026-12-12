@@ -3,7 +3,7 @@
 ## Context
 
 See the proposal. The owner is not available for questions during this change; decisions are
-made here and summarised in `docs/PLAN.md` §18e. No device is written to while developing.
+made here and summarised in `docs/PLAN.md` §18g. No device is written to while developing.
 Correctness comes from golden bytes: every pack carries `[[example]]` vectors taken from the
 protocol notes, and code drivers are tested on `RecordingTransport`.
 

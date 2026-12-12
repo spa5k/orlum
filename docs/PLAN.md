@@ -868,6 +868,39 @@ Taken without the owner, who asked for no more questions. Each can be reversed.
   `add-device-catalog-assets`). Changes whose only open tasks are owner or hardware steps
   stay open so the steps are not lost.
 - **Deferred MVP tests and hardware tasks** stay deferred; no new test suites were written.
+## 18g. Broad device support (2026-12-13)
+
+The owner asked for many more supported devices: generic mechanisms first, and research on
+the software and public protocol knowledge of the top 20 to 30 brands. The owner was not
+available for questions; these decisions were made by the manager of the change
+`add-broad-device-support` and can be revisited.
+
+- **This changes a non-goal.** §1 said "we grow drivers deliberately, test-first". Broad
+  support is now a goal, but only through mechanisms that keep unverified code away from
+  hardware by default (next point).
+- **Experimental drivers are off by default.** A driver written from notes, not confirmed on
+  hardware, is `experimental`. It opens devices only after the user opts in under `[drivers]`
+  in `config.toml`. Until then its devices show as `unsupported` with a hint that names the
+  driver. A driver is promoted to `verified` only after a check on real hardware.
+- **Data before code.** Most HID lighting protocols are "fixed packet, colours at fixed
+  offsets, optional checksum". Those are described by protocol packs (TOML under
+  `assets/protocols/`), not Rust. Code drivers are kept for protocols that negotiate at run
+  time (VIA keyboards, Logitech HID++), for vendor libraries (NVAPI) and for networks.
+- **OpenRGB as a bridge, not a dependency.** The `openrgb` bus is a client of an OpenRGB SDK
+  server the user runs. It is off by default and covers devices Lightsmith has no driver for
+  yet. This brings forward the "consume" half of §9; the server half stays planned.
+- **Research method.** Public open-source projects first (OpenRGB with a licence check per
+  file, liquidctl, libratbag, OpenRazer, HeadsetControl, QMK/VIA). Vendor installers were
+  downloaded from vendor sites to a folder outside the repository, unpacked without running
+  them, and inspected as data only (device tables, manifests, strings). No vendor binary was
+  executed, decompiled or committed. Results: `docs/protocols/<brand>.md`.
+- **No hardware was written to** while building this. Tests are golden bytes from the notes,
+  recording transports and in-process fake servers.
+- **SMBus (DRAM, motherboard SMBus, most partner GPU lighting) is still a later change.** The
+  notes are written (`docs/protocols/smbus-dram.md`, `gpu-lighting.md`), but a wrong SMBus
+  write can damage SPD data, so that bus needs its own safety design and PawnIO.
+- **The owner's graphics card is a Gigabyte board** (PCI subsystem `1458:4183`), found from the
+  Windows display adapter list.
 
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.

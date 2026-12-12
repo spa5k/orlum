@@ -48,7 +48,7 @@
 ## 9. Catalog and docs
 
 - [ ] 9.1 Add `tools/gen-pack-catalog.py` (or a `dev` subcommand) that writes catalog entries for pack devices; regenerate the index. Verify with `lightsmith dev catalog check`.
-- [ ] 9.2 Update `docs/supported-devices.md` (every driver and pack with stability and how to enable it), `docs/PLAN.md` §18e, `README.md` device summary and `docs/hardware-inventory.md` (owner verification steps).
+- [ ] 9.2 Update `docs/supported-devices.md` (every driver and pack with stability and how to enable it), `docs/PLAN.md` §18g, `README.md` device summary and `docs/hardware-inventory.md` (owner verification steps).
 - [ ] 9.3 Run the full CI command list from `AGENTS.md` and the Linux portable builds where possible. Verify all pass before each merge to main.
 
 ## 10. Owner verification (needs the owner)

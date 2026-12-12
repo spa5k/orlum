@@ -403,7 +403,7 @@ context: |
   library. The device-support safety rules above still apply.
 
   ---------------------------------------------------------------------------------
-  Broad device support contracts (added 2026-12-13; docs/PLAN.md §18e; change
+  Broad device support contracts (added 2026-12-13; docs/PLAN.md §18g; change
   add-broad-device-support). Everything above stays valid.
 
   Driver stability and gating:
