@@ -2,7 +2,7 @@
 
 ## 1. Brand research
 
-- [ ] 1.1 Run analyzer helpers per brand group; each writes `docs/protocols/<brand>.md` with sources, licence tags, device tables, packet layouts and confidence. Verify that each file has the seven sections and that no vendor code is pasted.
+- [x] 1.1 Run analyzer helpers per brand group; each writes `docs/protocols/<brand>.md` with sources, licence tags, device tables, packet layouts and confidence. Verify that each file has the seven sections and that no vendor code is pasted.
 - [x] 1.2 Extend `docs/protocols/README.md` with the brand-note kind and an index of the notes. Verify links resolve.
 
 ## 2. Driver gating
@@ -49,7 +49,7 @@
 
 - [x] 9.1 Add `tools/gen-pack-docs.py`, which writes `docs/supported-devices-packs.md` (every pack and device) from the packs. No per-device catalog entries are generated (design D10). Verify by running it and `lightsmith dev catalog check`.
 - [x] 9.2 Update `docs/supported-devices.md` (every driver and pack with stability and how to enable it), `docs/PLAN.md` §18g, `README.md` device summary and `docs/hardware-inventory.md` (owner verification steps).
-- [ ] 9.3 Run the full CI command list from `AGENTS.md` and the Linux portable builds where possible. Verify all pass before each merge to main.
+- [x] 9.3 Run the full CI command list from `AGENTS.md` and the Linux portable builds where possible. Verify all pass before each merge to main.
 
 ## 10. Owner verification (needs the owner)
 
