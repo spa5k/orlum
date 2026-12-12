@@ -1,0 +1,166 @@
+# Corsair Lighting Node family (Lighting Node Core / Pro, Commander Pro LED channels,
+# LS100, LT100, Obsidian 1000D, SPEC-OMEGA RGB): per-LED colours on each LED channel.
+#
+# Protocol facts from OpenRGB (Controllers/CorsairLightingNodeController/
+# CorsairLightingNodeController.cpp / .h, CorsairLightingNodeControllerDetect.cpp and
+# RGBController_CorsairLightingNode.cpp, all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports with report id 0x00,
+# each followed by a 17-byte input reply read with a 15 ms timeout. Direct mode per channel:
+# port state "software" [0x00, 0x38, channel, 0x02], then for every run of up to 50 LEDs
+# three planar reports [0x00, 0x32, channel, start, count, colour (0 red, 1 green, 2 blue),
+# count bytes of that colour], then the commit [0x00, 0x33, 0xff]. The device falls back to
+# its rainbow effect unless it sees a packet within 20 s; OpenRGB re-sends the commit every
+# 5 s, so this pack re-sends the last frame every 5 s (keepalive_ms). Channel ids 0 and 1;
+# up to 204 LEDs per channel (RGBController leds_max); the Core and the LS100 have one
+# channel (detector comments). Device ids from the OpenRGB detector; 1b1c:0c0b, 0c10, 0c1a
+# and 1d00 are also listed by liquidctl (liquidctl/driver/commander_pro.py,
+# GPL-3.0-or-later) @ 292dc561361cfbc0cdee155c26662131fe160989, which uses the same 0x33
+# commit and 0x38 port-state commands for its hardware effects.
+# Only the volatile direct path is used: no hardware-effect (0x35), LED count (0x3a),
+# brightness, fan or temperature packet is sent, and nothing writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "corsair_lighting_node"
+name = "Corsair Lighting Node"
+vendor = "Corsair"
+status = "experimental"
+notes = "docs/protocols/corsair.md"
+min_frame_interval_ms = 33
+keepalive_ms = 5000
+
+# Two LED channels.
+[[zone]]
+name = "LED Channel 1"
+leds = 60
+resizable = [1, 204]
+params = { channel = 0 }
+
+[[zone]]
+name = "LED Channel 2"
+leds = 60
+resizable = [1, 204]
+params = { channel = 1 }
+
+[[device]]
+name = "Corsair Lighting Node Core"
+kind = "led_strip"
+vid = 0x1b1c
+pid = 0x0c1a
+zones = [
+  { name = "LED Channel 1", leds = 60, resizable = [1, 204], params = { channel = 0 } },
+]
+
+[[device]]
+name = "Corsair Lighting Node Pro"
+kind = "led_strip"
+vid = 0x1b1c
+pid = 0x0c0b
+
+[[device]]
+name = "Corsair Commander Pro"
+kind = "fan_hub"
+vid = 0x1b1c
+pid = 0x0c10
+
+[[device]]
+name = "Corsair LS100 Lighting Kit"
+kind = "led_strip"
+vid = 0x1b1c
+pid = 0x0c1e
+zones = [
+  { name = "LED Channel 1", leds = 60, resizable = [1, 204], params = { channel = 0 } },
+]
+
+[[device]]
+name = "Corsair Obsidian 1000D"
+kind = "other"
+vid = 0x1b1c
+pid = 0x1d00
+
+[[device]]
+name = "Corsair SPEC-OMEGA RGB"
+kind = "other"
+vid = 0x1b1c
+pid = 0x1d04
+
+[[device]]
+name = "Corsair LT100"
+kind = "light"
+vid = 0x1b1c
+pid = 0x0c23
+
+[direct]
+order = "rgb"
+scope = "zone"
+chunk = 50
+
+# Port state "software", before the first run of each channel (chunk 0 only).
+[[direct.packet]]
+len = 65
+data = [0x00, 0x38, "channel", 0x02]
+reply = { read = "input", len = 17, timeout_ms = 15 }
+when = "1 >> chunk"
+
+# Planar colour runs: red, green, blue, each zero-padded to 50 bytes.
+[[direct.packet]]
+len = 65
+data = [0x00, 0x32, "channel", "start", "count", 0x00, "reds:50"]
+reply = { read = "input", len = 17, timeout_ms = 15 }
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x32, "channel", "start", "count", 0x01, "greens:50"]
+reply = { read = "input", len = 17, timeout_ms = 15 }
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x32, "channel", "start", "count", 0x02, "blues:50"]
+reply = { read = "input", len = 17, timeout_ms = 15 }
+
+# Commit.
+[[direct.commit]]
+len = 65
+data = [0x00, 0x33, 0xff]
+reply = { read = "input", len = 17, timeout_ms = 15 }
+
+# Lighting Node Core: one channel of 60 LEDs (runs of 50 and 10), then the commit.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#0a0b0c"
+expect = [
+  "00 38 00 02 ..",
+  "00 32 00 00 32 00 ff 00 00 12 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a ..",
+  "00 32 00 00 32 01 00 ff 00 34 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b ..",
+  "00 32 00 00 32 02 00 00 ff 56 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c ..",
+  "00 32 00 32 0a 00 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a ..",
+  "00 32 00 32 0a 01 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b ..",
+  "00 32 00 32 0a 02 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c ..",
+  "00 33 ff ..",
+]
+
+# Lighting Node Pro: both channels (port state on channel 0 and channel 1), one commit.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#0a0b0c"
+expect = [
+  "00 38 00 02 ..",
+  "00 32 00 00 32 00 ff 00 00 12 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a ..",
+  "00 32 00 00 32 01 00 ff 00 34 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b ..",
+  "00 32 00 00 32 02 00 00 ff 56 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c ..",
+  "00 32 00 32 0a 00 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a ..",
+  "00 32 00 32 0a 01 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b ..",
+  "00 32 00 32 0a 02 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c ..",
+  "00 38 01 02 ..",
+  "00 32 01 00 32 00 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a ..",
+  "00 32 01 00 32 01 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b ..",
+  "00 32 01 00 32 02 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c ..",
+  "00 32 01 32 0a 00 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a ..",
+  "00 32 01 32 0a 01 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b ..",
+  "00 32 01 32 0a 02 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c ..",
+  "00 33 ff ..",
+]

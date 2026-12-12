@@ -10,6 +10,14 @@
 # [0x28, 0x03, channels, 0x00, 0x00 (mode), 0x02 (speed "normal"), 0x00, 0x00 (forward),
 # 0x01 (colour count), 0x00, G, R, B]. Device ids and channel counts from the same file
 # (SmartDevice2._MATCHES). Nothing here writes to device memory.
+# The HUE 2 motherboard controllers (1e71:2005, 1e71:200b, two channels, legacy protocol) are
+# taken from OpenRGB (Controllers/NZXTHue2Controller/NZXTHue2Devices.cpp and
+# NZXTHue2ControllerDetect.cpp, GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6,
+# which drives them with the same 0x22 0x10 / 0x11 / 0xa0 reports. Left out: the 3+6 channel
+# RGB & Fan Controllers 1e71:2011, 2019, 201f (liquidctl: "protocol changed", no colour
+# channels; OpenRGB disagrees, liquidctl wins) and 1e71:2022 / 201b (OpenRGB only, same
+# disputed generation); 1e71:2012 / 2021 (2023 RGB Controller) use another apply packet and
+# live in nzxt_rgb_controller.toml.
 # Golden vectors were computed independently from liquidctl's byte layout.
 
 schema = 1
@@ -48,6 +56,21 @@ zones = [
   { name = "LED 2", leds = 40, resizable = [1, 40], params = { channel = 0x02 } },
   { name = "LED 3", leds = 40, resizable = [1, 40], params = { channel = 0x04 } },
   { name = "LED 4", leds = 40, resizable = [1, 40], params = { channel = 0x08 } },
+]
+
+[[device]]
+name = "NZXT RGB & Fan Controller (3+6 channels)"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x2020
+params = { all_channels = 0x3f }
+zones = [
+  { name = "LED 1", leds = 40, resizable = [1, 40], params = { channel = 0x01 } },
+  { name = "LED 2", leds = 40, resizable = [1, 40], params = { channel = 0x02 } },
+  { name = "LED 3", leds = 40, resizable = [1, 40], params = { channel = 0x04 } },
+  { name = "LED 4", leds = 40, resizable = [1, 40], params = { channel = 0x08 } },
+  { name = "LED 5", leds = 40, resizable = [1, 40], params = { channel = 0x10 } },
+  { name = "LED 6", leds = 40, resizable = [1, 40], params = { channel = 0x20 } },
 ]
 
 [[device]]
@@ -92,6 +115,18 @@ kind = "fan_hub"
 vid = 0x1e71
 pid = 0x2010
 
+[[device]]
+name = "NZXT HUE 2 Motherboard"
+kind = "motherboard"
+vid = 0x1e71
+pid = 0x2005
+
+[[device]]
+name = "NZXT HUE 2 Motherboard"
+kind = "motherboard"
+vid = 0x1e71
+pid = 0x200b
+
 [direct]
 order = "grb"
 scope = "zone"
@@ -116,9 +151,9 @@ colors = 1
 len = 64
 data = [0x28, 0x03, "all_channels", 0x00, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, "c0.g", "c0.r", "c0.b"]
 
-# Smart Device V2 (device 2): channel LED 1 then LED 2, each 2 packets and the apply packet.
+# Smart Device V2 (device 3): channel LED 1 then LED 2, each 2 packets and the apply packet.
 [[example]]
-device = 2
+device = 3
 what = "frame"
 colors = ["#ff0000", "#00ff00", "#0000ff"]
 fill = "#010203"
@@ -139,4 +174,14 @@ mode = "Fixed"
 colors = ["#ff8000"]
 expect = [
   "28 03 0f 00 00 02 00 00 01 00 80 ff 00 ..",
+]
+
+# Fixed colour on all six channels of the 3+6 channel RGB & Fan Controller (mask 0x3f), GRB.
+[[example]]
+device = 1
+what = "mode"
+mode = "Fixed"
+colors = ["#102030"]
+expect = [
+  "28 03 3f 00 00 02 00 00 01 00 20 10 30 ..",
 ]

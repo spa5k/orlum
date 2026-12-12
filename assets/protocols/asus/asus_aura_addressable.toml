@@ -1,0 +1,89 @@
+# ASUS Aura USB addressable-header controllers (gen 1-4, addressable only): per-LED colours
+# on the first addressable (ARGB) header.
+#
+# Protocol facts from OpenRGB (Controllers/AsusAuraUSBController/AsusAuraUSBController/
+# AsusAuraUSBController.cpp / .h, AsusAuraAddressableController.cpp / .h,
+# RGBController_AsusAuraUSB.cpp / .h and AsusAuraUSBControllerDetect.cpp, all
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports with
+# report id 0xec. The addressable controller numbers its headers 0, 1, ... for both the
+# effect and the direct channel. Selecting the "direct" effect on a header:
+# [0xec, 0x3b, header, 0x00, 0xff, 0x00, 0x00, 0x00]. Direct colours, RGB, up to 20 LEDs per
+# report: [0xec, 0x40, header | flags, offset, count, LEDs...], where flag 0x80 (apply) is set
+# on the header's last report and flag 0x10 marks LED offsets above 255 (the offset byte then
+# counts from 256). Up to 500 LEDs per header (AURA_ADDRESSABLE_MAX_LEDS).
+# OpenRGB reads the number of headers from the controller's configuration table (0xb0); a
+# pack cannot, so only header 1 (index 0, present on every such controller) is driven.
+# The motherboard controllers (0b05:18f3, 1939, 19af, 1aa6, 1bed) and the ROG Strix LC III
+# (0b05:1b29) are left out: their effect channel numbers depend on the configuration table
+# and the firmware string. The Aura Terminal (0b05:1889) is left out: its header count also
+# comes only from the configuration table.
+# Nothing here writes to device memory (no 0x3f commit, no flash save).
+# Golden vectors were computed independently from OpenRGB's packet loop.
+
+schema = 1
+id = "asus_aura_addressable"
+name = "ASUS Aura addressable headers"
+vendor = "ASUS"
+status = "experimental"
+notes = "docs/protocols/asus.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "Addressable Header 1"
+leds = 60
+resizable = [1, 500]
+params = { header = 0 }
+
+[[device]]
+name = "ASUS Aura Addressable"
+kind = "motherboard"
+vid = 0x0b05
+pid = 0x1867
+
+[[device]]
+name = "ASUS Aura Addressable"
+kind = "motherboard"
+vid = 0x0b05
+pid = 0x1872
+
+[[device]]
+name = "ASUS Aura Addressable"
+kind = "motherboard"
+vid = 0x0b05
+pid = 0x18a3
+
+[[device]]
+name = "ASUS Aura Addressable"
+kind = "motherboard"
+vid = 0x0b05
+pid = 0x18a5
+
+[direct]
+order = "rgb"
+scope = "zone"
+chunk = 20
+
+# Select the "direct" effect (0xff) on header 1.
+[[direct.init]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00]
+
+# Byte 2: header | 0x80 on the last report | 0x10 once the offset passes 255
+# (left to right: ((last * 2048 + start) >> 8) << 4 = last * 0x80 + (start >> 8) * 0x10).
+# Byte 3: offset, low 8 bits of start.
+[[direct.packet]]
+len = 65
+data = [0xec, 0x40, "last * 2048 + start >> 8 << 4 | header", "start", "count", "colors"]
+
+# Header 1, 60 LEDs: the direct effect, then three 20-LED reports, the last with apply (0x80).
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#0a0b0c"
+expect = [
+  "ec 3b 00 00 ff ..",
+  "ec 40 00 00 14 ff 00 00 00 ff 00 00 00 ff 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c",
+  "ec 40 00 14 14 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c",
+  "ec 40 80 28 14 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c 0a 0b 0c",
+]

@@ -1,0 +1,106 @@
+# NZXT Kraken Z3 (Z53, Z63, Z73): per-LED colours on the external RGB header, plus liquid
+# temperature, pump and fan readings (read only). The LCD is not driven.
+#
+# Protocol facts from liquidctl (liquidctl/driver/kraken3.py, KrakenZ3 and its base KrakenX3,
+# GPL-3.0-or-later) @ 292dc561361cfbc0cdee155c26662131fe160989, and its protocol notes
+# (docs/developer/protocol/nzxt_x3-z3-2023.md, same licence and commit): 64-byte output
+# reports, zero-padded; the Z3's only colour channel is the external header (mask 0x01);
+# "super-fixed" writes GRB colours with [0x22, 0x10, 0x01, 0x00, LEDs...] and applies them
+# with [0x22, 0xa0, 0x01, 0x00, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x80, 0x00, 0x32, 0x00,
+# 0x00, 0x01]. liquidctl sends the 40 LEDs in one oversized 0x10 report; this pack uses the
+# HUE 2 split (0x10 for LEDs 0-19, 0x11 for LEDs 20-39) that liquidctl's SmartDevice2 and
+# OpenRGB (Controllers/NZXTHue2Controller/NZXTHue2Controller.cpp, GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6 use for the same reports.
+# Status: "get cooling info" [0x74, 0x01] is answered by an input report starting 0x75 0x01:
+# liquid temperature byte 15 (degrees; byte 16 holds tenths and is not read), pump speed
+# bytes 17-18 (little endian), pump duty byte 19, fan speed bytes 23-24, fan duty byte 25.
+# The request is a read; no pump or fan speed packet is ever sent. Nothing here writes to
+# device memory. Device id from KrakenZ3._MATCHES (1e71:3008).
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "nzxt_kraken_z3"
+name = "NZXT Kraken Z3"
+vendor = "NZXT"
+status = "experimental"
+notes = "docs/protocols/nzxt.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "RGB Header"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x01 }
+
+[[device]]
+name = "NZXT Kraken Z3"
+kind = "cooler"
+vid = 0x1e71
+pid = 0x3008
+
+[direct]
+order = "grb"
+scope = "zone"
+chunk = 20
+commit_scope = "zone"
+
+# LEDs 0-19 (0x10) and 20-39 (0x11), zero-padded.
+[[direct.packet]]
+len = 64
+data = [0x22, "0x10 + chunk", "channel", 0x00, "colors"]
+
+# Apply the header's LEDs ("super-fixed").
+[[direct.commit]]
+len = 64
+data = [0x22, 0xa0, "channel", 0x00, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x80, 0x00, 0x32, 0x00, 0x00, 0x01]
+
+[[property]]
+id = "sensors.liquid_temperature"
+label = "Liquid temperature"
+unit = "celsius"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 15, len = 1 }
+
+[[property]]
+id = "fans.pump_speed"
+label = "Pump speed"
+unit = "rpm"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 17, len = 2, endian = "le" }
+
+[[property]]
+id = "fans.pump_duty"
+label = "Pump duty"
+unit = "percent"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 19, len = 1, min = 0, max = 100 }
+
+[[property]]
+id = "fans.fan_speed"
+label = "Fan speed"
+unit = "rpm"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 23, len = 2, endian = "le" }
+
+[[property]]
+id = "fans.fan_duty"
+label = "Fan duty"
+unit = "percent"
+request = { len = 64, data = [0x74, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 500, match = [[0, 0x75], [1, 0x01]], skip = 8 }
+value = { offset = 25, len = 1, min = 0, max = 100 }
+
+# External header, 40 LEDs: two colour reports and the apply report.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+expect = [
+  "22 10 01 00 00 ff 00 ff 00 00 00 00 ff ..",
+  "22 11 01 ..",
+  "22 a0 01 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+]

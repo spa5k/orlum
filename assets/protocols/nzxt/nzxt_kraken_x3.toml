@@ -1,0 +1,112 @@
+# NZXT Kraken X3 (X53, X63, X73): per-LED colours on the RGB header, pump ring and logo,
+# plus the cooler's own status reports (read only).
+#
+# Protocol facts from liquidctl (liquidctl/driver/kraken3.py, KrakenX3, GPL-3.0-or-later)
+# @ 292dc561361cfbc0cdee155c26662131fe160989: 64-byte output reports, zero-padded; colour
+# channels are bit masks (external RGB header 0x01, pump ring 0x02, pump logo 0x04); the
+# "super-fixed" mode writes GRB colours with [0x22, 0x10, channel, 0x00, LEDs...] and applies
+# them with [0x22, 0xa0, channel, 0x00, 0x01 (mode), 0x00, 0x00 (speed), 0x08, 0x00, 0x00,
+# 0x80, 0x00, 0x32, 0x00, 0x00, 0x01]. liquidctl sends all 40 LEDs in one oversized 0x10
+# report; the 20-LED split (0x10 for LEDs 0-19, 0x11 for LEDs 20-39, the second report only
+# when the channel has more than 20 LEDs), the ring size (8 LEDs) and the logo size (1 LED)
+# are from OpenRGB (Controllers/NZXTHue2Controller/NZXTHue2Controller.cpp and
+# NZXTHue2Devices.cpp, GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6, which
+# drives 1e71:2007 and 1e71:2014 with the same 0x22 reports. The two sources differ in byte 7
+# of the apply report (liquidctl 0x08, OpenRGB 0x28); liquidctl, the cooler's Linux driver,
+# is followed. Device ids from KrakenX3._MATCHES.
+# Status: the cooler sends 64-byte input reports starting 0x75 0x02 on its own; liquidctl
+# reads liquid temperature from bytes 15 (degrees) and 16 (tenths), pump speed from bytes
+# 17-18 (little endian) and pump duty from byte 19. Only the whole degrees are read here.
+# Nothing is written for the status (no 0x70 report-interval set-up), so readings appear only
+# if the cooler is already reporting. No pump or fan speed packet is ever sent; nothing here
+# writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "nzxt_kraken_x3"
+name = "NZXT Kraken X3"
+vendor = "NZXT"
+status = "experimental"
+notes = "docs/protocols/nzxt.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "RGB Header"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x01 }
+
+[[zone]]
+name = "Ring"
+leds = 8
+params = { channel = 0x02 }
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { channel = 0x04 }
+
+[[device]]
+name = "NZXT Kraken X3"
+kind = "cooler"
+vid = 0x1e71
+pid = 0x2007
+
+[[device]]
+name = "NZXT Kraken X3"
+kind = "cooler"
+vid = 0x1e71
+pid = 0x2014
+
+[direct]
+order = "grb"
+scope = "zone"
+chunk = 20
+commit_scope = "zone"
+
+# LEDs 0-19 (0x10) and 20-39 (0x11) of one channel, zero-padded.
+[[direct.packet]]
+len = 64
+data = [0x22, "0x10 + chunk", "channel", 0x00, "colors"]
+
+# Apply the channel's LEDs ("super-fixed").
+[[direct.commit]]
+len = 64
+data = [0x22, 0xa0, "channel", 0x00, 0x01, 0x00, 0x00, 0x08, 0x00, 0x00, 0x80, 0x00, 0x32, 0x00, 0x00, 0x01]
+
+[[property]]
+id = "sensors.liquid_temperature"
+label = "Liquid temperature"
+unit = "celsius"
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x75], [1, 0x02]], skip = 8 }
+value = { offset = 15, len = 1 }
+
+[[property]]
+id = "fans.pump_speed"
+label = "Pump speed"
+unit = "rpm"
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x75], [1, 0x02]], skip = 8 }
+value = { offset = 17, len = 2, endian = "le" }
+
+[[property]]
+id = "fans.pump_duty"
+label = "Pump duty"
+unit = "percent"
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x75], [1, 0x02]], skip = 8 }
+value = { offset = 19, len = 1, min = 0, max = 100 }
+
+# RGB header (2 reports, 40 LEDs), ring (8 LEDs), logo (1 LED), each followed by its apply.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#0a0b0c"
+expect = [
+  "22 10 01 00 00 ff 00 ff 00 00 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c",
+  "22 11 01 00 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c",
+  "22 a0 01 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+  "22 10 02 00 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "22 a0 02 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+  "22 10 04 00 0b 0a 0c ..",
+  "22 a0 04 00 01 00 00 08 00 00 80 00 32 00 00 01 ..",
+]
