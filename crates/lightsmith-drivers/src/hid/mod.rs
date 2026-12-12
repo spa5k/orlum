@@ -12,7 +12,9 @@ mod enumerate;
 #[cfg(windows)]
 mod hotplug;
 pub mod lamparray;
+pub mod logitech_hidpp;
 pub mod msi_mysticlight;
+pub mod qmk_via;
 #[cfg(windows)]
 pub mod transport;
 
@@ -106,7 +108,12 @@ impl HidCandidate {
 }
 
 /// Ordered detector table: vendor detectors first (alphabetical), LampArray last.
-pub static HID_DETECTORS: &[&dyn Detector] = &[&msi_mysticlight::DETECTOR, &lamparray::DETECTOR];
+pub static HID_DETECTORS: &[&dyn Detector] = &[
+    &msi_mysticlight::DETECTOR,
+    &qmk_via::DETECTOR,
+    &logitech_hidpp::DETECTOR,
+    &lamparray::DETECTOR,
+];
 
 /// Enumerate and merge all present HID devices without opening them for I/O.
 pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
