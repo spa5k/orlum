@@ -114,3 +114,43 @@ The following hardware and service checks from `mvp-03-hardware` have **NOT been
 - **HID LampArray hardware check** (task 7.7): physical `0x59` device test — *not run* (no `0x59` device present on this machine).
 - **WLED hardware check** (task 9.11): physical ESP32 WLED streaming, 5-minute hold, power-pull recovery, and clean stop restore — *not run*.
 - **Installed-service end-to-end hardware check** (task 10.4): live service run covering stable ids across restarts, HID replug, WLED power cycle, and sign-out/sign-in session changes — *not run*.
+
+## Broad device support: what applies to the owner's devices (2026-12-13)
+
+From the change `add-broad-device-support`. Nothing below has been run on this machine: no
+device was opened or written to while building it. Every driver named here is
+`experimental`, so it does nothing until it is listed under `[drivers] enable` in
+`config.toml` (see `docs/supported-devices.md`).
+
+| Device | What was found | Driver | What it gives |
+| --- | --- | --- | --- |
+| HyperX Cloud Alpha Wireless `03f0:098d` | No lights. Battery, charging and link state are simple reads on `ff43:0202` (HeadsetControl, GPL-3.0). | pack `hyperx_cloud_alpha_wireless` | `battery.level`, `battery.charging`, `connection.link` |
+| Aula SC900 Pro `093a:522c` | **No RGB lighting command exists** (only a DPI indicator LED and the dongle LED mode). Battery arrives as an unsolicited input report; polling rate is a feature-report query on `ff05:0001`. Verified on an SC900 Pro by the AulaToolkit project. | pack `aula_sc900` | `battery.level`, `battery.charging`, `pointer.polling_rate_hz` |
+| Compx receiver `3554:fa09` (keyboard) | The receiver id is shared by several keyboards (Aula F75 / H108 / F99 Pro / F87 Pro, MCHOSE and others), each with its own frames. Only the 17-byte battery query of the F75 class is implemented. **Which keyboard this is, is not known yet.** Lighting runs over a per-model protocol and is not implemented. | pack `compx_keyboard_battery` | `battery.level`, `battery.charging` (only if the keyboard is of the F75 class) |
+| Razer Seiren V3 Mini `1532:056a` | **No addressable lighting** (mute LED only). No open project drives it. | none | nothing to add |
+| NVIDIA RTX 5070 Ti `10de:2c05` | Board partner is **Gigabyte** (PCI subsystem `1458:4183`, from the Windows display adapter list). Gigabyte cards drive their LEDs through an on-board I2C controller (address `0x75` on recent cards), reached with `NvAPI_I2CWriteEx`. Subsystem `4183` is in no published detection table. Not implemented; see `docs/protocols/gigabyte.md` and `gpu-lighting.md`. | `nvapi_illum` (will most likely find no zones) | partner name as `model`; lighting only if the card exposes NVIDIA illumination zones |
+| MSI Mystic Light `0db0:0076` | Unchanged; already verified. | `msi_mysticlight` | as before |
+
+### Owner verification steps (safe order)
+
+1. **Read-only, no driver change.** `lightsmith support enumerate` and `lightsmith devices`
+   after upgrading: the headset, mouse and keyboard receiver should now be listed as
+   `unsupported` with a hint naming their pack. Nothing is sent to them.
+2. **Headset battery.** Add `enable = ["hyperx_cloud_alpha_wireless"]` under `[drivers]`,
+   restart, then `lightsmith prop get <headset id>`. Expect a battery percentage. This sends
+   three 31-byte query reports (`21 bb 03`, `21 bb 0b`, `21 bb 0c`) and nothing else.
+3. **Mouse.** Enable `aula_sc900`, then `lightsmith prop get <mouse id>`. The battery value
+   appears only when the mouse has sent a report during the read (move it while reading). The
+   polling-rate read sends one 9-byte feature report `09 8d`.
+4. **Keyboard battery.** Enable `compx_keyboard_battery`, then `lightsmith prop get <receiver
+   id>`. One 17-byte report `08 04 .. 49` is sent. No value means the keyboard is not of the
+   F75 class; the query may wake an idle keyboard. Please note the keyboard's model name so the
+   right frames can be added.
+5. **GPU, read-only.** `cargo run -p lightsmith-drivers --example nvapi-probe` prints what
+   NVAPI reports (GPU name, PCI ids, illumination zones). It makes no set call.
+6. **OpenRGB bridge (optional).** With OpenRGB running and its SDK server started: set
+   `[openrgb] enabled = true` and `[drivers] enable = ["openrgb"]`. OpenRGB's devices appear
+   as `openrgb:` devices; the motherboard controller is skipped because Lightsmith drives it
+   itself.
+
+Report what happened for each step; a driver confirmed here is promoted to `verified`.

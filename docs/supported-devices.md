@@ -1,6 +1,6 @@
 # Supported Devices
 
-> Note: This list is currently hand-written for the MVP. It will be generated from the driver detector tables once vendor-specific HID drivers are added.
+> Note: The summary below is hand-written. The list of devices covered by protocol packs is generated: see [supported-devices-packs.md](supported-devices-packs.md).
 
 ## Summary
 
@@ -12,6 +12,61 @@
 | `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | — | Unit & fake-controller tested (no ESP32 hardware test yet) |
 | `os` | `host` | This PC (Windows): processor and memory load | — | — | — | `load.cpu`, `load.memory` (read-only) | Verified as a user on the owner's PC |
 | `os` | `nvml` | NVIDIA GPUs through the driver's `nvml.dll` | — | — | — | `temp.gpu`, `load.gpu`, `load.gpu_memory`, `fan.<n>.duty`, `fan.<n>.rpm` (read-only) | Verified as a user on the owner's PC; service (LocalSystem) check pending |
+| `hid` | protocol packs (one driver per pack) | See [supported-devices-packs.md](supported-devices-packs.md) | Per pack | Per pack | No | Per pack (battery and similar, read-only) | **Experimental**: golden-byte tested only, no hardware test |
+| `hid` | `qmk_via` | Any keyboard exposing the VIA raw HID interface (usage page `0xFF60`, usage `0x61`), VIA protocol 9 and later with RGB matrix or rgblight | One colour for the whole keyboard | No | No | — | **Experimental**: golden-byte tested only |
+| `hid` | `logitech_hidpp` | Logitech (`046d`) devices that speak HID++ 2.0 with colour LED zones (`0x8070`/`0x8071`) or a battery feature | One colour per LED zone | No | No | `battery.level`, `battery.charging`, `pointer.dpi` (read-only) | **Experimental**: golden-byte tested only |
+| `openrgb` | `openrgb` | Every controller an OpenRGB SDK server exposes (off unless `[openrgb] enabled = true`) | Yes (per-LED) | No | No | — | **Experimental**: tested against an in-process fake server only |
+| `net` | `govee` | Govee lights with "LAN Control" switched on in the Govee Home app | One colour per light | No | No | — | **Experimental**: loopback tested only |
+| `net` | `elgato` | Elgato Key Light family and Light Strip (HTTP port 9123) | One colour per light (Key Lights: brightness and colour temperature) | No | No | — | **Experimental**: fake-HTTP tested only |
+| `net` | `nanoleaf` | Nanoleaf panels (OpenAPI, needs a pairing token) | One colour per panel | No | No | — | **Experimental**: fake-server tested only |
+| `os` | `nvapi_illum` | NVIDIA GPUs with illumination zones, through the driver's `nvapi64.dll` (mostly Founders Edition cards) | One colour per zone, added to the GPU's `os:` device | No | RGBW zones written with W = 0 | Board partner as `model` | **Experimental**: struct layouts unit-tested, never run against a GPU |
+
+## Experimental drivers
+
+A driver is **verified** when someone has confirmed it on real hardware, and **experimental**
+when it was written from protocol notes only. Experimental drivers never open a device until
+you switch them on. Until then, a device one of them recognises is listed with status
+`unsupported` and a hint that names the driver; nothing is sent to it.
+
+Switch drivers on in `config.toml` and restart Lightsmith:
+
+```toml
+[drivers]
+enable = ["razer_chroma_ext", "hyperx_cloud_alpha_wireless"]  # just these
+# experimental = true    # or: every experimental driver
+# disable = ["lamparray"]  # never use these drivers (verified ones too)
+# user_packs = true      # also load your own packs from <data root>\protocols\*.toml
+```
+
+Things to know before you try one:
+
+- Try one driver at a time, with the vendor's own software closed.
+- Lightsmith never sends save-to-flash, firmware or profile-store commands, so a wrong lighting
+  packet is normally ignored by the device or fixed by replugging it. This is still untested
+  code talking to your hardware: you opt in at your own risk.
+- If it works, or does not, please report it (`docs/device-support/README.md`), so the driver
+  can be promoted to verified or fixed.
+
+Other switches for the new device sources (all off by default):
+
+```toml
+[openrgb]            # devices of a running OpenRGB SDK server (also needs "openrgb" enabled above)
+enabled = true
+host = "127.0.0.1"
+port = 6742
+
+[govee]              # also [elgato] and [nanoleaf]; each also needs its driver enabled above
+enabled = true
+# [[nanoleaf.device]]
+# host = "192.168.1.50"
+# token = "<pairing token>"
+
+[sensors]
+nvapi = true         # default; NVIDIA illumination also needs "nvapi_illum" enabled above
+```
+
+How packs are written: [protocol-packs.md](protocol-packs.md). What is known about each brand,
+including devices that have no driver yet: the brand notes in [protocols/](protocols/).
 
 ## Sensors (`os` bus)
 
