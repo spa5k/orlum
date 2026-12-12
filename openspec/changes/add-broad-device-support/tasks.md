@@ -37,7 +37,7 @@
 
 ## 7. GPU lighting
 
-- [ ] 7.1 Add `os/nvapi.rs` (run-time loading, GPU enumeration, PCI ids, illumination zone query and set) and merge zones into the NVML GPU device; publish the board partner as `model`. Verify that it builds, that struct sizes match the header versions in a unit test, and that the device stays sensors-only when the driver is gated off.
+- [x] 7.1 Add `os/nvapi.rs` (run-time loading, GPU enumeration, PCI ids, illumination zone query and set) and merge zones into the NVML GPU device; publish the board partner as `model`. Verify that it builds, that struct sizes match the header versions in a unit test, and that the device stays sensors-only when the driver is gated off.
 
 ## 8. Network lights
 
