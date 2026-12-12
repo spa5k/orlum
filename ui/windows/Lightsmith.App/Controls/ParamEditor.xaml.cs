@@ -118,7 +118,28 @@ public sealed partial class ParamEditor : UserControl
                 break;
         }
 
+        NameControls(container, string.IsNullOrWhiteSpace(spec.Label) ? spec.Key : spec.Label);
         return container;
+    }
+
+    /// <summary>
+    /// Give every interactive control in a parameter row the parameter's label as its automation name, so screen
+    /// readers say "Period, slider" instead of an unnamed slider. Controls that already have a name keep it.
+    /// </summary>
+    private static void NameControls(DependencyObject root, string label)
+    {
+        if (root is Panel panel)
+        {
+            foreach (var child in panel.Children)
+            {
+                NameControls(child, label);
+            }
+            return;
+        }
+        if (root is Control control && string.IsNullOrEmpty(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(control)))
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, label);
+        }
     }
 
     private void BuildBool(StackPanel container, ParamSpec spec, JsonElement initial, out Func<object?> getter)

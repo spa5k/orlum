@@ -1,0 +1,451 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Lightsmith contributors
+using System.Collections.Specialized;
+using System.ComponentModel;
+using Lightsmith.App.Controls;
+using Lightsmith.App.Models;
+using Lightsmith.App.Services;
+using Lightsmith.App.Views.Sections;
+using Lightsmith.Client;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Navigation;
+
+namespace Lightsmith.App.Views;
+
+/// <summary>
+/// A device kind page (task 4.4; design D4, D5, D6). One page class serves every kind: the request's key is
+/// <c>device:&lt;kind&gt;</c>; with several devices of that kind a picker at the top chooses one. The page shows the
+/// device's catalog picture (callouts bound to property values, the light preview at the catalog's positions), then
+/// the sections <see cref="DeviceSectionPlanner"/> decides from real data, or the shared notice when there is
+/// nothing to control. Everything rebuilds live on <c>device.*</c>, descriptor and capability changes.
+/// </summary>
+public sealed partial class DevicePage : ShellPage
+{
+    private readonly SectionBindings _bindings = new();
+    private SectionBindings _sectionBindings = new();
+    private LightingSection? _lighting;
+    private PreviewTimer? _preview;
+    private DeviceItem? _device;
+    private string _kind = DeviceKinds.Other;
+    private bool _pickerUpdating;
+    private string? _signature;
+
+    public DevicePage()
+    {
+        InitializeComponent();
+    }
+
+    /// <summary>The device shown (null when no device of the kind is connected).</summary>
+    public DeviceItem? Device => _device;
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        _kind = NavKeys.KindOf(Request.Key) ?? DeviceKinds.Other;
+        PageLayout.Title = NavigationModel.KindTitle(_kind);
+        _preview = new PreviewTimer(this, RenderPreview);
+
+        App.Store.Devices.CollectionChanged += OnDevicesChanged;
+        App.Properties.DescriptorsChanged += OnDescriptorsChanged;
+        App.Properties.ValuesChanged += OnValuesChanged;
+        App.Properties.PropertyRejected += OnPropertyRejected;
+        App.Capabilities.Changed += OnCapabilitiesChanged;
+        SelectDevice(Request.DeviceId);
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        App.Store.Devices.CollectionChanged -= OnDevicesChanged;
+        App.Properties.DescriptorsChanged -= OnDescriptorsChanged;
+        App.Properties.ValuesChanged -= OnValuesChanged;
+        App.Properties.PropertyRejected -= OnPropertyRejected;
+        App.Capabilities.Changed -= OnCapabilitiesChanged;
+        Detach();
+        _preview?.Dispose();
+        _bindings.Dispose();
+    }
+
+    public override void ApplyRequest(NavRequest request)
+    {
+        if (request.DeviceId is { } id && id != _device?.Id)
+        {
+            SelectDevice(id);
+        }
+        base.ApplyRequest(request);
+    }
+
+    // ------------------------------------------------------------------ which device
+
+    private List<DeviceItem> DevicesOfKind() => App.Store.Devices.Where(d => d.Kind == _kind).ToList();
+
+    private void SelectDevice(string? id)
+    {
+        var devices = DevicesOfKind();
+        var device = devices.FirstOrDefault(d => d.Id == id)
+            ?? (_device is not null && devices.Contains(_device) ? _device : null)
+            ?? devices.FirstOrDefault(d => d.Status == DeviceStatus.Ok)
+            ?? devices.FirstOrDefault();
+        if (!ReferenceEquals(device, _device))
+        {
+            Detach();
+            _device = device;
+            if (_device is not null)
+            {
+                _device.PropertyChanged += OnDeviceChanged;
+            }
+            _signature = null;
+        }
+        UpdatePicker(devices);
+        Rebuild();
+    }
+
+    private void Detach()
+    {
+        if (_device is not null)
+        {
+            _device.PropertyChanged -= OnDeviceChanged;
+        }
+        _lighting?.Dispose();
+        _lighting = null;
+        _sectionBindings.Dispose();
+    }
+
+    private void UpdatePicker(List<DeviceItem> devices)
+    {
+        _pickerUpdating = true;
+        DevicePicker.Items.Clear();
+        foreach (var d in devices)
+        {
+            DevicePicker.Items.Add(new ComboBoxItem { Content = d.Name, Tag = d.Id });
+        }
+        DevicePicker.SelectedIndex = devices.FindIndex(d => ReferenceEquals(d, _device));
+        DevicePicker.Visibility = devices.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(DevicePicker, $"Which {NavigationModel.KindNoun(_kind)}");
+        _pickerUpdating = false;
+    }
+
+    private void OnDevicePicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_pickerUpdating && DevicePicker.SelectedItem is ComboBoxItem { Tag: string id })
+        {
+            SelectDevice(id);
+        }
+    }
+
+    private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => SelectDevice(_device?.Id);
+
+    private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(DeviceItem.Summary):
+                Rebuild();
+                break;
+            case nameof(DeviceItem.Source) or nameof(DeviceItem.Brightness):
+                if (_preview is not null)
+                {
+                    _preview.IsAnimated = EffectPreview.IsSourceAnimated(_device?.Source);
+                    _preview.Invalidate();
+                }
+                UpdatePills();
+                break;
+        }
+    }
+
+    private void OnDescriptorsChanged(object? sender, string deviceId)
+    {
+        if (deviceId == _device?.Id)
+        {
+            Rebuild();
+        }
+    }
+
+    private void OnCapabilitiesChanged(object? sender, EventArgs e) => Rebuild(force: true);
+
+    private void OnValuesChanged(object? sender, PropertyValuesChangedEventArgs e)
+    {
+        if (e.DeviceId == _device?.Id)
+        {
+            UpdateCallouts();
+            UpdatePills();
+        }
+    }
+
+    private void OnPropertyRejected(object? sender, PropertyRejection r)
+    {
+        if (r.DeviceId != _device?.Id)
+        {
+            return;
+        }
+        var label = App.Properties.GetSpec(r.DeviceId, r.PropertyId) is { } spec
+            ? PropertySections.Describe(spec, _kind).Title
+            : "that setting";
+        var message = r.Message.Trim();
+        if (message.Length > 0 && !char.IsPunctuation(message[^1]))
+        {
+            message += ".";
+        }
+        var text = string.IsNullOrWhiteSpace(r.Hint) ? message : $"{message} {r.Hint}";
+        App.Shell.ShowMessage(InfoBarSeverity.Warning, $"Couldn't change {label}", text, key: "rejected");
+        App.Shell.Announce($"Couldn't change {label}. {text}");
+    }
+
+    // ------------------------------------------------------------------ building the page
+
+    /// <summary>Rebuild the sections when what the page shows changed (zones, properties, status, capabilities).</summary>
+    private void Rebuild(bool force = false)
+    {
+        if (_device is null)
+        {
+            ShowNoDevice();
+            return;
+        }
+        var d = _device.Summary;
+        var signature = string.Join("|", d.Status, d.Hint, d.Model, App.Capabilities.HasProperties,
+            string.Join(",", d.Zones.Select(z => $"{z.Name}:{z.LedCount}")),
+            string.Join(",", App.Properties.GetSpecs(d.Id).Select(p => $"{p.Id}:{p.Access}:{p.Type}:{p.Options.Count}")));
+        if (!force && signature == _signature)
+        {
+            UpdateHeader();
+            return;
+        }
+        _signature = signature;
+
+        _lighting?.Dispose();
+        _lighting = null;
+        _sectionBindings.Dispose();
+        _sectionBindings = new SectionBindings();
+        Sections.Children.Clear();
+        PageLayout.ClearSections();
+        HeroCard.Visibility = Visibility.Visible;
+
+        var catalog = App.Catalog.ResolveDevice(d.Id, d.Model, d.Kind);
+        Art.Device = catalog;
+        Art.ZoneNames = ZoneNames(catalog);
+        AutomationProperties.SetName(Art, $"{NavigationModel.KindTitle(_kind)} picture");
+        UpdateHeader();
+
+        var plan = DeviceSectionPlanner.Plan(d, App.Capabilities.HasProperties,
+            App.Properties.GetValues(d.Id), App.Properties.GetUnavailable(d.Id));
+        if (plan.Mode != DevicePageMode.Controls)
+        {
+            Art.ShowCallouts = false;
+            Sections.Children.Add(Spaced(DeviceNotice.Create(plan.EmptyOrStatusState!, plan.Mode, d.Status)));
+        }
+        else
+        {
+            Art.ShowCallouts = true;
+            foreach (var section in plan.Sections)
+            {
+                if (section.Kind == DeviceSectionKind.Lighting)
+                {
+                    _lighting = new LightingSection(_device, Art.ZoneNames);
+                    Add(new BuiltSection("lighting", "Lighting", _lighting.Element));
+                    continue;
+                }
+                foreach (var built in PropertySections.Build(section, d.Id, _kind, _sectionBindings))
+                {
+                    Add(built);
+                }
+            }
+        }
+
+        UpdateCallouts();
+        if (_preview is not null)
+        {
+            _preview.IsAnimated = EffectPreview.IsSourceAnimated(_device.Source);
+            _preview.Invalidate();
+        }
+    }
+
+    private void Add(BuiltSection section)
+    {
+        Sections.Children.Add(section.Element);
+        PageLayout.RegisterSection(section.Key, section.Title, section.Element);
+    }
+
+    private static FrameworkElement Spaced(FrameworkElement e)
+    {
+        e.Margin = new Thickness(0, 16, 0, 0);
+        return e;
+    }
+
+    private void ShowNoDevice()
+    {
+        Detach();
+        _signature = null;
+        HeroCard.Visibility = Visibility.Collapsed;
+        Sections.Children.Clear();
+        PageLayout.ClearSections();
+        PageLayout.Subtitle = null;
+        var card = DeviceNotice.Create(
+            new DeviceStatusPresentation("Not connected", $"No {NavigationModel.KindNoun(_kind)} is connected right now.", null, ShowHelpLink: true),
+            DevicePageMode.CantControlYet, DeviceStatus.Offline);
+        Sections.Children.Add(card);
+    }
+
+    private void UpdateHeader()
+    {
+        if (_device is null)
+        {
+            return;
+        }
+        var catalogName = Art.Device?.MatchedBy is CatalogMatchKind.Model or CatalogMatchKind.VidPid ? Art.Device.DisplayName : null;
+        DeviceName.Text = catalogName ?? _device.Name;
+        PageLayout.Subtitle = DevicePicker.Visibility == Visibility.Visible ? null : _device.Vendor is { Length: > 0 } v && !DeviceName.Text.Contains(v, StringComparison.OrdinalIgnoreCase) ? v : null;
+        UpdatePills();
+    }
+
+    /// <summary>Status, connection and battery in words under the picture (never colour only).</summary>
+    private void UpdatePills()
+    {
+        if (_device is null)
+        {
+            return;
+        }
+        Pills.Children.Clear();
+        var id = _device.Id;
+        var status = _device.Status;
+        var connection = App.Properties.GetEntry(id, PropertyIds.ConnectionType);
+        var statusText = DeviceNotice.StatusWords(status);
+        if (status == DeviceStatus.Ok && connection is { HasValue: true })
+        {
+            statusText = $"Connected · {connection.DisplayValue}";
+        }
+        Pills.Children.Add(new StatusPill { Text = statusText, Kind = DeviceNotice.StatusKindFor(status) });
+        if (App.Properties.GetEntry(id, PropertyIds.BatteryLevel) is { NumberValue: { } pct } battery)
+        {
+            var charging = App.Properties.GetEntry(id, PropertyIds.BatteryCharging)?.BoolValue == true;
+            Pills.Children.Add(new StatusPill
+            {
+                Text = $"Battery {battery.DisplayValue}{(charging ? ", charging" : "")}",
+                Kind = pct < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
+            });
+        }
+        if (_device.Zones.Count > 0)
+        {
+            Pills.Children.Add(new StatusPill { Text = DevicePreview.Describe(_device.Source, App.Store.Effects), Kind = StatusKind.Accent, ShowDot = false });
+        }
+    }
+
+    /// <summary>Callout values: each callout's <c>binds</c> → the bound property's display value.</summary>
+    private void UpdateCallouts()
+    {
+        if (_device is null || Art.Device is not { } catalog)
+        {
+            return;
+        }
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var entries = App.Capabilities.HasProperties ? App.Properties.GetDeviceEntries(_device.Id) : null;
+        foreach (var c in catalog.Callouts)
+        {
+            if (string.IsNullOrEmpty(c.Binds) || values.ContainsKey(c.Binds))
+            {
+                continue;
+            }
+            if (c.Binds.StartsWith("zone:", StringComparison.Ordinal))
+            {
+                var zone = c.Binds[5..];
+                if (_device.Zones.Any(z => string.Equals(z.Name, zone, StringComparison.OrdinalIgnoreCase)))
+                {
+                    values[c.Binds] = DevicePreview.Describe(_device.Source, App.Store.Effects);
+                }
+                continue;
+            }
+            var entry = entries?.FirstOrDefault(e => e.Id == c.Binds)
+                ?? entries?.FirstOrDefault(e => e.Id.StartsWith(c.Binds + ".", StringComparison.Ordinal));
+            if (entry is not null)
+            {
+                // A mute switch answers "is it muted?": "Off" next to the microphone would read as "the mic is off".
+                values[c.Binds] = !entry.HasValue ? null
+                    : entry.Id.EndsWith(".mute", StringComparison.Ordinal) && entry.BoolValue is { } muted ? (muted ? "Muted" : "On")
+                    : entry.DisplayValue;
+            }
+        }
+        Art.CalloutValues = values;
+    }
+
+    private IReadOnlyDictionary<string, string> ZoneNames(CatalogDevice catalog)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (_device is null)
+        {
+            return names;
+        }
+        foreach (var z in _device.Zones)
+        {
+            var name = App.Settings.GetUserZoneName(_device.Id, z.Name) ?? catalog.FriendlyZoneName(z.Name);
+            if (name is not null)
+            {
+                names[z.Name] = name;
+            }
+        }
+        return names;
+    }
+
+    private void RenderPreview(double t)
+    {
+        if (_device is null || _device.Zones.Count == 0)
+        {
+            return;
+        }
+        Art.ZoneColors = DevicePreview.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
+        var lights = _device.Zones.Sum(z => z.LedCount);
+        var text = DevicePreview.PreviewText(lights, _device.Source, App.Store.Effects);
+        if (Art.PreviewDescription != text)
+        {
+            Art.PreviewDescription = text;
+        }
+    }
+
+    /// <summary>A label on the picture was invoked: move to the row it stands for (e.g. a button's mapping).</summary>
+    private void OnArtItemInvoked(object? sender, DeviceArtItemEventArgs e)
+    {
+        Art.SelectedItemId = e.Id;
+        if (e.Binds is not { } binds)
+        {
+            return;
+        }
+        if (binds.StartsWith("zone:", StringComparison.Ordinal))
+        {
+            NavigateToSection("lighting");
+            return;
+        }
+        var row = FindRow(Sections, binds);
+        if (row is null)
+        {
+            return;
+        }
+        row.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.3, AnimationDesired = PreviewTimer.AnimationsEnabled });
+        if (row.Content is Control c)
+        {
+            c.Focus(FocusState.Keyboard);
+        }
+        else if (FocusManager.FindFirstFocusableElement(row) is Control first)
+        {
+            first.Focus(FocusState.Keyboard);
+        }
+    }
+
+    private static SettingsRow? FindRow(DependencyObject root, string binds)
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is SettingsRow { Tag: string id } row && (id == binds || id.StartsWith(binds + ".", StringComparison.Ordinal)))
+            {
+                return row;
+            }
+            if (FindRow(child, binds) is { } found)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+}

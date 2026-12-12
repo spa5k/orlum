@@ -209,8 +209,7 @@ public sealed partial class CatalogTestPage : Page
         }
         foreach (var dev in devices)
         {
-            // `model` arrives with the client update (task 1.2); until then devices resolve by vid/pid or kind.
-            var d = _catalog.ResolveDevice(dev.Id, null, dev.Kind);
+            var d = _catalog.ResolveDevice(dev.Id, dev.Summary.Model, dev.Kind);
             var art = new DeviceArt
             {
                 Device = d,
