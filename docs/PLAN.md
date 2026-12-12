@@ -839,6 +839,36 @@ Consequences recorded with these decisions:
 - **Art licensing:** deferred. Record sources, but nothing blocks on it until before the
   first public release.
 
+## 18f. Manager decisions while finishing phase 2 (2026-12-13)
+
+Taken without the owner, who asked for no more questions. Each can be reversed.
+
+- **`cargo deny` had never been run** (not installed locally, and GitHub Actions is not
+  starting jobs because of an account billing block). It failed on two points, both fixed
+  in `deny.toml`: path dependencies between the unpublished workspace crates are allowed
+  (`allow-wildcard-paths`), and `CDLA-Permissive-2.0` is allowed for `webpki-roots` only
+  (Mozilla's root list as data, pulled in by `ureq`; permissive, GPL-compatible).
+- **Linux check** is run under WSL (Ubuntu, user-local rustup) with the `AGENTS.md`
+  commands until GitHub Actions works again.
+- **NVML load failure** is forced in two unit tests instead of by removing the driver.
+- **`--version`** prints `0.1.0 (<commit>[-dirty])`. `daemon.hello` `daemon_version`, the
+  MCP server version and the support bundle's tool version stay plain semver, because
+  clients compare them.
+- **UI tests:** `Lightsmith.App.Tests` holds only the DTO round-trip tests task 1.3 asks
+  for. The other UI tests stay deferred, as the owner decided.
+- **Accessibility:** the automated FastPass rules were run with the Axe.Windows CLI, and
+  the Narrator walkthrough was replaced by a UI Automation and keyboard script. The ten
+  results on the Mouse page (button callouts named "Left button, ...") are kept as a
+  false positive. Nothing that needs a Windows setting was changed on the owner's
+  machine: contrast theme, 200 % text, "Animation effects" off and a Narrator
+  listen-through remain owner checks, with steps in `docs/ui-accessibility.md`.
+- **Release staging** no longer copies the catalog on top of the published one (it nested
+  a second copy at `ui/assets/devices/devices`).
+- **Archiving:** only changes with every task done are archived (`add-scenes`,
+  `add-device-catalog-assets`). Changes whose only open tasks are owner or hardware steps
+  stay open so the steps are not lost.
+- **Deferred MVP tests and hardware tasks** stay deferred; no new test suites were written.
+
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
@@ -846,3 +876,8 @@ Consequences recorded with these decisions:
 3. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** not committed; delete locally
    once no longer needed. (`Lightsmith.Design` stays as the reference.)
 4. **The repository slug** used by `support report` (`spa5k/lightsmith`): assumed correct.
+5. **GitHub Actions** is not starting jobs (billing or spending limit on the account).
+   CI has not run on GitHub since at least 2026-12-12.
+6. **Owner checks still open:** see the unchecked tasks in `add-zone-resize-cli`,
+   `add-device-capabilities`, `add-device-support-kit` and `redesign-windows-ui`
+   (installed-service upgrade, hardware checks, GitHub labels, accessibility settings).
