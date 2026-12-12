@@ -1,0 +1,60 @@
+# HyperX Cloud III S Wireless (2.4 GHz dongle): link, battery and charging readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/hyperx_cloud_3s_wireless.hpp.
+# Interface: vendor collection 01c0:0001 on USB interface 3.
+# Requests: 64-byte output reports `0c 02 03 01 00 <opcode>` (byte 3 = 01 means read);
+# HeadsetControl hands the buffer to hid_write unchanged, so byte 0 (0x0c) is the report id.
+# Replies: input reports with the same header; HeadsetControl accepts the first one with
+# byte 0 = 0x0c, byte 3 = 0x01 and byte 5 = the opcode, and so does the pack. hidapi keeps
+# the non-zero report id at byte 0, so the offsets are HeadsetControl's. Value at byte 6:
+#   0x02 link:     0x02 headset connected, 0x00 headset off
+#   0x06 battery:  percent (then voltage in mV, big endian, not exposed); 0xff while the
+#                  headset is off - the pack clamps that to 100, so read it together with
+#                  connection.link (HeadsetControl checks the link first for this reason)
+#   0x48 charging: 0x00 discharging, 0x01 charging
+# Not used: the write opcodes (access byte 00) for mic monitoring 0d, auto power-off 4a and
+# equaliser 5f. Nothing here writes to the device beyond the read requests.
+
+schema = 1
+id = "hyperx_cloud_3s_wireless"
+name = "HyperX Cloud III S Wireless"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+
+[interface]
+usage_page = 0x01c0
+usage = 0x0001
+
+[[device]]
+name = "HyperX Cloud III S Wireless"
+kind = "headset"
+vid = 0x03f0
+pid = 0x02cc
+
+[[property]]
+id = "connection.link"
+label = "Headset link"
+type = "enum"
+request = { len = 64, data = [0x0c, 0x02, 0x03, 0x01, 0x00, 0x02] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x0c], [3, 0x01], [5, 0x02]], skip = 8 }
+value = { offset = 6 }
+map = { "2" = "connected", "0" = "disconnected" }
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x0c, 0x02, 0x03, 0x01, 0x00, 0x06] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x0c], [3, 0x01], [5, 0x06]], skip = 8 }
+value = { offset = 6, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 64, data = [0x0c, 0x02, 0x03, 0x01, 0x00, 0x48] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x0c], [3, 0x01], [5, 0x48]], skip = 8 }
+value = { offset = 6 }
+true_values = [1]

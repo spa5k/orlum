@@ -1,0 +1,58 @@
+# HyperX Cloud II Wireless (HP / DTS dongle): battery and charging readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/hyperx_cloud_2_wireless.hpp.
+# Interface: vendor collection ff90:0303 (HeadsetControl selects it by usage page/usage
+# first, which is what Windows reports; its interface hint is 0).
+# Requests: 52-byte output reports `06 ff bb <command> 00`; HeadsetControl hands the buffer to
+# hid_write unchanged, so byte 0 (0x06) is the report id. It then waits 100 ms before
+# reading, which the pack repeats with `delay_ms`.
+# Replies: 20-byte input reports (HeadsetControl rejects any other size) echoing
+# `06 ff bb <command>` in bytes 0-3; hidapi keeps the non-zero report id at byte 0, so the
+# offsets are HeadsetControl's.
+#   0x02 battery:  byte 7 = percent (bytes 5-6 = voltage in mV, big endian, not exposed)
+#   0x03 charging: byte 4 = 1 while charging
+# Not used: set inactive time 0x22 and the inactive-time read. Nothing here writes to the
+# device beyond the read requests. The headset has no lights.
+# The Kingston-branded Cloud II Wireless (0951:1718) uses a different packet and needs an
+# input-report fetch over the control pipe first; it is not covered.
+
+schema = 1
+id = "hyperx_cloud_2_wireless"
+name = "HyperX Cloud II Wireless (HP dongle)"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+
+[interface]
+usage_page = 0xff90
+usage = 0x0303
+
+[[device]]
+name = "HyperX Cloud II Wireless"
+kind = "headset"
+vid = 0x03f0
+pid = 0x0696
+
+[[device]]
+name = "HyperX Cloud II Wireless (newer dongle)"
+kind = "headset"
+vid = 0x03f0
+pid = 0x018b
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 52, data = [0x06, 0xff, 0xbb, 0x02, 0x00], delay_ms = 100 }
+reply = { read = "input", len = 20, timeout_ms = 1000, match = [[0, 0x06], [1, 0xff], [2, 0xbb], [3, 0x02]], skip = 8 }
+value = { offset = 7, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 52, data = [0x06, 0xff, 0xbb, 0x03, 0x00], delay_ms = 100 }
+reply = { read = "input", len = 20, timeout_ms = 1000, match = [[0, 0x06], [1, 0xff], [2, 0xbb], [3, 0x03]], skip = 8 }
+value = { offset = 4 }
+true_values = [1]

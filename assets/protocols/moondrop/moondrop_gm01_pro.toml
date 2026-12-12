@@ -1,0 +1,53 @@
+# Moondrop GM01 Pro: link and battery readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/moondrop_gm01_pro.hpp (marked there
+# "untested on Windows and Mac"; Linux only). There is no Lightsmith brand note for Moondrop.
+# Interface: collection 000c:0001 on USB interface 3, as HeadsetControl selects it.
+# Requests: 64-byte output reports `4b 80 <command> 00`: report id 0x4b in byte 0
+# (HeadsetControl hands the buffer to hid_write unchanged), 0x80 = read, command, data
+# length 0. HeadsetControl keeps at least 50 ms between two sends; the pack waits 50 ms after
+# each request.
+# Replies: 64-byte input reports `4b 80 <command> <data length> <data...>`; HeadsetControl
+# takes the first one with that header and the expected data length, skipping unsolicited
+# packets, and so does the pack. hidapi keeps the non-zero report id at byte 0.
+#   0x31 link:    length 1, byte 4 = 0 headset not connected to the dongle, 1 connected
+#                 (HeadsetControl treats any non-zero value as connected)
+#   0x27 battery: length 6, byte 9 = percent (no charging state)
+# Not used: the write message type 0x01 for LED 0x28 and voice prompts 0x2b. Nothing here
+# writes to the device beyond the read requests.
+
+schema = 1
+id = "moondrop_gm01_pro"
+name = "Moondrop GM01 Pro"
+vendor = "Moondrop"
+status = "experimental"
+notes = "HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Lightsmith brand note)"
+
+[interface]
+usage_page = 0x000c
+usage = 0x0001
+number = 3
+
+[[device]]
+name = "Moondrop GM01 Pro"
+kind = "headset"
+vid = 0x35d8
+pid = 0x0133
+
+[[property]]
+id = "connection.link"
+label = "Headset link"
+type = "enum"
+request = { len = 64, data = [0x4b, 0x80, 0x31, 0x00], delay_ms = 50 }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x4b], [1, 0x80], [2, 0x31], [3, 0x01]], skip = 8 }
+value = { offset = 4 }
+map = { "0" = "disconnected", "1" = "connected" }
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x4b, 0x80, 0x27, 0x00], delay_ms = 50 }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x4b], [1, 0x80], [2, 0x27], [3, 0x06]], skip = 8 }
+value = { offset = 9, min = 0, max = 100 }

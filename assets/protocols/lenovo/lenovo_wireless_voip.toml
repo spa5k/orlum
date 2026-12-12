@@ -1,0 +1,41 @@
+# Lenovo Wireless VoIP Headset (receiver): battery reading.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/lenovo_wireless_voip.hpp
+# (sendGetReport, getBattery). There is no Lightsmith brand note for Lenovo yet.
+# Interface: vendor collection ff07:0222 on USB interface 3.
+# Request: 61-byte FEATURE report `24 01` (report id 0x24 in byte 0, command 0x01 = status,
+# no payload); HeadsetControl sends its buffer with hid_send_feature_report unchanged.
+# Reply: a 61-byte INPUT report: byte 0 = 0x27 (response id), byte 1 = command echo (0x01),
+# byte 2 = error, non-zero while the headset is not connected to the receiver. HeadsetControl
+# checks all three, and so does the pack (byte 2 = 0), so a disconnected headset gives no
+# reading. hidapi keeps the non-zero report id at byte 0. Byte 7 = battery percent.
+# No charging state is reported.
+# Not used: the set commands (EQ 02, mic mute 04, voice prompts 05, volume limit 07, inactive
+# time 08, sidetone 0e, mic light 15). Nothing here writes to the device beyond the read
+# request.
+
+schema = 1
+id = "lenovo_wireless_voip"
+name = "Lenovo Wireless VoIP Headset"
+vendor = "Lenovo"
+status = "experimental"
+notes = "HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Lightsmith brand note)"
+
+[interface]
+usage_page = 0xff07
+usage = 0x0222
+
+[[device]]
+name = "Lenovo Wireless VoIP Headset (receiver)"
+kind = "headset"
+vid = 0x17ef
+pid = 0xa07d
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { write = "feature", len = 61, data = [0x24, 0x01] }
+reply = { read = "input", len = 61, timeout_ms = 1000, match = [[0, 0x27], [1, 0x01], [2, 0x00]], skip = 8 }
+value = { offset = 7, min = 0, max = 100 }

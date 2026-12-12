@@ -1,0 +1,73 @@
+# SteelSeries Arctis Nova 5 / 5X and Nova 3P / 3X Wireless: battery and charging readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/steelseries_arctis_nova_5.hpp,
+# lib/devices/steelseries_arctis_nova_3p_wireless.hpp and
+# lib/devices/protocols/steelseries_protocol.hpp (SteelSeriesNovaDevice::readDeviceStatus).
+# Both classes read the battery with exactly the same request, reply layout and interface.
+# Interface: vendor collection ffc0:0001 on USB interface 3 (HeadsetControl selects it by
+# usage page/usage first, which is what Windows reports).
+# Request: output report `00 b0` (2 bytes, as HeadsetControl writes it). HeadsetControl hands
+# its buffer to hid_write unchanged, so byte 0 is the report id: 0, the collection uses no
+# report ids and 0xb0 is the first payload byte.
+# Reply: one input report read into 128 bytes. hidapi drops the leading 0 report id of input
+# reports on Windows, so HeadsetControl's offsets are the payload offsets and apply here
+# unchanged. Byte 0 = 0xb0 (the Nova-class status report, matched on it as the shared
+# protocol base does), byte 1 = 0x02 when the headset is offline, byte 3 = battery percent
+# 0-100, byte 4 = 0x01 while charging. No link state is exposed: only the offline value is
+# documented.
+# Not used: sidetone 00 39, inactive time, equaliser, mic settings and the save command
+# 00 09 (writes the settings to flash). Nothing here writes to the device beyond the read
+# request.
+
+schema = 1
+id = "steelseries_arctis_nova_5"
+name = "SteelSeries Arctis Nova 5 / Nova 3P Wireless"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+
+[interface]
+usage_page = 0xffc0
+usage = 0x0001
+
+[[device]]
+name = "SteelSeries Arctis Nova 5 (base station)"
+kind = "headset"
+vid = 0x1038
+pid = 0x2232
+
+[[device]]
+name = "SteelSeries Arctis Nova 5X (base station)"
+kind = "headset"
+vid = 0x1038
+pid = 0x2253
+
+[[device]]
+name = "SteelSeries Arctis Nova 3P Wireless"
+kind = "headset"
+vid = 0x1038
+pid = 0x2269
+
+[[device]]
+name = "SteelSeries Arctis Nova 3X Wireless"
+kind = "headset"
+vid = 0x1038
+pid = 0x226d
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 2, data = [0x00, 0xb0] }
+reply = { read = "input", len = 128, timeout_ms = 1000, match = [[0, 0xb0]], skip = 8 }
+value = { offset = 3, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 2, data = [0x00, 0xb0] }
+reply = { read = "input", len = 128, timeout_ms = 1000, match = [[0, 0xb0]], skip = 8 }
+value = { offset = 4 }
+true_values = [1]

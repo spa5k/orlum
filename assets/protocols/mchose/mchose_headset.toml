@@ -1,0 +1,45 @@
+# MCHOSE X9 and V9 Pro wireless headsets ("M HUB" protocol): battery reading.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/mchose_x9.hpp and
+# lib/devices/mchose_v9_pro.hpp (same protocol, different dongle vendor id; the V9 Pro was
+# verified there on Linux). There is no Lightsmith brand note for MCHOSE yet.
+# Interface: vendor collection ff90:0001. On Windows every collection of the dongle shares
+# interface 0, so the usage pair is what selects the right one.
+# Request: 64-byte output report `55 65 01 00`: report id 0x55 (byte 0; HeadsetControl hands
+# the buffer to hid_write unchanged), message type 0x65 (value), query 0x01 (battery).
+# Reply: input report `55 65 <value> <field>`; field 0x02 = battery, value = percent.
+# HeadsetControl skips heartbeats and other telemetry until it sees 55 65 xx 02, and so does
+# the pack. hidapi keeps the non-zero report id at byte 0. No charging or link state is
+# reported by this protocol.
+
+schema = 1
+id = "mchose_headset"
+name = "MCHOSE wireless headsets"
+vendor = "MCHOSE"
+status = "experimental"
+notes = "HeadsetControl lib/devices/mchose_x9.hpp (no Lightsmith brand note)"
+
+[interface]
+usage_page = 0xff90
+usage = 0x0001
+
+[[device]]
+name = "MCHOSE X9 Wireless"
+kind = "headset"
+vid = 0x3837
+pid = 0x6045
+
+[[device]]
+name = "MCHOSE V9 Pro Wireless"
+kind = "headset"
+vid = 0x291d
+pid = 0x385d
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x55, 0x65, 0x01, 0x00] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x55], [1, 0x65], [3, 0x02]], skip = 16 }
+value = { offset = 2, min = 0, max = 100 }
