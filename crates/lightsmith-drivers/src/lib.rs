@@ -123,6 +123,8 @@ pub enum Candidate {
     Hid(hid::HidCandidate),
     #[cfg(feature = "net")]
     Net(net::NetCandidate),
+    #[cfg(feature = "net")]
+    OpenRgb(net::openrgb::OpenRgbCandidate),
     #[cfg(all(windows, feature = "os-sensors"))]
     Os(os::OsCandidate),
 }
@@ -137,6 +139,8 @@ impl Candidate {
             Self::Hid(c) => c.label(),
             #[cfg(feature = "net")]
             Self::Net(c) => c.label(),
+            #[cfg(feature = "net")]
+            Self::OpenRgb(c) => c.label(),
             #[cfg(all(windows, feature = "os-sensors"))]
             Self::Os(c) => c.label(),
             #[cfg(not(any(feature = "virtual", feature = "hid", feature = "net")))]
@@ -470,6 +474,9 @@ pub struct DriversConfig {
     /// `Some` enables the WLED network bus.
     #[cfg(feature = "net")]
     pub wled: Option<net::WledConfig>,
+    /// `Some` with `enabled = true` enables the OpenRGB bridge bus (`[openrgb]`).
+    #[cfg(feature = "net")]
+    pub openrgb: Option<net::openrgb::OpenRgbConfig>,
     /// `Some` enables the read-only `os` sensor bus (`[sensors]`, Windows only).
     #[cfg(all(windows, feature = "os-sensors"))]
     pub sensors: Option<os::OsConfig>,
@@ -547,6 +554,12 @@ fn buses_ungated(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     #[cfg(feature = "net")]
     if let Some(wled_cfg) = &cfg.wled {
         list.push(net::bus(wled_cfg));
+    }
+    #[cfg(feature = "net")]
+    if let Some(openrgb_cfg) = &cfg.openrgb
+        && openrgb_cfg.enabled
+    {
+        list.push(net::openrgb::bus(openrgb_cfg, cfg.gate.clone()));
     }
     #[cfg(all(windows, feature = "os-sensors"))]
     if let Some(os_cfg) = &cfg.sensors {
