@@ -1,0 +1,64 @@
+# Logitech ASTRO A50 Gen 4 base station (PC mode): link, battery and charging readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/logitech_astro_a50_gen4.hpp
+# (hardware-verified there on Linux only; Windows untested). Astro Gaming's vendor id 9886,
+# PC mode only (in console mode the base re-enumerates as 9886:002b without HID).
+# Interface: vendor collection ff32:0074 (USB interface 6; the usage pair is what
+# HeadsetControl uses on Windows).
+# Requests: 64-byte output reports `02 <command>` (no payload); byte 0 = report id 0x02,
+# HeadsetControl hands the buffer to hid_write unchanged.
+# Replies: exactly one 64-byte input report per request, no unsolicited frames:
+# `02 <status> <len> <payload...>`, status 0x02 = OK with payload (0x00 = no data,
+# 0x01 = error). The reply carries no command id, so the pack matches 02 02 like
+# HeadsetControl's status check. hidapi keeps the non-zero report id at byte 0.
+#   0x54 headset status: byte 3 bit 1 = live link to the headset (bit 0 = docked)
+#   0x7c battery:        byte 3 bits 0-6 = percent, bit 7 = charging
+# The base keeps serving the last known battery level after the headset powers off; read it
+# together with connection.link (HeadsetControl checks the link first for this reason).
+# Not used: sliders 62/68, EQ 63/67/6c/6f, noise gate 64, balance 72 and SAVE_VALUES 61
+# (never sent). Nothing here writes to the device beyond the read requests.
+
+schema = 1
+id = "logitech_astro_a50_gen4"
+name = "Logitech ASTRO A50 Gen 4"
+vendor = "Logitech"
+status = "experimental"
+notes = "docs/protocols/logitech.md"
+
+[interface]
+usage_page = 0xff32
+usage = 0x0074
+
+[[device]]
+name = "ASTRO A50 Gen 4 (base station)"
+kind = "headset"
+vendor = "Logitech ASTRO"
+vid = 0x9886
+pid = 0x002c
+
+[[property]]
+id = "connection.link"
+label = "Headset link"
+type = "enum"
+request = { len = 64, data = [0x02, 0x54] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x02], [1, 0x02]], skip = 2 }
+value = { offset = 3, mask = 0x02, shift = 1 }
+map = { "0" = "disconnected", "1" = "connected" }
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x02, 0x7c] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x02], [1, 0x02]], skip = 2 }
+value = { offset = 3, mask = 0x7f, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 64, data = [0x02, 0x7c] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x02], [1, 0x02]], skip = 2 }
+value = { offset = 3, mask = 0x80, shift = 7 }
+true_values = [1]

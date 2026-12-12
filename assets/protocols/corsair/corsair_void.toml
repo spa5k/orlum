@@ -1,0 +1,158 @@
+# Corsair VOID family (legacy protocol): battery, charging and link readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/corsair_void_rich.hpp and
+# lib/devices/corsair_device.hpp (parseBatteryResponse). Device names for 0a14/0a17/0a1a/0a1d
+# from OpenRGB Controllers/CorsairVoidController/CorsairVoidControllerDetect.cpp
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6 (GPL-2.0-or-later, names only); HeadsetControl does not name the other product ids.
+# Interface: vendor collection ffc5:0001 on USB interface 3 (HeadsetControl's battery
+# interface; selected by usage page/usage first, which is what Windows reports).
+# Request: output report `c9 64` (2 bytes, as HeadsetControl writes it). HeadsetControl hands
+# its buffer to hid_write unchanged, so byte 0 (0xc9) is the report id.
+# Reply: one input report read into 5 bytes; hidapi keeps the non-zero report id at byte 0,
+# so the offsets are HeadsetControl's. Documented there as:
+#   [0] = 100 (0x64, constant - matched here), [1] = 0, [2] = battery percent with bit 7 =
+#   mic boom up, [3] = 177, [4] = status: 0 disconnected, 1 normal, 2 low, 4/5 charging.
+# Not used: sidetone (feature report ff 0b ...), notification sound ca 02 and lights c8.
+# Nothing here writes to the device beyond the read request. Lighting is not covered.
+# HeadsetControl's list also contains 0x1b1c, which is Corsair's vendor id and not a product
+# id; it is left out.
+
+schema = 1
+id = "corsair_void"
+name = "Corsair VOID headsets (legacy protocol)"
+vendor = "Corsair"
+status = "experimental"
+notes = "docs/protocols/corsair.md"
+
+[interface]
+usage_page = 0xffc5
+usage = 0x0001
+
+[[device]]
+name = "Corsair VOID Pro Wireless"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a14
+
+[[device]]
+name = "Corsair VOID Pro USB"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a17
+
+[[device]]
+name = "Corsair VOID Pro Wireless (v2)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a1a
+
+[[device]]
+name = "Corsair VOID Pro USB (v2)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a1d
+
+[[device]]
+name = "Corsair VOID headset (1b27)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x1b27
+
+[[device]]
+name = "Corsair VOID headset (0a16)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a16
+
+[[device]]
+name = "Corsair VOID headset (1b2a)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x1b2a
+
+[[device]]
+name = "Corsair VOID headset (1b23)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x1b23
+
+[[device]]
+name = "Corsair VOID headset (1b29)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x1b29
+
+[[device]]
+name = "Corsair VOID headset (0a55)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a55
+
+[[device]]
+name = "Corsair VOID headset (0a51)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a51
+
+[[device]]
+name = "Corsair VOID headset (0a52)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a52
+
+[[device]]
+name = "Corsair VOID headset (0a38)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a38
+
+[[device]]
+name = "Corsair VOID headset (0a4f)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a4f
+
+[[device]]
+name = "Corsair VOID headset (0a2b)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a2b
+
+[[device]]
+name = "Corsair VOID headset (0a75)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a75
+
+[[device]]
+name = "Corsair VOID headset (0a56)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a56
+
+[[property]]
+id = "connection.link"
+label = "Headset link"
+type = "enum"
+request = { len = 2, data = [0xc9, 0x64] }
+reply = { read = "input", len = 5, timeout_ms = 1000, match = [[0, 0x64]], skip = 8 }
+value = { offset = 4 }
+map = { "0" = "disconnected", "1" = "connected", "2" = "connected", "4" = "connected", "5" = "connected" }
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 2, data = [0xc9, 0x64] }
+reply = { read = "input", len = 5, timeout_ms = 1000, match = [[0, 0x64]], skip = 8 }
+value = { offset = 2, mask = 0x7f, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 2, data = [0xc9, 0x64] }
+reply = { read = "input", len = 5, timeout_ms = 1000, match = [[0, 0x64]], skip = 8 }
+value = { offset = 4 }
+true_values = [4, 5]

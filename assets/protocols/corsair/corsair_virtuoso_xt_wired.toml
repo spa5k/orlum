@@ -1,0 +1,50 @@
+# Corsair Virtuoso XT on its USB cable: battery and charging.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/corsair_virtuoso_xt.hpp ("Bragi"
+# property protocol on the vendor collection ff42:0001, USB interface 3).
+# Same frames as corsair_virtuoso, but the wired XT answers for itself: target 0x08 in the
+# request and relay flag 0x00 in byte 1 of the reply (HeadsetControl: TARGET_SELF and
+# REPLY_FROM_SELF, its first choice for product id 0x0a62). Match bytes are literal, so the
+# wired XT needs its own pack.
+# Requests: 64-byte output reports `02 08 02 <property> 00` (report id 0x02, GET).
+# Replies: input report id 0x01: [0] = 0x01, [1] = 0x00, [2] = 0x02 (command echo),
+# [3] = status 0x00 ok, [4..7] = value, little endian.
+#   property 0x0f battery level: tenths of a percent, 0..1000
+#   property 0x10 charge state:  1 = charging
+# GETs work in hardware mode; the pack never switches the headset to software mode
+# (property 0x03) and sends no SET (command 0x01). Lighting is not covered.
+
+schema = 1
+id = "corsair_virtuoso_xt_wired"
+name = "Corsair Virtuoso XT (USB)"
+vendor = "Corsair"
+status = "experimental"
+notes = "docs/protocols/corsair.md"
+
+[interface]
+usage_page = 0xff42
+usage = 0x0001
+
+[[device]]
+name = "Corsair Virtuoso XT (USB)"
+kind = "headset"
+vid = 0x1b1c
+pid = 0x0a62
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x02, 0x08, 0x02, 0x0f, 0x00] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x01], [1, 0x00], [2, 0x02], [3, 0x00]], skip = 8 }
+value = { offset = 4, len = 2, endian = "le", mul = 0.1, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 64, data = [0x02, 0x08, 0x02, 0x10, 0x00] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x01], [1, 0x00], [2, 0x02], [3, 0x00]], skip = 8 }
+value = { offset = 4, len = 2, endian = "le" }
+true_values = [1]

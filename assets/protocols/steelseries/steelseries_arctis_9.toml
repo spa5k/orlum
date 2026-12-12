@@ -1,0 +1,59 @@
+# SteelSeries Arctis 9: battery and charging readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/steelseries_arctis_9.hpp and
+# lib/devices/protocols/steelseries_protocol.hpp (requestBatteryDirect).
+# Interface: USB interface 0 (HeadsetControl gives no usage page for this headset; like
+# HeadsetControl, the pack opens the first collection of that interface).
+# Request: output report `00 20` (2 bytes, as HeadsetControl writes it). HeadsetControl hands
+# its buffer to hid_write unchanged, so byte 0 is the report id; it is 0, i.e. this
+# collection uses no report ids and the command byte 0x20 is the first payload byte.
+# Reply: one input report read into 12 bytes. hidapi drops the leading 0 report id of input
+# reports on Windows, so HeadsetControl's offsets are the payload offsets and apply here
+# unchanged: byte 3 = raw battery 0x64..0x9a, mapped linearly to 0-100 %
+# ((raw - 100) * 100 / 54), byte 4 = status, 0x01 = charging. HeadsetControl passes 0xff as
+# the offline value but marks it unused, so no link state is exposed.
+# HeadsetControl does not check any header byte of the reply, so no `match` is set either.
+# Not used: sidetone 06 00, inactive time 04 00 and the save command 90 00 (writes the
+# headset's settings to flash). Nothing here writes to the device beyond the read request.
+# 1038:12c4 is listed by HeadsetControl as "later hardware revision - reported, not verified
+# on hardware".
+
+schema = 1
+id = "steelseries_arctis_9"
+name = "SteelSeries Arctis 9"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+
+[interface]
+number = 0
+
+[[device]]
+name = "SteelSeries Arctis 9"
+kind = "headset"
+vid = 0x1038
+pid = 0x12c2
+
+[[device]]
+name = "SteelSeries Arctis 9 (later revision)"
+kind = "headset"
+vid = 0x1038
+pid = 0x12c4
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 2, data = [0x00, 0x20] }
+reply = { read = "input", len = 12, timeout_ms = 1000 }
+value = { offset = 3, mul = 1.8518518518518519, add = -185.18518518518519, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 2, data = [0x00, 0x20] }
+reply = { read = "input", len = 12, timeout_ms = 1000 }
+value = { offset = 4 }
+true_values = [1]

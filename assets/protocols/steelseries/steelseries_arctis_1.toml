@@ -1,0 +1,62 @@
+# SteelSeries Arctis 1 / 1 Xbox / 7X / 7P (legacy 31-byte family): battery reading.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/steelseries_arctis_1.hpp and
+# lib/devices/protocols/steelseries_protocol.hpp (requestBatteryDirect).
+# Interface: vendor collection ff43:0202 on USB interface 3 (HeadsetControl selects it by
+# usage page/usage first, which is what Windows reports).
+# Request: output report `06 12` (2 bytes, as HeadsetControl writes it). HeadsetControl hands
+# its buffer to hid_write unchanged, so byte 0 (0x06) is the report id; Windows pads the
+# report to the collection's output length.
+# Reply: one input report read into 8 bytes; byte 2 = status (0x01 = headset offline),
+# byte 3 = battery percent (0-100, no scaling). hidapi keeps a non-zero report id at byte 0
+# of input reports, so the offsets are HeadsetControl's. HeadsetControl passes 0xff as the
+# "charging" status with the remark that this family reports no charging, and it knows no
+# value for "online", so neither charging nor link state is exposed. While the headset is
+# off the battery byte is whatever the dongle sends (HeadsetControl reports "offline" then).
+# HeadsetControl does not check any header byte of the reply, so no `match` is set either.
+# Not used: sidetone 06 35, inactive time 06 53 and the save command 06 09 (writes the
+# headset's settings to flash). Nothing here writes to the device beyond the read request.
+
+schema = 1
+id = "steelseries_arctis_1"
+name = "SteelSeries Arctis 1 / 7X / 7P"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+
+[interface]
+usage_page = 0xff43
+usage = 0x0202
+
+[[device]]
+name = "SteelSeries Arctis 1"
+kind = "headset"
+vid = 0x1038
+pid = 0x12b3
+
+[[device]]
+name = "SteelSeries Arctis 1 Xbox"
+kind = "headset"
+vid = 0x1038
+pid = 0x12b6
+
+[[device]]
+name = "SteelSeries Arctis 7X"
+kind = "headset"
+vid = 0x1038
+pid = 0x12d7
+
+[[device]]
+name = "SteelSeries Arctis 7P"
+kind = "headset"
+vid = 0x1038
+pid = 0x12d5
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 2, data = [0x06, 0x12] }
+reply = { read = "input", len = 8, timeout_ms = 1000 }
+value = { offset = 3, min = 0, max = 100 }

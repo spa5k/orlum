@@ -1,0 +1,52 @@
+# Logitech ASTRO A50 Gen 5 base station: battery and charging readings.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/logitech_astro_a50.hpp (all
+# capabilities verified there on a real 046d:0b1c). Not HID++ and not Centurion: a plain
+# vendor command protocol, so it is not handled by the logitech_hidpp driver.
+# Interface: vendor collection ff32:0074 (USB interface 8; the usage pair is what HeadsetControl
+# uses on Windows).
+# Request: 64-byte output report `02 0c 03 00 06 0c` = report id 0x02 (byte 0; HeadsetControl
+# hands the buffer to hid_write unchanged), marker 0x0c, length 3, 00, command 0x06
+# (battery), handle 0x0c (an echo token).
+# Reply (confirmed there): `02 0c 06 00 06 00 <level %> <level2> <dock/charging>`.
+# HeadsetControl takes the first report with byte 0 = 0x02, byte 1 = 0x0c, byte 4 = the
+# command and a payload (byte 2 > 3), skipping the base station's unsolicited pushes; the
+# pack matches bytes 0, 1, 2 (= 6, the length of the battery reply) and 4. hidapi keeps the
+# non-zero report id at byte 0. Byte 6 = battery percent, byte 8 = non-zero while docked /
+# charging.
+# Not used: sidetone 09, chatmix 0a, volume 08, brightness 0f, EQ 0d, noise gate 14. Nothing
+# here writes to the device beyond the read request.
+
+schema = 1
+id = "logitech_astro_a50"
+name = "Logitech ASTRO A50 Gen 5"
+vendor = "Logitech"
+status = "experimental"
+notes = "docs/protocols/logitech.md"
+
+[interface]
+usage_page = 0xff32
+usage = 0x0074
+
+[[device]]
+name = "Logitech ASTRO A50 Gen 5 (base station)"
+kind = "headset"
+vid = 0x046d
+pid = 0x0b1c
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x02, 0x0c, 0x03, 0x00, 0x06, 0x0c] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x02], [1, 0x0c], [2, 0x06], [4, 0x06]], skip = 8 }
+value = { offset = 6, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 64, data = [0x02, 0x0c, 0x03, 0x00, 0x06, 0x0c] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x02], [1, 0x0c], [2, 0x06], [4, 0x06]], skip = 8 }
+value = { offset = 8 }

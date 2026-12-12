@@ -1,0 +1,61 @@
+# HyperX Cloud Alpha 2 Wireless (base station control MCU): link, battery and charging.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/hyperx_cloud_alpha_2_wireless.hpp
+# (verified there on Windows hardware).
+# Interface: vendor collection ff13:ff00 on USB interface 2 of the control MCU 03f0:08be (the
+# audio half of the base station, 03f0:0abe, is not touched).
+# Requests: 64-byte output reports `<command> <sub>`; HeadsetControl hands the buffer to
+# hid_write unchanged, so byte 0 is the report id (0x52 / 0x50).
+# Replies use command + 1 in byte 0 and the sub-command in byte 1; HeadsetControl skips
+# acknowledgements (ff 01), notifications (fb xx) and other software's traffic until it sees
+# that pair, and so does the pack. hidapi keeps the non-zero report id at byte 0.
+#   52 01 -> 53 01 <connected>: byte 2 = 0 headset off, 1 connected (HeadsetControl treats
+#            any non-zero value as connected; the base also pushes fb 0a 01/00 on link
+#            changes, so 1 is taken as "connected" and other values read as unavailable)
+#   50 02 -> 51 02 <percent> <charge state> ...: byte 2 = percent, byte 3 = 1 charging
+# Not used: audio settings read 60 02 / write 60 01 (sidetone, chatmix, equaliser preset).
+# Nothing here writes to the device beyond the read requests. No RGB.
+
+schema = 1
+id = "hyperx_cloud_alpha_2_wireless"
+name = "HyperX Cloud Alpha 2 Wireless"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+
+[interface]
+usage_page = 0xff13
+usage = 0xff00
+
+[[device]]
+name = "HyperX Cloud Alpha 2 Wireless (base station)"
+kind = "headset"
+vid = 0x03f0
+pid = 0x08be
+
+[[property]]
+id = "connection.link"
+label = "Headset link"
+type = "enum"
+request = { len = 64, data = [0x52, 0x01] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x53], [1, 0x01]], skip = 16 }
+value = { offset = 2 }
+map = { "0" = "disconnected", "1" = "connected" }
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 64, data = [0x50, 0x02] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x51], [1, 0x02]], skip = 16 }
+value = { offset = 2, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 64, data = [0x50, 0x02] }
+reply = { read = "input", len = 64, timeout_ms = 1000, match = [[0, 0x51], [1, 0x02]], skip = 16 }
+value = { offset = 3 }
+true_values = [1]

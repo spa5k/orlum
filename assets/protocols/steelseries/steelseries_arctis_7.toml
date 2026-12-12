@@ -1,0 +1,60 @@
+# SteelSeries Arctis 7 / Arctis Pro (legacy 31-byte family): battery reading.
+#
+# Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
+# 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/steelseries_arctis_7.hpp and
+# lib/devices/protocols/steelseries_protocol.hpp (requestBatteryDirect).
+# Interface: vendor collection ff43:0202 on USB interface 5 (HeadsetControl selects it by
+# usage page/usage first, which is what Windows reports).
+# Request: output report `06 18` (2 bytes, as HeadsetControl writes it). HeadsetControl hands
+# its buffer to hid_write unchanged, so byte 0 (0x06) is the report id; Windows pads the
+# report to the collection's output length.
+# Reply: one input report read into 8 bytes; byte 2 = battery percent (0-100, no scaling).
+# hidapi keeps a non-zero report id at byte 0 of input reports, so the offsets are
+# HeadsetControl's. No status byte: this family reports neither charging nor link state.
+# HeadsetControl does not check any header byte of the reply, so no `match` is set either.
+# Not used: sidetone 06 35, inactive time 06 51, lights 06 55, chatmix 06 24 and the save
+# command 06 09 (writes the headset's settings to flash). Nothing here writes to the device
+# beyond the read request. The headsets have no lights handled here.
+
+schema = 1
+id = "steelseries_arctis_7"
+name = "SteelSeries Arctis 7 / Arctis Pro"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+
+[interface]
+usage_page = 0xff43
+usage = 0x0202
+
+[[device]]
+name = "SteelSeries Arctis 7"
+kind = "headset"
+vid = 0x1038
+pid = 0x1260
+
+[[device]]
+name = "SteelSeries Arctis 7 (2019)"
+kind = "headset"
+vid = 0x1038
+pid = 0x12ad
+
+[[device]]
+name = "SteelSeries Arctis Pro (2019)"
+kind = "headset"
+vid = 0x1038
+pid = 0x1252
+
+[[device]]
+name = "SteelSeries Arctis Pro GameDAC"
+kind = "headset"
+vid = 0x1038
+pid = 0x1280
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 2, data = [0x06, 0x18] }
+reply = { read = "input", len = 8, timeout_ms = 1000 }
+value = { offset = 2, min = 0, max = 100 }
