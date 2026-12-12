@@ -159,7 +159,12 @@ impl Engine {
         drivers_cfg.gate = opts.config.drivers.gate();
         if opts.instance.is_none() {
             if opts.config.buses.hid {
-                drivers_cfg.hid = Some(opts.config.hid.clone());
+                let mut hid = opts.config.hid.clone();
+                // User protocol packs are read only when `[drivers] user_packs = true`.
+                if opts.config.drivers.user_packs {
+                    hid.user_packs_dir = Some(opts.paths.root().join("protocols"));
+                }
+                drivers_cfg.hid = Some(hid);
             }
             if opts.config.buses.wled {
                 drivers_cfg.wled = Some(opts.config.wled.clone());
@@ -184,6 +189,7 @@ impl Engine {
             });
         }
         let buses = lightsmith_drivers::buses(&drivers_cfg);
+        let pack_warnings = user_pack_warnings(&drivers_cfg);
         tracing::info!(
             buses = ?buses.iter().map(|b| b.name()).collect::<Vec<_>>(),
             "driver buses enabled"
@@ -216,7 +222,12 @@ impl Engine {
             threads: Mutex::new(Vec::new()),
             clients: Mutex::new(BTreeMap::new()),
             next_client: AtomicU64::new(1),
-            warnings: Mutex::new(opts.config_warnings),
+            warnings: Mutex::new(
+                opts.config_warnings
+                    .into_iter()
+                    .chain(pack_warnings)
+                    .collect(),
+            ),
             capabilities: Mutex::new(caps),
             session_listeners: Mutex::new(Vec::new()),
             suspended: AtomicBool::new(false),
@@ -1022,6 +1033,27 @@ impl Engine {
             tracing::warn!(device_id = %id, bus = shared.bus, driver = shared.driver, error = %e, "could not apply restored state");
         }
     }
+}
+
+/// Rejected user protocol packs, as `pack_rejected` warnings (the HID bus loaded them).
+fn user_pack_warnings(cfg: &DriversConfig) -> Vec<Warning> {
+    if cfg.hid.as_ref().is_none_or(|h| h.user_packs_dir.is_none()) {
+        return Vec::new();
+    }
+    lightsmith_drivers::hid::pack::load_report()
+        .into_iter()
+        .map(|problem| {
+            tracing::warn!(%problem, "user protocol pack rejected");
+            Warning {
+                code: "pack_rejected".to_owned(),
+                message: format!("protocol pack rejected: {problem}"),
+                hint: Some(
+                    "Fix or remove the file in the protocols folder and restart Lightsmith; the other packs still load. See docs/protocol-packs.md."
+                        .to_owned(),
+                ),
+            }
+        })
+        .collect()
 }
 
 fn synthesized_info(id: DeviceId, label: &str) -> DeviceInfo {

@@ -14,6 +14,7 @@ workspace = true
 lightsmith-core.workspace = true
 serde.workspace = true
 tracing.workspace = true
+toml = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
 mdns-sd = { workspace = true, optional = true }
@@ -36,7 +37,7 @@ windows = { workspace = true, optional = true, features = [
 [features]
 default = ["virtual", "hid", "net", "os-sensors"]
 virtual = []
-hid = ["dep:hidapi", "dep:windows"]
+hid = ["dep:hidapi", "dep:windows", "dep:toml"]
 net = ["dep:ureq", "dep:serde_json", "dep:mdns-sd", "dep:windows"]
 # Read-only `os` bus: host load and NVIDIA (NVML) readings. Windows only.
 os-sensors = ["dep:windows"]

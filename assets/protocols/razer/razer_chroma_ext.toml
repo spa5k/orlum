@@ -1,0 +1,158 @@
+# Razer Chroma "extended matrix" protocol: custom frames, one row per report.
+#
+# Protocol facts from OpenRazer (driver/razercommon.h, driver/razercommon.c,
+# driver/razerchromacommon.c, GPL-2.0-or-later) @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd:
+# a 90-byte report {status, transaction id, remaining packets (2), protocol type, data size,
+# command class, command id, 80 argument bytes, crc, reserved}; crc = XOR of report bytes
+# 2..=87. On Windows hidapi the report id (0) comes first, so every offset below is +1:
+# 91-byte feature reports, XOR over bytes 3..=88 stored at byte 89.
+# Custom frame row: class 0x0f, id 0x03, data size 0x47, args {0, 0, row, first col,
+# last col, RGB...}. Apply: "set effect custom frame" class 0x0f, id 0x02, data size 0x0c,
+# args {0x00 (no store), 0x00, 0x08}. Matrix sizes and transaction ids are from OpenRazer's
+# driver and daemon device tables, checked against OpenRGB's RazerDevices.cpp and the
+# interface (number, usage page, usage) against RazerControllerDetect.cpp (GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# Modes use variable storage 0x00 ("no store"): nothing is saved to the device.
+# Golden vectors were computed independently from the report layout above.
+
+schema = 1
+id = "razer_chroma_ext"
+name = "Razer Chroma (extended matrix)"
+vendor = "Razer"
+status = "experimental"
+notes = "docs/protocols/razer.md"
+min_frame_interval_ms = 33
+
+[params]
+tid = 0x3f
+led_id = 0x05
+
+[[device]]
+name = "Razer Huntsman"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0227
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Ornata Chroma"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x021e
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Basilisk V3"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0099
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, led_id = 0x00 }
+zones = [{ name = "Mouse", rows = 1, cols = 11 }]
+
+[[device]]
+name = "Razer Firefly V2"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c04
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x00 }
+zones = [{ name = "Mousepad", rows = 1, cols = 19 }]
+
+[direct]
+order = "rgb"
+by_row = true
+
+# Custom frame: one matrix row (first column 0, last column count - 1).
+[[direct.packet]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x47, 0x0f, 0x03, 0x00, 0x00, "row", 0x00, "count - 1", "colors"]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# Set effect "custom frame" (no store, LED 0): shows the rows sent above.
+[[direct.commit]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x0c, 0x0f, 0x02, 0x00, 0x00, 0x08]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+[[mode]]
+name = "Static"
+colors = 1
+
+[[mode.packets]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x09, 0x0f, 0x02, 0x00, "led_id", 0x01, 0x00, 0x00, 0x01, "c0.r", "c0.g", "c0.b"]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+[[mode]]
+name = "Spectrum"
+
+[[mode.packets]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x06, 0x0f, 0x02, 0x00, "led_id", 0x03]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# Basilisk V3 (transaction id 0x1f), one 11-LED row, then the apply packet.
+[[example]]
+device = 2
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456", "#000000", "#010203", "#808080", "#ff8000", "#00ffff", "#abcdef"]
+expect = [
+  "00 00 1f 00 00 00 47 0f 03 00 00 00 00 0a ff 00 00 00 ff 00 00 00 ff ff ff ff 12 34 56 00 00 00 01 02 03 80 80 80 ff 80 00 00 ff ff ab cd ef 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 47 00",
+  "00 00 1f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# Firefly V2 (transaction id 0x3f), 19 LEDs of one colour.
+[[example]]
+device = 3
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 00 3f 00 00 00 47 0f 03 00 00 00 00 12 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 59 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# Huntsman: six 22-LED rows (row index in byte 11), then the apply packet.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#0000ff"]
+fill = "#00ff00"
+expect = [
+  "00 00 3f 00 00 00 47 0f 03 00 00 00 00 15 ff 00 00 00 00 ff 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 5e 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 01 00 15 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 5f 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 02 00 15 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 5c 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 03 00 15 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 5d 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 04 00 15 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 5a 00",
+  "00 00 3f 00 00 00 47 0f 03 00 00 05 00 15 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 00 00 00 00 00 00 00 5b 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+# Static on the Huntsman backlight (LED id 0x05), no store.
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "00 00 3f 00 00 00 09 0f 02 00 05 01 00 00 01 ff 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7e 00",
+]
+
+# Spectrum on the Basilisk V3 (LED id 0x00, transaction id 0x1f).
+[[example]]
+device = 2
+what = "mode"
+mode = "Spectrum"
+expect = [
+  "00 00 1f 00 00 00 06 0f 02 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00",
+]

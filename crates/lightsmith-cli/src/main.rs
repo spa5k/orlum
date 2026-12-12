@@ -7,6 +7,7 @@ mod cli;
 mod commands;
 mod dev;
 mod dev_catalog;
+mod dev_pack;
 mod output;
 mod prop;
 mod scene;

@@ -14,6 +14,7 @@ workspace = true
 clap.workspace = true
 lightsmith-client.workspace = true
 lightsmith-core = { workspace = true, features = ["logging"] }
+lightsmith-drivers.workspace = true
 lightsmith-engine.workspace = true
 lightsmith-effects.workspace = true
 lightsmith-mcp.workspace = true
