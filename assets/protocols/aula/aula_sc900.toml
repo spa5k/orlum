@@ -1,0 +1,58 @@
+# Aula SC900 Pro mouse (PixArt 8K wireless family): readings only.
+#
+# Protocol facts from docs/protocols/aula.md (AulaToolkit, GPL-3.0-or-later, verified there
+# on an SC900 Pro): 9-byte feature reports with id 0x09 on the vendor collection ff05:0001.
+# A query is the set opcode with bit 7 set; the answer is read back as a feature report and
+# echoes the opcode in byte 1. The device keeps one shared answer buffer, so stale answers are
+# skipped until the opcode matches. Polling rate query: 0x8d, answer code in byte 2.
+# The battery level is not polled: the mouse sends an input report with id 0x09 on its own,
+# byte 1 = percent, with bit 7 set while charging.
+# The mouse has no RGB lighting command. Set opcodes are not used. Nothing is written to
+# device memory.
+
+schema = 1
+id = "aula_sc900"
+name = "Aula SC900 Pro"
+vendor = "Aula"
+status = "experimental"
+notes = "docs/protocols/aula.md"
+
+[interface]
+usage_page = 0xff05
+usage = 0x0001
+
+[[device]]
+name = "Aula SC900 Pro (2.4G receiver)"
+kind = "mouse"
+vid = 0x093a
+pid = 0x522c
+
+[[device]]
+name = "Aula SC900 Pro (wired)"
+kind = "mouse"
+vid = 0x093a
+pid = 0x622c
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+reply = { read = "input", len = 9, timeout_ms = 1000, match = [[0, 0x09]], skip = 4 }
+value = { offset = 1, mask = 0x7f, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+reply = { read = "input", len = 9, timeout_ms = 1000, match = [[0, 0x09]], skip = 4 }
+value = { offset = 1, mask = 0x80, shift = 7 }
+true_values = [1]
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+type = "enum"
+request = { write = "feature", len = 9, data = [0x09, 0x8d], delay_ms = 50 }
+reply = { read = "feature", len = 9, report_id = 0x09, match = [[0, 0x09], [1, 0x8d]], skip = 12 }
+value = { offset = 2 }
+map = { "0" = "1000", "1" = "500", "2" = "250", "3" = "125", "4" = "8000", "5" = "4000", "6" = "2000" }

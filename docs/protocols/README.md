@@ -27,3 +27,22 @@ Do **not** commit any of the following into `docs/protocols/` (or anywhere else 
 - Raw `capture.pcapng` files
 - Unredacted serial numbers, Windows usernames, machine names, or personal file paths
 - Code or verbatim tables copied from `GPL-2.0-only` or untagged OpenRGB files (see [docs/device-support/maintainers.md](../device-support/maintainers.md))
+
+## Brand research notes
+
+Files named after a brand or a topic (for example `razer.md`, `oem-chipsets.md`,
+`gpu-lighting.md`) are a second kind of note, added by the change
+`add-broad-device-support`. They are **research notes, unverified on hardware**: device
+tables, transports, packet layouts and the vendor software of one brand, gathered from public
+open-source projects and from static inspection of vendor installers (device databases,
+manifests and strings only; nothing was executed, decompiled or copied).
+
+Each brand note has these sections: summary, sources (with the licence of every open-source
+file, and for OpenRGB files the SPDX tag, because only `GPL-2.0-or-later` files may be ported),
+device table, protocol families, vendor software, confidence, implementation recommendation.
+
+The prohibited-content rules above apply to them too. A driver or protocol pack built from a
+brand note is `experimental` until someone confirms it on real hardware; see
+`docs/protocol-packs.md` and `docs/supported-devices.md`.
+
+Index: see the list of brand notes in `docs/supported-devices.md`.

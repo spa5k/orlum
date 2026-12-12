@@ -651,7 +651,13 @@ fn every_embedded_pack_validates_and_its_examples_match() {
             Err(e) => panic!("{e}"),
         };
         assert!(ids.insert(pack.id.clone()), "duplicate pack id {}", pack.id);
-        assert!(!pack.examples.is_empty(), "{path} has no examples");
+        // Packs that send lighting packets need golden vectors; property-only packs are
+        // covered by their own device tests.
+        let lights = pack.direct.is_some() || !pack.modes.is_empty();
+        assert!(
+            !lights || !pack.examples.is_empty(),
+            "{path} has no examples"
+        );
         let problems = check_examples(&pack);
         assert!(problems.is_empty(), "{path}: {problems:#?}");
         assert!(
@@ -1098,5 +1104,83 @@ value = { offset = 1, mul = 1 }
             .expect_err("no direct")
             .code(),
         ErrorCode::Unsupported
+    );
+}
+
+// ---------------------------------------------------------------------------------------
+// Property-only packs (devices without lights)
+// ---------------------------------------------------------------------------------------
+
+fn embedded_pack(id: &str) -> &'static Pack {
+    super::embedded()
+        .iter()
+        .find(|p| p.id == id)
+        .expect("embedded pack")
+}
+
+#[test]
+fn headset_pack_has_no_zones_and_reads_battery() {
+    let pack = embedded_pack("hyperx_cloud_alpha_wireless");
+    let reply = |cmd: u8, value: u8| {
+        let mut r = vec![0u8; 31];
+        r[..4].copy_from_slice(&[0x21, 0xbb, cmd, value]);
+        r
+    };
+    // An unrelated report arrives first and is skipped.
+    let (mut dev, h) = open(
+        pack,
+        vec![
+            vec![0x21, 0xbb, 0x24, 0x00],
+            reply(0x0b, 0x4b),
+            reply(0x0c, 0x00),
+        ],
+    );
+    assert!(dev.info().zones.is_empty());
+    assert!(dev.info().modes.is_empty());
+    let values = dev
+        .read_properties(&["battery.level", "battery.charging"])
+        .expect("read");
+    assert_eq!(
+        values,
+        [
+            ("battery.level".to_owned(), ParamValue::Number(75.0)),
+            ("battery.charging".to_owned(), ParamValue::Bool(false)),
+        ]
+    );
+    let mut level = vec![0u8; 31];
+    level[..3].copy_from_slice(&[0x21, 0xbb, 0x0b]);
+    let mut charging = vec![0u8; 31];
+    charging[..3].copy_from_slice(&[0x21, 0xbb, 0x0c]);
+    assert_eq!(writes(&take(&h)), [level, charging]);
+}
+
+#[test]
+fn compx_battery_request_sums_to_0x55() {
+    let pack = embedded_pack("compx_keyboard_battery");
+    let mut reply = vec![0u8; 17];
+    reply[..2].copy_from_slice(&[0x08, 0x04]);
+    reply[6] = 80;
+    reply[7] = 1;
+    let (mut dev, h) = open(pack, vec![reply]);
+    let values = dev
+        .read_properties(&["battery.level", "battery.charging"])
+        .expect("read");
+    assert_eq!(
+        values,
+        [
+            ("battery.level".to_owned(), ParamValue::Number(80.0)),
+            ("battery.charging".to_owned(), ParamValue::Bool(true)),
+        ]
+    );
+    let sent = writes(&take(&h));
+    assert_eq!(sent.len(), 1, "both properties share one exchange");
+    let mut want = vec![0u8; 17];
+    want[0] = 0x08;
+    want[1] = 0x04;
+    want[16] = 0x49;
+    assert_eq!(sent[0], want);
+    assert_eq!(
+        sent[0].iter().map(|b| u32::from(*b)).sum::<u32>() & 0xff,
+        0x55
     );
 }

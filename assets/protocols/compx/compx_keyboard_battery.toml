@@ -1,0 +1,44 @@
+# Compx 2.4G keyboard receiver (3554:fa09): battery reading, 17-byte variant.
+#
+# Protocol facts from docs/protocols/compx.md (public projects listed there): a 17-byte
+# output report with id 0x08 on the vendor collection ff02:0002, command 0x04, zero body and
+# a last byte chosen so that all 17 bytes sum to 0x55 (0x55 - 0x08 - 0x04 = 0x49). The reply
+# is a 17-byte input report with the same id and command: level in byte 6, charging in
+# byte 7. Keyboards known to answer: Aula F75 / H108 class. Other keyboards on the same
+# receiver id use different frames and simply give no reading here.
+# Caution (from the notes): a sleeping keyboard does not answer, and the query can wake an
+# idle keyboard. Nothing here writes to device memory. Lighting is not covered.
+
+schema = 1
+id = "compx_keyboard_battery"
+name = "Compx 2.4G keyboard receiver (battery)"
+vendor = "Compx"
+status = "experimental"
+notes = "docs/protocols/compx.md"
+
+[interface]
+usage_page = 0xff02
+usage = 0x0002
+
+[[device]]
+name = "2.4G Wireless Keyboard"
+kind = "keyboard"
+vid = 0x3554
+pid = 0xfa09
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 17, data = [0x08, 0x04], checksum = { algo = "const_minus_sum8", value = 0x55, from = 0, to = 15, at = 16 } }
+reply = { read = "input", len = 17, timeout_ms = 500, match = [[0, 0x08], [1, 0x04]], skip = 8 }
+value = { offset = 6, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 17, data = [0x08, 0x04], checksum = { algo = "const_minus_sum8", value = 0x55, from = 0, to = 15, at = 16 } }
+reply = { read = "input", len = 17, timeout_ms = 500, match = [[0, 0x08], [1, 0x04]], skip = 8 }
+value = { offset = 7 }
+true_values = [1]

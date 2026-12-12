@@ -1,0 +1,51 @@
+# HyperX Cloud Alpha Wireless: battery, charging and connection readings.
+#
+# Protocol facts from HeadsetControl (lib/devices/hyperx_cloud_alpha_wireless.hpp,
+# GPL-3.0-or-later): 31-byte output reports `21 bb <command>`; the dongle answers with a
+# 31-byte input report that echoes `21 bb <command>` and carries the value in byte 3.
+# Commands used here are reads only: 0x03 connection, 0x0b battery percent, 0x0c charging.
+# The set commands (sidetone 0x10/0x11, auto power-off 0x12, voice prompts 0x13) are not
+# used. Nothing here writes to device memory. The headset has no lights.
+
+schema = 1
+id = "hyperx_cloud_alpha_wireless"
+name = "HyperX Cloud Alpha Wireless"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+
+[interface]
+usage_page = 0xff43
+usage = 0x0202
+
+[[device]]
+name = "HyperX Cloud Alpha Wireless"
+kind = "headset"
+vid = 0x03f0
+pid = 0x098d
+
+[[property]]
+id = "connection.link"
+label = "Headset link"
+type = "enum"
+request = { len = 31, data = [0x21, 0xbb, 0x03] }
+reply = { read = "input", len = 31, timeout_ms = 500, match = [[0, 0x21], [1, 0xbb], [2, 0x03]], skip = 8 }
+value = { offset = 3 }
+map = { "1" = "disconnected", "2" = "connected" }
+
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { len = 31, data = [0x21, 0xbb, 0x0b] }
+reply = { read = "input", len = 31, timeout_ms = 500, match = [[0, 0x21], [1, 0xbb], [2, 0x0b]], skip = 8 }
+value = { offset = 3, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { len = 31, data = [0x21, 0xbb, 0x0c] }
+reply = { read = "input", len = 31, timeout_ms = 500, match = [[0, 0x21], [1, 0xbb], [2, 0x0c]], skip = 8 }
+value = { offset = 3 }
+true_values = [1]

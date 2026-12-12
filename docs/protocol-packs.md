@@ -157,7 +157,8 @@ may appear only once in a pack.
 | `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`lightsmith zone resize`). |
 | `params` | table | Zone variables, visible to templates when `direct.scope = "zone"`. |
 
-Every device needs at least one zone. LEDs are numbered from 0 across the zones of a device,
+Every device of a pack with `[direct]` or `[[mode]]` needs at least one zone. A pack with only
+`[[property]]` entries may have none: its devices have no lights and show readings only. LEDs are numbered from 0 across the zones of a device,
 in order; matrix zones are row-major.
 
 ## Templates
