@@ -44,7 +44,7 @@ jobs:
     name: Portable crates (Ubuntu)
     runs-on: ubuntu-latest
     env:
-      PORTABLE_CRATES: lightsmith-core lightsmith-proto lightsmith-effects
+      PORTABLE_CRATES: lightsmith-core lightsmith-proto lightsmith-effects lightsmith-support
     steps:
       - uses: actions/checkout@v7
 

@@ -10,6 +10,7 @@ members = [
     "crates/lightsmith-cli",
     "crates/lightsmithd",
     "crates/lightsmith-mcp",
+    "crates/lightsmith-support",
 ]
 
 [workspace.package]
@@ -29,6 +30,7 @@ lightsmith-engine = { path = "crates/lightsmith-engine" }
 lightsmith-proto = { path = "crates/lightsmith-proto" }
 lightsmith-client = { path = "crates/lightsmith-client" }
 lightsmith-mcp = { path = "crates/lightsmith-mcp" }
+lightsmith-support = { path = "crates/lightsmith-support" }
 lightsmithd = { path = "crates/lightsmithd" }
 
 serde = { version = "1", features = ["derive"] }
@@ -56,6 +58,9 @@ mdns-sd = "0.22"
 palette = "0.7"
 rmcp = "3"
 schemars = "1"
+sha2 = "0.11"
+pcap-file = "3"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

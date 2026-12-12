@@ -17,7 +17,7 @@ pwsh tools/check-spdx.ps1
 Portable crates must also build and test on Linux (`ubuntu-latest` CI job), with Windows-only code behind `cfg(windows)`:
 
 ```bash
-for crate in lightsmith-core lightsmith-proto lightsmith-effects; do
+for crate in lightsmith-core lightsmith-proto lightsmith-effects lightsmith-support; do
   cargo build -p "$crate"
   cargo test -p "$crate"
 done
@@ -27,7 +27,7 @@ cargo test -p lightsmith-drivers --no-default-features --features virtual
 
 ## Crate Map
 
-All nine workspace members live under `crates/` (edition 2024, `license = "GPL-3.0-or-later"`):
+All ten workspace members live under `crates/` (edition 2024, `license = "GPL-3.0-or-later"`):
 
 | Crate | Kind | Responsibility |
 | --- | --- | --- |
@@ -40,8 +40,9 @@ All nine workspace members live under `crates/` (edition 2024, `license = "GPL-3
 | `lightsmith-cli` | bin (`lightsmith`) | CLI binary (`--json`, `--standalone`, `mcp` subcommand) |
 | `lightsmithd` | bin (`lightsmithd`) | Windows service and foreground dev daemon |
 | `lightsmith-mcp` | lib | MCP server library, invoked via `lightsmith mcp` |
+| `lightsmith-support` | lib | Device support kit: passive enumeration, sessions, capture control, pcap analyzer, redaction, bundling, replay, scaffolding |
 
-Lint rules: `#![forbid(unsafe_code)]` in `lightsmith-core`, `lightsmith-proto`, and `lightsmith-effects`; every `unsafe` block elsewhere requires a `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks = "deny"`).
+Lint rules: `#![forbid(unsafe_code)]` in `lightsmith-core`, `lightsmith-proto`, `lightsmith-effects`, and the portable modules of `lightsmith-support`; every `unsafe` block elsewhere requires a `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks = "deny"`).
 
 ## Shared Contracts
 

@@ -1,13 +1,21 @@
 name: Device support request
-description: Request support for an RGB device
+description: Request support for an RGB or peripheral device
 labels: ["device-request"]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        Use `lightsmith support enumerate` (passive — sends nothing to your device) to collect the
+        USB/HID details maintainers need without back-and-forth. See
+        [docs/device-support/README.md](../../docs/device-support/README.md) for privacy details and
+        how to attach a redacted bundle.
+
   - type: input
     id: device
     attributes:
       label: Vendor and model
       description: Full manufacturer and product name.
-      placeholder: "Corsair K70 RGB Pro"
+      placeholder: "Pixart SC900PRO"
     validations:
       required: true
 
@@ -15,8 +23,8 @@ body:
     id: vid
     attributes:
       label: USB VID (Vendor ID)
-      description: 4-digit hexadecimal USB Vendor ID (e.g. from Device Manager or `lightsmith --json devices`).
-      placeholder: "1b1c"
+      description: 4-digit hexadecimal USB Vendor ID (from `lightsmith support enumerate` or Device Manager).
+      placeholder: "093a"
     validations:
       required: true
 
@@ -25,16 +33,38 @@ body:
     attributes:
       label: USB PID (Product ID)
       description: 4-digit hexadecimal USB Product ID.
-      placeholder: "1b93"
+      placeholder: "522c"
     validations:
       required: true
 
   - type: textarea
-    id: devices_json
+    id: support_enumerate
     attributes:
-      label: "`lightsmith --json devices` output"
-      description: Paste the output of `lightsmith --json devices` (or note if the device does not appear).
+      label: "`lightsmith support enumerate` output"
+      description: >-
+        Paste the redacted JSON output of `lightsmith --json support enumerate --vid <vid> --pid <pid>`
+        (or `lightsmith support report <session> --template device-request`). Serial numbers are
+        automatically redacted.
       render: json
+    validations:
+      required: true
+
+  - type: input
+    id: vendor_app
+    attributes:
+      label: Vendor app name and version
+      description: Name and version of the official software that configures this device (if any).
+      placeholder: "Vendor Control Center 2.4.1"
+    validations:
+      required: false
+
+  - type: textarea
+    id: settings_wanted
+    attributes:
+      label: Settings that matter to you
+      description: >-
+        Which lighting zones, modes, or device settings (DPI, polling rate, battery, sidetone, etc.)
+        would you like Lightsmith to support?
     validations:
       required: true
 
@@ -51,12 +81,24 @@ body:
     validations:
       required: true
 
+  - type: checkboxes
+    id: willing_to_capture
+    attributes:
+      label: Willingness to capture vendor-app traffic
+      description: >-
+        Writing a new driver usually needs a labelled USB capture of the vendor app changing one
+        setting at a time (see `docs/device-support/README.md`).
+      options:
+        - label: "I own this device and am willing to record a labelled USB capture or test a build."
+          required: false
+
   - type: textarea
     id: capture
     attributes:
-      label: USB capture or protocol notes (optional)
+      label: Additional notes or bundle archive (optional)
       description: >-
-        Attach or link a USBPcap/Wireshark capture of the vendor software changing colors/modes,
-        or link to protocol documentation or the upstream OpenRGB controller source file.
+        Drag your reviewed `lightsmith-support-<vid>-<pid>-<date>.zip` bundle here if you built one,
+        or link public protocol docs. Do NOT attach raw `capture.pcapng` files, vendor binaries,
+        decompiled code, or firmware images.
     validations:
       required: false

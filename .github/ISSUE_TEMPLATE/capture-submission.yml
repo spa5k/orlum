@@ -1,0 +1,66 @@
+name: Capture submission
+description: Submit a reviewed Lightsmith device support bundle and protocol notes
+labels: ["capture-submitted"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Before opening this issue, build and inspect your redacted bundle with
+        `lightsmith support bundle <session>` and `lightsmith support review <session>`, then render
+        the body with `lightsmith support report <session> --template capture-submission`.
+        **Never attach raw `capture.pcapng` files, vendor source code, or firmware images.**
+
+  - type: input
+    id: related_request
+    attributes:
+      label: Related device request
+      description: Link to an existing `device-request` issue (e.g. `#42`), if one exists.
+      placeholder: "#42"
+    validations:
+      required: false
+
+  - type: input
+    id: kit_version
+    attributes:
+      label: Support kit version
+      description: Output of `lightsmith --version` (also included in `manifest.json`).
+      placeholder: "lightsmith 0.1.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: report_body
+    attributes:
+      label: "`lightsmith support report` output"
+      description: >-
+        Paste the rendered output of `lightsmith support report <session> --template capture-submission`
+        (device summary, protocol notes excerpt, and bundle manifest checklist).
+    validations:
+      required: true
+
+  - type: textarea
+    id: bundle_archive
+    attributes:
+      label: Attached bundle archive
+      description: >-
+        Drag and drop your reviewed `lightsmith-support-<vid>-<pid>-<yyyymmdd>.zip` archive here
+        and paste its SHA-256 checksum from `lightsmith support review`.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Submission statement (all confirmations required)
+      description: Every item below is required before maintainers can review or use a capture submission.
+      options:
+        - label: "The device and captures are my own."
+          required: true
+        - label: "No vendor software or firmware was decompiled, disassembled, debugged, or copied."
+          required: true
+        - label: "I reviewed the bundle (`REVIEW.md` and every file inside it) before sharing."
+          required: true
+        - label: "No firmware update or bootloader operation was captured."
+          required: true
+        - label: "I contribute these protocol notes and sanitized captures under `GPL-3.0-or-later`."
+          required: true
