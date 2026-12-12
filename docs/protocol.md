@@ -253,13 +253,16 @@ id fails with `unsupported`.
 `os:0000:0000:host` (kind `system`: `load.cpu`, `load.memory`) and one
 `os:10de:<pid4>:gpu<n>` per NVIDIA GPU (kind `gpu`, read through the driver's own `nvml.dll`:
 `temp.gpu`, `load.gpu`, `load.gpu_memory`, `fan.<n>.duty`, `fan.<n>.rpm`, only those that read
-at open). Both are read-only; lighting requests never reach them. Configure them in
-`config.toml`:
+at open). Their sensors are read-only; lighting requests never reach them, except that with
+the experimental `nvapi_illum` driver allowed in `[drivers]` a GPU that reports NVAPI
+illumination zones gets one single-LED zone per zone and `model` set to its board partner and
+PCI subsystem id (see `docs/protocols/gpu-lighting.md`). Configure them in `config.toml`:
 
 ```toml
 [sensors]
 enabled = true      # default true; a LIGHTSMITH_INSTANCE test run needs it set explicitly
 nvml = true         # look for NVIDIA GPUs
+nvapi = true        # GPU lighting and board partner through nvapi64.dll (needs nvapi_illum)
 interval_ms = 2000  # poll interval while someone watches; minimum 1000
 ```
 

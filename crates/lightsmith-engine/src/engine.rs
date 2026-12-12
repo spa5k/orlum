@@ -174,6 +174,7 @@ impl Engine {
         if opts.config.sensors.is_enabled(opts.instance.is_some()) {
             drivers_cfg.sensors = Some(lightsmith_drivers::os::OsConfig {
                 nvml: opts.config.sensors.nvml,
+                nvapi: opts.config.sensors.nvapi,
                 interval: Duration::from_millis(opts.config.sensors.interval_ms),
             });
         }
