@@ -36,7 +36,7 @@ start hidden.
 - **WHEN** the user closes the main window with "Keep running in the tray" on
 - **THEN** the app keeps running in the tray and Open restores the window
 
-#### Scenario: Quick scene switch
+#### Scenario: Quick profile switch
 - **WHEN** the user clicks a scene in the tray menu
 - **THEN** the app calls `profiles.load` for it and the menu shows it checked afterwards
 

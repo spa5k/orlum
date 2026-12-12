@@ -4,7 +4,7 @@ Prerequisites: `add-windows-ui` archived; `add-zone-resize-cli`, `add-scenes`, `
 
 ## 1. Foundations
 
-- [ ] 1.1 Archive `add-windows-ui` (`openspec archive add-windows-ui`) so `openspec/specs/windows-ui/spec.md` exists, then re-run `openspec validate redesign-windows-ui --strict`. Verify that every MODIFIED and REMOVED requirement name matches the base spec.
+- [x] 1.1 Archive `add-windows-ui` (`openspec archive add-windows-ui`) so `openspec/specs/windows-ui/spec.md` exists, then re-run `openspec validate redesign-windows-ui --strict`. Verify that every MODIFIED and REMOVED requirement name matches the base spec.
 - [ ] 1.2 Extend `Lightsmith.Client`: DTOs and typed methods for `properties.get/set`, `property.changed`, `profiles.set_meta`, the new device fields (`model`, `firmware_version`, `properties`) and profile summary fields; expose hello capabilities; allow re-subscribing with a different event list. Verify with a console smoke run against the virtual daemon.
 - [ ] 1.3 Create `Lightsmith.App.Tests` (plain .NET test project in the solution) and add DTO round-trip tests for the shapes in 1.2. Verify `dotnet test ui/windows/Lightsmith.sln` passes.
 - [ ] 1.4 Add `SettingsService` (`%LOCALAPPDATA%\Lightsmith\ui\settings.json`: theme, tray, notifications, remembered lighting, user zone names; defaults on parse failure). Verify with unit tests, including a corrupt file.
