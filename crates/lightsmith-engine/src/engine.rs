@@ -167,6 +167,11 @@ impl Engine {
             if opts.config.openrgb.enabled {
                 drivers_cfg.openrgb = Some(opts.config.openrgb.clone());
             }
+            drivers_cfg.lights = lightsmith_drivers::net::lights::LightsConfig {
+                govee: opts.config.govee.clone(),
+                elgato: opts.config.elgato.clone(),
+                nanoleaf: opts.config.nanoleaf.clone(),
+            };
         }
         // The `os` bus is read-only (host and GPU sensors). A named test instance scans it
         // only when `[sensors] enabled = true` is written explicitly.

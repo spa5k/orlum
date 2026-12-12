@@ -7,6 +7,7 @@ pub mod discovery;
 #[cfg(windows)]
 pub mod firewall;
 pub mod http;
+pub mod lights;
 pub mod openrgb;
 pub mod wled;
 
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::net::discovery::{MdnsHandle, WledTable, start_mdns};
 use crate::net::http::UreqWledHttp;
 use crate::net::wled::WledDevice;
-use crate::{Bus, Candidate, Detector, Device};
+use crate::{Bus, Candidate, Detector, Device, DriverGate};
 
 /// One `[[wled.device]]` entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,7 +108,12 @@ impl Detector for WledDetector {
 static WLED_DETECTOR: WledDetector = WledDetector;
 
 /// Detector table of the network bus.
-pub static NET_DETECTORS: &[&dyn Detector] = &[&WLED_DETECTOR];
+pub static NET_DETECTORS: &[&dyn Detector] = &[
+    &WLED_DETECTOR,
+    &lights::GOVEE_DETECTOR,
+    &lights::ELGATO_DETECTOR,
+    &lights::NANOLEAF_DETECTOR,
+];
 
 type ChangeNotifierSlot = Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>;
 
@@ -115,6 +121,7 @@ struct NetBus {
     table: Arc<WledTable>,
     notifier: ChangeNotifierSlot,
     _mdns: Option<MdnsHandle>,
+    lights: lights::Lights,
 }
 
 impl Bus for NetBus {
@@ -123,12 +130,14 @@ impl Bus for NetBus {
     }
 
     fn scan(&self) -> Result<Vec<Candidate>> {
-        Ok(self
+        let mut out: Vec<Candidate> = self
             .table
             .snapshot()
             .into_iter()
             .map(Candidate::Net)
-            .collect())
+            .collect();
+        out.extend(self.lights.scan());
+        Ok(out)
     }
 
     fn detectors(&self) -> &'static [&'static dyn Detector] {
@@ -144,17 +153,39 @@ impl Bus for NetBus {
 
 /// Build the WLED network bus.
 pub fn bus(cfg: &WledConfig) -> Box<dyn Bus> {
-    let table = WledTable::from_config(cfg);
+    bus_with_lights(
+        Some(cfg),
+        &lights::LightsConfig::default(),
+        &DriverGate::default(),
+    )
+}
+
+/// Build the `net` bus: WLED when `wled` is `Some`, plus the enabled network light vendors
+/// (discovery only for vendors whose driver `gate` allows).
+pub fn bus_with_lights(
+    wled: Option<&WledConfig>,
+    lights_cfg: &lights::LightsConfig,
+    gate: &DriverGate,
+) -> Box<dyn Bus> {
     let notifier: ChangeNotifierSlot = Arc::new(Mutex::new(None));
-    let mdns = if cfg.discovery {
-        start_mdns(Arc::clone(&table), Arc::clone(&notifier))
-    } else {
-        None
+    let (table, mdns) = match wled {
+        Some(cfg) => {
+            let table = WledTable::from_config(cfg);
+            let mdns = if cfg.discovery {
+                start_mdns(Arc::clone(&table), Arc::clone(&notifier))
+            } else {
+                None
+            };
+            (table, mdns)
+        }
+        None => (WledTable::from_config(&WledConfig::default()), None),
     };
+    let lights = lights::Lights::new(lights_cfg, gate, &notifier);
 
     Box::new(NetBus {
         table,
         notifier,
         _mdns: mdns,
+        lights,
     })
 }

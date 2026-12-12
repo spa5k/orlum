@@ -13,6 +13,7 @@ use std::str::FromStr;
 
 use lightsmith_core::{DeviceId, Error, Result};
 use lightsmith_drivers::hid::HidConfig;
+use lightsmith_drivers::net::lights::{NetLightConfig, NetLightDeviceConfig};
 use lightsmith_drivers::net::openrgb::OpenRgbConfig;
 use lightsmith_drivers::net::{WledConfig, WledDeviceConfig};
 use lightsmith_drivers::virt::VirtualConfig;
@@ -204,6 +205,12 @@ pub struct EngineConfig {
     pub drivers: DriversSection,
     /// `[openrgb]`: the OpenRGB bridge (add-broad-device-support D7).
     pub openrgb: OpenRgbConfig,
+    /// `[govee]`: Govee LAN lights (add-broad-device-support D9).
+    pub govee: NetLightConfig,
+    /// `[elgato]`: Elgato lights (add-broad-device-support D9).
+    pub elgato: NetLightConfig,
+    /// `[nanoleaf]`: Nanoleaf panels (add-broad-device-support D9).
+    pub nanoleaf: NetLightConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -304,6 +311,9 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "sensors" => load_sensors(value, &mut cfg.sensors, &mut warnings),
             "drivers" => load_drivers(value, &mut cfg.drivers, &mut warnings),
             "openrgb" => load_openrgb(value, &mut cfg.openrgb, &mut warnings),
+            "govee" => load_net_light("govee", value, &mut cfg.govee, &mut warnings),
+            "elgato" => load_net_light("elgato", value, &mut cfg.elgato, &mut warnings),
+            "nanoleaf" => load_net_light("nanoleaf", value, &mut cfg.nanoleaf, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -445,6 +455,107 @@ fn load_openrgb(value: &toml::Value, out: &mut OpenRgbConfig, warnings: &mut Vec
             _ => warnings.push(unknown(&format!("openrgb.{k}"))),
         }
     }
+}
+
+/// `[govee]`, `[elgato]` or `[nanoleaf]` (add-broad-device-support D9).
+fn load_net_light(
+    section: &str,
+    value: &toml::Value,
+    out: &mut NetLightConfig,
+    warnings: &mut Vec<Warning>,
+) {
+    let Some(t) = expect_table(section, value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "enabled" => match v.as_bool() {
+                Some(b) => out.enabled = b,
+                None => warnings.push(invalid(
+                    &format!("{section}.enabled"),
+                    v,
+                    "a boolean",
+                    "false",
+                )),
+            },
+            "discovery" => match v.as_bool() {
+                Some(b) => out.discovery = b,
+                None => warnings.push(invalid(
+                    &format!("{section}.discovery"),
+                    v,
+                    "a boolean",
+                    "true",
+                )),
+            },
+            "device" => {
+                let Some(entries) = v.as_array() else {
+                    warnings.push(invalid(
+                        &format!("{section}.device"),
+                        v,
+                        "an array of tables",
+                        "none",
+                    ));
+                    continue;
+                };
+                for (i, entry) in entries.iter().enumerate() {
+                    if let Some(d) = load_net_light_device(section, i, entry, warnings) {
+                        out.device.push(d);
+                    }
+                }
+            }
+            _ => warnings.push(unknown(&format!("{section}.{k}"))),
+        }
+    }
+}
+
+fn load_net_light_device(
+    section: &str,
+    index: usize,
+    value: &toml::Value,
+    warnings: &mut Vec<Warning>,
+) -> Option<NetLightDeviceConfig> {
+    let key = format!("{section}.device[{index}]");
+    let t = expect_table(&key, value, warnings)?;
+    let host = match t.get("host").map(|h| h.as_str().map(str::trim)) {
+        Some(Some(h)) if !h.is_empty() => h.to_owned(),
+        _ => {
+            warnings.push(
+                warning(
+                    "config_invalid",
+                    format!("{key}.host: missing or empty host; entry ignored"),
+                )
+                .with_hint(&format!(
+                    "Each [[{section}.device]] needs host = \"<ip-or-hostname>\"."
+                )),
+            );
+            return None;
+        }
+    };
+    let mut d = NetLightDeviceConfig {
+        host,
+        name: None,
+        token: None,
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "host" => {}
+            "name" => match v.as_str() {
+                Some(n) if !n.trim().is_empty() => d.name = Some(n.trim().to_owned()),
+                _ => warnings.push(invalid(&format!("{key}.name"), v, "a string", "none")),
+            },
+            "token" if section == "nanoleaf" => match v.as_str() {
+                Some(s) if !s.trim().is_empty() => d.token = Some(s.trim().to_owned()),
+                _ => warnings.push(invalid(
+                    &format!("{key}.token"),
+                    v,
+                    "a non-empty string",
+                    "none",
+                )),
+            },
+            _ => warnings.push(unknown(&format!("{key}.{k}"))),
+        }
+    }
+    Some(d)
 }
 
 fn load_drivers(value: &toml::Value, out: &mut DriversSection, warnings: &mut Vec<Warning>) {
@@ -840,5 +951,35 @@ mod openrgb_tests {
             load_str("[openrgb]\nenabled = 1\nhost = \"\"\nport = 70000\nbogus = 1\n");
         assert_eq!(warnings.len(), 4, "{warnings:?}");
         assert_eq!(cfg.openrgb, OpenRgbConfig::default());
+    }
+}
+
+#[cfg(test)]
+mod net_light_tests {
+    use super::*;
+
+    #[test]
+    fn net_light_sections() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        for c in [&cfg.govee, &cfg.elgato, &cfg.nanoleaf] {
+            assert_eq!(*c, NetLightConfig::default());
+            assert!(!c.enabled && c.discovery);
+        }
+        let (cfg, warnings) = load_str(
+            "[nanoleaf]\nenabled = true\ndiscovery = false\n[[nanoleaf.device]]\nhost = \"10.0.0.5\"\nname = \"Wall\"\ntoken = \"abc\"\n[govee]\nenabled = true\n[[govee.device]]\nhost = \"10.0.0.6\"\n",
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(cfg.nanoleaf.enabled && !cfg.nanoleaf.discovery);
+        assert_eq!(cfg.nanoleaf.device[0].token.as_deref(), Some("abc"));
+        assert_eq!(cfg.nanoleaf.device[0].name.as_deref(), Some("Wall"));
+        assert_eq!(cfg.govee.device[0].host, "10.0.0.6");
+        let (cfg, warnings) = load_str(
+            "[elgato]\nenabled = 1\nbogus = 1\n[[elgato.device]]\nhost = \"\"\n[[elgato.device]]\nhost = \"h\"\ntoken = \"t\"\n",
+        );
+        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        assert!(!cfg.elgato.enabled);
+        assert_eq!(cfg.elgato.device.len(), 1);
+        assert_eq!(cfg.elgato.device[0].token, None);
     }
 }
