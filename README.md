@@ -239,8 +239,12 @@ cargo build --workspace
 - [Device support agent playbook](docs/agents/device-support.md)
 - [Device support maintainer guide](docs/device-support/maintainers.md)
 - [Accepted protocol notes](docs/protocols/README.md)
+- [Device catalog and art](docs/assets.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License
 
 Licensed under `GPL-3.0-or-later`. See [LICENSE](LICENSE) for the full text.
+
+Artwork credits: the device illustrations and catalog data are credited in
+[assets/devices/ATTRIBUTION.md](assets/devices/ATTRIBUTION.md).

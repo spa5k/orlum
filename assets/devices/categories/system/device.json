@@ -1,0 +1,71 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/system",
+  "display_name": "This PC",
+  "short_name": "This PC",
+  "kind": "system",
+  "images": {
+    "hero": {
+      "aspect": 0.7634,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 0.7634,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.14,
+            0.105
+          ],
+          [
+            0.81,
+            0.105
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "processor",
+      "label": "Processor",
+      "anchor": [
+        0.345,
+        0.271
+      ],
+      "side": "left",
+      "binds": "load.cpu"
+    },
+    {
+      "id": "memory",
+      "label": "Memory",
+      "anchor": [
+        0.55,
+        0.2672
+      ],
+      "side": "right",
+      "binds": "load.memory"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

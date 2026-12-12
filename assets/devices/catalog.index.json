@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "generated_by": "lightsmith dev catalog index (do not edit)",
+  "categories": {
+    "cooler": "categories/cooler",
+    "dram": "categories/dram",
+    "fan_hub": "categories/fan_hub",
+    "gpu": "categories/gpu",
+    "headset": "categories/headset",
+    "keyboard": "categories/keyboard",
+    "led_strip": "categories/led_strip",
+    "light": "categories/light",
+    "microphone": "categories/microphone",
+    "motherboard": "categories/motherboard",
+    "mouse": "categories/mouse",
+    "mousepad": "categories/mousepad",
+    "other": "categories/other",
+    "speaker": "categories/speaker",
+    "system": "categories/system"
+  },
+  "matches": [
+    {
+      "bus": "hid",
+      "vid": "03f0",
+      "pid": "098d",
+      "entry": "hyperx/cloud-alpha-wireless"
+    },
+    {
+      "bus": "hid",
+      "vid": "093a",
+      "pid": "522c",
+      "entry": "pixart/sc900-pro"
+    },
+    {
+      "bus": "hid",
+      "vid": "0db0",
+      "pid": "0076",
+      "model": "MAG X870E TOMAHAWK WIFI (MS-7E59)",
+      "entry": "msi/mag-x870e-tomahawk-wifi"
+    },
+    {
+      "bus": "hid",
+      "vid": "1532",
+      "pid": "056a",
+      "entry": "razer/seiren-v3-mini"
+    },
+    {
+      "bus": "os",
+      "vid": "10de",
+      "pid": "2c05",
+      "entry": "nvidia/geforce-rtx-5070-ti"
+    }
+  ],
+  "entries": [
+    {
+      "id": "categories/cooler",
+      "path": "categories/cooler/device.json",
+      "kind": "cooler",
+      "display_name": "Cooler",
+      "short_name": "Cooler",
+      "match": []
+    },
+    {
+      "id": "categories/dram",
+      "path": "categories/dram/device.json",
+      "kind": "dram",
+      "display_name": "Memory",
+      "short_name": "Memory",
+      "match": []
+    },
+    {
+      "id": "categories/fan_hub",
+      "path": "categories/fan_hub/device.json",
+      "kind": "fan_hub",
+      "display_name": "Fan and light hub",
+      "short_name": "Fan and light hub",
+      "match": []
+    },
+    {
+      "id": "categories/gpu",
+      "path": "categories/gpu/device.json",
+      "kind": "gpu",
+      "display_name": "Graphics card",
+      "short_name": "Graphics card",
+      "match": []
+    },
+    {
+      "id": "categories/headset",
+      "path": "categories/headset/device.json",
+      "kind": "headset",
+      "display_name": "Headset",
+      "short_name": "Headset",
+      "match": []
+    },
+    {
+      "id": "categories/keyboard",
+      "path": "categories/keyboard/device.json",
+      "kind": "keyboard",
+      "display_name": "Keyboard",
+      "short_name": "Keyboard",
+      "match": []
+    },
+    {
+      "id": "categories/led_strip",
+      "path": "categories/led_strip/device.json",
+      "kind": "led_strip",
+      "display_name": "Light strip",
+      "short_name": "Light strip",
+      "match": []
+    },
+    {
+      "id": "categories/light",
+      "path": "categories/light/device.json",
+      "kind": "light",
+      "display_name": "Light",
+      "short_name": "Light",
+      "match": []
+    },
+    {
+      "id": "categories/microphone",
+      "path": "categories/microphone/device.json",
+      "kind": "microphone",
+      "display_name": "Microphone",
+      "short_name": "Microphone",
+      "match": []
+    },
+    {
+      "id": "categories/motherboard",
+      "path": "categories/motherboard/device.json",
+      "kind": "motherboard",
+      "display_name": "Motherboard",
+      "short_name": "Motherboard",
+      "match": []
+    },
+    {
+      "id": "categories/mouse",
+      "path": "categories/mouse/device.json",
+      "kind": "mouse",
+      "display_name": "Mouse",
+      "short_name": "Mouse",
+      "match": []
+    },
+    {
+      "id": "categories/mousepad",
+      "path": "categories/mousepad/device.json",
+      "kind": "mousepad",
+      "display_name": "Mouse pad",
+      "short_name": "Mouse pad",
+      "match": []
+    },
+    {
+      "id": "categories/other",
+      "path": "categories/other/device.json",
+      "kind": "other",
+      "display_name": "Device",
+      "short_name": "Device",
+      "match": []
+    },
+    {
+      "id": "categories/speaker",
+      "path": "categories/speaker/device.json",
+      "kind": "speaker",
+      "display_name": "Speaker",
+      "short_name": "Speaker",
+      "match": []
+    },
+    {
+      "id": "categories/system",
+      "path": "categories/system/device.json",
+      "kind": "system",
+      "display_name": "This PC",
+      "short_name": "This PC",
+      "match": []
+    },
+    {
+      "id": "hyperx/cloud-alpha-wireless",
+      "path": "hyperx/cloud-alpha-wireless/device.json",
+      "kind": "headset",
+      "display_name": "HyperX Cloud Alpha Wireless",
+      "short_name": "Headset",
+      "vendor": "HyperX",
+      "inherits": "categories/headset",
+      "match": [
+        {
+          "bus": "hid",
+          "vid": "03f0",
+          "pid": "098d"
+        }
+      ]
+    },
+    {
+      "id": "msi/mag-x870e-tomahawk-wifi",
+      "path": "msi/mag-x870e-tomahawk-wifi/device.json",
+      "kind": "motherboard",
+      "display_name": "MSI MAG X870E Tomahawk WiFi",
+      "short_name": "Motherboard",
+      "vendor": "MSI",
+      "inherits": "categories/motherboard",
+      "match": [
+        {
+          "bus": "hid",
+          "vid": "0db0",
+          "pid": "0076",
+          "model": "MAG X870E TOMAHAWK WIFI (MS-7E59)"
+        }
+      ]
+    },
+    {
+      "id": "nvidia/geforce-rtx-5070-ti",
+      "path": "nvidia/geforce-rtx-5070-ti/device.json",
+      "kind": "gpu",
+      "display_name": "NVIDIA GeForce RTX 5070 Ti",
+      "short_name": "Graphics card",
+      "vendor": "NVIDIA",
+      "inherits": "categories/gpu",
+      "match": [
+        {
+          "bus": "os",
+          "vid": "10de",
+          "pid": "2c05"
+        }
+      ]
+    },
+    {
+      "id": "pixart/sc900-pro",
+      "path": "pixart/sc900-pro/device.json",
+      "kind": "mouse",
+      "display_name": "SC900 Pro",
+      "short_name": "Mouse",
+      "vendor": "Pixart",
+      "inherits": "categories/mouse",
+      "match": [
+        {
+          "bus": "hid",
+          "vid": "093a",
+          "pid": "522c"
+        }
+      ]
+    },
+    {
+      "id": "razer/seiren-v3-mini",
+      "path": "razer/seiren-v3-mini/device.json",
+      "kind": "microphone",
+      "display_name": "Razer Seiren V3 Mini",
+      "short_name": "Microphone",
+      "vendor": "Razer",
+      "inherits": "categories/microphone",
+      "match": [
+        {
+          "bus": "hid",
+          "vid": "1532",
+          "pid": "056a"
+        }
+      ]
+    }
+  ]
+}

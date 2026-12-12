@@ -1,0 +1,23 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "pixart/sc900-pro",
+  "display_name": "SC900 Pro",
+  "short_name": "Mouse",
+  "vendor": "Pixart",
+  "kind": "mouse",
+  "match": [
+    {
+      "bus": "hid",
+      "vid": "093a",
+      "pid": "522c"
+    }
+  ],
+  "inherits": "categories/mouse",
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art."
+  }
+}

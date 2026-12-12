@@ -1,0 +1,23 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "nvidia/geforce-rtx-5070-ti",
+  "display_name": "NVIDIA GeForce RTX 5070 Ti",
+  "short_name": "Graphics card",
+  "vendor": "NVIDIA",
+  "kind": "gpu",
+  "match": [
+    {
+      "bus": "os",
+      "vid": "10de",
+      "pid": "2c05"
+    }
+  ],
+  "inherits": "categories/gpu",
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art."
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/microphone",
+  "display_name": "Microphone",
+  "short_name": "Microphone",
+  "kind": "microphone",
+  "images": {
+    "hero": {
+      "aspect": 0.7273,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 0.7273,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "area",
+        "rect": [
+          0.4313,
+          0.4909,
+          0.1375,
+          0.1
+        ]
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "knob",
+      "label": "Mute",
+      "anchor": [
+        0.5,
+        0.5409
+      ],
+      "side": "right",
+      "binds": "mic.mute"
+    },
+    {
+      "id": "gain",
+      "label": "Gain",
+      "anchor": [
+        0.5,
+        0.2727
+      ],
+      "side": "left",
+      "binds": "mic.gain"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

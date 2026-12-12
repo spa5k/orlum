@@ -115,6 +115,7 @@ impl WledDevice {
             caps,
             min_frame_interval: DEFAULT_MIN_FRAME_INTERVAL,
             keepalive_interval: Some(Duration::from_millis(keepalive_ms)),
+            model: None,
             firmware_version: None,
             properties: Vec::new(),
         };

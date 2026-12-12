@@ -19,8 +19,10 @@ lightsmith-effects.workspace = true
 lightsmith-mcp.workspace = true
 lightsmith-proto.workspace = true
 lightsmith-support.workspace = true
+roxmltree.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_path_to_error.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 

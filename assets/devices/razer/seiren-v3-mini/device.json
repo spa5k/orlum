@@ -1,0 +1,23 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "razer/seiren-v3-mini",
+  "display_name": "Razer Seiren V3 Mini",
+  "short_name": "Microphone",
+  "vendor": "Razer",
+  "kind": "microphone",
+  "match": [
+    {
+      "bus": "hid",
+      "vid": "1532",
+      "pid": "056a"
+    }
+  ],
+  "inherits": "categories/microphone",
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art."
+  }
+}

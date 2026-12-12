@@ -90,6 +90,21 @@ Run with the owner watching, OpenRGB ended and the `Lightsmith` service stopped,
 | Leave | `color <id> white` | `applied`; owner chose solid white as the end state |
 
 Notes: the lighting OpenRGB showed before the test cannot be read back, so it was not restored; LED counts were left at 60 (volatile, nothing saved to flash). Not checked: behaviour across a power cycle, 240-LED frames, sustained effect frame rates, and the service (LocalSystem) path, because the installed service is still the previous build.
+## Device `model` field (add-device-catalog-assets task 2.2)
+
+`msi_mysticlight` now publishes the registry `BaseBoardProduct` value, trimmed, as the
+device record's `model`. On this machine it is expected to be
+`MAG X870E TOMAHAWK WIFI (MS-7E59)`; the catalog entry
+`assets/devices/msi/mag-x870e-tomahawk-wifi` matches that string case-insensitively.
+**Owner step, not run:** the installed service is the previous build and does not report
+`model` yet. After upgrading it, confirm the exact string with
+`lightsmith --json info kind:motherboard` and correct this line and the entry's `match`
+if they differ.
+
+The graphics card is `os:10de:2c05` (NVIDIA GeForce RTX 5070 Ti, from the Windows display
+adapter list). Its PCI subsystem vendor identifies the board partner, but the NVML device
+does not report a `model` yet, so the catalog entry is named for the GPU model.
+
 ## Hardware verification status
 
 The following hardware and service checks from `mvp-03-hardware` have **NOT been run** yet:

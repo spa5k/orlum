@@ -1,0 +1,57 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "categories/motherboard",
+  "display_name": "Motherboard",
+  "short_name": "Motherboard",
+  "kind": "motherboard",
+  "images": {
+    "hero": {
+      "aspect": 1.0,
+      "tint": "theme",
+      "light": {
+        "svg": "hero.svg"
+      }
+    },
+    "tile": {
+      "aspect": 1.0,
+      "tint": "theme",
+      "light": {
+        "svg": "tile.svg"
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.8923,
+            0.0615
+          ],
+          [
+            0.9231,
+            0.3538
+          ],
+          [
+            0.9231,
+            0.6462
+          ],
+          [
+            0.8923,
+            0.9385
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original, drawn for Lightsmith",
+    "notes": "Generic category illustration in theme token colours; no vendor art."
+  }
+}

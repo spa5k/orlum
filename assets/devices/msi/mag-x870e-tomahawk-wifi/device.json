@@ -1,0 +1,153 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "msi/mag-x870e-tomahawk-wifi",
+  "display_name": "MSI MAG X870E Tomahawk WiFi",
+  "short_name": "Motherboard",
+  "vendor": "MSI",
+  "kind": "motherboard",
+  "match": [
+    {
+      "bus": "hid",
+      "vid": "0db0",
+      "pid": "0076",
+      "model": "MAG X870E TOMAHAWK WIFI (MS-7E59)"
+    }
+  ],
+  "inherits": "categories/motherboard",
+  "connectors": [
+    {
+      "id": "jargb3",
+      "zone": "JARGB 3",
+      "label": "JARGB 3",
+      "type": "argb_header",
+      "anchor": [
+        0.8923,
+        0.0615
+      ],
+      "side": "right"
+    },
+    {
+      "id": "jargb1",
+      "zone": "JARGB 1",
+      "label": "JARGB 1",
+      "type": "argb_header",
+      "anchor": [
+        0.9231,
+        0.3538
+      ],
+      "side": "right"
+    },
+    {
+      "id": "jargb2",
+      "zone": "JARGB 2",
+      "label": "JARGB 2",
+      "type": "argb_header",
+      "anchor": [
+        0.9231,
+        0.6462
+      ],
+      "side": "right"
+    },
+    {
+      "id": "jaf",
+      "zone": "JAF",
+      "label": "JAF",
+      "type": "argb_header",
+      "anchor": [
+        0.8923,
+        0.9385
+      ],
+      "side": "right"
+    }
+  ],
+  "zones": [
+    {
+      "zone": "JARGB 3",
+      "friendly_name": "Processor cooler",
+      "editable_name": true,
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.4692,
+            0.2615
+          ],
+          [
+            0.5615,
+            0.2615
+          ],
+          [
+            0.5615,
+            0.3538
+          ],
+          [
+            0.4692,
+            0.3538
+          ]
+        ],
+        "closed": true
+      }
+    },
+    {
+      "zone": "JARGB 1",
+      "friendly_name": "ARGB header 1",
+      "editable_name": true,
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.8923,
+            0.3077
+          ],
+          [
+            0.8923,
+            0.4
+          ]
+        ]
+      }
+    },
+    {
+      "zone": "JARGB 2",
+      "friendly_name": "ARGB header 2",
+      "editable_name": true,
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.8923,
+            0.6
+          ],
+          [
+            0.8923,
+            0.6923
+          ]
+        ]
+      }
+    },
+    {
+      "zone": "JAF",
+      "friendly_name": "ARGB fan header",
+      "editable_name": true,
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.8154,
+            0.9385
+          ],
+          [
+            0.9231,
+            0.9385
+          ]
+        ]
+      }
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art."
+  }
+}

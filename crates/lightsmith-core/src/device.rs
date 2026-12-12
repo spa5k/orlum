@@ -52,6 +52,10 @@ pub struct DeviceInfo {
         with = "option_duration_ms"
     )]
     pub keepalive_interval: Option<Duration>,
+    /// Driver-supplied stable model key, set only where bus, VID and PID do not identify
+    /// the product (e.g. the motherboard name; add-device-catalog-assets D6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     /// Firmware version text, when the driver knows it (add-device-capabilities D2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firmware_version: Option<String>,

@@ -194,6 +194,10 @@ pub struct DeviceSummary {
     pub min_frame_interval_ms: u64,
     #[serde(default)]
     pub keepalive_interval_ms: Option<u64>,
+    /// Driver-supplied stable model key (add-device-catalog-assets D6); absent for most
+    /// devices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     /// Firmware version text, when the driver knows it (add-device-capabilities).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firmware_version: Option<String>,
@@ -239,6 +243,7 @@ impl DeviceSummary {
             caps: info.caps,
             min_frame_interval_ms,
             keepalive_interval_ms,
+            model: info.model.clone(),
             firmware_version: info.firmware_version.clone(),
             properties: info.properties.clone(),
         }

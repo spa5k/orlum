@@ -140,3 +140,14 @@ UI behaviour (binding for `redesign-windows-ui`, and the model for other UIs):
 - **Someone submits vendor art** → policy, `legal-review` label, soft word-list scan, easy removal.
 - **Per-user packs are an untrusted-input surface** → strict parser limits (file sizes, counts, subset), no code, no network.
 - **`model` strings vary by BIOS version** → matching is case-insensitive exact for now; `match` may list several strings.
+
+## Implementation notes (decisions where the plan was silent)
+
+- **Generic layout key:** a zone entry named `*` is the generic layout. It is used for every device zone the entry does not name. Every category must have one.
+- **Category folder names** are the device kind wire names, including `fan_hub` and `led_strip`. Vendor and model folders stay `a-z0-9-`.
+- **Validation:** typed serde structs with `deny_unknown_fields` and field paths from `serde_path_to_error`, rather than a JSON Schema engine (`jsonschema` pulls in about 70 crates, including an MIT-0 crate that `deny.toml` does not allow). `catalog.schema.json` remains the editor and documentation schema, and both forms reject unknown fields.
+- **SVG subset additions:** `style="..."` attributes, `url(...)` to anything but `#id`, and DOCTYPE or entity declarations are rejected. Under `tint: theme`, a shape with no fill on itself or an ancestor is an error, because it would paint black.
+- **Optional `$schema`** key in `device.json` and `pack.json`, for editor completion.
+- **Index shape:** `{schema, generated_by, pack?, categories: {kind: id}, matches: [{bus, vid, pid, model?, entry}] (sorted), entries: [{id, path, kind, display_name, short_name?, vendor?, inherits?, match}] (sorted)}`.
+- **Packs:** a folder with `pack.json` is checked as a pack. It needs no categories, and its entries may inherit built-in `categories/<kind>`.
+- **Device entries** need at least one `match` key. Categories take none.

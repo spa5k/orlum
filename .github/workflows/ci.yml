@@ -67,3 +67,10 @@ jobs:
           set -euo pipefail
           cargo build -p lightsmith-drivers --no-default-features --features virtual
           cargo test -p lightsmith-drivers --no-default-features --features virtual
+
+      - name: Device catalog (check and index)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run -q -p lightsmith-cli -- dev catalog check
+          cargo run -q -p lightsmith-cli -- dev catalog index --check
