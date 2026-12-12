@@ -4,7 +4,10 @@ Lightsmith is an open-source (GPL-2.0-or-later), Rust-based RGB lighting control
 It has one shared core, a privileged background daemon that owns the hardware, and
 **native** UIs per OS that are thin clients of that daemon.
 
-Status: **planning**. Primary dev platform: Windows 11.
+Status: **MVP implemented and running** (service, CLI, MCP server, effects, profiles,
+the MSI Mystic Light driver and a first WinUI app). **Phase 2 is planned** (§15b, §18d):
+Lightsmith grows from a lighting controller into a device app. Primary dev platform:
+Windows 11. Sections 18b, 18c and 18d override older sections where they conflict.
 
 ---
 
@@ -25,7 +28,10 @@ Status: **planning**. Primary dev platform: Windows 11.
 
 ### Non-goals (for now)
 - Matching OpenRGB's device count. We grow drivers deliberately, test-first.
-- Firmware flashing, fan or pump control, or sensor monitoring.
+- Firmware flashing. Never, including through the device support kit (§11.7).
+- Fan or pump **control**. Reading sensors and fan speeds is now in scope (§18d,
+  `add-device-capabilities`); writing fan speeds waits for a later change with its own
+  safety design.
 - 32-bit Windows (PawnIO doesn't support it anyway).
 
 ---
@@ -362,7 +368,36 @@ for quick scripts, debugging drivers, and machines where the service isn't insta
 - A tray icon (H.NotifyIcon) for quick profile switching. Closing the window keeps
   only the tray app, and the daemon keeps running regardless.
 - To validate early: building WinUI 3 with `dotnet build` plus the Build Tools
-  only, without the full VS IDE.
+  only, without the full VS IDE. *(Done in `add-windows-ui`.)*
+
+#### 11.3b Redesigned Windows UI (phase 2, supersedes the page list above)
+
+The owner approved a new design, built as the mock-data sample
+`ui/windows/Lightsmith.Design` (screenshots in its `screenshots/` folder): a neutral
+Windows 11 / Apple-like device app with one ink-blue accent (`#2F6BD9` light, `#7AA7F2`
+dark), centred grouped lists, monochrome device illustrations and plain language. The
+change `redesign-windows-ui` rebuilds `Lightsmith.App` on it:
+
+- **Sidebar:** search; Home; a Devices group (Mouse, Keyboard, Headset, Microphone,
+  Graphics card) showing only kinds that are connected; This PC (Cooling & lights,
+  System health); Lighting; Scenes; and a footer with the **scene switcher**, Add a
+  device / Help and Settings.
+- **Scenes are switched from the sidebar footer**, not from Home (§18d #1). "Scene" is
+  the user-facing word for a profile (`add-scenes`).
+- **All art comes from a device catalog** (`assets/devices/`, `add-device-catalog-assets`):
+  images, button callouts, light positions and motherboard connector positions are
+  data, so real product art can be dropped in without code changes (§18d #2).
+- **Light counts are read-only** in the UI; they are changed with
+  `lightsmith zone resize` from an administrator terminal (§18d #3,
+  `add-zone-resize-cli`).
+- **Only real data.** Pages are built from lighting state and from device *properties*
+  (`add-device-capabilities`). Sections without data are hidden; a device Lightsmith
+  cannot control yet says so and points to the device support kit. No mock data ships.
+- **Accessibility** (keyboard, Narrator, high contrast, reduced motion, text scaling)
+  is part of the change, not a follow-up.
+
+Where the sample differs from the OpenSpec changes (scenes on Home, editable light
+counts, art drawn in code, mock readings, automations, fan curves), the changes win.
 
 ### 11.4 Linux UI (`ui/gtk`): gtk4-rs + libadwaita, the same pages, links `lightsmith-client` directly.
 ### 11.5 macOS UI (`ui/macos`): SwiftUI and a menu-bar extra, with a UniFFI Swift package (XCFramework).
@@ -422,6 +457,8 @@ built with `rmcp` (the official Rust MCP SDK).
   selector grammar, examples).
 - An installable Claude Code skill that wraps the CLI (`packaging/agent-skill/`).
 
+**Layer 4 (phase 2): agents that help add device support.** See §11.7.
+
 **Safety and policy for agents:**
 - Agents are always unprivileged clients. Over IPC they can't enable SMBus, start the
   OpenRGB compat server, change buses or install services. Those stay human-only:
@@ -438,6 +475,44 @@ built with `rmcp` (the official Rust MCP SDK).
   - an optional device allow/deny list
   - optional `max_brightness`
   - `allow_profile_delete = false` by default
+
+### 11.7 Agent-assisted device support kit (phase 2, `add-device-support-kit`)
+
+Most peripherals have no public protocol documentation, and maintainers cannot own
+every device. Owners can help, and most now have an AI agent. The kit gives them a
+prompt plus our CLI:
+
+- **`lightsmith support …`**, read-only by default, JSON output like every command:
+  - `enumerate`: USB/HID descriptors, interfaces, usage pages, report sizes, strings
+    with serials redacted, driver binding. Sends nothing to the device.
+  - `probe --read-reports --yes`: optional reads of declared reports. Never writes.
+  - `session`, `capture check|start|import`, `mark "<label>"`: a guided capture with
+    USBPcap/Wireshark. The user changes one setting at a time in the vendor app and
+    each action is time-stamped with a label.
+  - `analyze`: capture + marks → the reports sent per action and the bytes that differ
+    (candidate protocol notes).
+  - `bundle` + `review`: one sanitized archive (JSON, markdown summary, optional
+    filtered capture) and a privacy review of exactly what it contains. Raw captures
+    never leave the machine: a USB capture of a hub can contain keystrokes.
+  - `report`: renders a GitHub issue body; opens a prefilled issue or calls `gh` only
+    with explicit flags, after the user approved the bundle.
+  - `replay`: the only write path. A consented, rate-limited, byte-identical replay of
+    what the vendor app was captured sending, to confirm a finding.
+- **Agent side:** the playbook `docs/agents/device-support.md`, the MCP prompt
+  `device_support`, and MCP tools for the read-only and local steps. Reading reports,
+  replaying, approving and submitting are not exposed over MCP.
+- **Contributor side:** `lightsmith dev new-driver` and `dev pcap2golden` turn an
+  analyzed session into a driver skeleton with golden-packet tests (the tests §5
+  planned).
+- **GitHub side:** the device-request form extended, a capture-submission form with
+  required confirmations, labels, a user guide and a maintainer guide
+  (`docs/device-support/`), accepted notes in `docs/protocols/`.
+- **Rules** (binding, in `openspec/config.yaml`): no firmware flashing and no flash or
+  EEPROM writes; passive by default; the only writes are replays of the vendor app's
+  own captured reports; learn by observing traffic, never by decompiling; no vendor
+  code anywhere; the OpenRGB GPL-2.0-or-later porting rule applies to prior art;
+  serials, user names, machine names and paths are redacted; nothing leaves the
+  machine without the user seeing it and confirming.
 
 ---
 
@@ -483,7 +558,9 @@ built with `rmcp` (the official Rust MCP SDK).
 - **GitHub** (`spa5k/lightsmith`):
   - Branch protection on `main`, with PRs requiring green CI.
   - Issue templates: bug, device request (asks for VID/PID + `lightsmith --json
-    devices` output + USB capture), driver contribution.
+    devices` output + USB capture), driver contribution. Phase 2 extends the device
+    request with `lightsmith support enumerate` output and adds a capture-submission
+    form, labels and a maintainer guide (§11.7).
   - Releases via `cargo-dist` for CLI/daemon archives and installers. The MSI and
     WinUI app are attached to the same release.
   - Dependabot for Cargo + NuGet + Actions.
@@ -517,6 +594,41 @@ Each phase ends with something runnable.
 | **P8 Linux** | GTK4 app + systemd daemon + udev rules | gtk4-rs UI, i2c-dev backend, packaging |
 | **P9 macOS** | SwiftUI app + launchd daemon | XCFramework via UniFFI, menu-bar extra, notarization |
 | **Later** | Ecosystem | WASM effect plugins, audio-reactive, screen ambient, game integrations, Dynamic Lighting ambient provider, more drivers |
+
+### 15b. Phase 2 roadmap (2026-12-12): Lightsmith as a device app
+
+The MVP (P0–P4), the first vendor driver (part of P2) and the first Windows app (P5)
+are implemented. Phase 2 comes before P6–P9 and is specified as six OpenSpec changes.
+
+| Order | Change | Deliverable | Depends on |
+|---|---|---|---|
+| A1 | `add-zone-resize-cli` | ARGB headers get driver default light counts (Mystic Light: 60). `lightsmith zone resize` changes them: admin-only in service scope, saved to `config.toml`, no restart, no UI or MCP path | — |
+| A2 | `add-scenes` | Profiles become "scenes" for users (wire names unchanged): display name, icon, order, colour previews, `lightsmith scene …`, starter scenes | — |
+| A3 | `add-device-capabilities` | Device *properties* (battery, connection, pointer speed, buttons, audio, microphone, power, fans, sensors) with descriptors, `properties.get/set`, `property.changed`, CLI and MCP parity. Real data first for "This PC" load and NVIDIA GPU readings; virtual devices cover the rest | — |
+| A4 | `add-device-catalog-assets` | `assets/devices/` catalog: names, image sets, callout anchors, LED and connector positions, category fallbacks, licensing policy, validator and CI check, asset packs | A3 (new kinds) |
+| A5 | `redesign-windows-ui` | `Lightsmith.App` rebuilt on the approved design with real data, sidebar scene switcher, search, theme and accessibility | A1–A4; `add-windows-ui` archived |
+| B | `add-device-support-kit` | `lightsmith support …`, agent playbook, MCP prompt and tools, GitHub templates and guides, draft-driver scaffolding | — (any time) |
+
+Track B is independent and should start early: it is how the protocols for the owner's
+mouse, headset and microphone get discovered, and A5's pages for those devices stay in
+the honest "can't control this yet" state until per-device driver changes follow.
+
+**After phase 2 (named, not yet specified):** per-device driver changes fed by
+support-kit captures; `add-scene-automations` (time of day, app launch, idle, evaluated
+in the tray process); `add-fan-control` and motherboard sensors (need the PawnIO work
+of P6); per-LED colours over IPC (per-key keyboard painting); downloadable asset packs.
+
+**What is honestly unknown today** (details in `add-device-capabilities` design D9):
+- SC900 Pro mouse: no public protocol documentation known to us. Needs captures.
+- HyperX Cloud Alpha Wireless: believed to be covered by an open-source project;
+  that, its licence terms and coverage of this exact PID are unverified. Whether the
+  equalizer lives in the headset at all is unknown.
+- Razer Seiren V3 Mini: gain and mute are probably standard USB Audio controls owned
+  by Windows rather than a HID protocol; a spike decides where they belong.
+- MSI board fans and temperatures: need Super I/O access through PawnIO; the chip on
+  this board is not verified.
+- Processor temperature on AMD: needs kernel-level access; not in phase 2.
+- The Compx 2.4G receiver: we do not know which product it belongs to.
 
 ---
 
@@ -665,6 +777,70 @@ These override 18b where they conflict.
 - **The MVP spec** lives in `openspec/changes/mvp-0{1..5}-*`. Shared contracts are in
   `openspec/config.yaml`.
 
+## 18d. Owner design decisions for phase 2 (2026-12-12)
+
+These override §11.3 and anything else they conflict with. The plan is specified in
+`openspec/changes/` (`add-zone-resize-cli`, `add-scenes`, `add-device-capabilities`,
+`add-device-catalog-assets`, `redesign-windows-ui`, `add-device-support-kit`); shared
+contracts are in `openspec/config.yaml` under "Phase 2 contracts".
+
+The owner approved the UI design in `ui/windows/Lightsmith.Design` with three changes,
+and added one new idea:
+
+1. **Scenes leave Home.** Home shows no scene tiles. The scene switcher lives at the
+   bottom of the sidebar: a compact current-scene control that opens a list to switch,
+   plus "Manage scenes…" opening the Scenes page. "Scene" is the user-facing name for a
+   profile; nothing is renamed on the wire.
+2. **Images must be ready for real assets.** The sample's illustrations are drawn in
+   code; the product renders everything from a device catalog keyed by bus/VID/PID and
+   model: display name, category, hero and tile images with light/dark variants in SVG
+   or PNG at several scales, button callout anchors, zone and LED positions, motherboard
+   connector positions (all in normalized coordinates), and a generic fallback per
+   category. Assets live in `assets/devices/`, with asset-pack folders reserved for
+   later downloads. Art must be original and under CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0 or
+   GPL-3.0-or-later; no vendor press images, renders, photos, logos or trademarks. An
+   attribution file is generated and a validator runs in CI.
+3. **LED counts are not editable in the UI.** Cooling & lights shows each header's
+   light count read-only. Drivers ship hard-coded defaults (Mystic Light ARGB headers:
+   60). Changing a count is CLI-only (`lightsmith zone resize <device> <zone> <count>`),
+   backed by `devices.resize_zone`, persisted to `config.toml`, admin-only in service
+   scope, with **no MCP tool** (decided conservatively). The UI shows an info link
+   naming the command.
+4. **Agent-assisted device support kit.** Users run their own AI agent with our prompt
+   and CLI to produce data they share on GitHub so we can support their device (§11.7).
+   Read-only by default; observation of vendor-app traffic rather than decompiling; no
+   firmware flashing or flash/EEPROM writes; the only writes are consented replays of
+   captured vendor reports; personal data redacted; nothing leaves the machine without
+   the user's review and confirmation.
+
+Consequences recorded with these decisions:
+- **Reading** sensors, fan speeds and battery levels is now in scope (§1 non-goals
+  updated). Fan **control** and firmware flashing remain out.
+- `devices.resize_zone` is the first IPC method that needs elevation and the first that
+  makes the daemon write `config.toml` (only the `[zones]` tables).
+- One new crate, `lightsmith-support`, and two new device kinds, `microphone` and
+  `system`.
+- `ui/windows/Lightsmith.Design` stays in the repository as the visual reference only.
+
 ## 19. Open questions
-1. **What RGB hardware do you own?** Motherboard, RAM, GPU, keyboard, mouse, AIO,
-   fan hub, strips. This sets the P2 driver list.
+1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
+2. **Which product is the Compx `3554:fa09` 2.4G receiver?** (A keyboard? A second
+   mouse?) It decides whether a Keyboard page has anything real behind it.
+3. **Is 60 the right default for the Mystic Light headers,** or would the owner prefer
+   another value (or per-header defaults, e.g. fewer on `JAF`)?
+4. **NVIDIA readings:** is loading the system's NVML library at run time acceptable to
+   the owner (nothing NVIDIA-owned is shipped)? If not, System health starts with
+   processor and memory load only.
+5. **Microphone gain and mute:** if the service cannot manage the Windows audio
+   endpoint, is it acceptable that these controls live in the per-user UI process and
+   are therefore not available through the CLI or MCP at first?
+6. **Replay in the support kit:** keep the fenced write path, or ship the kit strictly
+   read-only at first and add replay later?
+7. **Starter scenes:** are "Lights off, Work, Evening, Gaming" the right four, and
+   should the UI offer them only on an empty Scenes page (current plan)?
+8. **Art:** who draws real product art, and does the owner want a CC0-only policy
+   rather than also allowing CC-BY, CC-BY-SA and GPL-3.0-or-later?
+9. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** keep, or remove once the
+   redesign lands? (`Lightsmith.Design` stays as the reference.)
+10. **The repository slug** used by `support report` (`spa5k/lightsmith`): still
+    correct?
