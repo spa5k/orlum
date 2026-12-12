@@ -502,6 +502,27 @@ Pre-Chroma keyboards (BlackWidow Ultimate 2013/2014 era, 1532:0113-011c...) are 
   - Redistribution terms: Razer's EULA grants a "limited, revocable, non-exclusive, non-transferable, non-sublicensable" right for personal non-commercial use and forbids copying/reproducing the software; no separate redistributable licence is published, and apps are distributed through Razer's "Works With Chroma"/Chroma Workshop program instead. Community bindings (Colore, MIT) deliberately ship no Razer binaries and expect the SDK to arrive with Synapse. **Lightsmith must not redistribute the DLL**; it may `LoadLibrary` it at run time when installed, or preferably speak the REST API, but only when the user actually runs Synapse.
 - SignalRGB (closed-source, free tier) supports most current Razer keyboards/mice and the Seiren V3/V3 Chroma via its own plugin system - useful as a compatibility reference, not as a code source.
 
+## Corrections found while writing the packs
+
+A second pass over OpenRazer and OpenRGB while writing `razer_chroma_ext` and
+`razer_chroma_std` found these errors in the sections above. Where the two
+disagree, this section wins.
+
+- **Report size and id.** On Windows the feature report buffer is 91 bytes (report id plus 90).
+  The report id is 0x00, except the Leviathan V2 and V2 X, which use 0x07.
+- **BlackWidow V3 Pro wired.** OpenRazer sends frame rows with transaction id 0x1f and the
+  effect/apply commands with 0x3f. OpenRGB uses 0x3f for both.
+- **Data size "row length + 5".** This is not a Mamba Elite exception. OpenRazer uses it for
+  about 15 devices and OpenRGB for all extended-matrix devices.
+- **BlackWidow Chroma transaction id.** 0xff in OpenRazer, 0x3f in OpenRGB. Never 0x1f.
+- **Standard custom frame.** Both projects send the rows first and the effect second, always
+  with `args[1] = 0x00` and data size 2.
+- **Firefly, Mamba Chroma/TE, Diamondback, DeathStalker Chroma.** These use the one-row
+  command 0x03 0x0c, not the standard matrix command 0x03 0x0b.
+- **Transaction-id confidence.** Medium, not high: about 25 devices have different ids in the
+  two projects. The packs follow OpenRazer and mark each such device with a comment.
+- **Seiren Emote.** The matrix size is unknown; the one public source contradicts itself.
+
 ## Confidence
 
 | Claim | Confidence | Why |
