@@ -166,14 +166,10 @@ NOT render a file that breaks these rules and SHALL fall back instead.
 - **THEN** its token colours are replaced with that theme's outline, surface and detail colours
 
 ### Requirement: Asset licensing policy
-Entries SHOULD declare `license` with an SPDX id from `CC0-1.0`, `CC-BY-4.0`,
-`CC-BY-SA-4.0` or `GPL-3.0-or-later`, an author and a source statement. Until the
-owner enables enforcement (before the first public release), licence problems SHALL be
-reported as warnings and SHALL NOT fail the checker. Catalog art
-SHALL be original work; vendor press images, renders, photos, anything traced from
-them, and vendor logos or trademarks SHALL NOT be included. Product and vendor names
-SHALL appear only as text. `assets/devices/ATTRIBUTION.md` SHALL be generated from the
-licence blocks and shipped with the app.
+Entries SHOULD declare a `license` block (SPDX id, author, source). Catalog art SHALL
+NOT include vendor press images, renders, logos or trademarks; product names appear as
+text only. `assets/devices/ATTRIBUTION.md` SHALL be generated from the licence blocks.
+Until the owner enables enforcement, licence problems SHALL only produce warnings.
 
 #### Scenario: Disallowed licence
 - **WHEN** an entry declares `CC-BY-NC-4.0` or has no `license` block
