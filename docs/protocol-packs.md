@@ -1,0 +1,361 @@
+# Protocol packs
+
+A protocol pack is a TOML file that describes how to light a simple HID device: which
+devices it covers, how its LEDs are laid out, which reports carry a frame of colours, which
+reports select a hardware mode and how to read a few read-only values (battery, DPI and so
+on). Lightsmith turns each pack into a HID driver without any Rust code.
+
+Packs suit devices whose protocol is "fixed byte layout + colours + maybe a checksum". A
+device that needs a handshake with state, encryption, firmware-dependent layouts or
+anything the format below cannot say needs a code driver instead.
+
+- Repository packs live in `assets/protocols/<vendor>/<id>.toml` and are built into the
+  binaries.
+- User packs live in `<data_root>\protocols\*.toml` (`%ProgramData%\Lightsmith\protocols\`
+  for the service). They are read only when `config.toml` says:
+
+  ```toml
+  [drivers]
+  user_packs = true
+  ```
+
+  A user pack is always experimental, whatever its `status`. A user pack that fails to
+  load is skipped and shows up as a `pack_rejected` warning (`lightsmith status`); the other
+  packs still load. A user pack may not reuse the id of a built-in pack or of another user
+  pack.
+- Every pack driver is gated like any other driver: an experimental pack does nothing until
+  `[drivers]` allows experimental drivers or names the pack id (the pack id is the driver
+  name).
+
+Check a pack with:
+
+```pwsh
+lightsmith dev pack check                       # every *.toml under assets/protocols
+lightsmith dev pack check path\to\my_pack.toml  # one file
+lightsmith dev pack check path\to\folder        # every *.toml under a folder
+```
+
+It prints one line per pack (id, status, device count, example count, file) or one
+`problem:` line per problem, naming the file and the field, and exits 0 or 2. `--json` gives
+the usual `lightsmith.v1` envelope; on failure `error.problems` lists
+`{file, field?, message}`.
+
+## Safety rules
+
+The format is deliberately small, and the validator enforces these rules:
+
+- A pack can only write output or feature reports and read input or feature reports on the
+  one interface it matched. Nothing else.
+- There is no key for saving to flash, EEPROM, firmware update or bootloader commands, and
+  pack authors must not encode such commands as ordinary packets. Lightsmith never calls
+  `save_to_flash` on a pack device (it answers `unsupported`).
+- Delays are capped at 100 ms, read timeouts at 1000 ms, reports at 4096 bytes and zones at
+  2048 LEDs. Frames are sent at most every `min_frame_interval_ms`.
+- Properties are read-only.
+- Unknown keys are errors, so a typo cannot silently change what is sent.
+- Every pack must carry `[[example]]` vectors that `lightsmith dev pack check` (and the test
+  suite, for repository packs) compares byte for byte.
+- New packs start as `status = "experimental"`. Only a maintainer who has tested the pack on
+  the hardware changes it to `verified`.
+
+## File layout
+
+```toml
+schema = 1
+id = "acme_glow"                 # [a-z][a-z0-9_]*, at most 40 characters; file name is <id>.toml
+name = "Acme Glow keyboards"
+vendor = "Acme"
+status = "experimental"          # experimental | verified
+notes = "docs/protocols/acme.md" # where the protocol is described (required, non-empty)
+min_frame_interval_ms = 33       # 10..=10000, default 33
+keepalive_ms = 1000              # optional: resend the last frame this often (>= min frame interval, <= 60000)
+
+[interface]                      # optional default interface filter for every device
+usage_page = 0xff00
+usage = 0x01
+number = 2
+
+[params]                         # optional pack-wide integer variables (0..=65535)
+tid = 0x3f
+
+[[device]]                       # one or more
+name = "Acme Glow K1"
+kind = "keyboard"
+vid = 0x1234
+pid = 0x5678
+vendor = "Acme"                  # optional, defaults to the pack vendor
+model = "K1"                     # optional model string
+interface = { number = 1 }       # optional, replaces the pack-level filter for this device
+params = { tid = 0x1f }          # optional, overrides pack params for this device
+
+[[device.zones]]                 # optional; otherwise the pack-level [[zone]] list is used
+name = "Keys"
+rows = 6
+cols = 22
+
+[[zone]]                         # pack-level zones, used by devices without their own
+name = "Strip"
+leds = 40
+resizable = [1, 40]              # optional: [min, max]; leds is the default length
+params = { channel = 1 }         # optional zone variables
+
+[direct]                         # optional: per-LED frames
+# ...
+
+[[mode]]                         # optional: hardware modes
+# ...
+
+[[property]]                     # optional: read-only values
+# ...
+
+[[example]]                      # one or more test vectors
+# ...
+```
+
+A pack needs at least one of `[direct]`, `[[mode]]` or `[[property]]`.
+
+### Top-level keys
+
+| Key | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `schema` | int | yes | Must be `1`. |
+| `id` | string | yes | Driver name; `[a-z][a-z0-9_]*`, at most 40 characters. |
+| `name`, `vendor`, `notes` | string | yes | Non-empty. `notes` names the protocol notes file. |
+| `status` | string | yes | `experimental` or `verified`. User packs are always experimental. |
+| `min_frame_interval_ms` | int | no | 10..=10000, default 33. |
+| `keepalive_ms` | int | no | Between `min_frame_interval_ms` and 60000. Resends the last frame even if unchanged. |
+| `interface` | table | no | Default interface filter (below). |
+| `params` | table | no | Integer variables, 0..=65535. Names must not shadow built-in variables. |
+| `device` | array | yes | At least one. |
+| `zone` | array | see below | Zones for devices that list none. |
+| `direct`, `mode`, `property`, `example` | | | Below. |
+
+### Devices and interfaces
+
+| Key | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `name` | string | yes | Shown to the user. |
+| `kind` | string | yes | `motherboard`, `dram`, `gpu`, `keyboard`, `mouse`, `mousepad`, `headset`, `cooler`, `fan_hub`, `led_strip`, `light`, `speaker`, `microphone`, `system`, `other`. |
+| `vid`, `pid` | int | yes | USB ids. |
+| `vendor`, `model` | string | no | `vendor` defaults to the pack vendor; `model` is optional. |
+| `interface` | table | no | Replaces the pack-level filter. |
+| `params` | table | no | Override or add variables for this device. |
+| `zones` | array | no | Replaces the pack-level `[[zone]]` list. |
+
+The interface filter has three optional keys, `usage_page`, `usage` and `number` (the USB
+interface number). Each key that is set must match; an empty filter matches any interface of
+the device. The pack opens the first matching interface only. The same `vid`/`pid` and filter
+may appear only once in a pack.
+
+### Zones
+
+| Key | Type | Notes |
+| --- | --- | --- |
+| `name` | string | Unique within the device. |
+| `leds` | int | A linear zone, 1..=2048 LEDs. |
+| `rows`, `cols` | int | A matrix zone (instead of `leds`), at most 2048 LEDs in all. |
+| `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`lightsmith zone resize`). |
+| `params` | table | Zone variables, visible to templates when `direct.scope = "zone"`. |
+
+Every device needs at least one zone. LEDs are numbered from 0 across the zones of a device,
+in order; matrix zones are row-major.
+
+## Templates
+
+`init`, `packet`, `commit` and `release` in `[direct]`, `packets` in `[[mode]]` and `request`
+in `[[property]]` are templates: one HID report each.
+
+```toml
+{ write = "feature", len = 91, pad = 0x00, data = [0x00, 0x00, "tid", "colors"],
+  checksum = { algo = "xor", from = 3, to = 88, at = 89 },
+  reply = { read = "feature", len = 91 }, delay_ms = 2, when = "last" }
+```
+
+| Key | Type | Notes |
+| --- | --- | --- |
+| `write` | string | `output` (default, an output report) or `feature` (a feature report). |
+| `len` | int | Total report length **including the report id in byte 0**, 1..=4096. |
+| `pad` | int | Fill byte for everything `data` does not cover (default 0). |
+| `data` | array | Tokens, written from byte 0. Byte 0 is the report id (0 if the device uses none). |
+| `checksum` | table | Optional, below. |
+| `reply` | table | Optional: read and discard one report after sending (`read = "input" \| "feature"`, `len`, `timeout_ms` default 100, at most 1000, `report_id` for a feature read, default byte 0 of the packet). A missing reply is not an error. |
+| `delay_ms` | int | Optional pause after the report, at most 100. |
+| `when` | string | Optional expression; the report is sent only when it is not 0. |
+
+### Tokens
+
+| Token | Bytes | Meaning |
+| --- | --- | --- |
+| `0x22`, `34` | 1 | A literal byte (0..=255). |
+| `"expr"` | 1 | An expression, low 8 bits. |
+| `"u16le(expr)"`, `"u16be(expr)"` | 2 | An expression as a 16-bit little or big endian value. |
+| `"colors"` | 3 × count | The chunk's LED colours, 3 bytes each in `direct.order`. |
+| `"colors:N"` | 3 × N | The same, padded with zeros to N LEDs (N is 1..=1365). |
+| `"reds:N"`, `"greens:N"`, `"blues:N"` | N | One channel of each LED of the chunk, padded with zeros to N. |
+
+Colour tokens are allowed only in `direct.packet`. A chunk must fit its colour tokens and the
+whole report must fit `len`; the validator checks this for the largest chunk of every
+device.
+
+### Expressions
+
+Expressions are integers, variables and the operators `+ - * | & ^ << >>`, evaluated **left to
+right with no precedence and no parentheses**: `"0x10 + chunk"`, `"count * 3 + 4"`,
+`"start >> 8"`. Integers may be decimal or `0x` hex. A variable may be written `name` or
+`$name`. Arithmetic wraps; a shift by 64 or more gives 0. Unknown variables are errors.
+
+### Variables
+
+| Variable | Available in | Meaning |
+| --- | --- | --- |
+| pack / device params | everywhere | From `[params]` and `device.params`. |
+| zone params | `direct.packet`/`commit` with `scope = "zone"` | From `zone.params`. |
+| `start` | direct | Index of the chunk's first LED (in the zone with `scope = "zone"`, in the device otherwise). |
+| `count` | direct | LEDs in the chunk. |
+| `end` | direct | `start + count`. |
+| `chunk` | direct | Chunk number within its scope, from 0. |
+| `chunks` | direct | Number of chunks in the scope. |
+| `last` | direct | 1 for the scope's last chunk, else 0. |
+| `row` | direct | Matrix row of the chunk (with `by_row`), else 0. |
+| `zone` | direct | Zone index. |
+| `zone_leds` | direct | LEDs in the zone (with `scope = "zone"`) or in the device. |
+| `total` | direct | LEDs in the device. |
+| `r`, `g`, `b` | direct | The chunk's first LED colour. |
+| `speed`, `brightness` | mode | The chosen values (unset speed = range minimum, unset brightness = range maximum, 0 when the mode has no range). |
+| `direction` | mode | Index of the chosen direction in the mode's `directions` (0 when unset). |
+| `c0.r`, `c0.g`, `c0.b`, `c1.r` … | mode | The mode's colours, from 0. Missing colours are black. |
+
+`init`, `commit` and `release` see the direct variables for the whole device (`start = 0`,
+`count = total`, `chunk = 0`, `last = 1`), except a zone-scoped commit (below).
+
+### Checksums
+
+`checksum = { algo, from, to, at }` computes over bytes `from..=to` of the finished report
+(the report id is byte 0) and writes the result at `at`. The range must lie inside `len` and
+must not include `at`.
+
+| `algo` | Result | Extra keys |
+| --- | --- | --- |
+| `xor` | XOR of the bytes. | |
+| `sum8` | Sum mod 256. | |
+| `neg_sum8` | `(0 - sum) mod 256`. | |
+| `const_minus_sum8` | `(value - sum) mod 256`. | `value` (required) |
+| `crc8` | CRC-8, MSB first, no reflection, no final XOR. | `poly` (required), `init` (default 0) |
+| `sum16_le`, `sum16_be` | Sum mod 65536, two bytes at `at`, `at + 1`. | |
+
+## `[direct]`: per-LED frames
+
+```toml
+[direct]
+order = "grb"            # colour byte order: any permutation of r, g, b (default "rgb")
+scope = "zone"           # "device" (default): LEDs counted across the device; "zone": per zone
+chunk = 20               # LEDs per packet (default: the whole scope in one packet)
+by_row = false           # split matrix zones into one chunk per row (row variable set)
+skip_unchanged = true    # default: do not resend a frame (or zone) that did not change
+commit_scope = "zone"    # "frame" (default): commit once per frame; "zone": after each zone
+init = [ ... ]           # sent before the first frame, and again after a hardware mode
+packet = [ ... ]         # sent for every chunk
+commit = [ ... ]         # sent after the chunks
+release = [ ... ]        # sent when the device closes, if anything was sent before
+```
+
+Frames are split into chunks: with `by_row`, each matrix row is its own chunk; otherwise runs
+of LEDs are cut every `chunk` LEDs. With `scope = "zone"` chunking restarts in every zone and
+unchanged zones are skipped; with `commit_scope = "zone"` the commit follows each changed zone
+and sees that zone's variables (`last` is 1 for the last zone sent in the frame).
+
+`packet` needs at least one template; `init`, `commit` and `release` may be empty.
+
+## `[[mode]]`: hardware modes
+
+```toml
+[[mode]]
+name = "Static"
+colors = 1                 # colour slots the user sets (0..=255)
+speed = [0, 255]           # optional range
+brightness = [0, 100]      # optional range
+directions = ["left", "right"]   # optional
+packets = [ { write = "feature", len = 91, data = [0x00, "c0.r", "c0.g", "c0.b"] } ]
+```
+
+Names are unique, and with `[direct]` a mode may not be called `Direct` (that mode is added
+for you, first). Directions are `left`, `right`, `up`, `down`, `horizontal`, `vertical`,
+`clockwise`, `counter_clockwise`, `inward`, `outward`. Selecting a hardware mode sends its
+packets once; returning to Direct sends `init` again before the next frame.
+
+## `[[property]]`: read-only values
+
+```toml
+[[property]]
+id = "battery.level"         # group comes from the first segment, or set `group`
+label = "Battery"
+unit = "percent"             # percent, celsius, rpm, hz, dpi, db, minutes
+type = "number"              # number (default) | bool | enum
+request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0, 0, 0, 0x02, 0x07, 0x80],
+            checksum = { algo = "xor", from = 3, to = 88, at = 89 } }
+reply = { read = "feature", len = 91, match = [[7, 0x07], [8, 0x80]], skip = 4 }
+value = { offset = 10, len = 1, mul = 0.392157, min = 0, max = 100 }
+```
+
+| Key | Notes |
+| --- | --- |
+| `id` | Unique. The group is taken from the first segment when it is one of `battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`/`mic`, `power`, `fans`/`fan`, `sensors`/`temp`/`load`; otherwise set `group` (`battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`, `power`, `fans`, `sensors`). |
+| `label` | Default: the id. |
+| `request` | Optional template sent before reading (no colour tokens). |
+| `reply.read`, `reply.len`, `reply.timeout_ms` | How to read the answer (`input` or `feature`; timeout default 100, at most 1000). `report_id` sets byte 0 of a feature read (default: byte 0 of the request). |
+| `reply.match` | `[offset, byte]` pairs the reply must have. Replies that do not match are skipped. |
+| `reply.skip` | How many non-matching replies to skip before giving up (default 4, at most 16). |
+| `value.offset`, `value.len` | 1 or 2 bytes of the reply; `endian = "le"` (default) or `"be"`. |
+| `value.mask`, `value.shift` | Applied to the raw value: `(raw & mask) >> shift` (mask at most 0xffff, shift at most 15). |
+| `value.mul`, `value.add` | Numbers: `raw * mul + add` (mul non-zero). |
+| `value.min`, `value.max` | Numbers: clamp, and the advertised range (default: the range the raw value can give). |
+| `true_values` | Bool: raw values that mean true (default: any non-zero value). |
+| `map` | Enum: `{ "0" = "Wired", "1" = "Wireless" }`; unknown raw values make the property unavailable. |
+
+Properties with the same `request` and reply settings share one exchange. A property whose
+reply never matches is left out of the result (unavailable), not an error. Pack properties
+are polled every 5 seconds while someone watches them.
+
+## `[[example]]`: test vectors
+
+```toml
+[[example]]
+device = 0                 # index into [[device]] (default 0)
+what = "frame"             # "frame" or "mode"
+fill = "#000000"           # frame: colour for every LED (default black)
+colors = ["#ff0000", "00ff00"]   # frame: first LEDs; mode: the mode colours
+expect = [
+  "22 10 01 00 00 ff 00 ..",     # one hex string per report, spaces optional
+]
+
+[[example]]
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+speed = 10                 # optional
+brightness = 50            # optional
+direction = "left"         # optional
+expect = ["..."]
+```
+
+A frame example renders `init` plus one frame (all chunks and commits), with the device's
+default zone lengths; a mode example renders the mode's packets. Each `expect` entry is the
+full report including byte 0. Ending an entry with `..` means "the rest of the report is the
+padding byte". Colours use any form `lightsmith` accepts (`#rrggbb`, `rrggbb`, names).
+
+Write the expected bytes from the protocol notes or a capture, **not** by copying what the
+renderer produces; the point of an example is to catch a pack that says something other than
+what the device expects.
+
+## Additions to design D3
+
+The format follows the add-broad-device-support design (D3), with these additions:
+
+- `reply.report_id` in packet replies and property replies.
+- `direction` in `[[example]]`, and the `direction` mode variable (an index into the mode's
+  `directions`).
+- Mode colour variables `c<N>.r|g|b` count from 0.
+- `direct.commit_scope` (`frame` or `zone`) and `direct.by_row`.
+- `pad` on templates.
+- Colour tokens are allowed only in `direct.packet`, a checksum may not cover its own byte,
+  and params may not shadow built-in variables.

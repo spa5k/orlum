@@ -14,6 +14,7 @@ mod hotplug;
 pub mod lamparray;
 pub mod logitech_hidpp;
 pub mod msi_mysticlight;
+pub mod pack;
 pub mod qmk_via;
 #[cfg(windows)]
 pub mod transport;
@@ -39,6 +40,10 @@ pub struct HidConfig {
     /// Legacy fallback: `[zones."<device-id>"]` wins; headers listed in neither get the
     /// driver default (the engine resolves the count, zone-resize design D4).
     pub msi_mysticlight: std::collections::BTreeMap<String, usize>,
+    /// User protocol pack folder (`<data_root>\protocols`). Set by the engine only when
+    /// `[drivers] user_packs = true`; `None` reads no user packs.
+    #[serde(skip)]
+    pub user_packs_dir: Option<std::path::PathBuf>,
 }
 
 impl Default for HidConfig {
@@ -46,6 +51,7 @@ impl Default for HidConfig {
         Self {
             debounce_ms: 500,
             msi_mysticlight: std::collections::BTreeMap::new(),
+            user_packs_dir: None,
         }
     }
 }
@@ -107,13 +113,20 @@ impl HidCandidate {
     }
 }
 
-/// Ordered detector table: vendor detectors first (alphabetical), LampArray last.
-pub static HID_DETECTORS: &[&dyn Detector] = &[
-    &msi_mysticlight::DETECTOR,
-    &qmk_via::DETECTOR,
-    &logitech_hidpp::DETECTOR,
-    &lamparray::DETECTOR,
-];
+/// Code (Rust) detectors for one specific device family, alphabetical. Add a new one here,
+/// one line each; they are matched before the protocol packs.
+pub static CODE_DETECTORS: &[&dyn Detector] = &[&msi_mysticlight::DETECTOR];
+
+/// Generic code detectors that claim whole device classes (any VIA keyboard, any Logitech
+/// HID++ device). They come after the protocol packs so that a pack written for a specific
+/// VID:PID wins, and before LampArray.
+pub static GENERIC_DETECTORS: &[&dyn Detector] = &[&logitech_hidpp::DETECTOR, &qmk_via::DETECTOR];
+
+/// Ordered detector table of the repository drivers: [`CODE_DETECTORS`], then one detector
+/// per embedded protocol pack in id order, then [`GENERIC_DETECTORS`], then LampArray. Built
+/// on first use.
+pub static HID_DETECTORS: std::sync::LazyLock<&'static [&'static dyn Detector]> =
+    std::sync::LazyLock::new(|| pack::build_table(&[]));
 
 /// Enumerate and merge all present HID devices without opening them for I/O.
 pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
@@ -130,6 +143,7 @@ pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
 struct HidBus {
     #[cfg_attr(not(windows), allow(dead_code))]
     cfg: HidConfig,
+    detectors: &'static [&'static dyn Detector],
     #[cfg(windows)]
     hotplug: std::sync::Mutex<Option<hotplug::Hotplug>>,
 }
@@ -144,7 +158,7 @@ impl Bus for HidBus {
     }
 
     fn detectors(&self) -> &'static [&'static dyn Detector] {
-        HID_DETECTORS
+        self.detectors
     }
 
     fn set_change_notifier(&self, notify: std::sync::Arc<dyn Fn() + Send + Sync>) {
@@ -167,10 +181,12 @@ impl Bus for HidBus {
     }
 }
 
-/// Build the HID bus.
+/// Build the HID bus. With a user pack folder its detector table includes the valid user
+/// packs (see [`pack::load_report`] for the rejected ones).
 pub fn bus(cfg: &HidConfig) -> Box<dyn Bus> {
     Box::new(HidBus {
         cfg: cfg.clone(),
+        detectors: pack::table_for(cfg.user_packs_dir.as_deref()),
         #[cfg(windows)]
         hotplug: std::sync::Mutex::new(None),
     })

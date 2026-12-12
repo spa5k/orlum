@@ -1,0 +1,142 @@
+# NZXT HUE 2 family: per-LED colours on each LED channel.
+#
+# Protocol facts from liquidctl (liquidctl/driver/smart_device.py, SmartDevice2,
+# GPL-3.0-or-later) @ 292dc561361cfbc0cdee155c26662131fe160989: 64-byte output reports whose
+# first byte is 0x22 (report id); the "super-fixed" mode writes up to 40 LEDs per channel as
+# GRB in two reports [0x22, 0x10, channel, 0x00, 20 LEDs] and [0x22, 0x11, channel, 0x00,
+# 20 LEDs] (zero-padded), then applies them with [0x22, 0xa0, channel, 0x00, 0x01, 0x00,
+# 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x32, 0x00, 0x00, 0x01]. The channel is a bit mask
+# (LED 1 = 0x01, LED 2 = 0x02, ...). The "fixed" mode is
+# [0x28, 0x03, channels, 0x00, 0x00 (mode), 0x02 (speed "normal"), 0x00, 0x00 (forward),
+# 0x01 (colour count), 0x00, G, R, B]. Device ids and channel counts from the same file
+# (SmartDevice2._MATCHES). Nothing here writes to device memory.
+# Golden vectors were computed independently from liquidctl's byte layout.
+
+schema = 1
+id = "nzxt_hue2"
+name = "NZXT HUE 2"
+vendor = "NZXT"
+status = "experimental"
+notes = "docs/protocols/nzxt.md"
+min_frame_interval_ms = 33
+
+# Channel mask of the "Fixed" mode: all LED channels of the device.
+[params]
+all_channels = 0x03
+
+# Two LED channels (Smart Device V2, HUE 2 Ambient, RGB & Fan Controller).
+[[zone]]
+name = "LED 1"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x01 }
+
+[[zone]]
+name = "LED 2"
+leds = 40
+resizable = [1, 40]
+params = { channel = 0x02 }
+
+[[device]]
+name = "NZXT HUE 2"
+kind = "led_strip"
+vid = 0x1e71
+pid = 0x2001
+params = { all_channels = 0x0f }
+zones = [
+  { name = "LED 1", leds = 40, resizable = [1, 40], params = { channel = 0x01 } },
+  { name = "LED 2", leds = 40, resizable = [1, 40], params = { channel = 0x02 } },
+  { name = "LED 3", leds = 40, resizable = [1, 40], params = { channel = 0x04 } },
+  { name = "LED 4", leds = 40, resizable = [1, 40], params = { channel = 0x08 } },
+]
+
+[[device]]
+name = "NZXT HUE 2 Ambient"
+kind = "led_strip"
+vid = 0x1e71
+pid = 0x2002
+
+[[device]]
+name = "NZXT Smart Device V2"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x2006
+
+[[device]]
+name = "NZXT Smart Device V2"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x200d
+
+[[device]]
+name = "NZXT Smart Device V2"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x200f
+
+[[device]]
+name = "NZXT RGB & Fan Controller"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x2009
+
+[[device]]
+name = "NZXT RGB & Fan Controller"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x200e
+
+[[device]]
+name = "NZXT RGB & Fan Controller"
+kind = "fan_hub"
+vid = 0x1e71
+pid = 0x2010
+
+[direct]
+order = "grb"
+scope = "zone"
+chunk = 20
+commit_scope = "zone"
+
+# LEDs 0-19 (0x10) and 20-39 (0x11) of one channel, zero-padded to 20 LEDs.
+[[direct.packet]]
+len = 64
+data = [0x22, "0x10 + chunk", "channel", 0x00, "colors:20"]
+
+# Apply the channel's LEDs ("super-fixed").
+[[direct.commit]]
+len = 64
+data = [0x22, 0xa0, "channel", 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x32, 0x00, 0x00, 0x01]
+
+[[mode]]
+name = "Fixed"
+colors = 1
+
+[[mode.packets]]
+len = 64
+data = [0x28, 0x03, "all_channels", 0x00, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, "c0.g", "c0.r", "c0.b"]
+
+# Smart Device V2 (device 2): channel LED 1 then LED 2, each 2 packets and the apply packet.
+[[example]]
+device = 2
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#010203"
+expect = [
+  "22 10 01 00 00 ff 00 ff 00 00 00 00 ff 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 11 01 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 a0 01 00 01 00 00 00 00 00 64 00 32 00 00 01 ..",
+  "22 10 02 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 11 02 00 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03",
+  "22 a0 02 00 01 00 00 00 00 00 64 00 32 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Fixed colour on all four HUE 2 channels (mask 0x0f), GRB.
+[[example]]
+device = 0
+what = "mode"
+mode = "Fixed"
+colors = ["#ff8000"]
+expect = [
+  "28 03 0f 00 00 02 00 00 01 00 80 ff 00 ..",
+]
