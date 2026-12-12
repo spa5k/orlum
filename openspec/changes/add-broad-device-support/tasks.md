@@ -27,8 +27,8 @@
 
 ## 5. Generic HID drivers
 
-- [ ] 5.1 Add `qmk_via` (design D5). Verify with golden tests on `RecordingTransport` for open, a colour frame and the unsupported-version path.
-- [ ] 5.2 Add `logitech_hidpp` (design D6). Verify with golden tests for feature lookup, a zone colour and a battery read.
+- [x] 5.1 Add `qmk_via` (design D5). Verify with golden tests on `RecordingTransport` for open, a colour frame and the unsupported-version path.
+- [x] 5.2 Add `logitech_hidpp` (design D6). Verify with golden tests for feature lookup, a zone colour and a battery read.
 
 ## 6. OpenRGB bridge
 
