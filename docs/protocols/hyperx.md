@@ -413,3 +413,23 @@ sections above. Where the two disagree, this section wins.
 ## Hardware result (2026-12-13)
 
 On the owner's Cloud Alpha Wireless (`03f0:098d`) the `21 bb 03/0b/0c` queries were first answered by nothing at all. After the dongle was unplugged and replugged, the same queries returned link connected, battery 88 % and not charging. The dongle can stop answering until it is replugged. The pack is now `verified`.
+
+## Corrections found while writing the packs (round 3)
+
+A third pass over OpenRGB while writing the round 3 packs found these errors in the
+sections above. Where the two disagree, this section wins.
+
+- QuadCast 2 S: the wire order is the list of LED indexes in OpenRGB's 9 x 12 matrix map,
+  so it is not row-major; the microphone is one linear run of 108 LEDs (five reports of 20
+  and one of 8). Every report is followed by one input read. OpenRGB re-sends the frame
+  after 1000 ms without an update.
+- Eve 1800: the colour report is `44 02 00 00` plus ten triplets (byte 2 is zero, not a
+  sequence number); interface 2; OpenRGB re-sends the frame after 50 ms without an update.
+- Alloy Origins 60 / 65: the init report carries 0x05 in byte 9 and a frame is five reports.
+- Alloy Origins pads a frame with reports whose first entry is `81 00 00 00`; Alloy Elite 2
+  pads with all-zero reports and writes the 0x81 marker at every slot, skipped ones included.
+- Alloy Origins Core: interface 2; the 380-byte frame goes out in reports
+  `01 A2 <sequence> 00 <length> <payload>` of up to 60 payload bytes; brightness is
+  `01 A7 00 00 01 <brightness>`.
+- QuadCast S / DuoCast: the apply report is `00 04 F2 00 00 00 00 00 00 01`, sent 15 ms
+  after the colour report; interface 0.
