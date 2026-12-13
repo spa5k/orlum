@@ -1,0 +1,83 @@
+# HyperX QuadCast 2 S: 108 LEDs in protocol order.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMicrophoneV2Controller/
+# HyperXMicrophoneV2Controller.cpp / .h, RGBController_HyperXMicrophoneV2.cpp and
+# HyperXMicrophoneV2ControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 64-byte output reports with report id 0x44 on
+# USB interface 1 (usage page 0xff13, usage 0xff00). Every update sends the direct header
+# [0x44, 0x01, 0x06] and then six colour reports [0x44, 0x02, packet 0..5, 0x00, up to 20 x
+# R G B] (the last carries the remaining 8 LEDs). The device answers each report with one
+# input report that echoes bytes 0-1 at offsets 14-15; it is read and discarded here.
+# The LEDs are the 108 wire positions in order: OpenRGB's 9 x 12 matrix map is a table of
+# wire indexes, so the wire order is not row-major and the microphone is one linear zone.
+# OpenRGB re-sends the frame when 1000 ms pass without an update, so keepalive_ms is 1000.
+# The save sequence (header 0x03, colour command 0x04, 0x42 0x02 frame-rate report and the
+# 0x40 0x01 end report) writes the colours to the microphone and is not used.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "hyperx_quadcast_2s"
+name = "HyperX QuadCast 2 S"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 1000
+
+[[device]]
+name = "HyperX QuadCast 2 S"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x02b5
+interface = { number = 1, usage_page = 0xff13, usage = 0xff00 }
+zones = [{ name = "Microphone", leds = 108 }]
+
+[direct]
+order = "rgb"
+chunk = 20
+
+# Direct header before the first colour report of every frame.
+[[direct.packet]]
+len = 64
+data = [0x44, 0x01, 0x06]
+when = "1 >> chunk"
+reply = { read = "input", len = 64 }
+
+# 20 LEDs per report, zero-padded to 20 in the last one.
+[[direct.packet]]
+len = 64
+data = [0x44, 0x02, "chunk", 0x00, "colors:20"]
+reply = { read = "input", len = 64 }
+
+# LEDs 0..21 of their own colour, the rest #010203.
+[[example]]
+what = "frame"
+colors = [
+  "#102030", "#112131", "#122232", "#132333", "#142434", "#152535", "#162636", "#172737",
+  "#182838", "#192939", "#1a2a3a", "#1b2b3b", "#1c2c3c", "#1d2d3d", "#1e2e3e", "#1f2f3f",
+  "#203040", "#213141", "#223242", "#233343", "#243444", "#253545",
+]
+fill = "#010203"
+expect = [
+  "44 01 06 ..",
+  "44 02 00 00 10 20 30 11 21 31 12 22 32 13 23 33 14 24 34 15 25 35 16 26 36 17 27 37 18 28 38 19 29 39 1a 2a 3a 1b 2b 3b 1c 2c 3c 1d 2d 3d 1e 2e 3e 1f 2f 3f 20 30 40 21 31 41 22 32 42 23 33 43",
+  "44 02 01 00 24 34 44 25 35 45 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03",
+  "44 02 02 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03",
+  "44 02 03 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03",
+  "44 02 04 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03",
+  "44 02 05 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+]
+
+# Every LED #abcdef.
+[[example]]
+what = "frame"
+fill = "#abcdef"
+expect = [
+  "44 01 06 ..",
+  "44 02 00 00 ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef",
+  "44 02 01 00 ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef",
+  "44 02 02 00 ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef",
+  "44 02 03 00 ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef",
+  "44 02 04 00 ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef",
+  "44 02 05 00 ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ab cd ef ..",
+]
