@@ -87,6 +87,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [SDK bridges: vendor SDK interface notes](sdk-bridges.md)
 - [SMBus DRAM RGB - generic notes](smbus-dram.md)
 - [SteelSeries protocol notes](steelseries.md)
+- [Sony protocol notes](sony-controllers.md)
 - [TeamGroup protocol notes](teamgroup.md)
 - [Thermaltake protocol notes](thermaltake.md)
 - [TP-Link Kasa legacy protocol (port 9999)](tp-link-kasa.md)
