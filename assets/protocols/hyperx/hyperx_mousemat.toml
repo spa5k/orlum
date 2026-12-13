@@ -1,0 +1,115 @@
+# HyperX Fury Ultra and Pulsefire Mat mousepads: 04 F2 + two 16-slot 81 R G B feature reports.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMousematController/
+# HyperXMousematControllerDetect.cpp, HyperXMousematController.cpp / .h and
+# RGBController_HyperXMousemat.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# On Windows OpenRGB opens interface 0 for Fury Ultra (0951:1705) and interface 1, usage page
+# 0xFF90, usage 0xFF00 for Pulsefire Mat (03f0:0f8d) and Pulsefire Mat RGB Mouse Pad XL
+# (0951:1741). Fury Ultra and Pulsefire Mat expose two zones (Underglow 15 LEDs, LED Strip 5
+# LEDs = 20 LEDs); Pulsefire Mat XL exposes one zone (Underglow 2 LEDs). Every update sends
+# three 65-byte HID feature reports (byte 0 = report id 0):
+#   1. `[0x00, 0x04, 0xf2, 0x00 * 6, 0x02]`
+#   2. `[0x00, (0x81, R, G, B) * 16]` for LEDs 0..15
+#   3. `[0x00, (0x81, R, G, B) * 16]` for LEDs 16..31
+# Slots past the device's LED count carry `0x81, 0x00, 0x00, 0x00` (OpenRGB's loop runs to 32
+# unconditionally; `color_bytes` zero-fills past the frame cleanly). OpenRGB re-sends the frame
+# after 50 ms without an update, so keepalive_ms is 50. Direct mode only; nothing is written to
+# device flash.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "hyperx_mousemat"
+name = "HyperX Fury Ultra / Pulsefire Mat"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 50
+
+[[device]]
+name = "HyperX Fury Ultra"
+kind = "mousepad"
+vid = 0x0951
+pid = 0x1705
+interface = { number = 0 }
+zones = [
+  { name = "Underglow", leds = 15 },
+  { name = "LED Strip", leds = 5 },
+]
+
+[[device]]
+name = "HyperX Pulsefire Mat"
+kind = "mousepad"
+vid = 0x03f0
+pid = 0x0f8d
+interface = { number = 1, usage_page = 0xff90, usage = 0xff00 }
+zones = [
+  { name = "Underglow", leds = 15 },
+  { name = "LED Strip", leds = 5 },
+]
+
+[[device]]
+name = "HyperX Pulsefire Mat RGB Mouse Pad XL"
+kind = "mousepad"
+vid = 0x0951
+pid = 0x1741
+interface = { number = 1, usage_page = 0xff90, usage = 0xff00 }
+zones = [
+  { name = "Underglow", leds = 2 },
+]
+
+[direct]
+order = "rgb"
+
+# SendDirect(): header 04 F2 (count = 2) + two 16-entry reports.
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [0x00, 0x04, 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02]
+
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:0:3",  0x81, "color_bytes:3:3",  0x81, "color_bytes:6:3",  0x81, "color_bytes:9:3",
+  0x81, "color_bytes:12:3", 0x81, "color_bytes:15:3", 0x81, "color_bytes:18:3", 0x81, "color_bytes:21:3",
+  0x81, "color_bytes:24:3", 0x81, "color_bytes:27:3", 0x81, "color_bytes:30:3", 0x81, "color_bytes:33:3",
+  0x81, "color_bytes:36:3", 0x81, "color_bytes:39:3", 0x81, "color_bytes:42:3", 0x81, "color_bytes:45:3",
+]
+
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:48:3", 0x81, "color_bytes:51:3", 0x81, "color_bytes:54:3", 0x81, "color_bytes:57:3",
+  0x81, "color_bytes:60:3", 0x81, "color_bytes:63:3", 0x81, "color_bytes:66:3", 0x81, "color_bytes:69:3",
+  0x81, "color_bytes:72:3", 0x81, "color_bytes:75:3", 0x81, "color_bytes:78:3", 0x81, "color_bytes:81:3",
+  0x81, "color_bytes:84:3", 0x81, "color_bytes:87:3", 0x81, "color_bytes:90:3", 0x81, "color_bytes:93:3",
+]
+
+# Fury Ultra (20 LEDs): LEDs 0..1 red and green, LEDs 2..19 #102030, slots 20..31 black with 0x81.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#102030"
+expect = [
+  "00 04 f2 00 00 00 00 00 00 02 ..",
+  "00 81 ff 00 00 81 00 ff 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+]
+
+# Pulsefire Mat RGB XL (2 LEDs): two colours, remaining 30 slots black with 0x81.
+[[example]]
+device = 2
+what = "frame"
+colors = ["#ff8000", "#0080ff"]
+expect = [
+  "00 04 f2 00 00 00 00 00 00 02 ..",
+  "00 81 ff 80 00 81 00 80 ff 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+]
