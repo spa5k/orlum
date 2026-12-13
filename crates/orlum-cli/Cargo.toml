@@ -11,6 +11,9 @@ default-run = "orlum"
 [lints]
 workspace = true
 
+[build-dependencies]
+embed-resource.workspace = true
+
 [dependencies]
 clap.workspace = true
 orlum-client.workspace = true

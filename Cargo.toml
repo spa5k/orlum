@@ -68,6 +68,8 @@ pcap-file = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde_path_to_error = "0.1"
 roxmltree = "0.21"
+# Build-time only: the Windows icon resource of the executables.
+embed-resource = "3"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

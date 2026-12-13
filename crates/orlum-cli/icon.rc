@@ -1,0 +1,2 @@
+// Win32 icon resource of the executables (see build.rs).
+1 ICON "../../assets/brand/orlum/app-icon/orlum.ico"
