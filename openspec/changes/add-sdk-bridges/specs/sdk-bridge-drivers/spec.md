@@ -58,6 +58,10 @@ SDK device types with no matching kind SHALL map to `other`.
 - **WHEN** `coreProps.json` is missing, or the address it names does not answer
 - **THEN** the GameSense bridge reports `app_not_running` (`app_missing` when the Engine folder does not exist) with a hint naming SteelSeries GG
 
+#### Scenario: Logitech classes
+- **WHEN** the Logitech engine library named under its `ServerBinary` registry entry loads and `LogiLedInitWithName` succeeds
+- **THEN** the Logitech bridge offers `perkey-keyboard` as a 6 x 21 bitmap matrix and `zone-keyboard`, `zone-mouse`, `zone-mousemat`, `zone-headset` and `zone-speaker` with one LED per documented zone, and takes control only with the first frame
+
 #### Scenario: Chroma service not answering
 - **WHEN** nothing answers on `localhost:54235`
 - **THEN** the Chroma bridge reports `app_not_running` within a few seconds with a hint naming Razer Synapse

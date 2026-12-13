@@ -233,7 +233,7 @@ across restarts; each backend documents what its key is.
 | --- | --- | --- | --- |
 | `sdk_icue` | iCUE SDK v4 | `iCUESDK.x64_2019.dll` from the iCUE install | per-LED; key = SDK device id |
 | `sdk_chroma` | Razer Chroma SDK | local REST | one device per Chroma class; heartbeat |
-| `sdk_logitech` | Logitech LED SDK | `LogitechLedEnginesWrapper.dll` from G HUB / LGS | per-key bitmap and zones; one device per class |
+| `sdk_logitech` | Logitech LED SDK | engine DLL named by `CLSID\{A6519E67-7632-4375-AFDF-CAA889744403}\ServerBinary` (G HUB / LGS) | per-key bitmap and zones; one device per class |
 | `sdk_gamesense` | SteelSeries GameSense | local HTTP, address from `coreProps.json` | per-key bitmap and zone events; heartbeat |
 | `sdk_aura` | ASUS Aura SDK | COM `aura.sdk`, late bound | one device per Aura device; key = type, name and ordinal |
 | `sdk_mysticlight` | MSI Mystic Light SDK | `MysticLight_SDK_x64.dll` | elevated host only (D1) |

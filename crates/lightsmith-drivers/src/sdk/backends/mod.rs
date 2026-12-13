@@ -25,7 +25,7 @@ mod loopback;
 // --- chroma ---
 mod chroma;
 // --- logitech ---
-// mod logitech;
+mod logitech;
 // --- gamesense ---
 mod gamesense;
 // --- aura ---
@@ -81,7 +81,7 @@ pub static BACKENDS: &[BackendEntry] = &[
     // --- chroma ---
     BackendEntry::new("chroma", chroma::make),
     // --- logitech ---
-    BackendEntry::stub("logitech"),
+    BackendEntry::new("logitech", logitech::make),
     // --- gamesense ---
     BackendEntry::new("gamesense", gamesense::make),
     // --- aura ---
