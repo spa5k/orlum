@@ -34,9 +34,12 @@ and covered by a unit test. The list is filled in as the packs land (see tasks 2
   some keyboards, the volume wheel (notes, "Avoid").
 - A process-wide mutex serialises Corsair HID traffic (the notes' `CorsairDeviceGuard` point):
   several Corsair devices misbehave under concurrent writes.
-- No profile, onboard-memory, fan, pump or firmware command is implemented.
+- No profile, onboard-memory, fan, pump or firmware command is implemented. The Commander Core
+  port-configuration write that OpenRGB sends at open is a persistent setting and is not sent;
+  colours are laid out by the LED counts the hub reports.
+- Keyboards are one linear zone `Keys` in wire order; key positions are a later change.
 - Sources: OpenRGB files tagged `GPL-2.0-or-later` and liquidctl (`GPL-3.0-or-later`) may be
-  ported with attribution. OpenLinkHub (GPL-3.0-only) and ckb-next (GPL-2.0-only unless its
+  ported with attribution. OpenLinkHub (GPL-3.0; used for facts only) and ckb-next (GPL-2.0-only unless its
   headers say otherwise) are used for protocol facts only.
 
 ## D4. MSI legacy variants

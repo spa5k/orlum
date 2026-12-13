@@ -26,7 +26,7 @@ shuts down.
 
 ### Requirement: Layout comes from the device where the protocol provides it
 `corsair_commander_core` SHALL read the connected LED count of each port from the device and
-publish one resizable-free zone per populated port. `corsair_icue_link` SHALL enumerate the child
+publish one fixed-size zone per populated port. `corsair_icue_link` SHALL enumerate the child
 devices the hub reports and publish one zone per child with the LED count of its type. A port or
 child the driver does not know SHALL be left out, not guessed.
 
@@ -36,7 +36,7 @@ child the driver does not know SHALL be left out, not guessed.
 
 #### Scenario: Unknown child type
 - **WHEN** an iCUE LINK hub reports a child type that is not in the driver's table
-- **THEN** that child gets no zone and a debug log line names the type
+- **THEN** that child and the children after it on the chain get no zone (their LED offsets are unknown), and a debug log line names the type
 
 ### Requirement: Corsair traffic is serialised
 Reports to Corsair HID devices from Corsair code drivers SHALL be sent under one process-wide lock.
