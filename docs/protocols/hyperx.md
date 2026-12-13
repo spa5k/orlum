@@ -409,3 +409,7 @@ sections above. Where the two disagree, this section wins.
 - Alloy Origins 2 65 has 74 LEDs, not 76.
 - Cloud II Wireless (03f0:0696 / 018b) is selected by usage ff90:0303; HeadsetControl hints interface 0, not 3.
 - Cloud III S Wireless (03f0:02cc) was missing from the device table; HeadsetControl supports its battery read.
+
+## Hardware result (2026-12-13)
+
+On the owner's Cloud Alpha Wireless (`03f0:098d`) the `21 bb 03/0b/0c` queries were first answered by nothing at all. After the dongle was unplugged and replugged, the same queries returned link connected, battery 88 % and not charging. The dongle can stop answering until it is replugged. The pack is now `verified`.
