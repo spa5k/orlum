@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+default-run = "lightsmith"
 
 [lints]
 workspace = true
@@ -27,6 +28,15 @@ serde_path_to_error.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+lightsmithd.workspace = true
+
 [[bin]]
 name = "lightsmith"
 path = "src/main.rs"
+
+# Window-less launcher of `lightsmith bridge run`, named by the per-user Run value
+# (add-sdk-bridges D7).
+[[bin]]
+name = "lightsmith-bridge"
+path = "src/bridge_launcher.rs"

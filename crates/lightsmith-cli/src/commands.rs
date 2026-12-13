@@ -391,6 +391,14 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
         },
         Command::Support(args) => crate::support::run(args, out).await,
         Command::Dev(args) => crate::dev::run(args, out).await,
+        Command::Bridge(args) => {
+            let g = crate::bridge::Globals {
+                standalone: globals.standalone,
+                instance: globals.instance.clone(),
+                timeout: std::time::Duration::from_millis(globals.timeout),
+            };
+            crate::bridge::run(args, g, out).await
+        }
     }
 }
 
