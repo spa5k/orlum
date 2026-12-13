@@ -50,6 +50,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [AMD graphics cards through ADLX](amd-adlx.md)
 - [ASRock protocol notes](asrock.md)
 - [Aqua Computer protocol notes](aqua-computer.md)
+- [Alienware protocol notes](alienware.md)
 - [ASUS protocol notes](asus.md)
 - [Aula protocol notes](aula.md)
 - [Compx protocol notes](compx.md)
