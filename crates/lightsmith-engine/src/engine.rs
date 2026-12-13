@@ -189,6 +189,13 @@ impl Engine {
                 nanoleaf: opts.config.nanoleaf.clone(),
             };
             // TODO(manager): drivers_cfg.hue = Some(hue_cfg.clone());
+            // `[smbus]` (experimental, off by default). PawnIO module files are also looked
+            // for in `<data_root>\pawnio\`.
+            if opts.config.smbus.enabled {
+                let mut smbus = opts.config.smbus.clone();
+                smbus.module_dirs.push(opts.paths.root().join("pawnio"));
+                drivers_cfg.smbus = Some(smbus);
+            }
         }
         // The default backend is the Hue driver; a host (or a test) may supply its own.
         let hue: Arc<dyn HueBackend> = match opts.hue_backend {

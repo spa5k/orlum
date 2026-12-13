@@ -12,6 +12,8 @@ pub mod i2c;
 pub mod net;
 #[cfg(all(windows, feature = "os-sensors"))]
 pub mod os;
+#[cfg(feature = "smbus")]
+pub mod smbus;
 pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;
@@ -140,6 +142,8 @@ pub enum Candidate {
     NetLight(net::lights::NetLightCandidate),
     #[cfg(all(windows, feature = "os-sensors"))]
     Os(os::OsCandidate),
+    #[cfg(feature = "smbus")]
+    Smbus(smbus::SmbusCandidate),
 }
 
 impl Candidate {
@@ -158,7 +162,14 @@ impl Candidate {
             Self::NetLight(c) => c.label(),
             #[cfg(all(windows, feature = "os-sensors"))]
             Self::Os(c) => c.label(),
-            #[cfg(not(any(feature = "virtual", feature = "hid", feature = "net")))]
+            #[cfg(feature = "smbus")]
+            Self::Smbus(c) => c.label(),
+            #[cfg(not(any(
+                feature = "virtual",
+                feature = "hid",
+                feature = "net",
+                feature = "smbus"
+            )))]
             _ => match *self {},
         }
     }
@@ -498,6 +509,9 @@ pub struct DriversConfig {
     /// `Some` enables the read-only `os` sensor bus (`[sensors]`, Windows only).
     #[cfg(all(windows, feature = "os-sensors"))]
     pub sensors: Option<os::OsConfig>,
+    /// `Some` with `enabled = true` enables the experimental `smbus` bus (`[smbus]`).
+    #[cfg(feature = "smbus")]
+    pub smbus: Option<smbus::SmbusConfig>,
 }
 
 impl DriversConfig {
@@ -588,6 +602,12 @@ fn buses_ungated(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
         list.push(Box::new(
             os::OsBus::new(os_cfg.clone()).with_gate(cfg.gate.clone()),
         ));
+    }
+    #[cfg(feature = "smbus")]
+    if let Some(smbus_cfg) = &cfg.smbus
+        && smbus_cfg.enabled
+    {
+        list.push(smbus::bus(smbus_cfg));
     }
     let _ = cfg;
     list
