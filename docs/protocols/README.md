@@ -56,6 +56,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [Corsair protocol notes](corsair.md)
 - [Deepcool protocol notes](deepcool.md)
 - [Ducky protocol notes](ducky.md)
+- [EK protocol notes](ek.md)
 - [Elgato protocol notes](elgato.md)
 - [Endgame Gear protocol notes](endgame-gear.md)
 - [EVGA protocol notes](evga.md)
