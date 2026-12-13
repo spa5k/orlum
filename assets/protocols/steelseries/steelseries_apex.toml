@@ -1,0 +1,220 @@
+# SteelSeries Apex 5 / 7 / Pro / Pro TKL 2023 / Pro TKL Gen 3 / Pro 3: per-key direct frames.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp,
+# SteelSeriesDevices.h, SteelSeriesApexBaseController.h / .cpp, SteelSeriesApexRegions.h and
+# SteelSeriesApexController/SteelSeriesApexController.cpp / .h / RGBController_SteelSeriesApex.cpp
+# (all SPDX GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Wired keyboards open USB interface 1; wireless models open interface 3, usage page 0xFFC0,
+# usage 1. Direct lighting sends one 643-byte feature report (byte 0 = report id 0):
+# `[0x00, cmd, count, (key_code, R, G, B) * 112, 0x00...]`, where the 112 key codes are the
+# fixed `keys[]` table in SteelSeriesApexController.cpp (not row-major, so the zone is one
+# linear "Keys" zone of 112 LEDs with a `wire` table). Command byte `cmd`:
+# - Gen 1 (Apex 5, 7, 7 TKL, Pro, and Apex Pro 3 1038:1640 — OpenRGB does not list 0x1640 in
+#   `protocol_map`, so it runs the Gen 1 path): `0x3A`, no init, release/Onboard `0x3B`.
+# - Gen 2 wired (Apex Pro TKL 2023 Wired): `0x40`, no init, release/Onboard `0x3B`.
+# - Gen 3 wired (Apex Pro TKL Gen 3 Wired): 65-byte feature init `0x4B`, direct `0x40`,
+#   release/Onboard `0x41`.
+# - Gen 3 wireless (Apex Pro TKL 2023 Wireless, Pro TKL Gen 3 Wireless): 65-byte feature init
+#   `0x4B`, direct `0x61`, release/Onboard `0x41`.
+# Release and the "Onboard" mode send a 65-byte output report `[0x00, reset]` to hand lighting
+# back to the already-active onboard profile without switching profiles or writing flash.
+#
+# Left out on purpose:
+# - Apex Pro TKL (1038:1614), Apex 9 TKL (1038:1634) and Apex 9 Mini (1038:1620): OpenRGB reads
+#   the firmware version via output report 0x90 and switches to Gen 3 at firmware >= 1.19.7
+#   (changing the init/reset commands and, on 1038:1614, the direct command 0x3A vs 0x40).
+# - Onboard brightness (0x23 / 0xA3) and profile selection (0x89): omitted.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "steelseries_apex"
+name = "SteelSeries Apex 5 / 7 / Pro / Gen 3"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 1
+
+[params]
+cmd = 0x3a
+reset = 0x3b
+gen3_init = 0
+
+[[zone]]
+name = "Keys"
+leds = 112
+wire = [
+  "0x04..=0x30",
+  "0x32..=0x52",
+  0x64,
+  "0xe0..=0xe7",
+  0xf0,
+  0x31,
+  "0x87..=0x8b",
+  "0x53..=0x63",
+  0xfb,
+]
+
+# Gen 1 (0x3A direct, 0x3B onboard, no init).
+[[device]]
+name = "SteelSeries Apex 5"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x161c
+
+[[device]]
+name = "SteelSeries Apex 7"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1612
+
+[[device]]
+name = "SteelSeries Apex 7 TKL"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1618
+
+[[device]]
+name = "SteelSeries Apex Pro"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1610
+
+[[device]]
+name = "SteelSeries Apex Pro 3"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1640
+
+# Gen 2 wired (0x40 direct, 0x3B onboard, no init).
+[[device]]
+name = "SteelSeries Apex Pro TKL 2023 Wired"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1628
+params = { cmd = 0x40 }
+
+# Gen 3 wireless (0x4B init, 0x61 direct, 0x41 onboard).
+[[device]]
+name = "SteelSeries Apex Pro TKL 2023 Wireless"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1630
+interface = { number = 3, usage_page = 0xffc0, usage = 0x01 }
+params = { cmd = 0x61, reset = 0x41, gen3_init = 1 }
+
+[[device]]
+name = "SteelSeries Apex Pro TKL 2023 Wireless"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1632
+interface = { number = 3, usage_page = 0xffc0, usage = 0x01 }
+params = { cmd = 0x61, reset = 0x41, gen3_init = 1 }
+
+# Gen 3 wired (0x4B init, 0x40 direct, 0x41 onboard).
+[[device]]
+name = "SteelSeries Apex Pro TKL Gen 3 Wired"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1642
+params = { cmd = 0x40, reset = 0x41, gen3_init = 1 }
+
+# Gen 3 wireless (0x4B init, 0x61 direct, 0x41 onboard).
+[[device]]
+name = "SteelSeries Apex Pro TKL Gen 3 Wireless"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1644
+interface = { number = 3, usage_page = 0xffc0, usage = 0x01 }
+params = { cmd = 0x61, reset = 0x41, gen3_init = 1 }
+
+[[device]]
+name = "SteelSeries Apex Pro TKL Gen 3 Wireless"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1646
+interface = { number = 3, usage_page = 0xffc0, usage = 0x01 }
+params = { cmd = 0x61, reset = 0x41, gen3_init = 1 }
+
+[direct]
+order = "rgb"
+entry = ["wire", "r", "g", "b"]
+
+# SendInitialization(): Gen 3 feature report 0x4B.
+[[direct.init]]
+write = "feature"
+len = 65
+data = [0x00, 0x4b]
+when = "gen3_init"
+
+# SetLEDsDirect(): 643-byte feature report with 112 (key, R, G, B) entries.
+[[direct.packet]]
+write = "feature"
+len = 643
+data = [0x00, "cmd", "count", "entries:112"]
+
+# SendDeinitialization(): release keys back to the active onboard profile.
+[[direct.release]]
+len = 65
+data = [0x00, "reset"]
+
+[[mode]]
+name = "Onboard"
+packets = [
+  { len = 65, data = [0x00, "reset"] },
+]
+
+# Gen 1 (Apex 5): key 0 (0x04) red, key 1 (0x05) green, rest black.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+expect = [
+  "00 3a 70 04 ff 00 00 05 00 ff 00 06 00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 00 00 00 1a 00 00 00 1b 00 00 00 1c 00 00 00 1d 00 00 00 1e 00 00 00 1f 00 00 00 20 00 00 00 21 00 00 00 22 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00 27 00 00 00 28 00 00 00 29 00 00 00 2a 00 00 00 2b 00 00 00 2c 00 00 00 2d 00 00 00 2e 00 00 00 2f 00 00 00 30 00 00 00 32 00 00 00 33 00 00 00 34 00 00 00 35 00 00 00 36 00 00 00 37 00 00 00 38 00 00 00 39 00 00 00 3a 00 00 00 3b 00 00 00 3c 00 00 00 3d 00 00 00 3e 00 00 00 3f 00 00 00 40 00 00 00 41 00 00 00 42 00 00 00 43 00 00 00 44 00 00 00 45 00 00 00 46 00 00 00 47 00 00 00 48 00 00 00 49 00 00 00 4a 00 00 00 4b 00 00 00 4c 00 00 00 4d 00 00 00 4e 00 00 00 4f 00 00 00 50 00 00 00 51 00 00 00 52 00 00 00 64 00 00 00 e0 00 00 00 e1 00 00 00 e2 00 00 00 e3 00 00 00 e4 00 00 00 e5 00 00 00 e6 00 00 00 e7 00 00 00 f0 00 00 00 31 00 00 00 87 00 00 00 88 00 00 00 89 00 00 00 8a 00 00 00 8b 00 00 00 53 00 00 00 54 00 00 00 55 00 00 00 56 00 00 00 57 00 00 00 58 00 00 00 59 00 00 00 5a 00 00 00 5b 00 00 00 5c 00 00 00 5d 00 00 00 5e 00 00 00 5f 00 00 00 60 00 00 00 61 00 00 00 62 00 00 00 63 00 00 00 fb 00 00 00 ..",
+]
+
+# Gen 2 wired (Apex Pro TKL 2023 Wired): key 0 orange, rest #102030; no init report.
+[[example]]
+device = 5
+what = "frame"
+fill = "#102030"
+colors = ["#ff8000"]
+expect = [
+  "00 40 70 04 ff 80 00 05 10 20 30 06 10 20 30 07 10 20 30 08 10 20 30 09 10 20 30 0a 10 20 30 0b 10 20 30 0c 10 20 30 0d 10 20 30 0e 10 20 30 0f 10 20 30 10 10 20 30 11 10 20 30 12 10 20 30 13 10 20 30 14 10 20 30 15 10 20 30 16 10 20 30 17 10 20 30 18 10 20 30 19 10 20 30 1a 10 20 30 1b 10 20 30 1c 10 20 30 1d 10 20 30 1e 10 20 30 1f 10 20 30 20 10 20 30 21 10 20 30 22 10 20 30 23 10 20 30 24 10 20 30 25 10 20 30 26 10 20 30 27 10 20 30 28 10 20 30 29 10 20 30 2a 10 20 30 2b 10 20 30 2c 10 20 30 2d 10 20 30 2e 10 20 30 2f 10 20 30 30 10 20 30 32 10 20 30 33 10 20 30 34 10 20 30 35 10 20 30 36 10 20 30 37 10 20 30 38 10 20 30 39 10 20 30 3a 10 20 30 3b 10 20 30 3c 10 20 30 3d 10 20 30 3e 10 20 30 3f 10 20 30 40 10 20 30 41 10 20 30 42 10 20 30 43 10 20 30 44 10 20 30 45 10 20 30 46 10 20 30 47 10 20 30 48 10 20 30 49 10 20 30 4a 10 20 30 4b 10 20 30 4c 10 20 30 4d 10 20 30 4e 10 20 30 4f 10 20 30 50 10 20 30 51 10 20 30 52 10 20 30 64 10 20 30 e0 10 20 30 e1 10 20 30 e2 10 20 30 e3 10 20 30 e4 10 20 30 e5 10 20 30 e6 10 20 30 e7 10 20 30 f0 10 20 30 31 10 20 30 87 10 20 30 88 10 20 30 89 10 20 30 8a 10 20 30 8b 10 20 30 53 10 20 30 54 10 20 30 55 10 20 30 56 10 20 30 57 10 20 30 58 10 20 30 59 10 20 30 5a 10 20 30 5b 10 20 30 5c 10 20 30 5d 10 20 30 5e 10 20 30 5f 10 20 30 60 10 20 30 61 10 20 30 62 10 20 30 63 10 20 30 fb 10 20 30 ..",
+]
+
+# Gen 3 wireless (Apex Pro TKL 2023 Wireless): 0x4B init then 0x61 direct frame.
+[[example]]
+device = 6
+what = "frame"
+colors = ["#0000ff"]
+expect = [
+  "00 4b ..",
+  "00 61 70 04 00 00 ff 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 00 00 00 1a 00 00 00 1b 00 00 00 1c 00 00 00 1d 00 00 00 1e 00 00 00 1f 00 00 00 20 00 00 00 21 00 00 00 22 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00 27 00 00 00 28 00 00 00 29 00 00 00 2a 00 00 00 2b 00 00 00 2c 00 00 00 2d 00 00 00 2e 00 00 00 2f 00 00 00 30 00 00 00 32 00 00 00 33 00 00 00 34 00 00 00 35 00 00 00 36 00 00 00 37 00 00 00 38 00 00 00 39 00 00 00 3a 00 00 00 3b 00 00 00 3c 00 00 00 3d 00 00 00 3e 00 00 00 3f 00 00 00 40 00 00 00 41 00 00 00 42 00 00 00 43 00 00 00 44 00 00 00 45 00 00 00 46 00 00 00 47 00 00 00 48 00 00 00 49 00 00 00 4a 00 00 00 4b 00 00 00 4c 00 00 00 4d 00 00 00 4e 00 00 00 4f 00 00 00 50 00 00 00 51 00 00 00 52 00 00 00 64 00 00 00 e0 00 00 00 e1 00 00 00 e2 00 00 00 e3 00 00 00 e4 00 00 00 e5 00 00 00 e6 00 00 00 e7 00 00 00 f0 00 00 00 31 00 00 00 87 00 00 00 88 00 00 00 89 00 00 00 8a 00 00 00 8b 00 00 00 53 00 00 00 54 00 00 00 55 00 00 00 56 00 00 00 57 00 00 00 58 00 00 00 59 00 00 00 5a 00 00 00 5b 00 00 00 5c 00 00 00 5d 00 00 00 5e 00 00 00 5f 00 00 00 60 00 00 00 61 00 00 00 62 00 00 00 63 00 00 00 fb 00 00 00 ..",
+]
+
+# Gen 3 wired (Apex Pro TKL Gen 3 Wired): 0x4B init then 0x40 direct frame.
+[[example]]
+device = 8
+what = "frame"
+colors = ["#abcdef"]
+expect = [
+  "00 4b ..",
+  "00 40 70 04 ab cd ef 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 0f 00 00 00 10 00 00 00 11 00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 00 00 00 1a 00 00 00 1b 00 00 00 1c 00 00 00 1d 00 00 00 1e 00 00 00 1f 00 00 00 20 00 00 00 21 00 00 00 22 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00 27 00 00 00 28 00 00 00 29 00 00 00 2a 00 00 00 2b 00 00 00 2c 00 00 00 2d 00 00 00 2e 00 00 00 2f 00 00 00 30 00 00 00 32 00 00 00 33 00 00 00 34 00 00 00 35 00 00 00 36 00 00 00 37 00 00 00 38 00 00 00 39 00 00 00 3a 00 00 00 3b 00 00 00 3c 00 00 00 3d 00 00 00 3e 00 00 00 3f 00 00 00 40 00 00 00 41 00 00 00 42 00 00 00 43 00 00 00 44 00 00 00 45 00 00 00 46 00 00 00 47 00 00 00 48 00 00 00 49 00 00 00 4a 00 00 00 4b 00 00 00 4c 00 00 00 4d 00 00 00 4e 00 00 00 4f 00 00 00 50 00 00 00 51 00 00 00 52 00 00 00 64 00 00 00 e0 00 00 00 e1 00 00 00 e2 00 00 00 e3 00 00 00 e4 00 00 00 e5 00 00 00 e6 00 00 00 e7 00 00 00 f0 00 00 00 31 00 00 00 87 00 00 00 88 00 00 00 89 00 00 00 8a 00 00 00 8b 00 00 00 53 00 00 00 54 00 00 00 55 00 00 00 56 00 00 00 57 00 00 00 58 00 00 00 59 00 00 00 5a 00 00 00 5b 00 00 00 5c 00 00 00 5d 00 00 00 5e 00 00 00 5f 00 00 00 60 00 00 00 61 00 00 00 62 00 00 00 63 00 00 00 fb 00 00 00 ..",
+]
+
+# Onboard mode on Gen 1 (0x3B) and Gen 3 (0x41).
+[[example]]
+device = 0
+what = "mode"
+mode = "Onboard"
+expect = ["00 3b .."]
+
+[[example]]
+device = 8
+what = "mode"
+mode = "Onboard"
+expect = ["00 41 .."]
