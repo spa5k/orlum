@@ -254,6 +254,7 @@ chunk = 20               # LEDs per packet (default: the whole scope in one pack
 by_row = false           # split matrix zones into one chunk per row (row variable set)
 skip_unchanged = true    # default: do not resend a frame (or zone) that did not change
 commit_scope = "zone"    # "frame" (default): commit once per frame; "zone": after each zone
+max_sum = 460            # optional LED limiter: see below
 init = [ ... ]           # sent before the first frame, and again after a hardware mode
 packet = [ ... ]         # sent for every chunk
 commit = [ ... ]         # sent after the chunks
@@ -266,6 +267,10 @@ unchanged zones are skipped; with `commit_scope = "zone"` the commit follows eac
 and sees that zone's variables (`last` is 1 for the last zone sent in the frame).
 
 `packet` needs at least one template; `init`, `commit` and `release` may be empty.
+
+`max_sum` (1 to 764) is a limiter for hardware whose LEDs must not run at full white. A colour
+whose `r + g + b` is above it has all three channels scaled by `max_sum / (r + g + b)`, rounded
+down, before the packets are built, so the hue is kept. Examples show the bytes after scaling.
 
 ## `[[mode]]`: hardware modes
 
@@ -358,5 +363,6 @@ The format follows the add-broad-device-support design (D3), with these addition
 - Mode colour variables `c<N>.r|g|b` count from 0.
 - `direct.commit_scope` (`frame` or `zone`) and `direct.by_row`.
 - `pad` on templates.
+- `direct.max_sum` (add-native-drivers-round-3, design D2).
 - Colour tokens are allowed only in `direct.packet`, a checksum may not cover its own byte,
   and params may not shadow built-in variables.

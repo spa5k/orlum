@@ -434,6 +434,22 @@ pub fn render_release(direct: &Direct, layout: &Layout<'_>) -> Result<Vec<Packet
     render_device_templates(direct, &direct.release, layout)
 }
 
+/// `c` with its channels scaled down so that `r + g + b` is at most `max_sum` (the hue is
+/// kept; channels round down).
+pub fn limit_sum(c: Rgb, max_sum: u16) -> Rgb {
+    let sum = u32::from(c.r) + u32::from(c.g) + u32::from(c.b);
+    let max = u32::from(max_sum);
+    if sum <= max {
+        return c;
+    }
+    let scale = |v: u8| u8::try_from(u32::from(v) * max / sum).unwrap_or(u8::MAX);
+    Rgb {
+        r: scale(c.r),
+        g: scale(c.g),
+        b: scale(c.b),
+    }
+}
+
 /// The packets of one frame: `packet` per chunk, then `commit`. With `include` (one flag per
 /// zone, `scope = "zone"` only) zones whose flag is `false` are left out.
 pub fn render_frame(
@@ -449,6 +465,14 @@ pub fn render_frame(
             colors.len()
         )));
     }
+    let limited: Vec<Rgb>;
+    let colors = match direct.max_sum {
+        Some(max) => {
+            limited = colors.iter().map(|&c| limit_sum(c, max)).collect();
+            limited.as_slice()
+        }
+        None => colors,
+    };
     let scopes: Vec<ScopePlan> = plan(direct, layout)
         .into_iter()
         .filter(|s| match (s.zone, include) {

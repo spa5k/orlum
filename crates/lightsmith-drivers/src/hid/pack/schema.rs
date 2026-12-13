@@ -250,6 +250,9 @@ pub struct DirectDef {
     pub skip_unchanged: bool,
     #[serde(default)]
     pub commit_scope: CommitScope,
+    /// Per-LED limit on `r + g + b`; brighter colours are scaled down to it.
+    #[serde(default)]
+    pub max_sum: Option<u16>,
     #[serde(default)]
     pub init: Vec<PacketDef>,
     #[serde(default)]

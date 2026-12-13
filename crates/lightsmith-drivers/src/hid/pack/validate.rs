@@ -704,6 +704,11 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
             {
                 return bad("direct.chunk", format!("must be 1..={MAX_ZONE_LEDS}"));
             }
+            if let Some(m) = d.max_sum
+                && !(1..=764).contains(&m)
+            {
+                return bad("direct.max_sum", "must be 1..=764");
+            }
             if d.packet.is_empty() {
                 return bad(
                     "direct.packet",
@@ -717,6 +722,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 by_row: d.by_row,
                 skip_unchanged: d.skip_unchanged,
                 commit_scope: d.commit_scope,
+                max_sum: d.max_sum,
                 init: compile_list("direct.init", &d.init, false)?,
                 packet: compile_list("direct.packet", &d.packet, true)?,
                 commit: compile_list("direct.commit", &d.commit, false)?,

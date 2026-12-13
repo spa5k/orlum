@@ -368,8 +368,9 @@ They win over the sections above as well.
   the edge subchannel 48 (144 bytes). This hub's limiter is not the 460 sum: a grey colour
   (`R == G == B`) above 153 is clamped to 153.
 - Limiters (sections 3 and 4): the SL V2 and SL Infinity limiter (`R + G + B > 460`, i.e. white
-  capped near 60 %) and the AL limiter are host-side colour scaling that the pack format cannot
-  express, so the hub packs send bright colours unscaled.
+  capped near 60 %) and the AL limiter are host-side colour scaling. The packs
+  reproduce them with `direct.max_sum` (460; 459 for the AL hub, which gives the same
+  (153, 153, 153) white and also scales bright non-grey colours).
 - GA II Trinity (section 6): OpenRGB's Direct mode is the static mode `0x03` and defaults to
   hardware brightness `2` (50 %) without scaling colours on the host. liquidctl's GA II driver
   (`driver/ga2_lcd.py`, GPL-3.0-or-later, for the GA II LCD `0416:7395`, an id OpenRGB does not

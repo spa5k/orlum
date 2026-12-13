@@ -639,6 +639,33 @@ checksum = { algo = "xor", from = 2, to = 87, at = 88 }
 // ---------------------------------------------------------------------------------------
 
 #[test]
+fn direct_max_sum_scales_bright_colours() {
+    let rgb = |r, g, b| lightsmith_core::Rgb { r, g, b };
+    // At or under the limit: unchanged.
+    assert_eq!(render::limit_sum(rgb(255, 0, 0), 460), rgb(255, 0, 0));
+    assert_eq!(render::limit_sum(rgb(200, 200, 60), 460), rgb(200, 200, 60));
+    // White at 460 is 153 per channel; the hue of a mixed colour is kept.
+    assert_eq!(
+        render::limit_sum(rgb(255, 255, 255), 460),
+        rgb(153, 153, 153)
+    );
+    assert_eq!(render::limit_sum(rgb(255, 255, 0), 460), rgb(230, 230, 0));
+    // The frame renderer applies it per LED.
+    let text = zone_pack(ZONE_DIRECT).replace("[direct]\n", "[direct]\nmax_sum = 30\n");
+    assert!(text.contains("max_sum"));
+    let p = load(&text);
+    let direct = p.direct.as_ref().expect("direct");
+    let layout = Layout::default_for(&p.devices[0]);
+    let packets = render::render_frame(direct, &layout, &frame_of(43), None).expect("frame");
+    // LED 0 is (0, 1, 2): under the limit. LED 20 is (20, 21, 22): sum 63, scaled by 30/63.
+    assert_eq!(packets[0].bytes[9..12], [0, 1, 2]);
+    assert_eq!(packets[1].bytes[9..12], [9, 10, 10]);
+    // Out of range.
+    let bad = zone_pack(ZONE_DIRECT).replace("[direct]\n", "[direct]\nmax_sum = 765\n");
+    let _ = reject(&bad);
+}
+
+#[test]
 fn every_embedded_pack_validates_and_its_examples_match() {
     assert!(
         !embedded_sources().is_empty(),

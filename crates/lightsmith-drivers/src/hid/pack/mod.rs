@@ -94,6 +94,8 @@ pub struct Direct {
     pub by_row: bool,
     pub skip_unchanged: bool,
     pub commit_scope: CommitScope,
+    /// Per-LED limit on `r + g + b` (1..=764); `None` sends colours as given.
+    pub max_sum: Option<u16>,
     pub init: Vec<Template>,
     pub packet: Vec<Template>,
     pub commit: Vec<Template>,

@@ -15,11 +15,10 @@
 # The detector routes AL V2 (0cf2:a104) to this controller. liquidctl (lianli_uni.py,
 # GPL-3.0-or-later) lists the same ids and reads fan speeds from the same report for SL V2
 # and AL V2; its speed packets are never sent here.
-# Left out on purpose: OpenRGB's "limiter to protect LEDs" (a colour whose channels add up to
-# more than 460 is scaled down before sending, i.e. white is capped at about 60 %) cannot be
-# expressed in a pack, so bright colours are sent unscaled; and where OpenRGB sends
-# uninitialised bytes for the LEDs between the zone length and the end of the last fan, this
-# pack sends zeros.
+# OpenRGB's "limiter to protect LEDs" (a colour whose channels add up to more than 460 is
+# scaled down before sending, i.e. white is capped at about 60 %) is `max_sum = 460` below.
+# Where OpenRGB sends uninitialised bytes for the LEDs between the zone length and the end of
+# the last fan, this pack sends zeros.
 # Nothing here writes to device memory and no fan-speed or pump packet is sent.
 # Golden vectors were computed independently from the byte layout above.
 
@@ -82,6 +81,7 @@ pid = 0xa104
 order = "rbg"
 scope = "zone"
 commit_scope = "zone"
+max_sum = 460
 
 # Start of a channel: fans = LEDs rounded up to whole fans of 16 (evaluated left to right:
 # ((count - 1) >> 4) + (channel << 4) + 1).

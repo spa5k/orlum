@@ -19,9 +19,10 @@
 # id with firmware v1.0 is a different device that takes USB control transfers, and older
 # AL firmware is not supported at all; a pack cannot read the product string, so this pack
 # also matches those hubs and its reports would go unanswered there.
-# Left out on purpose: OpenRGB's limiter for this hub (grey colours above 153 are clamped to
-# 153) cannot be expressed in a pack, and where OpenRGB sends uninitialised bytes for the
-# LEDs between the zone length and the end of the last fan this pack sends zeros.
+# OpenRGB's limiter for this hub clamps grey colours above 153 to 153. `max_sum = 459` below
+# gives the same white (153, 153, 153) and, more cautiously, also scales other colours whose
+# channels add up to more than 459. Where OpenRGB sends uninitialised bytes for the LEDs
+# between the zone length and the end of the last fan this pack sends zeros.
 # liquidctl (lianli_uni.py, GPL-3.0-or-later) lists the same id; its speed packets are never
 # sent here. Nothing here writes to device memory.
 # Golden vectors were computed independently from the byte layout above.
@@ -97,6 +98,7 @@ pid = 0xa101
 order = "rbg"
 scope = "zone"
 commit_scope = "zone"
+max_sum = 459
 
 # Start of a subchannel. Fans = LED count rounded up to whole fans, i.e.
 # floor((count - 1) / LEDs per fan) + 1, computed as ((count - 1) * fan_mul) >> fan_shift:
