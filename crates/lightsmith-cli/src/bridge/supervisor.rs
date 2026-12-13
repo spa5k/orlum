@@ -158,10 +158,9 @@ impl Watchdog {
         if self.stopping {
             return Action::Exit(0);
         }
-        // A crash is attributed to the bridge that was inside a vendor call.
-        let culprit = killed
-            .flatten()
-            .or_else(|| self.inside.keys().next().cloned());
+        // A hang or crash is attributed to the bridge that was inside a vendor call; an
+        // ordinary exit code blames nobody.
+        let culprit = blame(killed, code, self.inside.keys().next().map(String::as_str));
         if let Some(b) = culprit {
             let list = self.failures.entry(b.clone()).or_default();
             list.push_back(now);
@@ -188,6 +187,28 @@ impl Watchdog {
     }
 }
 
+/// Whether a worker exit is a crash: an NTSTATUS error code (0xC0000000 and above, such as
+/// an access violation inside a vendor library), or no exit code at all. The worker's own
+/// exit codes (1-10) are ordinary exits.
+pub fn crashed(code: Option<i32>) -> bool {
+    code.is_none_or(|c| u32::from_ne_bytes(c.to_ne_bytes()) >= 0xC000_0000)
+}
+
+/// The bridge a worker exit counts against (towards `--without`). After a watchdog kill
+/// (`killed` is `Some`): the bridge that hung, else the one inside a call. After a crash:
+/// the bridge inside a call. After an ordinary exit: nobody.
+pub fn blame(
+    killed: Option<Option<String>>,
+    code: Option<i32>,
+    inside: Option<&str>,
+) -> Option<String> {
+    match killed {
+        Some(culprit) => culprit.or_else(|| inside.map(str::to_owned)),
+        None if crashed(code) => inside.map(str::to_owned),
+        None => None,
+    }
+}
+
 #[cfg(windows)]
 pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
     imp::run(args, instance).await
@@ -211,6 +232,8 @@ mod imp {
     use super::{Action, Event, RunArgs, Watchdog};
 
     const TICK: Duration = Duration::from_millis(250);
+    /// How long the output of an exited worker is read before its exit is handled.
+    const EOF_WAIT: Duration = Duration::from_secs(1);
     /// How long a stopping worker may take to release its devices.
     const STOP_GRACE: Duration = Duration::from_secs(8);
 
@@ -296,6 +319,26 @@ mod imp {
                     }
                 }
                 if let Some(status) = child.try_wait().ok().flatten() {
+                    // Read what the worker wrote before it exited (an in-flight `leave`)
+                    // first, so the exit is not blamed on a bridge that had left its call.
+                    let end = Instant::now() + EOF_WAIT;
+                    'eof: loop {
+                        loop {
+                            match rx.try_recv() {
+                                Ok(Msg::Line(l)) => {
+                                    dog.handle(Instant::now(), Event::Line(l));
+                                }
+                                Ok(Msg::Eof) | Err(mpsc::TryRecvError::Disconnected) => {
+                                    break 'eof;
+                                }
+                                Err(mpsc::TryRecvError::Empty) => break,
+                            }
+                        }
+                        if Instant::now() >= end {
+                            break;
+                        }
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
                     break dog.handle(Instant::now(), Event::Exited(status.code()));
                 }
                 if stop_sent.is_some_and(|t| t.elapsed() >= STOP_GRACE) {
@@ -494,6 +537,45 @@ mod tests {
         d.handle(now, Event::Started);
         d.stop();
         assert_eq!(d.handle(now, Event::Exited(Some(1))), Action::Exit(0));
+    }
+
+    #[test]
+    fn blame_only_hangs_and_crashes() {
+        let icue = Some("icue");
+        // Watchdog kill: the hung bridge, else the one inside a call.
+        assert_eq!(
+            blame(Some(Some("chroma".into())), None, icue),
+            Some("chroma".into())
+        );
+        assert_eq!(blame(Some(None), Some(1), icue), Some("icue".into()));
+        assert_eq!(blame(Some(None), None, None), None);
+        // Crash: NTSTATUS error codes (access violation, stack overflow, fail-fast).
+        for code in [0xC000_0005u32, 0xC000_00FD, 0xC000_0409, 0xFFFF_FFFF] {
+            let code = i32::from_ne_bytes(code.to_ne_bytes());
+            assert!(crashed(Some(code)), "{code:#x}");
+            assert_eq!(blame(None, Some(code), icue), Some("icue".into()));
+        }
+        assert!(crashed(None));
+        // Ordinary exits (already_exists, internal, usage, ...) blame nobody.
+        for code in 0..=10 {
+            assert!(!crashed(Some(code)));
+            assert_eq!(blame(None, Some(code), icue), None);
+        }
+    }
+
+    #[test]
+    fn ordinary_exit_inside_a_call_does_not_ban() {
+        let t0 = Instant::now();
+        let mut d = Watchdog::new(t0, &[]);
+        for i in 0..3 {
+            let now = t0 + s(i * 10);
+            d.handle(now, Event::Started);
+            d.handle(now, Event::Line("enter icue".into()));
+            match d.handle(now, Event::Exited(Some(9))) {
+                Action::Restart { without, .. } => assert!(without.is_empty()),
+                other => panic!("unexpected {other:?}"),
+            }
+        }
     }
 
     #[test]

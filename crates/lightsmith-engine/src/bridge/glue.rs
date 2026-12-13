@@ -7,14 +7,15 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use lightsmith_core::{DeviceId, DeviceStatus, Error, ErrorCode, Result, StatusInfo};
+use lightsmith_core::{DeviceId, DeviceKind, DeviceStatus, Error, ErrorCode, Result, StatusInfo};
 use lightsmith_drivers::sdk::BUS;
 use lightsmith_drivers::{Bus, DriverGate};
 use lightsmith_proto::bridge::{
     BridgeAttachParams, BridgeAttachResult, BridgeConfigParams, BridgeConfigResult,
     BridgePollParams, BridgePollResult, BridgeStatusResult,
 };
-use lightsmith_proto::types::{ClientInfo, Notification, Warning, capabilities};
+use lightsmith_proto::session::CallerPrivilege;
+use lightsmith_proto::types::{ClientInfo, ClientKind, Notification, Warning, capabilities};
 
 use super::bus::SdkBus;
 use super::hub::{ANSWER_BUDGET, ConsoleOracle, Effects, Hub, HubConfig, SystemClock};
@@ -22,6 +23,9 @@ use super::ownership::NativeDev;
 use crate::config::EngineConfig;
 use crate::engine::{Engine, HostMode, WAIT_SCAN_BOUND};
 use crate::events::lock;
+
+/// Reason of `bridge.attach` from a client whose kind is not `bridge` (design D2).
+pub const REASON_CLIENT_KIND: &str = "bridge_client_kind";
 
 /// How often the hub checks staleness, the console session and the R3 timers.
 const TICK: Duration = Duration::from_millis(200);
@@ -91,6 +95,13 @@ impl Engine {
         p: &BridgeAttachParams,
     ) -> Result<BridgeAttachResult> {
         self.bridges_supported()?;
+        if client.kind != ClientKind::Bridge {
+            return Err(Error::invalid_params(
+                "bridge.attach is accepted only from a client of kind 'bridge'",
+            )
+            .with_reason(REASON_CLIENT_KIND)
+            .with_hint("Only `lightsmith bridge run` attaches a bridge host."));
+        }
         let (result, fx) = self.bridge.attach(client.connection, p)?;
         self.bridge_apply(fx);
         Ok(result)
@@ -102,16 +113,28 @@ impl Engine {
         p: &BridgePollParams,
     ) -> Result<BridgePollResult> {
         self.bridges_supported()?;
+        // Only the host's own connection polls; any other client kind never attached.
+        let connection = if client.kind == ClientKind::Bridge {
+            client.connection
+        } else {
+            0
+        };
         let fx = self
             .bridge
-            .poll_results(client.connection, p.results.as_deref().unwrap_or_default())?;
+            .poll_results(connection, p.results.as_deref().unwrap_or_default())?;
         self.bridge_apply(fx);
-        self.bridge.poll_wait(client.connection, p.wait_ms)
+        self.bridge.poll_wait(connection, p.wait_ms)
     }
 
-    pub(crate) fn bridge_status(&self) -> Result<BridgeStatusResult> {
+    /// `bridge.status`; the host's pid and user only for the host itself and privileged
+    /// callers (design D2).
+    pub(crate) fn bridge_status(
+        &self,
+        client: &ClientInfo,
+        privilege: CallerPrivilege,
+    ) -> Result<BridgeStatusResult> {
         self.bridges_supported()?;
-        Ok(self.bridge.status())
+        Ok(self.bridge.status(client.connection, privilege.elevated))
     }
 
     /// `bridge_host_missing`, outside standalone mode.
@@ -147,27 +170,28 @@ impl Engine {
         }
     }
 
-    /// Devices of the other buses for the ownership rules. A device that has never opened
-    /// (still opening, `busy`, `access_denied`) has no known kind and counts for every group.
+    /// Devices of the other buses for the ownership rules (design D4, rule R2): every device
+    /// an enabled native driver claims, in any status. A device only a switched-off driver
+    /// claims (`unsupported`) is left out: nothing drives it natively. A device that has not
+    /// opened yet (still opening, `busy`, `access_denied`) has the kind its detector knows,
+    /// or no kind, which counts for every group.
     fn bridge_natives(&self) -> Vec<NativeDev> {
         let mut natives: Vec<NativeDev> = self
             .read_devices()
             .values()
-            .filter(|d| d.bus != BUS)
-            .map(|d| NativeDev {
-                id: d.id.clone(),
-                kind: d.opened_once.load(Ordering::SeqCst).then(|| d.info().kind),
+            .filter_map(|d| {
+                native_for_ownership(&d.id, d.bus, d.status().status, d.ownership_kind())
             })
             .collect();
-        let opening: Vec<DeviceId> = lock(&self.scan)
-            .opening
+        let opening: Vec<(DeviceId, Option<DeviceKind>)> = lock(&self.scan)
+            .opening_native
             .iter()
-            .filter(|id| id.bus() != BUS)
-            .cloned()
+            .filter(|(id, _)| id.bus() != BUS)
+            .map(|(id, kind)| (id.clone(), *kind))
             .collect();
-        for id in opening {
+        for (id, kind) in opening {
             if !natives.iter().any(|n| n.id == id) {
-                natives.push(NativeDev { id, kind: None });
+                natives.push(NativeDev { id, kind });
             }
         }
         natives
@@ -298,6 +322,21 @@ impl Engine {
             tracing::error!(error = %e, "failed to spawn the bridge ticker");
         }
     }
+}
+
+/// One published device as rule R2 sees it (design D4), or `None` when it does not count:
+/// a bridge device, or a device no enabled driver claims (status `unsupported`: switched-off
+/// driver or no driver for it). `kind` is `None` while the kind is not known.
+pub(crate) fn native_for_ownership(
+    id: &DeviceId,
+    bus: &str,
+    status: DeviceStatus,
+    kind: Option<DeviceKind>,
+) -> Option<NativeDev> {
+    (bus != BUS && status != DeviceStatus::Unsupported).then(|| NativeDev {
+        id: id.clone(),
+        kind,
+    })
 }
 
 #[cfg(test)]

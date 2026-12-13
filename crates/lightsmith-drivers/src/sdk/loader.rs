@@ -7,7 +7,10 @@
 //! `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32` (never the current
 //! directory or `PATH`), after `WinVerifyTrust` accepted its Authenticode signature and the
 //! signer's name matched the vendor's ([`signer_matches`]). The file is opened without write
-//! or delete sharing for the whole check-and-load so it cannot be swapped in between.
+//! or delete sharing for the whole check-and-load so it cannot be swapped in between, and the
+//! module the loader returns must be that same file (volume and file index); a module the
+//! loader took from elsewhere (an already loaded module of the same name, a redirection) is
+//! unloaded and refused.
 //!
 //! Errors: a missing file is `not_found` with reason `app_missing`; a bad path is
 //! `invalid_params` (reason `library_path`); a missing, broken or foreign signature is
@@ -63,10 +66,14 @@ pub fn check_library_path(path: &Path) -> Result<()> {
     {
         return bad("it has an unexpected component");
     }
-    let is_dll = rest
-        .rsplit(['\\', '/'])
-        .next()
-        .is_some_and(|f| f.len() > 4 && f[f.len() - 4..].eq_ignore_ascii_case(".dll"));
+    // The last component, compared by extension: no byte slicing, so a name with
+    // multi-byte characters cannot panic. `.dll` alone has no stem and is refused.
+    let is_dll = rest.rsplit(['\\', '/']).next().is_some_and(|f| {
+        let f = Path::new(f);
+        f.file_stem().is_some()
+            && f.extension()
+                .is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("dll"))
+    });
     if !is_dll {
         return bad("it does not name a .dll file");
     }
@@ -115,8 +122,8 @@ pub use imp::VendorLibrary;
 
 #[cfg(windows)]
 mod imp {
-    use std::ffi::{CStr, c_void};
-    use std::os::windows::ffi::OsStrExt;
+    use std::ffi::{CStr, OsString, c_void};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use std::path::{Path, PathBuf};
@@ -132,9 +139,12 @@ mod imp {
         WTD_STATEACTION_VERIFY, WTD_UI_NONE, WTHelperGetProvSignerFromChain,
         WTHelperProvDataFromStateData, WinVerifyTrust,
     };
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
     use windows::Win32::System::LibraryLoader::{
-        GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32,
-        LoadLibraryExW,
+        GetModuleFileNameW, GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR,
+        LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
     };
     use windows::core::{PCSTR, PCWSTR};
 
@@ -188,13 +198,25 @@ mod imp {
                 Error::device_io(format!("cannot load {}: {e}", path.display()))
                     .with_reason("library_load")
             })?;
-            drop(file);
-            tracing::info!(path = %path.display(), signer = signer.as_deref().unwrap_or("(unsigned)"), "vendor SDK library loaded");
-            Ok(Self {
+            // Unloaded on drop if the identity check below fails.
+            let lib = Self {
                 module,
                 path: path.to_owned(),
                 _not_send: std::marker::PhantomData,
-            })
+            };
+            let verified = file_id(HANDLE(file.as_raw_handle()));
+            let loaded = module_path(module)
+                .and_then(|p| std::fs::File::open(p).ok())
+                .and_then(|f| file_id(HANDLE(f.as_raw_handle())));
+            drop(file);
+            if verified.is_none() || verified != loaded {
+                return Err(signature_error(format!(
+                    "the module Windows loaded for {} is not the file whose signature was checked",
+                    path.display()
+                )));
+            }
+            tracing::info!(path = %path.display(), signer = signer.as_deref().unwrap_or("(unsigned)"), "vendor SDK library loaded");
+            Ok(lib)
         }
 
         pub fn path(&self) -> &Path {
@@ -230,6 +252,31 @@ mod imp {
             // contract of `symbol` forbids using its exports afterwards.
             let _ = unsafe { FreeLibrary(self.module) };
         }
+    }
+
+    /// Volume serial number and file index of an open file: its identity on this machine.
+    fn file_id(file: HANDLE) -> Option<(u32, u32, u32)> {
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: `file` is an open file handle for the duration of the call; `info` is a
+        // valid, writable structure.
+        unsafe { GetFileInformationByHandle(file, &mut info) }.ok()?;
+        Some((
+            info.dwVolumeSerialNumber,
+            info.nFileIndexHigh,
+            info.nFileIndexLow,
+        ))
+    }
+
+    /// The file a loaded module was mapped from.
+    fn module_path(module: HMODULE) -> Option<PathBuf> {
+        let mut buf = vec![0u16; 32_768];
+        // SAFETY: `module` is a loaded module; `buf` is a writable buffer whose length is
+        // passed with it.
+        let n = unsafe { GetModuleFileNameW(Some(module), &mut buf) } as usize;
+        if n == 0 || n >= buf.len() {
+            return None;
+        }
+        Some(PathBuf::from(OsString::from_wide(&buf[..n])))
     }
 
     /// Run `WinVerifyTrust` on the open file. `Ok(Some(name))`: valid signature by `name`;
@@ -326,6 +373,8 @@ mod tests {
             r"C:\Program Files\Corsair\CORSAIR iCUE 5 Software\iCUESDK.x64_2019.dll",
             r"d:\Vendor SDK\sdk64.DLL",
             "C:/Vendor/sdk.dll",
+            "C:\\Vendör\\日本語.dll",
+            "C:\\Vendor\\ü.DLL",
         ] {
             assert!(check_library_path(&PathBuf::from(ok)).is_ok(), "{ok}");
         }
@@ -344,6 +393,10 @@ mod tests {
             r"C:\Vendor\.dll",
             r"C:\Vendor\sdk?.dll",
             "",
+            // Multi-byte names must be refused or accepted, never panic.
+            "C:\\Vendor\\日本",
+            "C:\\Vendor\\é",
+            "C:\\Vendor\\sdk.dlé",
         ] {
             let e = check_library_path(&PathBuf::from(bad)).expect_err(bad);
             assert_eq!(e.reason(), Some("library_path"), "{bad}");

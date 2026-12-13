@@ -4,13 +4,13 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Select, Sender, TrySendError};
 use lightsmith_core::{
-    DeviceId, DeviceInfo, DeviceStatus, Error, LinearRgb, ModeSettings, OutputFormat, ParamValue,
-    Result, Rgb, Rgbw, StatusInfo,
+    DeviceId, DeviceInfo, DeviceKind, DeviceStatus, Error, LinearRgb, ModeSettings, OutputFormat,
+    ParamValue, Result, Rgb, Rgbw, StatusInfo,
 };
 use lightsmith_drivers::{Device, Frame, classify_open_error};
 use lightsmith_proto::types::{DeviceSummary, Notification};
@@ -145,6 +145,9 @@ pub(crate) struct WorkerShared {
     /// Set when the device's link went down outside a write (an SDK bridge host left); the
     /// worker fails the open device with it (add-sdk-bridges D3).
     link_error: Mutex<Option<Error>>,
+    /// The kind the detector knew before any open (published without a handle), for the SDK
+    /// bridge ownership rules.
+    detected_kind: OnceLock<DeviceKind>,
 }
 
 impl WorkerShared {
@@ -179,8 +182,24 @@ impl WorkerShared {
             exit_action: Mutex::new(None),
             props: Mutex::new(PropState::default()),
             link_error: Mutex::new(None),
+            detected_kind: OnceLock::new(),
         });
         (shared, cmd_rx, wake_rx)
+    }
+
+    /// Record the kind the detector knows without opening the device.
+    pub(crate) fn set_detected_kind(&self, kind: DeviceKind) {
+        let _ = self.detected_kind.set(kind);
+    }
+
+    /// The device's kind for the SDK bridge ownership rules: the real kind once a handle has
+    /// existed, otherwise the detector's, otherwise unknown (`None`).
+    pub(crate) fn ownership_kind(&self) -> Option<DeviceKind> {
+        if self.opened_once.load(Ordering::SeqCst) {
+            Some(self.info().kind)
+        } else {
+            self.detected_kind.get().copied()
+        }
     }
 
     /// Record the open device's property poll interval (1 s floor).

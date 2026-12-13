@@ -309,8 +309,10 @@ fn poll_returns_soon_after_a_frame_and_clamps_the_wait() {
 
 #[test]
 fn answer_budget_keeps_the_rest_for_the_next_poll() {
-    // Each frame is 4 LEDs = 24 characters; a budget of 50 fits two.
-    let f = fixture_with(BridgesConfig::new(), None, 50);
+    // Each frame is 4 LEDs = 24 characters plus the per-command overhead; this budget fits
+    // two.
+    let budget = 2 * (24 + COMMAND_OVERHEAD) + 10;
+    let f = fixture_with(BridgesConfig::new(), None, budget);
     let devices = (0..3)
         .map(|i| device(&format!("d{i}"), &format!("Dev {i}"), "light", 4))
         .collect();
@@ -328,9 +330,9 @@ fn answer_budget_keeps_the_rest_for_the_next_poll() {
     let used: usize = first
         .commands
         .iter()
-        .map(|c| c.colors.as_ref().map_or(0, String::len))
+        .map(|c| COMMAND_OVERHEAD + c.colors.as_ref().map_or(0, String::len))
         .sum();
-    assert!(used <= 50);
+    assert!(used <= budget);
     // A newer frame for the first device queues behind the one left over.
     f.hub.submit(&r.devices[0].id, &[BLUE; 4]).expect("submit");
     let second = f.hub.poll_wait(1, 0).expect("poll");
@@ -404,7 +406,7 @@ fn one_host_bound_to_its_connection() {
     );
     let e = f.hub.poll_wait(2, 2000).expect_err("other connection");
     assert_eq!(e.reason(), Some("bridge_not_attached"));
-    let s = f.hub.status();
+    let s = f.hub.status(0, true);
     assert!(s.host.attached);
     assert_eq!(
         (s.host.pid, s.host.user.as_deref()),
@@ -413,7 +415,7 @@ fn one_host_bound_to_its_connection() {
 
     // Restart after a crash: the connection closes, a new host attaches a second later.
     f.hub.connection_closed(1);
-    assert!(!f.hub.status().host.attached);
+    assert!(!f.hub.status(0, true).host.attached);
     attach(&f, 2, &strip_params()).expect("new host");
     // Embedded clients (connection 0) cannot attach.
     f.hub.connection_closed(2);
@@ -454,7 +456,7 @@ fn service_mode_needs_the_console_session() {
     *console.lock().expect("lock") = Some(5);
     let fx = f.hub.tick();
     assert_eq!(fx.link_lost.len(), 1);
-    assert!(!f.hub.status().host.attached);
+    assert!(!f.hub.status(0, true).host.attached);
 
     // Nobody signed in: the warning says so.
     *console.lock().expect("lock") = None;
@@ -494,7 +496,7 @@ fn lost_host_keeps_devices_offline_and_resends_the_last_frame() {
     assert!(f.hub.open(&id).is_err());
     let w = f.hub.warning().expect("warning");
     assert_eq!(w.hint.as_deref(), Some(NO_HOST_HINT));
-    let s = f.hub.status();
+    let s = f.hub.status(0, true);
     assert_eq!(
         s.bridges
             .iter()
@@ -535,7 +537,7 @@ fn vendor_app_restart_and_devices_no_longer_offered() {
     assert_eq!(fx.link_lost.len(), 2);
     assert_eq!(fx.link_lost[0].1.hint(), Some("Start the app."));
     assert_eq!(ids(&f.hub).len(), 2);
-    let s = f.hub.status();
+    let s = f.hub.status(0, true);
     let lb = s
         .bridges
         .iter()
@@ -557,16 +559,184 @@ fn vendor_app_restart_and_devices_no_longer_offered() {
     attach(&f, 1, &one).expect("attach");
     assert_eq!(ids(&f.hub), [r.devices[0].id.clone()]);
 
-    // A bridge left out of the attach is `error`, its devices offline.
+    // A bridge left out of the attach is `error`; its devices lose their link and, since
+    // the host no longer runs that bridge, are dropped (review B1).
     let (_, fx) = attach(&f, 1, &params(vec![])).expect("attach");
     assert_eq!(fx.link_lost.len(), 1);
-    let s = f.hub.status();
+    let s = f.hub.status(0, true);
     let lb = s
         .bridges
         .iter()
         .find(|b| b.name == "loopback")
         .expect("loopback");
     assert_eq!(lb.state, BridgeState::Error);
+    assert!(ids(&f.hub).is_empty());
+}
+
+fn many(prefix: &str, n: usize) -> Vec<BridgeDevice> {
+    (0..n)
+        .map(|i| {
+            device(
+                &format!("{prefix}{i}"),
+                &format!("Dev {prefix}{i}"),
+                "light",
+                1,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn bridges_that_are_not_ok_cannot_grow_the_device_list() {
+    let f = fixture();
+    // A host that never was `ok` adds nothing, however many keys it sends.
+    for prefix in ["a", "b"] {
+        let p = params(vec![offer(
+            "loopback",
+            BridgeState::AppNotRunning,
+            many(prefix, 64),
+        )]);
+        let (r, _) = attach(&f, 1, &p).expect("attach");
+        assert!(r.devices.is_empty());
+        assert!(ids(&f.hub).is_empty());
+    }
+    // One known device from an `ok` attach.
+    let (r, _) = attach(
+        &f,
+        1,
+        &params(vec![offer("loopback", BridgeState::Ok, many("k", 1))]),
+    )
+    .expect("attach");
+    let known = r.devices[0].id.clone();
+    // Two non-ok attaches with different new keys: the known device stays (offline), no
+    // unknown key is inserted.
+    for prefix in ["c", "d"] {
+        let mut devices = many(prefix, 63);
+        devices.push(device("k0", "Dev k0", "light", 1));
+        let p = params(vec![offer("loopback", BridgeState::Error, devices)]);
+        let (r, _) = attach(&f, 1, &p).expect("attach");
+        assert_eq!(r.devices.len(), 1);
+        assert_eq!(ids(&f.hub), std::slice::from_ref(&known));
+    }
+    // Every bridge at its limit stays within bridges x 64 in total.
+    let full = params(vec![
+        offer("loopback", BridgeState::Ok, many("x", 64)),
+        offer("icue", BridgeState::Ok, many("y", 64)),
+        offer("chroma", BridgeState::Ok, many("z", 64)),
+    ]);
+    attach(&f, 1, &full).expect("attach");
+    let cap = lightsmith_drivers::sdk::spec::specs(true).count() * MAX_DEVICES_PER_BRIDGE;
+    let n = f
+        .hub
+        .status(0, true)
+        .bridges
+        .iter()
+        .map(|b| b.devices.len())
+        .sum::<usize>();
+    assert!(n <= cap && n == 3 * 64, "{n} devices, cap {cap}");
+    let p = params(vec![offer("loopback", BridgeState::Error, many("w", 64))]);
+    attach(&f, 1, &p).expect("attach");
+    let n = f
+        .hub
+        .status(0, true)
+        .bridges
+        .iter()
+        .map(|b| b.devices.len())
+        .sum::<usize>();
+    assert_eq!(
+        n, 64,
+        "icue and chroma were left out, loopback kept its known devices"
+    );
+}
+
+#[test]
+fn many_releases_stay_within_the_answer_budget() {
+    let budget = 4 * COMMAND_OVERHEAD;
+    let f = fixture_with(BridgesConfig::new(), None, budget);
+    let (r, _) = attach(
+        &f,
+        1,
+        &params(vec![offer("loopback", BridgeState::Ok, many("r", 64))]),
+    )
+    .expect("attach");
+    for d in &r.devices {
+        f.hub.release(&d.id);
+    }
+    let mut served = 0;
+    while served < 64 {
+        let p = f.hub.poll_wait(1, 0).expect("poll");
+        assert!(!p.commands.is_empty());
+        assert!(p.commands.len() <= 4, "{}", p.commands.len());
+        let bytes = serde_json::to_vec(&p).expect("json").len();
+        assert!(bytes <= budget, "{bytes} > {budget}");
+        served += p.commands.len();
+    }
+    assert_eq!(served, 64);
+}
+
+#[test]
+fn a_new_layout_reopens_the_device_and_old_frames_are_refused() {
+    let f = fixture();
+    let (r, _) = attach(&f, 1, &strip_params()).expect("attach");
+    let id = r.devices[0].id.clone();
+    f.hub.submit(&id, &[RED; 3]).expect("submit");
+    // Same key, still `ok`, now 5 LEDs: the worker must reopen with the new record.
+    let p = params(vec![offer(
+        "loopback",
+        BridgeState::Ok,
+        vec![device("strip", "Loopback Strip", "led_strip", 5)],
+    )]);
+    let (_, fx) = attach(&f, 1, &p).expect("attach");
+    assert_eq!(fx.link_lost.len(), 1);
+    assert_eq!(fx.link_lost[0].0, id);
+    assert_eq!(
+        classify_open_error(&fx.link_lost[0].1),
+        Some(lightsmith_core::DeviceStatus::Offline)
+    );
+    assert!(
+        f.hub.poll_wait(1, 0).expect("poll").commands.is_empty(),
+        "the old-length frame is dropped"
+    );
+    // A frame of the old length is refused (offline: the worker reopens).
+    let e = f.hub.submit(&id, &[RED; 3]).expect_err("old layout");
+    assert_eq!(
+        classify_open_error(&e),
+        Some(lightsmith_core::DeviceStatus::Offline)
+    );
+    assert_eq!(f.hub.open(&id).expect("open").led_count(), 5);
+    f.hub.submit(&id, &[RED; 5]).expect("new layout");
+    // A zone rename with the same LED count is a new layout too.
+    let mut p = params(vec![offer(
+        "loopback",
+        BridgeState::Ok,
+        vec![device("strip", "Loopback Strip", "led_strip", 5)],
+    )]);
+    p.bridges[0].devices[0].zones = vec![BridgeZone::Linear {
+        name: "Other".into(),
+        leds: 5,
+    }];
+    let (_, fx) = attach(&f, 1, &p).expect("attach");
+    assert_eq!(fx.link_lost.len(), 1);
+    // The same layout again: nothing to reopen.
+    let (_, fx) = attach(&f, 1, &p).expect("attach");
+    assert!(fx.link_lost.is_empty());
+}
+
+#[test]
+fn reattach_while_reachable_resends_the_last_frame() {
+    // Design D3: a device that stays reachable across an attach (the host reconnected its
+    // SDK after sleep) gets its last frame again; devices that went offline get theirs from
+    // the worker re-applying on reopen.
+    let f = fixture();
+    let (r, _) = attach(&f, 1, &strip_params()).expect("attach");
+    let id = r.devices[0].id.clone();
+    f.hub.submit(&id, &[RED; 3]).expect("submit");
+    assert_eq!(f.hub.poll_wait(1, 0).expect("poll").commands.len(), 1);
+    let (_, fx) = attach(&f, 1, &strip_params()).expect("attach");
+    assert!(fx.link_lost.is_empty());
+    let p = f.hub.poll_wait(1, 0).expect("poll");
+    assert_eq!(p.commands.len(), 1);
+    assert_eq!(p.commands[0].colors.as_deref(), Some("ff0000ff0000ff0000"));
 }
 
 #[test]
@@ -578,10 +748,10 @@ fn stale_host_is_detached() {
     assert!(f.hub.tick().link_lost.is_empty());
     f.hub.poll_results(1, &[]).expect("poll");
     f.clock.advance(Duration::from_secs(9));
-    assert!(f.hub.status().host.attached);
+    assert!(f.hub.status(0, true).host.attached);
     f.clock.advance(Duration::from_secs(1));
     assert_eq!(f.hub.tick().link_lost.len(), 1);
-    assert!(!f.hub.status().host.attached);
+    assert!(!f.hub.status(0, true).host.attached);
     assert!(f.hub.poll_results(1, &[]).is_err());
 }
 
@@ -637,7 +807,7 @@ fn exact_match_native_preferred_names_the_native_device() {
         Some("native: hid:1b1c:1b2d:k")
     );
     assert!(ids(&f.hub).is_empty());
-    let s = f.hub.status();
+    let s = f.hub.status(0, true);
     let d = &s
         .bridges
         .iter()
@@ -679,7 +849,7 @@ fn native_wins_by_default_in_any_status() {
     *f.natives.lock().expect("lock") = vec![native("hid:1b1c:1b11:k", Some(DeviceKind::Keyboard))];
     let published = ids(&f.hub);
     assert_eq!(published.len(), 1);
-    let s = f.hub.status();
+    let s = f.hub.status(0, true);
     let icue = s.bridges.iter().find(|b| b.name == "icue").expect("icue");
     let cooler = icue.devices.iter().find(|d| d.key == "c").expect("cooler");
     assert_eq!(cooler.state, BridgeDeviceState::Published);

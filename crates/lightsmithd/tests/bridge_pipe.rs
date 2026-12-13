@@ -100,14 +100,26 @@ async fn poll_is_bound_to_the_attaching_connection() {
     .await
     .expect("the host may poll");
 
-    // The host's pid and user come from the pipe.
+    // The host's pid and user come from the pipe (shown to the `run` pipe's owner).
     let s = other.bridge_status().await.expect("status");
     assert!(s.host.attached);
     assert_eq!(s.host.pid, Some(std::process::id()));
     assert!(s.host.user.as_deref().is_some_and(|u| !u.is_empty()));
 
-    // A second host is refused; when the first connection closes, it can attach.
+    // Only a `bridge` client may attach.
     let e = other
+        .bridge_attach(attach_params())
+        .await
+        .expect_err("not a bridge client");
+    assert_eq!(
+        (e.code(), e.reason()),
+        (ErrorCode::InvalidParams, Some("bridge_client_kind"))
+    );
+
+    // A second host is refused; when the first connection closes, it can attach.
+    let second = connect(&instance, ClientKind::Bridge).await;
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let e = second
         .bridge_attach(attach_params())
         .await
         .expect_err("second host");
@@ -123,11 +135,12 @@ async fn poll_is_bound_to_the_attaching_connection() {
     }
     assert!(detached, "the host is detached when its connection closes");
     tokio::time::sleep(Duration::from_millis(1100)).await;
-    other
+    second
         .bridge_attach(attach_params())
         .await
         .expect("attach after the crash");
 
+    drop(second);
     drop(other);
     daemon.shutdown().await;
     let _ = std::fs::remove_dir_all(&root);
