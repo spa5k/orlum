@@ -5,6 +5,7 @@ Every entry in this catalog records where its art and metadata come from and und
 
 | Entry | Name | Art | Licence | Author | Source | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
+| `aula/f75` | Aula F75 | art from `categories/keyboard` | CC0-1.0 | Lightsmith contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. The 2.4 GHz receiver id 3554:fa09 is shared by other keyboards; the owner's unit is an Aula F75. |
 | `categories/cooler` | Cooler | own art | CC0-1.0 | Lightsmith contributors | original, drawn for Lightsmith | Generic category illustration in theme token colours; no vendor art. |
 | `categories/dram` | Memory | own art | CC0-1.0 | Lightsmith contributors | original, drawn for Lightsmith | Generic category illustration in theme token colours; no vendor art. |
 | `categories/fan_hub` | Fan and light hub | own art | CC0-1.0 | Lightsmith contributors | original, drawn for Lightsmith | Generic category illustration in theme token colours; no vendor art. |

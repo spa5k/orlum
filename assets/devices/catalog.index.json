@@ -45,6 +45,12 @@
       "entry": "razer/seiren-v3-mini"
     },
     {
+      "bus": "hid",
+      "vid": "3554",
+      "pid": "fa09",
+      "entry": "aula/f75"
+    },
+    {
       "bus": "os",
       "vid": "10de",
       "pid": "2c05",
@@ -52,6 +58,22 @@
     }
   ],
   "entries": [
+    {
+      "id": "aula/f75",
+      "path": "aula/f75/device.json",
+      "kind": "keyboard",
+      "display_name": "Aula F75",
+      "short_name": "Keyboard",
+      "vendor": "Aula",
+      "inherits": "categories/keyboard",
+      "match": [
+        {
+          "bus": "hid",
+          "vid": "3554",
+          "pid": "fa09"
+        }
+      ]
+    },
     {
       "id": "categories/cooler",
       "path": "categories/cooler/device.json",
