@@ -3,6 +3,7 @@
 
 #[cfg(feature = "hid")]
 pub mod hid;
+pub mod i2c;
 #[cfg(feature = "net")]
 pub mod net;
 #[cfg(all(windows, feature = "os-sensors"))]
