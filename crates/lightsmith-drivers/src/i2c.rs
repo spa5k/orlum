@@ -203,6 +203,97 @@ impl I2cBus for ReadOnly<'_> {
     }
 }
 
+/// A pass-through bus view that records every transaction that reaches `inner`, so a tool
+/// can show afterwards exactly what was sent (the SMBus probe prints "no writes were sent"
+/// from this record). Wrap it in [`ReadOnly`] to refuse writes before they are recorded.
+pub struct Recorder<'a> {
+    inner: &'a mut dyn I2cBus,
+    ops: Vec<I2cOp>,
+}
+
+impl<'a> Recorder<'a> {
+    pub fn new(inner: &'a mut dyn I2cBus) -> Self {
+        Self {
+            inner,
+            ops: Vec::new(),
+        }
+    }
+
+    /// Every transaction passed to the bus, in order (whether or not it succeeded).
+    pub fn ops(&self) -> &[I2cOp] {
+        &self.ops
+    }
+
+    /// Only the transactions that change device state.
+    pub fn writes(&self) -> Vec<I2cOp> {
+        self.ops.iter().filter(|o| o.is_write()).cloned().collect()
+    }
+}
+
+impl I2cBus for Recorder<'_> {
+    fn label(&self) -> String {
+        self.inner.label()
+    }
+    fn read_byte(&mut self, addr: u8) -> Result<u8> {
+        self.ops.push(I2cOp::ReadByte { addr });
+        self.inner.read_byte(addr)
+    }
+    fn read_byte_data(&mut self, addr: u8, command: u8) -> Result<u8> {
+        self.ops.push(I2cOp::ReadByteData { addr, command });
+        self.inner.read_byte_data(addr, command)
+    }
+    fn read_word_data(&mut self, addr: u8, command: u8) -> Result<u16> {
+        self.ops.push(I2cOp::ReadWordData { addr, command });
+        self.inner.read_word_data(addr, command)
+    }
+    fn read_block_data(&mut self, addr: u8, command: u8) -> Result<Vec<u8>> {
+        self.ops.push(I2cOp::ReadBlockData { addr, command });
+        self.inner.read_block_data(addr, command)
+    }
+    fn write_byte(&mut self, addr: u8, value: u8) -> Result<()> {
+        self.ops.push(I2cOp::WriteByte { addr, value });
+        self.inner.write_byte(addr, value)
+    }
+    fn write_byte_data(&mut self, addr: u8, command: u8, value: u8) -> Result<()> {
+        self.ops.push(I2cOp::WriteByteData {
+            addr,
+            command,
+            value,
+        });
+        self.inner.write_byte_data(addr, command, value)
+    }
+    fn write_word_data(&mut self, addr: u8, command: u8, value: u16) -> Result<()> {
+        self.ops.push(I2cOp::WriteWordData {
+            addr,
+            command,
+            value,
+        });
+        self.inner.write_word_data(addr, command, value)
+    }
+    fn write_block_data(&mut self, addr: u8, command: u8, data: &[u8]) -> Result<()> {
+        self.ops.push(I2cOp::WriteBlockData {
+            addr,
+            command,
+            data: data.to_vec(),
+        });
+        self.inner.write_block_data(addr, command, data)
+    }
+    fn i2c_write(&mut self, addr: u8, data: &[u8]) -> Result<()> {
+        self.ops.push(I2cOp::I2cWrite {
+            addr,
+            data: data.to_vec(),
+        });
+        self.inner.i2c_write(addr, data)
+    }
+    fn i2c_read(&mut self, addr: u8, buf: &mut [u8]) -> Result<()> {
+        self.ops.push(I2cOp::I2cRead {
+            addr,
+            len: buf.len(),
+        });
+        self.inner.i2c_read(addr, buf)
+    }
+}
+
 /// One recorded bus transaction of [`FakeI2c`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum I2cOp {

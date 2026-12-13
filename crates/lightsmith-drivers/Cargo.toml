@@ -27,6 +27,7 @@ windows = { workspace = true, optional = true, features = [
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Properties",
     "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Registry",
     "Win32_System_LibraryLoader",
@@ -35,9 +36,12 @@ windows = { workspace = true, optional = true, features = [
 ] }
 
 [features]
-default = ["virtual", "hid", "net", "os-sensors"]
+default = ["virtual", "hid", "net", "os-sensors", "smbus"]
 virtual = []
 hid = ["dep:hidapi", "dep:windows", "dep:toml"]
 net = ["dep:ureq", "dep:serde_json", "dep:mdns-sd", "dep:windows"]
 # Read-only `os` bus: host load and NVIDIA (NVML) readings. Windows only.
 os-sensors = ["dep:windows"]
+# Experimental `smbus` bus (DIMM / motherboard lighting through PawnIO on Windows). Off
+# unless `[smbus] enabled = true`; the PawnIO backend is Windows only.
+smbus = ["dep:windows"]
