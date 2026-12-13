@@ -1,0 +1,95 @@
+# SteelSeries Arctis 5 and Arctis 5 2019: left and right earpiece colours.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesArctis5Controller/
+# SteelSeriesArctis5Controller.cpp (SetColor) / .h, RGBController_SteelSeriesArctis5.cpp,
+# SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 37-byte output reports behind report id 0x06 on
+# USB interface 5. A colour change for zone 0 (left earpiece) or zone 1 (right earpiece) is six
+# reports: [81 43 01 22], [81 43 01 23], [8a 42 00 20 41 00 R G B ff 32 c8 c8] (colour at
+# offsets 7-9), [8a 42 00 20 41 08 zone 01], [8a 42 00 20 60 zone], [8a 42 00 20 05] (apply).
+# OpenRGB has no save for this model, so nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_arctis5"
+name = "SteelSeries Arctis 5"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 5
+
+# zid: zone id in the "bind" and "select" reports.
+[[zone]]
+name = "Left"
+leds = 1
+params = { zid = 0x00 }
+
+[[zone]]
+name = "Right"
+leds = 1
+params = { zid = 0x01 }
+
+[[device]]
+name = "SteelSeries Arctis 5"
+kind = "headset"
+vid = 0x1038
+pid = 0x1250
+
+[[device]]
+name = "SteelSeries Arctis 5 2019"
+kind = "headset"
+vid = 0x1038
+pid = 0x12aa
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Enter and continue the lighting configuration.
+[[direct.packet]]
+len = 37
+data = [0x06, 0x81, 0x43, 0x01, 0x22]
+
+[[direct.packet]]
+len = 37
+data = [0x06, 0x81, 0x43, 0x01, 0x23]
+
+# The colour, then the fixed ff 32 c8 c8 tail.
+[[direct.packet]]
+len = 37
+data = [0x06, 0x8a, 0x42, 0x00, 0x20, 0x41, 0x00, "colors", 0xff, 0x32, 0xc8, 0xc8]
+
+# Bind it to the zone, select the zone, apply.
+[[direct.packet]]
+len = 37
+data = [0x06, 0x8a, 0x42, 0x00, 0x20, 0x41, 0x08, "zid", 0x01]
+
+[[direct.packet]]
+len = 37
+data = [0x06, 0x8a, 0x42, 0x00, 0x20, 0x60, "zid"]
+
+[[direct.packet]]
+len = 37
+data = [0x06, 0x8a, 0x42, 0x00, 0x20, 0x05]
+
+# Left earpiece #ff8000 (zone 0), right earpiece #00ff80 (zone 1).
+[[example]]
+what = "frame"
+colors = ["#ff8000", "#00ff80"]
+expect = [
+  "06 81 43 01 22 ..",
+  "06 81 43 01 23 ..",
+  "06 8a 42 00 20 41 00 ff 80 00 ff 32 c8 c8 ..",
+  "06 8a 42 00 20 41 08 00 01 ..",
+  "06 8a 42 00 20 60 00 ..",
+  "06 8a 42 00 20 05 ..",
+  "06 81 43 01 22 ..",
+  "06 81 43 01 23 ..",
+  "06 8a 42 00 20 41 00 00 ff 80 ff 32 c8 c8 ..",
+  "06 8a 42 00 20 41 08 01 01 ..",
+  "06 8a 42 00 20 60 01 ..",
+  "06 8a 42 00 20 05 ..",
+]
