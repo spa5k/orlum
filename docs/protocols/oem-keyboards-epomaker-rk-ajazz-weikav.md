@@ -593,7 +593,7 @@ agree.
 ## Implementation recommendation
 
 - **Royal Kludge (`rk`)** — no driver yet; the frame is not established, so nothing may be
-  listed beyond passive enumeration. Needed first: `lightsmith support enumerate` on any
+  listed beyond passive enumeration. Needed first: `orlum support enumerate` on any
   gen-1 and gen-2 board (usage page, report ids, lengths), then a read-only capture of one
   mode change and one battery poll. When implementing, branch on the `Psd` model id (not
   the pid), and never send anything on the `CmdReset=1` models. A data-driven protocol

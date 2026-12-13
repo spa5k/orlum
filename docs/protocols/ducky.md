@@ -1,6 +1,6 @@
 # Ducky protocol notes
 
-Ducky keyboards have two documented direct-lighting protocols, both reverse engineered in OpenRGB. The older one (One 2 RGB / Shine 7, VID `04d9` PIDs `0348`/`0356`) is a simple 10-packet 64-byte output-report transaction with per-key RGB bytes at fixed offsets — nearly a perfect data-driven "protocol pack". A newer documented protocol (Ducky One-series RGB, `04d9:0245`) is much richer: session modes, 12 built-in hardware effects, a 15-keys-per-report live paint path for direct mode, an 8-layer per-key upload, and an explicit save-profile command (which Lightsmith must never send). The current One 3 series has **no public protocol** — its configurator is a WebHID web app and the community states openly that the protocol is not public. Nothing here was tested on hardware.
+Ducky keyboards have two documented direct-lighting protocols, both reverse engineered in OpenRGB. The older one (One 2 RGB / Shine 7, VID `04d9` PIDs `0348`/`0356`) is a simple 10-packet 64-byte output-report transaction with per-key RGB bytes at fixed offsets — nearly a perfect data-driven "protocol pack". A newer documented protocol (Ducky One-series RGB, `04d9:0245`) is much richer: session modes, 12 built-in hardware effects, a 15-keys-per-report live paint path for direct mode, an 8-layer per-key upload, and an explicit save-profile command (which Orlum must never send). The current One 3 series has **no public protocol** — its configurator is a WebHID web app and the community states openly that the protocol is not public. Nothing here was tested on hardware.
 
 ## Sources
 
@@ -95,7 +95,7 @@ Effect codes: `0x00` static, `0x01` full random, `0x02` breathing, `0x03` color 
 - Colour byte order: **RGB** everywhere.
 - Checksum: none; fixed markers (`0xAA`-prefixed handshake only in the reject reply).
 - Keep-alive: none; frames persist while paint mode stays active (auto-refresh commit), effects run on-device.
-- **Save to flash:** `50 55` (SaveActiveProfile) explicitly saves; the `0xB0` per-key mode is described as persistent per-key config. Never send `50 55` or build `0xB0` uploads for a Lightsmith-owned device; use the paint path only.
+- **Save to flash:** `50 55` (SaveActiveProfile) explicitly saves; the `0xB0` per-key mode is described as persistent per-key config. Never send `50 55` or build `0xB0` uploads for an Orlum-owned device; use the paint path only.
 - Non-lighting: firmware version (`12 20`, UTF-16LE at byte 8), effect status (`40 63`), profile family select (0x50 subcommands), event subscription (`42`).
 
 Init sequence at open (state sync only, no profile switch — deliberately): `42 …` (subscribe group-0 events) → `40 63` → `41 01` → `52 00` → `52 01 01` → `52 29 01` → `52 28`.
@@ -126,7 +126,7 @@ Ducky's own configurator for the One 3 is a WebHID web app; the OpenKey project 
 ## Implementation recommendation
 
 - **`ducky_direct_v1` is the best data-driven protocol-pack candidate of this whole brand survey**: ten fixed 65-byte output-report templates, per-key colour bytes at fixed offsets (40 bytes at 0x19 in packet 0, 60 bytes at 0x05 thereafter), no checksum, no keep-alive, no flash writes, no response parsing. Two PIDs (`0348`/`0356`) and two LED-count variants.
-- **`ducky_oneseries` needs real code**: session state machine (config vs paint mode), chunking (15 keys/report), timing, and the effects' per-effect speed tables. Worth it — it is the only Ducky family with a clean, volatile, hardware-blanking direct mode plus real hardware effects. Restrict Lightsmith to the paint path + `51 28 … FE` off; never `50 55` / `0xB0` (persistent).
+- **`ducky_oneseries` needs real code**: session state machine (config vs paint mode), chunking (15 keys/report), timing, and the effects' per-effect speed tables. Worth it — it is the only Ducky family with a clean, volatile, hardware-blanking direct mode plus real hardware effects. Restrict Orlum to the paint path + `51 28 … FE` off; never `50 55` / `0xB0` (persistent).
 - **Skip** the One 3 until someone publishes captures; the WebHID app would make a capture straightforward if an owner contributes one.
 
 ## Corrections found while writing the packs (round 3)

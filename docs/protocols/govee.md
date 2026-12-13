@@ -1,6 +1,6 @@
 # Govee LAN API
 
-Driver: `govee` (`crates/lightsmith-drivers/src/net/lights/govee.rs`), experimental, off by
+Driver: `govee` (`crates/orlum-drivers/src/net/lights/govee.rs`), experimental, off by
 default. Enable with `[govee] enabled = true` and the driver gate (`[drivers] enable =
 ["govee"]`).
 
@@ -9,7 +9,7 @@ default. Enable with `[govee] enabled = true` and the driver gate (`[drivers] en
 - Manufacturer: Govee. Wi-Fi lights (bulbs, strips, light bars, floor lamps) whose "LAN Control"
   switch is turned on in the Govee Home app. Model codes are `H` followed by digits (the `sku`).
 - Bus: IP network, UDP only. No USB ids.
-- Identity: the scan reply carries a `device` id written like a MAC address. Lightsmith uses
+- Identity: the scan reply carries a `device` id written like a MAC address. Orlum uses
   the last six bytes (or the whole value when it has six) as the MAC, so discovered devices get
   `net:0000:0000:<mac12>`. Configured hosts get `net:0000:0000:h<hash>` over `govee:<host>`.
 
@@ -22,7 +22,7 @@ default. Enable with `[govee] enabled = true` and the driver gate (`[drivers] en
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real Govee device by Lightsmith yet.
+Nothing below has been run against a real Govee device by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -31,9 +31,9 @@ Nothing below has been run against a real Govee device by Lightsmith yet.
 | Control commands go to UDP port 4003 of the device | high | official guide |
 | Command shapes `turn`, `brightness`, `colorwc`, `devStatus` | high | official guide |
 | `colorwc` with `colorTemInKelvin` 0 uses the RGB value | medium | guide shows both fields; 0 meaning "use RGB" is not stated outright |
-| Replies to the scan are unicast to the sender (no group join needed) | medium | guide names port 4002 only; Lightsmith does not join a group |
+| Replies to the scan are unicast to the sender (no group join needed) | medium | guide names port 4002 only; Orlum does not join a group |
 | The last six bytes of the 8-byte `device` id are the MAC | medium | inferred from the id format; only used to build a stable id |
-| Devices accept about ten commands per second | low | no published limit; Lightsmith caps itself at ten |
+| Devices accept about ten commands per second | low | no published limit; Orlum caps itself at ten |
 
 ## Messages
 
@@ -48,9 +48,9 @@ Every message is one UDP datagram holding a JSON object of the form
 - `brightness`: `{"msg":{"cmd":"brightness","data":{"value":100}}}` (1 to 100 percent).
 - `colorwc`: `{"msg":{"cmd":"colorwc","data":{"color":{"r":0,"g":0,"b":255},"colorTemInKelvin":0}}}`.
 - `devStatus`: `{"msg":{"cmd":"devStatus","data":{}}}`; the reply (to port 4002) reports
-  `onOff`, `brightness`, `color` and `colorTemInKelvin`. Lightsmith does not use it yet.
+  `onOff`, `brightness`, `color` and `colorTemInKelvin`. Orlum does not use it yet.
 
-## What Lightsmith does
+## What Orlum does
 
 - Discovery (only while `[govee] enabled = true`, `discovery = true` and the gate allows the
   driver): binds UDP port 4002, sends the scan every 60 s and collects replies for 3 s. The
@@ -67,4 +67,4 @@ Every message is one UDP datagram holding a JSON object of the form
 ## Safety notes
 
 All commands are volatile runtime state. The LAN API has no save, firmware or configuration
-commands, and Lightsmith sends none.
+commands, and Orlum sends none.

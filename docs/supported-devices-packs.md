@@ -36,8 +36,8 @@ driver name to `[drivers] enable = ["<driver>"]` in `config.toml` (see
 | `corsair_void` | Corsair | experimental | 17 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/corsair.md` |
 | `ducky_one2_rgb` | Ducky | experimental | 2 | per-LED colours | `docs/protocols/ducky.md` |
 | `ducky_one_series` | Ducky | experimental | 1 | per-LED colours; hardware modes | `docs/protocols/ducky.md` |
-| `epos_h3pro_hybrid` | EPOS | experimental | 2 | readings: `battery.level` | `HeadsetControl lib/devices/epos_h3pro_hybrid.hpp (no Lightsmith brand note)` |
-| `fifine_ht6` | FIFINE | experimental | 1 | readings: `battery.charging`, `battery.level` | `HeadsetControl lib/devices/fifine_ht6.hpp (no Lightsmith brand note)` |
+| `epos_h3pro_hybrid` | EPOS | experimental | 2 | readings: `battery.level` | `HeadsetControl lib/devices/epos_h3pro_hybrid.hpp (no Orlum brand note)` |
+| `fifine_ht6` | FIFINE | experimental | 1 | readings: `battery.charging`, `battery.level` | `HeadsetControl lib/devices/fifine_ht6.hpp (no Orlum brand note)` |
 | `gigabyte_rgb_fusion2_usb` | Gigabyte | experimental | 5 | per-LED colours; hardware modes | `docs/protocols/gigabyte.md` |
 | `hp_omen_30l` | HP | experimental | 1 | per-LED colours; hardware modes | `docs/protocols/hp-omen.md` |
 | `hyperx_alloy_elite` | HyperX | experimental | 2 | per-LED colours | `docs/protocols/hyperx.md` |
@@ -58,7 +58,7 @@ driver name to `[drivers] enable = ["<driver>"]` in `config.toml` (see
 | `hyperx_quadcast_2s` | HyperX | experimental | 1 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_quadcast_s` | HyperX | experimental | 8 | per-LED colours | `docs/protocols/hyperx.md` |
 | `lenovo_legion_4zone` | Lenovo | experimental | 11 | per-LED colours; hardware modes | `docs/protocols/lenovo-legion.md` |
-| `lenovo_wireless_voip` | Lenovo | experimental | 1 | readings: `battery.level` | `HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Lightsmith brand note)` |
+| `lenovo_wireless_voip` | Lenovo | experimental | 1 | readings: `battery.level` | `HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Orlum brand note)` |
 | `lianli_ga2_trinity` | Lian Li | experimental | 2 | per-LED colours; hardware modes | `docs/protocols/lian-li.md` |
 | `lianli_strimer_l_connect` | Lian Li | experimental | 1 | per-LED colours | `docs/protocols/lian-li.md` |
 | `lianli_uni_fan_al` | Lian Li | experimental | 1 | per-LED colours | `docs/protocols/lian-li.md` |
@@ -67,8 +67,8 @@ driver name to `[drivers] enable = ["<driver>"]` in `config.toml` (see
 | `lianli_uni_fan_sl_v2` | Lian Li | experimental | 3 | per-LED colours | `docs/protocols/lian-li.md` |
 | `logitech_astro_a50` | Logitech | experimental | 1 | readings: `battery.charging`, `battery.level` | `docs/protocols/logitech.md` |
 | `logitech_astro_a50_gen4` | Logitech | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/logitech.md` |
-| `mchose_headset` | MCHOSE | experimental | 2 | readings: `battery.level` | `HeadsetControl lib/devices/mchose_x9.hpp (no Lightsmith brand note)` |
-| `moondrop_gm01_pro` | Moondrop | experimental | 1 | readings: `battery.level`, `connection.link` | `HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Lightsmith brand note)` |
+| `mchose_headset` | MCHOSE | experimental | 2 | readings: `battery.level` | `HeadsetControl lib/devices/mchose_x9.hpp (no Orlum brand note)` |
+| `moondrop_gm01_pro` | Moondrop | experimental | 1 | readings: `battery.level`, `connection.link` | `HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Orlum brand note)` |
 | `msi_3zone_laptop` | MSI | experimental | 1 | per-LED colours | `docs/protocols/msi.md` |
 | `nzxt_hue2` | NZXT | experimental | 11 | per-LED colours; hardware modes | `docs/protocols/nzxt.md` |
 | `nzxt_kraken_2023` | NZXT | experimental | 3 | readings: `fans.fan_duty`, `fans.fan_speed`, `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |

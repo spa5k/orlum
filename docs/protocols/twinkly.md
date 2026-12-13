@@ -1,6 +1,6 @@
 # Twinkly xled protocol
 
-Driver: `twinkly` (`crates/lightsmith-drivers/src/net/lights/twinkly.rs`), experimental, off
+Driver: `twinkly` (`crates/orlum-drivers/src/net/lights/twinkly.rs`), experimental, off
 by default. Enable with `[twinkly] enabled = true` and the driver gate (`[drivers] enable =
 ["twinkly"]`).
 
@@ -22,7 +22,7 @@ by default. Enable with `[twinkly] enabled = true` and the driver gate (`[driver
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real Twinkly by Lightsmith yet.
+Nothing below has been run against a real Twinkly by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Nothing below has been run against a real Twinkly by Lightsmith yet.
 | `GET /xled/v1/fw/version` returns `{"version":"x.y.z"}` | high | xled-docs |
 | `POST /xled/v1/led/mode` `{"mode":"rt"}` selects real-time mode | high | xled-docs, xled |
 | RGBW LEDs take bytes in the order W, R, G, B | high | xled-docs |
-| Frame version 1 below firmware 2.0.0, version 2 up to 2.4.6, version 3 from 2.4.14 | medium | xled-docs; 2.4.7-2.4.13 are not documented (Lightsmith uses version 2 there) |
+| Frame version 1 below firmware 2.0.0, version 2 up to 2.4.6, version 3 from 2.4.14 | medium | xled-docs; 2.4.7-2.4.13 are not documented (Orlum uses version 2 there) |
 | The device leaves real-time mode when frames stop | medium | xled-docs (no duration given) |
 | Discovery reply: IP (last octet first), 2 bytes, device name, `0x00` | high | xled-docs (the 2 bytes are `yu`, not `OK` as the text says) |
 
@@ -47,7 +47,7 @@ Real-time datagrams to UDP 7777 (token = the 8 decoded bytes):
 
 Discovery: `0x01` + `discover` broadcast to UDP 5555.
 
-## What Lightsmith does
+## What Orlum does
 
 - Discovery (only while enabled, `discovery = true` and allowed by the gate): the discovery
   broadcast every 60 s; each answering device is asked for `gestalt` to learn its MAC.

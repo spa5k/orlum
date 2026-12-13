@@ -34,7 +34,7 @@
 # - "Profile lighting" sends command 32 (reset all), the command the SDK sends when an
 #   application closes the keyboard: every key returns to the profile stored in Wootility.
 # Both are volatile overlays: the SDK has no command that stores colours, and none is sent.
-# A pack without [direct] has no release step, so the overlay stays when Lightsmith closes;
+# A pack without [direct] has no release step, so the overlay stays when Orlum closes;
 # select "Profile lighting" to clear it. Colours are 8-bit RGB on this path (the SDK applies
 # no gamma here).
 #

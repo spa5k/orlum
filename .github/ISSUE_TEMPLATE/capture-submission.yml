@@ -1,13 +1,13 @@
 name: Capture submission
-description: Submit a reviewed Lightsmith device support bundle and protocol notes
+description: Submit a reviewed Orlum device support bundle and protocol notes
 labels: ["capture-submitted"]
 body:
   - type: markdown
     attributes:
       value: >-
         Before opening this issue, build and inspect your redacted bundle with
-        `lightsmith support bundle <session>` and `lightsmith support review <session>`, then render
-        the body with `lightsmith support report <session> --template capture-submission`.
+        `orlum support bundle <session>` and `orlum support review <session>`, then render
+        the body with `orlum support report <session> --template capture-submission`.
         **Never attach raw `capture.pcapng` files, vendor source code, or firmware images.**
 
   - type: input
@@ -23,17 +23,17 @@ body:
     id: kit_version
     attributes:
       label: Support kit version
-      description: Output of `lightsmith --version` (also included in `manifest.json`).
-      placeholder: "lightsmith 0.1.0"
+      description: Output of `orlum --version` (also included in `manifest.json`).
+      placeholder: "orlum 0.1.0"
     validations:
       required: true
 
   - type: textarea
     id: report_body
     attributes:
-      label: "`lightsmith support report` output"
+      label: "`orlum support report` output"
       description: >-
-        Paste the rendered output of `lightsmith support report <session> --template capture-submission`
+        Paste the rendered output of `orlum support report <session> --template capture-submission`
         (device summary, protocol notes excerpt, and bundle manifest checklist).
     validations:
       required: true
@@ -43,8 +43,8 @@ body:
     attributes:
       label: Attached bundle archive
       description: >-
-        Drag and drop your reviewed `lightsmith-support-<vid>-<pid>-<yyyymmdd>.zip` archive here
-        and paste its SHA-256 checksum from `lightsmith support review`.
+        Drag and drop your reviewed `orlum-support-<vid>-<pid>-<yyyymmdd>.zip` archive here
+        and paste its SHA-256 checksum from `orlum support review`.
     validations:
       required: true
 

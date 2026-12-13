@@ -1,20 +1,20 @@
-# Lightsmith for AI Agents
+# Orlum for AI Agents
 
-Single reference for AI agents, MCP hosts, and scripts controlling Lightsmith on Windows 11.
+Single reference for AI agents, MCP hosts, and scripts controlling Orlum on Windows 11.
 
 ## Overview
 
-Lightsmith exposes two machine-friendly interfaces over the same lighting engine:
+Orlum exposes two machine-friendly interfaces over the same lighting engine:
 
-- **MCP server (`lightsmith mcp`)** — a stdio Model Context Protocol server with six schema-described tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`).
-- **JSON CLI (`lightsmith --json`)** — deterministic JSON envelopes on stdout/stderr with stable exit codes `0`–`10` and zero interactive prompts.
+- **MCP server (`orlum mcp`)** — a stdio Model Context Protocol server with six schema-described tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`).
+- **JSON CLI (`orlum --json`)** — deterministic JSON envelopes on stdout/stderr with stable exit codes `0`–`10` and zero interactive prompts.
 
-By default, both connect to the `Lightsmith` Windows service over the local named pipe `\\.\pipe\lightsmith`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:lightsmith-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
+By default, both connect to the `Orlum` Windows service over the local named pipe `\\.\pipe\orlum`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:orlum-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
 
 Recommended agent flow:
 
-1. Call `list_devices` (or `lightsmith --json devices`) first to discover device ids, kinds, zones, statuses, and conflicts.
-2. Inspect current lighting and recent attribution with `get_state` (or `lightsmith --json state`).
+1. Call `list_devices` (or `orlum --json devices`) first to discover device ids, kinds, zones, statuses, and conflicts.
+2. Inspect current lighting and recent attribution with `get_state` (or `orlum --json state`).
 3. Apply changes with `set_color`, `apply_effect`, or `load_profile`.
 4. Snapshot setups with `save_profile` (confirming with the user before passing `overwrite: true`).
 
@@ -22,21 +22,21 @@ Recommended agent flow:
 
 ### Claude Code
 
-With Lightsmith installed (`%ProgramFiles%\Lightsmith` on `PATH`):
+With Orlum installed (`%ProgramFiles%\Orlum` on `PATH`):
 
 ```pwsh
-claude mcp add lightsmith -- lightsmith mcp
+claude mcp add orlum -- orlum mcp
 ```
 
-Restart Claude Code after running this command; it will list the `lightsmith` server with six tools.
+Restart Claude Code after running this command; it will list the `orlum` server with six tools.
 
-On a machine without the `Lightsmith` Windows service installed, use standalone mode instead:
+On a machine without the `Orlum` Windows service installed, use standalone mode instead:
 
 ```pwsh
-claude mcp add lightsmith -- lightsmith mcp --standalone
+claude mcp add orlum -- orlum mcp --standalone
 ```
 
-> Standalone mode takes the `Global\Lightsmith.HardwareOwner` mutex for the entire session and exits with code `7` (`ownership_conflict`) if the service or another Lightsmith daemon is running. Effects stop when the standalone MCP process exits.
+> Standalone mode takes the `Global\Orlum.HardwareOwner` mutex for the entire session and exits with code `7` (`ownership_conflict`) if the service or another Orlum daemon is running. Effects stop when the standalone MCP process exits.
 
 ### Generic MCP client configuration
 
@@ -45,25 +45,25 @@ For Claude Desktop, Cursor, or any other stdio MCP client:
 ```json
 {
   "mcpServers": {
-    "lightsmith": {
-      "command": "lightsmith",
+    "orlum": {
+      "command": "orlum",
       "args": ["mcp"]
     }
   }
 }
 ```
 
-Add `"--standalone"` to `"args"` only if no Lightsmith service or daemon is running. If `lightsmith` is not on the client's `PATH`, set `"command"` to `"C:\\Program Files\\Lightsmith\\lightsmith.exe"`.
+Add `"--standalone"` to `"args"` only if no Orlum service or daemon is running. If `orlum` is not on the client's `PATH`, set `"command"` to `"C:\\Program Files\\Orlum\\orlum.exe"`.
 
 ### Lifecycle guarantees
 
-- `lightsmith mcp` connects to the daemon **lazily** on the first tool call: `initialize` and `tools/list` succeed even when the service is stopped.
+- `orlum mcp` connects to the daemon **lazily** on the first tool call: `initialize` and `tools/list` succeed even when the service is stopped.
 - **stdout** carries only MCP JSON-RPC frames; all logs and diagnostics go to **stderr**.
 - When stdin reaches EOF, the server closes its daemon connection and exits `0`.
 
 ## CLI JSON contract
 
-Every `lightsmith` command supports `--json`.
+Every `orlum` command supports `--json`.
 
 - **The CLI never prompts and never reads stdin.** Consent-requiring or destructive operations require explicit flags (`--force` or `--yes`).
 - **Forward compatibility:** consumers MUST ignore unknown JSON fields and unknown event types in `watch`.
@@ -73,15 +73,15 @@ Every `lightsmith` command supports `--json`.
 A successful command writes exactly one JSON line to **stdout** and exits `0`:
 
 ```json
-{"schema":"lightsmith.v1","ok":true,"data":{...},"warnings":[{"code":"device_skipped","message":"...","hint":"..."}]}
+{"schema":"orlum.v1","ok":true,"data":{...},"warnings":[{"code":"device_skipped","message":"...","hint":"..."}]}
 ```
 
 `warnings` is an optional array of `{code, message, hint?}` and is omitted when empty. Warnings never change the exit code.
 
-Real output example (`lightsmith --json --standalone --virtual color kind:keyboard red`):
+Real output example (`orlum --json --standalone --virtual color kind:keyboard red`):
 
 ```json
-{"schema":"lightsmith.v1","ok":true,"data":{"devices":[{"id":"virtual:0000:0002:kbd0","outcome":"applied"}]}}
+{"schema":"orlum.v1","ok":true,"data":{"devices":[{"id":"virtual:0000:0002:kbd0","outcome":"applied"}]}}
 ```
 
 ### Failure envelope (stderr)
@@ -89,7 +89,7 @@ Real output example (`lightsmith --json --standalone --virtual color kind:keyboa
 A failed command writes nothing to stdout and exactly one JSON line to **stderr**:
 
 ```json
-{"schema":"lightsmith.v1","ok":false,"error":{"code":"not_found","message":"selector 'name:*Missing*' matched no device","hint":"Run `lightsmith devices` to list device ids, kinds, names and zones."}}
+{"schema":"orlum.v1","ok":false,"error":{"code":"not_found","message":"selector 'name:*Missing*' matched no device","hint":"Run `orlum devices` to list device ids, kinds, names and zones."}}
 ```
 
 `hint` is a recovery hint string (or `null` when none applies). CLI argument syntax errors (missing argument, unknown flag, malformed `--param`) use error code `usage` (exit `2`).
@@ -108,10 +108,10 @@ Every `state.*` mutation (`color`, `mode`, `off`, `effect apply`) and `profile l
 
 Exit rule: for `color`, `mode`, `off`, and `effect apply`, the exit code is `0` if at least one device is `applied` or `deferred`, otherwise the first failure's code. For `profile load`, the exit code is `0` unless a device is `failed`.
 
-`lightsmith watch` emits NDJSON on stdout, one flushed line per event:
+`orlum watch` emits NDJSON on stdout, one flushed line per event:
 
 ```json
-{"schema":"lightsmith.v1","event":"state.changed","data":{"id":"virtual:0000:0002:kbd0","source":{"kind":"static","colors":["#ff0000"]},"brightness":1.0}}
+{"schema":"orlum.v1","event":"state.changed","data":{"id":"virtual:0000:0002:kbd0","source":{"kind":"static","colors":["#ff0000"]},"brightness":1.0}}
 ```
 
 ## Exit codes and error codes
@@ -128,7 +128,7 @@ IPC, CLI, and MCP share one error-code table. MCP tool calls do not define MCP-o
 | `daemon_unavailable` | `4` | Service/daemon not running, pipe busy, or request timed out |
 | `permission_denied` | `5` | Access denied, command not elevated, or untrusted pipe server (`untrusted_server`) |
 | `device_io` | `6` | Hardware I/O failure reading or writing a device |
-| `ownership_conflict` | `7` | Another Lightsmith process owns `Global\Lightsmith.HardwareOwner` |
+| `ownership_conflict` | `7` | Another Orlum process owns `Global\Orlum.HardwareOwner` |
 | `unsupported` | `8` | Operation unsupported by the target device, daemon capability, or build |
 | `already_exists` | `9` | Profile already exists without `--force`/`overwrite: true`, or service already installed |
 | `rate_limited` | `10` | Per-session MCP lighting change rate limit exceeded (10 calls/s, burst 10) |
@@ -170,7 +170,7 @@ Selectors are resolved exclusively by the engine. Multiple terms may be combined
 | `keyboard` | **Invalid** → `invalid_params` (exit `2`); hint suggests `kind:keyboard` |
 | `kind:toaster` | **Invalid** → `invalid_params` (exit `2`); unknown device kind |
 | `zone:virtual:0000:0002:kbd0` | **Invalid** → `invalid_params` (exit `2`); missing `/<zone-name>` |
-| `name:*Trident*` | **No match** → `not_found` (exit `3`); call `list_devices` / `lightsmith devices` |
+| `name:*Trident*` | **No match** → `not_found` (exit `3`); call `list_devices` / `orlum devices` |
 | `kind:gpu` | **No match** (when no GPU is present) → `not_found` (exit `3`) |
 
 ## Colors
@@ -194,7 +194,7 @@ Accepted color input forms (case-insensitive; transparency is rejected):
 
 ## MCP tools
 
-`lightsmith mcp` exposes **eight tools**: the six lighting tools from the MVP, unchanged, and the two property tools `get_properties` and `set_property`. Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
+`orlum mcp` exposes **eight tools**: the six lighting tools from the MVP, unchanged, and the two property tools `get_properties` and `set_property`. Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
 
 | Tool | Title | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 | --- | --- | --- | --- | --- | --- |
@@ -346,19 +346,19 @@ Each example shows both the CLI form and the MCP tool-call form.
 **CLI:**
 
 ```pwsh
-lightsmith --json devices
+orlum --json devices
 ```
 
 ```json
 {
-  "schema": "lightsmith.v1",
+  "schema": "orlum.v1",
   "ok": true,
   "data": {
     "devices": [
       {
         "id": "virtual:0000:0002:kbd0",
         "kind": "keyboard",
-        "vendor": "Lightsmith",
+        "vendor": "Orlum",
         "name": "Virtual Keyboard",
         "location": "virtual:0000:0002:kbd0",
         "serial": "kbd0",
@@ -389,7 +389,7 @@ lightsmith --json devices
     {
       "id": "virtual:0000:0002:kbd0",
       "name": "Virtual Keyboard",
-      "vendor": "Lightsmith",
+      "vendor": "Orlum",
       "kind": "keyboard",
       "status": "ok",
       "led_count": 104,
@@ -406,12 +406,12 @@ lightsmith --json devices
 **CLI:**
 
 ```pwsh
-lightsmith --json color all 2700k --brightness 0.5
+orlum --json color all 2700k --brightness 0.5
 ```
 
 ```json
 {
-  "schema": "lightsmith.v1",
+  "schema": "orlum.v1",
   "ok": true,
   "data": {
     "devices": [
@@ -446,12 +446,12 @@ lightsmith --json color all 2700k --brightness 0.5
 **CLI:**
 
 ```pwsh
-lightsmith --json color kind:keyboard "#ff0080"
+orlum --json color kind:keyboard "#ff0080"
 ```
 
 ```json
 {
-  "schema": "lightsmith.v1",
+  "schema": "orlum.v1",
   "ok": true,
   "data": {
     "devices": [
@@ -484,12 +484,12 @@ lightsmith --json color kind:keyboard "#ff0080"
 **CLI:**
 
 ```pwsh
-lightsmith --json effect apply rainbow-wave all --param period_s=4 --param direction=right
+orlum --json effect apply rainbow-wave all --param period_s=4 --param direction=right
 ```
 
 ```json
 {
-  "schema": "lightsmith.v1",
+  "schema": "orlum.v1",
   "ok": true,
   "data": {
     "devices": [
@@ -530,14 +530,14 @@ First attempt omits `--force` / `overwrite` so an existing profile is never sile
 **CLI:**
 
 ```pwsh
-lightsmith --json profile save gaming
+orlum --json profile save gaming
 ```
 
 Stderr (exit `9`):
 
 ```json
 {
-  "schema": "lightsmith.v1",
+  "schema": "orlum.v1",
   "ok": false,
   "error": {
     "code": "already_exists",
@@ -550,11 +550,11 @@ Stderr (exit `9`):
 After the user confirms overwriting `gaming`:
 
 ```pwsh
-lightsmith --json profile save gaming --force
+orlum --json profile save gaming --force
 ```
 
 ```json
-{"schema":"lightsmith.v1","ok":true,"data":{"name":"gaming","overwritten":true}}
+{"schema":"orlum.v1","ok":true,"data":{"name":"gaming","overwritten":true}}
 ```
 
 **MCP (`save_profile`):**
@@ -594,19 +594,19 @@ After the user confirms:
 **CLI:**
 
 ```pwsh
-lightsmith --json state
+orlum --json state
 ```
 
 Stderr (exit `4`):
 
 ```json
 {
-  "schema": "lightsmith.v1",
+  "schema": "orlum.v1",
   "ok": false,
   "error": {
     "code": "daemon_unavailable",
-    "message": "the Lightsmith daemon is not running (no pipe \\\\.\\pipe\\lightsmith)",
-    "hint": "run `lightsmithd start` from an elevated prompt, or add `--standalone` to run without the daemon"
+    "message": "the Orlum daemon is not running (no pipe \\\\.\\pipe\\orlum)",
+    "hint": "run `orlumd start` from an elevated prompt, or add `--standalone` to run without the daemon"
   }
 }
 ```
@@ -625,13 +625,13 @@ Tool error (`isError: true`):
   "ok": false,
   "error": {
     "code": "daemon_unavailable",
-    "message": "the Lightsmith daemon is not running (no pipe \\\\.\\pipe\\lightsmith)",
-    "hint": "The Lightsmith service is not running. Ask the user to start it with `lightsmithd start` or install it with `lightsmithd install` (both from an elevated prompt), or to run `lightsmith mcp --standalone` on a machine without the service. Developers can run `lightsmithd run`."
+    "message": "the Orlum daemon is not running (no pipe \\\\.\\pipe\\orlum)",
+    "hint": "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`."
   }
 }
 ```
 
-**Recovery:** ask the user to run `lightsmithd start` (or `lightsmithd install` if not yet installed) from an elevated terminal, or run `lightsmithd run` during development, or switch to `--standalone` (`lightsmith mcp --standalone`) on a machine without the service. In MCP mode, the server stays alive and reconnects automatically on the next tool call once the service is up.
+**Recovery:** ask the user to run `orlumd start` (or `orlumd install` if not yet installed) from an elevated terminal, or run `orlumd run` during development, or switch to `--standalone` (`orlum mcp --standalone`) on a machine without the service. In MCP mode, the server stays alive and reconnects automatically on the next tool call once the service is up.
 
 ### 7. Handle `rate_limited`
 
@@ -662,14 +662,14 @@ Wait at least `retry_after_ms`, and batch multiple targets into a single call wi
 **CLI:** the CLI maps `rate_limited` to exit code `10` if ever returned by a server. Batch multiple targets in one command with a quoted comma-separated selector:
 
 ```pwsh
-lightsmith --json color "kind:keyboard, kind:mouse" blue
+orlum --json color "kind:keyboard, kind:mouse" blue
 ```
 
 ## Limits and policy
 
 - **Advisory, not a security boundary.** Client names (`clientInfo.name`, sanitized to at most 64 characters with control characters stripped, or `unknown` if omitted), change attribution (`mcp:<client-name>` in `daemon.status` `last_changes` and `get_state` `last_change`), and the per-session rate limit (10 calls/s, burst 10, shared by `set_color`, `apply_effect` and `set_property`) are **advisory only**.
-- **Access model.** Access to the `Lightsmith` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `lightsmithd run`). Any interactive user on the machine can reach the service directly through `lightsmith`, and `lightsmith mcp` grants no capabilities beyond what `lightsmith` already has for that user. No MCP tool requires elevation.
-- **User responsibility.** If a user points their agent at Lightsmith, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
+- **Access model.** Access to the `Orlum` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `orlumd run`). Any interactive user on the machine can reach the service directly through `orlum`, and `orlum mcp` grants no capabilities beyond what `orlum` already has for that user. No MCP tool requires elevation.
+- **User responsibility.** If a user points their agent at Orlum, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
 - **No per-LED streaming.** The finest addressable target in the MVP is a device zone (`zone:<device-id>/<zone-name>`).
 
 ### Deferred past the MVP
@@ -678,21 +678,21 @@ The following features are intentionally out of scope for the MVP and are not av
 
 - Undo / undo stack
 - MCP resources and MCP prompts (and additional tools such as `describe_layout`, `set_leds`, `set_mode`, `list_effects`, `set_effect_param`, `list_profiles`, `delete_profile`, `undo`, `rescan`)
-- `lightsmith schema`
+- `orlum schema`
 - Installable agent skill (`packaging/agent-skill/`)
 - `[agents]` policy configuration in `config.toml`
 - Streamable-HTTP (or any non-stdio) MCP transport
 
 ## Scenes are profiles
 
-The Lightsmith app and CLI call a saved profile a **scene**. They are the same thing: the
+The Orlum app and CLI call a saved profile a **scene**. They are the same thing: the
 `load_profile` and `save_profile` tools work on scenes, under the profile `name` (lowercase,
 `a-z 0-9 - _`). A scene can also have a display name ("Movie night"), an icon and an order. If
 the user names a scene by its display name and `load_profile` fails with `not_found`, the hint
 lists every profile as `name ("Display name")`; retry with the matching `name`. To list scenes
-with their display names from a shell, use `lightsmith --json scene list` (same output as
-`lightsmith --json profile list`). Changing a display name, icon or order is
-`lightsmith scene edit <name> --display-name "..." --icon <id> --order <n>`; there is no MCP
+with their display names from a shell, use `orlum --json scene list` (same output as
+`orlum --json profile list`). Changing a display name, icon or order is
+`orlum scene edit <name> --display-name "..." --icon <id> --order <n>`; there is no MCP
 tool for it.
 
 ## Wrong number of lights on a strip (zone resize)
@@ -707,8 +707,8 @@ machine-wide, and against the Windows service it needs an elevated terminal. Giv
 command to run themselves, from an elevated terminal (Run as administrator):
 
 ```sh
-lightsmith zone resize <device-id> "<zone>" <count>
-lightsmith zone resize <device-id> "<zone>" --default   # back to the driver default
+orlum zone resize <device-id> "<zone>" <count>
+orlum zone resize <device-id> "<zone>" --default   # back to the driver default
 ```
 
 A non-elevated call against the service fails with `permission_denied`, reason
@@ -716,15 +716,15 @@ A non-elevated call against the service fails with `permission_denied`, reason
 
 ## Troubleshooting
 
-- **Service not running (`daemon_unavailable`, exit `4`):** Run `lightsmith daemon status` to check connectivity. Ask the user to start the service (`lightsmithd start`) or install it (`lightsmithd install`) from an elevated prompt. If no service is installed, use `--standalone` (`lightsmith mcp --standalone`), or `lightsmithd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`).
-- **Untrusted pipe server (`permission_denied`, `reason: "untrusted_server"`, exit `5`):** Before writing any data to `\\.\pipe\lightsmith`, `lightsmith-client` verifies via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Lightsmith` service PID) or as the current user. If another process squats the pipe, nothing is sent and both CLI and MCP fail with `untrusted_server`. Check for a rogue process holding the pipe and reinstall the service with `lightsmithd install --force` from an elevated prompt.
-- **Non-elevated install (`permission_denied`, `reason: "not_elevated"`, exit `5`):** `lightsmithd install`, `uninstall`, `start`, and `stop` require Administrator privileges. Reopen the terminal as Administrator and re-run. Everyday `lightsmith` and `lightsmith mcp` calls do not require elevation.
-- **Hardware ownership conflict (`ownership_conflict`, exit `7`):** Only one Lightsmith process can hold `Global\Lightsmith.HardwareOwner`. If `lightsmith --standalone`, `lightsmith mcp --standalone`, or `lightsmithd run` exits `7`, drop `--standalone` to talk to the running service, or stop the other Lightsmith instance.
-- **Busy devices or competing software:** Check `conflicts` in `list_devices` (or `warning:` lines in `lightsmith devices`). Devices held exclusively by vendor software (e.g. iCUE, SignalRGB, OpenRGB, Armoury Crate, MSI Center, G HUB, Synapse, NZXT CAM, L-Connect) report status `busy` and outcome `deferred` until the conflicting software is closed. Relay the device's `hint` to the user.
+- **Service not running (`daemon_unavailable`, exit `4`):** Run `orlum daemon status` to check connectivity. Ask the user to start the service (`orlumd start`) or install it (`orlumd install`) from an elevated prompt. If no service is installed, use `--standalone` (`orlum mcp --standalone`), or `orlumd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`).
+- **Untrusted pipe server (`permission_denied`, `reason: "untrusted_server"`, exit `5`):** Before writing any data to `\\.\pipe\orlum`, `orlum-client` verifies via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Orlum` service PID) or as the current user. If another process squats the pipe, nothing is sent and both CLI and MCP fail with `untrusted_server`. Check for a rogue process holding the pipe and reinstall the service with `orlumd install --force` from an elevated prompt.
+- **Non-elevated install (`permission_denied`, `reason: "not_elevated"`, exit `5`):** `orlumd install`, `uninstall`, `start`, and `stop` require Administrator privileges. Reopen the terminal as Administrator and re-run. Everyday `orlum` and `orlum mcp` calls do not require elevation.
+- **Hardware ownership conflict (`ownership_conflict`, exit `7`):** Only one Orlum process can hold `Global\Orlum.HardwareOwner`. If `orlum --standalone`, `orlum mcp --standalone`, or `orlumd run` exits `7`, drop `--standalone` to talk to the running service, or stop the other Orlum instance.
+- **Busy devices or competing software:** Check `conflicts` in `list_devices` (or `warning:` lines in `orlum devices`). Devices held exclusively by vendor software (e.g. iCUE, SignalRGB, OpenRGB, Armoury Crate, MSI Center, G HUB, Synapse, NZXT CAM, L-Connect) report status `busy` and outcome `deferred` until the conflicting software is closed. Relay the device's `hint` to the user.
 
 ## Device support tools and prompt
 
-In addition to the lighting tools, `lightsmith mcp` exposes seven local device-support tools and one MCP prompt so an agent can help a device owner collect descriptors, mark capture steps, analyze traffic, build a redacted bundle, and render a draft GitHub issue — without needing the Lightsmith service.
+In addition to the lighting tools, `orlum mcp` exposes seven local device-support tools and one MCP prompt so an agent can help a device owner collect descriptors, mark capture steps, analyze traffic, build a redacted bundle, and render a draft GitHub issue — without needing the Orlum service.
 
 See the full agent playbook in [docs/agents/device-support.md](agents/device-support.md) (served verbatim by the `device_support` MCP prompt).
 

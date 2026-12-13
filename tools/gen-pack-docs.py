@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lightsmith contributors
+# Copyright (C) 2026 Orlum contributors
 """Regenerate docs/supported-devices-packs.md from assets/protocols/**/*.toml.
 
 Run from the repository root: python tools/gen-pack-docs.py

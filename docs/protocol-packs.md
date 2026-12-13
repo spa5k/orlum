@@ -3,7 +3,7 @@
 A protocol pack is a TOML file that describes how to light a simple HID device: which
 devices it covers, how its LEDs are laid out, which reports carry a frame of colours, which
 reports select a hardware mode and how to read a few read-only values (battery, DPI and so
-on). Lightsmith turns each pack into a HID driver without any Rust code.
+on). Orlum turns each pack into a HID driver without any Rust code.
 
 Packs suit devices whose protocol is "fixed byte layout + colours + maybe a checksum". A
 device that needs a handshake with state, encryption, firmware-dependent layouts or
@@ -11,7 +11,7 @@ anything the format below cannot say needs a code driver instead.
 
 - Repository packs live in `assets/protocols/<vendor>/<id>.toml` and are built into the
   binaries.
-- User packs live in `<data_root>\protocols\*.toml` (`%ProgramData%\Lightsmith\protocols\`
+- User packs live in `<data_root>\protocols\*.toml` (`%ProgramData%\Orlum\protocols\`
   for the service). They are read only when `config.toml` says:
 
   ```toml
@@ -20,7 +20,7 @@ anything the format below cannot say needs a code driver instead.
   ```
 
   A user pack is always experimental, whatever its `status`. A user pack that fails to
-  load is skipped and shows up as a `pack_rejected` warning (`lightsmith status`); the other
+  load is skipped and shows up as a `pack_rejected` warning (`orlum status`); the other
   packs still load. A user pack may not reuse the id of a built-in pack or of another user
   pack.
 - Every pack driver is gated like any other driver: an experimental pack does nothing until
@@ -30,14 +30,14 @@ anything the format below cannot say needs a code driver instead.
 Check a pack with:
 
 ```pwsh
-lightsmith dev pack check                       # every *.toml under assets/protocols
-lightsmith dev pack check path\to\my_pack.toml  # one file
-lightsmith dev pack check path\to\folder        # every *.toml under a folder
+orlum dev pack check                       # every *.toml under assets/protocols
+orlum dev pack check path\to\my_pack.toml  # one file
+orlum dev pack check path\to\folder        # every *.toml under a folder
 ```
 
 It prints one line per pack (id, status, device count, example count, file) or one
 `problem:` line per problem, naming the file and the field, and exits 0 or 2. `--json` gives
-the usual `lightsmith.v1` envelope; on failure `error.problems` lists
+the usual `orlum.v1` envelope; on failure `error.problems` lists
 `{file, field?, message}`.
 
 ## Safety rules
@@ -47,13 +47,13 @@ The format is deliberately small, and the validator enforces these rules:
 - A pack can only write output or feature reports and read input or feature reports on the
   one interface it matched. Nothing else.
 - There is no key for saving to flash, EEPROM, firmware update or bootloader commands, and
-  pack authors must not encode such commands as ordinary packets. Lightsmith never calls
+  pack authors must not encode such commands as ordinary packets. Orlum never calls
   `save_to_flash` on a pack device (it answers `unsupported`).
 - Delays are capped at 100 ms, read timeouts at 1000 ms, reports at 4096 bytes and zones at
   2048 LEDs. Frames are sent at most every `min_frame_interval_ms`.
 - Properties are read-only.
 - Unknown keys are errors, so a typo cannot silently change what is sent.
-- Every pack must carry `[[example]]` vectors that `lightsmith dev pack check` (and the test
+- Every pack must carry `[[example]]` vectors that `orlum dev pack check` (and the test
   suite, for repository packs) compares byte for byte.
 - New packs start as `status = "experimental"`. Only a maintainer who has tested the pack on
   the hardware changes it to `verified`.
@@ -154,7 +154,7 @@ may appear only once in a pack.
 | `name` | string | Unique within the device. |
 | `leds` | int | A linear zone, 1..=2048 LEDs. |
 | `rows`, `cols` | int | A matrix zone (instead of `leds`), at most 2048 LEDs in all. |
-| `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`lightsmith zone resize`). |
+| `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`orlum zone resize`). |
 | `params` | table | Zone variables, visible to templates when `direct.scope = "zone"`. |
 | `wire` | array | Optional wire id of each LED, in LED order (see [Wire tables](#wire-tables)). Integers and `"a..=b"` ranges, ids 0..=4095, each used once; as many ids as the zone has LEDs; not on resizable zones. |
 
@@ -435,7 +435,7 @@ expect = ["..."]
 A frame example renders `init` plus one frame (all chunks and commits), with the device's
 default zone lengths; a mode example renders the mode's packets. Each `expect` entry is the
 full report including byte 0. Ending an entry with `..` means "the rest of the report is the
-padding byte". Colours use any form `lightsmith` accepts (`#rrggbb`, `rrggbb`, names).
+padding byte". Colours use any form `orlum` accepts (`#rrggbb`, `rrggbb`, names).
 
 Write the expected bytes from the protocol notes or a capture, **not** by copying what the
 renderer produces; the point of an example is to catch a pack that says something other than

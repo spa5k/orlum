@@ -1,7 +1,7 @@
 # AMD graphics cards through ADLX
 
-Research notes for the experimental `adlx` driver (`crates/lightsmith-drivers/src/os/adlx.rs`)
-and the GPU I2C lighting drivers that use it (`crates/lightsmith-drivers/src/os/gpu_i2c/`).
+Research notes for the experimental `adlx` driver (`crates/orlum-drivers/src/os/adlx.rs`)
+and the GPU I2C lighting drivers that use it (`crates/orlum-drivers/src/os/gpu_i2c/`).
 Written from AMD's public ADLX SDK headers and from OpenRGB's AMD ADL I2C bus. **No lighting
 controller has been driven through this path.** On a machine with an AMD integrated GPU and
 ADLX 1.4.0.121, the default-mode probe (`examples/adlx-probe.rs`, no `--read`) loaded the
@@ -90,7 +90,7 @@ is `long` (32-bit). The Rust declarations are checked by size/offset tests.
 15 GPU_IN_USE, 16 TIMEOUT_OPERATION, 17 NOT_ACTIVE, 18 RESET_NEEDED.
 
 PCI ids: `VendorId`/`DeviceId`/`SubSystemVendorId`/`SubSystemId` are documented as "four
-hexadecimal digits"; Lightsmith accepts an optional `0x`. Any id a getter does not give is
+hexadecimal digits"; Orlum accepts an optional `0x`. Any id a getter does not give is
 taken from the `PNPString` hardware id `PCI\VEN_vvvv&DEV_dddd&SUBSYS_ssssSSSS&REV_rr`
 (`SUBSYS_` = subsystem device, then subsystem vendor). On the test machine the getters
 returned the same values as the hardware id.
@@ -101,14 +101,14 @@ returned the same values as the hardware id.
 adlx_int dataSize, adlx_byte* data)`; `IsSupported(line, address, adlx_bool*)`;
 `Version(major, minor)`.
 
-| Field | Value Lightsmith uses | Source |
+| Field | Value Orlum uses | Source |
 | --- | --- | --- |
 | line | `I2C_LINE_OEM` (1). Lines: 1 OEM, 2 OD_CONTROL, 3-7 OEM2-OEM6 | ADLXDefines.h; OpenRGB's ADL bus uses ADL line 1 ("location of the Aura chip"), and its Linux bus filter (`i2c_smbus/i2c_amd_gpu.h`) accepts only the amdgpu "OEM" buses |
 | speed | 100 kHz | OpenRGB ADL bus |
 | address | 7-bit address shifted left by one | II2C.h ("7-bit I2C slave device address which is shifted one bit to the left") |
 | read | `offset` = register, `dataSize` = bytes to read | OpenRGB ADL bus (SMBus read = offset set to the command) |
 | write | `offset` = 0, data = register byte followed by the value bytes | OpenRGB ADL bus (the register is sent as the first data byte) |
-| size limit | none documented; Lightsmith caps one transfer at 128 bytes | Lightsmith |
+| size limit | none documented; Orlum caps one transfer at 128 bytes | Orlum |
 
 Mapping of the `I2cBus` calls: read byte → `Read(offset 0, 1)`; read byte/word data →
 `Read(offset reg, 1/2)`; send byte → `Write([value])`; write byte data →
@@ -117,7 +117,7 @@ Mapping of the `I2cBus` calls: read byte → `Read(offset 0, 1)`; read byte/word
 64-byte RGB Fusion 2 packet); raw I2C read → `Read(offset 0, n)`. SMBus block read is not
 offered.
 
-Before handing the bus to a lighting driver, Lightsmith calls `IsSupported(OEM, address)` for
+Before handing the bus to a lighting driver, Orlum calls `IsSupported(OEM, address)` for
 the driver's documented address and attaches no lighting if it answers false or fails.
 
 ### Unverified

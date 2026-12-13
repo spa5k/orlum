@@ -1,7 +1,7 @@
 # QMK / VIA raw HID lighting (`qmk_via` driver)
 
 Protocol notes for the experimental `qmk_via` driver
-(`crates/lightsmith-drivers/src/hid/qmk_via/`, openspec change `add-broad-device-support`,
+(`crates/orlum-drivers/src/hid/qmk_via/`, openspec change `add-broad-device-support`,
 design D5). Written in our own words from the sources below; no code was copied.
 
 ## Device identification
@@ -35,7 +35,7 @@ bytes (channel and value id), waits at most 300 ms, and drops any other input re
 
 ## Command ids (`via_command_id`)
 
-| Id | Name | Sent by Lightsmith |
+| Id | Name | Sent by Orlum |
 | --- | --- | --- |
 | `0x01` | get protocol version (reply bytes 1-2: big-endian version) | yes |
 | `0x02` | get keyboard value | no |

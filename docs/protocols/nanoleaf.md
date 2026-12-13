@@ -1,6 +1,6 @@
 # Nanoleaf OpenAPI and external control
 
-Driver: `nanoleaf` (`crates/lightsmith-drivers/src/net/lights/nanoleaf.rs`), experimental, off
+Driver: `nanoleaf` (`crates/orlum-drivers/src/net/lights/nanoleaf.rs`), experimental, off
 by default. Enable with `[nanoleaf] enabled = true`, a `[[nanoleaf.device]]` entry with `host`
 and `token`, and the driver gate (`[drivers] enable = ["nanoleaf"]`).
 
@@ -25,7 +25,7 @@ and `token`, and the driver gate (`[drivers] enable = ["nanoleaf"]`).
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real Nanoleaf controller by Lightsmith yet.
+Nothing below has been run against a real Nanoleaf controller by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -58,11 +58,11 @@ Nothing below has been run against a real Nanoleaf controller by Lightsmith yet.
   | 5 | white (0) |
   | 6-7 | transition time in 100 ms units, u16 big-endian |
 
-## What Lightsmith does
+## What Orlum does
 
 - Without `token` the device is published with status `access_denied` and a hint that
   explains pairing (hold the power button 5 to 7 seconds, then `POST /api/v1/new`, put the
-  token in config.toml). Nothing is sent to the device. Lightsmith does not pair by itself.
+  token in config.toml). Nothing is sent to the device. Orlum does not pair by itself.
 - With a token: reads the info and the layout, publishes kind `light` with one zone
   "Panels" holding an LED per light panel at its layout position (y flipped so it grows
   downwards), and skips controllers and connectors.
@@ -73,6 +73,6 @@ Nothing below has been run against a real Nanoleaf controller by Lightsmith yet.
 
 ## Safety notes
 
-External control and colour streaming are volatile. Lightsmith never sends `POST
+External control and colour streaming are volatile. Orlum never sends `POST
 /api/v1/new`, never deletes tokens (`DELETE /api/v1/<token>`), and never writes effects,
 names or settings to the controller.

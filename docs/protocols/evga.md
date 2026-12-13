@@ -1,6 +1,6 @@
 # EVGA protocol notes
 
-Research notes for Lightsmith (clean-room, written from open-source drivers and public
+Research notes for Orlum (clean-room, written from open-source drivers and public
 documents only; nothing here has been tested on hardware, and no EVGA software was
 downloaded or run for this file). EVGA (PCI subsystem vendor `3842`, USB vendor id `3842`)
 splits into five protocol worlds: (1) **GPU lighting over I²C** in four controller
@@ -14,7 +14,7 @@ feature reports (65-byte unnumbered reports and a 40-byte report `0x07`); (4) **
 coolers** (Asetek 690LC "modern" generation, USB vendor control transfers à la SiLabs
 USBXpress, covered by liquidctl); and (5) **PSUs**, for which no public protocol exists —
 liquidctl has no EVGA PSU driver and no open-source project documents one, so nothing is
-recorded here rather than invented. Best first implementations for Lightsmith: the v2/v3 GPU
+recorded here rather than invented. Best first implementations for Orlum: the v2/v3 GPU
 register protocols (simple byte writes, biggest detection coverage), then the Z15/Z20
 keyboard and X20/X12 mice (clean, data-driven HID packets), then the v1/GP102 GPU variants
 and the CLC cooler; the ACX 30 motherboard controller is niche.
@@ -24,7 +24,7 @@ and the CLC cooler; the ACX 30 motherboard controller is niche.
 Open-source files relied on. Every OpenRGB file below was read from a shallow clone of
 <https://gitlab.com/CalcProgrammer1/OpenRGB>; the `SPDX-License-Identifier` tag of each file
 was read from its header (all of them are `GPL-2.0-or-later`, so porting is allowed under
-Lightsmith's licensing rule; no code was copied — facts only).
+Orlum's licensing rule; no code was copied — facts only).
 
 | Source | Licence / SPDX | Used for |
 | --- | --- | --- |
@@ -222,7 +222,7 @@ RGB set (the RGB order is R, G, B). Reads: same registers via read byte data. li
 `EvgaPascal` driver uses exactly these registers, modes and the `0x23 ← 0xE5` persist.
 
 **Flash-save behaviour:** writing `0xE5` to `0x23` saves the lighting config to the card's
-non-volatile memory (liquidctl only does it with `--non-volatile`). Lightsmith must never
+non-volatile memory (liquidctl only does it with `--non-volatile`). Orlum must never
 write `0x23`.
 
 ### 2. EVGA GP102 (GTX 1080 Ti FTW3/K|NGP|N era) — I²C
@@ -288,7 +288,7 @@ speed = slider × 10 as u16 in `0x62–0x75` (pulse sets B→A/A→B to 0), plus
 breathing (read-back returns `0xFF` right after a save; retry the read).
 
 **Flash-save behaviour:** `0x1F ← 0xE5` and `0x23 ← 0xE5` inside the enable/disable sequence
-persist the config. Lightsmith must not send them.
+persist the config. Orlum must not send them.
 
 ### 4. EVGA GPU v3 (Ampere, RTX 30) — I²C
 
@@ -340,7 +340,7 @@ static block at `0xC1 + zone`. Per-LED direct: not supported (zones are single-c
 four zones are set independently). RGB order R, G, B.
 
 **Flash-save behaviour:** the `0x90` block is an explicit save command (the vendor app sends
-it when it closes). Lightsmith must never write `0x90`.
+it when it closes). Orlum must never write `0x90`.
 
 ### 5. EVGA ACX 30 motherboard controller — SMBus
 
@@ -416,9 +416,9 @@ brightness/colours/speed), and the "current mode" query is report `0x08`
 report `0x04` NFI packets first (`04 EA 02 33 00 00 00 01` and `04 EA 02 06 01`).
 
 Keep-alive: none observed for lighting. **Flash-save behaviour:** report `0x04`
-`04 EA 02 12` saves the current mode to the keyboard's memory — Lightsmith must never send
+`04 EA 02 12` saves the current mode to the keyboard's memory — Orlum must never send
 it. The keyboard also has an LED sleep timer (`0x07` report, command `0x03`, minutes ×
-`0xEA`, up to 300 min in the vendor app; OpenRGB writes 0) — safe, but Lightsmith should
+`0xEA`, up to 300 min in the vendor app; OpenRGB writes 0) — safe, but Orlum should
 leave it alone.
 
 Z20 differences: 24 extra macro keys and 3 extra lighting zones beyond the Z15's 108 keys;
@@ -515,7 +515,7 @@ liquid temperature `msg[10] + msg[14]/10` °C, firmware `msg[0x17..0x1B]` (four 
 Static colour: write `0x10` with colour1 = target RGB, fading/blinking = 0, then `0x23 0x00`.
 Per-LED direct: not supported (single RGB ring around the pump block; colour order R, G, B).
 Keep-alive: none. **Flash-save behaviour:** `0x21` persists to the device's non-volatile
-memory — Lightsmith must never send it. Note that the vendor app (EVGA Flow Control) does
+memory — Orlum must never send it. Note that the vendor app (EVGA Flow Control) does
 persist; a device configured by Flow Control keeps its settings across power cycles.
 
 ### 10. EVGA PSUs — no public protocol
@@ -547,7 +547,7 @@ databases were not examined here, and whose DLLs are therefore unknown to these 
 | CLC protocol (Asetek 690LC) | High | liquidctl driver, long history, issue #355 confirms PID and behaviour |
 | EVGA PSUs have no public USB protocol | High | liquidctl supported-device list has no EVGA PSU entry |
 | `0x23`/`0x1F`/`0x90`/report `0x04 12` really write flash | Medium | inferred from naming, vendor-app behaviour and comments; not observed on hardware |
-| I²C addresses work via NVAPI on Windows | Medium | OpenRGB runs this path on Windows in production, but Lightsmith's NVAPI I²C layer is unproven (see `gpu-lighting.md`) |
+| I²C addresses work via NVAPI on Windows | Medium | OpenRGB runs this path on Windows in production, but Orlum's NVAPI I²C layer is unproven (see `gpu-lighting.md`) |
 
 ## Implementation recommendation
 

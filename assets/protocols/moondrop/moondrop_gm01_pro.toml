@@ -2,7 +2,7 @@
 #
 # Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
 # 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/moondrop_gm01_pro.hpp (marked there
-# "untested on Windows and Mac"; Linux only). There is no Lightsmith brand note for Moondrop.
+# "untested on Windows and Mac"; Linux only). There is no Orlum brand note for Moondrop.
 # Interface: collection 000c:0001 on USB interface 3, as HeadsetControl selects it.
 # Requests: 64-byte output reports `4b 80 <command> 00`: report id 0x4b in byte 0
 # (HeadsetControl hands the buffer to hid_write unchanged), 0x80 = read, command, data
@@ -22,7 +22,7 @@ id = "moondrop_gm01_pro"
 name = "Moondrop GM01 Pro"
 vendor = "Moondrop"
 status = "experimental"
-notes = "HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Lightsmith brand note)"
+notes = "HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Orlum brand note)"
 
 [interface]
 usage_page = 0x000c

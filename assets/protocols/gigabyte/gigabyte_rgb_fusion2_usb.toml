@@ -34,7 +34,7 @@
 # Length classes: OpenRGB sizes each 0x34 nibble to the zone's current count (0=32, 1=64,
 # 2=256, 3=512, 4=1024), which a template cannot compute dynamically, so every addressable slot
 # gets its controller's largest class (4 = 1024 on IT8297 / GC-USB, 2 = 256 on IT5702 / IT8950
-# / IT5711) so strips keep working after `lightsmith zone resize`.
+# / IT5711) so strips keep working after `orlum zone resize`.
 # Golden vectors were computed independently from the packet builders above.
 
 schema = 1

@@ -29,7 +29,7 @@ Open-source code and protocol documents (read directly or via public raw URLs):
   - `RGBController_EKController.cpp` — mode list, single-LED zone model, `@save :robot:`
     annotation (= OpenRGB's "unknown/untested" marker; same marker is used for devices like the
     Corsair Lighting Node Pro whose save behaviour differs) (`GPL-2.0-or-later`)
-  All four are portable under Lightsmith's licensing rule.
+  All four are portable under Orlum's licensing rule.
 - pavelherr/ek-loop-connect — https://github.com/pavelherr/ek-loop-connect — `protocol.md`
   (USB-sniffing-derived protocol notes; fan/sensor request-response tables). **No licence file in
   the repository** (checked via GitHub API `license: null`); used as a source of facts only, no
@@ -133,7 +133,7 @@ Static colour / whole-device packet (offsets 0-based, 63 bytes):
 
 Same 63-byte request/response pairs on interface 0 (facts from pavelherr `protocol.md`, cross
 -checked against ek-loop-py `services/fan.py`; included because the packets share the RGB header
-shape `10 12 ..` and Lightsmith will see them on a shared device).
+shape `10 12 ..` and Orlum will see them on a shared device).
 
 Fan channel constants (bytes 6-7 of the request):
 
@@ -206,17 +206,17 @@ Nothing in this file has been tested on hardware by the author.
 
 - **Generic data-driven HID protocol pack — yes, for lighting.** The RGB packet is one fixed
   63-byte output template with three variable fields (effect id, speed percent, RGB triple) and no
-  checksum — exactly the pack shape Lightsmith's template engine handles. Suggested pack: report
+  checksum — exactly the pack shape Orlum's template engine handles. Suggested pack: report
   id `0x10`, header constant, mode table (9 effects, wire = index+1), speed scale (9 discrete
   percent steps), colour offsets 16-18 RGB, constants `0xFF` at 47 and `0x00` at 48, no
   keep-alive, no save. Device matching must require usage page `FFA0` usage `01` (not VID:PID
   alone — LightSalt keyboards share `0483:5750`).
 - **Real code needed (small)**: the fan/sensor request-response family — channel-constant table,
-  write-then-read transactions, u16 BE parsing — if Lightsmith later wants `get_properties` support
+  write-then-read transactions, u16 BE parsing — if Orlum later wants `get_properties` support
   (RPM, PWM, three temperatures, flow, coolant level). This is optional and should be gated behind
   the lighting-only pack first.
 - **Do not implement**: any per-LED or per-header addressing (not a protocol capability), and any
   write to undocumented byte positions (checksum-adjacent bytes in fan packets, interface 1) —
   the same firmware controls cooling safety-critical PWM.
-- **Do not ship analog D-RGB accessories as Lightsmith devices**; they are covered by motherboard
+- **Do not ship analog D-RGB accessories as Orlum devices**; they are covered by motherboard
   ARGB drivers or by the Loop Connect itself.

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for coding agents working in Lightsmith (GPL-3.0-or-later Rust RGB lighting controller for Windows 11).
+Guide for coding agents working in Orlum (GPL-3.0-or-later Rust RGB lighting controller for Windows 11).
 
 ## CI Commands (run in order)
 
@@ -17,12 +17,12 @@ pwsh tools/check-spdx.ps1
 Portable crates must also build and test on Linux (`ubuntu-latest` CI job), with Windows-only code behind `cfg(windows)`:
 
 ```bash
-for crate in lightsmith-core lightsmith-proto lightsmith-effects lightsmith-support; do
+for crate in orlum-core orlum-proto orlum-effects orlum-support; do
   cargo build -p "$crate"
   cargo test -p "$crate"
 done
-cargo build -p lightsmith-drivers --no-default-features --features virtual
-cargo test -p lightsmith-drivers --no-default-features --features virtual
+cargo build -p orlum-drivers --no-default-features --features virtual
+cargo test -p orlum-drivers --no-default-features --features virtual
 ```
 
 ## Crate Map
@@ -31,18 +31,18 @@ All ten workspace members live under `crates/` (edition 2024, `license = "GPL-3.
 
 | Crate | Kind | Responsibility |
 | --- | --- | --- |
-| `lightsmith-core` | lib | Shared model, errors, colors, selectors, paths, logging |
-| `lightsmith-drivers` | lib | Driver traits (`Device`, `Detector`, `Bus`, `Transport`) and virtual/HID/WLED drivers |
-| `lightsmith-effects` | lib | `Effect` trait and built-in effects |
-| `lightsmith-engine` | lib | Per-device workers, registry, desired state, request handler |
-| `lightsmith-proto` | lib | IPC wire types, framing, and JSON-RPC session |
-| `lightsmith-client` | lib | Named-pipe and embedded client backends |
-| `lightsmith-cli` | bin (`lightsmith`) | CLI binary (`--json`, `--standalone`, `mcp` subcommand) |
-| `lightsmithd` | bin (`lightsmithd`) | Windows service and foreground dev daemon |
-| `lightsmith-mcp` | lib | MCP server library, invoked via `lightsmith mcp` |
-| `lightsmith-support` | lib | Device support kit: passive enumeration, sessions, capture control, pcap analyzer, redaction, bundling, replay, scaffolding |
+| `orlum-core` | lib | Shared model, errors, colors, selectors, paths, logging |
+| `orlum-drivers` | lib | Driver traits (`Device`, `Detector`, `Bus`, `Transport`) and virtual/HID/WLED drivers |
+| `orlum-effects` | lib | `Effect` trait and built-in effects |
+| `orlum-engine` | lib | Per-device workers, registry, desired state, request handler |
+| `orlum-proto` | lib | IPC wire types, framing, and JSON-RPC session |
+| `orlum-client` | lib | Named-pipe and embedded client backends |
+| `orlum-cli` | bin (`orlum`) | CLI binary (`--json`, `--standalone`, `mcp` subcommand) |
+| `orlumd` | bin (`orlumd`) | Windows service and foreground dev daemon |
+| `orlum-mcp` | lib | MCP server library, invoked via `orlum mcp` |
+| `orlum-support` | lib | Device support kit: passive enumeration, sessions, capture control, pcap analyzer, redaction, bundling, replay, scaffolding |
 
-Lint rules: `#![forbid(unsafe_code)]` in `lightsmith-core`, `lightsmith-proto`, `lightsmith-effects`, and the portable modules of `lightsmith-support`; every `unsafe` block elsewhere requires a `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks = "deny"`).
+Lint rules: `#![forbid(unsafe_code)]` in `orlum-core`, `orlum-proto`, `orlum-effects`, and the portable modules of `orlum-support`; every `unsafe` block elsewhere requires a `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks = "deny"`).
 
 ## Shared Contracts
 
@@ -50,7 +50,7 @@ All shared contracts come from `openspec/config.yaml` (crate names, IPC methods 
 
 ## Error Codes
 
-Every crate returns `lightsmith_core::Result<T>` (`lightsmith_core::Error` with `ErrorCode`). Do not add per-crate error enums. Binaries may use `anyhow` only at the outermost layer and map unhandled failures to `internal`.
+Every crate returns `orlum_core::Result<T>` (`orlum_core::Error` with `ErrorCode`). Do not add per-crate error enums. Binaries may use `anyhow` only at the outermost layer and map unhandled failures to `internal`.
 
 | `ErrorCode` (`error.data.code`) | CLI Exit Code |
 | --- | --- |
@@ -68,19 +68,19 @@ Every crate returns `lightsmith_core::Result<T>` (`lightsmith_core::Error` with 
 
 ## Logging Conventions
 
-- Use `tracing` only. Library crates emit `tracing` events; only binaries initialize logging (`lightsmith_core::logging::init`).
+- Use `tracing` only. Library crates emit `tracing` events; only binaries initialize logging (`orlum_core::logging::init`).
 - **Never log to stdout.** Stdout is reserved for CLI `--json` output and MCP stdio. Console logs go to `stderr` only.
-- Filter levels via `LIGHTSMITH_LOG` (default `info`). Invalid directives fall back to `info` with a warning.
+- Filter levels via `ORLUM_LOG` (default `info`). Invalid directives fall back to `info` with a warning.
 - File logs roll daily under `<data_root>\logs\`, keeping 7 files.
 - Device events must include structured fields `device_id`, `bus`, and `driver`.
 
 ## Data Paths
 
-Resolved by `lightsmith_core::paths::Paths::resolve(Scope)`:
+Resolved by `orlum_core::paths::Paths::resolve(Scope)`:
 
-- **Service scope** (`lightsmithd` Windows service): `%ProgramData%\Lightsmith\`
-- **User scope** (`lightsmithd run`, `lightsmith --standalone`): `%LOCALAPPDATA%\Lightsmith\`
-- **Override** (tests and custom environments): `LIGHTSMITH_HOME` overrides both scopes.
+- **Service scope** (`orlumd` Windows service): `%ProgramData%\Orlum\`
+- **User scope** (`orlumd run`, `orlum --standalone`): `%LOCALAPPDATA%\Orlum\`
+- **Override** (tests and custom environments): `ORLUM_HOME` overrides both scopes.
 
 Layout under the resolved root: `config.toml` (admin-writable only in service scope), `state.toml`, `profiles\<name>.toml`, `logs\`.
 
@@ -114,7 +114,7 @@ enabled = true
 or by running the foreground daemon with:
 
 ```pwsh
-lightsmithd run --virtual
+orlumd run --virtual
 ```
 
 ## OpenSpec Workflow

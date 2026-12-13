@@ -1,9 +1,9 @@
 # Philips Hue protocol notes
 
-Research notes for Lightsmith (clean-room; written from public documentation and
+Research notes for Orlum (clean-room; written from public documentation and
 open-source implementations; nothing has been tested on hardware, no Signify software was
 downloaded, and no Hue bridge was contacted — the one cloud-discovery request made while
-researching returned an empty list). Hue is fundamentally **bridge-mediated**: Lightsmith
+researching returned an empty list). Hue is fundamentally **bridge-mediated**: Orlum
 never talks to a bulb directly (they are Zigbee Light Link devices); it talks to the Hue
 Bridge over the LAN. Four protocol families exist: (1) **bridge discovery** — mDNS
 `_hue._tcp`, the cloud endpoint `https://discovery.meethue.com`, and (legacy) SSDP;
@@ -15,7 +15,7 @@ stream; and (4) the **Entertainment streaming API** — DTLS 1.2 with PSK
 (`TLS_PSK_WITH_AES_128_GCM_SHA256`) on UDP 2100 carrying binary "HueStream" v1/v2 frames at
 25–60 Hz, where v2 addresses channels of an entertainment configuration with 16-bit RGB
 per channel. Entertainment streaming is the only path that gives per-light, real-time
-colours suitable for Lightsmith effects; the REST APIs are for state, discovery and
+colours suitable for Orlum effects; the REST APIs are for state, discovery and
 starting/stopping streams. Best first implementation: discovery + pairing + CLIP v2 state
 (read-only) + v2 entertainment streaming; CLIP v1 only as a fallback for the 2015 round
 bridge.
@@ -61,7 +61,7 @@ below come from mDNS TXT records observed in public captures.
 | Hue outdoor lighting (Lily, Econic, Impress families) | light | n/a | via bridge | CLIP light state; HueStream channel | Signify product lines |
 
 (The Zigbee light modelid space is large and changes per generation; the LCX00x gradient
-modelids above are the ones this research verified verbatim. Lightsmith enumerates actual
+modelids above are the ones this research verified verbatim. Orlum enumerates actual
 lights from the bridge's own API rather than a local table.)
 
 ## Protocol families
@@ -69,8 +69,8 @@ lights from the bridge's own API rather than a local table.)
 ### 1. Bridge discovery
 
 Three discovery paths exist; any candidate can be verified by reading `GET /api/config`
-(unauthenticated) or `GET /clip/v2/resource/bridge` (v2, HTTPS). What Lightsmith uses (mDNS
-and configured hosts, no cloud endpoint) is in "Lightsmith implementation" below.
+(unauthenticated) or `GET /clip/v2/resource/bridge` (v2, HTTPS). What Orlum uses (mDNS
+and configured hosts, no cloud endpoint) is in "Orlum implementation" below.
 
 - **mDNS/DNS-SD:** browse service type `_hue._tcp` (domain `local`). Bridges announce on
   IPv4 and IPv6 with SRV port **80**, hostname `Philips-hue.local`, and TXT records
@@ -94,7 +94,7 @@ Transport: `POST http://<bridge-ip>/api` (or `https://…` with certificate veri
 disabled — the bridge certificate is self-signed and per-device). Body:
 
 ```json
-{"devicetype": "lightsmith#<hostname>", "generateclientkey": true}
+{"devicetype": "orlum#<hostname>", "generateclientkey": true}
 ```
 
 - `devicetype` is `appname#username` (free text, shown in the bridge's app list);
@@ -133,7 +133,7 @@ Light state `PUT /api/<key>/lights/<id>/state` fields:
 | `alert` | `"none"` / `"select"` / `"lselect"` | one/two flash(es) |
 | `transitiontime` | integer ×100 ms (default 4) | fade duration; `1` ≈ instant |
 
-**Rate limits (the reason Lightsmith must not "stream" over CLIP v1):** keep to roughly
+**Rate limits (the reason Orlum must not "stream" over CLIP v1):** keep to roughly
 **10 commands per second to `/lights` and 1 command per second to `/groups`**; above that
 the bridge queues or silently drops commands (official guidance, reproduced by several
 independent implementations). This is the documented, hardware-enforced behaviour — for
@@ -141,7 +141,7 @@ animation use the Entertainment API instead. There is no keep-alive and no flash
 concept (bulb state is volatile for streaming; normal state persists on the bulb).
 
 Non-lighting features readable via v1: `/lights/<id>` reports reachable, battery (sensors),
-swupdate state, and the model/manufacturer identifiers Lightsmith can use for gamut data.
+swupdate state, and the model/manufacturer identifiers Orlum can use for gamut data.
 
 ### 4. CLIP v2 (local REST, HTTPS :443)
 
@@ -165,7 +165,7 @@ Entertainment resources:
 - **Start streaming:** `PUT /clip/v2/resource/entertainment_configuration/<id>` with
   `{"action": "start"}`. **Stop:** the same with `{"action": "stop"}`. Only one stream per
   area; starting an area another client is streaming fails. The area stops by itself
-  within seconds if no streaming data arrives, so Lightsmith should start the stream and
+  within seconds if no streaming data arrives, so Orlum should start the stream and
   connect in the same code path.
 
 ### 5. Entertainment streaming (DTLS-PSK + HueStream, UDP 2100)
@@ -230,7 +230,7 @@ Same duplicated-byte RGB16 convention. A frame is sized `52 + 7·n` bytes (v2) o
    compensated by the next duplicate.
 4. Stop by sending `{"action":"stop"}` / `{"stream":{"active":false}}`; the stream also
    ends by itself after roughly 10 s without frames (community-observed; open-source
-   emulators reproduce 10 s), and Lightsmith should treat an abrupt handshake/stream loss
+   emulators reproduce 10 s), and Orlum should treat an abrupt handshake/stream loss
    as "stop and restore".
 
 **Flash-save behaviour:** none — streaming is purely volatile; when the stream stops,
@@ -240,7 +240,7 @@ Non-lighting features: none on this transport (state/battery/etc. come from CLIP
 
 ### 6. What a Rust implementation needs (DTLS-PSK capable library)
 
-(Lightsmith does not use OpenSSL; it has its own DTLS 1.2 PSK client, see "Lightsmith
+(Orlum does not use OpenSSL; it has its own DTLS 1.2 PSK client, see "Orlum
 implementation" below.)
 
 - **DTLS 1.2 client with PSK** — the hard requirement. `rustls` does **not** support PSK
@@ -254,7 +254,7 @@ implementation" below.)
   A pragmatic fallback used by open-source projects is shelling out to
   `openssl s_client -dtls1_2 -psk <hex> -psk_identity <appkey> -cipher
   PSK-AES128-GCM-SHA256:@SECLEVEL=0 -connect ip:2100` and writing frames to its stdin —
-  workable on Linux, but Windows does not ship an `openssl.exe`, so Lightsmith should link
+  workable on Linux, but Windows does not ship an `openssl.exe`, so Orlum should link
   the `openssl` crate (optionally `vendored`) instead.
 - **HTTPS client with certificate checking disabled or pinned** — `reqwest` (rustls
   backend) with `danger_accept_invalid_certs(true)` for CLIP v2 and pairing over HTTPS;
@@ -297,8 +297,8 @@ third-party lighting control (the bridge API is the SDK).
   button), and a CLIP client (v1 URLs + v2 HTTPS/SSE). Everything is JSON over HTTP(S);
   no packet-level work.
 - **Data-driven streaming:** the HueStream frame builder is a pure template
-  (constant header + variable-size channel array), ideal for Lightsmith's engine: one
-  `entertainment_configuration` fetched per area maps Lightsmith zones → channel ids;
+  (constant header + variable-size channel array), ideal for Orlum's engine: one
+  `entertainment_configuration` fetched per area maps Orlum zones → channel ids;
   the driver then writes 7-byte channel records at 50 Hz. v1 framing is only worth
   supporting if the 2015 round bridge matters (it has no entertainment API at all — so in
   practice: **implement v2 only**).
@@ -307,9 +307,9 @@ third-party lighting control (the bridge API is the SDK).
 - **Do not build:** CLIP v1 streaming (rate limit makes it useless for effects), Zigbee
   direct control, Hue Sync Box integration (separate API, out of scope here).
 
-## Lightsmith implementation
+## Orlum implementation
 
-Driver `hue` (experimental) in `crates/lightsmith-drivers/src/net/hue/`. It has not been
+Driver `hue` (experimental) in `crates/orlum-drivers/src/net/hue/`. It has not been
 run against a real bridge; every test uses in-process fakes on 127.0.0.1.
 
 ### Enabling and gating
@@ -335,7 +335,7 @@ run against a real bridge; every test uses in-process fakes on 127.0.0.1.
 ### Pairing (`pair`)
 
 - Sends `GET /api/config`, then one `POST https://<ip>/api` with
-  `{"devicetype": "lightsmith#<client name>", "generateclientkey": true}`. The client name
+  `{"devicetype": "orlum#<client name>", "generateclientkey": true}`. The client name
   keeps ASCII letters, digits, space, `-`, `_`, `.`, at most 19 characters (`pc` when
   empty).
 - Bridge error 101 → `permission_denied`, reason `link_button_not_pressed`, hint: press the
@@ -354,7 +354,7 @@ run against a real bridge; every test uses in-process fakes on 127.0.0.1.
 - Windows: a folder created under `%ProgramData%` (service scope) gets a protected DACL
   `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)` (SYSTEM, Administrators, owner), so
   the Users read access of the service data root does not reach the keys. Elsewhere
-  (`%LOCALAPPDATA%`, `LIGHTSMITH_HOME`) the folder inherits its parent's ACL. Other
+  (`%LOCALAPPDATA%`, `ORLUM_HOME`) the folder inherits its parent's ACL. Other
   systems: folder 0700, files 0600.
 - Keys never appear in logs, errors, `Debug` output, device records or hints; a key file
   that does not parse is skipped without quoting it. Key strings and derived DTLS keys are
@@ -402,7 +402,7 @@ run against a real bridge; every test uses in-process fakes on 127.0.0.1.
   `color.xy` from sRGB with the D65 sRGB matrix (if it has colour). An unchanged colour is
   not sent again. `min_frame_interval` 1 s, no streaming.
 - Errors: HTTP 401/403 and a rejected PSK → `permission_denied`, reason `access_denied`,
-  hint to pair again with `lightsmith hue pair`.
+  hint to pair again with `orlum hue pair`.
 
 ### DTLS 1.2 PSK client
 

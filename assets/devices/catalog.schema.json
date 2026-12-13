@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/spa5k/lightsmith/assets/devices/catalog.schema.json",
-  "title": "Lightsmith device catalog entry (device.json)",
-  "description": "One device model or device category: names, images, callouts, zone layouts and connectors. Positions are [x, y] normalized to the hero image box (0,0 top-left, 1,1 bottom-right). pack.json uses #/$defs/pack. See docs/assets.md. `lightsmith dev catalog check` enforces this schema and the rules it cannot express.",
+  "title": "Orlum device catalog entry (device.json)",
+  "description": "One device model or device category: names, images, callouts, zone layouts and connectors. Positions are [x, y] normalized to the hero image box (0,0 top-left, 1,1 bottom-right). pack.json uses #/$defs/pack. See docs/assets.md. `orlum dev catalog check` enforces this schema and the rules it cannot express.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "id", "display_name", "kind"],
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "Editor hint, e.g. \"../../catalog.schema.json\". Ignored by Lightsmith."
+      "description": "Editor hint, e.g. \"../../catalog.schema.json\". Ignored by Orlum."
     },
     "schema": {
       "const": 1,
@@ -231,7 +231,7 @@
       }
     },
     "pack": {
-      "title": "Lightsmith asset pack (pack.json)",
+      "title": "Orlum asset pack (pack.json)",
       "type": "object",
       "additionalProperties": false,
       "required": ["schema", "id", "name", "version", "license"],

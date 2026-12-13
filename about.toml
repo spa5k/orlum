@@ -1,4 +1,4 @@
-# cargo-about configuration for Lightsmith (GPL-3.0-or-later).
+# cargo-about configuration for Orlum (GPL-3.0-or-later).
 # Keep `accepted` in sync with `[licenses].allow` in deny.toml.
 
 accepted = [

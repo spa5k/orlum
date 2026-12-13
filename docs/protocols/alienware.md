@@ -7,7 +7,7 @@ feature reports on VID `187C`); (2) the **AW410K/AW510K per-key keyboards** (Chi
 different 65/192-byte packet formats on VID `187C`, one of which requires a challenge-response login);
 and (4) the **AWCC WMI interface** (`A70591CE-…` / `A90597CE-…`) used by Alienware m-series laptops and
 the Aurora desktops, where lighting is set through WMI method calls instead of USB. The highest-value
-targets for Lightsmith are the AW-ELC feature-report protocol (covers all Dell G-series laptops in one
+targets for Orlum are the AW-ELC feature-report protocol (covers all Dell G-series laptops in one
 driver) and the AWCC WMI zone control; the keyboards are good secondary targets and are plain
 fixed-template packets.
 
@@ -29,7 +29,7 @@ fixed-template packets.
 | T-Troll/alienfx-tools (AWCC/ELC tooling, cross-reference) | https://github.com/T-Troll/alienfx-tools | MIT (per repository `LICENCE.md`) |
 
 All Alienware-related OpenRGB folders carry `SPDX-License-Identifier: GPL-2.0-or-later` (checked in the
-first 15 lines of every file used), so ports from them are permitted under the Lightsmith licensing
+first 15 lines of every file used), so ports from them are permitted under the Orlum licensing
 rule. No file relied on here is `GPL-2.0-only` or untagged.
 
 ## Device table
@@ -111,7 +111,7 @@ tempo are u16 BE, AWCC uses durations 2000/1500/500 ms and tempos `0x0064`–`0x
 
 **SAVE to EEPROM:** `0x21/0x0002` (finish-and-save) commits the current script to flash slot `0x0061`;
 `0x21/0x0006` marks a slot as default and `0x21/0x0007` as startup animation — all three persist across
-reboots. `0xFF` erases flash entirely. Lightsmith must send only `0x27` (direct colour) and
+reboots. `0xFF` erases flash entirely. Orlum must send only `0x27` (direct colour) and
 `0x21/0x0001` + `0x23` + `0x24` + `0x21/0x0003` for effects, and never `0x21/0x0002`, `0x21/0x0006`,
 `0x21/0x0007` or `0xFF`.
 
@@ -125,13 +125,13 @@ reboots. `0xFF` erases flash entirely. Lightsmith must send only `0x27` (direct 
 - AWCC (WMAX) lighting method id `0x04` (zone control) takes a packed struct:
   `led_mask` (u32 bit per zone), R,G,B bytes, `state` u8 (`0x01` on, `0x02` blink, `0x03` off).
   Method `0x03` (brightness): `led_mask` u32 (`0xFF` = all), `percentage` u32 (0–100).
-  The same AWCC device exposes thermal/fan methods (`0x14`, `0x15`, op-code based) that Lightsmith must
+  The same AWCC device exposes thermal/fan methods (`0x14`, `0x15`, op-code based) that Orlum must
   not touch for lighting purposes.
 - Legacy interface evaluates method ids `1`–`4` (one per LED zone) with a packed
   `RGB + brightness + state` argument block; `state` values select boot/active/sleep/auto power state.
 - SAVE: the AWCC persistence model is managed by Alienware Command Center software (it writes profile
   blobs); the raw WMI lighting methods are volatile. There is no documented lighting save method — but
-  Lightsmith should also stay away from the AWCC thermal/fan methods entirely.
+  Orlum should also stay away from the AWCC thermal/fan methods entirely.
 
 ### AW410K / AW510K keyboard (Chicony)
 
@@ -177,7 +177,7 @@ Direct per-key packets ("frames"): before the first frame, send feature report `
 A frame's tail keys are zero-padded when fewer than four remain. A single-zone direct colour (whole
 keyboard) uses the mode packet with mode `0x01` (direct), R,G,B at `0x04–0x06`. After a mode change the
 driver sends the "commit" feature report `[00 05 01 … 0A 10 0A 01 02 01]`. OpenRGB lists save as **not
-supported** (`@save :x:`) for both keyboards; no flash-save command is documented. Lightsmith can treat
+supported** (`@save :x:`) for both keyboards; no flash-save command is documented. Orlum can treat
 every packet in this family as volatile.
 
 ### Alienware monitors
@@ -248,5 +248,5 @@ All four families fit a generic data-driven HID pack with modest extras:
   gate/commit packets — template-expressible, including the frame counter.
 - Monitors: three small templates; the AW3423DWF login handshake needs ~30 lines of real code (XOR key
   derivation), everything else is templates.
-- AWCC WMI is not HID and needs a real WMI backend (Lightsmith already plans WMI support for other
+- AWCC WMI is not HID and needs a real WMI backend (Orlum already plans WMI support for other
   brands), but the lighting calls themselves are two simple packed-method calls.

@@ -1,16 +1,16 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/lightsmith-core",
-    "crates/lightsmith-drivers",
-    "crates/lightsmith-effects",
-    "crates/lightsmith-engine",
-    "crates/lightsmith-proto",
-    "crates/lightsmith-client",
-    "crates/lightsmith-cli",
-    "crates/lightsmithd",
-    "crates/lightsmith-mcp",
-    "crates/lightsmith-support",
+    "crates/orlum-core",
+    "crates/orlum-drivers",
+    "crates/orlum-effects",
+    "crates/orlum-engine",
+    "crates/orlum-proto",
+    "crates/orlum-client",
+    "crates/orlum-cli",
+    "crates/orlumd",
+    "crates/orlum-mcp",
+    "crates/orlum-support",
 ]
 
 [workspace.package]
@@ -23,15 +23,15 @@ repository = "https://github.com/spa5k/lightsmith"
 
 # Shared dependency table. Crates reference these with `workspace = true`.
 [workspace.dependencies]
-lightsmith-core = { path = "crates/lightsmith-core" }
-lightsmith-drivers = { path = "crates/lightsmith-drivers" }
-lightsmith-effects = { path = "crates/lightsmith-effects" }
-lightsmith-engine = { path = "crates/lightsmith-engine" }
-lightsmith-proto = { path = "crates/lightsmith-proto" }
-lightsmith-client = { path = "crates/lightsmith-client" }
-lightsmith-mcp = { path = "crates/lightsmith-mcp" }
-lightsmith-support = { path = "crates/lightsmith-support" }
-lightsmithd = { path = "crates/lightsmithd" }
+orlum-core = { path = "crates/orlum-core" }
+orlum-drivers = { path = "crates/orlum-drivers" }
+orlum-effects = { path = "crates/orlum-effects" }
+orlum-engine = { path = "crates/orlum-engine" }
+orlum-proto = { path = "crates/orlum-proto" }
+orlum-client = { path = "crates/orlum-client" }
+orlum-mcp = { path = "crates/orlum-mcp" }
+orlum-support = { path = "crates/orlum-support" }
+orlumd = { path = "crates/orlumd" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

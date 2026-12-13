@@ -1,4 +1,4 @@
-# cargo-deny configuration for Lightsmith (GPL-3.0-or-later)
+# cargo-deny configuration for Orlum (GPL-3.0-or-later)
 
 [advisories]
 yanked = "warn"

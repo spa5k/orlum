@@ -2,7 +2,7 @@
 #
 # Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
 # 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/lenovo_wireless_voip.hpp
-# (sendGetReport, getBattery). There is no Lightsmith brand note for Lenovo yet.
+# (sendGetReport, getBattery). There is no Orlum brand note for Lenovo yet.
 # Interface: vendor collection ff07:0222 on USB interface 3.
 # Request: 61-byte FEATURE report `24 01` (report id 0x24 in byte 0, command 0x01 = status,
 # no payload); HeadsetControl sends its buffer with hid_send_feature_report unchanged.
@@ -20,7 +20,7 @@ id = "lenovo_wireless_voip"
 name = "Lenovo Wireless VoIP Headset"
 vendor = "Lenovo"
 status = "experimental"
-notes = "HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Lightsmith brand note)"
+notes = "HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Orlum brand note)"
 
 [interface]
 usage_page = 0xff07

@@ -45,13 +45,13 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Test Windows UI
-        run: dotnet test ui/windows/Lightsmith.sln -c Release -p:Platform=x64
+        run: dotnet test ui/windows/Orlum.sln -c Release -p:Platform=x64
 
   portable:
     name: Portable crates (Ubuntu)
     runs-on: ubuntu-latest
     env:
-      PORTABLE_CRATES: lightsmith-core lightsmith-proto lightsmith-effects lightsmith-support
+      PORTABLE_CRATES: orlum-core orlum-proto orlum-effects orlum-support
     steps:
       - uses: actions/checkout@v7
 
@@ -68,16 +68,16 @@ jobs:
             cargo test -p "$crate"
           done
 
-      - name: Build and test lightsmith-drivers (virtual)
+      - name: Build and test orlum-drivers (virtual)
         shell: bash
         run: |
           set -euo pipefail
-          cargo build -p lightsmith-drivers --no-default-features --features virtual
-          cargo test -p lightsmith-drivers --no-default-features --features virtual
+          cargo build -p orlum-drivers --no-default-features --features virtual
+          cargo test -p orlum-drivers --no-default-features --features virtual
 
       - name: Device catalog (check and index)
         shell: bash
         run: |
           set -euo pipefail
-          cargo run -q -p lightsmith-cli -- dev catalog check
-          cargo run -q -p lightsmith-cli -- dev catalog index --check
+          cargo run -q -p orlum-cli -- dev catalog check
+          cargo run -q -p orlum-cli -- dev catalog index --check

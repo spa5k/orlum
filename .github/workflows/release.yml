@@ -63,14 +63,14 @@ jobs:
       - name: Build release binaries
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p lightsmith-cli -p lightsmithd
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p orlum-cli -p orlumd
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
 
       - name: Publish Windows UI
-        run: dotnet publish ui/windows/Lightsmith.App -c Release -r win-x64 -o dist/ui-publish
+        run: dotnet publish ui/windows/Orlum.App -c Release -r win-x64 -o dist/ui-publish
 
       - name: Install cargo-about
         uses: taiki-e/install-action@cargo-about
@@ -81,7 +81,7 @@ jobs:
       - name: Stage release archive and checksums
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $zipName = "lightsmith-$tag-windows-x64.zip"
+          $zipName = "orlum-$tag-windows-x64.zip"
           $distDir = Join-Path $PWD "dist"
           $stageDir = Join-Path $distDir "stage"
           $uiPublishDir = Join-Path $distDir "ui-publish"
@@ -92,19 +92,19 @@ jobs:
           New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
           $releaseDir = "target/x86_64-pc-windows-msvc/release"
-          Copy-Item -Path (Join-Path $releaseDir "lightsmith.exe") -Destination $stageDir
-          Copy-Item -Path (Join-Path $releaseDir "lightsmithd.exe") -Destination $stageDir
-          Copy-Item -Path (Join-Path $releaseDir "lightsmith-bridge.exe") -Destination $stageDir
+          Copy-Item -Path (Join-Path $releaseDir "orlum.exe") -Destination $stageDir
+          Copy-Item -Path (Join-Path $releaseDir "orlumd.exe") -Destination $stageDir
+          Copy-Item -Path (Join-Path $releaseDir "orlum-bridge.exe") -Destination $stageDir
           Copy-Item -Path "LICENSE" -Destination $stageDir
           Copy-Item -Path "THIRD-PARTY-LICENSES" -Destination $stageDir
           Copy-Item -Path "README.md" -Destination $stageDir
           Copy-Item -Path $uiPublishDir -Destination (Join-Path $stageDir "ui") -Recurse
           # Built-in device catalog (add-device-catalog-assets): ui/assets/devices/.
-          & (Join-Path $releaseDir "lightsmith.exe") dev catalog check assets/devices
+          & (Join-Path $releaseDir "orlum.exe") dev catalog check assets/devices
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & (Join-Path $releaseDir "lightsmith.exe") dev catalog index assets/devices --check
+          & (Join-Path $releaseDir "orlum.exe") dev catalog index assets/devices --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # dotnet publish already places the catalog in ui/assets/devices (Content link in Lightsmith.App.csproj);
+          # dotnet publish already places the catalog in ui/assets/devices (Content link in Orlum.App.csproj);
           # replace it with the checked copy so Copy-Item does not nest a second one at ui/assets/devices/devices.
           $catalogDir = Join-Path $stageDir "ui/assets/devices"
           Remove-Item -Path $catalogDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -121,7 +121,7 @@ jobs:
           } finally {
             $archive.Dispose()
           }
-          $requiredRoot = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "lightsmith-bridge.exe", "lightsmith.exe", "lightsmithd.exe" | Sort-Object)
+          $requiredRoot = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "orlum-bridge.exe", "orlum.exe", "orlumd.exe" | Sort-Object)
           $rootEntries = @($entries | Where-Object { $_ -notlike "ui/*" } | Sort-Object)
           Write-Host "Zip root contents ($zipName):"
           $rootEntries | ForEach-Object { Write-Host "  $_" }
@@ -130,8 +130,8 @@ jobs:
             Write-Error "Unexpected root zip contents. Expected: $($requiredRoot -join ', '); got: $($rootEntries -join ', ')"
             exit 1
           }
-          if ($entries -notcontains "ui/Lightsmith.UI.exe") {
-            Write-Error "Missing ui/Lightsmith.UI.exe in zip archive."
+          if ($entries -notcontains "ui/Orlum.UI.exe") {
+            Write-Error "Missing ui/Orlum.UI.exe in zip archive."
             exit 1
           }
           $catalogRequired = @("ui/assets/devices/catalog.index.json", "ui/assets/devices/ATTRIBUTION.md")
@@ -156,16 +156,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $zipName = "lightsmith-$tag-windows-x64.zip"
+          $zipName = "orlum-$tag-windows-x64.zip"
           $distDir = Join-Path $PWD "dist"
           $zipPath = Join-Path $distDir $zipName
           $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
           $notesPath = Join-Path $distDir "release-notes.md"
 
           $notesTemplate = @'
-          ## Lightsmith __TAG__ (Windows 11, x64)
+          ## Orlum __TAG__ (Windows 11, x64)
 
-          > **Unsigned binaries / SmartScreen warning:** MVP releases ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Lightsmith` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
+          > **Unsigned binaries / SmartScreen warning:** MVP releases ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
 
           ### Install
 
@@ -174,36 +174,36 @@ jobs:
              Get-FileHash .\__ZIP__ -Algorithm SHA256
              Get-Content .\SHA256SUMS.txt
              ```
-          2. **Unblock and unzip anywhere** (for example `%USERPROFILE%\Downloads\lightsmith`):
+          2. **Unblock and unzip anywhere** (for example `%USERPROFILE%\Downloads\orlum`):
              ```pwsh
              Unblock-File .\__ZIP__
-             Expand-Archive .\__ZIP__ -DestinationPath .\lightsmith
+             Expand-Archive .\__ZIP__ -DestinationPath .\orlum
              ```
              *(Or right-click the zip → Properties → check **Unblock** before extracting.)*
           3. **Install the service and app from an elevated (Administrator) terminal** in the extracted folder:
              ```pwsh
-             .\lightsmithd.exe install
+             .\orlumd.exe install
              ```
-             This copies `lightsmithd.exe`, `lightsmith.exe`, and the Windows app (`ui\`) into `%ProgramFiles%\Lightsmith`, adds a `"Lightsmith"` Start Menu shortcut, adds `%ProgramFiles%\Lightsmith` to the machine `PATH`, creates the inbound `"Lightsmith (mDNS)"` Windows Firewall rule, registers the `Lightsmith` service (`LocalSystem`, automatic start), and starts it. Running without elevation exits `5` (`permission_denied`).
-          4. **Launch the app or run `lightsmith` from a new normal prompt** (no elevation required):
-             - Open **Lightsmith** from the Start Menu, or
+             This copies `orlumd.exe`, `orlum.exe`, and the Windows app (`ui\`) into `%ProgramFiles%\Orlum`, adds an `"Orlum"` Start Menu shortcut, adds `%ProgramFiles%\Orlum` to the machine `PATH`, creates the inbound `"Orlum (mDNS)"` Windows Firewall rule, registers the `Orlum` service (`LocalSystem`, automatic start), and starts it. Running without elevation exits `5` (`permission_denied`).
+          4. **Launch the app or run `orlum` from a new normal prompt** (no elevation required):
+             - Open **Orlum** from the Start Menu, or
              - Run the CLI:
                ```pwsh
-               lightsmith devices
+               orlum devices
                ```
 
-          ### Where Lightsmith runs from
+          ### Where Orlum runs from
 
-          Where you unzip the release does not matter (and you can delete the unzip folder after installing). `lightsmithd install` copies both binaries and the `ui\` folder into the administrator-only `%ProgramFiles%\Lightsmith` folder and registers the `LocalSystem` service exclusively from `%ProgramFiles%\Lightsmith\lightsmithd.exe`.
+          Where you unzip the release does not matter (and you can delete the unzip folder after installing). `orlumd install` copies both binaries and the `ui\` folder into the administrator-only `%ProgramFiles%\Orlum` folder and registers the `LocalSystem` service exclusively from `%ProgramFiles%\Orlum\orlumd.exe`.
 
           ### Upgrade & Uninstall
 
           - **Upgrade:** Verify, unblock, and unzip the new release anywhere, then run from an elevated prompt in the new folder:
             ```pwsh
-            .\lightsmithd.exe install --force
+            .\orlumd.exe install --force
             ```
-            Stops the service, replaces both binaries and the `ui\` folder (printing a warning without failing the service upgrade if `Lightsmith.UI.exe` is running), and restarts the service while preserving state and profiles in `%ProgramData%\Lightsmith`. Running `lightsmithd install` without `--force` when already installed fails with `already_exists` (exit `9`).
-          - **Uninstall (elevated):** `lightsmithd uninstall` removes the service, Start Menu shortcut, firewall rule, `PATH` entry, and `%ProgramFiles%\Lightsmith` (including `ui\`), keeping `%ProgramData%\Lightsmith` unless `--purge` is passed.
+            Stops the service, replaces both binaries and the `ui\` folder (printing a warning without failing the service upgrade if `Orlum.UI.exe` is running), and restarts the service while preserving state and profiles in `%ProgramData%\Orlum`. Running `orlumd install` without `--force` when already installed fails with `already_exists` (exit `9`).
+          - **Uninstall (elevated):** `orlumd uninstall` removes the service, Start Menu shortcut, firewall rule, `PATH` entry, and `%ProgramFiles%\Orlum` (including `ui\`), keeping `%ProgramData%\Orlum` unless `--purge` is passed.
           '@
 
           $notes = $notesTemplate.Replace('__TAG__', $tag).Replace('__ZIP__', $zipName)
@@ -213,7 +213,7 @@ jobs:
           $ghArgs = @(
             "release", "create", $tag,
             $zipPath, $sumsPath,
-            "--title", "Lightsmith $tag",
+            "--title", "Orlum $tag",
             "--notes-file", $notesPath
           )
           if ($tag -like "*-*") {

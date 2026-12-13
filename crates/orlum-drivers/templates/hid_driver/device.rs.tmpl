@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Orlum contributors
+//! Draft [`Device`] implementation for {{DEVICE_DISPLAY}} (`{{VID_LOWER}}:{{PID_LOWER}}`).
+//!
+//! Protocol notes: `docs/protocols/{{PROTOCOL_NOTES_FILE}}`.
+
+use std::time::Duration;
+
+use orlum_core::{
+    Caps, DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings,
+    OutputFormat, Result, Zone,
+};
+
+use super::DRIVER;
+use crate::transport::Transport;
+use crate::{Device, Frame, check_frame_len};
+
+// TODO(driver): tune minimum frame interval once measured on real hardware.
+const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
+
+/// Static metadata passed into [`{{STRUCT_PREFIX}}Device::new`].
+pub struct DeviceMeta {
+    pub id: DeviceId,
+    pub name: String,
+    pub location: String,
+    pub serial: Option<String>,
+}
+
+/// Draft device handle backed by a [`Transport`] (real HID or `RecordingTransport` in tests).
+pub struct {{STRUCT_PREFIX}}Device {
+    info: DeviceInfo,
+    #[allow(dead_code)]
+    transport: Box<dyn Transport>,
+    closed: bool,
+}
+
+impl {{STRUCT_PREFIX}}Device {
+    /// Construct the draft device without writing anything to hardware.
+    pub fn new(meta: DeviceMeta, transport: Box<dyn Transport>) -> Result<Self> {
+        // TODO(driver): replace placeholder zone layout, kind, vendor, and capabilities once
+        // confirmed from `docs/protocols/{{PROTOCOL_NOTES_FILE}}`.
+        let zones = vec![Zone::linear("Main", 1, None)?];
+        let mut caps = Caps::default();
+        caps.direct = false;
+        caps.per_led = false;
+        caps.hardware_modes = false;
+        caps.hardware_brightness = false;
+        caps.resizable_zones = false;
+        caps.save_to_flash = false;
+        caps.output_format = OutputFormat::Rgb;
+
+        let info = DeviceInfo {
+            id: meta.id,
+            kind: DeviceKind::Other,
+            vendor: "{{VENDOR_NAME}}".into(),
+            name: meta.name,
+            location: meta.location,
+            serial: meta.serial,
+            zones,
+            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
+            caps,
+            min_frame_interval: MIN_FRAME_INTERVAL,
+            keepalive_interval: None,
+        };
+        info.validate()?;
+        Ok(Self {
+            info,
+            transport,
+            closed: false,
+        })
+    }
+
+    fn check_open(&self) -> Result<()> {
+        if self.closed {
+            return Err(Error::device_io(format!(
+                "device '{}' is closed",
+                self.info.id
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl Device for {{STRUCT_PREFIX}}Device {
+    fn info(&self) -> &DeviceInfo {
+        &self.info
+    }
+
+    fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
+        self.check_open()?;
+        let mode = self.info.modes.get(index).ok_or_else(|| {
+            Error::not_found(format!(
+                "mode index {index} not found on device '{}'",
+                self.info.id
+            ))
+        })?;
+        mode.params.validate(settings)?;
+        // TODO(driver): encode and send the confirmed mode report via `self.transport`.
+        Err(Error::unsupported(format!(
+            "device '{}' mode control is not implemented yet",
+            self.info.id
+        )))
+    }
+
+    fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
+        self.check_open()?;
+        check_frame_len(&self.info, &frame)?;
+        // TODO(driver): encode and send the confirmed color/direct report via `self.transport`,
+        // calling `protocol::check_report` before every send.
+        Err(Error::unsupported(format!(
+            "device '{}' direct frame output is not implemented yet",
+            self.info.id
+        )))
+    }
+
+    fn save_to_flash(&mut self) -> Result<()> {
+        // Safety rule: never write to device flash or EEPROM unless explicitly reviewed and safe.
+        Err(Error::unsupported(format!(
+            "device '{}' never saves to flash",
+            self.info.id
+        )))
+    }
+
+    fn close(&mut self) -> Result<()> {
+        if !self.closed {
+            self.closed = true;
+            tracing::info!(
+                device_id = %self.info.id,
+                bus = "hid",
+                driver = DRIVER,
+                "{{DRIVER_NAME}} released"
+            );
+        }
+        Ok(())
+    }
+}

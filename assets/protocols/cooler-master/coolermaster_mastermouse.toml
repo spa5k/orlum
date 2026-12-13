@@ -13,7 +13,7 @@
 # black and full brightness, `51 28 00 00 B0`, then one `51 A8 00 00` packet per frame whose
 # bytes 5..13 are, on the MM530, buttons, logo and scroll wheel, on the MM720 / MM730 scroll
 # wheel and logo (bytes 11..13 stay zero). The zones are listed in that wire order. OpenRGB
-# scales the colours by the mode brightness first; Lightsmith applies brightness itself.
+# scales the colours by the mode brightness first; Orlum applies brightness itself.
 # Effects: `41 80`, `51 28 00 00 <mode>`, then the config packet (nfi1 is 0x00 for Static and
 # Spectrum Cycle, 0x20 otherwise; Static keeps OpenRGB's fixed speed 0x31, Indicator sends
 # speed 0 and brightness 0). Stars is the one mode OpenRGB writes with a second colour and

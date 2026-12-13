@@ -1,12 +1,12 @@
 name: Bug report
-description: Report a bug in Lightsmith
+description: Report a bug in Orlum
 labels: ["bug"]
 body:
   - type: input
     id: version
     attributes:
-      label: Lightsmith version
-      description: Output of `lightsmith --version` and `lightsmithd --version`.
+      label: Orlum version
+      description: Output of `orlum --version` and `orlumd --version`.
       placeholder: "0.1.0"
     validations:
       required: true
@@ -49,9 +49,9 @@ body:
     attributes:
       label: Relevant logs
       description: >-
-        Logs from `%ProgramData%\Lightsmith\logs\` (Windows service),
-        `%LOCALAPPDATA%\Lightsmith\logs\` (`lightsmithd run` / standalone),
-        or `%LIGHTSMITH_HOME%\logs\` if overridden.
+        Logs from `%ProgramData%\Orlum\logs\` (Windows service),
+        `%LOCALAPPDATA%\Orlum\logs\` (`orlumd run` / standalone),
+        or `%ORLUM_HOME%\logs\` if overridden.
       render: text
     validations:
       required: false

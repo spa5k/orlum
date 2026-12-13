@@ -2,7 +2,7 @@
 #
 # Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
 # 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/fifine_ht6.hpp (recovered there from
-# a capture of the vendor app and verified on hardware). There is no Lightsmith brand note
+# a capture of the vendor app and verified on hardware). There is no Orlum brand note
 # for FIFINE yet.
 # Interface: vendor collection ff90:0001 (the dongle has several collections; this one
 # carries report 0x55 in both directions).
@@ -21,7 +21,7 @@ id = "fifine_ht6"
 name = "FIFINE HT6"
 vendor = "FIFINE"
 status = "experimental"
-notes = "HeadsetControl lib/devices/fifine_ht6.hpp (no Lightsmith brand note)"
+notes = "HeadsetControl lib/devices/fifine_ht6.hpp (no Orlum brand note)"
 
 [interface]
 usage_page = 0xff90

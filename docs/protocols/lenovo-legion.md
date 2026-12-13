@@ -11,7 +11,7 @@ controllers — and most of them run on ITE silicon (VID `048d`) with Lenovo-spe
    960 bytes (TLV-style commands `0xA1`/`0xD0`/`0xC8`/`0xCB`/`0xCE` with profile groups) for Gen 7 and
    newer, including the Legion 5/7 Gen 10 payload-length variant.
 3. **Lenovo Legion tower motherboard** (Legion desktops): 64-byte feature reports on `17ef:c955`,
-   per-zone mode packets with an explicit **save command `0x5E`** that Lightsmith must never send.
+   per-zone mode packets with an explicit **save command `0x5E`** that Orlum must never send.
 4. **Legion Go handheld controllers** (`17ef:618x`/`0x61Ex`, usage page `FFA0`): 64-byte output reports
    padded with `0xCD` controlling the ring/underglow RGB of the left/right controllers.
 5. **Legion peripherals** (K500/K510 keyboards, M300 mouse) on Lenovo VID `17ef`.
@@ -150,7 +150,7 @@ report capacity), optionally `0xD0` off when returning to onboard effects. Gen 1
 `[07][A1][len_lo][len_hi]` followed by the same 5-byte entries.
 
 **SAVE semantics:** command `0xC8` (switch profile) and any `0xCB` group write modify the *onboard
-stored profiles* that survive reboots — treat both as save-class commands. Lightsmith should use only
+stored profiles* that survive reboots — treat both as save-class commands. Orlum should use only
 `0xD0` + `0xA1` + `0xCE` (brightness), never `0xC8`/`0xCB`/`0xCC`.
 
 ### Legion tower motherboard (`17ef:c955`, `FF89:CC`, 64-byte feature reports)
@@ -174,7 +174,7 @@ disable sync (send first), `[0xCC][0x2D][0xFF][0xFF]` apply.
 
 **SAVE TO FLASH:** `[0xCC][0x5E][0x00][0x00]` persists the current settings to the motherboard
 controller — OpenRGB marks these boards as saving on every mode change for some models
-(`@save :warning:` with manual/automatic save flags). Lightsmith must never send `0x5E` and should
+(`@save :warning:` with manual/automatic save flags). Orlum must never send `0x5E` and should
 treat `0x2D` (apply) as volatile-only.
 
 ### Legion Go controllers (`FFA0`, 64-byte output reports)

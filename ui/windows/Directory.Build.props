@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Lightsmith contributors -->
+<!-- Copyright (C) 2026 Orlum contributors -->
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
@@ -12,8 +12,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <Version>0.1.0</Version>
-    <Company>Lightsmith contributors</Company>
-    <Product>Lightsmith</Product>
-    <Copyright>Copyright (C) 2026 Lightsmith contributors. GPL-3.0-or-later.</Copyright>
+    <Company>Orlum contributors</Company>
+    <Product>Orlum</Product>
+    <Copyright>Copyright (C) 2026 Orlum contributors. GPL-3.0-or-later.</Copyright>
   </PropertyGroup>
 </Project>

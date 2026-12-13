@@ -1,7 +1,7 @@
 # GPU lighting: NVIDIA illumination zones through NVAPI
 
 Research notes for the experimental `nvapi_illum` driver
-(`crates/lightsmith-drivers/src/os/nvapi.rs`, openspec change `add-broad-device-support`,
+(`crates/orlum-drivers/src/os/nvapi.rs`, openspec change `add-broad-device-support`,
 design D8). **Unverified on hardware.** Written from NVIDIA's public NVAPI SDK headers; no
 call into `nvapi64.dll` was made while writing it.
 
@@ -10,13 +10,13 @@ call into `nvapi64.dll` was made while writing it.
 | Item | Value |
 | --- | --- |
 | Manufacturer | NVIDIA GPUs (Founders Edition and board-partner cards) |
-| Bus | Lightsmith `os` bus; device `os:10de:<pid4>:gpu<n>` (the NVML GPU device) |
+| Bus | Orlum `os` bus; device `os:10de:<pid4>:gpu<n>` (the NVML GPU device) |
 | Transport | NVIDIA's `nvapi64.dll` (ships with the display driver in System32) |
 | Interface | NVAPI "client illumination" functions, release 400 and later |
 | Driver name | `nvapi_illum` (experimental) |
 
 No USB or HID interface is involved: the display driver talks to the card's lighting
-controller. Lightsmith never ships or bundles NVAPI; it loads the user's installed copy.
+controller. Orlum never ships or bundles NVAPI; it loads the user's installed copy.
 
 ## Enabling
 
@@ -47,7 +47,7 @@ driver is enabled.
    module is released only if unload succeeded.
 
 All functions are `__cdecl` returning `NvAPI_Status` (`int`, `NVAPI_OK = 0`). The header does
-not state thread safety, so Lightsmith serialises every call behind one mutex.
+not state thread safety, so Orlum serialises every call behind one mutex.
 
 ### Function ids (from `nvapi_interface.h`)
 
@@ -162,11 +162,11 @@ So in a zone control entry the manual colour bytes sit at entry offset 8 onwards
 | Zone location | `GPU_TOP_0 = 0x00`, `GPU_FRONT_0 = 0x08`, `GPU_BACK_0 = 0x0C`, `SLI_TOP_0 = 0x20`, `INVALID = 0xFFFFFFFF`; bits 1:0 number, 4:2 place, 7:5 GPU/SLI |
 | Piecewise cycle | `HALF_HALT = 0`, `FULL_HALT = 1`, `FULL_REPEAT = 2`, `INVALID = 0xFF` |
 
-## What Lightsmith does
+## What Orlum does
 
 ### Matching NVAPI GPUs to NVML devices
 
-The NVML device knows its PCI bus (`nvmlPciInfo_t.bus`). For it, Lightsmith enumerates the
+The NVML device knows its PCI bus (`nvmlPciInfo_t.bus`). For it, Orlum enumerates the
 NVAPI physical GPUs and picks the one whose `NvAPI_GPU_GetBusId` equals that bus. The PCI
 domain is not compared (NVAPI does not report it; consumer systems use domain 0). No match:
 the device stays as NVML describes it.
@@ -207,7 +207,7 @@ Read-modify-write, one get and one set per changed frame (identical frames are s
    (other zones, piecewise data, reserved fields, `rsvdField`) is passed back as read. The
    setter refuses a struct with `bDefault` set.
 
-Lightsmith brightness is applied in software by the engine before the frame reaches the
+Orlum brightness is applied in software by the engine before the frame reaches the
 driver.
 
 ## Safety notes
@@ -272,7 +272,7 @@ it with `NvAPI_I2CWriteEx` / `NvAPI_I2CReadEx`. That path is per-partner protoco
 
 Gigabyte RTX 50 / RX 9000 boards (RGB Fusion 2 "Blackwell", I2C `0x75`) are driven by the
 experimental driver `gigabyte_gpu`; full details in docs/protocols/gigabyte.md §1 "What
-Lightsmith does". In short:
+Orlum does". In short:
 
 ```toml
 [sensors]
@@ -297,8 +297,8 @@ enable = ["gigabyte_gpu"]     # or experimental = true
   is allowed and a claimed Gigabyte board is present.
 - The `model` of the GPU device (`Gigabyte 1458:4183`) is filled whenever NVAPI is loaded.
 
-Run `cargo run -p lightsmith-drivers --example nvapi-probe` (read-only) to see what a card
-reports through illumination, and `cargo run -p lightsmith-drivers --example gigabyte-gpu-probe`
+Run `cargo run -p orlum-drivers --example nvapi-probe` (read-only) to see what a card
+reports through illumination, and `cargo run -p orlum-drivers --example gigabyte-gpu-probe`
 (one 4-byte I2C read per Gigabyte GPU; `-- --handshake` adds the handshake) for the I2C side.
 
 Other partners (`nvapi_i2c_<partner>` names in design D8) are not implemented.

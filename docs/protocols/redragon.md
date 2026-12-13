@@ -106,7 +106,7 @@ Not listed for lack of a confirmed ID: K530/K617/K618/K630/K633/K641/K647/K652/K
 - Byte order: RGB.
 - Checksum: **none** on this v1 packet family (checksum appears only in the newer EVision V2 firmware, see the chipset file).
 - Keep-alive: none.
-- Flash: all of the above write into one of **three onboard profiles that persist across power cycles** (rgb_keyboard README: "all settings are stored on the keyboard"). Custom per-key colours and mode writes are therefore persistent-memory writes — Lightsmith must read/restore the previous state rather than leaving a "custom" profile behind.
+- Flash: all of the above write into one of **three onboard profiles that persist across power cycles** (rgb_keyboard README: "all settings are stored on the keyboard"). Custom per-key colours and mode writes are therefore persistent-memory writes — Orlum must read/restore the previous state rather than leaving a "custom" profile behind.
 - Non-lighting: polling rate (above), full key remapping via 8 fixed 64-byte packets (ANSI) / 11 (ISO) containing 3-byte records (record layout `{type, 0x02, keycode}`; media keys use type 0x03) placed at per-key offsets, with `+0x02` profile increments on bytes 1 and 6; macros exist behind the same protocol (compile-time optional in rgb_keyboard).
 
 ### 2. Sinowealth SH68F90x keyboard (258a:010c) — K686 Eisa Pro (and Aula/LEOBOG/Kreo siblings)
@@ -143,7 +143,7 @@ Not listed for lack of a confirmed ID: K530/K617/K618/K630/K633/K641/K647/K652/K
 - Mode + colour + speed: write 6 bytes to `0x0449`: R, G, B, `0x01` (on), speed, mode; then apply. Mode values: 0x00 wave, 0x01 random breathing, 0x02 static, 0x04 breathing, 0x08 rainbow, 0x10 flashing. Speed is a small index (1–5 observed upstream).
 - Per-key direct: not available (single-zone mice).
 - Checksum: none. Keep-alive: none.
-- Flash: writes go to the active configuration; the constructor immediately writes profile byte `0x002C = 0x01` + apply, indicating writes land in a stored profile. Treat mode/colour writes as persistent until proven otherwise (Lightsmith should restore the previous values on exit).
+- Flash: writes go to the active configuration; the constructor immediately writes profile byte `0x002C = 0x01` + apply, indicating writes land in a stored profile. Treat mode/colour writes as persistent until proven otherwise (Orlum should restore the previous values on exit).
 - Non-lighting: DPI, polling rate, button mapping and macros are exposed by the OEM app for the same family (see M914 app section for the Areson variant); the Holtek-family protocol for these is address/data writes in the same 0xF3 shape but the public addresses are not documented in the surveyed code.
 
 ### 5. Areson mouse (25a7) — M914 NIX, M901P-KS
@@ -179,7 +179,7 @@ Not listed for lack of a confirmed ID: K530/K617/K618/K630/K633/K641/K647/K652/K
 
 - Some Redragon wireless mice (M914/M901P-KS wireless variants) enumerate with the *same* PIDs wired/wireless pair — both are covered by the Areson rows above.
 - Redragon M711 units with an alternate ID `04d9:a09f` are reported in community material (task brief); not confirmed in OpenRGB master, so no table row. If encountered, expect the Instant Microelectronics protocol (see `oem-chipsets.md`).
-- Sinowealth ISP bootloader: Sinowealth-based Redragon keyboards (K530, K614, K617, K618, K630, K633, K641, K647, K652, K658 — SH68F90A/"BYK916") expose an 8051 ISP bootloader that can read/overwrite the whole flash (sinowisp). Lightsmith must never send bootloader commands; avoid the `0x75` DFU command in Sinowealth mouse config protocols too.
+- Sinowealth ISP bootloader: Sinowealth-based Redragon keyboards (K530, K614, K617, K618, K630, K633, K641, K647, K652, K658 — SH68F90A/"BYK916") expose an 8051 ISP bootloader that can read/overwrite the whole flash (sinowisp). Orlum must never send bootloader commands; avoid the `0x75` DFU command in Sinowealth mouse config protocols too.
 
 ## Vendor software
 
@@ -194,7 +194,7 @@ All three packages were downloaded from the vendor's own site (redragon.com Shop
    - `OemDrv.exe` strings reveal the engine's device model: `FindDev: looking for VID=%04x, PID=%04x, PID2=%04x`, `m_hCmd=%x, m_hNotify=%x, CID=%x, MID=%x, VID=%04x, PID=%04x` — i.e. the app probes CID/MID from the device and reads all behaviour knobs from `Cfg.ini`, making this a genuinely **data-driven device database** (one engine, many models). Uses `HID.DLL`/`SETUPAPI.dll` directly; no vendor SDK DLL ships in this package.
 3. **Redragon K552-KRS keyboard software** — `Redragon_K552-KRS_Mechanical_Gaming_Keyboard_setup_1.0.4.6_1.exe`, 14,862,400 bytes — https://cdn.shopify.com/s/files/1/0655/1289/8735/files/Redragon_K552-KRS_Mechanical_Gaming_Keyboard_setup_1.0.4.6_1.exe — Delphi installer wrapper containing a proprietary compressed payload (magic bytes `7a 6c 62` "zlb"). Neither 7-Zip nor innoextract could unpack it statically; skipped per the brief's rules. No files were executed.
 
-General observations for Lightsmith: the same OEM app engine (OemDrv/KeyboardDrv, appdir codes like `JM03`, `K622RGB`) is shared across brands; device identity and behaviour live entirely in `Cfg.ini`; per-key matrix layouts live in `KBMatrix.bin`; the only loadable third-party-friendly DLL seen is the generic `Lowerdev.dll` HID wrapper (exports above). Nothing here is licensed for redistribution.
+General observations for Orlum: the same OEM app engine (OemDrv/KeyboardDrv, appdir codes like `JM03`, `K622RGB`) is shared across brands; device identity and behaviour live entirely in `Cfg.ini`; per-key matrix layouts live in `KBMatrix.bin`; the only loadable third-party-friendly DLL seen is the generic `Lowerdev.dll` HID wrapper (exports above). Nothing here is licensed for redistribution.
 
 ## Confidence
 

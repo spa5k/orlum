@@ -2,7 +2,7 @@
 #
 # Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
 # 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/epos_h3pro_hybrid.hpp (commands
-# captured there from EPOS Gaming Suite). There is no Lightsmith brand note for EPOS yet.
+# captured there from EPOS Gaming Suite). There is no Orlum brand note for EPOS yet.
 # Interface: vendor collection ffff:0001 on USB interface 3; 106-byte input and output
 # reports with report id 0x01 (107 bytes with the id, HeadsetControl's REPORT_SIZE).
 # Frame (16-bit fields little endian): 01 | eb fe | version 0001 | type 0004 (request /
@@ -29,7 +29,7 @@ id = "epos_h3pro_hybrid"
 name = "EPOS H3PRO Hybrid"
 vendor = "EPOS"
 status = "experimental"
-notes = "HeadsetControl lib/devices/epos_h3pro_hybrid.hpp (no Lightsmith brand note)"
+notes = "HeadsetControl lib/devices/epos_h3pro_hybrid.hpp (no Orlum brand note)"
 
 [interface]
 usage_page = 0xffff

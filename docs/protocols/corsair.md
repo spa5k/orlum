@@ -1,10 +1,10 @@
 # Corsair protocol notes
 
-Corsair (USB vendor id `1B1C`) covers six quite different protocol worlds: (1) the legacy "ckb-style" peripheral protocol over HID interface 1 / usage page `FFC2` used by the K55/K65/K68/K70/K95/Strafe keyboards, most wired mice, the MM800 mousepad and the ST100 headset stand; (2) the newer "Bragi" V2 peripheral protocol (65- or 1025-byte framed vendor reports, transaction/block-write model) used by K55 RGB PRO, K57, K60/K65/K70/K100 keyboards, most Slipstream-era mice and the MM700 mousepad; (3) the Lighting Node / Commander Pro family (Commander PRO, Lighting Node PRO/Core, LS100, LT100, 1000D), a simple 65-byte command/response HID protocol with per-channel direct colour planes and a mandatory periodic commit keep-alive; (4) the Commander Core / Commander ST / Commander Core XT family (bundled with Elite Capellix AIOs), an endpoint-based command protocol over a `FF42` HID interface; (5) the iCUE LINK System Hub, a 512-byte frame protocol with colour and control endpoints; and (6) Hydro coolers in three generations (legacy "Coolit" bulk-USB, Platinum/Pro XT/Elite with a CRC-8 PEC on every 65-byte report, and iCUE LINK pumps). Vengeance/Dominator RGB DRAM is a completely separate SMBus/I²C protocol. The official iCUE SDK (CUESDK DLL) is not a hardware protocol at all: it is an IPC client that requires a running iCUE. Best first implementations for Lightsmith: Lighting Node/Commander Pro (simple, well documented), Hydro Platinum/Pro XT/Elite (CRC-8 fully known), Vengeance/Dominator DRAM (if an SMBus backend exists), then Bragi V2 peripherals and Commander Core; legacy peripherals are worth doing via a data-driven pack; iCUE SDK is an optional bridge, never a primary path.
+Corsair (USB vendor id `1B1C`) covers six quite different protocol worlds: (1) the legacy "ckb-style" peripheral protocol over HID interface 1 / usage page `FFC2` used by the K55/K65/K68/K70/K95/Strafe keyboards, most wired mice, the MM800 mousepad and the ST100 headset stand; (2) the newer "Bragi" V2 peripheral protocol (65- or 1025-byte framed vendor reports, transaction/block-write model) used by K55 RGB PRO, K57, K60/K65/K70/K100 keyboards, most Slipstream-era mice and the MM700 mousepad; (3) the Lighting Node / Commander Pro family (Commander PRO, Lighting Node PRO/Core, LS100, LT100, 1000D), a simple 65-byte command/response HID protocol with per-channel direct colour planes and a mandatory periodic commit keep-alive; (4) the Commander Core / Commander ST / Commander Core XT family (bundled with Elite Capellix AIOs), an endpoint-based command protocol over a `FF42` HID interface; (5) the iCUE LINK System Hub, a 512-byte frame protocol with colour and control endpoints; and (6) Hydro coolers in three generations (legacy "Coolit" bulk-USB, Platinum/Pro XT/Elite with a CRC-8 PEC on every 65-byte report, and iCUE LINK pumps). Vengeance/Dominator RGB DRAM is a completely separate SMBus/I²C protocol. The official iCUE SDK (CUESDK DLL) is not a hardware protocol at all: it is an IPC client that requires a running iCUE. Best first implementations for Orlum: Lighting Node/Commander Pro (simple, well documented), Hydro Platinum/Pro XT/Elite (CRC-8 fully known), Vengeance/Dominator DRAM (if an SMBus backend exists), then Bragi V2 peripherals and Commander Core; legacy peripherals are worth doing via a data-driven pack; iCUE SDK is an optional bridge, never a primary path.
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all of them are `GPL-2.0-or-later`**, so Lightsmith may port from them:
+OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all of them are `GPL-2.0-or-later`**, so Orlum may port from them:
 
 - `Controllers/CorsairPeripheralController/CorsairPeripheralController.cpp` / `.h` / `CorsairPeripheralControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later`
 - `Controllers/CorsairPeripheralController/CorsairK55RGBPROXTController.cpp` — `GPL-2.0-or-later`
@@ -55,7 +55,7 @@ Other:
 
 ## Device table
 
-Kind values follow the Lightsmith device-kind table. VID/PID are from the OpenRGB detectors quoted above (keyboard/mouse legacy PIDs originate from ckb-next). DRAM rows use the SMBus PID reported by the module's device-information buffer (transport SMBus, VID `1b1c`).
+Kind values follow the Orlum device-kind table. VID/PID are from the OpenRGB detectors quoted above (keyboard/mouse legacy PIDs originate from ckb-next). DRAM rows use the SMBus PID reported by the module's device-information buffer (transport SMBus, VID `1b1c`).
 
 ### Keyboards — legacy peripheral protocol
 
@@ -409,7 +409,7 @@ PIDs: H100i Platinum `0x0C18`, Platinum SE `0x0C19`, H115i Platinum `0x0C17`, H6
 - **Requirements (from the SDK doc):** iCUE ≥ 4.31; Windows 7–11; SDK client and iCUE must run with identical elevation (both normal or both admin); RDP sessions are unsupported; third-party control must be enabled in iCUE settings; Win+L is survived (connection-lost → connected); protocol version 18 as of SDK 4.0.84.
 - **Exported functions** (verified against the DLL export strings of `iCUESDK_4.0.84`): `CorsairConnect`, `CorsairDisconnect`, `CorsairGetSessionDetails`, `CorsairGetDevices`, `CorsairGetDeviceInfo`, `CorsairGetDevicePropertyInfo`, `CorsairReadDeviceProperty`, `CorsairWriteDeviceProperty`, `CorsairFreeProperty`, `CorsairGetLedPositions`, `CorsairGetLedLuidForKeyName`, `CorsairSetLedColors`, `CorsairSetLedColorsBuffer`, `CorsairSetLedColorsFlushBufferAsync`, `CorsairGetLedColors`, `CorsairSetLayerPriority`, `CorsairSubscribeForEvents`, `CorsairUnsubscribeFromEvents`, `CorsairConfigureKeyEvent`, `CorsairRequestControl`, `CorsairReleaseControl`.
 - **Model:** `CorsairConnect` → session states (closed/connecting/timeout/refused/lost/connected); `CorsairGetDevices` with a `CorsairDeviceType` mask (keyboard, mouse, mousemat, headset, headset stand, fan LED controller, LED controller, memory module, cooler, motherboard, GPU, touchbar, game controller); LEDs addressed by 32-bit Luid = (group << 16) | index; colours are `CorsairLedColor {luid, r, g, b, a}`. Shared clients get a layer priority (default 128; iCUE itself is 127); exclusive access via `CorsairRequestControl` (`CAL_ExclusiveLightingControl` …). Device properties include mic/surround/sidetone/EQ, keyboard layouts, macro keys, battery level, per-channel LED/device counts.
-- **Licence:** the package ships `include/`, `lib/`, `redist/` (32- and 64-bit DLLs), examples, and a PDF whose EULA is a proprietary, royalty-free, non-exclusive *use* licence that forbids reverse engineering; there is no express redistribution grant, although the folder is literally named `redist` and Corsair's own MIT-licensed Python/Node wrappers ship the DLLs to PyPI/npm. For Lightsmith (GPL) treat bundling as questionable: prefer locating an iCUE-installed copy of the DLL on the user's system at run time and load it dynamically (the same policy the repository already applies to vendor SDKs generally).
+- **Licence:** the package ships `include/`, `lib/`, `redist/` (32- and 64-bit DLLs), examples, and a PDF whose EULA is a proprietary, royalty-free, non-exclusive *use* licence that forbids reverse engineering; there is no express redistribution grant, although the folder is literally named `redist` and Corsair's own MIT-licensed Python/Node wrappers ship the DLLs to PyPI/npm. For Orlum (GPL) treat bundling as questionable: prefer locating an iCUE-installed copy of the DLL on the user's system at run time and load it dynamically (the same policy the repository already applies to vendor SDKs generally).
 
 ## Vendor software
 
@@ -506,10 +506,10 @@ Bragi (family 2):
   156 for the K95 Platinum XT and 193 for the K100. The K100's underglow, wheel and logo
   LEDs are slots in the same table, not separate zones.
 - Upstream sends the receiver's PID query (GET `0x12`, command `0x09`) with its
-  1025-byte default buffer, before it knows the paired device. Lightsmith sends it as a
+  1025-byte default buffer, before it knows the paired device. Orlum sends it as a
   65-byte report (unverified).
 - The open sequence also reads the keyboard layout (GET `0x41`). Only upstream's matrix
-  layout needs it, so Lightsmith does not send it.
+  layout needs it, so Orlum does not send it.
 
 Commander Core / ST / Core XT (family 5):
 
@@ -517,7 +517,7 @@ Commander Core / ST / Core XT (family 5):
   open. That forces every port into "QL fan" mode, one `01 06` pair per port. It is the port
   configuration iCUE writes, not a lighting command. OpenRGB never pads the pump channel.
   OpenLinkHub instead packs each port's colours back to back by the count the device
-  reports. Lightsmith does the same and never writes `1E`.
+  reports. Orlum does the same and never writes `1E`.
 - The LED count reply (open `0D 00 20 00`, read `08 00`, close `05 01`) is laid out as:
   data type `0F 00` at bytes 3–4, channel count at 5, then per channel a mode word
   (`2` connected, `3` disconnected) and an LED count word, both LE. Channel 0 is the
@@ -548,7 +548,7 @@ iCUE LINK (family 6):
 General:
 
 - OpenRGB's `CorsairDeviceGuard` is a named Windows mutex, shared across processes. The
-  Lightsmith drivers use a lock inside the Lightsmith process only.
+  Orlum drivers use a lock inside the Orlum process only.
 
 ## Corrections found while writing the packs (round 3)
 
@@ -612,7 +612,7 @@ Legacy peripherals (family 1):
   (Strafe MK.2). The K70 LUX RGB (`1b33`) has its own type, which only changes upstream's LED
   index table. The K95 RGB (`1b11`) 48-byte last stream packet is marked "untested" upstream.
 - Because the keyboard branch reads the reply PID big-endian (see the section above), upstream
-  ends up with the plain keyboard type on the input-report path. Lightsmith picks the type from
+  ends up with the plain keyboard type on the input-report path. Orlum picks the type from
   the enumerated PID, and takes the K95 RGB PLATINUM SE (`1b82`, missing from upstream's
   switch) as a K95 Platinum (unverified).
 - Key-input routing: four `07 40 1E` reports of 30 `(id, 0xC0)` pairs, ids counting up from 0.
@@ -623,12 +623,12 @@ Legacy peripherals (family 1):
   153 154 155 159 162 161 156 157` (Light Bar 1 to 19).
 - Mice: upstream always sends 15 tuples, ids 0..14, `[4] = 0`. Its LED names: M65 RGB Elite and
   Ironclaw RGB id 2 Logo, 3 DPI, 4 Scroll Wheel; Sabre RGB id 1 Underglow, 2 Logo, 3 DPI,
-  4 Scroll Wheel; Harpoon RGB PRO id 3 Logo. Lightsmith publishes those as zones, sends the
+  4 Scroll Wheel; Harpoon RGB PRO id 3 Logo. Orlum publishes those as zones, sends the
   other ids black, and gives the other mice one 15-LED zone.
 - Firmware info: when no input report arrives, upstream re-sends the query as a feature report
   and reads the answer as a feature report (every reply byte then sits one later). There is
   no pause between attempts, so a keyboard that answers zeros at once uses up all ten attempts
-  quickly; Lightsmith waits 200 ms between attempts.
+  quickly; Orlum waits 200 ms between attempts.
 
 K55 RGB PRO XT (`1b1c:1ba1`, family 3):
 
@@ -636,10 +636,10 @@ K55 RGB PRO XT (`1b1c:1ba1`, family 3):
 - The first block-write report is `08 06 00 9B 01` (byte 3 = `0x00`, not `0x01`), bytes 8 to 11
   zero, colour data from byte 12; the six continuation reports are `08 07 00` with data from
   byte 4. Upstream copies 8 bytes past its 411-byte colour bank into the last report;
-  Lightsmith sends zeros there.
+  Orlum sends zeros there.
 - Upstream reads no reply at all on this keyboard.
 - Upstream's "back to hardware" report is `00 01 03 00 01` (byte 1 = `0x00`, not the write
-  command `0x08`), which looks like a slip. Lightsmith sends `08 01 03 00 01`, the render-mode
+  command `0x08`), which looks like a slip. Orlum sends `08 01 03 00 01`, the render-mode
   SET every other Bragi device gets.
 
 Hydro Platinum / Pro XT / Elite (family 7):

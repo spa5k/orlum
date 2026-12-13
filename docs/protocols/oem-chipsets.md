@@ -184,7 +184,7 @@ Bootloader-only identities (never for lighting): Sonix SN32-DFU `0c45:7010/7040/
 
 - Present in Redragon K530/K614/K617/K618/K630/K633/K641/K647/K652/K658, Royal Kludge RK61/RK68 BT/RK84/RK100/RKG68, Aula F75/F87, NuPhy Air60/75/96/Halo65, LEOBOG Hi75/Hi75C Pro, Genesis Thor 300, Glorious Model O, and many more (sinowisp table).
 - Access: HID interface (typically interface 1) report id 5; page size 2048, bootloader 4096 bytes, firmware up to 61440 bytes; the SH68F89 bootloader enumerates as `0603:1021` and needs a byte transform. MCU ↔ label map: SH68F881 = BYK801/800, SH68F89 = BY8948/816, SH68F90(A/S/AS/U) = BYK901/902/903/916, SH68F902A = BYK90x.
-- **Lightsmith must never touch this.** Its existence is documented here only so the daemon can recognise and refuse bootloader-mode devices.
+- **Orlum must never touch this.** Its existence is documented here only so the daemon can recognise and refuse bootloader-mode devices.
 
 ### 6. Sonix SN32 stock firmware — packet protocol (0c45:652f/7903/5004/5104/5204/8520/672e; 320f variants)
 
@@ -293,7 +293,7 @@ Bootloader-only identities (never for lighting): Sonix SN32-DFU `0c45:7010/7040/
 ### 14. Westberry (342d)
 
 - Westberry WB32 MCUs power a growing set of budget QMK/VIA boards (e.g. Dark Project KD87A BFG Edition `342d:e393`, Womier-class boards). VIA-supported boards speak the standard VIA raw-HID convention (usage page 0xFF60, usage 0x61) plus QMK RGB Matrix lighting commands, and QMK supports the WB32 `wb32-dfu` bootloader.
-- For VIA-firmware devices Lightsmith should treat these as QMK/VIA devices (raw HID channel), not as a proprietary protocol family. Stock (non-VIA) Westberry firmware protocol: not publicly documented in the surveyed projects (low confidence).
+- For VIA-firmware devices Orlum should treat these as QMK/VIA devices (raw HID channel), not as a proprietary protocol family. Stock (non-VIA) Westberry firmware protocol: not publicly documented in the surveyed projects (low confidence).
 
 ### 15. Nuvoton-based (0416 — "2NUC" firmware)
 

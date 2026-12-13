@@ -1,10 +1,10 @@
 # MSI protocol notes
 
-MSI (Micro-Star, USB vendor `1462` / `0db0`, SteelSeries-made laptop keyboards under `1038`) covers seven protocol worlds, one of which Lightsmith already drives: the **Mystic Light motherboard USB controller** in its 761-byte variant (`0db0:0076`, report `0x51`, used by X870/B850/Z890-era boards — implemented in Lightsmith). Documented here because they are missing from Lightsmith: (1) the **legacy Mystic Light motherboard variants** — 112-, 162- and 185-byte feature reports with report id `0x52` holding 10-byte per-zone records (JRGB, JPIPE, JRAINBOW, JCorsair, onboard LED zones), a per-LED direct report `0x53` (723 bytes, 240 RGB triples), and the JPIPE zone set on 185/761 boards; (2) **MSI GPUs over I²C** — two register-based ITE controller generations at I²C address `0x68` (GTX 10-series → RTX 30 "v1", RTX 40/50 "v2/ITE9"), reached through `NvAPI_I2CWriteEx` port 0/2; (3) **MSI keyboards** — MS_1565 (1462:1601), Mystic Light 64 (1462:1562/1563/1564), Vigor GK30 combo (0db0:0b30), the 3-zone laptop keyboard (1770:ff00) and the SteelSeries-made MSI laptop per-key keyboards and lightbars (1038:1122 / 1161 / 113a / 114b, 525-byte reports); (4) **MSI mice** — Clutch GM11 (0db0:0d11); (5) **MSI monitors** — Optix legacy and the newer "Gaming Controller" firmware (both on 1462:3fa4, report `0x71`/`0x72`); (6) **MPG CoreLiquid AIO coolers** (0db0:b130 K360, via liquidctl's GPL-3.0-or-later driver — 64-byte `0xD0`-prefixed reports plus the same 185-byte Mystic Light lighting report); and (7) the **Mystic Light SDK** (`MysticLight_SDK.dll`, 19 `MLAPI_*` functions) which is an IPC client for a running MSI Center, not a hardware protocol. Best first implementations for Lightsmith: the legacy 112/162-byte Mystic Light variants (small, close to the implemented 761 path), CoreLiquid lighting (it is literally the 185-byte Mystic Light packet), then GPU v1/v2 I²C, then the keyboards; the SDK is an optional bridge only.
+MSI (Micro-Star, USB vendor `1462` / `0db0`, SteelSeries-made laptop keyboards under `1038`) covers seven protocol worlds, one of which Orlum already drives: the **Mystic Light motherboard USB controller** in its 761-byte variant (`0db0:0076`, report `0x51`, used by X870/B850/Z890-era boards — implemented in Orlum). Documented here because they are missing from Orlum: (1) the **legacy Mystic Light motherboard variants** — 112-, 162- and 185-byte feature reports with report id `0x52` holding 10-byte per-zone records (JRGB, JPIPE, JRAINBOW, JCorsair, onboard LED zones), a per-LED direct report `0x53` (723 bytes, 240 RGB triples), and the JPIPE zone set on 185/761 boards; (2) **MSI GPUs over I²C** — two register-based ITE controller generations at I²C address `0x68` (GTX 10-series → RTX 30 "v1", RTX 40/50 "v2/ITE9"), reached through `NvAPI_I2CWriteEx` port 0/2; (3) **MSI keyboards** — MS_1565 (1462:1601), Mystic Light 64 (1462:1562/1563/1564), Vigor GK30 combo (0db0:0b30), the 3-zone laptop keyboard (1770:ff00) and the SteelSeries-made MSI laptop per-key keyboards and lightbars (1038:1122 / 1161 / 113a / 114b, 525-byte reports); (4) **MSI mice** — Clutch GM11 (0db0:0d11); (5) **MSI monitors** — Optix legacy and the newer "Gaming Controller" firmware (both on 1462:3fa4, report `0x71`/`0x72`); (6) **MPG CoreLiquid AIO coolers** (0db0:b130 K360, via liquidctl's GPL-3.0-or-later driver — 64-byte `0xD0`-prefixed reports plus the same 185-byte Mystic Light lighting report); and (7) the **Mystic Light SDK** (`MysticLight_SDK.dll`, 19 `MLAPI_*` functions) which is an IPC client for a running MSI Center, not a hardware protocol. Best first implementations for Orlum: the legacy 112/162-byte Mystic Light variants (small, close to the implemented 761 path), CoreLiquid lighting (it is literally the 185-byte Mystic Light packet), then GPU v1/v2 I²C, then the keyboards; the SDK is an optional bridge only.
 
 ## Sources
 
-OpenRGB read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB` (HEAD `fbe93df`, post-release_1.1). Every file below had its first 15 lines read for its SPDX tag; the tag is shown per file. All are **`GPL-2.0-or-later`** unless noted, so Lightsmith may port from them.
+OpenRGB read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB` (HEAD `fbe93df`, post-release_1.1). Every file below had its first 15 lines read for its SPDX tag; the tag is shown per file. All are **`GPL-2.0-or-later`** unless noted, so Orlum may port from them.
 
 Mystic Light motherboards:
 
@@ -13,7 +13,7 @@ Mystic Light motherboards:
 - `Controllers/MSIMotherboardController/MSIMotherboard112Controller/*` (3 files) — `GPL-2.0-or-later`
 - `Controllers/MSIMotherboardController/MSIMotherboard162Controller/*` (4 files) — `GPL-2.0-or-later`
 - `Controllers/MSIMotherboardController/MSIMotherboard185Controller/*` (4 files) — `GPL-2.0-or-later`
-- `Controllers/MSIMotherboardController/MSIMotherboard761Controller/*` (4 files) — `GPL-2.0-or-later` (the variant Lightsmith already implements)
+- `Controllers/MSIMotherboardController/MSIMotherboard761Controller/*` (4 files) — `GPL-2.0-or-later` (the variant Orlum already implements)
 
 Other MSI controllers (all `GPL-2.0-or-later`):
 
@@ -49,7 +49,7 @@ Other:
 
 ## Device table
 
-GPU rows are `(PCI vendor, PCI device, MSI subsystem 1462, subsystem device)` tuples from the OpenRGB detectors, not USB ids. Kind values follow the Lightsmith device-kind table.
+GPU rows are `(PCI vendor, PCI device, MSI subsystem 1462, subsystem device)` tuples from the OpenRGB detectors, not USB ids. Kind values follow the Orlum device-kind table.
 
 ### Motherboards — Mystic Light USB (legacy 112/162/185 variants and 761)
 
@@ -58,7 +58,7 @@ The detector registers **122 individual board PIDs** under VID `1462` plus the t
 | Device | Kind | VID:PID | Transport | Protocol family | Source |
 | --- | --- | --- | --- | --- | --- |
 | MSI Mystic Light common ("185-byte" boards: many Z390/X470/B450/B550/Z490 boards) | motherboard | 0db0:0076 | HID UP `0001` usage `00` (probe decides variant) | Mystic Light 112/162/185 | OpenRGB Mystic Light Detect |
-| MSI Mystic Light X870-generation boards | motherboard | 0db0:0076 | HID UP `FF00` usage `01` | Mystic Light 761 (implemented in Lightsmith) | OpenRGB Mystic Light Detect |
+| MSI Mystic Light X870-generation boards | motherboard | 0db0:0076 | HID UP `FF00` usage `01` | Mystic Light 761 (implemented in Orlum) | OpenRGB Mystic Light Detect |
 | MSI Mystic Light MS_1720 / MS_7B12 / MS_7B16 / MS_7B17 / MS_7B18 / MS_7B50 / MS_7B85 / MS_7B92 / MS_7B93 (older 112/162/185 boards) | motherboard | 1462:1720 … 1462:7b93 | HID UP `0001` usage `00` | Mystic Light 112/162/185 | OpenRGB Mystic Light Detect |
 | MSI Mystic Light MS_7C02–MS_7C98 series (Z490/B550/X570 era) | motherboard | 1462:7c02 … 1462:7c98 | HID UP `0001` usage `00` | Mystic Light 112/162/185 | OpenRGB Mystic Light Detect |
 | MSI Mystic Light MS_7D03–MS_7D99 series (Z690/B660 era) | motherboard | 1462:7d03 … 1462:7d99 | HID UP `0001` usage `00` | Mystic Light 112/162/185 | OpenRGB Mystic Light Detect |
@@ -160,13 +160,13 @@ Mode values (same enum across all Mystic Light MCU devices): `1` static, `2` bre
 
 **Direct mode (per-LED), 185 variant**: separate feature report `0x53` = `{0x53, 0x25, 0x06, 0x00, 0x00, 240 × RGB}` = 723 bytes, filling the onboard/JRGB zone colours. **112/162 direct mode**: the same `0x52` shape is reused as a "zone-based per-LED" packet where each onboard LED zone gets its own colour (7–11 independent zones), sent instead of the state packet while direct mode is active.
 
-**Save to flash — the danger byte**: the final byte of the `0x52` packet (`save_data`) set to `1` persists the whole configuration to flash. Lightsmith must always send `0`.
+**Save to flash — the danger byte**: the final byte of the `0x52` packet (`save_data`) set to `1` persists the whole configuration to flash. Orlum must always send `0`.
 
 **Firmware version** (also used by 761 and CoreLiquid): 64-byte output report `{0x01, 0xB0, 0xCC…}` then 64-byte read → byte 2 = `(hi<<4)|lo`; LDROM variant uses `0xB6`; the 185 detector rejects boards whose APROM is below a per-model minimum.
 
 **JPIPE zone set**: JPIPE1/2 are the 10-byte zones at offsets 11/21 of the 185 packet (enum values 3/4; JPIPE3–5 enum values 5–7 have no packet slot in 112/162). On the 761 generation only `JPIPE_1` exists, as a fifth zone (see below).
 
-### 2. Mystic Light motherboard USB — 761 variant (implemented by Lightsmith; summary for completeness)
+### 2. Mystic Light motherboard USB — 761 variant (implemented by Orlum; summary for completeness)
 
 Boards: X870/B850/Z890/Z870-era (~44 DMI-matched boards, e.g. MAG X870 TOMAHAWK WIFI MS-7E51, MPG X870E CARBON WIFI MS-7E49, MAG Z890 TOMAHAWK WIFI MS-7E32; EDGE TI models add a 10-LED JPIPE1). Handshake: GET-FEATURE `0x50` (290 B) "enables subsequent reads", then SEND-FEATURE `0x51` (761 B). Before any colour write the driver pushes a **setup report** `0x50` (274 bytes: 16-byte rows for 17 zones — row byte 0 `0x09`, an enable bitmask row `0xFF…`/`0x00`, `0x03`, tail `0x95 0x1E`; inactive zones zeroed), re-sent when zones are resized.
 
@@ -251,7 +251,7 @@ The SDK is a COM-style automation interface over a **running MSI Center + Mystic
 - Exports (`MLAPI_*`, all `int` returning status, COM types BSTR/DWORD/SAFEARRAY): `MLAPI_GetErrorMessage`, `MLAPI_Initialize`, `MLAPI_GetDeviceInfo`, `MLAPI_GetDeviceName`, `MLAPI_GetDeviceNameEx`, `MLAPI_GetLedInfo`, `MLAPI_GetLedName`, `MLAPI_GetLedColor`, `MLAPI_GetLedStyle`, `MLAPI_GetLedMaxBright`, `MLAPI_GetLedBright`, `MLAPI_GetLedMaxSpeed`, `MLAPI_GetLedSpeed`, `MLAPI_SetLedColor`, `MLAPI_SetLedColors`, `MLAPI_SetLedColorEx`, `MLAPI_SetLedColorSync`, `MLAPI_SetLedStyle`, `MLAPI_SetLedBright`, `MLAPI_SetLedSpeed`.
 - Status values: `MLAPI_OK=0`, `MLAPI_ERROR=-1`, `MLAPI_TIMEOUT=-2`, `MLAPI_NO_IMPLEMENTED=-3`, `MLAPI_NOT_INITIALIZED=-4`, `MLAPI_INVALID_ARGUMENT=-101`, `MLAPI_DEVICE_NOT_FOUND=-102`, `MLAPI_NOT_SUPPORTED=-103`.
 - Device addressing is by **type string** (motherboard, vga, keyboard, mouse, headset…) plus LED index; "Direct Lighting Control"/"Direct All Sync" styles are selected via `MLAPI_SetLedStyle` before per-LED colour calls; `Sync` arguments force immediate commit.
-- Because it is an IPC client of MSI Center, it inherits MSI Center's elevation requirements (the SDK path needs the app running with its service; practical use needs admin), conflicts with Lightsmith's hardware-ownership model, and covers exactly the devices Lightsmith can drive directly. Recommendation: bridge/optional only, never the primary path.
+- Because it is an IPC client of MSI Center, it inherits MSI Center's elevation requirements (the SDK path needs the app running with its service; practical use needs admin), conflicts with Orlum's hardware-ownership model, and covers exactly the devices Orlum can drive directly. Recommendation: bridge/optional only, never the primary path.
 
 ## Vendor software
 
@@ -268,7 +268,7 @@ Vendor DLLs a third-party program could load at run time: `MysticLight_SDK.dll` 
 | --- | --- | --- |
 | Mystic Light 112/162/185 zone records, mode enum, save byte | high | `MSIMotherboardCommon.h` + all three controllers read in full; structure matches liquidctl's independently documented CoreLiquid `0x52` report |
 | Per-LED `0x53` 723-byte report (185 variant) | high | struct in `MSIMotherboardCommon.h`, used by the 185 controller's direct mode |
-| 761 handshake (`0x50` read-enable + `0x51` send), setup array, 728-byte per-LED packets | high | controller + detector read in full; Lightsmith's existing driver corroborates the same wire behaviour |
+| 761 handshake (`0x50` read-enable + `0x51` send), setup array, 728-byte per-LED packets | high | controller + detector read in full; Orlum's existing driver corroborates the same wire behaviour |
 | Variant selection by feature-report length (112/162/185 ±1) | high | explicit in `MSIMotherboardControllerDetect.cpp` |
 | MSI GPU v1/v2 register maps (`0x22`/`0x30`/`0x3F`, block writes BGR, `0x46` control, 20 ms pacing) | high | both controllers read in full |
 | MSI GPUs answer on NvAPI port ≠ 1 | high | explicit guard in the v1 detector |
@@ -285,9 +285,9 @@ Vendor DLLs a third-party program could load at run time: `MysticLight_SDK.dll` 
 ## Implementation recommendation
 
 - **Generic data-driven HID "protocol pack" material**: Mystic Light 112/162 (the `0x52` packet is pure data — zone offsets, mode enum, speed/brightness bitfield; a template with a per-board zone map covers dozens of boards); Mystic Light 64 keyboards; MS_1565 (fixed 64-byte frame with a colour-keyframe array); Vigor GK30 (8-byte frame); 3-zone keyboard (8-byte output frames); MSI GPU v1 (a register table plus mode/speed/brightness values); CoreLiquid lighting (the 185-byte `0x52` template again); monitor `0x71`/`0x72` uniform-colour modes.
-- **Needs real code**: the GPU I²C transports (NvAPI marshalling, port selection ≠ 1, 20 ms pacing, block writes with BGR order); the 185 per-LED `0x53` direct path and the 112/162 zone-based direct switching; the 761 setup-array + five-packet flow (already implemented in Lightsmith — extend, don't rewrite); SteelSeries laptop KLC/ALC (matrix maps and 30-LED chunking with commit); Clutch GM11 (palette upload state machine); CoreLiquid fan/display features (status feeds are mandatory for fan control).
+- **Needs real code**: the GPU I²C transports (NvAPI marshalling, port selection ≠ 1, 20 ms pacing, block writes with BGR order); the 185 per-LED `0x53` direct path and the 112/162 zone-based direct switching; the 761 setup-array + five-packet flow (already implemented in Orlum — extend, don't rewrite); SteelSeries laptop KLC/ALC (matrix maps and 30-LED chunking with commit); Clutch GM11 (palette upload state machine); CoreLiquid fan/display features (status feeds are mandatory for fan control).
 - **Avoid**: the `0x52` save byte (last byte, 185-family and CoreLiquid `0xB8`), the GPU `0x3F` commit in automatic flows, the monitor store-flash bytes (`0x71` offset 77, `0x72` offset 167), and the disabled "untested" motherboard PID list (upstream documented a bricking risk there).
-- **Priority order for Lightsmith**: (1) Mystic Light 112/162/185 motherboard variants (biggest installed base, minimal code once the `0x52` template exists); (2) CoreLiquid K360 lighting (reuses the same template; fans/properties later); (3) MSI GPU v1/v2 I²C; (4) keyboards (GK30 and MysticLight64 via protocol pack, KLC/ALC with real code); (5) Clutch GM11 and monitors; (6) Mystic Light SMBus/SuperIO paths and the SDK bridge last.
+- **Priority order for Orlum**: (1) Mystic Light 112/162/185 motherboard variants (biggest installed base, minimal code once the `0x52` template exists); (2) CoreLiquid K360 lighting (reuses the same template; fans/properties later); (3) MSI GPU v1/v2 I²C; (4) keyboards (GK30 and MysticLight64 via protocol pack, KLC/ALC with real code); (5) Clutch GM11 and monitors; (6) Mystic Light SMBus/SuperIO paths and the SDK bridge last.
 
 ## Corrections found while writing the packs
 
@@ -332,7 +332,7 @@ errors and gaps in family 1 above. Where the two disagree, this section wins.
 - Only one board row has a minimum firmware: `0x7C56` (MPG B550 GAMING PLUS) needs APROM
   version `0x06` (byte 2 of the answer to `01 b0 cc…`); upstream skips the board below it.
 - The 185 JCORSAIR record is 11 bytes: bytes 5-7 are the Corsair device quantity and
-  padding, not colour 2. Upstream's static mode writes colour 2 over them; Lightsmith keeps
+  padding, not colour 2. Upstream's static mode writes colour 2 over them; Orlum keeps
   them and writes only the mode, colour, speed/brightness and flags bytes.
 - `msi_mysticlight_legacy` (experimental) sets every driven zone to a static colour by
   editing the report read back (mode `1`, colour 1 and 2, speed/brightness `0x28`, flags

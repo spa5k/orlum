@@ -1,8 +1,8 @@
-# Helping Lightsmith Support Your Device
+# Helping Orlum Support Your Device
 
-Lightsmith's **device support kit** (`lightsmith support …`) lets you (or an AI coding agent working with you) gather the USB/HID descriptor information and optional vendor-app traffic needed to write a clean, safe driver for an unsupported device — without sending raw captures or personal data off your machine.
+Orlum's **device support kit** (`orlum support …`) lets you (or an AI coding agent working with you) gather the USB/HID descriptor information and optional vendor-app traffic needed to write a clean, safe driver for an unsupported device — without sending raw captures or personal data off your machine.
 
-Everything runs locally under your user account (`%LOCALAPPDATA%\Lightsmith\support\`, or `%LIGHTSMITH_HOME%\support\`). It does not require the Lightsmith Windows service and never makes network requests on its own.
+Everything runs locally under your user account (`%LOCALAPPDATA%\Orlum\support\`, or `%ORLUM_HOME%\support\`). It does not require the Orlum Windows service and never makes network requests on its own.
 
 ## Privacy: what is collected and what is never shared
 
@@ -29,7 +29,7 @@ Everything runs locally under your user account (`%LOCALAPPDATA%\Lightsmith\supp
 
 ## Workflow with an AI agent (recommended)
 
-1. Connect your AI agent to Lightsmith's MCP server (`lightsmith mcp`), or open a terminal-capable agent and give it the playbook in [docs/agents/device-support.md](../agents/device-support.md) (MCP clients can load the built-in `device_support` prompt directly).
+1. Connect your AI agent to Orlum's MCP server (`orlum mcp`), or open a terminal-capable agent and give it the playbook in [docs/agents/device-support.md](../agents/device-support.md) (MCP clients can load the built-in `device_support` prompt directly).
 2. Tell the agent which device you want supported (for example "help me collect support data for my SC900PRO mouse").
 3. The agent can passively enumerate your devices, start a session, check capture tools, guide you through one change at a time in the vendor app, add marks after you confirm each change, run the analyzer, build the redacted bundle, and render a draft GitHub issue.
 4. **Steps that always remain your decision:** installing USBPcap/Wireshark, running an elevated capture, running `support probe --read-reports --yes`, running `support replay`, approving a bundle (`support review --approve`), submitting a report (`support report --open|--gh --yes`), and deleting sessions.
@@ -42,30 +42,30 @@ Useful right away when opening a device support request:
 
 ```pwsh
 # 1. List connected USB HID devices (passive; sends nothing to any device)
-lightsmith support enumerate
+orlum support enumerate
 
 # 2. Start a session for your target device (replace VID/PID from step 1)
-lightsmith support session start --vid 093a --pid 522c --name my-mouse
+orlum support session start --vid 093a --pid 522c --name my-mouse
 
 # 3. Build a redacted bundle and deterministic zip archive
-lightsmith support bundle
+orlum support bundle
 
 # 4. Inspect every file, size, redaction count, and exclusion
-lightsmith support review
+orlum support review
 
 # 5. Approve this exact bundle after inspecting it
-lightsmith support review --approve
+orlum support review --approve
 
 # 6. Render a GitHub issue draft (prints to stdout; starts nothing)
-lightsmith support report --template device-request
+orlum support report --template device-request
 ```
 
 To open the prefilled GitHub issue page in your browser (or submit via GitHub CLI `gh`) after approving:
 
 ```pwsh
-lightsmith support report --template device-request --open --yes
+orlum support report --template device-request --open --yes
 # or:
-lightsmith support report --template device-request --gh --yes
+orlum support report --template device-request --gh --yes
 ```
 
 GitHub does not allow attaching zip files via URL or `gh issue create`, so `support report` prints the path to the `.zip` archive to drag into the issue page.
@@ -77,24 +77,24 @@ Capturing shows maintainers the exact HID reports the vendor app sends when you 
 ```pwsh
 # 1. Check whether USBPcap/Wireshark are installed, whether your shell is elevated,
 #    and which USB root hub your device uses (installs nothing)
-lightsmith support capture check
+orlum support capture check
 
 # 2a. Record directly from an elevated terminal (stops on Ctrl+C or --duration)
-lightsmith support capture start <session-id> --duration 120
+orlum support capture start <session-id> --duration 120
 
 # 2b. Or record manually in Wireshark with USBPcap and import the capture
-lightsmith support capture import <session-id> C:\path\to\capture.pcapng
+orlum support capture import <session-id> C:\path\to\capture.pcapng
 ```
 
 While capturing, open a second normal terminal and change **one setting at a time** in the vendor app (testing two or three values per setting, plus "off" or "default"), marking each change right after you make it:
 
 ```pwsh
-lightsmith support mark "DPI 800"
-lightsmith support mark "DPI 1600"
-lightsmith support mark "LED static red"
-lightsmith support mark "LED off"
+orlum support mark "DPI 800"
+orlum support mark "DPI 1600"
+orlum support mark "LED static red"
+orlum support mark "LED off"
 # If you click a "Save to onboard memory" button, tag it as save:
-lightsmith support mark "Save to device" --kind save
+orlum support mark "Save to device" --kind save
 ```
 
 Never run a firmware update during a capture. If an updater window pops up accidentally, stop the capture or mark it `--kind firmware` so its payloads are excluded.
@@ -102,11 +102,11 @@ Never run a firmware update during a capture. If an updater window pops up accid
 Then analyze, bundle, review, approve, and draft the `capture-submission` report:
 
 ```pwsh
-lightsmith support analyze <session-id>
-lightsmith support bundle <session-id>
-lightsmith support review <session-id>
-lightsmith support review <session-id> --approve
-lightsmith support report <session-id> --template capture-submission
+orlum support analyze <session-id>
+orlum support bundle <session-id>
+orlum support review <session-id>
+orlum support review <session-id> --approve
+orlum support report <session-id> --template capture-submission
 ```
 
 Add `--include-pcap` to `support bundle` if a maintainer asks for the filtered target-only capture.
@@ -118,7 +118,7 @@ Add `--include-pcap` to `support bundle` if a maintainer asks for the filtered t
 | Passive enumeration | `support enumerate` | None (Level 0). Reads only OS-cached descriptors; sends nothing to the device. |
 | Read-only report probe | `support probe <device> --read-reports --yes` | Low (Level 1). Sends HID `GET_FEATURE` / `GET_INPUT` only for report IDs declared by the descriptor, once each, at ≤ 10/s. Never sends `SET` or output reports. Requires `--read-reports --yes`. |
 | Filtered capture in bundle | `support bundle <session> --include-pcap` | Low privacy risk. Drops other devices, firmware payloads, and standard HID keyboard/mouse/consumer input reports, and overwrites serials. Never add `--include-standard-input` unless a maintainer specifically asks for it. |
-| Captured command replay | `support replay <session> --mark "<label>" --confirm-device <vid>:<pid> --accept-risk --yes` | Moderate (Level 2). Sends byte-identical copies of host-to-device reports the vendor app itself sent under that `normal` mark, capped at 64 reports and ≤ 1 per 20 ms. Refuses `save`/`firmware` marks, non-HID interfaces, and bootloader/DFU devices. Requires all three consent flags and stops if the Lightsmith service owns hardware. Not needed for submitting a capture. |
+| Captured command replay | `support replay <session> --mark "<label>" --confirm-device <vid>:<pid> --accept-risk --yes` | Moderate (Level 2). Sends byte-identical copies of host-to-device reports the vendor app itself sent under that `normal` mark, capped at 64 reports and ≤ 1 per 20 ms. Refuses `save`/`firmware` marks, non-HID interfaces, and bootloader/DFU devices. Requires all three consent flags and stops if the Orlum service owns hardware. Not needed for submitting a capture. |
 
 ## Deleting everything afterwards
 
@@ -126,11 +126,11 @@ Raw captures can be large and contain traffic from other devices on the same USB
 
 ```pwsh
 # List sessions
-lightsmith support session list
+orlum support session list
 
 # Delete one session
-lightsmith support session clean <session-id>
+orlum support session clean <session-id>
 
 # Delete every local support session (requires --yes)
-lightsmith support session clean --all --yes
+orlum support session clean --all --yes
 ```

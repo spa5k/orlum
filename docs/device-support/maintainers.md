@@ -1,6 +1,6 @@
 # Device Support Maintainer Guide
 
-This guide explains how Lightsmith maintainers triage device requests and capture submissions, verify submitted bundles, check prior-art licensing, record accepted protocol notes, scaffold a driver with golden-packet tests, confirm behavior on real hardware, and credit contributors — without safety or legal shortcuts.
+This guide explains how Orlum maintainers triage device requests and capture submissions, verify submitted bundles, check prior-art licensing, record accepted protocol notes, scaffold a driver with golden-packet tests, confirm behavior on real hardware, and credit contributors — without safety or legal shortcuts.
 
 ## 1. Repository labels and triage
 
@@ -22,7 +22,7 @@ Run these commands once with the GitHub CLI (`gh`) to create or update the repos
 
 ```pwsh
 gh label create "device-request"     --color "0e8a16" --description "Request for support of a new hardware device" --force
-gh label create "needs-capture"      --color "fbca04" --description "Needs a labelled vendor-app USB capture via lightsmith support" --force
+gh label create "needs-capture"      --color "fbca04" --description "Needs a labelled vendor-app USB capture via orlum support" --force
 gh label create "capture-submitted"  --color "1d76db" --description "Sanitized support bundle submitted for maintainer review" --force
 gh label create "protocol-notes"     --color "5319e7" --description "Protocol documented under docs/protocols/" --force
 gh label create "driver-wanted"      --color "006b75" --description "Protocol documented; driver implementation wanted" --force
@@ -34,18 +34,18 @@ gh label create "legal-review"       --color "b60205" --description "Blocked: me
 
 1. **Request with only VID/PID (no capture):** Keep `device-request`, add `needs-capture`, and reply pointing the requester to [docs/device-support/README.md](README.md) (and [docs/agents/device-support.md](../agents/device-support.md) if they use an AI coding agent).
 2. **Capture submission missing required confirmations:** Ask the submitter to complete all five confirmations on the form before inspecting or using the submission.
-3. **Any mention of decompiling/disassembling or attached vendor code/firmware:** Immediately apply `legal-review`, remove or hide any uploaded vendor binary/firmware/decompiled output, and **do not use the findings** to write a driver. Lightsmith learns protocols strictly by observing vendor-app traffic on the user's own hardware (interoperability by observation).
+3. **Any mention of decompiling/disassembling or attached vendor code/firmware:** Immediately apply `legal-review`, remove or hide any uploaded vendor binary/firmware/decompiled output, and **do not use the findings** to write a driver. Orlum learns protocols strictly by observing vendor-app traffic on the user's own hardware (interoperability by observation).
 
 ## 2. Verifying a submitted bundle
 
-Before importing or relying on a `lightsmith-support-<vid>-<pid>-<yyyymmdd>.zip` archive:
+Before importing or relying on an `orlum-support-<vid>-<pid>-<yyyymmdd>.zip` archive:
 
 1. **Check the archive SHA-256** against the hash posted in the issue body.
 2. **Unzip into a temporary directory** and verify every file listed in `manifest.json` matches its recorded byte size and SHA-256 hash.
 3. **Check `manifest.json` and `REVIEW.md`:**
    - Confirm `leftover_scan_passed` is `true`.
    - Confirm `capture.pcapng` (raw capture) and `session.json` are **not** present.
-   - Confirm no raw serial numbers, usernames, machine names, or personal paths appear in `enumerate.json`, `analysis.json`, `notes.md`, `marks.json`, or `probe.json`. If personal data slipped through, delete the attachment from the issue, notify the contributor, and open a bug on `lightsmith-support`'s redactor/scanner.
+   - Confirm no raw serial numbers, usernames, machine names, or personal paths appear in `enumerate.json`, `analysis.json`, `notes.md`, `marks.json`, or `probe.json`. If personal data slipped through, delete the attachment from the issue, notify the contributor, and open a bug on `orlum-support`'s redactor/scanner.
    - Check `consent_log` and `warnings` (especially whether `--include-standard-input` was enabled).
    - Confirm no firmware/bootloader/DFU payloads or vendor binaries are present.
 
@@ -53,7 +53,7 @@ Before importing or relying on a `lightsmith-support-<vid>-<pid>-<yyyymmdd>.zip`
 
 Before writing code, check whether an open-source implementation already exists (for example in OpenRGB):
 
-- **OpenRGB files tagged `SPDX-License-Identifier: GPL-2.0-or-later`:** MAY be ported into Lightsmith (licensed `GPL-3.0-or-later`). Every ported `.rs` file MUST start on line 1 with:
+- **OpenRGB files tagged `SPDX-License-Identifier: GPL-2.0-or-later`:** MAY be ported into Orlum (licensed `GPL-3.0-or-later`). Every ported `.rs` file MUST start on line 1 with:
   ```rust
   // SPDX-License-Identifier: GPL-3.0-or-later
   // Ported from OpenRGB: <path> @ <40-hex-commit> (upstream GPL-2.0-or-later)
@@ -72,18 +72,18 @@ Once the bundle passes verification:
 
 ## 5. Scaffolding and golden-packet tests
 
-Place the verified bundle's contents into a local support session directory (or use the submitter's `enumerate.json`, `analysis.json`, and `notes.md`) and run inside a Lightsmith checkout:
+Place the verified bundle's contents into a local support session directory (or use the submitter's `enumerate.json`, `analysis.json`, and `notes.md`) and run inside an Orlum checkout:
 
 ```pwsh
 # Export golden-packet traces for every `normal` mark (skips `save` and `firmware` marks)
-lightsmith dev pcap2golden <session> --out <dir>
+orlum dev pcap2golden <session> --out <dir>
 
 # Scaffold draft driver module, golden tests, and protocol notes
-lightsmith dev new-driver <snake_case_name> --from <session> --repo .
+orlum dev new-driver <snake_case_name> --from <session> --repo .
 ```
 
-`lightsmith dev new-driver`:
-- Creates `crates/lightsmith-drivers/src/hid/<name>/` (`mod.rs`, `protocol.rs`, `device.rs`, `golden_tests.rs`, `golden/*.golden`) and `docs/protocols/<vendor>-<model>.md`.
+`orlum dev new-driver`:
+- Creates `crates/orlum-drivers/src/hid/<name>/` (`mod.rs`, `protocol.rs`, `device.rs`, `golden_tests.rs`, `golden/*.golden`) and `docs/protocols/<vendor>-<model>.md`.
 - Marks every inferred constant or offset with `// CANDIDATE:`.
 - Keeps `open()` returning `unsupported` until all `// TODO(driver)` items are completed.
 - **Never modifies `HID_DETECTORS`**; a human wires `pub mod <name>;` and registers `&<name>::DETECTOR` during review.
@@ -94,7 +94,7 @@ Verify golden tests against `RecordingTransport` so every report built by `proto
 
 Never merge an enabled driver that has only been tested against synthetic packets:
 
-1. Ask the device owner either to confirm one harmless `normal` mark via `lightsmith support replay` (if they haven't already) or to run a debug/release test build from the PR branch with competing vendor software closed.
+1. Ask the device owner either to confirm one harmless `normal` mark via `orlum support replay` (if they haven't already) or to run a debug/release test build from the PR branch with competing vendor software closed.
 2. Record the hardware verification result (date, firmware/board details with serial redacted, what worked and what was not tested) in the PR description and protocol notes.
 
 ## 7. Driver review checklist (binding before merging)
@@ -113,4 +113,4 @@ Every driver PR written from a capture submission MUST pass all of the following
 
 1. Credit the capture submitter in the PR description, release notes, and `docs/protocols/<vendor>-<model>.md` (by GitHub handle, never real name unless they use it publicly).
 2. Update `docs/supported-devices.md` with the newly supported device.
-3. Close both the `capture-submission` issue and any linked `device-request` issue once merged, reminding the submitter they can delete their local raw captures with `lightsmith support session clean <session>`.
+3. Close both the `capture-submission` issue and any linked `device-request` issue once merged, reminding the submitter they can delete their local raw captures with `orlum support session clean <session>`.

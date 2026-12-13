@@ -1,0 +1,42 @@
+[package]
+name = "orlum-cli"
+description = "The orlum command-line client."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+default-run = "orlum"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+orlum-client.workspace = true
+orlum-core = { workspace = true, features = ["logging"] }
+orlum-drivers.workspace = true
+orlum-engine.workspace = true
+orlum-effects.workspace = true
+orlum-mcp.workspace = true
+orlum-proto.workspace = true
+orlum-support.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+orlumd.workspace = true
+
+[[bin]]
+name = "orlum"
+path = "src/main.rs"
+
+# Window-less launcher of `orlum bridge run`, named by the per-user Run value
+# (add-sdk-bridges D7).
+[[bin]]
+name = "orlum-bridge"
+path = "src/bridge_launcher.rs"

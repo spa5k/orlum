@@ -2,7 +2,7 @@
 
 Budget keyboard brands ship a small number of chipsets, firmwares and configurator programs
 under many names. This note is the index: which protocol families exist, which brands and
-USB ids each one covers, and which Lightsmith driver or pack speaks it. The frame layouts
+USB ids each one covers, and which Orlum driver or pack speaks it. The frame layouts
 live in the notes each row links to.
 
 Everything here comes from static reading of official vendor downloads (unpacked, never run
@@ -22,7 +22,7 @@ own receiver. Only the rows marked **hardware** were checked on a real device.
 
 ## Families
 
-| Family | OEM / chip | Transport | Brands | Lightsmith | Notes |
+| Family | OEM / chip | Transport | Brands | Orlum | Notes |
 | --- | --- | --- | --- | --- | --- |
 | **by-relay** (20-byte report `0x13`) | SinoWealth "BY" firmware behind a Compx 2.4 GHz receiver | `ff02:0002`, output and input report id `0x13`, 20 bytes, sum8 checksum | Aula, MCHOSE, Redragon, LEOBOG, Kreo and other BYCOMBO4 boards on the dongle | driver `by_relay_keyboard` (lighting, experimental); pack `compx_keyboard_battery` (battery, **hardware**: owner's F75) | [`aula.md`](aula.md), [`compx.md`](compx.md) |
 | **g5kb** (BYCOMBO4 cable protocol) | SinoWealth SH68F9x, vendor program `OemDrv.exe` (`Appdir=BYCOMBO4`, `Fw=24`) | `258a:010c`, `ff00:0001`, 520-byte feature reports, id 6 | Aula F-series, MCHOSE G75 Pro / GX87 / K87, Redragon K673 Pro class, Machenike | not implemented: the wired id is shared by many boards and every setting write is flash-backed | [`aula.md`](aula.md), [`oem-keyboards-redragon-machenike-compx.md`](oem-keyboards-redragon-machenike-compx.md) |
@@ -109,15 +109,15 @@ Apple's id reused by several OEM boards and is not matched either.
 Run these before enabling a lighting driver for a keyboard of one of these families. None
 of them writes a setting.
 
-1. `lightsmith support enumerate --vid <vid> --pid <pid> --json` reads descriptors that
+1. `orlum support enumerate --vid <vid> --pid <pid> --json` reads descriptors that
    Windows has cached; it sends nothing to the device. Compare the vendor collection with the
    family row above (usage page, report id, report length).
 2. by-relay: enable only the battery pack (`[drivers] enable = ["compx_keyboard_battery"]`)
-   and run `lightsmith prop get <device-id>`. This sends the 20-byte battery query
+   and run `orlum prop get <device-id>`. This sends the 20-byte battery query
    `13 4a 01 00 … 5e` and reads the answer. A sleeping keyboard does not answer.
 3. by-relay lighting: enable `by_relay_keyboard`. Opening the device sends the model query
-   `13 05` once; `lightsmith info <device-id>` then shows the model byte. A model other
+   `13 05` once; `orlum info <device-id>` then shows the model byte. A model other
    than the F75 gets battery readings only and no lighting frame.
 4. rongyuan: enable `rongyuan_keyboard`. Opening the device sends the identify query `8f`
-   once; `lightsmith devices` then shows the model id. Send the id with a device request so
+   once; `orlum devices` then shows the model id. Send the id with a device request so
    it can be added to the table.

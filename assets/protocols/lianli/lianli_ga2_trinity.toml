@@ -13,7 +13,7 @@
 # this pack's Direct (zone "Inner Ring" is LED 0, zone "Outer Ring" is LED 1; both go out in
 # one report). OpenRGB's Direct defaults to hardware brightness 2 (50 %) and scales nothing
 # on the host; this pack sends 4 (100 %), the value liquidctl's GA II driver sends, because
-# Lightsmith scales colours itself.
+# Orlum scales colours itself.
 # liquidctl (driver/ga2_lcd.py, GPL-3.0-or-later) builds the same 0x83 report for the GA II
 # LCD (0416:7395); OpenRGB does not list that id, so it is left out.
 # Effect values: 1 rainbow, 2 rainbow morph, 4 breathing, 5 runway, 6 meteor, 7 vortex,

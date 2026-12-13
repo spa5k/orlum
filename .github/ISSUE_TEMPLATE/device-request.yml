@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: >-
-        Use `lightsmith support enumerate` (passive — sends nothing to your device) to collect the
+        Use `orlum support enumerate` (passive — sends nothing to your device) to collect the
         USB/HID details maintainers need without back-and-forth. See
         [docs/device-support/README.md](../../docs/device-support/README.md) for privacy details and
         how to attach a redacted bundle.
@@ -23,7 +23,7 @@ body:
     id: vid
     attributes:
       label: USB VID (Vendor ID)
-      description: 4-digit hexadecimal USB Vendor ID (from `lightsmith support enumerate` or Device Manager).
+      description: 4-digit hexadecimal USB Vendor ID (from `orlum support enumerate` or Device Manager).
       placeholder: "093a"
     validations:
       required: true
@@ -40,10 +40,10 @@ body:
   - type: textarea
     id: support_enumerate
     attributes:
-      label: "`lightsmith support enumerate` output"
+      label: "`orlum support enumerate` output"
       description: >-
-        Paste the redacted JSON output of `lightsmith --json support enumerate --vid <vid> --pid <pid>`
-        (or `lightsmith support report <session> --template device-request`). Serial numbers are
+        Paste the redacted JSON output of `orlum --json support enumerate --vid <vid> --pid <pid>`
+        (or `orlum support report <session> --template device-request`). Serial numbers are
         automatically redacted.
       render: json
     validations:
@@ -64,7 +64,7 @@ body:
       label: Settings that matter to you
       description: >-
         Which lighting zones, modes, or device settings (DPI, polling rate, battery, sidetone, etc.)
-        would you like Lightsmith to support?
+        would you like Orlum to support?
     validations:
       required: true
 
@@ -97,7 +97,7 @@ body:
     attributes:
       label: Additional notes or bundle archive (optional)
       description: >-
-        Drag your reviewed `lightsmith-support-<vid>-<pid>-<date>.zip` bundle here if you built one,
+        Drag your reviewed `orlum-support-<vid>-<pid>-<date>.zip` bundle here if you built one,
         or link public protocol docs. Do NOT attach raw `capture.pcapng` files, vendor binaries,
         decompiled code, or firmware images.
     validations:

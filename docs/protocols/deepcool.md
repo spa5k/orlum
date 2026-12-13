@@ -249,7 +249,7 @@ Two-digit bitmap display, 14x14 pixel frame with checksum:
 ### 9. MYSTIQUE 240/360 (3633:0009)
 
 - Not yet documented in the open-source project used here (its `mystique-series.md` mapping table
-  is a placeholder). Reverse engineering is in progress upstream; excluded from Lightsmith scope
+  is a placeholder). Reverse engineering is in progress upstream; excluded from Orlum scope
   for now.
 
 ## Vendor software
@@ -331,7 +331,7 @@ Nothing in this file has been tested on hardware by the author.
 - **Real code needed**:
   - LP dot-matrix (`3633:000c`): a small glyph renderer/packer (14x14 bitmap, interleaved planes)
     — a modest, isolated module.
-  - Sensor plumbing (CPU/GPU temperature, usage, power via RAPL, frequency) is Lightsmith-side work
+  - Sensor plumbing (CPU/GPU temperature, usage, power via RAPL, frequency) is Orlum-side work
     independent of the protocol.
 - **Not recommended**: any Deepcool RGB lighting support (nothing to implement against), and
   Castle/Captain coolers until someone publishes a capture-derived protocol.

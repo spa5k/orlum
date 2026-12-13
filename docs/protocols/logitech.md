@@ -1,7 +1,7 @@
 # Logitech HID++ 2.0 (`logitech_hidpp` driver)
 
 Protocol notes for the experimental `logitech_hidpp` driver
-(`crates/lightsmith-drivers/src/hid/logitech_hidpp/`, openspec change
+(`crates/orlum-drivers/src/hid/logitech_hidpp/`, openspec change
 `add-broad-device-support`, design D6). Written in our own words; no code was copied.
 
 ## Device identification
@@ -30,7 +30,7 @@ Request and reply (long): `[0x11, device index, feature index, function << 4 | s
 
 - Device index: `0xFF` for a wired or Bluetooth-direct device; `1`..`6` for devices paired to
   a receiver. The driver tries `0xFF`, then `0x01`.
-- Software id: the low nibble of byte 3, fixed to `0xA` by Lightsmith. Replies echo it.
+- Software id: the low nibble of byte 3, fixed to `0xA` by Orlum. Replies echo it.
 - A reply matches when report id is `0x11` (or `0x10`), and device index, feature index and
   byte 3 equal the request's.
 - HID++ 2.0 error: `[0x11, device, 0xFF, feature index, function|sw id, error code, ...]`.
@@ -77,7 +77,7 @@ Parameters: `[zone, fixed-colour effect index, R, G, B, 0x02, 0 x6, persistence]
 - Byte 1 is the index of the fixed-colour effect in that zone's effect list (found with the
   effect info requests at open), not the effect id.
 - Byte 5 `0x02` is the fixed-colour "no ramp" option: the colour changes at once.
-- Byte 12 is persistence; Lightsmith always sends `0` (RAM only). `1` would also store the
+- Byte 12 is persistence; Orlum always sends `0` (RAM only). `1` would also store the
   effect in the device's flash and is never sent.
 
 Example, wired device, 0x8070 at feature index `0x0B`, zone 0 with fixed colour at effect
@@ -126,7 +126,7 @@ changes it.
 | set-effect byte 1 is the effect index | Medium-high | OpenRGB (newer, hardware-tested comments); libratbag passes the mode id, which equals the index when "fixed" is entry 1 |
 | Byte 5 `0x02` (no ramp) for fixed colour | Medium | OpenRGB, from captures |
 | Persistence byte 12: `0` volatile, `1` flash | Medium-high | libratbag comment (1 = RAM and flash) and OpenRGB (0 for live updates) |
-| 0x8070 zone colours apply without a software-control claim | Low-medium | OpenRGB claims with 0x8070 function 8 `[1, 1]` on zone-only devices; Lightsmith does not, because the meaning of the second byte is not documented. If colours do not change on hardware, this is the first thing to check |
+| 0x8070 zone colours apply without a software-control claim | Low-medium | OpenRGB claims with 0x8070 function 8 `[1, 1]` on zone-only devices; Orlum does not, because the meaning of the second byte is not documented. If colours do not change on hardware, this is the first thing to check |
 | 0x8071 cluster discovery and set layout | Medium | libratbag (discovery), OpenRGB (set). 0x8071 devices may additionally need the software-control claim and power-mode handling that OpenRGB performs; not implemented |
 | 0x1000 fields | High | libratbag |
 | 0x1004 capabilities flag and status bytes | Medium-high | OpenRGB (status bytes 2-3) and public descriptions |

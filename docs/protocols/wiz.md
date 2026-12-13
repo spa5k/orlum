@@ -1,6 +1,6 @@
 # WiZ local UDP API
 
-Driver: `wiz` (`crates/lightsmith-drivers/src/net/lights/wiz.rs`), experimental, off by
+Driver: `wiz` (`crates/orlum-drivers/src/net/lights/wiz.rs`), experimental, off by
 default. Enable with `[wiz] enabled = true` and the driver gate (`[drivers] enable =
 ["wiz"]`).
 
@@ -24,7 +24,7 @@ default. Enable with `[wiz] enabled = true` and the driver gate (`[drivers] enab
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real WiZ light by Lightsmith yet.
+Nothing below has been run against a real WiZ light by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Nothing below has been run against a real WiZ light by Lightsmith yet.
 | `setPilot` with `r`, `g`, `b`, `c`, `w` (0-255), `dimming` (%), `state` | high | pywizlight, OpenRGB |
 | Lowest accepted `dimming` is 10 by default | medium | pywizlight default `minDimLevel` |
 | Broadcast `registration` with `register` false is answered with `result.mac` | high | pywizlight discovery |
-| Ten commands per second are safe | low | no published limit; Lightsmith caps itself at ten |
+| Ten commands per second are safe | low | no published limit; Orlum caps itself at ten |
 
 ## Messages
 
@@ -45,7 +45,7 @@ Nothing below has been run against a real WiZ light by Lightsmith yet.
   broadcast to `255.255.255.255:38899`; the placeholder phone values are what pywizlight
   sends and register nothing.
 
-## What Lightsmith does
+## What Orlum does
 
 - Discovery (only while enabled, `discovery = true` and allowed by the gate): the
   registration broadcast every 60 s from an OS-assigned port.

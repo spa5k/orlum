@@ -1,6 +1,6 @@
 # TP-Link Kasa legacy protocol (port 9999)
 
-Driver: `kasa` (`crates/lightsmith-drivers/src/net/lights/kasa.rs`), experimental, off by
+Driver: `kasa` (`crates/orlum-drivers/src/net/lights/kasa.rs`), experimental, off by
 default. Enable with `[kasa] enabled = true` and the driver gate (`[drivers] enable =
 ["kasa"]`).
 
@@ -24,7 +24,7 @@ default. Enable with `[kasa] enabled = true` and the driver gate (`[drivers] ena
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real Kasa device by Lightsmith yet.
+Nothing below has been run against a real Kasa device by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Nothing below has been run against a real Kasa device by Lightsmith yet.
 | Strips: `length` in sysinfo, model `KL4…`, service `smartlife.iot.lightStrip` / `set_light_state` | high | python-kasa, OpenRGB |
 | Bulb hue 0-360, saturation and brightness 0-100 | high | python-kasa |
 | Newer firmware (KLAP) and Tapo devices refuse port 9999 | medium | python-kasa docstring ("legacy devices ... 9999, newer devices on 20002") |
-| Five commands per second are safe | low | no published limit; Lightsmith caps itself at five |
+| Five commands per second are safe | low | no published limit; Orlum caps itself at five |
 
 Known vector: `{"system":{"get_sysinfo":{}}}` (29 bytes) encrypts to
 `d0 f2 81 f8 8b ff 9a f7 d5 ef 94 b6 d1 b4 c0 9f ec 95 e6 8f e1 87 e8 ca f0 8b f6 8b f6`.
@@ -48,13 +48,13 @@ Known vector: `{"system":{"get_sysinfo":{}}}` (29 bytes) encrypts to
 - Strip: `{"smartlife.iot.lightStrip":{"set_light_state":{"on_off":1,"hue":240,"saturation":100,"brightness":50,"color_temp":0,"transition":0}}}`;
   off: `{"smartlife.iot.lightStrip":{"set_light_state":{"on_off":0,"transition":0}}}`.
 
-## What Lightsmith does
+## What Orlum does
 
 - Discovery (only while enabled, `discovery = true` and allowed by the gate): the encrypted
   `get_sysinfo` broadcast to `255.255.255.255:9999` every 60 s; only colour bulbs and strips
   are listed.
 - Open: TCP connect to 9999 (3 s timeout). A refused connection is reported `unsupported`
-  with a hint that KLAP and Tapo devices need a TP-Link cloud account, which Lightsmith does
+  with a hint that KLAP and Tapo devices need a TP-Link cloud account, which Orlum does
   not use; no answer means `offline`. Non-colour devices are `unsupported`.
 - One single-LED zone (strips are one colour). Black turns the light off. The connection is
   kept and reopened once if the device closed it. Every command's reply is read.
@@ -62,7 +62,7 @@ Known vector: `{"system":{"get_sysinfo":{}}}` (29 bytes) encrypts to
   second.
 
 Left out: per-segment strip colours (`groups`; no source the driver could rely on), KLAP,
-Tapo and the UDP 20002 discovery (all need account credentials). Lightsmith never asks for,
+Tapo and the UDP 20002 discovery (all need account credentials). Orlum never asks for,
 stores or sends TP-Link credentials.
 
 ## Safety notes

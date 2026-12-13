@@ -3,7 +3,7 @@
 # Protocol facts from HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl @
 # 00b117333f12d641a07a963aa4c21564945c835a): lib/devices/mchose_x9.hpp and
 # lib/devices/mchose_v9_pro.hpp (same protocol, different dongle vendor id; the V9 Pro was
-# verified there on Linux). There is no Lightsmith brand note for MCHOSE yet.
+# verified there on Linux). There is no Orlum brand note for MCHOSE yet.
 # Interface: vendor collection ff90:0001. On Windows every collection of the dongle shares
 # interface 0, so the usage pair is what selects the right one.
 # Request: 64-byte output report `55 65 01 00`: report id 0x55 (byte 0; HeadsetControl hands
@@ -18,7 +18,7 @@ id = "mchose_headset"
 name = "MCHOSE wireless headsets"
 vendor = "MCHOSE"
 status = "experimental"
-notes = "HeadsetControl lib/devices/mchose_x9.hpp (no Lightsmith brand note)"
+notes = "HeadsetControl lib/devices/mchose_x9.hpp (no Orlum brand note)"
 
 [interface]
 usage_page = 0xff90
