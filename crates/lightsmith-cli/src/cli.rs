@@ -154,6 +154,9 @@ pub enum Command {
     /// Hidden developer tools for contributors (`dev catalog`, `dev pcap2golden`, `dev new-driver`).
     #[command(hide = true)]
     Dev(crate::dev::DevArgs),
+
+    /// Run and inspect the SDK bridge host (vendor SDKs such as iCUE, Chroma, G HUB).
+    Bridge(crate::bridge::BridgeArgs),
 }
 
 #[derive(Debug, Args)]

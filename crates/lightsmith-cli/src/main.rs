@@ -3,6 +3,7 @@
 //! The `lightsmith` command-line binary.
 #![forbid(unsafe_code)]
 
+mod bridge;
 mod cli;
 mod commands;
 mod dev;
