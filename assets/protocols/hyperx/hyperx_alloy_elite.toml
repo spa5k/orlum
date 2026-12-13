@@ -1,0 +1,314 @@
+# HyperX Alloy Elite RGB and Alloy FPS RGB: planar per-key direct feature reports.
+#
+# Protocol facts from OpenRGB Controllers/HyperXKeyboardController/
+# HyperXAlloyEliteController/HyperXAlloyEliteControllerDetect.cpp,
+# HyperXAlloyEliteController.cpp / .h, RGBController_HyperXAlloyElite.cpp and
+# HyperXAlloyFPSController/HyperXAlloyFPSControllerDetect.cpp,
+# HyperXAlloyFPSController.cpp / .h, RGBController_HyperXAlloyFPS.cpp
+# (all SPDX GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Opens USB interface 2, usage page 0xFF01. Every report is a 264-byte HID feature report
+# (byte 0 = report id 0x07). SetLEDsDirect() sends planar channel reports
+# `[0x07, 0x16, channel, 0xa0, 0x00 * 4, ...]` with channel 0x01 (red), 0x02 (green) and 0x03
+# (blue), placing the 106 key intensities at the non-contiguous offsets `keys[]` in 0x08..0x95
+# (the wire order is not row-major, so the keyboard is one linear zone "Keys" of 106 LEDs).
+# Alloy Elite RGB (has_ext = 1) adds a fourth report (channel 0x04) carrying the 18-LED RGB
+# Strip and 4 Media Keys scattered across 0x08..0x93 by `extended_red/grn/blu[]`. OpenRGB
+# sleeps 5 ms (Elite) or 10 ms (FPS) between reports and re-sends the frame after 50 ms without
+# an update, so keepalive_ms is 50.
+# Hardware modes on Alloy Elite RGB (0x02 / 0x06) are marked MODE_FLAG_AUTOMATIC_SAVE in
+# OpenRGB and overwrite Profile 1, so only volatile Direct mode (0x16) is included.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "hyperx_alloy_elite"
+name = "HyperX Alloy Elite RGB / Alloy FPS RGB"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 50
+
+[interface]
+number = 2
+usage_page = 0xff01
+
+[params]
+has_ext = 0
+
+[[device]]
+name = "HyperX Alloy Elite RGB"
+kind = "keyboard"
+vid = 0x0951
+pid = 0x16be
+params = { has_ext = 1 }
+zones = [
+  { name = "Keys", leds = 106 },
+  { name = "RGB Strip", leds = 18 },
+  { name = "Media Keys", leds = 4 },
+]
+
+[[device]]
+name = "HyperX Alloy FPS RGB"
+kind = "keyboard"
+vid = 0x0951
+pid = 0x16dc
+zones = [
+  { name = "Keys", leds = 106 },
+]
+
+[direct]
+order = "rgb"
+
+# Channel 1 (Red) for Keys (106 LEDs mapped to offsets 0x08..0x95 via keys[]).
+[[direct.packet]]
+write = "feature"
+len = 264
+delay_ms = 10
+data = [
+  0x07, 0x16, 0x01, 0xa0, 0x00, 0x00, 0x00, 0x00,
+  # 0x08..0x0F (LEDs 0..7):
+  "color_bytes:0:1",   "color_bytes:3:1",   "color_bytes:6:1",   "color_bytes:9:1",
+  "color_bytes:12:1",  "color_bytes:15:1",  "color_bytes:18:1",  "color_bytes:21:1",
+  # 0x10..0x1F (LEDs 8..22, gap at 0x1F):
+  "color_bytes:24:1",  "color_bytes:27:1",  "color_bytes:30:1",  "color_bytes:33:1",
+  "color_bytes:36:1",  "color_bytes:39:1",  "color_bytes:42:1",  "color_bytes:45:1",
+  "color_bytes:48:1",  "color_bytes:51:1",  "color_bytes:54:1",  "color_bytes:57:1",
+  "color_bytes:60:1",  "color_bytes:63:1",  "color_bytes:66:1",  0x00,
+  # 0x20..0x2F (LEDs 23..27, gap at 0x25, LEDs 28..37):
+  "color_bytes:69:1",  "color_bytes:72:1",  "color_bytes:75:1",  "color_bytes:78:1",
+  "color_bytes:81:1",  0x00,                "color_bytes:84:1",  "color_bytes:87:1",
+  "color_bytes:90:1",  "color_bytes:93:1",  "color_bytes:96:1",  "color_bytes:99:1",
+  "color_bytes:102:1", "color_bytes:105:1", "color_bytes:108:1", "color_bytes:111:1",
+  # 0x30..0x3F (LEDs 38..42, gaps 35..36, LEDs 43..48, gap 3D, LEDs 49..50):
+  "color_bytes:114:1", "color_bytes:117:1", "color_bytes:120:1", "color_bytes:123:1",
+  "color_bytes:126:1", 0x00,                0x00,                "color_bytes:129:1",
+  "color_bytes:132:1", "color_bytes:135:1", "color_bytes:138:1", "color_bytes:141:1",
+  "color_bytes:144:1", 0x00,                "color_bytes:147:1", "color_bytes:150:1",
+  # 0x40..0x4F (gap 40, LED 51, gaps 42..43, LEDs 52..53, gaps 46..47, LEDs 54..61):
+  0x00,                "color_bytes:153:1", 0x00,                0x00,
+  "color_bytes:156:1", "color_bytes:159:1", 0x00,                0x00,
+  "color_bytes:162:1", "color_bytes:165:1", "color_bytes:168:1", "color_bytes:171:1",
+  "color_bytes:174:1", "color_bytes:177:1", "color_bytes:180:1", "color_bytes:183:1",
+  # 0x50..0x5F (gap 50, LED 62, gaps 52..53, LEDs 63..64, gaps 56..57, LEDs 65..69, gap 5D, LEDs 70..71):
+  0x00,                "color_bytes:186:1", 0x00,                0x00,
+  "color_bytes:189:1", "color_bytes:192:1", 0x00,                0x00,
+  "color_bytes:195:1", "color_bytes:198:1", "color_bytes:201:1", "color_bytes:204:1",
+  "color_bytes:207:1", 0x00,                "color_bytes:210:1", "color_bytes:213:1",
+  # 0x60..0x6F (gap 60, LED 72, gaps 62..63, LEDs 73..74, gaps 66..67, LEDs 75..79, gap 6D, LEDs 80..81):
+  0x00,                "color_bytes:216:1", 0x00,                0x00,
+  "color_bytes:219:1", "color_bytes:222:1", 0x00,                0x00,
+  "color_bytes:225:1", "color_bytes:228:1", "color_bytes:231:1", "color_bytes:234:1",
+  "color_bytes:237:1", 0x00,                "color_bytes:240:1", "color_bytes:243:1",
+  # 0x70..0x7F (gaps 70..73, LEDs 82..83, gaps 76..77, LEDs 84..91):
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:246:1", "color_bytes:249:1", 0x00,                0x00,
+  "color_bytes:252:1", "color_bytes:255:1", "color_bytes:258:1", "color_bytes:261:1",
+  "color_bytes:264:1", "color_bytes:267:1", "color_bytes:270:1", "color_bytes:273:1",
+  # 0x80..0x8F (gap 80, LED 92, gaps 82..83, LEDs 93..94, gaps 86..87, LEDs 95..102):
+  0x00,                "color_bytes:276:1", 0x00,                0x00,
+  "color_bytes:279:1", "color_bytes:282:1", 0x00,                0x00,
+  "color_bytes:285:1", "color_bytes:288:1", "color_bytes:291:1", "color_bytes:294:1",
+  "color_bytes:297:1", "color_bytes:300:1", "color_bytes:303:1", "color_bytes:306:1",
+  # 0x90..0x95 (gap 90, LED 103, gaps 92..93, LEDs 104..105):
+  0x00,                "color_bytes:309:1", 0x00,                0x00,
+  "color_bytes:312:1", "color_bytes:315:1",
+]
+
+# Channel 2 (Green) for Keys (106 LEDs mapped to offsets 0x08..0x95 via keys[]).
+[[direct.packet]]
+write = "feature"
+len = 264
+delay_ms = 10
+data = [
+  0x07, 0x16, 0x02, 0xa0, 0x00, 0x00, 0x00, 0x00,
+  "color_bytes:1:1",   "color_bytes:4:1",   "color_bytes:7:1",   "color_bytes:10:1",
+  "color_bytes:13:1",  "color_bytes:16:1",  "color_bytes:19:1",  "color_bytes:22:1",
+  "color_bytes:25:1",  "color_bytes:28:1",  "color_bytes:31:1",  "color_bytes:34:1",
+  "color_bytes:37:1",  "color_bytes:40:1",  "color_bytes:43:1",  "color_bytes:46:1",
+  "color_bytes:49:1",  "color_bytes:52:1",  "color_bytes:55:1",  "color_bytes:58:1",
+  "color_bytes:61:1",  "color_bytes:64:1",  "color_bytes:67:1",  0x00,
+  "color_bytes:70:1",  "color_bytes:73:1",  "color_bytes:76:1",  "color_bytes:79:1",
+  "color_bytes:82:1",  0x00,                "color_bytes:85:1",  "color_bytes:88:1",
+  "color_bytes:91:1",  "color_bytes:94:1",  "color_bytes:97:1",  "color_bytes:100:1",
+  "color_bytes:103:1", "color_bytes:106:1", "color_bytes:109:1", "color_bytes:112:1",
+  "color_bytes:115:1", "color_bytes:118:1", "color_bytes:121:1", "color_bytes:124:1",
+  "color_bytes:127:1", 0x00,                0x00,                "color_bytes:130:1",
+  "color_bytes:133:1", "color_bytes:136:1", "color_bytes:139:1", "color_bytes:142:1",
+  "color_bytes:145:1", 0x00,                "color_bytes:148:1", "color_bytes:151:1",
+  0x00,                "color_bytes:154:1", 0x00,                0x00,
+  "color_bytes:157:1", "color_bytes:160:1", 0x00,                0x00,
+  "color_bytes:163:1", "color_bytes:166:1", "color_bytes:169:1", "color_bytes:172:1",
+  "color_bytes:175:1", "color_bytes:178:1", "color_bytes:181:1", "color_bytes:184:1",
+  0x00,                "color_bytes:187:1", 0x00,                0x00,
+  "color_bytes:190:1", "color_bytes:193:1", 0x00,                0x00,
+  "color_bytes:196:1", "color_bytes:199:1", "color_bytes:202:1", "color_bytes:205:1",
+  "color_bytes:208:1", 0x00,                "color_bytes:211:1", "color_bytes:214:1",
+  0x00,                "color_bytes:217:1", 0x00,                0x00,
+  "color_bytes:220:1", "color_bytes:223:1", 0x00,                0x00,
+  "color_bytes:226:1", "color_bytes:229:1", "color_bytes:232:1", "color_bytes:235:1",
+  "color_bytes:238:1", 0x00,                "color_bytes:241:1", "color_bytes:244:1",
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:247:1", "color_bytes:250:1", 0x00,                0x00,
+  "color_bytes:253:1", "color_bytes:256:1", "color_bytes:259:1", "color_bytes:262:1",
+  "color_bytes:265:1", "color_bytes:268:1", "color_bytes:271:1", "color_bytes:274:1",
+  0x00,                "color_bytes:277:1", 0x00,                0x00,
+  "color_bytes:280:1", "color_bytes:283:1", 0x00,                0x00,
+  "color_bytes:286:1", "color_bytes:289:1", "color_bytes:292:1", "color_bytes:295:1",
+  "color_bytes:298:1", "color_bytes:301:1", "color_bytes:304:1", "color_bytes:307:1",
+  0x00,                "color_bytes:310:1", 0x00,                0x00,
+  "color_bytes:313:1", "color_bytes:316:1",
+]
+
+# Channel 3 (Blue) for Keys (106 LEDs mapped to offsets 0x08..0x95 via keys[]).
+[[direct.packet]]
+write = "feature"
+len = 264
+delay_ms = 5
+data = [
+  0x07, 0x16, 0x03, 0xa0, 0x00, 0x00, 0x00, 0x00,
+  "color_bytes:2:1",   "color_bytes:5:1",   "color_bytes:8:1",   "color_bytes:11:1",
+  "color_bytes:14:1",  "color_bytes:17:1",  "color_bytes:20:1",  "color_bytes:23:1",
+  "color_bytes:26:1",  "color_bytes:29:1",  "color_bytes:32:1",  "color_bytes:35:1",
+  "color_bytes:38:1",  "color_bytes:41:1",  "color_bytes:44:1",  "color_bytes:47:1",
+  "color_bytes:50:1",  "color_bytes:53:1",  "color_bytes:56:1",  "color_bytes:59:1",
+  "color_bytes:62:1",  "color_bytes:65:1",  "color_bytes:68:1",  0x00,
+  "color_bytes:71:1",  "color_bytes:74:1",  "color_bytes:77:1",  "color_bytes:80:1",
+  "color_bytes:83:1",  0x00,                "color_bytes:86:1",  "color_bytes:89:1",
+  "color_bytes:92:1",  "color_bytes:95:1",  "color_bytes:98:1",  "color_bytes:101:1",
+  "color_bytes:104:1", "color_bytes:107:1", "color_bytes:110:1", "color_bytes:113:1",
+  "color_bytes:116:1", "color_bytes:119:1", "color_bytes:122:1", "color_bytes:125:1",
+  "color_bytes:128:1", 0x00,                0x00,                "color_bytes:131:1",
+  "color_bytes:134:1", "color_bytes:137:1", "color_bytes:140:1", "color_bytes:143:1",
+  "color_bytes:146:1", 0x00,                "color_bytes:149:1", "color_bytes:152:1",
+  0x00,                "color_bytes:155:1", 0x00,                0x00,
+  "color_bytes:158:1", "color_bytes:161:1", 0x00,                0x00,
+  "color_bytes:164:1", "color_bytes:167:1", "color_bytes:170:1", "color_bytes:173:1",
+  "color_bytes:176:1", "color_bytes:179:1", "color_bytes:182:1", "color_bytes:185:1",
+  0x00,                "color_bytes:188:1", 0x00,                0x00,
+  "color_bytes:191:1", "color_bytes:194:1", 0x00,                0x00,
+  "color_bytes:197:1", "color_bytes:200:1", "color_bytes:203:1", "color_bytes:206:1",
+  "color_bytes:209:1", 0x00,                "color_bytes:212:1", "color_bytes:215:1",
+  0x00,                "color_bytes:218:1", 0x00,                0x00,
+  "color_bytes:221:1", "color_bytes:224:1", 0x00,                0x00,
+  "color_bytes:227:1", "color_bytes:230:1", "color_bytes:233:1", "color_bytes:236:1",
+  "color_bytes:239:1", 0x00,                "color_bytes:242:1", "color_bytes:245:1",
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:248:1", "color_bytes:251:1", 0x00,                0x00,
+  "color_bytes:254:1", "color_bytes:257:1", "color_bytes:260:1", "color_bytes:263:1",
+  "color_bytes:266:1", "color_bytes:269:1", "color_bytes:272:1", "color_bytes:275:1",
+  0x00,                "color_bytes:278:1", 0x00,                0x00,
+  "color_bytes:281:1", "color_bytes:284:1", 0x00,                0x00,
+  "color_bytes:287:1", "color_bytes:290:1", "color_bytes:293:1", "color_bytes:296:1",
+  "color_bytes:299:1", "color_bytes:302:1", "color_bytes:305:1", "color_bytes:308:1",
+  0x00,                "color_bytes:311:1", 0x00,                0x00,
+  "color_bytes:314:1", "color_bytes:317:1",
+]
+
+# Channel 4 (Extended: Alloy Elite RGB Strip + Media Keys, LEDs 106..127 mapped to 0x08..0x93).
+[[direct.packet]]
+write = "feature"
+len = 264
+when = "has_ext"
+data = [
+  0x07, 0x16, 0x04, 0xa0, 0x00, 0x00, 0x00, 0x00,
+  # 0x08..0x0F:
+  "color_bytes:318:1", "color_bytes:327:1", "color_bytes:333:1", "color_bytes:339:1",
+  "color_bytes:345:1", "color_bytes:351:1", "color_bytes:357:1", "color_bytes:366:1",
+  # 0x10..0x1F:
+  0x00,                0x00,                "color_bytes:381:1", "color_bytes:375:1",
+  0x00,                0x00,                0x00,                0x00,
+  0x00,                "color_bytes:328:1", "color_bytes:334:1", "color_bytes:340:1",
+  "color_bytes:346:1", "color_bytes:352:1", "color_bytes:358:1", "color_bytes:367:1",
+  # 0x20..0x2F:
+  0x00,                0x00,                "color_bytes:382:1", "color_bytes:376:1",
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:322:1", "color_bytes:319:1", "color_bytes:335:1", "color_bytes:341:1",
+  "color_bytes:347:1", "color_bytes:353:1", "color_bytes:359:1", "color_bytes:368:1",
+  # 0x30..0x3F:
+  0x00,                0x00,                "color_bytes:383:1", "color_bytes:377:1",
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:323:1", "color_bytes:320:1", "color_bytes:329:1", 0x00,
+  0x00,                0x00,                0x00,                0x00,
+  # 0x40..0x4F:
+  0x00,                0x00,                0x00,                0x00,
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:321:1", 0x00,                0x00,                0x00,
+  0x00,                0x00,                0x00,                "color_bytes:369:1",
+  # 0x50..0x5F:
+  0x00,                0x00,                0x00,                0x00,
+  0x00,                0x00,                0x00,                0x00,
+  0x00,                0x00,                0x00,                0x00,
+  0x00,                "color_bytes:365:1", "color_bytes:362:1", "color_bytes:371:1",
+  # 0x60..0x6F:
+  0x00,                0x00,                0x00,                0x00,
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:326:1", "color_bytes:332:1", "color_bytes:338:1", "color_bytes:344:1",
+  "color_bytes:350:1", "color_bytes:356:1", "color_bytes:361:1", "color_bytes:370:1",
+  # 0x70..0x7F:
+  0x00,                0x00,                "color_bytes:374:1", "color_bytes:380:1",
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:325:1", "color_bytes:331:1", "color_bytes:337:1", "color_bytes:343:1",
+  "color_bytes:349:1", "color_bytes:355:1", "color_bytes:364:1", 0x00,
+  # 0x80..0x8F:
+  0x00,                0x00,                "color_bytes:373:1", "color_bytes:379:1",
+  0x00,                0x00,                0x00,                0x00,
+  "color_bytes:324:1", "color_bytes:330:1", "color_bytes:336:1", "color_bytes:342:1",
+  "color_bytes:348:1", "color_bytes:354:1", "color_bytes:363:1", "color_bytes:360:1",
+  # 0x90..0x93:
+  0x00,                0x00,                "color_bytes:372:1", "color_bytes:378:1",
+]
+
+# Alloy Elite RGB: LED 0 red, LED 1 green, rest (including RGB Strip and Media Keys) #102030.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#102030"
+expect = [
+  "07 16 01 a0 00 00 00 00 ff 00 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 00 10 10 10 10 10 00 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 00 00 10 10 10 10 10 10 00 10 10 00 10 00 00 10 10 00 00 10 10 10 10 10 10 10 10 00 10 00 00 10 10 00 00 10 10 10 10 10 00 10 10 00 10 00 00 10 10 00 00 10 10 10 10 10 00 10 10 00 00 00 00 10 10 00 00 10 10 10 10 10 10 10 10 00 10 00 00 10 10 00 00 10 10 10 10 10 10 10 10 00 10 00 00 10 10 ..",
+  "07 16 02 a0 00 00 00 00 00 ff 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 00 20 20 20 20 20 00 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 00 00 20 20 20 20 20 20 00 20 20 00 20 00 00 20 20 00 00 20 20 20 20 20 20 20 20 00 20 00 00 20 20 00 00 20 20 20 20 20 00 20 20 00 20 00 00 20 20 00 00 20 20 20 20 20 00 20 20 00 00 00 00 20 20 00 00 20 20 20 20 20 20 20 20 00 20 00 00 20 20 00 00 20 20 20 20 20 20 20 20 00 20 00 00 20 20 ..",
+  "07 16 03 a0 00 00 00 00 00 00 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 30 30 30 30 30 00 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 00 30 30 30 30 30 30 00 30 30 00 30 00 00 30 30 00 00 30 30 30 30 30 30 30 30 00 30 00 00 30 30 00 00 30 30 30 30 30 00 30 30 00 30 00 00 30 30 00 00 30 30 30 30 30 00 30 30 00 00 00 00 30 30 00 00 30 30 30 30 30 30 30 30 00 30 00 00 30 30 00 00 30 30 30 30 30 30 30 30 00 30 00 00 30 30 ..",
+  "07 16 04 a0 00 00 00 00 10 10 10 10 10 10 10 10 00 00 10 10 00 00 00 00 00 20 20 20 20 20 20 20 00 00 20 20 00 00 00 00 20 20 30 30 30 30 30 30 00 00 30 30 00 00 00 00 30 30 30 00 00 00 00 00 00 00 00 00 00 00 00 00 10 00 00 00 00 00 00 10 00 00 00 00 00 00 00 00 00 00 00 00 00 30 30 30 00 00 00 00 00 00 00 00 30 30 30 30 30 30 20 20 00 00 30 30 00 00 00 00 20 20 20 20 20 20 20 00 00 00 20 20 00 00 00 00 10 10 10 10 10 10 10 10 00 00 10 10 ..",
+]
+
+# Alloy FPS RGB: three planar reports only (no extended channel 4).
+[[example]]
+device = 1
+what = "frame"
+fill = "#abcdef"
+expect = [
+  "07 16 01 a0 00 00 00 00 ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab 00 ab ab ab ab ab 00 ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab 00 00 ab ab ab ab ab ab 00 ab ab 00 ab 00 00 ab ab 00 00 ab ab ab ab ab ab ab ab 00 ab 00 00 ab ab 00 00 ab ab ab ab ab 00 ab ab 00 ab 00 00 ab ab 00 00 ab ab ab ab ab 00 ab ab 00 00 00 00 ab ab 00 00 ab ab ab ab ab ab ab ab 00 ab 00 00 ab ab 00 00 ab ab ab ab ab ab ab ab 00 ab 00 00 ab ab ..",
+  "07 16 02 a0 00 00 00 00 cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd 00 cd cd cd cd cd 00 cd cd cd cd cd cd cd cd cd cd cd cd cd cd cd 00 00 cd cd cd cd cd cd 00 cd cd 00 cd 00 00 cd cd 00 00 cd cd cd cd cd cd cd cd 00 cd 00 00 cd cd 00 00 cd cd cd cd cd 00 cd cd 00 cd 00 00 cd cd 00 00 cd cd cd cd cd 00 cd cd 00 00 00 00 cd cd 00 00 cd cd cd cd cd cd cd cd 00 cd 00 00 cd cd 00 00 cd cd cd cd cd cd cd cd 00 cd 00 00 cd cd ..",
+  "07 16 03 a0 00 00 00 00 ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef 00 ef ef ef ef ef 00 ef ef ef ef ef ef ef ef ef ef ef ef ef ef ef 00 00 ef ef ef ef ef ef 00 ef ef 00 ef 00 00 ef ef 00 00 ef ef ef ef ef ef ef ef 00 ef 00 00 ef ef 00 00 ef ef ef ef ef 00 ef ef 00 ef 00 00 ef ef 00 00 ef ef ef ef ef 00 ef ef 00 00 00 00 ef ef 00 00 ef ef ef ef ef ef ef ef 00 ef 00 00 ef ef 00 00 ef ef ef ef ef ef ef ef 00 ef 00 00 ef ef ..",
+]
+
+# Alloy Elite RGB extended permutation check: LED 106 #ff8000, LED 107 #112233, LED 127 #aa55cc.
+[[example]]
+device = 0
+what = "frame"
+colors = [
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000",
+  "#ff8000", "#112233", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#aa55cc",
+]
+expect = [
+  "07 16 01 a0 ..",
+  "07 16 02 a0 ..",
+  "07 16 03 a0 ..",
+  "07 16 04 a0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 aa 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 55 00 00 00 00 00 22 80 00 00 00 00 00 00 00 00 cc 00 00 00 00 00 33 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 11 ..",
+]
