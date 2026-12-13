@@ -22,6 +22,10 @@ Additions are made only when a helper's pack was blocked by a missing feature th
 devices share. Each is additive to schema 1, validated, documented in `docs/protocol-packs.md`
 and covered by a unit test. The list is filled in as the packs land (see tasks 2.x).
 
+- `direct.max_sum` (1 to 764): a per-LED limiter. A colour whose channels add up to more than
+  the limit is scaled down to it before packets are built. Needed by the Lian Li UNI FAN hubs,
+  whose LEDs must not run at full white (460 for SL V2 and SL Infinity, 459 for AL).
+
 ## D3. Corsair code drivers
 
 - `corsair_bragi`, `corsair_commander_core` and `corsair_icue_link` are code detectors in

@@ -24,11 +24,11 @@
 
 ## 4. Network lights
 
-- [ ] 4.1 `lifx`. Verify with golden datagrams and a loopback UDP fake.
-- [ ] 4.2 `wiz`. Verify with golden JSON and a loopback UDP fake.
-- [ ] 4.3 `yeelight`. Verify with golden JSON lines and a loopback TCP fake.
-- [ ] 4.4 `kasa`. Verify the cipher and golden JSON, and a loopback TCP fake.
-- [ ] 4.5 `twinkly`. Verify golden frames and a fake HTTP and UDP server.
+- [x] 4.1 `lifx`. Verify with golden datagrams and a loopback UDP fake.
+- [x] 4.2 `wiz`. Verify with golden JSON and a loopback UDP fake.
+- [x] 4.3 `yeelight`. Verify with golden JSON lines and a loopback TCP fake.
+- [x] 4.4 `kasa`. Verify the cipher and golden JSON, and a loopback TCP fake.
+- [x] 4.5 `twinkly`. Verify golden frames and a fake HTTP and UDP server.
 
 ## 5. Docs and merge
 

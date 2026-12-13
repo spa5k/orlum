@@ -15,10 +15,10 @@
 # OpenRGB's Custom mode (mode 0x01, speed 0x02, direction 0x00, brightness 0x00 = 100 %),
 # with the source's 5 ms pause after every report. liquidctl (lianli_uni.py,
 # GPL-3.0-or-later) lists the same id; its speed packets are never sent here.
-# Left out on purpose: OpenRGB's "limiter to protect LEDs" (colours whose channels add up to
-# more than 460 are scaled down, i.e. white is capped at about 60 %) cannot be expressed in a
-# pack, so bright colours are sent unscaled; where OpenRGB sends uninitialised bytes for the
-# LEDs between the zone length and the end of the last fan, this pack sends zeros.
+# OpenRGB's "limiter to protect LEDs" (colours whose channels add up to more than 460 are
+# scaled down, i.e. white is capped at about 60 %) is `max_sum = 460` below. Where OpenRGB
+# sends uninitialised bytes for the LEDs between the zone length and the end of the last fan,
+# this pack sends zeros.
 # Nothing here writes to device memory and no fan-speed packet is sent.
 # Golden vectors were computed independently from the byte layout above.
 
@@ -93,6 +93,7 @@ pid = 0xa102
 order = "rbg"
 scope = "zone"
 commit_scope = "zone"
+max_sum = 460
 
 # Start of a channel: its fan array and the fan count 4 that OpenRGB hard-codes.
 [[direct.packet]]
