@@ -1,0 +1,158 @@
+# Ducky One 2 RGB / Shine 7 and One 2 RGB TKL: per-key colour through the direct transaction.
+#
+# Protocol facts from OpenRGB Controllers/DuckyKeyboardController/DuckyKeyboardController.cpp
+# and .h, DuckyKeyboardControllerDetect.cpp and RGBController_DuckyKeyboard.cpp (all SPDX
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6. The detector opens USB
+# interface 1. Every report is a 65-byte output report (byte 0 = report id 0), 2 ms apart, and
+# nothing is read back. On open the driver sends `41 01` (initialise direct mode). Every update
+# is ten reports: the colour header `56 81` (byte 5 = 01, byte 9 = 08 data reports follow,
+# bytes 0x0D-0x10 = AA), eight data reports `56 83 <n>`, and the terminator `51 28 00 00 FF`.
+# Data report 0 carries a header (byte 5 = 01, 9 = 80, 0x0A = 01, 0x0C = C1, 0x11-0x14 = FF)
+# and colour bytes 0-39 at 0x19; reports 1-7 carry 60 colour bytes each at 0x05. The colour
+# stream is R, G, B per LED in OpenRGB's LED order, so report 0 ends in the middle of LED 13:
+# the reports take fixed windows of the stream (`color_bytes`). The 460-byte window is longer
+# than both keyboards' frames (132 LEDs = 396 bytes, 108 LEDs = 324 bytes); OpenRGB sends
+# whatever is left in its 465-byte stack buffer there, the pack sends zeros.
+# The driver has only Direct mode: no hardware modes, no save, no release, and the source
+# marks the protocol as not writing flash.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "ducky_one2_rgb"
+name = "Ducky One 2 RGB / Shine 7"
+vendor = "Ducky"
+status = "experimental"
+notes = "docs/protocols/ducky.md"
+
+[interface]
+number = 1
+
+[[device]]
+name = "Ducky Shine 7 / One 2 RGB"
+kind = "keyboard"
+vid = 0x04d9
+pid = 0x0348
+zones = [{ name = "Keys", leds = 132 }]
+
+[[device]]
+name = "Ducky One 2 RGB TKL"
+kind = "keyboard"
+vid = 0x04d9
+pid = 0x0356
+zones = [{ name = "Keys", leds = 108 }]
+
+[direct]
+order = "rgb"
+
+# SendInitialize().
+[[direct.init]]
+len = 65
+data = [0x00, 0x41, 0x01]
+delay_ms = 2
+
+# SendColors(): colour header, eight data reports, terminator.
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x81, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0xaa, 0xaa, 0xaa, 0xaa]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x80, 0x01, 0x00, 0xc1, 0x00, 0x00, 0x00, 0x00,
+          0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, "color_bytes:0:40"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x01, 0x00, "color_bytes:40:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x02, 0x00, "color_bytes:100:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x03, 0x00, "color_bytes:160:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x04, 0x00, "color_bytes:220:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x05, 0x00, "color_bytes:280:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x06, 0x00, "color_bytes:340:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x56, 0x83, 0x07, 0x00, "color_bytes:400:60"]
+delay_ms = 2
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xff]
+delay_ms = 2
+
+# LED 0 red, LED 13 #112233 (split across data reports 0 and 1), LED 131 blue.
+[[example]]
+what = "frame"
+colors = [
+  "#ff0000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#112233", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#0000ff",
+]
+expect = [
+  "00 41 01 ..",
+  "00 56 81 00 00 01 00 00 00 08 00 00 00 aa aa aa aa ..",
+  "00 56 83 00 00 01 00 00 00 80 01 00 c1 00 00 00 00 ff ff ff ff 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 11",
+  "00 56 83 01 00 22 33 ..",
+  "00 56 83 02 ..",
+  "00 56 83 03 ..",
+  "00 56 83 04 ..",
+  "00 56 83 05 ..",
+  "00 56 83 06 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ..",
+  "00 56 83 07 ..",
+  "00 51 28 00 00 ff ..",
+]
+
+# TKL, every LED #102030: the colour stream ends in data report 5.
+[[example]]
+device = 1
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 41 01 ..",
+  "00 56 81 00 00 01 00 00 00 08 00 00 00 aa aa aa aa ..",
+  "00 56 83 00 00 01 00 00 00 80 01 00 c1 00 00 00 00 ff ff ff ff 00 00 00 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10",
+  "00 56 83 01 00 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10",
+  "00 56 83 02 00 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10",
+  "00 56 83 03 00 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10",
+  "00 56 83 04 00 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10",
+  "00 56 83 05 00 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ..",
+  "00 56 83 06 ..",
+  "00 56 83 07 ..",
+  "00 51 28 00 00 ff ..",
+]

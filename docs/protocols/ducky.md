@@ -147,3 +147,10 @@ disagree, this section wins.
   and the `0xFE` stop marker. Per-key paint reports need a per-LED index byte (`fwindex`,
   R, G, B), which the pack format lacks.
 - One Series zone: 120 firmware LED slots (0-119), wire order = slot number, not row-major.
+- Round 3, after the pack format gained per-LED entries and colour byte windows:
+  `ducky_one_series` has Direct (the init sequence and paint-mode entry once, then eight
+  `C0 01 <count> 00` reports of 15 `fwindex, R, G, B` entries per frame). It sends all 120
+  slots; OpenRGB skips the slots its layout table marks unwired and sends a single fill report
+  when every LED has the same colour. `ducky_one2_rgb` covers `04d9:0348` (132 LEDs) and
+  `04d9:0356` (108 LEDs) with `color_bytes` windows; it sends zeros where OpenRGB sends the
+  rest of its uninitialised 465-byte buffer.
