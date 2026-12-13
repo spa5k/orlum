@@ -48,7 +48,11 @@ SDK device types with no matching kind SHALL map to `other`.
 
 #### Scenario: Chroma device classes
 - **WHEN** the Chroma REST session is open
-- **THEN** the bridge offers one device per Chroma device class it could open, with the class's documented grid
+- **THEN** the bridge offers one device per Chroma REST class (keyboard, mouse, mousepad, headset, keypad, chromalink), keyed by the class name, with the class's documented grid, whether or not hardware of that class is connected
+
+#### Scenario: Chroma service not answering
+- **WHEN** nothing answers on `localhost:54235`
+- **THEN** the Chroma bridge reports `app_not_running` within a few seconds with a hint naming Razer Synapse
 
 ### Requirement: Bridges carry colours only and give control back
 A bridge SHALL call only the SDK functions that connect, list devices, take control, set colours
