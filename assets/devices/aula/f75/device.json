@@ -1,0 +1,23 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "aula/f75",
+  "display_name": "Aula F75",
+  "short_name": "Keyboard",
+  "vendor": "Aula",
+  "kind": "keyboard",
+  "match": [
+    {
+      "bus": "hid",
+      "vid": "3554",
+      "pid": "fa09"
+    }
+  ],
+  "inherits": "categories/keyboard",
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Lightsmith contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art. The 2.4 GHz receiver id 3554:fa09 is shared by other keyboards; the owner's unit is an Aula F75."
+  }
+}
