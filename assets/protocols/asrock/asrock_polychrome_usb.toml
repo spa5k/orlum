@@ -1,0 +1,478 @@
+# ASRock Polychrome USB motherboard and DeskMini LED controllers: per-zone volatile lighting
+# across the eight hardware zone slots (0x00..0x07).
+#
+# Protocol facts from OpenRGB (Controllers/ASRockPolychromeUSBController/
+# ASRockPolychromeUSBController.cpp / .h, ASRockPolychromeUSBControllerDetect.cpp and
+# RGBController_ASRockPolychromeUSB.cpp, all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (leading 0x00, no report
+# id, no interface filter), each followed by a 64-byte input read. Command 0x10 (set zone):
+# [0x00, 0x10, 0x00, zone_id, mode, G, R, B, speed, 0xFF, 0x00...], where zone_id is 0x00..0x07
+# (RGB LED 1 Header, RGB LED 2 Header, Addressable Header 1, Addressable Header 2, PCH, IO
+# Cover, PCB, Addressable Header 3 / Audio), mode is 0x01 static, 0x02 breathing, 0x03 strobe,
+# 0x04 spectrum cycle, 0x07 wave, 0x0E rainbow, and speed runs from 0xFF (slowest) to 0x00
+# (fastest, default 0xE0). Colour wire order is G, R, B when RG-swap is off (the default on
+# external RGB and ARGB headers; onboard PCH/IO/PCB channels on boards with hardware RG-swap
+# enabled in config table 0x03 may show red and green swapped because a pack cannot read 0x14).
+# Safety: command 0x12 (POLYCHROME_USB_COMMIT, saves state to flash across power cycles) and
+# command 0x15 (POLYCHROME_USB_WRITE_HEADER, writes zone-count / RG-swap config tables) are
+# NEVER sent. Note that OpenRGB's doc-comment in RGBController_ASRockPolychromeUSB.cpp carries
+# a stale "@save :robot:" line from the SMBus driver; the USB controller never commits without
+# 0x12 and all 0x10 writes are volatile.
+# Per-LED addressable direct streaming (0x10 zone 0xFF with 0xE3 initial 18-LED chunk and 0xE4
+# continuation 19-LED chunks) requires variable chunk sizes and runtime 0x14 config-table reads
+# to align zones, so it cannot be expressed in a schema-1 pack.
+# Golden vectors were computed independently from WriteZone() above.
+
+schema = 1
+id = "asrock_polychrome_usb"
+name = "ASRock Polychrome USB"
+vendor = "ASRock"
+status = "experimental"
+notes = "docs/protocols/asrock.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "RGB LED 1 Header"
+leds = 1
+params = { ch = 0 }
+
+[[zone]]
+name = "RGB LED 2 Header"
+leds = 1
+params = { ch = 1 }
+
+[[zone]]
+name = "Addressable Header 1"
+leds = 1
+params = { ch = 2 }
+
+[[zone]]
+name = "Addressable Header 2"
+leds = 1
+params = { ch = 3 }
+
+[[zone]]
+name = "PCH"
+leds = 1
+params = { ch = 4 }
+
+[[zone]]
+name = "IO Cover"
+leds = 1
+params = { ch = 5 }
+
+[[zone]]
+name = "PCB"
+leds = 1
+params = { ch = 6 }
+
+[[zone]]
+name = "Addressable Header 3 / Audio"
+leds = 1
+params = { ch = 7 }
+
+[[device]]
+name = "ASRock Polychrome USB Motherboard"
+kind = "motherboard"
+vid = 0x26ce
+pid = 0x01a2
+model = "Polychrome USB"
+
+[[device]]
+name = "ASRock DeskMini Addressable LED Strip"
+kind = "led_strip"
+vid = 0x26ce
+pid = 0x01a6
+model = "DeskMini LED Strip"
+
+[direct]
+order = "grb"
+scope = "zone"
+
+# Set one zone to volatile Static mode (0x01), G R B wire order, default speed 0xE0.
+[[direct.packet]]
+len = 65
+data = [0x00, 0x10, 0x00, "ch", 0x01, "g", "r", "b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode]]
+name = "Static"
+colors = 1
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x00, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x01, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x02, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x03, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x04, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x05, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x06, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x07, 0x01, "c0.g", "c0.r", "c0.b", 0xe0, 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0, 255]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x00, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x01, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x02, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x03, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x04, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x05, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x06, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x07, 0x02, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode]]
+name = "Strobe"
+colors = 1
+speed = [0, 255]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x00, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x01, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x02, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x03, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x04, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x05, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x06, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x07, 0x03, "c0.g", "c0.r", "c0.b", "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode]]
+name = "Spectrum Cycle"
+speed = [0, 255]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x01, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x02, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x03, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x04, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x05, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x06, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x07, 0x04, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode]]
+name = "Wave"
+speed = [0, 255]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x01, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x02, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x03, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x04, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x05, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x06, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x07, 0x07, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode]]
+name = "Rainbow"
+speed = [0, 255]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x00, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x01, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x02, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x03, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x04, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x05, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x06, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x10, 0x00, 0x07, 0x0e, 0x00, 0x00, 0x00, "255 - speed", 0xff]
+reply = { read = "input", len = 64 }
+
+# Direct frame: eight per-zone static writes (G, R, B wire order, default speed 0xE0).
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#ff8000"
+expect = [
+  "00 10 00 00 01 00 ff 00 e0 ff ..",
+  "00 10 00 01 01 ff 00 00 e0 ff ..",
+  "00 10 00 02 01 00 00 ff e0 ff ..",
+  "00 10 00 03 01 34 12 56 e0 ff ..",
+  "00 10 00 04 01 80 ff 00 e0 ff ..",
+  "00 10 00 05 01 80 ff 00 e0 ff ..",
+  "00 10 00 06 01 80 ff 00 e0 ff ..",
+  "00 10 00 07 01 80 ff 00 e0 ff ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#123456"]
+expect = [
+  "00 10 00 00 01 34 12 56 e0 ff ..",
+  "00 10 00 01 01 34 12 56 e0 ff ..",
+  "00 10 00 02 01 34 12 56 e0 ff ..",
+  "00 10 00 03 01 34 12 56 e0 ff ..",
+  "00 10 00 04 01 34 12 56 e0 ff ..",
+  "00 10 00 05 01 34 12 56 e0 ff ..",
+  "00 10 00 06 01 34 12 56 e0 ff ..",
+  "00 10 00 07 01 34 12 56 e0 ff ..",
+]
+
+# Breathing at speed 31 -> wire speed 255 - 31 = 224 (0xE0).
+[[example]]
+device = 0
+what = "mode"
+mode = "Breathing"
+colors = ["#ff8000"]
+speed = 31
+expect = [
+  "00 10 00 00 02 80 ff 00 e0 ff ..",
+  "00 10 00 01 02 80 ff 00 e0 ff ..",
+  "00 10 00 02 02 80 ff 00 e0 ff ..",
+  "00 10 00 03 02 80 ff 00 e0 ff ..",
+  "00 10 00 04 02 80 ff 00 e0 ff ..",
+  "00 10 00 05 02 80 ff 00 e0 ff ..",
+  "00 10 00 06 02 80 ff 00 e0 ff ..",
+  "00 10 00 07 02 80 ff 00 e0 ff ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Strobe"
+colors = ["#00ff80"]
+speed = 255
+expect = [
+  "00 10 00 00 03 ff 00 80 00 ff ..",
+  "00 10 00 01 03 ff 00 80 00 ff ..",
+  "00 10 00 02 03 ff 00 80 00 ff ..",
+  "00 10 00 03 03 ff 00 80 00 ff ..",
+  "00 10 00 04 03 ff 00 80 00 ff ..",
+  "00 10 00 05 03 ff 00 80 00 ff ..",
+  "00 10 00 06 03 ff 00 80 00 ff ..",
+  "00 10 00 07 03 ff 00 80 00 ff ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 128
+expect = [
+  "00 10 00 00 04 00 00 00 7f ff ..",
+  "00 10 00 01 04 00 00 00 7f ff ..",
+  "00 10 00 02 04 00 00 00 7f ff ..",
+  "00 10 00 03 04 00 00 00 7f ff ..",
+  "00 10 00 04 04 00 00 00 7f ff ..",
+  "00 10 00 05 04 00 00 00 7f ff ..",
+  "00 10 00 06 04 00 00 00 7f ff ..",
+  "00 10 00 07 04 00 00 00 7f ff ..",
+]
+
+[[example]]
+device = 1
+what = "mode"
+mode = "Wave"
+speed = 0
+expect = [
+  "00 10 00 00 07 00 00 00 ff ff ..",
+  "00 10 00 01 07 00 00 00 ff ff ..",
+  "00 10 00 02 07 00 00 00 ff ff ..",
+  "00 10 00 03 07 00 00 00 ff ff ..",
+  "00 10 00 04 07 00 00 00 ff ff ..",
+  "00 10 00 05 07 00 00 00 ff ff ..",
+  "00 10 00 06 07 00 00 00 ff ff ..",
+  "00 10 00 07 07 00 00 00 ff ff ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Rainbow"
+speed = 200
+expect = [
+  "00 10 00 00 0e 00 00 00 37 ff ..",
+  "00 10 00 01 0e 00 00 00 37 ff ..",
+  "00 10 00 02 0e 00 00 00 37 ff ..",
+  "00 10 00 03 0e 00 00 00 37 ff ..",
+  "00 10 00 04 0e 00 00 00 37 ff ..",
+  "00 10 00 05 0e 00 00 00 37 ff ..",
+  "00 10 00 06 0e 00 00 00 37 ff ..",
+  "00 10 00 07 0e 00 00 00 37 ff ..",
+]
