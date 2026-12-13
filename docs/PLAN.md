@@ -1057,6 +1057,34 @@ gaps, with no further questions. These decisions were made by the manager of the
   commits carry the trailer of the model that wrote them (Claude Fable 5.2).
 - **No hardware was written to,** and no vendor software was installed or run.
 
+## 18j. New product name: Orlum (2026-12-13)
+
+The owner chose **Orlum** (or-LUM) as the new name for Lightsmith. It is short, invented, and
+reads as "orbit of light": all of a user's devices around one hub. It does not lock the app into
+lighting only.
+
+Availability checked on 2026-12-13 (DNS records, not a registrar or trademark search):
+
+- Domains: `orlum.app`, `orlum.dev`, `orlum.io`, `orlum.so` and `orlum.co` had no DNS records
+  (likely free). `orlum.com`, `.net` and `.org` are registered.
+- GitHub: the `orlum` user name belongs to a near-empty personal account, so the project will use
+  an organisation such as `orlum-app` or `orlumhq`.
+- crates.io: `orlum` is free.
+- Web search found no company or product named Orlum (nearest: Oriolum, aerospace; Orum, sales
+  software).
+
+Rejected along the way: Lumentra (lumentra.com is a lighting photometry company), Halvoren (too
+long), Ovan (`ovan.io` is a live product), and most four- and five-letter invented names (domains
+taken).
+
+Not done yet:
+
+- registering the domains and the GitHub organisation (owner);
+- a formal trademark search (USPTO, EUIPO);
+- the rename itself: repository, crates, the `lightsmith` command, the Windows service, the pipe,
+  data folders, config paths, UI and docs. It will be planned as its own OpenSpec change.
+- the app icon (samples in progress).
+
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
