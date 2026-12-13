@@ -65,3 +65,13 @@ os-sensors = ["dep:windows"]
 # Experimental `smbus` bus (DIMM / motherboard lighting through PawnIO on Windows). Off
 # unless `[smbus] enabled = true`; the PawnIO backend is Windows only.
 smbus = ["dep:windows", "dep:sha2"]
+
+# The probe examples use the `os` bus, so they are built only with `os-sensors`
+# (`--no-default-features --features virtual` on Linux skips them).
+[[example]]
+name = "sensors-probe"
+required-features = ["os-sensors"]
+
+[[example]]
+name = "nvapi-probe"
+required-features = ["os-sensors"]
