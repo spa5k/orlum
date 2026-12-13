@@ -858,6 +858,18 @@ pub struct DeviceProperties {
     /// Requested ids the device could not read right now.
     #[serde(default)]
     pub unavailable: Vec<String>,
+    /// The last value read of each `unavailable` id that was read before, since the daemon
+    /// started.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub last: BTreeMap<String, LastReading>,
+}
+
+/// A value read earlier, in [`DeviceProperties::last`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LastReading {
+    pub value: ParamValue,
+    /// When it was read, RFC 3339 UTC.
+    pub at: String,
 }
 
 /// Result of `properties.get`.

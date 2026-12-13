@@ -82,7 +82,7 @@ Resolved by `orlum_core::paths::Paths::resolve(Scope)`:
 - **User scope** (`orlumd run`, `orlum --standalone`): `%LOCALAPPDATA%\Orlum\`
 - **Override** (tests and custom environments): `ORLUM_HOME` overrides both scopes.
 
-Layout under the resolved root: `config.toml` (admin-writable only in service scope), `state.toml`, `profiles\<name>.toml`, `logs\`.
+Layout under the resolved root: `config.toml` (admin-writable only in service scope), `state.toml`, `profiles\<name>.toml`, `logs\`, `devices.toml` (cache of each HID device's last kind, name and model).
 
 ## Vendor and System Libraries
 

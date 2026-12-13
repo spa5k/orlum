@@ -9,6 +9,7 @@ pub mod events;
 mod handler;
 pub mod hooks;
 mod hue;
+mod identity;
 pub mod ownership;
 pub mod persist;
 mod props;

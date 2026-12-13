@@ -531,7 +531,12 @@ impl GpuDevice {
             caps: lighting.caps,
             min_frame_interval: lighting.min_frame_interval,
             keepalive_interval: None,
-            model: board.model,
+            // The board partner tells the catalog which card this is; NVML knows it even
+            // when NVAPI was not asked.
+            model: board.model.or_else(|| {
+                pci.as_ref()
+                    .map(|p| nvapi::partner_model(p.pci_sub_system_id))
+            }),
             firmware_version: lib.driver_version().map(|v| format!("driver {v}")),
             properties,
         };
@@ -632,21 +637,29 @@ impl Device for GpuDevice {
 
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
         let mut out = Vec::with_capacity(ids.len());
+        let mut failure = None;
         for &id in ids {
             match self.read(id) {
                 Some(Ok(v)) => out.push((id.to_owned(), ParamValue::Number(v))),
-                Some(Err(e)) => tracing::debug!(
-                    device_id = %self.info.id,
-                    bus = "os",
-                    driver = "nvml",
-                    property = id,
-                    error = %e,
-                    "sensor read failed"
-                ),
+                Some(Err(e)) => {
+                    tracing::debug!(
+                        device_id = %self.info.id,
+                        bus = "os",
+                        driver = "nvml",
+                        property = id,
+                        error = %e,
+                        "sensor read failed"
+                    );
+                    failure = Some(e);
+                }
                 None => {}
             }
         }
-        Ok(out)
+        // Nothing at all answered: a failed read, not just a sensor this card lacks.
+        match failure {
+            Some(e) if out.is_empty() => Err(e),
+            _ => Ok(out),
+        }
     }
 
     fn property_poll_interval(&self) -> Option<Duration> {

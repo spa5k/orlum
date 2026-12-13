@@ -14,6 +14,7 @@ use orlum_core::{
 };
 use orlum_drivers::{Device, Frame, classify_open_error};
 use orlum_proto::types::{DeviceSummary, Notification};
+use time::OffsetDateTime;
 
 use crate::Engine;
 use crate::config::OnExit;
@@ -58,7 +59,8 @@ pub(crate) fn published_info(dev: &dyn Device) -> DeviceInfo {
 /// Per-device property cache and read-failure tracking.
 #[derive(Default)]
 struct PropState {
-    values: BTreeMap<String, (ParamValue, Instant)>,
+    /// Last value read of each property, and when (for the age rules and for clients).
+    values: BTreeMap<String, (ParamValue, Instant, OffsetDateTime)>,
     poll_interval: Option<Duration>,
 }
 
@@ -223,7 +225,7 @@ impl WorkerShared {
         for id in ids {
             let volatile = info.property(id).is_some_and(|p| p.volatile);
             match props.values.get(id) {
-                Some((v, at))
+                Some((v, at, _))
                     if !volatile || props.poll_interval.is_none_or(|i| at.elapsed() < i) =>
                 {
                     fresh.insert(id.clone(), v.clone());
@@ -236,7 +238,15 @@ impl WorkerShared {
 
     /// Cached value of one property, whatever its age.
     pub(crate) fn cached_value(&self, id: &str) -> Option<ParamValue> {
-        lock(&self.props).values.get(id).map(|(v, _)| v.clone())
+        lock(&self.props).values.get(id).map(|(v, ..)| v.clone())
+    }
+
+    /// The last value read of one property and when, for a property that cannot be read now.
+    pub(crate) fn last_reading(&self, id: &str) -> Option<(ParamValue, OffsetDateTime)> {
+        lock(&self.props)
+            .values
+            .get(id)
+            .map(|(v, _, at)| (v.clone(), *at))
     }
 
     /// Queue a property read. The returned receiver gets the worker's reply.
@@ -860,11 +870,9 @@ impl Worker {
                     .into_iter()
                     .filter(|(id, _)| ids.contains(id))
                     .collect();
-                if got.is_empty() && !ids.is_empty() {
-                    self.read_failed("the device returned no readings");
-                } else {
-                    self.read_succeeded();
-                }
+                // No reading is not a failure: an idle wireless mouse or a headset that is
+                // switched off has none to give.
+                self.read_succeeded();
                 self.record_values(&got, false);
                 Ok(got)
             }
@@ -909,8 +917,9 @@ impl Worker {
         {
             let mut props = lock(&self.ctx.shared.props);
             for (id, v) in values {
-                let prev = props.values.insert(id.clone(), (v.clone(), now));
-                let changed = prev.is_some_and(|(p, _)| &p != v);
+                let read_at = OffsetDateTime::now_utc();
+                let prev = props.values.insert(id.clone(), (v.clone(), now, read_at));
+                let changed = prev.is_some_and(|(p, ..)| &p != v);
                 let volatile = info.property(id).is_some_and(|p| p.volatile);
                 if written || (changed && !volatile) {
                     immediate.insert(id.clone(), v.clone());
