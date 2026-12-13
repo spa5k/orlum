@@ -1,0 +1,127 @@
+# SteelSeries Apex M750: per-key direct frames on the 6 x 22 wire grid.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp,
+# SteelSeriesDevices.h and SteelSeriesApexMController/SteelSeriesApexMController.cpp / .h
+# (all SPDX GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Opens USB interface 2. Every report is a 513-byte HID feature report (byte 0 = report id 0).
+# EnableLEDControl() sends three init reports:
+#   [0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x85]
+#   [0x00, 0x00, 0x00, 0x00, 0x03, 0x01, 0x00, 0xff]
+#   [0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x85, 0xff]
+# (the third keeps byte 7 = 0xff because OpenRGB reuses the same buffer without clearing it).
+# SetLEDsDirect() sends `[0x00, 0x00, 0x00, 0x01, 0x8e, 0x01, 0x03, 0x06, 0x16]` followed by
+# 132 RGB triples for the 6 x 22 matrix ordered from the bottom row up (`keys_m[]`): 104
+# populated key positions and 28 unpopulated (`NA`) slots filled with the fixed triple
+# `0xff, 0x32, 0x00`. Because the wire order is bottom-up with unpopulated gaps, the device
+# exposes one linear zone "Keys" of 104 LEDs in wire order and splices `color_bytes` runs
+# around the 28 `0xff, 0x32, 0x00` fillers. OpenRGB has no hardware modes, release report or
+# save command for this keyboard; nothing is written to device flash.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "steelseries_apex_m750"
+name = "SteelSeries Apex M750"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "SteelSeries Apex M750"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x0616
+interface = { number = 2 }
+zones = [{ name = "Keys", leds = 104 }]
+
+[direct]
+order = "rgb"
+
+# EnableLEDControl().
+[[direct.init]]
+write = "feature"
+len = 513
+data = [0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x85]
+
+[[direct.init]]
+write = "feature"
+len = 513
+data = [0x00, 0x00, 0x00, 0x00, 0x03, 0x01, 0x00, 0xff]
+
+[[direct.init]]
+write = "feature"
+len = 513
+data = [0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x85, 0xff]
+
+# SetLEDsDirect(): 9-byte header + 6 rows of 22 slots (104 keys interleaved with 28 FF 32 00 NA fillers).
+[[direct.packet]]
+write = "feature"
+len = 513
+data = [
+  0x00, 0x00, 0x00, 0x01, 0x8e, 0x01, 0x03, 0x06, 0x16,
+  # Row 0 (bottom, 13 keys, 9 NA):
+  "color_bytes:0:9",
+  0xff, 0x32, 0x00,
+  "color_bytes:9:3",
+  0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00,
+  "color_bytes:12:12",
+  0xff, 0x32, 0x00, 0xff, 0x32, 0x00,
+  "color_bytes:24:9",
+  0xff, 0x32, 0x00,
+  "color_bytes:33:3",
+  0xff, 0x32, 0x00,
+  "color_bytes:36:3",
+  # Row 1 (17 keys, 5 NA):
+  "color_bytes:39:33",
+  0xff, 0x32, 0x00,
+  "color_bytes:72:3",
+  0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00,
+  "color_bytes:75:3",
+  0xff, 0x32, 0x00,
+  "color_bytes:78:12",
+  # Row 2 (16 keys, 6 NA):
+  "color_bytes:90:36",
+  0xff, 0x32, 0x00,
+  "color_bytes:126:3",
+  0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00,
+  "color_bytes:129:9",
+  0xff, 0x32, 0x00,
+  # Row 3 (21 keys, 1 NA):
+  "color_bytes:138:39",
+  0xff, 0x32, 0x00,
+  "color_bytes:177:24",
+  # Row 4 (21 keys, 1 NA):
+  "color_bytes:201:39",
+  0xff, 0x32, 0x00,
+  "color_bytes:240:24",
+  # Row 5 (top, 16 keys, 6 NA):
+  "color_bytes:264:15",
+  0xff, 0x32, 0x00,
+  "color_bytes:279:12",
+  0xff, 0x32, 0x00,
+  "color_bytes:291:21",
+  0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00, 0xff, 0x32, 0x00,
+]
+
+# First 4 keys (LCTRL, LWIN, LALT, SPACE) set; rest black, 28 NA slots filled with FF 32 00.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#abcdef"]
+expect = [
+  "00 00 00 00 01 00 85 ..",
+  "00 00 00 00 03 01 00 ff ..",
+  "00 00 00 00 01 00 85 ff ..",
+  "00 00 00 01 8e 01 03 06 16 ff 00 00 00 ff 00 00 00 ff ff 32 00 ab cd ef ff 32 00 ff 32 00 ff 32 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 ff 32 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 ff 32 00 ff 32 00 ff 32 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 ff 32 00 ff 32 00 ff 32 00 ff 32 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 32 00 ff 32 00 ff 32 00 ff 32 00 ..",
+]
+
+# Every key #102030: checks all 104 key slots and all 28 NA fillers.
+[[example]]
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 00 00 00 01 00 85 ..",
+  "00 00 00 00 03 01 00 ff ..",
+  "00 00 00 00 01 00 85 ff ..",
+  "00 00 00 01 8e 01 03 06 16 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 ff 32 00 ff 32 00 ff 32 00 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 ff 32 00 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 ff 32 00 ff 32 00 ff 32 00 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 ff 32 00 ff 32 00 ff 32 00 ff 32 00 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 ff 32 00 ff 32 00 ff 32 00 ff 32 00 ..",
+]
