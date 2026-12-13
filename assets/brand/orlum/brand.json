@@ -1,0 +1,14 @@
+{
+ "name": "Orlum",
+ "direction": "Eclipse",
+ "palette": {
+  "ink": "#1a1714",
+  "paper": "#f7f3ec",
+  "accent": "#f2a33a",
+  "neutral": "#998f80",
+  "tint": "#ece3d3"
+ },
+ "fonts": [
+  "Bricolage Grotesque"
+ ]
+}
