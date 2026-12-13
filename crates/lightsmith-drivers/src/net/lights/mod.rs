@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
 //! Network room lights on the `net` bus: Govee LAN, Elgato lights and Nanoleaf (openspec
-//! change add-broad-device-support, design D9).
+//! change add-broad-device-support, design D9); LIFX, WiZ, Yeelight, TP-Link Kasa and Twinkly
+//! (add-native-drivers-round-3, design D5).
 //!
 //! Each vendor is enabled only by its own config section (`[govee]`, `[elgato]`,
-//! `[nanoleaf]`) and, being experimental, also needs the driver gate. With nothing enabled no
+//! `[nanoleaf]`, `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]`) and, being experimental, also needs the driver gate. With nothing enabled no
 //! socket is opened and no discovery traffic is sent. Candidates live in one table per
 //! vendor: configured hosts first, then devices found by the vendor's discovery method.
 //! Device ids are `net:0000:0000:<mac12>` when the MAC is known and `net:0000:0000:h<hash>`
@@ -13,10 +14,18 @@
 pub mod elgato;
 pub mod govee;
 pub mod http;
+pub mod kasa;
+pub mod lifx;
 mod mdns;
 pub mod nanoleaf;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_lan;
+pub mod twinkly;
+mod udp;
+pub mod wiz;
+pub mod yeelight;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -78,18 +87,60 @@ impl Default for NetLightConfig {
     }
 }
 
-/// The three network light sections together.
+/// The network light sections together.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LightsConfig {
     pub govee: NetLightConfig,
     pub elgato: NetLightConfig,
     pub nanoleaf: NetLightConfig,
+    /// `[lifx]` (add-native-drivers-round-3 D5).
+    pub lifx: NetLightConfig,
+    /// `[wiz]`.
+    pub wiz: NetLightConfig,
+    /// `[yeelight]`.
+    pub yeelight: NetLightConfig,
+    /// `[kasa]`.
+    pub kasa: NetLightConfig,
+    /// `[twinkly]`.
+    pub twinkly: NetLightConfig,
 }
 
 impl LightsConfig {
+    /// Section names of the round 3 vendors (same keys as `[govee]`).
+    pub const LAN_SECTIONS: [&'static str; 5] = ["lifx", "wiz", "yeelight", "kasa", "twinkly"];
+
     /// Whether any vendor is enabled.
     pub fn any_enabled(&self) -> bool {
-        self.govee.enabled || self.elgato.enabled || self.nanoleaf.enabled
+        self.sections().iter().any(|(_, c)| c.enabled)
+    }
+
+    /// Every vendor with its section.
+    pub fn sections(&self) -> [(Vendor, &NetLightConfig); 8] {
+        [
+            (Vendor::Govee, &self.govee),
+            (Vendor::Elgato, &self.elgato),
+            (Vendor::Nanoleaf, &self.nanoleaf),
+            (Vendor::Lifx, &self.lifx),
+            (Vendor::Wiz, &self.wiz),
+            (Vendor::Yeelight, &self.yeelight),
+            (Vendor::Kasa, &self.kasa),
+            (Vendor::Twinkly, &self.twinkly),
+        ]
+    }
+
+    /// The section called `name` (any vendor's driver name).
+    pub fn section_mut(&mut self, name: &str) -> Option<&mut NetLightConfig> {
+        Some(match name {
+            "govee" => &mut self.govee,
+            "elgato" => &mut self.elgato,
+            "nanoleaf" => &mut self.nanoleaf,
+            "lifx" => &mut self.lifx,
+            "wiz" => &mut self.wiz,
+            "yeelight" => &mut self.yeelight,
+            "kasa" => &mut self.kasa,
+            "twinkly" => &mut self.twinkly,
+            _ => return None,
+        })
     }
 }
 
@@ -99,6 +150,11 @@ pub enum Vendor {
     Govee,
     Elgato,
     Nanoleaf,
+    Lifx,
+    Wiz,
+    Yeelight,
+    Kasa,
+    Twinkly,
 }
 
 impl Vendor {
@@ -108,6 +164,11 @@ impl Vendor {
             Self::Govee => "govee",
             Self::Elgato => "elgato",
             Self::Nanoleaf => "nanoleaf",
+            Self::Lifx => "lifx",
+            Self::Wiz => "wiz",
+            Self::Yeelight => "yeelight",
+            Self::Kasa => "kasa",
+            Self::Twinkly => "twinkly",
         }
     }
 }
@@ -301,11 +362,7 @@ impl Lights {
     /// and whose driver the gate allows. Nothing is opened for disabled vendors.
     pub(crate) fn new(cfg: &LightsConfig, gate: &DriverGate, notifier: &NotifierSlot) -> Self {
         let mut vendors = Vec::new();
-        for (vendor, c) in [
-            (Vendor::Govee, &cfg.govee),
-            (Vendor::Elgato, &cfg.elgato),
-            (Vendor::Nanoleaf, &cfg.nanoleaf),
-        ] {
+        for (vendor, c) in cfg.sections() {
             if !c.enabled {
                 continue;
             }
@@ -321,6 +378,11 @@ impl Lights {
                     Vendor::Nanoleaf => {
                         mdns::start(nanoleaf::MDNS_SERVICE, t, n, nanoleaf::from_mdns)
                     }
+                    Vendor::Lifx => lifx::start_discovery(t, n),
+                    Vendor::Wiz => wiz::start_discovery(t, n),
+                    Vendor::Yeelight => yeelight::start_discovery(t, n),
+                    Vendor::Kasa => kasa::start_discovery(t, n),
+                    Vendor::Twinkly => twinkly::start_discovery(t, n),
                 }
             } else {
                 None
@@ -432,6 +494,14 @@ impl Detector for LightDetector {
                 nc,
                 Arc::new(http::UreqJsonHttp::new()),
             )?)),
+            Vendor::Lifx => Ok(Box::new(lifx::LifxDevice::open(nc)?)),
+            Vendor::Wiz => Ok(Box::new(wiz::WizDevice::open(nc)?)),
+            Vendor::Yeelight => Ok(Box::new(yeelight::YeelightDevice::open(nc)?)),
+            Vendor::Kasa => Ok(Box::new(kasa::KasaDevice::open(nc)?)),
+            Vendor::Twinkly => Ok(Box::new(twinkly::TwinklyDevice::open(
+                nc,
+                Arc::new(twinkly::UreqTwinklyHttp::new()),
+            )?)),
         }
     }
 }
@@ -439,6 +509,11 @@ impl Detector for LightDetector {
 pub(crate) static GOVEE_DETECTOR: LightDetector = LightDetector(Vendor::Govee);
 pub(crate) static ELGATO_DETECTOR: LightDetector = LightDetector(Vendor::Elgato);
 pub(crate) static NANOLEAF_DETECTOR: LightDetector = LightDetector(Vendor::Nanoleaf);
+pub(crate) static LIFX_DETECTOR: LightDetector = LightDetector(Vendor::Lifx);
+pub(crate) static WIZ_DETECTOR: LightDetector = LightDetector(Vendor::Wiz);
+pub(crate) static YEELIGHT_DETECTOR: LightDetector = LightDetector(Vendor::Yeelight);
+pub(crate) static KASA_DETECTOR: LightDetector = LightDetector(Vendor::Kasa);
+pub(crate) static TWINKLY_DETECTOR: LightDetector = LightDetector(Vendor::Twinkly);
 
 /// Name of the device: configured name, else the device's own name, else `fallback`.
 pub(crate) fn pick_name(c: &NetLightCandidate, own: Option<&str>, fallback: &str) -> String {

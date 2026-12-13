@@ -188,6 +188,7 @@ impl Engine {
                 govee: opts.config.govee.clone(),
                 elgato: opts.config.elgato.clone(),
                 nanoleaf: opts.config.nanoleaf.clone(),
+                ..opts.config.lan_lights.clone()
             };
             if hue_cfg.enabled {
                 drivers_cfg.hue = Some(hue_cfg.clone());

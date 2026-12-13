@@ -15,7 +15,7 @@ use lightsmith_core::{DeviceId, Error, Result};
 use lightsmith_drivers::hid::HidConfig;
 use lightsmith_drivers::hid::rongyuan::RongyuanConfig;
 use lightsmith_drivers::net::hue::{HueBridgeConfig, HueConfig};
-use lightsmith_drivers::net::lights::{NetLightConfig, NetLightDeviceConfig};
+use lightsmith_drivers::net::lights::{LightsConfig, NetLightConfig, NetLightDeviceConfig};
 use lightsmith_drivers::net::openrgb::OpenRgbConfig;
 use lightsmith_drivers::net::{WledConfig, WledDeviceConfig};
 use lightsmith_drivers::smbus::SmbusConfig;
@@ -233,6 +233,9 @@ pub struct EngineConfig {
     pub hue: HueConfig,
     /// `[smbus]`: the experimental SMBus (DRAM / motherboard) bus through PawnIO.
     pub smbus: SmbusConfig,
+    /// `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]` (add-native-drivers-round-3 D5);
+    /// its `govee`, `elgato` and `nanoleaf` stay default (they have their own fields).
+    pub lan_lights: LightsConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -340,6 +343,11 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "rongyuan" => load_rongyuan(value, &mut cfg.rongyuan, &mut warnings),
             "hue" => load_hue(value, &mut cfg.hue, &mut warnings),
             "smbus" => load_smbus(value, &mut cfg.smbus, &mut warnings),
+            name if LightsConfig::LAN_SECTIONS.contains(&name) => {
+                if let Some(out) = cfg.lan_lights.section_mut(name) {
+                    load_net_light(name, value, out, &mut warnings);
+                }
+            }
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -1251,6 +1259,21 @@ mod net_light_tests {
         assert!(!cfg.elgato.enabled);
         assert_eq!(cfg.elgato.device.len(), 1);
         assert_eq!(cfg.elgato.device[0].token, None);
+    }
+
+    #[test]
+    fn lan_light_sections() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        assert_eq!(cfg.lan_lights, LightsConfig::default());
+        let (cfg, warnings) = load_str(
+            "[lifx]\nenabled = true\ndiscovery = false\n[[lifx.device]]\nhost = \"10.0.0.7\"\nname = \"Desk\"\n[twinkly]\nenabled = true\ntoken = \"x\"\n",
+        );
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(cfg.lan_lights.lifx.enabled && !cfg.lan_lights.lifx.discovery);
+        assert_eq!(cfg.lan_lights.lifx.device[0].name.as_deref(), Some("Desk"));
+        assert!(cfg.lan_lights.twinkly.enabled);
+        assert!(!cfg.lan_lights.wiz.enabled && !cfg.lan_lights.kasa.enabled);
     }
 }
 

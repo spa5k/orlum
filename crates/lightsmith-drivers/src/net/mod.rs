@@ -115,6 +115,11 @@ pub static NET_DETECTORS: &[&dyn Detector] = &[
     &lights::ELGATO_DETECTOR,
     &lights::NANOLEAF_DETECTOR,
     &hue::HUE_DETECTOR,
+    &lights::LIFX_DETECTOR,
+    &lights::WIZ_DETECTOR,
+    &lights::YEELIGHT_DETECTOR,
+    &lights::KASA_DETECTOR,
+    &lights::TWINKLY_DETECTOR,
 ];
 
 type ChangeNotifierSlot = Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>;
