@@ -114,6 +114,7 @@ pub static NET_DETECTORS: &[&dyn Detector] = &[
     &lights::GOVEE_DETECTOR,
     &lights::ELGATO_DETECTOR,
     &lights::NANOLEAF_DETECTOR,
+    &hue::HUE_DETECTOR,
 ];
 
 type ChangeNotifierSlot = Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>;
@@ -123,6 +124,7 @@ struct NetBus {
     notifier: ChangeNotifierSlot,
     _mdns: Option<MdnsHandle>,
     lights: lights::Lights,
+    hue: Option<hue::HueScan>,
 }
 
 impl Bus for NetBus {
@@ -138,6 +140,9 @@ impl Bus for NetBus {
             .map(Candidate::Net)
             .collect();
         out.extend(self.lights.scan());
+        if let Some(h) = &self.hue {
+            out.extend(h.scan());
+        }
         Ok(out)
     }
 
@@ -168,6 +173,16 @@ pub fn bus_with_lights(
     lights_cfg: &lights::LightsConfig,
     gate: &DriverGate,
 ) -> Box<dyn Bus> {
+    bus_with_hue(wled, lights_cfg, None, gate)
+}
+
+/// [`bus_with_lights`] plus Philips Hue bridges when `hue` is `Some` with `enabled = true`.
+pub fn bus_with_hue(
+    wled: Option<&WledConfig>,
+    lights_cfg: &lights::LightsConfig,
+    hue_cfg: Option<&hue::HueConfig>,
+    gate: &DriverGate,
+) -> Box<dyn Bus> {
     let notifier: ChangeNotifierSlot = Arc::new(Mutex::new(None));
     let (table, mdns) = match wled {
         Some(cfg) => {
@@ -182,11 +197,13 @@ pub fn bus_with_lights(
         None => (WledTable::from_config(&WledConfig::default()), None),
     };
     let lights = lights::Lights::new(lights_cfg, gate, &notifier);
+    let hue = hue_cfg.and_then(|c| hue::HueScan::new(c, gate, &notifier));
 
     Box::new(NetBus {
         table,
         notifier,
         _mdns: mdns,
         lights,
+        hue,
     })
 }

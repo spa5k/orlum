@@ -68,9 +68,9 @@ lights from the bridge's own API rather than a local table.)
 
 ### 1. Bridge discovery
 
-Three discovery paths; Lightsmith should run mDNS first and the cloud endpoint as a
-fallback, then verify each candidate by reading `GET /api/config` (v1, plain HTTP) or
-`GET /clip/v2/resource/bridge` (v2, HTTPS).
+Three discovery paths exist; any candidate can be verified by reading `GET /api/config`
+(unauthenticated) or `GET /clip/v2/resource/bridge` (v2, HTTPS). What Lightsmith uses (mDNS
+and configured hosts, no cloud endpoint) is in "Lightsmith implementation" below.
 
 - **mDNS/DNS-SD:** browse service type `_hue._tcp` (domain `local`). Bridges announce on
   IPv4 and IPv6 with SRV port **80**, hostname `Philips-hue.local`, and TXT records
@@ -240,6 +240,9 @@ Non-lighting features: none on this transport (state/battery/etc. come from CLIP
 
 ### 6. What a Rust implementation needs (DTLS-PSK capable library)
 
+(Lightsmith does not use OpenSSL; it has its own DTLS 1.2 PSK client, see "Lightsmith
+implementation" below.)
+
 - **DTLS 1.2 client with PSK** — the hard requirement. `rustls` does **not** support PSK
   key exchange (no upstream support as of late 2026), so it cannot be used for port 2100.
   The practical choice is OpenSSL through the `openssl` crate: `SslMethod::dtls()`,
@@ -303,3 +306,127 @@ third-party lighting control (the bridge API is the SDK).
   crate) is the only genuinely new infrastructure; everything else is HTTP.
 - **Do not build:** CLIP v1 streaming (rate limit makes it useless for effects), Zigbee
   direct control, Hue Sync Box integration (separate API, out of scope here).
+
+## Lightsmith implementation
+
+Driver `hue` (experimental) in `crates/lightsmith-drivers/src/net/hue/`. It has not been
+run against a real bridge; every test uses in-process fakes on 127.0.0.1.
+
+### Enabling and gating
+
+- Active only with `[hue] enabled = true`. Bridges are contacted only when `[drivers]`
+  allows the experimental `hue` driver. While it is switched off, each paired bridge
+  appears as one placeholder device (`unsupported`, reason `experimental_disabled`, with
+  the enable hint); nothing is sent to the bridge.
+- Unpaired bridges produce no device.
+
+### Discovery (`discover`)
+
+- Sources: mDNS `_hue._tcp` (only when `[hue] discovery = true`), the `[[hue.bridge]]`
+  hosts, and the hosts stored with paired bridges. Each is verified with the
+  unauthenticated `GET https://<ip>/api/config`; the bridge id is the lower-cased
+  `bridgeid`.
+- The cloud endpoint `discovery.meethue.com` is not used: it would send the user's public
+  address to a third party.
+- A paired bridge that answers at another address and no longer at its stored one gets its
+  stored host updated. While the driver runs, an mDNS watch does the same (after checking
+  the old address no longer answers as that bridge) and triggers a rescan.
+
+### Pairing (`pair`)
+
+- Sends `GET /api/config`, then one `POST https://<ip>/api` with
+  `{"devicetype": "lightsmith#<client name>", "generateclientkey": true}`. The client name
+  keeps ASCII letters, digits, space, `-`, `_`, `.`, at most 19 characters (`pc` when
+  empty).
+- Bridge error 101 → `permission_denied`, reason `link_button_not_pressed`, hint: press the
+  link button, then run the pairing command again within 30 seconds. A host that does not
+  answer as a bridge → `not_found`, reason `no_bridge`.
+- The host must be, or resolve to, an RFC 1918 private, 169.254/16 link-local,
+  fc00::/7 unique-local or fe80::/10 link-local address. Anything else (public addresses,
+  loopback, a port, a URL) is refused with `invalid_params` before any packet is sent.
+  Requests go to the resolved address, not to the name.
+
+### Key store
+
+- One TOML file per bridge: `<data_root>\hue\<bridge_id>.toml` with `bridge_id`, `host`,
+  `name`, `model`, `application_key`, `client_key`. Written to a temporary file, then
+  renamed. The folder is created on first write.
+- Windows: a folder created under `%ProgramData%` (service scope) gets a protected DACL
+  `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)` (SYSTEM, Administrators, owner), so
+  the Users read access of the service data root does not reach the keys. Elsewhere
+  (`%LOCALAPPDATA%`, `LIGHTSMITH_HOME`) the folder inherits its parent's ACL. Other
+  systems: folder 0700, files 0600.
+- Keys never appear in logs, errors, `Debug` output, device records or hints; a key file
+  that does not parse is skipped without quoting it. Key strings and derived DTLS keys are
+  zeroized when dropped.
+
+### CLIP v2 client
+
+- HTTPS to port 443 with certificate verification turned off for this client only: the
+  bridge certificate is self-signed or issued by Signify's private CA for the bridge id,
+  and the bridge is reached by IP address, so normal verification cannot succeed. Limits:
+  local addresses only, proxies from the environment ignored, redirects not followed, 3 s
+  timeout, the application key sent only to the address stored with it (header
+  `hue-application-key`; never in a URL).
+- Rate limit: one token bucket per bridge (10 requests/s, burst 10) shared by every
+  request to that bridge; a request waits up to 2 s for a token, then fails with
+  `rate_limited`.
+- Each rescan sends three reads per paired bridge: `GET /clip/v2/resource/light`,
+  `.../entertainment_configuration` and `.../entertainment`. If they fail, the bridge's
+  last known devices are kept.
+
+### Devices (bus `net`)
+
+- Ids: `net:0000:0000:h<hash>` over `hue:<bridge_id>:<resource type>:<resource id>`
+  (stable across address changes; resource type `entertainment_configuration` or
+  `light`). The switched-off placeholder uses `hue:<bridge_id>`.
+- **Entertainment configuration** → one device (kind `light`), zone `Channels`, one LED
+  per channel in `channel_id` order. LED name: the name of the light behind the channel's
+  first member (`entertainment` → `renderer_reference`, else the light of the owner
+  device), numbered `(<channel id>)` when one light has several channels. LED position: top
+  view, `x + 1` and `1 - y` of the channel position (z is not used).
+  `min_frame_interval` 20 ms (50 Hz); `keepalive_interval` 100 ms (the engine repeats the
+  last frame, which repairs lost datagrams and keeps the stream alive).
+- Streaming: the first frame sends `PUT /clip/v2/resource/entertainment_configuration/<id>`
+  `{"action": "start"}`, then the DTLS handshake to UDP 2100 (identity = application key,
+  PSK = the 16 bytes of the client key), then HueStream v2 RGB frames (sequence number +1
+  per frame; more than 20 channels are split into several messages). Before each frame the
+  socket is checked, without blocking, for close_notify, a fatal alert or ICMP "port
+  unreachable"; any of them fails the write and the engine reopens the device, which starts
+  the stream again. Closing sends close_notify, then `{"action": "stop"}`. A failed
+  handshake also sends `stop`.
+- **Light in no entertainment configuration** (membership from `light_services` and from
+  channel members) → one device with one LED, written with
+  `PUT /clip/v2/resource/light/<id>`: black → `{"on": {"on": false}}`; otherwise
+  `on: true`, `dimming.brightness` = brightest channel in percent (if the light dims),
+  `color.xy` from sRGB with the D65 sRGB matrix (if it has colour). An unchanged colour is
+  not sent again. `min_frame_interval` 1 s, no streaming.
+- Errors: HTTP 401/403 and a rejected PSK → `permission_denied`, reason `access_denied`,
+  hint to pair again with `lightsmith hue pair`.
+
+### DTLS 1.2 PSK client
+
+- Own implementation (`dtls.rs`) of DTLS 1.2 for `TLS_PSK_WITH_AES_128_GCM_SHA256` only,
+  written from RFC 6347, 5246, 4279, 5487, 5288 and 7627. OpenSSL was not used because a
+  vendored OpenSSL build needs Perl and NASM on Windows; `rustls` has no PSK.
+- Supported: HelloVerifyRequest cookie exchange (or none), PSK key exchange (the
+  ServerKeyExchange identity hint is accepted and ignored), SHA-256 PRF, extended master
+  secret when the server echoes it (offered in ClientHello along with the renegotiation
+  SCSV), Finished verification both ways, AES-128-GCM records with the 8-byte explicit
+  nonce = epoch ‖ sequence number, handshake reassembly, retransmission timer (500 ms
+  initial, doubling, 6 s limit) including resending the last flight when the server
+  repeats its own, close_notify, sending application data.
+- Rejected or dropped: other cipher suites, certificates, compression, renegotiation,
+  resumption; incoming application data and records that fail authentication are dropped
+  (no replay window, the client only sends).
+- Primitives: RustCrypto `aes-gcm` 0.11, `hmac` 0.13, `sha2` 0.11; `getrandom` 0.4 for the
+  client random; `zeroize`.
+- Checked by tests: the published TLS 1.2 SHA-256 PRF test vector (also reproduced with
+  `openssl kdf ... TLS1-PRF`); record protection round trip and tamper checks; full
+  handshakes against an in-process DTLS-PSK test server (cookie on/off, extended master
+  secret on/off, wrong PSK, wrong identity, lost client flight, lost server flight, silent
+  server); a streamed HueStream frame received by that server through the driver. Checked
+  by hand once: interoperability with OpenSSL 4.1.0
+  `s_server -dtls1_2 -nocert -psk <hex> -psk_identity <id> -cipher
+  PSK-AES128-GCM-SHA256:@SECLEVEL=0` on 127.0.0.1, with and without `-no_ems` (handshake,
+  application data received, close_notify) — the `#[ignore]` test `openssl_interop`.

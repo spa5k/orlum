@@ -59,6 +59,11 @@ palette = "0.7"
 rmcp = "3"
 schemars = "1"
 sha2 = "0.11"
+# DTLS 1.2 PSK client of the Hue driver (RustCrypto primitives).
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zeroize"] }
+hmac = "0.13"
+getrandom = "0.4"
+zeroize = "1"
 pcap-file = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde_path_to_error = "0.1"

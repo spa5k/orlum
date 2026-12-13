@@ -32,6 +32,13 @@ pub const PIPE_SERVICE_SDDL: &str = "O:SYG:SYD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x00
 pub const DATA_DIR_SDDL: &str =
     "O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
 
+/// Folders of the service data directory that hold secrets (`hue`: bridge keys): owner
+/// Administrators, protected DACL, SYSTEM/Administrators full control and nobody else.
+pub const SECRET_DIR_SDDL: &str = "O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+
+/// Sub-folders of the data directory that get [`SECRET_DIR_SDDL`].
+pub const SECRET_DIRS: &[&str] = &["hue"];
+
 /// Run-mode pipe SDDL: owner-only access for the current token's user.
 pub fn pipe_run_mode_sddl() -> Result<String> {
     Ok(format!("D:P(A;;GA;;;{})", current_user_sid_string()?))
@@ -253,7 +260,18 @@ fn admin_member(token: Option<HANDLE>) -> bool {
 /// Set owner Administrators and the protected data-directory DACL on `path`, and reset every
 /// child's ACL to inherit it (removing explicit ACEs), even if the directory already existed.
 pub fn apply_data_dir_acl(path: &Path) -> Result<()> {
-    let attrs = SecurityAttrs::from_sddl(DATA_DIR_SDDL)?;
+    apply_tree_acl(path, DATA_DIR_SDDL)
+}
+
+/// Set the secrets-folder DACL ([`SECRET_DIR_SDDL`]) on `path` and everything below it. Run
+/// after [`apply_data_dir_acl`], which resets every child of the data directory to inherit
+/// the Users-readable ACL.
+pub fn apply_secret_dir_acl(path: &Path) -> Result<()> {
+    apply_tree_acl(path, SECRET_DIR_SDDL)
+}
+
+fn apply_tree_acl(path: &Path, sddl: &str) -> Result<()> {
+    let attrs = SecurityAttrs::from_sddl(sddl)?;
     let sd = PSECURITY_DESCRIPTOR(attrs.descriptor_ptr());
 
     let mut owner = PSID::default();

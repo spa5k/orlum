@@ -18,6 +18,11 @@ toml = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
 mdns-sd = { workspace = true, optional = true }
+aes-gcm = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # hidapi is only built with its `windows-native` backend; other OSes get a stub HID bus.
@@ -28,6 +33,8 @@ windows = { workspace = true, optional = true, features = [
     "Win32_Devices_Properties",
     "Win32_NetworkManagement_WindowsFirewall",
     "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Registry",
     "Win32_System_LibraryLoader",
@@ -39,7 +46,18 @@ windows = { workspace = true, optional = true, features = [
 default = ["virtual", "hid", "net", "os-sensors", "smbus"]
 virtual = []
 hid = ["dep:hidapi", "dep:windows", "dep:toml"]
-net = ["dep:ureq", "dep:serde_json", "dep:mdns-sd", "dep:windows"]
+net = [
+    "dep:ureq",
+    "dep:serde_json",
+    "dep:mdns-sd",
+    "dep:windows",
+    "dep:toml",
+    "dep:aes-gcm",
+    "dep:hmac",
+    "dep:sha2",
+    "dep:getrandom",
+    "dep:zeroize",
+]
 # Read-only `os` bus: host load and NVIDIA (NVML) readings. Windows only.
 os-sensors = ["dep:windows"]
 # Experimental `smbus` bus (DIMM / motherboard lighting through PawnIO on Windows). Off
