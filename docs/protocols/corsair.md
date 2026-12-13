@@ -549,3 +549,48 @@ General:
 
 - OpenRGB's `CorsairDeviceGuard` is a named Windows mutex, shared across processes. The
   Lightsmith drivers use a lock inside the Lightsmith process only.
+
+## Corrections found while writing the packs (round 3)
+
+Checked against OpenRGB (`fbe93df29f3362c0b9b787700989ee6106deb1b6`, `GPL-2.0-or-later`),
+liquidctl (`292dc561361cfbc0cdee155c26662131fe160989`, `GPL-3.0-or-later`) and ckb-next
+(`GPL-2.0-only`, facts only):
+
+- **ST100 RGB (`1b1c:0a34`)** is matched by `usage_page = 0xffc2` only (single HID interface,
+  USB interface 0), not interface 1, and its init sends `07 04 02` followed by `07 05 02 00 03`.
+- **Legacy peripheral keyboard table** omits six PIDs present in OpenRGB's
+  `CorsairPeripheralControllerDetect.cpp`: `1b1c:1b82` (K95 RGB Platinum SE — note OpenRGB's
+  `ReadFirmwareInfo` switch omits `0x1B82`), `1b1c:1b20` (Strafe RGB), `1b1c:1b44` (Strafe Red),
+  `1b1c:1b36` (K70 LUX non-RGB), `1b1c:1b3f` (K68 RED) and `1b1c:1ba5` (K68 RED SHADOW).
+- **Legacy peripheral discovery reply (`0E 01`)**: PID bytes `[0x0E..0x0F]` are little-endian on
+  the wire (OpenRGB's keyboard branch reads BE without `+ offset`, which only matches when the
+  feature-report fallback sets `offset = 1` and VID/PID share high byte `0x1B`), and firmware
+  version is `[0x09].[0x08]` (major.minor, not `[0x08].[0x09]`).
+- **Legacy peripheral per-key planes (`0x7F` + `0x07 0x28`)**: OpenRGB's 24-bit path uses a
+  168-byte buffer per plane and always sends 3 stream packets per plane (`60 + 60 + 24` = 144
+  bytes for Normal/K70 MK.2/K68, `60 + 60 + 48` = 168 bytes for K95/K95 Platinum) with
+  `packet_count = 3` (never 4 or 5; 216 bytes in 4 packets is the 9-bit nibble-packed `0x27`
+  format across all 3 planes combined).
+- **Legacy peripheral K55 / K95 Platinum / K70 MK.2 / K68 init**: `SetupK55AndK95LightingControl`
+  is required for those models in OpenRGB (not optional), first sends `[0x00, 0x07, 0x05, 0x08,
+  0x00, 0x01]` before the four `0x07 0x40` (`FIELD_KEYINPUT`) key-input-routing packets, and
+  branches on `physical_layout` (`ANSI` vs `ISO`) from the `0E 01` reply. K70 MK.2 hardware modes
+  (`0x17` `lght_00.d`) are flagged `MODE_FLAG_AUTOMATIC_SAVE` in OpenRGB (onboard storage).
+- **Legacy peripheral mice (`0x07 0x22`)**: OpenRGB writes `[4] = 0x00` with 15 zero-based zone
+  entries (`0..14`), whereas ckb-next (facts only) writes `[4] = 0x01` with 6 one-based entries
+  (`1..6`, and only `{1, 2, 6}` on Glaive to avoid corrupting DPI LEDs); `07 04 02` also disables
+  hardware DPI/sniper buttons until `07 04 01` is sent. Dark Core wired (`1b35`/`1b4b`) is not in
+  OpenRGB's legacy detector (`1b4b`/`1b7e` are Bragi V2; `1b35` uses `0x07 0xAA` in ckb-next).
+- **K55 RGB PRO XT (`1b1c:1ba1`)**: has **111** mapped keys (not 105) in a 137-byte bank, a
+  **113-byte** hardware-mode `filler` table (not 122), an intermediate `[2]=0x09, [3]=0x01` packet
+  before `[2]=0x06` in `SetHardwareMode` (which writes Bragi file `0x6D61`), and **requires a
+  50-second keep-alive** (`RGBController_CorsairK55RGBPROXT::KeepaliveThread`, not "no
+  keep-alive"). It is a Bragi V2 software-mode keyboard.
+- **Hydro Platinum / Pro XT / Elite (Family 7)**: uses **HID output reports and input reports**
+  (`hid_write` / `hid_read_timeout`), NOT feature reports. `liquidctl` (the Linux daily driver)
+  reports `fan_leds = 0` (**16 LEDs** total, pump only) for all Pro XT and Elite models, 24 LEDs
+  for H100i/H115i Platinum, and 48 LEDs for H100i Platinum SE (`0c19`) — whereas OpenRGB exposes a
+  0..32 fan header on Pro XT as well and adds `0c2d` (H100i Pro XT v2). Both drivers advance a
+  rolling `1..31` sequence counter on every packet (liquidctl persists it across runs because
+  constant sequence numbers can hang the cooler), and OpenRGB serializes HID I/O with Windows
+  mutex `Global\CorsairLinkReadWriteGuardMutex`.
