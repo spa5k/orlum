@@ -1,0 +1,58 @@
+# SteelSeries Siberia 350: one earpiece colour.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesSiberiaController/
+# SteelSeriesSiberiaController.cpp (SetColor and send_usb_msg), RGBController_SteelSeriesSiberia.cpp,
+# SteelSeriesDevices.h and SteelSeriesControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 16-byte output reports behind report id 0x01 on
+# USB interface 3, framed [01, 00, command, payload length, payload]. A colour change is four
+# reports: [95, 02, 80 bf], [80, 02, 52 20], [83, 03, R G B], then [93, 02, 03 80], which
+# applies it. OpenRGB has no save for this model, so nothing is written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "steelseries_siberia350"
+name = "SteelSeries Siberia 350"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "SteelSeries Siberia 350"
+kind = "headset"
+vid = 0x1038
+pid = 0x1229
+interface = { number = 3 }
+zones = [{ name = "Headset", leds = 1 }]
+
+[direct]
+order = "rgb"
+
+# Lighting setup: two fixed commands, then the colour.
+[[direct.packet]]
+len = 16
+data = [0x01, 0x00, 0x95, 0x02, 0x80, 0xbf]
+
+[[direct.packet]]
+len = 16
+data = [0x01, 0x00, 0x80, 0x02, 0x52, 0x20]
+
+[[direct.packet]]
+len = 16
+data = [0x01, 0x00, 0x83, 0x03, "colors"]
+
+# Apply.
+[[direct.commit]]
+len = 16
+data = [0x01, 0x00, 0x93, 0x02, 0x03, 0x80]
+
+# Earpieces #1a2b3c.
+[[example]]
+what = "frame"
+colors = ["#1a2b3c"]
+expect = [
+  "01 00 95 02 80 bf ..",
+  "01 00 80 02 52 20 ..",
+  "01 00 83 03 1a 2b 3c ..",
+  "01 00 93 02 03 80 ..",
+]
