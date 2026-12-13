@@ -5,6 +5,16 @@
 use std::collections::BTreeMap;
 
 use lightsmith_core::{DeviceId, Error, Result, discriminator_from};
+use windows::Win32::Devices::HumanInterfaceDevice::{
+    HIDP_BUTTON_CAPS, HIDP_CAPS, HIDP_REPORT_TYPE, HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS,
+    HidD_FreePreparsedData, HidD_GetPreparsedData, HidP_GetButtonCaps, HidP_GetCaps,
+    HidP_GetValueCaps, HidP_Input, HidP_Output, PHIDP_PREPARSED_DATA,
+};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+use windows::Win32::Storage::FileSystem::{
+    CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+};
+use windows::core::PCWSTR;
 
 use super::devnode;
 use super::{HidCandidate, HidInterface};
@@ -36,21 +46,196 @@ pub(crate) fn scan() -> Result<Vec<HidCandidate>> {
     })?;
     let raws: Vec<RawInterface> = api
         .device_list()
-        .map(|d| RawInterface {
-            vid: d.vendor_id(),
-            pid: d.product_id(),
-            serial: d.serial_number().map(str::to_owned),
-            manufacturer: d.manufacturer_string().map(str::to_owned),
-            product: d.product_string().map(str::to_owned),
-            iface: HidInterface {
-                path: d.path().to_string_lossy().into_owned(),
-                interface_number: d.interface_number(),
-                usage_page: d.usage_page(),
-                usage: d.usage(),
-            },
+        .map(|d| {
+            let path = d.path().to_string_lossy().into_owned();
+            let reports = query_reports_passive(&path);
+            RawInterface {
+                vid: d.vendor_id(),
+                pid: d.product_id(),
+                serial: d.serial_number().map(str::to_owned),
+                manufacturer: d.manufacturer_string().map(str::to_owned),
+                product: d.product_string().map(str::to_owned),
+                iface: HidInterface {
+                    path,
+                    interface_number: d.interface_number(),
+                    usage_page: d.usage_page(),
+                    usage: d.usage(),
+                    input_reports: reports.input,
+                    output_reports: reports.output,
+                },
+            }
         })
         .collect();
     Ok(merge(raws))
+}
+
+#[derive(Default)]
+struct PassiveReports {
+    input: Vec<(u8, usize)>,
+    output: Vec<(u8, usize)>,
+}
+
+struct QueryHandle(HANDLE);
+
+impl QueryHandle {
+    /// Open a HID collection with zero access rights (query-only, no I/O).
+    fn open_zero_access(path: &str) -> Option<Self> {
+        let wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
+        // SAFETY: `wide` is a NUL-terminated UTF-16 path alive for the call; `dwDesiredAccess = 0`
+        // requests query-only metadata access without opening the device for I/O.
+        let handle = unsafe {
+            CreateFileW(
+                PCWSTR(wide.as_ptr()),
+                0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                None,
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                None,
+            )
+        }
+        .ok()?;
+        if handle == INVALID_HANDLE_VALUE || handle.is_invalid() {
+            return None;
+        }
+        Some(Self(handle))
+    }
+}
+
+impl Drop for QueryHandle {
+    fn drop(&mut self) {
+        // SAFETY: `self.0` is a valid handle returned by `CreateFileW`, closed once.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+struct PreparsedGuard(PHIDP_PREPARSED_DATA);
+
+impl PreparsedGuard {
+    fn load(handle: &QueryHandle) -> Option<Self> {
+        let mut pp = PHIDP_PREPARSED_DATA::default();
+        // SAFETY: `handle.0` is a valid HID query handle and `pp` is a valid out pointer.
+        let ok = unsafe { HidD_GetPreparsedData(handle.0, &mut pp) };
+        (ok != 0 && pp.0 != 0).then_some(Self(pp))
+    }
+}
+
+impl Drop for PreparsedGuard {
+    fn drop(&mut self) {
+        // SAFETY: `self.0` was returned by `HidD_GetPreparsedData` and is freed once.
+        let _ = unsafe { HidD_FreePreparsedData(self.0) };
+    }
+}
+
+/// Passively read declared `(report_id, byte_len)` pairs for input and output reports from
+/// OS-cached preparsed data. Returns empty lists if the collection cannot be queried.
+fn query_reports_passive(path: &str) -> PassiveReports {
+    let Some(handle) = QueryHandle::open_zero_access(path) else {
+        return PassiveReports::default();
+    };
+    let Some(pp) = PreparsedGuard::load(&handle) else {
+        return PassiveReports::default();
+    };
+    let mut caps = HIDP_CAPS::default();
+    // SAFETY: `pp.0` is valid preparsed data and `caps` is a valid out pointer.
+    if unsafe { HidP_GetCaps(pp.0, &mut caps) } != HIDP_STATUS_SUCCESS {
+        return PassiveReports::default();
+    }
+    let input = extract_reports(
+        pp.0,
+        HidP_Input,
+        caps.NumberInputButtonCaps,
+        caps.NumberInputValueCaps,
+        caps.InputReportByteLength as usize,
+    );
+    let output = extract_reports(
+        pp.0,
+        HidP_Output,
+        caps.NumberOutputButtonCaps,
+        caps.NumberOutputValueCaps,
+        caps.OutputReportByteLength as usize,
+    );
+    PassiveReports { input, output }
+}
+
+fn extract_reports(
+    pp: PHIDP_PREPARSED_DATA,
+    kind: HIDP_REPORT_TYPE,
+    num_buttons: u16,
+    num_values: u16,
+    max_byte_len: usize,
+) -> Vec<(u8, usize)> {
+    if max_byte_len == 0 && num_buttons == 0 && num_values == 0 {
+        return Vec::new();
+    }
+
+    let mut bits_by_id: BTreeMap<u8, u32> = BTreeMap::new();
+
+    if num_buttons > 0 {
+        let mut len = num_buttons;
+        let mut buf = vec![HIDP_BUTTON_CAPS::default(); usize::from(num_buttons)];
+        // SAFETY: `buf` has space for `len` entries and `pp` is valid preparsed data.
+        let status = unsafe { HidP_GetButtonCaps(kind, buf.as_mut_ptr(), &mut len, pp) };
+        if status == HIDP_STATUS_SUCCESS {
+            for cap in &buf[..usize::from(len).min(buf.len())] {
+                let count = if cap.IsRange != 0 {
+                    // SAFETY: `IsRange != 0` selects the `Range` union member.
+                    let r = unsafe { cap.Anonymous.Range };
+                    u32::from(r.UsageMax.saturating_sub(r.UsageMin)) + 1
+                } else {
+                    u32::from(cap.ReportCount.max(1))
+                };
+                *bits_by_id.entry(cap.ReportID).or_insert(0) += count;
+            }
+        }
+    }
+
+    if num_values > 0 {
+        let mut len = num_values;
+        let mut buf = vec![HIDP_VALUE_CAPS::default(); usize::from(num_values)];
+        // SAFETY: `buf` has space for `len` entries and `pp` is valid preparsed data.
+        let status = unsafe { HidP_GetValueCaps(kind, buf.as_mut_ptr(), &mut len, pp) };
+        if status == HIDP_STATUS_SUCCESS {
+            for cap in &buf[..usize::from(len).min(buf.len())] {
+                let count = if cap.IsRange != 0 {
+                    // SAFETY: `IsRange != 0` selects the `Range` union member.
+                    let r = unsafe { cap.Anonymous.Range };
+                    let range_len = u32::from(r.UsageMax.saturating_sub(r.UsageMin)) + 1;
+                    range_len.max(u32::from(cap.ReportCount))
+                } else {
+                    u32::from(cap.ReportCount.max(1))
+                };
+                let bits = count.saturating_mul(u32::from(cap.BitSize));
+                *bits_by_id.entry(cap.ReportID).or_insert(0) += bits;
+            }
+        }
+    }
+
+    if bits_by_id.is_empty() {
+        return if max_byte_len > 0 {
+            vec![(0, max_byte_len)]
+        } else {
+            Vec::new()
+        };
+    }
+
+    // When a single report ID exists in this collection for this direction, Windows'
+    // `HIDP_CAPS.*ReportByteLength` includes any trailing constant padding bits verbatim.
+    if bits_by_id.len() == 1 && max_byte_len > 0 {
+        let (&id, _) = bits_by_id.iter().next().expect("non-empty map");
+        return vec![(id, max_byte_len)];
+    }
+
+    bits_by_id
+        .into_iter()
+        .map(|(id, bits)| {
+            let mut bytes = (bits.div_ceil(8) as usize) + 1;
+            if max_byte_len > 0 && bytes > max_byte_len {
+                bytes = max_byte_len;
+            }
+            (id, bytes)
+        })
+        .collect()
 }
 
 struct Group {

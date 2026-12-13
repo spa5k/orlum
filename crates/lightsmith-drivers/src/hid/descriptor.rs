@@ -92,6 +92,13 @@ impl ReportDescriptor {
             .unwrap_or(0)
     }
 
+    /// Whether this descriptor declares a report of `kind` with `id` and total length
+    /// `byte_len` (including the report-id byte).
+    pub fn declares(&self, kind: ReportKind, id: u8, byte_len: usize) -> bool {
+        self.reports_of(kind)
+            .any(|r| r.id == id && 1 + r.byte_len() == byte_len)
+    }
+
     /// Parse raw descriptor bytes. Unknown items are skipped; malformed trailing
     /// bytes end the parse.
     pub fn parse(bytes: &[u8]) -> Self {

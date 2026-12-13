@@ -941,6 +941,8 @@ fn candidate(vid: u16, pid: u16, interfaces: &[(i32, u16, u16)]) -> Candidate {
                 interface_number: *n,
                 usage_page: *page,
                 usage: *usage,
+                input_reports: Vec::new(),
+                output_reports: Vec::new(),
             })
             .collect(),
     })
@@ -950,11 +952,12 @@ fn candidate(vid: u16, pid: u16, interfaces: &[(i32, u16, u16)]) -> Candidate {
 fn detector_table_order_and_matching() {
     let table = *super::super::HID_DETECTORS;
     let names: Vec<&str> = table.iter().map(|d| d.name()).collect();
-    assert_eq!(names.first(), Some(&"msi_mysticlight"));
+    let code = super::super::CODE_DETECTORS.len();
+    assert_eq!(&names[..code], &["by_relay_keyboard", "msi_mysticlight"]);
     assert_eq!(names.last(), Some(&"lamparray"));
     // Code detectors, packs, generic class detectors, LampArray.
     let generic = super::super::GENERIC_DETECTORS.len();
-    let packs: Vec<&str> = names[1..names.len() - 1 - generic].to_vec();
+    let packs: Vec<&str> = names[code..names.len() - 1 - generic].to_vec();
     assert_eq!(names[names.len() - 1 - generic], "logitech_hidpp");
     let mut sorted = packs.clone();
     sorted.sort_unstable();
