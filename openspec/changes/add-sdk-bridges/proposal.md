@@ -31,11 +31,11 @@ Two things make this harder than another driver:
   other driver: `sdk_icue`, `sdk_chroma`, `sdk_logitech`, `sdk_gamesense`, `sdk_aura`,
   `sdk_mysticlight`, `sdk_wooting`.
 - **Ownership.** One writer per physical device. `[bridges.<name>] prefer = "native" | "bridge"`
-  (default `native`) and `skip = [name globs]` decide between a native driver and a bridge.
+  (default `native`), `skip` and `include` (name globs) decide between a native driver and a bridge.
 - **Status.** `lightsmith bridge status`, daemon warnings and device hints say what is missing:
   no host, vendor app not installed, vendor app not running, SDK switched off in the vendor app.
 - **Autostart.** `lightsmith bridge autostart enable|disable|status` manages a per-user Run entry
-  that starts the host at sign-in. No elevation.
+  that starts the host at sign-in through a window-less launcher, `lightsmith-bridge.exe`. No elevation.
 - **Docs.** `docs/protocols/sdk-bridges.md` (the SDK facts and licences), `docs/supported-devices.md`,
   `docs/cli.md`, `docs/protocol.md`, `docs/PLAN.md` §18h.
 

@@ -1,23 +1,25 @@
 # Design
 
 Background: docs/PLAN.md §2 (why a daemon), §18g (experimental drivers), §18h (this round).
-Contracts: `openspec/config.yaml`, "SDK bridge contracts".
+Contracts: `openspec/config.yaml`, "SDK bridge contracts". This design was reviewed by Claude
+Opus 5.5 before any code was written; the review's blockers are folded in below and marked
+"(review)".
 
 ## D1. Where the SDKs run: a user-session bridge host
 
-**Decision.** Vendor SDKs are loaded only by `lightsmith bridge run`, a process in the signed-in
-user's session, at the user's integrity level. It is a client of the daemon on the existing pipe.
-The daemon (session 0, LocalSystem) holds no vendor code and makes no call into a user process.
+**Decision.** Vendor SDKs are loaded only by the bridge host, a process in the signed-in user's
+session at the user's integrity level. It is a client of the daemon on the existing pipe, through
+`lightsmith-client` (so it opens the pipe with identification-level impersonation and verifies
+the server like every client). The daemon (session 0, LocalSystem) holds no vendor code and makes
+no call into a user process.
 
 The same path is used when the daemon is `lightsmithd run` in the user's session, so there is one
 code path to test. `lightsmith --standalone` has no pipe and does not support bridges.
 
 **Why the host connects to the daemon and not the other way round.** A LocalSystem process that
 opens a pipe created by a user process can be impersonated by that process unless every open is
-done with an identification-level impersonation flag, and one mistake is a local privilege
-escalation. The existing direction (user connects to the service pipe, service checks nothing but
-the DACL) is already reviewed and adds no new trust: any interactive user may already set every
-light.
+done with an identification-level flag, and one mistake is a local privilege escalation. The
+existing direction adds no new trust: any interactive user may already set every light.
 
 **Alternatives considered.**
 - *Load the SDKs in the service.* Does not work: iCUE, Chroma, G HUB, GG and Aura are reachable
@@ -31,114 +33,180 @@ light.
   pipe server and couples frame delivery to the event queue's overflow rule. Long-polling uses
   the request path that exists.
 
-**Crash and hang isolation.**
-- `lightsmith bridge run` is a supervisor. It starts `lightsmith bridge run --worker` as a child
-  and restarts it with backoff (1 s doubling to 60 s, reset after 5 minutes up) when it exits
-  abnormally. A vendor DLL that crashes kills only the worker.
-- In the worker every bridge has its own thread. SDK calls are made only on that thread. The
-  main thread watches a per-bridge "busy since" stamp; a call that runs longer than 10 s marks
-  the bridge `error` ("the vendor SDK stopped answering") and the worker exits with a restart
-  code once, so the supervisor starts a clean process. A bridge that hangs twice in a row is left
-  out until the host is restarted by the user.
-- The daemon only queues frames. Nothing in the daemon waits on the host: `bridge.poll` waits on
-  a condition variable for at most the `wait_ms` the host asked for (capped at 2000).
+**Processes.**
+- `lightsmith bridge run` is the **supervisor**. It holds no daemon connection and loads no SDK.
+  It starts `lightsmith bridge run --worker` in a job object with kill-on-close, with the
+  worker's stdout as an anonymous pipe.
+- The **worker** holds the one daemon connection, used only for `bridge.*` calls (it never
+  subscribes to events). Every bridge has its own thread; SDK calls are made only there. Each
+  bridge thread keeps one pending frame per device (newest wins), so a slow SDK cannot grow memory.
+- **Watchdog (review).** The worker writes one line to the supervisor pipe every second
+  (heartbeat) and one before and after every vendor call (`enter <bridge>`, `leave <bridge>`).
+  When a bridge has been inside a call for 10 s, or heartbeats stop for 10 s, the supervisor
+  terminates the worker (`TerminateProcess`: a process stuck in a vendor call cannot exit
+  cleanly) and starts a new one. A crash is attributed to the bridge that was inside a call.
+  A bridge with two crashes or hangs within 10 minutes is passed to the next worker as
+  `--without <bridge>` and reported as `error` ("the vendor SDK crashed or stopped answering")
+  until the supervisor is restarted.
+- Restart backoff: 1 s doubling to 60 s, reset after 5 minutes up.
+- **Giving control back.** The worker releases every device and disconnects every SDK on Ctrl+C,
+  on the console logoff and shutdown events, and when it loses the daemon connection for more
+  than 5 s. After a kill nothing can be released; `docs/protocols/sdk-bridges.md` says per SDK
+  what the vendor app does when its client dies.
+- **Sleep and vendor app restarts (review).** On resume from sleep and on any SDK error the
+  bridge thread reconnects its SDK, lists devices again and the worker re-attaches. The daemon
+  re-sends the last frame of every device on each attach (D3).
+- **Elevation.** The host refuses to start elevated unless `--allow-elevated` is given. The
+  Mystic Light SDK needs an elevated caller, so `sdk_mysticlight` works only in a host the user
+  started elevated with that flag; in a normal host it reports `error` with that hint. Autostart
+  never elevates.
+- The daemon only queues frames. Nothing in the daemon waits on the host.
 
 ## D2. IPC
 
-All four methods need the `bridges` capability. A daemon without it answers `unsupported`.
+All four methods need the `bridges` capability; a daemon without it answers `unsupported`. An
+older daemon rejects client kind `bridge` at hello; the host reports "the Lightsmith service is
+older than this bridge host" and exits.
 
 ```
-bridge.config {}                       -> {bridges: [{name, driver, enabled, prefer, skip: [glob]}],
-                                           poll_wait_ms, stale_after_ms}
-bridge.attach {host: {pid, version}, generation?,
+bridge.config {protocol: 1}  -> {protocol: 1, bridges: [{name, driver, enabled}],
+                                 poll_wait_ms, stale_after_ms}
+bridge.attach {protocol: 1, host: {version},
                bridges: [{name, state, message?, hint?, devices: [BridgeDevice]}]}
-                                       -> {token, generation,
-                                           devices: [{bridge, key, id, state, reason?}]}
-bridge.poll   {token, wait_ms, results?: [{bridge, key, seq, ok, message?}]}
-                                       -> {commands: [BridgeCommand], reattach: bool}
-bridge.status {}                       -> {host: {attached, pid?, version?, since?},
-                                           bridges: [{name, driver, enabled, prefer, state,
-                                                      message?, hint?, devices: [...]}]}
+                             -> {devices: [{bridge, key, id, state, reason?}]}
+bridge.poll   {wait_ms, results?: [{bridge, key, seq, ok, message?}]}
+                             -> {commands: [BridgeCommand]}
+bridge.status {}             -> {host: {attached, pid?, user?, version?, since?},
+                                 bridges: [{name, driver, enabled, prefer, state, message?,
+                                            hint?, devices: [{key, id?, name, kind, led_count,
+                                                              state, reason?}]}]}
 ```
 
-- `BridgeDevice`: `{key, name, vendor, kind, model?, usb?: {vid, pid}, serial?, zones: [{name,
-  leds} | {name, rows, cols}]}`. `key` is the host's stable name for the device inside one bridge
-  (the SDK's device id, hashed if it is long). At most 64 devices per bridge and 4096 LEDs per
-  device; more is `invalid_params`.
-- Bridge `state`: `ok`, `app_missing` (the vendor app or its SDK library is not installed),
-  `app_not_running`, `sdk_disabled` (the app is running but refuses third-party control),
-  `error`. The daemon adds `disabled` (driver gated off) and `no_host`.
-- `BridgeCommand`: `{bridge, key, seq, kind: "frame", colors: "<hex, 6 digits per LED>"}` or
-  `{bridge, key, seq, kind: "release"}` (give the device back to the vendor app).
+- A `protocol` other than 1 is `unsupported`, reason `bridge_protocol`.
+- **The host is its connection (review).** `bridge.attach` binds the host to the pipe connection
+  it arrived on. `bridge.poll` is accepted only on that connection; elsewhere it is
+  `invalid_params`, reason `bridge_not_attached`. When the connection closes the host is detached
+  at once. A connection that stays open but has not polled for `stale_after_ms` (10 000) is
+  treated as detached too. There is no token. To make this possible `ClientInfo` gains the
+  daemon-assigned connection id, and the session guard tells the hub when it drops.
+- **One host, and it belongs to the console user (review).** In service mode `bridge.attach` is
+  accepted only from a client whose session (`GetNamedPipeClientSessionId`) is the active console
+  session; otherwise `permission_denied`, reason `bridge_not_console_session`. When the console
+  session changes, the hub detaches the old host. A second attach while a host is attached is
+  `already_exists`, reason `bridge_host_attached`. In `run` mode the pipe is owner-only and no
+  session check is made. The host's pid and user in `bridge.status` come from the pipe
+  (`GetNamedPipeClientProcessId`), never from the params.
+- **Rate limit.** `bridge.attach` is accepted at most once per second and ten times per minute per
+  daemon; more is `rate_limited`.
+- **`BridgeDevice`:** `{key, name, vendor, kind, model?, usb?: {vid, pid}, serial?,
+  min_frame_interval_ms?, zones: [{name, leds} | {name, rows, cols}]}`.
+- **Limits (review), all `invalid_params`:** at most 7 bridges, names unique and enabled; at most
+  64 devices per bridge; `key` 1–64 characters of `[A-Za-z0-9._-]`, unique in its bridge; device
+  name at most 128 characters, zone name at most 64; at most 64 zones per device, each at least
+  1 LED; matrix rows and columns at most 64; at most 4096 LEDs per device and 32 768 per attach;
+  `min_frame_interval_ms` 16–1000 (default 33). Control and Unicode format characters are removed
+  from every text field before it is stored.
+- Bridge `state` from the host: `ok`, `app_missing`, `app_not_running`, `sdk_disabled`, `error`.
+  The daemon adds `disabled` (driver gated off) and `no_host`.
+- **`BridgeCommand`:** `{bridge, key, seq, kind: "frame", colors}` or `{bridge, key, seq, kind:
+  "release"}`. `colors` is lowercase hex, exactly 6 characters per LED, LEDs in the order of the
+  offered zones (matrix zones row-major). `seq` increases per device. A `frame` after a `release`
+  takes control again.
+- **Poll.** `wait_ms` is clamped to 2000. The call returns as soon as a command is pending, after
+  waiting up to 8 ms more to batch other devices' frames. An answer carries at most 768 KiB of
+  colour data; frames that do not fit stay pending and are served first next time, so no answer
+  can exceed the 1 MiB frame limit. The daemon keeps one pending frame per device (newest wins).
+- **Results.** At most one per device per poll; a result for an older `seq` is ignored. `ok:
+  false` sets the device to `error` with the message; the next `ok: true` clears it. For `sdk`
+  devices the mutation outcome `applied` means "handed to the host".
 - `bridge.attach` replaces everything this host offered before. The host calls it at start and
-  whenever a bridge's state or device list changes. `token` is a random 128-bit hex string; a
-  poll with an unknown token gets `reattach: true` and no commands.
-- **One host.** A second `bridge.attach` while another host is live is refused with
-  `already_exists`, reason `bridge_host_attached`. A host is live while it polls: it is stale
-  when no poll arrived for `stale_after_ms` (10 000). A stale host is replaced silently.
-- **Frames are coalesced.** The daemon keeps one pending frame per device, the newest. A slow SDK
-  drops frames; it never builds a queue.
-- **Who may attach.** Any client that passes the pipe DACL, as for `state.set_color`. A host can
-  publish device records and receive colours; it cannot read or change anything else. Names are
-  length-capped and stripped of control characters before they are published.
-- Client kind `bridge` is added to `daemon.hello`. `daemon.status` lists the host like any client.
+  whenever a bridge's state or device list changes.
 
 ## D3. Daemon side: the `sdk` bus
 
 - `lightsmith-drivers::sdk` holds everything portable: the `SdkBackend` trait (D6), the wire
   conversion to `DeviceInfo`, the proxy `Device` and the `SdkLink` trait the proxy writes to. A
   new `Candidate::Sdk` variant carries one offered device.
-- `lightsmith-engine::bridge` holds the hub: host session, pending frames, ownership (D4),
-  status, and the `Bus` implementation named `sdk`. Its detector table has one static detector
-  per bridge driver, all `Stability::Experimental`, so `[drivers]` gates them like any driver.
-- Device ids: `sdk:0000:0000:<bridge>-<hash12>` where the hash is over the bridge name and the
-  device key. Ids stay the same across host restarts as long as the SDK's device id does.
-- Device shape: Direct only, per-LED, RGB, no hardware modes, no properties, no resizable zones,
-  `min_frame_interval` 33 ms (50 ms for `sdk_chroma` and `sdk_gamesense`, which are HTTP).
-- **Lifecycle.**
-  - Host attaches: the hub records the devices and fires the bus change notifier; the engine's
-    ordinary rescan opens them.
-  - Host goes stale or its bridge reports a state other than `ok`: the proxy's writes fail with
-    `device_io`, reason `offline`. The devices stay listed as `offline` with a hint, keep their
-    desired state and take it again when the host is back (the existing deferred path).
-  - Host attaches without a device it offered before: the device is removed.
-  - Daemon shutdown or `on_exit`: the hub queues `release` for every device.
-- With an `sdk_*` driver enabled and no live host, `daemon.status` carries the warning
-  `bridge_host_missing` with the command that starts the host.
+- `lightsmith-engine::bridge` holds the hub: the host connection, pending frames, ownership (D4),
+  status, and the `Bus` implementation named `sdk`, which the engine adds next to the buses from
+  `lightsmith_drivers::buses()` (also under a test instance). Its detector table has one static
+  detector per bridge driver, all `Stability::Experimental`, so `[drivers]` gates them.
+- Device ids: `sdk:0000:0000:<bridge>-<hash12>`. `<bridge>` comes from the daemon's fixed list,
+  the hash is over the bridge name and the device key; two keys with the same hash get `-2`,
+  `-3` suffixes in key order.
+- Device shape: Direct only, per-LED, RGB, no hardware modes, no properties, no resizable zones.
+- **Lock order:** `rescan_lock`, then `devices`, then the hub lock. The hub lock is never held
+  while calling into the engine; `Bus::scan` copies a snapshot under it and returns.
+- **Lifecycle (review).** The engine did not behave as the first draft assumed; these changes make
+  the requirement true:
+  - The hub keeps every device of the last attach while the host is away, so `scan` still returns
+    them and they are not removed as "gone". A device that fails its first open with reason
+    `offline` is published with its real zones (new `Detector::offline_info`).
+  - When the host detaches, goes stale or a bridge leaves `ok`, the hub asks the affected workers
+    to re-apply. The proxy write fails with `device_io`, reason `offline`, and the worker
+    publishes `offline` with the hint and no `device.error` event (`Worker::fail` now classifies
+    the error with `classify_open_error`).
+  - The proxy's reopen asks the hub for the device's current record by id, so a re-attach with a
+    new layout is not opened with the old one.
+  - The hub keeps the last frame per device and queues it again on every attach and every bridge
+    transition to `ok`.
+  - A state change while the device is `offline` is recorded and returns `deferred`, as for any
+    offline device.
+  - An attach that no longer offers a device removes it (explicit `remove_device`, not the "gone"
+    scan logic).
+- **Scans.** Attach and bridge state changes trigger a scan of the `sdk` bus only, plus the
+  ownership pass; they do not rescan HID or the network.
+- **Shutdown (review).** The pipe server closes connections before the engine stops, so the
+  daemon cannot deliver a release at shutdown. `on_exit` for `sdk` devices is therefore always
+  "release", and it is the host that performs it when it loses the daemon (D1). The hub wakes
+  waiting polls at shutdown.
+- With an `sdk_*` driver enabled and no host attached, `daemon.status` carries the warning
+  `bridge_host_missing`. Its hint is "no user is signed in" when there is no console session, and
+  otherwise names `lightsmith bridge run` and `lightsmith bridge autostart enable`.
 
 ## D4. One writer per device
 
-A bridge device and a native device may be the same hardware. The SDKs mostly do not give USB
-ids, so the rule works on the brand and the device kind, and on exact ids when the SDK has them.
+A bridge device and a native device may be the same hardware. Most SDKs do not give USB ids, and
+three of them (Chroma, Logitech, GameSense) address a whole device class at once: their one
+"keyboard" writes every keyboard of the brand. The first draft matched by vendor id and kind and
+required the native device to be `ok`; the review showed that this flaps and leaves two writers.
+The rules are now deliberately coarse and never depend on a native device's momentary status.
 
 Every bridge has a fixed list of USB vendor ids (iCUE `1b1c`; Chroma `1532`; Logitech `046d`;
-GameSense `1038`; Aura `0b05`; Mystic Light `1462`, `0db0`; Wooting `31e3` and the Wooting
-product ids under `03eb`).
+GameSense `1038`; Aura `0b05`; Mystic Light `1462`, `0db0`; Wooting `31e3` and the Wooting product
+ids under `03eb`). A native device "belongs to the brand" when its id carries one of them. Kinds
+are compared in groups: {keyboard}, {mouse}, {mousepad}, {headset, speaker, microphone},
+{motherboard, dram, gpu, cooler, fan_hub, led_strip, light, other, system}.
 
-`[bridges.<name>] prefer` decides, per bridge:
+- **R1, exact match.** When the SDK gives a USB vendor and product id and a native device has the
+  same ids, the two are one device and `prefer` picks the writer.
+- **R2, `prefer = "native"` (default).** Without an exact match, a bridge device is published
+  only when the brand has no native device in the same kind group, in any status, including one
+  that is still opening or is `busy`. Otherwise it is `suppressed` and `bridge.status` names the
+  native device.
+- **R3, `prefer = "bridge"`.** The whole brand goes to the bridge: after the bridge has been `ok`
+  with at least one device for 10 s, native devices of the brand on the `hid` bus are closed and
+  removed (explicit `remove_device`) and not opened again. The brand is given back, by a rescan,
+  30 s after the bridge stopped being `ok` or the host was lost. The delays stop flapping.
+- **R4, per-device overrides.** `skip = [name globs]` never publishes matching bridge devices.
+  `include = [name globs]` publishes matching bridge devices whatever R1 and R2 say; the user
+  takes responsibility for a double writer there.
 
-- **`native` (default).** A bridge device is *suppressed* (not published, listed by
-  `bridge.status` with the native device's id) while a native device with status `ok` exists
-  that has the same USB vendor and product id when the bridge device has them, otherwise one of
-  the bridge's vendor ids and the same kind. A native device that is `busy` or `access_denied`
-  (the vendor app holds it) does not suppress: then the bridge is the only writer that works.
-- **`bridge`.** While the host is live and the bridge is `ok`, HID candidates with one of the
-  bridge's vendor ids are not opened by native drivers, and ones already open are closed and
-  removed. They come back on the next rescan after the bridge stops being `ok`.
+So the answer to "the vendor app holds my device, native shows `busy`" is one line:
+`[bridges.<name>] prefer = "bridge"`. The `busy` hint for a brand whose bridge driver is enabled
+says exactly that instead of "quit the vendor app".
 
-`[bridges.<name>] skip = ["<name glob>", ...]` never publishes matching bridge devices, whatever
-`prefer` says. `[drivers] disable` already switches a native driver off. Together these give
-per-brand and per-device control.
+Ownership is re-evaluated on attach, on every rescan and whenever a native device of a bridge
+brand is added or removed. The bridge's own non-HID devices (DRAM and GPU lighting reached
+through iCUE, Aura or Mystic Light) have no native twin today; when SMBus and I2C drivers land
+they join R2 through their kind group.
 
-Ownership is re-evaluated on every rescan and on every attach. A change removes one device and
-publishes the other; the desired state is keyed by device id, so the two are separate entries.
+The two device ids have separate desired states; when ownership flips, the hint of the newly
+published device says that its state was last set under the other id.
 
-**Alternative considered:** match by USB serial. Only iCUE gives serials, and not for all devices.
-
-The vendor app itself still drives its own effects. That is the existing
-`diagnostics.conflicts` case and is not changed: with a bridge the vendor app is expected to run,
-so its conflict entry is reported with severity lowered to information for brands whose bridge is
-`ok`. (Implemented as a hint text change only; the entry stays.)
+**Alternatives considered:** match by USB serial (only iCUE gives serials, and not for all
+devices); a `yielded` device status that parks a native worker while the vendor app holds the
+device (a new wire status for one case; `prefer = "bridge"` covers it).
 
 ## D5. What the user sees
 
@@ -149,8 +217,7 @@ so its conflict entry is reported with severity lowered to information for brand
   - `no_host`: run `lightsmith bridge run`, or `lightsmith bridge autostart enable` once.
   - `app_missing`: names the vendor application to install.
   - `app_not_running`: names the application to start.
-  - `sdk_disabled`: names the setting in the vendor application (for example iCUE: Settings,
-    "Enable SDK").
+  - `sdk_disabled`: names the setting in the vendor application.
 - Nothing a bridge does can stop the daemon from starting or answering: with no host there is no
   `sdk` device and one warning.
 
@@ -159,32 +226,44 @@ so its conflict entry is reported with severity lowered to information for brand
 `SdkBackend` (in `lightsmith-drivers::sdk`): `name`, `connect` (errors carry the state as the
 error reason and a hint), `devices`, `write(key, colours)`, `flush`, `tick` (heartbeat),
 `release(key)`, `disconnect`. Windows FFI is behind `cfg(windows)`; request builders, JSON bodies,
-struct layouts and device mapping are pure and tested on every OS.
+struct layouts and device mapping are pure and tested on every OS. Device keys must be stable
+across restarts; each backend documents what its key is.
 
 | Driver | SDK | Transport | Notes |
 | --- | --- | --- | --- |
-| `sdk_icue` | iCUE SDK v4 | `iCUESDK.x64_2019.dll` from the iCUE install | per-LED with positions; exclusive control requested, released on exit |
-| `sdk_chroma` | Razer Chroma SDK | local REST `http://localhost:54235/razer/chromasdk` | one device per Chroma device class (keyboard grid 6x22, mouse 9x7, mousepad 15, headset 5, keypad 4x5, Chroma Link 5); heartbeat every 5 s |
-| `sdk_logitech` | Logitech LED SDK | `LogitechLedEnginesWrapper.dll` from G HUB / LGS | per-key bitmap 21x6 and zone lighting; one device per device class |
-| `sdk_gamesense` | SteelSeries GameSense | local HTTP, address from `coreProps.json` | per-key bitmap 22x6 and zone events; heartbeat under the 15 s timeout |
-| `sdk_aura` | ASUS Aura SDK | COM `aura.sdk`, late bound | one device per Aura device, one LED per light |
-| `sdk_mysticlight` | MSI Mystic Light SDK | `MysticLight_SDK_x64.dll` | the SDK needs an elevated caller: in a normal host it reports `error` with that hint |
-| `sdk_wooting` | Wooting RGB SDK | `wooting-rgb-sdk64.dll` if present | 6x21 grid per keyboard |
+| `sdk_icue` | iCUE SDK v4 | `iCUESDK.x64_2019.dll` from the iCUE install | per-LED; key = SDK device id |
+| `sdk_chroma` | Razer Chroma SDK | local REST | one device per Chroma class; heartbeat |
+| `sdk_logitech` | Logitech LED SDK | `LogitechLedEnginesWrapper.dll` from G HUB / LGS | per-key bitmap and zones; one device per class |
+| `sdk_gamesense` | SteelSeries GameSense | local HTTP, address from `coreProps.json` | per-key bitmap and zone events; heartbeat |
+| `sdk_aura` | ASUS Aura SDK | COM `aura.sdk`, late bound | one device per Aura device; key = type, name and ordinal |
+| `sdk_mysticlight` | MSI Mystic Light SDK | `MysticLight_SDK_x64.dll` | elevated host only (D1) |
+| `sdk_wooting` | Wooting RGB SDK | `wooting-rgb-sdk64.dll` if present | grid per keyboard |
 
-Library search is limited to the vendor's install folder (from the registry or the documented
-path) and an absolute path is loaded: never the current directory or `PATH`.
+**Loading vendor code safely (review).**
+- A library is loaded only by absolute path from the vendor's install location, with
+  `LoadLibraryExW` and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32`, never
+  through the current directory or `PATH`.
+- Before loading, the file's Authenticode signature is verified (`WinVerifyTrust`) and the signer
+  name is compared with the vendor's. A failure is state `error` and nothing is loaded. Wooting's
+  SDK DLL is open source and may be unsigned: it is loaded only from the Wootility install folder
+  or a path the user sets in `[bridges.wooting] library`.
+- HTTP bridges talk to loopback only: the Chroma session URI and the GameSense address must
+  resolve to `localhost`, `127.0.0.1` or `::1`, otherwise state `error`.
 
-A loopback backend `sdk_loopback` (keeps frames in memory, writes them to a file when
-`LIGHTSMITH_BRIDGE_LOOPBACK` names one) exists for tests and for checking the path end to end on
-a machine with no vendor app. It is offered only when `LIGHTSMITH_INSTANCE` is set.
+A loopback backend `sdk_loopback` (keeps frames in memory and appends them to the file named by
+`LIGHTSMITH_BRIDGE_LOOPBACK`) exists for tests and for checking the path end to end on a machine
+with no vendor app. It exists only when `LIGHTSMITH_INSTANCE` is set, in the daemon and the host.
 
 ## D7. Autostart
 
 `lightsmith bridge autostart enable` writes the per-user value `Lightsmith Bridge` under
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`:
-`conhost.exe --headless "<full path>\lightsmith.exe" bridge run`. `disable` deletes it; `status`
-reports it. Per-user, no elevation, nothing machine-wide. The host exits quietly with code 0
-when the daemon reports no enabled bridge, and waits with backoff while the daemon is not running.
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with the full path of
+`lightsmith-bridge.exe`, a small window-less launcher built from the `lightsmith-cli` package and
+installed next to `lightsmith.exe`. It starts `lightsmith.exe bridge run` with no console window
+and waits for it. (The first draft used `conhost.exe --headless`, which is undocumented.)
+`disable` deletes the value; `status` reports it, and reports `stale` when the named file no
+longer exists. Per-user, no elevation, nothing machine-wide. The host exits with code 0 when the
+daemon reports no enabled bridge and waits with backoff while the daemon is not running.
 
 ## D8. Risks
 
@@ -192,4 +271,5 @@ when the daemon reports no enabled bridge, and waits with backoff while the daem
   are unit-tested against the documented sizes; none was run against a vendor app.
 - **Vendor apps change.** Each backend checks the SDK's version call where one exists and reports
   `error` instead of calling into an unknown version.
-- **A host other than ours attaches.** It can only offer fake devices to the user who started it.
+- **Class-based SDKs cannot address one device.** With Chroma, Logitech and GameSense, two
+  keyboards of the brand show the same colours. Documented in `docs/supported-devices.md`.

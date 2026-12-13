@@ -22,13 +22,23 @@ SHALL be gated by `[drivers]` exactly like any other driver.
 
 ### Requirement: SDKs are loaded from the user's install
 A bridge SHALL load its vendor library only by absolute path from the vendor's install location
-(found through the registry or the vendor's documented folder), or reach the vendor's documented
-local endpoint. It SHALL NOT search the current directory or `PATH`, and Lightsmith SHALL NOT ship
-vendor libraries.
+(found through the registry or the vendor's documented folder), with a library search limited to
+that folder and the system folder. Before loading it SHALL verify the file's Authenticode
+signature and that the signer is the vendor (the open-source Wooting library is exempt and is
+loaded only from the Wootility folder or the configured `library` path). An HTTP bridge SHALL talk
+only to a loopback address. Lightsmith SHALL NOT ship vendor libraries.
 
 #### Scenario: Library missing
 - **WHEN** the vendor library is not at the vendor's install location
 - **THEN** the bridge reports `app_missing` and no library is loaded
+
+#### Scenario: Signature mismatch
+- **WHEN** the library at the vendor's location is unsigned or signed by someone else
+- **THEN** the bridge reports `error` and the library is not loaded
+
+#### Scenario: Endpoint not local
+- **WHEN** `coreProps.json` or the Chroma session answer names an address that is not loopback
+- **THEN** the bridge reports `error` and sends nothing to that address
 
 ### Requirement: Devices map onto the device model
 Each bridge SHALL offer its devices with a Lightsmith kind, a name, the vendor and zones: a matrix
@@ -46,8 +56,9 @@ SDK device types with no matching kind SHALL map to `other`.
 ### Requirement: Bridges carry colours only and give control back
 A bridge SHALL call only the SDK functions that connect, list devices, take control, set colours
 and release control. It SHALL NOT call functions that save profiles, change device settings or
-update firmware. On `release`, on host exit and on daemon shutdown it SHALL release control so the
-vendor application resumes its own lighting.
+update firmware. On `release` and on host stop it SHALL release control so the vendor
+application resumes its own lighting. Each backend SHALL use a device key that stays the same
+across host restarts.
 
 #### Scenario: Host exit
 - **WHEN** the host receives Ctrl+C
