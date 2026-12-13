@@ -1039,6 +1039,17 @@ gaps, with no further questions. These decisions were made by the manager of the
     transfers), ROG Claymore, SteelSeries Rival 5 and Arctis Nova 3: no volatile path, or the
     sources disagree on whether a packet saves.
   - Razer Seiren V3 Mini: no public source documents its lighting; it needs a USB capture.
+  - Written as packs but held back after the author's own review found claims the sources do
+    not support (branch `t3/protocol-packs-round3`, not merged): Sony DualSense and DualShock 4
+    over USB (HID interface filter unconfirmed, one invented init packet), ITE 8291 and the
+    Clevo light bar (8 or 9 byte report framing unconfirmed), ITE 829x (an init packet no
+    source sends), Lenovo Legion Go (the colour command is a profile write), Legion legacy
+    per-key (LED ids of all layouts merged), Alienware AW410K / AW510K (a mode sent without its
+    commit) and the Fifine microphones (the command byte is the firmware-update trigger on the
+    chip vendor's stock firmware). Each needs a capture or a second source before it ships.
+  - Not packable: Alienware AW-ELC zones, Lenovo Spectrum keyboards, Legion tower boards,
+    AW3423DWF, and Bluetooth Sony controllers (CRC-32).
+  - SteelSeries Apex Pro TKL, Apex 9 TKL and Apex 9 Mini: need a firmware-version probe.
   - Partner GPU lighting: waits for the I2C layer of round 2.
 - **Helpers.** Research and packs were written by GLM models through T3 (at most three at a
   time because of provider rate limits), hard parts and reviews by Claude Opus. Helper commits
