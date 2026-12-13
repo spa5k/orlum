@@ -310,3 +310,31 @@ Data-driven HID "protocol pack" candidates (fixed templates + colour offsets + n
 Needs real code: Gen 2 A1 (request/response with ack matching, 3-packet streaming frames, 40 ms scheduler, topology discovery, flash-save avoidance), ARGB controller `2516:1011` direct streaming (packet counter + last-packet flag) and the firmware-gate check, keyboards V2/V3 (per-model init sequences, chunked colour uploads, register maps, dongle packetisation), and any future MasterLiquid work (unknown protocol — needs captures via the device-support kit first).
 
 Avoid entirely in v1: `0xB0` save on Gen 2 A1, `50 55` save on keyboards/mice, `54 81 01` save on MM712 — all persist state to flash. None of the documented families need a keepalive except Gen 2 A1's realtime scheduler (a soft 40 ms cadence, not a liveness requirement).
+
+## Corrections found while writing the packs (round 3)
+
+A second pass over OpenRGB while checking the LED controllers and the Wraith Prism for protocol
+packs found these errors in the sections above. Where the two disagree, this section wins. No
+Cooler Master device fits the pack format yet.
+
+- Small ARGB (family 1, `2516:1000`): the direct data packet is
+  `00 <packet | 0x80 on the last> 10 02 FF <led count> <RGB...>`; the layout above omits the
+  `FF` zone byte. Like the `2516:1011` controller, the first packet carries 59 colour bytes and
+  every later one 63, with a running packet counter and a last-packet flag.
+- ARGB LED controller (family 1, `2516:1011`): the direct data packets are not uniform either.
+  The first has a 5-byte header and 20 LEDs, every later one a 2-byte header and 21 LEDs.
+- RGB LED controller (`2516:004f`, family 1 intro and the LED controller table): every mode
+  change in OpenRGB's driver, including the per-port "Custom" colours, ends with `00 50 55`.
+  That is the command OpenRGB's Cooler Master keyboard and mouse drivers send from their
+  `SaveActiveProfile` / `SaveProfile` functions (the save command listed under the keyboards
+  and mice above), so no volatile per-port colour path is known for this device.
+- Wraith Prism (family 8): the ring has 15 LEDs, not 8 (ids `0x08` to `0x02`, then `0x10` to
+  `0x09`). The direct packets carry `<id> <R> <G> <B>` for each LED (4 bytes per LED) in two
+  packets, logo and fan first, then the ring. Every write is followed by a blocking `hid_read`
+  with no timeout, and the hardware effects take their speed bytes from per-effect lookup
+  tables.
+- Gen 2 A1 (family 2): OpenRGB's driver is a stateful client. It discovers a topology per port
+  (Gen1 or Gen2 with subports), acknowledges every command, switches port generation with
+  delays, and enters realtime mode with a preamble of acknowledged commands and black frames
+  before a 40 ms scheduler thread takes over. None of its colour paths fits fixed templates.
+- liquidctl (sources): confirmed, it has no Cooler Master or Wraith Prism driver at all.

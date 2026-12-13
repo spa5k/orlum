@@ -1,0 +1,197 @@
+# Thermaltake Riing Quad controllers (264a:2260 .. 264a:2270 and 264a:232b, one id per unit of
+# the daisy chain): per-LED colours on five ports.
+#
+# Protocol facts from OpenRGB (Controllers/ThermaltakeRiingController/
+# ThermaltakeRiingControllerDetect.cpp, ThermaltakeRiingQuadController/
+# ThermaltakeRiingQuadController.cpp / .h and RGBController_ThermaltakeRiingQuad.cpp, all
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 193-byte output reports whose
+# first byte is the report id 0x00, zero-padded. Init [0x00, 0xfe, 0x33] at the start of a
+# session, followed by one 193-byte input read (250 ms timeout). Per port, direct mode:
+# [0x00, 0x32, 0x52, port, 0x24, LEDs...] with ports numbered from 1, colours in G, R, B
+# order, up to 60 LEDs. The controller only stays in direct mode while reports keep coming:
+# OpenRGB re-sends all five port buffers once 3 seconds have passed without an update, so
+# the pack re-sends the frame every 2 seconds (keepalive_ms). OpenRGB has no hardware
+# effects for this controller, and neither has this pack.
+# The detector registers these ids without an interface or usage filter; each unit of a
+# chain has its own id (0x2260 + unit - 1, plus 0x232b). No source gives an LED count for a
+# Riing Quad fan, so a zone is 60 LEDs (the source's maximum) until resized.
+# Never sent: the controller save command 0x32 0x53 and any fan-speed report.
+# Nothing here writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "thermaltake_riing_quad"
+name = "Thermaltake Riing Quad (TT RGB Plus)"
+vendor = "Thermaltake"
+status = "experimental"
+notes = "docs/protocols/thermaltake.md"
+min_frame_interval_ms = 33
+keepalive_ms = 2000
+
+[[zone]]
+name = "Fan Header 1"
+leds = 60
+resizable = [1, 60]
+params = { port = 1 }
+
+[[zone]]
+name = "Fan Header 2"
+leds = 60
+resizable = [1, 60]
+params = { port = 2 }
+
+[[zone]]
+name = "Fan Header 3"
+leds = 60
+resizable = [1, 60]
+params = { port = 3 }
+
+[[zone]]
+name = "Fan Header 4"
+leds = 60
+resizable = [1, 60]
+params = { port = 4 }
+
+[[zone]]
+name = "Fan Header 5"
+leds = 60
+resizable = [1, 60]
+params = { port = 5 }
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2260)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2260
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2261)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2261
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2262)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2262
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2263)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2263
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2264)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2264
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2265)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2265
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2266)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2266
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2267)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2267
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2268)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2268
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2269)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2269
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x226A)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x226a
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x226B)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x226b
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x226C)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x226c
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x226D)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x226d
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x226E)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x226e
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x226F)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x226f
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x2270)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x2270
+
+[[device]]
+name = "Thermaltake Riing Quad (PID 0x232B)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x232b
+
+[direct]
+order = "grb"
+scope = "zone"
+
+# Start of the session.
+[[direct.init]]
+len = 193
+data = [0x00, 0xfe, 0x33]
+reply = { read = "input", len = 193, timeout_ms = 250 }
+
+# One port's LEDs in direct mode (0x24): G, R, B.
+[[direct.packet]]
+len = 193
+data = [0x00, 0x32, 0x52, "port", 0x24, "colors"]
+
+# Five ports of 60 LEDs: the init report, then one direct report per port.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#0a0b0c"
+expect = [
+  "00 fe 33 ..",
+  "00 32 52 01 24 00 ff 00 ff 00 00 00 00 ff 34 12 56 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 02 24 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 03 24 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 04 24 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 05 24 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c .."
+]

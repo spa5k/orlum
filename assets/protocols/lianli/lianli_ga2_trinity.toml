@@ -1,0 +1,361 @@
+# Lian Li GA II Trinity / Trinity Performance AIO (0416:7373, 0416:7371): the pump's inner
+# and outer ring, one colour each, plus the cooler's own lighting effects.
+#
+# Protocol facts from OpenRGB (Controllers/LianLiController/LianLiControllerDetect.cpp,
+# LianLiGAIITrinityController/LianLiGAIITrinityController.cpp / .h and
+# RGBController_LianLiGAIITrinity.cpp / .h, all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 64-byte output reports on interface 2, no
+# report id. RGB control report: [0x01, 0x83, 0, 0, 0, 0x13, ring, mode, brightness, speed,
+# 4 colours as RGB, direction] with ring 2 = both rings, brightness 0..4 (off to 100 %),
+# speed 0..4 (very slow to very fast) and direction 0 = right, 1 = left (OpenRGB sends 1
+# for its "left"). The board has no per-LED channel: OpenRGB's Direct is mode 3 (static
+# colour) with its first colour on the inner ring and its second on the outer ring, which is
+# this pack's Direct (zone "Inner Ring" is LED 0, zone "Outer Ring" is LED 1; both go out in
+# one report). OpenRGB's Direct defaults to hardware brightness 2 (50 %) and scales nothing
+# on the host; this pack sends 4 (100 %), the value liquidctl's GA II driver sends, because
+# Lightsmith scales colours itself.
+# liquidctl (driver/ga2_lcd.py, GPL-3.0-or-later) builds the same 0x83 report for the GA II
+# LCD (0416:7395); OpenRGB does not list that id, so it is left out.
+# Effect values: 1 rainbow, 2 rainbow morph, 4 breathing, 5 runway, 6 meteor, 7 vortex,
+# 8 crossing over, 9 tai chi, 10 colourful starry night, 11 static starry night, 12 voice,
+# 13 big bang, 14 pump, 15 colours morph; colour counts and direction support as in OpenRGB.
+# The "Pump" mode is that lighting effect (value 14) in the RGB report, not a pump-speed
+# command. Speed and brightness are the protocol's own 0..4 scales.
+# Nothing here writes to device memory and no pump- or fan-speed packet is sent.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "lianli_ga2_trinity"
+name = "Lian Li GA II Trinity"
+vendor = "Lian Li"
+status = "experimental"
+notes = "docs/protocols/lian-li.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 2
+
+[[zone]]
+name = "Inner Ring"
+leds = 1
+
+[[zone]]
+name = "Outer Ring"
+leds = 1
+
+[[device]]
+name = "Lian Li GA II Trinity"
+kind = "cooler"
+vid = 0x0416
+pid = 0x7373
+
+[[device]]
+name = "Lian Li GA II Trinity Performance"
+kind = "cooler"
+vid = 0x0416
+pid = 0x7371
+
+[direct]
+order = "rgb"
+
+# Static colour on both rings (mode 3): LED 0 is the inner ring, LED 1 the outer ring, one
+# report for the whole device.
+[[direct.packet]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x03, 0x04, 0x00, "colors"]
+
+# Both rings. The twelve colour bytes are at 0x0a, the direction byte at 0x16.
+[[mode]]
+name = "Rainbow"
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x01, "brightness", "speed", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "direction"]
+
+[[mode]]
+name = "Rainbow Morph"
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x02, "brightness", "speed"]
+
+[[mode]]
+name = "Breathing"
+colors = 2
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x04, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b"]
+
+[[mode]]
+name = "Runway"
+colors = 2
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x05, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b"]
+
+[[mode]]
+name = "Meteor"
+colors = 4
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x06, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", "c2.r", "c2.g", "c2.b", "c3.r", "c3.g", "c3.b", "direction"]
+
+[[mode]]
+name = "Vortex"
+colors = 4
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x07, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", "c2.r", "c2.g", "c2.b", "c3.r", "c3.g", "c3.b", "direction"]
+
+[[mode]]
+name = "Crossing Over"
+colors = 4
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x08, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", "c2.r", "c2.g", "c2.b", "c3.r", "c3.g", "c3.b", "direction"]
+
+[[mode]]
+name = "Tai Chi"
+colors = 2
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x09, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0, 0, 0, 0, 0, 0, "direction"]
+
+[[mode]]
+name = "Colorful Starry Night"
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x0a, "brightness", "speed"]
+
+[[mode]]
+name = "Static Starry Night"
+colors = 1
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x0b, "brightness", "speed", "c0.r", "c0.g", "c0.b"]
+
+[[mode]]
+name = "Voice"
+colors = 2
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x0c, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b"]
+
+[[mode]]
+name = "Big Bang"
+colors = 4
+speed = [0, 4]
+brightness = [0, 4]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x0d, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", "c2.r", "c2.g", "c2.b", "c3.r", "c3.g", "c3.b"]
+
+[[mode]]
+name = "Pump"
+colors = 2
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x0e, "brightness", "speed", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0, 0, 0, 0, 0, 0, "direction"]
+
+[[mode]]
+name = "Colors Morph"
+speed = [0, 4]
+brightness = [0, 4]
+directions = ["right", "left"]
+
+[[mode.packets]]
+len = 64
+data = [0x01, 0x83, 0x00, 0x00, 0x00, 0x13, 0x02, 0x0f, "brightness", "speed", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "direction"]
+
+# Direct: #ff8000 on the inner ring, #00ff80 on the outer ring.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff8000", "#00ff80"]
+expect = [
+  "01 83 00 00 00 13 02 03 04 00 ff 80 00 00 ff 80 .."
+]
+
+[[example]]
+what = "mode"
+mode = "Rainbow"
+speed = 4
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 01 03 04 .."
+]
+
+[[example]]
+what = "mode"
+mode = "Rainbow Morph"
+speed = 2
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 02 03 02 .."
+]
+
+[[example]]
+what = "mode"
+mode = "Breathing"
+colors = ["#ffffff", "#ff0000"]
+speed = 4
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 04 03 04 ff ff ff ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Runway"
+colors = ["#000000", "#ffffff"]
+speed = 4
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 05 03 04 00 00 00 ff ff ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Meteor"
+colors = ["#323232", "#646464", "#b4b4b4", "#ff0000"]
+speed = 4
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 06 03 04 32 32 32 64 64 64 b4 b4 b4 ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Vortex"
+colors = ["#646464", "#006400", "#ffffff", "#ff0000"]
+speed = 4
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 07 03 04 64 64 64 00 64 00 ff ff ff ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Crossing Over"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00"]
+speed = 4
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 08 03 04 ff 00 00 00 ff 00 00 00 ff ff ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Tai Chi"
+colors = ["#ff0000", "#00ff00"]
+speed = 4
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 09 03 04 ff 00 00 00 ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Colorful Starry Night"
+speed = 2
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 0a 03 02 .."
+]
+
+[[example]]
+what = "mode"
+mode = "Static Starry Night"
+colors = ["#ffff00"]
+speed = 2
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 0b 03 02 ff ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Voice"
+colors = ["#ffffff", "#828282"]
+speed = 2
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 0c 03 02 ff ff ff 82 82 82 .."
+]
+
+[[example]]
+what = "mode"
+mode = "Big Bang"
+colors = ["#ffffff", "#ff0000", "#ffffff", "#00ff00"]
+speed = 4
+brightness = 3
+expect = [
+  "01 83 00 00 00 13 02 0d 03 04 ff ff ff ff 00 00 ff ff ff 00 ff .."
+]
+
+[[example]]
+what = "mode"
+mode = "Pump"
+colors = ["#00ff00", "#969696"]
+speed = 4
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 0e 03 04 00 ff 00 96 96 96 .."
+]
+
+[[example]]
+what = "mode"
+mode = "Colors Morph"
+speed = 2
+brightness = 3
+direction = "right"
+expect = [
+  "01 83 00 00 00 13 02 0f 03 02 .."
+]

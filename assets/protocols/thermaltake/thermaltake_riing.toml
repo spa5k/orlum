@@ -1,0 +1,298 @@
+# Thermaltake Riing TT RGB Plus controllers, first generation (264a:1fa5 .. 264a:1fb5, one
+# id per unit of the daisy chain): per-LED colours on five ports.
+#
+# Protocol facts from OpenRGB (Controllers/ThermaltakeRiingController/
+# ThermaltakeRiingControllerDetect.cpp, ThermaltakeRiingController/ThermaltakeRiingController.cpp
+# / .h and RGBController_ThermaltakeRiing.cpp, all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports whose first byte is the
+# report id 0x00, zero-padded. Init [0x00, 0xfe, 0x33] at the start of a session; after every
+# report OpenRGB reads one 65-byte input report (100 ms timeout), which this pack does too.
+# Per port: [0x00, 0x32, 0x52, port, mode + speed, LEDs...] with ports numbered from 1,
+# colours in G, R, B order, at most 20 LEDs per report; OpenRGB's Direct mode is 0x18 with
+# speed 0. Its Flow and Spectrum effects (0x00 and 0x04, no colour data) are offered here
+# with speed 0 = slow .. 3 = extreme (the controller's own speed codes 3 .. 0, so the byte
+# is mode + 3 - speed), sent to all five ports; its other effects (Ripple, Blink, Pulse,
+# Wave and Static, 0x19) go out with the zone's LED colours, which a pack's mode packets
+# cannot carry, and are left out. An unset speed is the slowest, where OpenRGB's default is
+# "normal". A hardware mode starts with the init report again, because the pack sends it
+# before the first Direct frame only.
+# The detector registers these ids without an interface or usage filter; each unit of a
+# chain has its own id (0x1fa5 + unit - 1). OpenRGB calls every one of them "Thermaltake
+# Riing" and does not tell a Riing Plus fan from the Lumi and Pacific LED units or the TT
+# Sync hub that the brand note counts among them. linux_thermaltake_riing (GPL-2.0-or-later
+# @ bab5c7d21884b0b7af29d8002fa8ce697d67fb42, a cross-check outside the reference clones)
+# gives 12 LEDs for a Riing Plus fan and for the Pacific and Lumi units, which is the
+# default zone length; OpenRGB lets the user set 0 to 20 LEDs per port and sends the same
+# report whatever the count.
+# Never sent: the controller save command 0x32 0x53 and any fan-speed (0x32 0x51) report.
+# Nothing here writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "thermaltake_riing"
+name = "Thermaltake Riing (TT RGB Plus)"
+vendor = "Thermaltake"
+status = "experimental"
+notes = "docs/protocols/thermaltake.md"
+min_frame_interval_ms = 33
+
+[[zone]]
+name = "Fan Header 1"
+leds = 12
+resizable = [1, 20]
+params = { port = 1 }
+
+[[zone]]
+name = "Fan Header 2"
+leds = 12
+resizable = [1, 20]
+params = { port = 2 }
+
+[[zone]]
+name = "Fan Header 3"
+leds = 12
+resizable = [1, 20]
+params = { port = 3 }
+
+[[zone]]
+name = "Fan Header 4"
+leds = 12
+resizable = [1, 20]
+params = { port = 4 }
+
+[[zone]]
+name = "Fan Header 5"
+leds = 12
+resizable = [1, 20]
+params = { port = 5 }
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FA5)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fa5
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FA6)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fa6
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FA7)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fa7
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FA8)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fa8
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FA9)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fa9
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FAA)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1faa
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FAB)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fab
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FAC)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fac
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FAD)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fad
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FAE)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fae
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FAF)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1faf
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FB0)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fb0
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FB1)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fb1
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FB2)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fb2
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FB3)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fb3
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FB4)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fb4
+
+[[device]]
+name = "Thermaltake Riing (PID 0x1FB5)"
+kind = "fan_hub"
+vid = 0x264a
+pid = 0x1fb5
+
+[direct]
+order = "grb"
+scope = "zone"
+
+# Start of the session.
+[[direct.init]]
+len = 65
+data = [0x00, 0xfe, 0x33]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+# One port's LEDs in direct mode (0x18): G, R, B.
+[[direct.packet]]
+len = 65
+data = [0x00, 0x32, 0x52, "port", 0x18, "colors"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+# Flow (0x00) on all five ports; the speed byte is mode + (3 - speed).
+[[mode]]
+name = "Flow"
+speed = [0, 3]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0xfe, 0x33]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 1, "3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 2, "3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 3, "3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 4, "3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 5, "3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+# Spectrum (0x04) on all five ports.
+[[mode]]
+name = "Spectrum"
+speed = [0, 3]
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0xfe, 0x33]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 1, "0x04 + 3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 2, "0x04 + 3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 3, "0x04 + 3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 4, "0x04 + 3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+[[mode.packets]]
+len = 65
+data = [0x00, 0x32, 0x52, 5, "0x04 + 3 - speed"]
+reply = { read = "input", len = 65, timeout_ms = 100 }
+
+# Five ports of 12 LEDs: the init report, then one direct report per port.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#0a0b0c"
+expect = [
+  "00 fe 33 ..",
+  "00 32 52 01 18 00 ff 00 ff 00 00 00 00 ff 34 12 56 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 02 18 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 03 18 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 04 18 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c ..",
+  "00 32 52 05 18 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c .."
+]
+
+# Flow, speed 2 (fast in the controller's scale: byte 0x01).
+[[example]]
+what = "mode"
+mode = "Flow"
+speed = 2
+expect = [
+  "00 fe 33 ..",
+  "00 32 52 01 01 ..",
+  "00 32 52 02 01 ..",
+  "00 32 52 03 01 ..",
+  "00 32 52 04 01 ..",
+  "00 32 52 05 01 .."
+]
+
+# Spectrum, speed 1 (normal in the controller's scale: byte 0x06).
+[[example]]
+what = "mode"
+mode = "Spectrum"
+speed = 1
+expect = [
+  "00 fe 33 ..",
+  "00 32 52 01 06 ..",
+  "00 32 52 02 06 ..",
+  "00 32 52 03 06 ..",
+  "00 32 52 04 06 ..",
+  "00 32 52 05 06 .."
+]
