@@ -314,8 +314,9 @@ Avoid entirely in v1: `0xB0` save on Gen 2 A1, `50 55` save on keyboards/mice, `
 ## Corrections found while writing the packs (round 3)
 
 A second pass over OpenRGB while checking the LED controllers and the Wraith Prism for protocol
-packs found these errors in the sections above. Where the two disagree, this section wins. No
-Cooler Master device fits the pack format yet.
+packs found these errors in the sections above. Where the two disagree, this section wins. None
+of the LED controllers or coolers fits the pack format; the keyboards and mice are covered at
+the end of this section.
 
 - Small ARGB (family 1, `2516:1000`): the direct data packet is
   `00 <packet | 0x80 on the last> 10 02 FF <led count> <RGB...>`; the layout above omits the
@@ -338,3 +339,33 @@ Cooler Master device fits the pack format yet.
   delays, and enters realtime mode with a preamble of acknowledged commands and black frames
   before a 40 ms scheduler thread takes over. None of its colour paths fits fixed templates.
 - liquidctl (sources): confirmed, it has no Cooler Master or Wraith Prism driver at all.
+
+Keyboards and mice, checked against the same OpenRGB commit while writing
+`coolermaster_masterkeys_v1.toml`, `coolermaster_mastermouse.toml`, `coolermaster_mm711.toml`,
+`coolermaster_mm712.toml` and `coolermaster_mp750.toml`:
+
+- Keyboard ids: the detector creates controllers for Pro L, Pro L White, Pro S (V1), SK620
+  Black / White (`0157`, `0159`), SK622 Black / White (`0149`, `014B`), SK630, SK650, SK652,
+  SK653 (`01AB`), MK730, MK750, CK530, CK530 V2, CK550 V2 and CK550 V1 / CK552 (`007F`) (V2),
+  and CK351, CK721, CK721 LINE, MK721 with their dongles (V3). `CMKeyboardDevices.h` marks
+  CK570 V2, CK720, MK770, SK631B and SK651B "unsupported"; MK850 is registered but the V2
+  detector's switch does not create it; SK631W, SK651W, the SK653 variant `015B` and the
+  MasterKeys Pro M are not in the detector.
+- V2 keyboards: the colour frame is not uniform. Packet 0 is a 24-byte header plus 40 colour
+  bytes, packets 1-9 carry 60 bytes each (the red byte of LED 13 sits at the end of packet 0),
+  so it needs engine support like the Ducky One 2 frame. The per-model start sequence switches
+  the active profile on CK530, CK530 V2, CK550 V2, MK730 (`51 00 00 00 05`) and SK630, SK650
+  (`0C`), and every effect speed comes from a five-entry table, so the effects were left out too.
+- V3 keyboards: the custom colour write is a register write of `R, G, B, 0xFF` per LED, split
+  into packets with a `0x80 | count` / index byte at offset 2, and the effect registers sit at
+  `profile x profile size + register`, with the profile read back from the device. Not a pack.
+- MasterKeys Pro (V1): the key tables map keys onto scattered LED slots and the frame always
+  paints 128 slots, so the pack uses one linear zone of 128 LEDs. Speeds are raw bytes (OpenRGB
+  passes `speed` straight through; its speed_min is larger than speed_max on most effects).
+- MM720 / MM730 have two zones (scroll wheel, logo), MM530 three (buttons, logo, scroll wheel);
+  the MM530 writes them in the order buttons, logo, wheel and uses command `2C` instead of `2B`.
+  The MM711 shares the `51 A8` packet but writes only wheel and logo and has its own speeds
+  (`5F` slowest, `38` normal, `20` fastest). The MM712 detector pins interface 3, usage page
+  `FF0A`, usage 2.
+- MP750: the speed byte is written in every mode, also in Static and Off, where OpenRGB sends
+  its default index 0 (`FF`); in Off the colour bytes repeat whatever colour was last read.

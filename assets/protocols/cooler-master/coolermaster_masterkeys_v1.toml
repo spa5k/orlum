@@ -1,0 +1,322 @@
+# Cooler Master MasterKeys Pro L / Pro L White / Pro S: per-key frames and firmware effects.
+#
+# Protocol facts from OpenRGB Controllers/CoolerMasterController (SPDX
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# CMKeyboardController/CMKeyboardAbstractController.cpp (SendCommand: a 65-byte output report
+# whose byte 0 is the report id, followed by one 65-byte input report), CMKeyboardV1Controller.cpp
+# (SetLeds, SetEffect, SetMode, InitializeModes), CMKeyboardV1Controller.h, CMKeyboardDevices.h,
+# CoolerMasterControllerDetect.cpp (interface 1, usage page 0xFF00, usage 1).
+# Direct: control mode 0x02 (manual), then eight packets `C0 02 <LED index / 8> 00` with 16 RGB
+# triplets each, 128 LED slots in all. The key tables map keys onto scattered slot numbers, so
+# the zone is one linear zone "Keys" of 128 LEDs in wire order (slot number).
+# Effects (SetEffect): control mode 0x01, `51 28 00 00 <effect>`, then `51 2C 00 00 <effect>
+# <p1> <p2> <p3> FF FF <colour 1> <colour 2>` and 48 bytes 0xFF. Speed is the raw timing byte
+# OpenRGB passes through (its speed_min .. speed_max, lower = faster on most effects); the
+# direction byte of Rainbow Wave is left 0x00, down 0x02, right 0x04, up 0x06, so that mode's
+# direction list is ordered left, down, right, up and the byte is twice the direction index.
+# The ripple effect is written without OpenRGB's random-colour switch (0x80).
+# Nothing is stored: OpenRGB marks these modes manual-save and writes the profile only with
+# `50 55`, which this pack never sends. `release` returns to control mode 0x00 (firmware), the
+# mode OpenRGB selects when it reads the firmware version.
+# Left out: CK/SK/MK V2 keyboards (the colour frame's first packet carries 40 colour bytes
+# after a 24-byte header, the others 60 after four; per-model start sequences, some of which
+# switch the active profile; five-step speed tables) and CK721/MK721/CK351 V3 keyboards
+# (R, G, B, 0xFF per LED, register addresses derived from the profile read back).
+# Expected bytes were computed independently from the C++ packet-building code.
+
+schema = 1
+id = "coolermaster_masterkeys_v1"
+name = "Cooler Master MasterKeys Pro L / S"
+vendor = "Cooler Master"
+status = "experimental"
+notes = "docs/protocols/cooler-master.md"
+
+[[device]]
+name = "Cooler Master MasterKeys Pro L"
+kind = "keyboard"
+vid = 0x2516
+pid = 0x003b
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Keys", leds = 128 }]
+
+[[device]]
+name = "Cooler Master MasterKeys Pro L White"
+kind = "keyboard"
+vid = 0x2516
+pid = 0x0047
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Keys", leds = 128 }]
+
+[[device]]
+name = "Cooler Master MasterKeys Pro S"
+kind = "keyboard"
+vid = 0x2516
+pid = 0x003c
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Keys", leds = 128 }]
+
+[direct]
+order = "rgb"
+chunk = 16
+
+# Manual control mode; OpenRGB sends it before every frame, the pack before the first.
+[[direct.init]]
+len = 65
+data = [0x00, 0x41, 0x02]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+# Sixteen LEDs per packet; byte 3 is the LED index divided by 8.
+[[direct.packet]]
+len = 65
+data = [0x00, 0xc0, 0x02, "chunk * 2", 0x00, "colors:16"]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+# Firmware control mode when the device closes.
+[[direct.release]]
+len = 65
+data = [0x00, 0x41, 0x00]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+[[mode]]
+name = "Static"
+colors = 1
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, "c0.r", "c0.g", "c0.b", 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0x27, 0x46]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x01, "speed", 0x00, 0xff, 0xff, 0xff, "c0.r", "c0.g", "c0.b", 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Spectrum Cycle"
+speed = [0x68, 0x96]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x02], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x02, "speed", 0x00, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Reactive"
+colors = 2
+speed = [0x2f, 0x3c]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x03], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x03, "speed", 0x00, 0xff, 0xff, 0xff, "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Rainbow Wave"
+colors = 1
+speed = [0x2a, 0x48]
+directions = ["left", "down", "right", "up"]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x04], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x04, "speed", "direction * 2", 0xff, 0xff, 0xff, "c0.r", "c0.g", "c0.b", 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Ripple Effect"
+colors = 2
+speed = [0x62, 0x96]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x05], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x05, "speed", 0x00, 0xff, 0xff, 0xff, "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Cross"
+colors = 2
+speed = [0x2a, 0x48]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x06], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x06, "speed", 0x00, 0xff, 0xff, 0xff, "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Raindrops"
+colors = 2
+speed = [8, 0x40]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x07], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x07, 0x6a, 0x00, "speed", 0xff, 0xff, "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Starfield"
+colors = 2
+speed = [0x32, 0x46]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x08], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x08, "speed", 0x00, 0x10, 0xff, 0xff, "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b", 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Snake"
+speed = [0x2a, 0x48]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x09], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x09, "speed", 0x00, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+# Pro L: manual mode, then eight packets of 16 LEDs (slots 0..127).
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#010203"
+expect = [
+  "00 41 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 00 00 ff 00 00 00 ff 00 00 00 ff 12 34 56 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 02 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 04 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 06 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 08 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 0a 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 0c 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 c0 02 0e 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Static, orange.
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 00 00 00 00 ff ff ff 80 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Breathing, green, speed 0x46.
+[[example]]
+device = 0
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff80"]
+speed = 0x46
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 01 46 00 ff ff ff 00 ff 80 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Spectrum Cycle, speed 0x96 (no colours).
+[[example]]
+device = 0
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 0x96
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 02 96 00 ff ff ff 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Reactive, white on black, speed 0x3C.
+[[example]]
+device = 0
+what = "mode"
+mode = "Reactive"
+colors = ["#ffffff", "#000000"]
+speed = 0x3c
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 03 3c 00 ff ff ff ff ff ff 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Rainbow Wave, direction up (0x06), speed 0x41.
+[[example]]
+device = 0
+what = "mode"
+mode = "Rainbow Wave"
+colors = ["#123456"]
+speed = 0x41
+direction = "up"
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 04 41 06 ff ff ff 12 34 56 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Ripple Effect, two colours, speed 0x62.
+[[example]]
+device = 0
+what = "mode"
+mode = "Ripple Effect"
+colors = ["#abcdef", "#123456"]
+speed = 0x62
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 05 62 00 ff ff ff ab cd ef 12 34 56 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Cross, speed 0x48.
+[[example]]
+device = 0
+what = "mode"
+mode = "Cross"
+colors = ["#ff0000", "#00ff00"]
+speed = 0x48
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 06 48 00 ff ff ff ff 00 00 00 ff 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Raindrops: p1 is fixed 0x6A, the speed goes to p3.
+[[example]]
+device = 0
+what = "mode"
+mode = "Raindrops"
+colors = ["#0000ff", "#ffffff"]
+speed = 8
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 07 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 07 6a 00 08 ff ff 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Starfield: p3 is fixed 0x10.
+[[example]]
+device = 0
+what = "mode"
+mode = "Starfield"
+colors = ["#808080", "#010203"]
+speed = 0x32
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 08 32 00 10 ff ff 80 80 80 01 02 03 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# Snake, speed 0x2A (no colours).
+[[example]]
+device = 0
+what = "mode"
+mode = "Snake"
+speed = 0x2a
+expect = [
+  "00 41 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 09 2a 00 ff ff ff 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]

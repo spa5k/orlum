@@ -1,0 +1,148 @@
+# Cooler Master MP750 mousepad: one lighting zone with firmware effects.
+#
+# Protocol facts from OpenRGB Controllers/CoolerMasterController (SPDX
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# CMMP750Controller/CMMP750Controller.cpp and .h, RGBController_CMMP750Controller.cpp and
+# .h, CoolerMasterControllerDetect.cpp (usage page 0xFF00, usage 1, any interface). Every
+# setting is one 65-byte output report `00 <mode> 04 <R G B> <speed>`, read back by nothing.
+# For the two cycle modes byte 3 is the speed instead of the colour. OpenRGB's speed index
+# 0..8 maps to FF E0 C0 A0 80 60 40 20 00; the pack exposes index 1..8 as (8 - speed) << 5,
+# so its slowest step (0xFF) is not reachable. Static has no speed setting in OpenRGB and
+# goes out with 0xFF, like Turn Off, whose colour bytes repeat the last colour there and
+# are zero here. Nothing is stored: the driver has no save.
+# Expected bytes were computed independently from the C++ packet-building code.
+
+schema = 1
+id = "coolermaster_mp750"
+name = "Cooler Master MP750"
+vendor = "Cooler Master"
+status = "experimental"
+notes = "docs/protocols/cooler-master.md"
+
+[[device]]
+name = "Cooler Master MP750 Medium"
+kind = "mousepad"
+vid = 0x2516
+pid = 0x0105
+interface = { usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Mousepad", leds = 1 }]
+
+[[device]]
+name = "Cooler Master MP750 Large"
+kind = "mousepad"
+vid = 0x2516
+pid = 0x0107
+interface = { usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Mousepad", leds = 1 }]
+
+[[device]]
+name = "Cooler Master MP750 XL"
+kind = "mousepad"
+vid = 0x2516
+pid = 0x0109
+interface = { usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Mousepad", leds = 1 }]
+
+[[mode]]
+name = "Static"
+colors = 1
+packets = [
+  { len = 65, data = [0x00, 0x01, 0x04, "c0.r", "c0.g", "c0.b", 0xff] },
+]
+
+[[mode]]
+name = "Blink"
+colors = 1
+speed = [1, 8]
+packets = [
+  { len = 65, data = [0x00, 0x02, 0x04, "c0.r", "c0.g", "c0.b", "8 - speed << 5"] },
+]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [1, 8]
+packets = [
+  { len = 65, data = [0x00, 0x03, 0x04, "c0.r", "c0.g", "c0.b", "8 - speed << 5"] },
+]
+
+[[mode]]
+name = "Color Cycle"
+speed = [1, 8]
+packets = [
+  { len = 65, data = [0x00, 0x04, 0x04, "8 - speed << 5", 0x00, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Breath Cycle"
+speed = [1, 8]
+packets = [
+  { len = 65, data = [0x00, 0x05, 0x04, "8 - speed << 5", 0x00, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Turn Off"
+packets = [
+  { len = 65, data = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff] },
+]
+
+# MP750 Medium, Static, orange (speed byte 0xFF as in OpenRGB).
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "00 01 04 ff 80 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# MP750 Large, Blink, blue, speed index 8.
+[[example]]
+device = 1
+what = "mode"
+mode = "Blink"
+colors = ["#0000ff"]
+speed = 8
+expect = [
+  "00 02 04 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# MP750 XL, Breathing, green, speed index 1.
+[[example]]
+device = 2
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff80"]
+speed = 1
+expect = [
+  "00 03 04 00 ff 80 e0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Color Cycle, speed index 3.
+[[example]]
+device = 0
+what = "mode"
+mode = "Color Cycle"
+speed = 3
+expect = [
+  "00 04 04 a0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Breath Cycle, speed index 6.
+[[example]]
+device = 0
+what = "mode"
+mode = "Breath Cycle"
+speed = 6
+expect = [
+  "00 05 04 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Turn Off.
+[[example]]
+device = 0
+what = "mode"
+mode = "Turn Off"
+expect = [
+  "00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]

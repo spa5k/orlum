@@ -1,0 +1,154 @@
+# Cooler Master MM711 mouse: scroll wheel and logo colours, and firmware effects.
+#
+# Protocol facts from OpenRGB Controllers/CoolerMasterController (SPDX
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# CMMM711Controller/CMMM711Controller.cpp and .h, RGBController_CMMM711Controller.cpp and
+# .h, CoolerMasterControllerDetect.cpp (interface 1, usage page 0xFF00, usage 1). Every
+# command is a 65-byte output report (byte 0 = report id) answered by a 65-byte input report.
+# Direct: OpenRGB sends `41 80` once when it opens the mouse, then one `51 A8 00 00` packet
+# per frame whose bytes 5..10 are the scroll wheel and logo colours. Effects (SendUpdate):
+# `51 2B 00 00 <mode> <speed> 20 FF FF <brightness> <R G B>` followed by `51 28 00 00 <mode>`.
+# Speed is the raw byte OpenRGB passes through (0x5F slowest, 0x38 normal, 0x20 fastest);
+# Static keeps its fixed 0x38, Indicator sends speed 0 and brightness 0. Nothing is stored:
+# the save packet `50 55` is not sent.
+# Expected bytes were computed independently from the C++ packet-building code.
+
+schema = 1
+id = "coolermaster_mm711"
+name = "Cooler Master MM711"
+vendor = "Cooler Master"
+status = "experimental"
+notes = "docs/protocols/cooler-master.md"
+
+[[device]]
+name = "Cooler Master MM711"
+kind = "mouse"
+vid = 0x2516
+pid = 0x0101
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Scroll Wheel", leds = 1 }, { name = "Logo", leds = 1 }]
+
+[direct]
+order = "rgb"
+
+# OpenRGB's init packet, sent once when it opens the mouse.
+[[direct.init]]
+len = 65
+data = [0x00, 0x41, 0x80]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+# Scroll wheel and logo colours in bytes 5..10.
+[[direct.packet]]
+len = 65
+data = [0x00, 0x51, 0xa8, 0x00, 0x00, "colors:2"]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+[[mode]]
+name = "Static"
+colors = 1
+brightness = [0, 255]
+packets = [
+  { len = 65, data = [0x00, 0x51, 0x2b, 0x00, 0x00, 0x00, 0x38, 0x20, 0xff, 0xff, "brightness", "c0.r", "c0.g", "c0.b"], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0x20, 0x5f]
+brightness = [0, 255]
+packets = [
+  { len = 65, data = [0x00, 0x51, 0x2b, 0x00, 0x00, 0x01, "speed", 0x20, 0xff, 0xff, "brightness", "c0.r", "c0.g", "c0.b"], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Spectrum Cycle"
+speed = [0x20, 0x5f]
+brightness = [0, 127]
+packets = [
+  { len = 65, data = [0x00, 0x51, 0x2b, 0x00, 0x00, 0x02, "speed", 0x20, 0xff, 0xff, "brightness", 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x02], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Indicator"
+packets = [
+  { len = 65, data = [0x00, 0x51, 0x2b, 0x00, 0x00, 0x04, 0x00, 0x20, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x04], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Turn Off"
+packets = [
+  { len = 65, data = [0x00, 0x51, 0x2b, 0x00, 0x00, 0xfe, 0x00, 0x20, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xfe], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+# Init packet, then one frame: scroll wheel red, logo blue.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#0000ff"]
+fill = "#010203"
+expect = [
+  "00 41 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 a8 00 00 ff 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Static, orange, brightness 0x40.
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+brightness = 0x40
+expect = [
+  "00 51 2b 00 00 00 38 20 ff ff 40 ff 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Breathing, speed 0x5F.
+[[example]]
+device = 0
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff80"]
+speed = 0x5f
+brightness = 0xff
+expect = [
+  "00 51 2b 00 00 01 5f 20 ff ff ff 00 ff 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Spectrum Cycle, speed 0x20, brightness 0x7F.
+[[example]]
+device = 0
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 0x20
+brightness = 0x7f
+expect = [
+  "00 51 2b 00 00 02 20 20 ff ff 7f 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Indicator.
+[[example]]
+device = 0
+what = "mode"
+mode = "Indicator"
+expect = [
+  "00 51 2b 00 00 04 00 20 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Turn Off.
+[[example]]
+device = 0
+what = "mode"
+mode = "Turn Off"
+expect = [
+  "00 51 2b 00 00 fe 00 20 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 fe 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
