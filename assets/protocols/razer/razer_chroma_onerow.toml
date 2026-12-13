@@ -1,0 +1,228 @@
+# Razer Chroma "one-row" custom frame: Firefly, Chroma Mug Holder, DeathStalker Chroma,
+# Mamba 2015, Mamba Tournament Edition, Diamondback.
+#
+# Protocol facts from OpenRazer (driver/razercommon.h, driver/razerchromacommon.c,
+# driver/razermouse_driver.c, driver/razeraccessory_driver.c, driver/razerkbd_driver.c and
+# daemon/openrazer_daemon/hardware/*.py, all GPL-2.0-or-later)
+# @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd: a 90-byte report {status, transaction id,
+# remaining packets (2), protocol type, data size, command class, command id, 80 argument
+# bytes, crc, reserved}; crc = XOR of report bytes 2..=87. On Windows hidapi the report id
+# comes first, so every offset below is +1: 91-byte feature reports, XOR over bytes 3..=88
+# stored at byte 89.
+# Custom frame (razer_chroma_misc_one_row_set_custom_frame): class 0x03, id 0x0c, data size
+# 0x32, args {first column 0, last column, RGB...}. One report carries a whole row; the
+# Diamondback's 21 LEDs (63 bytes) go past the declared data size in both sources.
+# Apply (razer_chroma_standard_matrix_effect_custom_frame(NOSTORE)): class 0x03, id 0x0a,
+# data size 0x02, args {0x05, 0x00}. Rows are sent first and the effect second. Every write
+# is followed by one response read, which is discarded here.
+#
+# Device list: OpenRazer's per-PID switch cases (razer_attr_write_matrix_custom_frame and
+# razer_attr_write_matrix_effect_custom) and daemon MATRIX_DIMS, which agree with OpenRGB
+# Controllers/RazerController/RazerDevices.cpp (matrix type LINEAR, LED counts, zones),
+# RazerController.cpp (razer_create_custom_frame_linear_report) and
+# RazerControllerDetect.cpp (Windows interface number, usage page, usage), all SPDX
+# GPL-2.0-or-later @ fbe93df29f3362c0b9b787700989ee6106deb1b6. The transaction ids differ:
+# OpenRGB uses 0x3f for all seven devices, OpenRazer (the devices' daily driver on Linux)
+# uses 0xff for both reports except on the Mamba 2015, which takes 0x80 on the frame
+# (wired and wireless) and 0x80 on the effect (wireless) or 0xff (wired). Params tid /
+# tid_fx follow OpenRazer. OpenRGB also switches the Chroma Mug Holder to driver mode
+# (device mode 0x03) when it opens it; OpenRazer does not, and no device-mode report is
+# sent here.
+# Hardware modes are left out on purpose: the one-row effect commands (wave, static,
+# spectrum, ...) carry no storage flag, so it cannot be shown that they are not saved.
+# Battery (Mamba 2015, from OpenRazer razer_attr_read_charge_level / _charge_status): class
+# 0x07, id 0x80 (level 0..255) or 0x84 (charging 0/1), data size 0x02, transaction id 0xff
+# (param tid_batt); the answer is in argument 1 (byte 10 here). Only devices with params
+# battery / charging send these reads.
+# Golden vectors were computed independently from the report layout above.
+
+schema = 1
+id = "razer_chroma_onerow"
+name = "Razer Chroma (one-row)"
+vendor = "Razer"
+status = "experimental"
+notes = "docs/protocols/razer.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+usage_page = 0x01
+usage = 0x02
+
+[params]
+tid = 0xff
+tid_fx = 0xff
+battery = 0
+charging = 0
+tid_batt = 0xff
+
+[[device]]
+name = "Razer Firefly"
+kind = "mousepad"
+vid = 0x1532
+pid = 0x0c00
+zones = [{ name = "LED Strip", leds = 15 }]
+
+[[device]]
+name = "Razer Chroma Mug Holder"
+kind = "other"
+vid = 0x1532
+pid = 0x0f07
+zones = [{ name = "LED Strip", leds = 15 }]
+
+[[device]]
+name = "Razer DeathStalker Chroma"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0204
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", leds = 12 }]
+
+[[device]]
+name = "Razer Diamondback Chroma"
+kind = "mouse"
+vid = 0x1532
+pid = 0x004c
+zones = [
+  { name = "LED Strip", leds = 19 },
+  { name = "Logo", leds = 1 },
+  { name = "Scroll Wheel", leds = 1 },
+]
+
+# Transaction ids from OpenRazer; OpenRGB uses 0x3f for both.
+[[device]]
+name = "Razer Mamba 2015 (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0044
+params = { tid = 0x80, battery = 1, charging = 1 }
+zones = [{ name = "Chroma Zone", leds = 15 }]
+
+# Transaction ids from OpenRazer; OpenRGB uses 0x3f for both.
+[[device]]
+name = "Razer Mamba 2015 (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0045
+params = { tid = 0x80, tid_fx = 0x80, battery = 1, charging = 1 }
+zones = [{ name = "Chroma Zone", leds = 15 }]
+
+# Wire order (OpenRazer razermouse_driver.h): 0-6 left side, 7-13 right side, 14 logo,
+# 15 scroll wheel.
+[[device]]
+name = "Razer Mamba Tournament Edition"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0046
+zones = [
+  { name = "Left LED Strip", leds = 7 },
+  { name = "Right LED Strip", leds = 7 },
+  { name = "Logo", leds = 1 },
+  { name = "Scroll Wheel", leds = 1 },
+]
+
+[direct]
+order = "rgb"
+
+# Custom frame: the whole row, first column 0, last column count - 1.
+[[direct.packet]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid", 0x00, 0x00, 0x00, 0x32, 0x03, 0x0c, 0x00, "count - 1", "colors"]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# Set effect "custom frame" (no store): shows the row sent above.
+[[direct.commit]]
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid_fx", 0x00, 0x00, 0x00, 0x02, 0x03, 0x0a, 0x05, 0x00]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# Battery level: argument 1 of the answer is 0..255.
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x80], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "battery" }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x80]], skip = 8 }
+value = { offset = 10, len = 1, mul = 0.39215686, min = 0, max = 100 }
+
+# Charging: argument 1 of the answer is 1 while charging.
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x84], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "charging" }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x84]], skip = 8 }
+value = { offset = 10, len = 1 }
+true_values = [1]
+
+# Firefly (transaction id 0xff): 15 LEDs, then the apply report.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#102030"
+expect = [
+  "00 00 ff 00 00 00 32 03 0c 00 0e ff 00 00 00 ff 00 00 00 ff 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 cc ..",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
+
+# DeathStalker Chroma (transaction id 0xff): 12 LEDs.
+[[example]]
+device = 2
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#102030"
+expect = [
+  "00 00 ff 00 00 00 32 03 0c 00 0b ff 00 00 00 ff 00 00 00 ff 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c9 ..",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
+
+# Diamondback (transaction id 0xff): the widest row, 21 LEDs (last column 0x14).
+[[example]]
+device = 3
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"]
+fill = "#102030"
+expect = [
+  "00 00 ff 00 00 00 32 03 0c 00 14 ff 00 00 00 ff 00 00 00 ff ff ff ff 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 29 ..",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
+
+# Mamba 2015 wired: the row with transaction id 0x80, the apply report with 0xff (as OpenRazer).
+[[example]]
+device = 4
+what = "frame"
+colors = ["#ff8000", "#0080ff", "#abcdef"]
+fill = "#102030"
+expect = [
+  "00 00 80 00 00 00 32 03 0c 00 0e ff 80 00 00 80 ff ab cd ef 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ba ..",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
+
+# Mamba 2015 wireless: transaction id 0x80 on both reports.
+[[example]]
+device = 5
+what = "frame"
+colors = ["#ff8000", "#0080ff", "#abcdef"]
+fill = "#102030"
+expect = [
+  "00 00 80 00 00 00 32 03 0c 00 0e ff 80 00 00 80 ff ab cd ef 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ba ..",
+  "00 00 80 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
+
+# Mamba Tournament Edition: both strips, the logo and the scroll wheel in one row.
+[[example]]
+device = 6
+what = "frame"
+colors = [
+  "#ff0000", "#ff0000", "#ff0000", "#ff0000", "#ff0000", "#ff0000", "#ff0000",
+  "#00ff00", "#00ff00", "#00ff00", "#00ff00", "#00ff00", "#00ff00", "#00ff00",
+  "#0000ff", "#ffffff",
+]
+expect = [
+  "00 00 ff 00 00 00 32 03 0c 00 0f ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 32 ..",
+  "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
