@@ -96,7 +96,12 @@ pub fn install_ui(src_dir: &Path, install_dir: &Path, force: bool) -> Result<UiI
 
 /// Remove the all-users Start Menu shortcut if it exists.
 pub fn remove_shortcut() {
-    let Ok(lnk) = shortcut_path() else {
+    remove_shortcut_named(SHORTCUT_NAME);
+}
+
+/// Remove the all-users Start Menu shortcut `name` if it exists.
+pub fn remove_shortcut_named(name: &str) {
+    let Ok(lnk) = common_programs_dir().map(|dir| dir.join(name)) else {
         return;
     };
     match std::fs::remove_file(&lnk) {
