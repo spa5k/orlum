@@ -953,7 +953,10 @@ fn detector_table_order_and_matching() {
     let table = *super::super::HID_DETECTORS;
     let names: Vec<&str> = table.iter().map(|d| d.name()).collect();
     let code = super::super::CODE_DETECTORS.len();
-    assert_eq!(&names[..code], &["by_relay_keyboard", "msi_mysticlight"]);
+    assert_eq!(
+        &names[..code],
+        &["by_relay_keyboard", "msi_mysticlight", "rongyuan_keyboard"]
+    );
     assert_eq!(names.last(), Some(&"lamparray"));
     // Code detectors, packs, generic class detectors, LampArray.
     let code = super::super::CODE_DETECTORS.len();

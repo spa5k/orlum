@@ -58,6 +58,8 @@ fn hid_candidate(vid: u16, pid: u16, interfaces: &[(i32, u16, u16)]) -> HidCandi
                 interface_number: n,
                 usage_page: page,
                 usage,
+                input_reports: Vec::new(),
+                output_reports: Vec::new(),
             })
             .collect(),
     }
@@ -93,7 +95,7 @@ fn open_fake(
     let dev = RongyuanDevice::open_with_delay(
         Box::new(Shared(rec.clone())),
         &h,
-        entry,
+        &entry,
         config,
         Duration::ZERO,
     )
@@ -212,7 +214,7 @@ fn identify_failure_sends_nothing_further() {
     let err = RongyuanDevice::open_with_delay(
         Box::new(Shared(rec.clone())),
         &h,
-        entry,
+        &entry,
         &cfg,
         Duration::ZERO,
     )
@@ -231,7 +233,7 @@ fn identify_failure_sends_nothing_further() {
     let err = RongyuanDevice::open_with_delay(
         Box::new(Shared(rec.clone())),
         &h,
-        entry,
+        &entry,
         &cfg,
         Duration::ZERO,
     )
@@ -617,4 +619,21 @@ fn battery_read_validation_and_generation_gating() {
             .expect("unavailable, not error")
             .is_empty()
     );
+}
+
+#[test]
+fn shared_table_ids_get_conservative_settings_and_no_bootloader_id_is_listed() {
+    let e = lookup_device(0x342D, 0xE3D7).expect("shared table id");
+    assert_eq!(e.max_speed, 4);
+    assert!(!e.has_gen2_battery);
+    for boot in [
+        (0x3141, 0x504A),
+        (0x3141, 0x404A),
+        (0x3151, 0x502A),
+        (0x046A, 0x012E),
+        (0x046A, 0x0130),
+        (0x05AC, 0x024F),
+    ] {
+        assert!(lookup_device(boot.0, boot.1).is_none(), "{boot:04x?}");
+    }
 }
