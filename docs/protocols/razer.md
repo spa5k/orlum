@@ -564,3 +564,28 @@ Needs real code (small, isolated):
 - Kraken classic/V3/V4 headsets and Hanbo Chroma: each has its own tiny protocol; implement later, per family.
 - Response polling for receiver-relayed devices (wait for status != busy) as a shared helper.
 - Seiren V3 Mini (1532:056a): enumerate and expose mute state only; no lighting driver.
+
+## Corrections found while writing the packs (round 3)
+
+A third pass over OpenRazer and OpenRGB while writing `razer_chroma_onerow` found these
+errors in the sections above. Where the two disagree, this section wins.
+
+- One-row command 0x03 0x0c: besides the Mamba (2015) and Diamondback it is also what
+  OpenRazer and OpenRGB use for the Firefly (0c00), the Chroma Mug Holder (0f07) and the
+  DeathStalker Chroma (0204). Transaction ids in OpenRazer: 0xff for the Firefly, the mug
+  holder, the DeathStalker Chroma, the Mamba TE and the Diamondback; 0x80 on the Mamba 2015
+  frame rows and on the wireless Mamba 2015 effect (0xff on the wired one). OpenRGB uses
+  0x3f for all of them. Data size stays 0x32 even for the Diamondback's 21 LEDs.
+- Naga Chroma: OpenRazer drives it with the extended matrix commands (0x0f 0x03 and
+  0x0f 0x02, transaction 0x3f, 1 x 3), not the standard matrix; the table row is wrong.
+- Mamba 2012, DeathAdder Chroma, Naga Epic Chroma, Naga Epic, Abyssus V2, DeathAdder 3500
+  and DeathAdder 2013: OpenRazer sets zone colours with VARSTORE (set LED RGB 0x03 0x01,
+  then set LED effect); OpenRGB uses NOSTORE for the Mamba 2012, the DeathAdder Chroma and
+  the Naga Epic Chroma only. There is no agreed volatile colour path, and the Mamba 2012
+  has no custom frame in OpenRazer.
+- Naga Trinity: the OpenRazer daemon has no matrix for it ("device supports matrix, driver
+  missing"); it only sets a static colour through 0x0f 0x03.
+- Orbweaver Chroma: OpenRazer uses a 5 x 22 matrix with the standard matrix frame
+  (transaction 0x3f); OpenRGB shows a 4 x 5 zone and shifts rows and columns by one.
+- Seiren: OpenRazer has no Seiren driver and OpenRGB only the Seiren Emote (0f1b). No
+  reference source documents the Seiren V3 Mini (056a).

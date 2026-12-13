@@ -421,3 +421,28 @@ sections above. Where the two disagree, this section wins.
 - HeadsetControl's upstream is `Sapd/HeadsetControl`.
 - Arctis 1 and Arctis 9: status byte 0xFF is marked unused by HeadsetControl; it does not mean charging or offline.
 - Arctis 7+ and GameBuds are Nova-class, not "legacy 31-byte". The 7+ (offline flag in byte 1), Nova 7 (state in byte 3) and Nova 5 / 3P (level in byte 3, charging in byte 4) have different reply layouts.
+
+## Corrections found while writing the packs (round 3)
+
+A third pass over OpenRGB and HeadsetControl while writing the round 3 packs found these
+errors in the sections above. Where the two disagree, this section wins.
+
+- QcK Prism: the fourth `0x01` flag is at offset 0x19, not 0x13 (0x13 is the green byte of
+  the second colour). Offsets: colour 1 at 5-7, `FF 32 C8` at 8-10 and 20-22, `0x01` at
+  0x0E, 0x19, 0x1A, 0x1C; the commit is a 65-byte output report `00 0D`.
+- Arctis 5: the colour report is `06 8A 42 00 20 41 00 R G B FF 32 C8 C8` (byte 3 is zero);
+  all six 37-byte reports are sent for each zone change, zone id 0 = left, 1 = right.
+- Arctis Nova 3: zone 0 is the right earcup (effect byte `06 AA 01`, select `06 A5 02 0A`,
+  apply `06 09`) and zone 1 the left (`06 AA 00`, `06 A5 01 0A`, `06 A3`). HeadsetControl
+  sends `06 09` as its save-state command after every settings change on this headset
+  (lib/devices/steelseries_arctis_nova_3.hpp), so applying a colour writes the headset's
+  settings. No volatile colour path is known.
+- Apex 5 / 7 / Pro / 9 / Gen 3: the key table in SteelSeriesApexController.cpp has 112
+  entries (the comment in SteelSeriesApexRegions.h says 111); each wire entry is
+  `key code, R, G, B`, so the wire order is not row-major. Apex Pro TKL (1614) and the Apex 9
+  models switch to the Gen 3 protocol by firmware version (1.19.7 or newer), not by PID.
+- Apex M750: the 30 unpopulated matrix positions are written as `FF 32 00`; the wire layout
+  is 6 rows x 22 columns from the bottom row up, 102 key positions in all.
+- Apex OG / Apex 350: each zone is an RGBA quad whose fourth byte is the active mode value
+  (0x08 in OpenRGB's Direct mode).
+- Rival 300 Black Ops uses the same PID as the Rival 300 (0x1710 in SteelSeriesDevices.h).
