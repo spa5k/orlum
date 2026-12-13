@@ -30,7 +30,7 @@ mod logitech;
 // --- gamesense ---
 mod gamesense;
 // --- aura ---
-// mod aura;
+mod aura;
 // --- mysticlight ---
 // mod mysticlight;
 // --- wooting ---
@@ -86,7 +86,7 @@ pub static BACKENDS: &[BackendEntry] = &[
     // --- gamesense ---
     BackendEntry::new("gamesense", gamesense::make),
     // --- aura ---
-    BackendEntry::stub("aura"),
+    BackendEntry::new("aura", aura::make),
     // --- mysticlight ---
     BackendEntry::stub("mysticlight"),
     // --- wooting ---

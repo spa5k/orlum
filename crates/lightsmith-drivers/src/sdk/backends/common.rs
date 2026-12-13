@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
-//! Small helpers shared by the vendor backends: device keys and display names.
+//! Small helpers shared by the vendor backends: device keys, display names and the colour
+//! cache that keeps unchanged LEDs from being written again.
 
+use lightsmith_core::Rgb;
 use lightsmith_core::id::stable_hash_hex;
 
 use crate::sdk::device::{MAX_KEY_LEN, MAX_NAME_LEN, clean_text, valid_key};
@@ -67,6 +69,31 @@ pub(super) fn display_name(raw: &str, fallback: &str) -> String {
     }
 }
 
+/// The last colour written to each LED of one device; `None` until the first write after
+/// taking control.
+#[derive(Debug, Default, Clone)]
+pub(super) struct ColorCache(Option<Vec<Rgb>>);
+
+impl ColorCache {
+    /// Indices of the LEDs whose colour differs from the last write (all of them after
+    /// [`ColorCache::forget`]), and remember `colors`.
+    pub(super) fn changed(&mut self, colors: &[Rgb]) -> Vec<usize> {
+        let out = match &self.0 {
+            Some(last) if last.len() == colors.len() => (0..colors.len())
+                .filter(|&i| last[i] != colors[i])
+                .collect(),
+            _ => (0..colors.len()).collect(),
+        };
+        self.0 = Some(colors.to_vec());
+        out
+    }
+
+    /// The device's colours are no longer known (control was taken or given back).
+    pub(super) fn forget(&mut self) {
+        self.0 = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,5 +133,17 @@ mod tests {
         assert_eq!(display_name(" K70\u{200b} RGB\n", "x"), "K70 RGB");
         assert_eq!(display_name("\u{7}", "Fallback"), "Fallback");
         assert_eq!(display_name(&"n".repeat(300), "x").chars().count(), 128);
+    }
+
+    #[test]
+    fn cache() {
+        let red = Rgb::new(255, 0, 0);
+        let blue = Rgb::new(0, 0, 255);
+        let mut c = ColorCache::default();
+        assert_eq!(c.changed(&[red, red]), [0, 1]);
+        assert_eq!(c.changed(&[red, blue]), [1]);
+        assert!(c.changed(&[red, blue]).is_empty());
+        c.forget();
+        assert_eq!(c.changed(&[red, blue]), [0, 1]);
     }
 }
