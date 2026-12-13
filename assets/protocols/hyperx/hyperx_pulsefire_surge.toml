@@ -1,0 +1,113 @@
+# HyperX Pulsefire Surge mouse: 32-LED ring (planar RGB) and logo in one 264-byte feature report.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMouseController/HyperXMouseControllerDetect.cpp
+# and HyperXPulsefireSurgeController/HyperXPulsefireSurgeController.cpp / .h /
+# RGBController_HyperXPulsefireSurge.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Opens USB interface 1, usage page 0xFF01. SendDirect() writes one 264-byte HID feature report
+# (byte 0 = report id 0x07): `[0x07, 0x14, 0x00, 0xa0, 0x00 * 4]`, then 32 red bytes at
+# 0x08..0x27, 32 green bytes at 0x28..0x47, 32 blue bytes at 0x48..0x67 for the 32-LED ring,
+# four zero bytes at 0x68..0x6B, and the logo RGB triplet at 0x6C..0x6E. OpenRGB re-sends the
+# frame after 50 ms without an update, so keepalive_ms is 50. Profile selection (0x07) and
+# profile brightness (0x03) are not sent; nothing is written to device flash.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "hyperx_pulsefire_surge"
+name = "HyperX Pulsefire Surge"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 50
+
+[interface]
+number = 1
+usage_page = 0xff01
+
+[[zone]]
+name = "LED Strip"
+leds = 32
+
+[[zone]]
+name = "Logo"
+leds = 1
+
+[[device]]
+name = "HyperX Pulsefire Surge"
+kind = "mouse"
+vid = 0x0951
+pid = 0x16d3
+
+[[device]]
+name = "HyperX Pulsefire Surge (HP)"
+kind = "mouse"
+vid = 0x03f0
+pid = 0x0490
+
+[direct]
+order = "rgb"
+
+# SendDirect(): 32 planar R/G/B ring LEDs at 0x08/0x28/0x48 and interleaved RGB logo at 0x6C.
+[[direct.packet]]
+write = "feature"
+len = 264
+data = [
+  0x07, 0x14, 0x00, 0xa0, 0x00, 0x00, 0x00, 0x00,
+  # Red plane (0x08..0x27):
+  "color_bytes:0:1",  "color_bytes:3:1",  "color_bytes:6:1",  "color_bytes:9:1",
+  "color_bytes:12:1", "color_bytes:15:1", "color_bytes:18:1", "color_bytes:21:1",
+  "color_bytes:24:1", "color_bytes:27:1", "color_bytes:30:1", "color_bytes:33:1",
+  "color_bytes:36:1", "color_bytes:39:1", "color_bytes:42:1", "color_bytes:45:1",
+  "color_bytes:48:1", "color_bytes:51:1", "color_bytes:54:1", "color_bytes:57:1",
+  "color_bytes:60:1", "color_bytes:63:1", "color_bytes:66:1", "color_bytes:69:1",
+  "color_bytes:72:1", "color_bytes:75:1", "color_bytes:78:1", "color_bytes:81:1",
+  "color_bytes:84:1", "color_bytes:87:1", "color_bytes:90:1", "color_bytes:93:1",
+  # Green plane (0x28..0x47):
+  "color_bytes:1:1",  "color_bytes:4:1",  "color_bytes:7:1",  "color_bytes:10:1",
+  "color_bytes:13:1", "color_bytes:16:1", "color_bytes:19:1", "color_bytes:22:1",
+  "color_bytes:25:1", "color_bytes:28:1", "color_bytes:31:1", "color_bytes:34:1",
+  "color_bytes:37:1", "color_bytes:40:1", "color_bytes:43:1", "color_bytes:46:1",
+  "color_bytes:49:1", "color_bytes:52:1", "color_bytes:55:1", "color_bytes:58:1",
+  "color_bytes:61:1", "color_bytes:64:1", "color_bytes:67:1", "color_bytes:70:1",
+  "color_bytes:73:1", "color_bytes:76:1", "color_bytes:79:1", "color_bytes:82:1",
+  "color_bytes:85:1", "color_bytes:88:1", "color_bytes:91:1", "color_bytes:94:1",
+  # Blue plane (0x48..0x67):
+  "color_bytes:2:1",  "color_bytes:5:1",  "color_bytes:8:1",  "color_bytes:11:1",
+  "color_bytes:14:1", "color_bytes:17:1", "color_bytes:20:1", "color_bytes:23:1",
+  "color_bytes:26:1", "color_bytes:29:1", "color_bytes:32:1", "color_bytes:35:1",
+  "color_bytes:38:1", "color_bytes:41:1", "color_bytes:44:1", "color_bytes:47:1",
+  "color_bytes:50:1", "color_bytes:53:1", "color_bytes:56:1", "color_bytes:59:1",
+  "color_bytes:62:1", "color_bytes:65:1", "color_bytes:68:1", "color_bytes:71:1",
+  "color_bytes:74:1", "color_bytes:77:1", "color_bytes:80:1", "color_bytes:83:1",
+  "color_bytes:86:1", "color_bytes:89:1", "color_bytes:92:1", "color_bytes:95:1",
+  # Gap (0x68..0x6B) and Logo RGB (0x6C..0x6E):
+  0x00, 0x00, 0x00, 0x00,
+  "color_bytes:96:3",
+]
+
+# LED 0 red, LED 1 green, rest (including logo) #102030.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#102030"
+expect = [
+  "07 14 00 a0 00 00 00 00 ff 00 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 00 ff 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 00 00 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 00 00 00 10 20 30 ..",
+]
+
+# HP revision: ring #010203, logo (LED 32) #abcdef.
+[[example]]
+device = 1
+what = "frame"
+colors = [
+  "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203",
+  "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203",
+  "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203",
+  "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203", "#010203",
+  "#abcdef",
+]
+expect = [
+  "07 14 00 a0 00 00 00 00 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 00 00 00 00 ab cd ef ..",
+]
