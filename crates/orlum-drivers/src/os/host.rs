@@ -205,6 +205,7 @@ impl Device for HostDevice {
 
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
         let mut out = Vec::with_capacity(ids.len());
+        let mut failure = None;
         for &id in ids {
             let r = match id {
                 "load.cpu" => self.cpu_load(),
@@ -213,17 +214,23 @@ impl Device for HostDevice {
             };
             match r {
                 Ok(v) => out.push((id.to_owned(), ParamValue::Number(v))),
-                Err(e) => tracing::debug!(
-                    device_id = %self.info.id,
-                    bus = "os",
-                    driver = "host",
-                    property = id,
-                    error = %e,
-                    "sensor read failed"
-                ),
+                Err(e) => {
+                    tracing::debug!(
+                        device_id = %self.info.id,
+                        bus = "os",
+                        driver = "host",
+                        property = id,
+                        error = %e,
+                        "sensor read failed"
+                    );
+                    failure = Some(e);
+                }
             }
         }
-        Ok(out)
+        match failure {
+            Some(e) if out.is_empty() => Err(e),
+            _ => Ok(out),
+        }
     }
 
     fn property_poll_interval(&self) -> Option<Duration> {

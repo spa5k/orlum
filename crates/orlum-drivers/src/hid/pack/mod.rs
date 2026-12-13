@@ -22,7 +22,10 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
-use orlum_core::{DeviceId, DeviceKind, Direction, Error, ModeSettings, PropertySpec, Result, Rgb};
+use orlum_core::{
+    Caps, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec, Result,
+    Rgb,
+};
 
 use self::expr::{Checksum, Expr, Token};
 use self::schema::{CommitScope, InterfaceDef, PackStatus, ReadKind, ScopeKind, WriteKind};
@@ -529,6 +532,30 @@ impl Detector for PackDetector {
     fn known_kind(&self, c: &Candidate) -> Option<DeviceKind> {
         let (index, _) = self.pack.find(hid(c)?)?;
         self.pack.devices.get(index).map(|d| d.kind)
+    }
+
+    /// The pack names the device even before it opens. No zones or properties: those come
+    /// from the open device.
+    fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
+        let h = hid(c)?;
+        let (index, _) = self.pack.find(h)?;
+        let d = self.pack.devices.get(index)?;
+        Some(DeviceInfo {
+            id: h.id.clone(),
+            kind: d.kind,
+            vendor: d.vendor.clone(),
+            name: d.name.clone(),
+            location: format!("HID: {}", h.location),
+            serial: h.serial.clone(),
+            zones: Vec::new(),
+            modes: Vec::new(),
+            caps: Caps::default(),
+            min_frame_interval: self.pack.min_frame_interval,
+            keepalive_interval: None,
+            model: d.model.clone(),
+            firmware_version: None,
+            properties: Vec::new(),
+        })
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {

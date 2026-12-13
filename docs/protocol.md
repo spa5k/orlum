@@ -231,11 +231,14 @@ Values are the same untagged JSON as effect parameters: a boolean, a number, or 
 
 | Method | Params | Result |
 | --- | --- | --- |
-| `properties.get` | `{selector?, ids?}` (default `all`, every property) | `{devices: [{id, values: {<id>: value}, unavailable: [id]}]}` |
+| `properties.get` | `{selector?, ids?}` (default `all`, every property) | `{devices: [{id, values: {<id>: value}, unavailable: [id], last?: {<id>: {value, at}}}]}` |
 | `properties.set` | `{selector, values: {<id>: value}}` | `MutationResult` |
 
 - `properties.get` never changes a device. Values come from a short-lived cache or one read on
-  the device worker; ids that cannot be read right now are listed in `unavailable`. An id that no
+  the device worker; ids that cannot be read right now are listed in `unavailable`. For those
+  read earlier since the daemon started, `last` gives that value and when it was read (RFC 3339),
+  so a client can show "67%, 5 min ago". A property with nothing to report (an idle wireless
+  mouse, a headset that is switched off) is not a device error. An id that no
   matched device has fails with `not_found`, `reason: "unknown_property"`.
 - `properties.set` validates every value against its descriptor before anything is written and
   is all-or-nothing per device. Rejections are `invalid_params` with `reason` `read_only` or

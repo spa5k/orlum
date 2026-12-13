@@ -54,6 +54,8 @@ pub const KEEPALIVE_INTERVAL: Duration = Duration::from_millis(500);
 /// Volatile battery poll interval and minimum interval between hardware `0x4A` queries
 /// (queries can wake an idle keyboard).
 pub const PROPERTY_POLL_INTERVAL: Duration = Duration::from_secs(60);
+/// Name of a keyboard whose model is not known.
+pub const UNKNOWN_MODEL_NAME: &str = "2.4G Wireless Keyboard";
 /// `model` reported when the keyboard answers the battery query but not the model query.
 pub const MODEL_UNVERIFIED: &str = "unverified";
 
@@ -148,6 +150,28 @@ impl Detector for ByRelayDetector {
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
         hid(c).map(|h| h.id.clone())
+    }
+
+    /// A keyboard asleep behind the receiver is still a keyboard: which one is unknown
+    /// until it answers the model query (the engine remembers that answer).
+    fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
+        let h = hid(c)?;
+        Some(DeviceInfo {
+            id: h.id.clone(),
+            kind: DeviceKind::Keyboard,
+            vendor: String::new(),
+            name: UNKNOWN_MODEL_NAME.to_owned(),
+            location: format!("HID: {}", h.location),
+            serial: h.serial.clone(),
+            zones: Vec::new(),
+            modes: Vec::new(),
+            caps: Caps::default(),
+            min_frame_interval: MIN_FRAME_INTERVAL,
+            keepalive_interval: None,
+            model: None,
+            firmware_version: None,
+            properties: Vec::new(),
+        })
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
@@ -344,7 +368,7 @@ impl ByRelayDevice {
                     meta.manufacturer
                         .clone()
                         .unwrap_or_else(|| "Compx".to_owned()),
-                    format!("2.4G Wireless Keyboard ({model_tag})"),
+                    format!("{UNKNOWN_MODEL_NAME} ({model_tag})"),
                     Vec::new(),
                     Vec::new(),
                     caps,
@@ -667,6 +691,17 @@ mod tests {
                 output_reports,
             }],
         })
+    }
+
+    #[test]
+    fn a_sleeping_keyboard_is_still_a_keyboard() {
+        let c = candidate_with_reports(0x3554, 0xFA09, 0xFF02, 0x0002, Vec::new(), Vec::new());
+        let detector = ByRelayDetector;
+        let info = detector.offline_info(&c).expect("offline info");
+        assert_eq!(info.kind, DeviceKind::Keyboard);
+        assert_eq!(info.name, "2.4G Wireless Keyboard");
+        assert_eq!(info.model, None);
+        assert_eq!(detector.known_kind(&c), Some(DeviceKind::Keyboard));
     }
 
     /// Build a minimal valid HID report descriptor declaring one input and one output report

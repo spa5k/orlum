@@ -97,6 +97,10 @@ pub trait Device: Send {
 
     /// Read the current values of `ids`. Ids the device cannot read right now are left out
     /// of the result (the engine reports them as `unavailable`). Runs on the worker.
+    ///
+    /// `Ok` means the device is fine, even with nothing to report: an idle wireless mouse or
+    /// a headset that is switched off has no reading. Return `Err` only when reading itself
+    /// failed; three in a row put the device in `error`.
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
         let _ = ids;
         Ok(Vec::new())
@@ -155,6 +159,20 @@ pub enum Candidate {
 }
 
 impl Candidate {
+    /// The product name the device itself reports during enumeration, if it has one.
+    pub fn product_name(&self) -> Option<&str> {
+        match self {
+            #[cfg(feature = "hid")]
+            Self::Hid(c) => c
+                .product
+                .as_deref()
+                .map(str::trim)
+                .filter(|p| !p.is_empty()),
+            #[allow(unreachable_patterns)]
+            _ => None,
+        }
+    }
+
     /// Human-readable location string identifying this candidate.
     pub fn label(&self) -> String {
         match self {

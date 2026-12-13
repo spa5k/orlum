@@ -169,7 +169,8 @@ context: |
   - Service data dir: %ProgramData%\Orlum\. `orlumd run` and standalone use
     %LOCALAPPDATA%\Orlum\. ORLUM_HOME overrides both.
   - Contents: config.toml (admin-writable only), state.toml, profiles\<name>.toml,
-    logs\.
+    logs\, devices.toml (cache: the kind, vendor, name and model each HID device
+    had when it last opened, so an asleep wireless device keeps its name).
   - mvp-02 owns the config.toml loader and validation. Later changes add their own
     sections: [virtual] (mvp-01), [hid] and [wled] (mvp-03), [effects] (mvp-04).
 
@@ -283,7 +284,10 @@ context: |
     mic.monitor, power.auto_off_minutes, fan.<n>.rpm, fan.<n>.duty, temp.<name>,
     load.<name>.
   - Methods: properties.get {selector?, ids?} returns {devices:[{id, values:{<prop
-    id>: value}, unavailable:[<prop id>]}]}. properties.set {selector, values:{<prop
+    id>: value}, unavailable:[<prop id>], last?:{<prop id>: {value, at}}}]}. `last`
+    holds the value read earlier (and when, RFC 3339) of each unavailable id read
+    since the daemon started. A read that returns nothing is not a device failure.
+    properties.set {selector, values:{<prop
     id>: value}} returns the per-device mutation result shape and is all-or-nothing
     per device.
   - Notification: property.changed {id, values}. Changes to volatile properties are

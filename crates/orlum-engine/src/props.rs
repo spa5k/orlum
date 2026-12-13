@@ -15,7 +15,7 @@ use orlum_core::{
     PropertyPersistence, Result,
 };
 use orlum_proto::types::{
-    ClientInfo, DeviceOutcome, DeviceProperties, LastChange, MutationResult, Outcome,
+    ClientInfo, DeviceOutcome, DeviceProperties, LastChange, LastReading, MutationResult, Outcome,
     PropertiesGetParams, PropertiesGetResult, PropertiesSetParams,
 };
 use time::OffsetDateTime;
@@ -164,15 +164,29 @@ impl Engine {
             {
                 values.extend(read);
             }
-            let unavailable = ids
+            let unavailable: Vec<String> = ids
                 .iter()
                 .filter(|pid| !values.contains_key(*pid))
                 .cloned()
+                .collect();
+            let last = unavailable
+                .iter()
+                .filter_map(|pid| {
+                    let (value, at) = shared.last_reading(pid)?;
+                    Some((
+                        pid.clone(),
+                        LastReading {
+                            value,
+                            at: rfc3339(at),
+                        },
+                    ))
+                })
                 .collect();
             out.push(DeviceProperties {
                 id: shared.id.clone(),
                 values,
                 unavailable,
+                last,
             });
         }
         Ok(PropertiesGetResult { devices: out })

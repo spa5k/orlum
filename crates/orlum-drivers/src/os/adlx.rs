@@ -1149,7 +1149,7 @@ impl Device for AmdGpuDevice {
             Ok(m) => m,
             Err(e) => {
                 tracing::debug!(device_id = %self.info.id, bus = "os", driver = DRIVER, error = %e, "GPU metrics read failed");
-                return Ok(Vec::new());
+                return Err(e);
             }
         };
         Ok(ids

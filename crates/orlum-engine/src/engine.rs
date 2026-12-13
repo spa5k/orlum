@@ -28,6 +28,7 @@ use crate::diagnostics::conflicts::ConflictState;
 use crate::events::{EventBus, Subscription, lock};
 use crate::hooks::{DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, StatePersistence};
 use crate::hue::{DriverHueBackend, HueBackend};
+use crate::identity::{self, Identities};
 use crate::worker::{self, WorkerCtx, WorkerShared};
 use crate::zones::{self as zone_counts, CountOrigin};
 
@@ -104,6 +105,8 @@ pub struct Engine {
     pub(crate) me: Weak<Engine>,
     pub(crate) mode: HostMode,
     pub(crate) paths: Paths,
+    /// What each HID device was when it last opened.
+    identities: Identities,
     pub(crate) instance: Option<String>,
     pub(crate) daemon_version: String,
     config: EngineConfig,
@@ -243,6 +246,7 @@ impl Engine {
         Arc::new_cyclic(|me| Engine {
             me: me.clone(),
             mode: opts.mode,
+            identities: Identities::new(opts.paths.root().join(identity::FILE_NAME)),
             paths: opts.paths,
             instance: opts.instance,
             daemon_version: opts.daemon_version,
@@ -871,9 +875,10 @@ impl Engine {
                         tracing::info!(device_id = %id, bus, driver, candidate = %label, "device has a switched-off driver; published as unsupported");
                     }
                     // A bridge device keeps its real zones while it is offline (D3).
-                    let info = detector
-                        .offline_info(&cand)
-                        .unwrap_or_else(|| synthesized_info(id, &label));
+                    let mut info = detector.offline_info(&cand).unwrap_or_else(|| {
+                        synthesized_info(id.clone(), cand.product_name(), &label)
+                    });
+                    self.identities.restore(&id, &mut info);
                     let (shared, cmd_rx, wake_rx) = WorkerShared::new(
                         info,
                         StatusInfo::new(status).with_hint(hint),
@@ -1060,6 +1065,9 @@ impl Engine {
     pub(crate) fn device_opened(&self, shared: &Arc<WorkerShared>, initial: bool) {
         // Values the device forgets on power loss come back after every open (design D6).
         self.reapply_properties(shared);
+        if shared.bus == "hid" {
+            self.identities.remember(&shared.info());
+        }
         if !initial {
             return;
         }
@@ -1154,12 +1162,14 @@ fn user_pack_warnings(cfg: &DriversConfig) -> Vec<Warning> {
         .collect()
 }
 
-fn synthesized_info(id: DeviceId, label: &str) -> DeviceInfo {
+/// The description of a device no driver can describe without opening it. The name is the
+/// product string, never `label`: that carries the id and the bus location.
+fn synthesized_info(id: DeviceId, product: Option<&str>, label: &str) -> DeviceInfo {
     DeviceInfo {
         id,
         kind: DeviceKind::Other,
         vendor: String::new(),
-        name: label.to_owned(),
+        name: product.unwrap_or("Unknown device").to_owned(),
         location: label.to_owned(),
         serial: None,
         zones: Vec::new(),
