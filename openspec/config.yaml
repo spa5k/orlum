@@ -463,14 +463,27 @@ context: |
     Section `[smbus]`: enabled (default false), allow_remap (default false). PawnIO is
     loaded from its install folder; module files from `<exe dir>\pawnio\` or
     `<data_root>\pawnio\`. Reasons (with `unsupported`): `pawnio_missing`,
-    `pawnio_modules_missing`.
+    `pawnio_modules_missing`, `pawnio_module_unverified` (the module file is not one of
+    the SHA-256 pinned builds), `signature_mismatch`, `unknown_controller`.
+    `[smbus] piix4_aux_port` (default false) binds the second AMD port.
+    Reason `smbus_tool_running` (with `ownership_conflict`): a known lighting or SMBus
+    tool is running, so nothing is written. Reason `protected_address` (with
+    `internal`): a write to SPD, paging or, unless the machine is positively DDR4, the
+    DDR5 module ranges 0x10-0x17, 0x48-0x4F, 0x58-0x5F was refused.
+  - Drivers on the `smbus` bus are switched on only by name in `[drivers] enable`.
+    `[drivers] experimental = true` never switches them on. `[smbus] enabled = true`
+    alone gives a read-only scan.
+  - `[gigabyte_gpu.layout]`: table of `"<subven4>:<subdev4>" = "<layout>"` overrides.
+  - `[rongyuan] swap_color_flag`: list of `"<vid4>:<pid4>"` whose colour flag is swapped.
   - `[sensors] adlx` (bool, default true): AMD GPUs on the `os` bus as
     `os:1002:<pid4>:gpu<n>`, through the driver's amdadlx64.dll.
   - `[hue]`: enabled (default false), discovery (default true), `[[hue.bridge]]` with
     host. Keys of paired bridges: `<data_root>\hue\`, never logged or returned.
-  - Experimental driver names added: `ene_smbus`, `kingston_fury_dram` (and one per
-    further SMBus DRAM family), `gigabyte_gpu`, `sapphire_nitro_glow`, `hue`, and the
-    Aula F75 driver or pack.
+  - Experimental driver names added: `ene_smbus`, `kingston_fury_dram`,
+    `tforce_xtreem_dram`, `corsair_vengeance_dram`, `gigabyte_gpu`,
+    `sapphire_nitro_glow`, `coolermaster_radeon_rx6000` (pack), `hue`,
+    `by_relay_keyboard` (Aula F75 class on the `3554:fa09` receiver) and
+    `rongyuan_keyboard` (Akko / MonsGeek / Attack Shark / Epomaker class).
   - Reason `read_only_bus` (with `internal`): a write was attempted during detection.
 
   Hue methods (capability string `hue`):
