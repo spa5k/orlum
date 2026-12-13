@@ -100,7 +100,7 @@ bridge.status {}             -> {host: {attached, pid?, user?, version?, since?}
   daemon; more is `rate_limited`.
 - **`BridgeDevice`:** `{key, name, vendor, kind, model?, usb?: {vid, pid}, serial?,
   min_frame_interval_ms?, zones: [{name, leds} | {name, rows, cols}]}`.
-- **Limits (review), all `invalid_params`:** at most 7 bridges, names unique and enabled; at most
+- **Limits (review), all `invalid_params`:** at most 6 bridges, names unique and enabled; at most
   64 devices per bridge; `key` 1–64 characters of `[A-Za-z0-9._-]`, unique in its bridge; device
   name at most 128 characters, zone name at most 64; at most 64 zones per device, each at least
   1 LED; matrix rows and columns at most 64; at most 4096 LEDs per device and 32 768 per attach;
@@ -173,8 +173,7 @@ required the native device to be `ok`; the review showed that this flaps and lea
 The rules are now deliberately coarse and never depend on a native device's momentary status.
 
 Every bridge has a fixed list of USB vendor ids (iCUE `1b1c`; Chroma `1532`; Logitech `046d`;
-GameSense `1038`; Aura `0b05`; Mystic Light `1462`, `0db0`; Wooting `31e3` and the Wooting product
-ids under `03eb`). A native device "belongs to the brand" when its id carries one of them. Kinds
+GameSense `1038`; Aura `0b05`; Mystic Light `1462`, `0db0`). A native device "belongs to the brand" when its id carries one of them. Kinds
 are compared in groups: {keyboard}, {mouse}, {mousepad}, {headset, speaker, microphone},
 {motherboard, dram, gpu, cooler, fan_hub, led_strip, light, other, system}.
 
@@ -237,7 +236,13 @@ across restarts; each backend documents what its key is.
 | `sdk_gamesense` | SteelSeries GameSense | local HTTP, address from `coreProps.json` | per-key bitmap and zone events; heartbeat |
 | `sdk_aura` | ASUS Aura SDK | COM `aura.sdk.1`, late bound through `IDispatch`; the in-process server DLL is signer-checked before activation | one device per Aura device; `SwitchMode` and `Enumerate` at connect, `ReleaseControl` until the first frame; empty device list = `app_not_running`; key = type, name and ordinal |
 | `sdk_mysticlight` | MSI Mystic Light SDK | `MysticLight_SDK_x64.dll` from the SDK download, path in `[bridges.mysticlight] library` | elevated host only (D1); minimal: one device per type string, one `MLAPI_SetLedColor` per LED area; key = type string |
-| `sdk_wooting` | Wooting RGB SDK | `wooting-rgb-sdk64.dll` if present | grid per keyboard |
+
+**Decision: no Wooting bridge.** The first draft had a seventh bridge, `sdk_wooting`, over the
+Wooting RGB SDK. That SDK is an open-source DLL that talks HID to the keyboard itself; there is no
+vendor application behind it to share the device with. A bridge would add nothing a native driver
+cannot do, and it would be a second writer fighting the native driver for the same HID interface.
+Wooting keyboards will get a native driver (`docs/protocols/wooting.md`); the bridge, its
+`[bridges.wooting]` table and its brand entry were removed (task 6.8, dropped).
 
 **Loading vendor code safely (review).**
 - A library is loaded only by absolute path from the vendor's install location, with
@@ -247,9 +252,7 @@ across restarts; each backend documents what its key is.
   their absolute path is set by the user in `[bridges.<name>] library`; without it the bridge
   reports `app_missing` with a hint naming that setting.
 - Before loading, the file's Authenticode signature is verified (`WinVerifyTrust`) and the signer
-  name is compared with the vendor's. A failure is state `error` and nothing is loaded. Wooting's
-  SDK DLL is open source and may be unsigned: it is loaded only from the Wootility install folder
-  or a path the user sets in `[bridges.wooting] library`.
+  name is compared with the vendor's. A failure is state `error` and nothing is loaded.
 - HTTP bridges talk to loopback only: the Chroma session URI and the GameSense address must
   resolve to `localhost`, `127.0.0.1` or `::1`, otherwise state `error`.
 

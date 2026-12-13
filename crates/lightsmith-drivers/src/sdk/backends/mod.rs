@@ -33,8 +33,6 @@ mod gamesense;
 mod aura;
 // --- mysticlight ---
 mod mysticlight;
-// --- wooting ---
-// mod wooting;
 // --- end ---
 
 /// Constructor of one backend. Called on the bridge's own thread.
@@ -89,8 +87,6 @@ pub static BACKENDS: &[BackendEntry] = &[
     BackendEntry::new("aura", aura::make),
     // --- mysticlight ---
     BackendEntry::new("mysticlight", mysticlight::make),
-    // --- wooting ---
-    BackendEntry::stub("wooting"),
     // --- loopback (LIGHTSMITH_INSTANCE only; the host checks) ---
     BackendEntry::new("loopback", loopback::make),
 ];

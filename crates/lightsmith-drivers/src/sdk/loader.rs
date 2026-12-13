@@ -23,9 +23,9 @@ pub enum SignerPolicy {
     /// A valid Authenticode signature whose signer's name equals one of these (compared
     /// with [`signer_matches`]).
     Signed(&'static [&'static str]),
-    /// Unsigned libraries are accepted (the open-source Wooting SDK); a signature that is
-    /// present must still be valid. Only for libraries from a fixed install folder or a
-    /// path the user set.
+    /// Unsigned libraries are accepted (an open-source SDK; no bridge uses this today); a
+    /// signature that is present must still be valid. Only for libraries from a fixed
+    /// install folder or a path the user set.
     UnsignedAllowed,
 }
 
@@ -324,7 +324,7 @@ mod tests {
     fn path_rules() {
         for ok in [
             r"C:\Program Files\Corsair\CORSAIR iCUE 5 Software\iCUESDK.x64_2019.dll",
-            r"d:\Wootility\wooting-rgb-sdk64.DLL",
+            r"d:\Vendor SDK\sdk64.DLL",
             "C:/Vendor/sdk.dll",
         ] {
             assert!(check_library_path(&PathBuf::from(ok)).is_ok(), "{ok}");

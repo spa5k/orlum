@@ -463,8 +463,8 @@ mod tests {
     #[test]
     fn clean_exits_and_backoff_reset() {
         let t0 = Instant::now();
-        let mut d = Watchdog::new(t0, &["wooting".into()]);
-        assert_eq!(d.banned(), ["wooting"]);
+        let mut d = Watchdog::new(t0, &["aura".into()]);
+        assert_eq!(d.banned(), ["aura"]);
         d.handle(t0, Event::Started);
         assert_eq!(
             d.handle(t0, Event::Exited(Some(0))),

@@ -4,8 +4,7 @@
 
 The owner asked (2026-12-13) to "start next round with SDK bridges". Many brands ship an
 application that already drives every device they make, and expose a public SDK to it: Corsair
-iCUE, Razer Chroma, Logitech G HUB, SteelSeries GG, ASUS Armoury Crate, MSI Center and
-Wootility. A bridge lets Lightsmith light all devices of such a brand through the vendor's own
+iCUE, Razer Chroma, Logitech G HUB, SteelSeries GG, ASUS Armoury Crate and MSI Center. A bridge lets Lightsmith light all devices of such a brand through the vendor's own
 application while that application is installed and running, including devices Lightsmith has no
 native driver for.
 
@@ -27,9 +26,10 @@ Two things make this harder than another driver:
   for frames; the daemon never connects to a user process.
 - **`sdk` bus.** Devices offered by the host are published on a new bus named `sdk`, with ids
   `sdk:0000:0000:<bridge>-<hash>`. They take frames like any other device (Direct mode only).
-- **Seven bridge drivers**, each experimental and off by default, gated by `[drivers]` like any
+- **Six bridge drivers**, each experimental and off by default, gated by `[drivers]` like any
   other driver: `sdk_icue`, `sdk_chroma`, `sdk_logitech`, `sdk_gamesense`, `sdk_aura`,
-  `sdk_mysticlight`, `sdk_wooting`.
+  `sdk_mysticlight`. (A Wooting bridge was planned and dropped: the Wooting RGB SDK is plain HID
+  with no vendor application, so Wooting keyboards get a native driver instead; design D6.)
 - **Ownership.** One writer per physical device. `[bridges.<name>] prefer = "native" | "bridge"`
   (default `native`), `skip` and `include` (name globs) decide between a native driver and a bridge.
 - **Status.** `lightsmith bridge status`, daemon warnings and device hints say what is missing:

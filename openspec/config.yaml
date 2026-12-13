@@ -502,8 +502,7 @@ context: |
   Everything above stays valid.
 
   Process model (bridges):
-  - Vendor SDKs (iCUE, Chroma, Logitech LED, GameSense, Aura, Mystic Light, Wooting RGB)
-    are used only by the bridge host, `lightsmith bridge run`, a process in the signed-in
+  - Vendor SDKs (iCUE, Chroma, Logitech LED, GameSense, Aura, Mystic Light) are used only by the bridge host, `lightsmith bridge run`, a process in the signed-in
     user's session. It is a client of the daemon pipe with client kind `bridge`.
     lightsmithd never loads a vendor SDK and never connects to a user process.
   - `lightsmith bridge run` supervises a worker (`--worker`), which holds the daemon
@@ -541,11 +540,13 @@ context: |
   Bus and drivers (bridges):
   - New bus name `sdk`. Device ids `sdk:0000:0000:<bridge>-<hash12>`. Direct mode only.
     A device of a detached host stays listed as `offline`.
-  - Bridge names: icue, chroma, logitech, gamesense, aura, mysticlight, wooting. Driver
+  - Bridge names: icue, chroma, logitech, gamesense, aura, mysticlight (no Wooting
+    bridge: Wooting keyboards get a native driver). Driver
     names: `sdk_<bridge name>`, plus `sdk_loopback` under LIGHTSMITH_INSTANCE only. All
     experimental, gated by `[drivers]`.
   - config.toml: `[bridges.<name>]` with `prefer` (native | bridge, default native),
-    `skip` and `include` ([device-name glob]); `[bridges.wooting] library` (path).
+    `skip` and `include` ([device-name glob]); `library` (absolute .dll path) for icue and
+    mysticlight only, whose SDK DLLs come with the SDK download, not the vendor app.
   - Ownership: exact USB id matches are one device and `prefer` picks the writer; with
     prefer = native a bridge device is published only when the brand has no native
     device in the same kind group; with prefer = bridge the brand's native HID devices

@@ -41,7 +41,7 @@
 - [x] 6.5 `sdk_gamesense`. Verify with golden JSON, the loopback rule and an in-process fake HTTP server.
 - [x] 6.6 `sdk_aura`. Verify the device mapping and key scheme in a unit test.
 - [x] 6.7 `sdk_mysticlight`. Verify the mapping and the elevation hint in a unit test.
-- [ ] 6.8 `sdk_wooting`. Verify the grid mapping and the library path rule in a unit test.
+- [x] 6.8 `sdk_wooting`: dropped (manager decision 2026-12-13). The Wooting RGB SDK is plain HID with no vendor app, so a bridge adds nothing and would fight a native driver; Wooting keyboards get a native driver. The bridge, its brand entry, `[bridges.wooting]` and its contracts were removed (design D6, "Decision: no Wooting bridge").
 
 ## 7. Review and docs
 

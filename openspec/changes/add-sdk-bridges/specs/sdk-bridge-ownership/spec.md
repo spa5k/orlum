@@ -9,9 +9,9 @@ with rules simple enough to explain.
 
 ### Requirement: The `[bridges]` section
 `config.toml` SHALL accept a table `[bridges.<name>]` for each bridge name (`icue`, `chroma`,
-`logitech`, `gamesense`, `aura`, `mysticlight`, `wooting`) with `prefer` (`"native"` or
-`"bridge"`, default `"native"`), `skip` and `include` (arrays of device-name globs, default
-empty), and for `wooting` only `library` (a path). Unknown bridge names, unknown keys and wrong
+`logitech`, `gamesense`, `aura`, `mysticlight`) with `prefer` (`"native"` or `"bridge"`,
+default `"native"`), `skip` and `include` (arrays of device-name globs, default empty), and for
+`icue` and `mysticlight` only `library` (the absolute path of the SDK DLL). Unknown bridge names, unknown keys and wrong
 types SHALL produce config warnings and fall back to the defaults.
 
 #### Scenario: Unknown value

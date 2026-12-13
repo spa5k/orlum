@@ -7,10 +7,10 @@ install at run time.
 
 ## ADDED Requirements
 
-### Requirement: Seven bridge drivers, experimental
+### Requirement: Six bridge drivers, experimental
 Lightsmith SHALL provide the bridge drivers `sdk_icue`, `sdk_chroma`, `sdk_logitech`,
-`sdk_gamesense`, `sdk_aura`, `sdk_mysticlight` and `sdk_wooting`. Each SHALL be `experimental` and
-SHALL be gated by `[drivers]` exactly like any other driver.
+`sdk_gamesense`, `sdk_aura` and `sdk_mysticlight`. Each SHALL be `experimental` and SHALL be gated
+by `[drivers]` exactly like any other driver. There SHALL be no Wooting bridge.
 
 #### Scenario: Default configuration
 - **WHEN** `config.toml` has no `[drivers]` section
@@ -19,6 +19,10 @@ SHALL be gated by `[drivers]` exactly like any other driver.
 #### Scenario: One bridge enabled
 - **WHEN** `[drivers] enable = ["sdk_chroma"]` is set
 - **THEN** `bridge.config` reports only `chroma` as enabled
+
+#### Scenario: Wooting is not a bridge
+- **WHEN** `[drivers] enable = ["sdk_wooting"]` or `[bridges.wooting]` is set
+- **THEN** `bridge.config` lists no `wooting` bridge and the unknown bridge table produces a config warning
 
 ### Requirement: SDKs are loaded from the user's install
 A bridge SHALL load its vendor library only by absolute path, from the vendor's install location
