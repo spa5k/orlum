@@ -9,7 +9,7 @@
 //! cargo run -p lightsmith-drivers --example nvapi-probe
 //! ```
 
-#[cfg(windows)]
+#[cfg(all(windows, feature = "os-sensors"))]
 fn main() {
     let gpus = match lightsmith_drivers::os::nvapi_probe() {
         Ok(gpus) => gpus,
@@ -64,7 +64,7 @@ fn main() {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(all(windows, feature = "os-sensors")))]
 fn main() {
     eprintln!("NVAPI is Windows-only");
 }
