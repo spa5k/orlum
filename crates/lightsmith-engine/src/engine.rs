@@ -175,6 +175,7 @@ impl Engine {
                 if opts.config.drivers.user_packs {
                     hid.user_packs_dir = Some(opts.paths.root().join("protocols"));
                 }
+                hid.rongyuan = opts.config.rongyuan.clone();
                 drivers_cfg.hid = Some(hid);
             }
             if opts.config.buses.wled {
