@@ -182,6 +182,8 @@ pub(crate) mod test_util {
                     interface_number: *n,
                     usage_page: *page,
                     usage: *usage,
+                    input_reports: Vec::new(),
+                    output_reports: Vec::new(),
                 })
                 .collect(),
         })

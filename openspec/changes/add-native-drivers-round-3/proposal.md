@@ -32,7 +32,7 @@ notes with those mechanisms, and adds code drivers only where a protocol negotia
   controllers, LIFX, WiZ, Yeelight, TP-Link Kasa, Twinkly, EK, Aqua Computer, and the SDK note.
 - **CI fix:** the `sensors-probe` and `nvapi-probe` examples need the `os-sensors` feature.
 - **Docs:** `docs/supported-devices.md`, the generated `docs/supported-devices-packs.md`,
-  `docs/PLAN.md` §18h.
+  `docs/PLAN.md` §18i.
 
 Capabilities added: `native-device-families`, `corsair-native`, `network-lights-lan`.
 
@@ -41,7 +41,7 @@ Capabilities added: `native-device-families`, `corsair-native`, `network-lights-
 - Writing to any real device while developing this change. Everything new is `experimental`.
 - GPU board-partner lighting over I2C, DRAM and motherboard SMBus: they need the I2C and SMBus
   layers of `add-smbus-gpu-hue-devices` (round 2, in progress on another branch). Recorded in
-  `docs/PLAN.md` §18h as the next step once that change is on main.
+  `docs/PLAN.md` §18i as the next step once that change is on main.
 - Devices that need USB control or bulk transfers (older Lian Li hubs, Corsair H100i v2 and PRO
   coolers), a serial port, or WMI/ACPI (HP Omen and ASUS TUF laptops): no transport exists yet.
 - TP-Link Tapo and KLAP devices, which need the user's cloud account credentials.

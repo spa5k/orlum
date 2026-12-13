@@ -12,10 +12,10 @@ pub mod i2c;
 pub mod net;
 #[cfg(all(windows, feature = "os-sensors"))]
 pub mod os;
-#[cfg(feature = "smbus")]
-pub mod smbus;
 #[cfg(feature = "sdk")]
 pub mod sdk;
+#[cfg(feature = "smbus")]
+pub mod smbus;
 pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;

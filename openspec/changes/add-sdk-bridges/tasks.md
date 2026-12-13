@@ -46,7 +46,7 @@
 ## 7. Review and docs
 
 - [x] 7.1 Independent review of the hub, the session check and the host by Claude Opus; fix what it finds.
-- [ ] 7.2 Update `docs/protocol.md`, `docs/cli.md`, `docs/supported-devices.md` (including how ownership works and the class-based SDK limit) and `docs/PLAN.md` §18h. Verify links and run the full CI list from `AGENTS.md`.
+- [ ] 7.2 Update `docs/protocol.md`, `docs/cli.md`, `docs/supported-devices.md` (including how ownership works and the class-based SDK limit) and `docs/PLAN.md` §18i. Verify links and run the full CI list from `AGENTS.md`.
 
 ## 8. Owner verification (needs the owner)
 

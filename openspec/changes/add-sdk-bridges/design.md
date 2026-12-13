@@ -1,6 +1,6 @@
 # Design
 
-Background: docs/PLAN.md §2 (why a daemon), §18g (experimental drivers), §18h (this round).
+Background: docs/PLAN.md §2 (why a daemon), §18g (experimental drivers), §18i (this round).
 Contracts: `openspec/config.yaml`, "SDK bridge contracts". This design was reviewed by Claude
 Opus 5.5 before any code was written; the review's blockers are folded in below and marked
 "(review)".

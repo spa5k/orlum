@@ -37,7 +37,7 @@ Two things make this harder than another driver:
 - **Autostart.** `lightsmith bridge autostart enable|disable|status` manages a per-user Run entry
   that starts the host at sign-in through a window-less launcher, `lightsmith-bridge.exe`. No elevation.
 - **Docs.** `docs/protocols/sdk-bridges.md` (the SDK facts and licences), `docs/supported-devices.md`,
-  `docs/cli.md`, `docs/protocol.md`, `docs/PLAN.md` §18h.
+  `docs/cli.md`, `docs/protocol.md`, `docs/PLAN.md` §18i.
 
 Capabilities added: `sdk-bridge-host`, `sdk-bridge-ownership`, `sdk-bridge-drivers`.
 

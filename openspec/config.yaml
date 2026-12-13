@@ -498,7 +498,7 @@ context: |
   - CLI: `lightsmith hue discover | pair [--host] [--bridge] [--wait <s>] | list |
     forget <bridge-id> --yes`. No MCP tools for pairing.
 
-  SDK bridge contracts (added 2026-12-13; docs/PLAN.md §18h; change add-sdk-bridges).
+  SDK bridge contracts (added 2026-12-13; docs/PLAN.md §18i; change add-sdk-bridges).
   Everything above stays valid.
 
   Process model (bridges):

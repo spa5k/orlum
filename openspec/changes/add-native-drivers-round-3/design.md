@@ -1,6 +1,6 @@
 # Design
 
-Background: docs/PLAN.md §18g (mechanisms and rules of round 1) and §18h (this round). The
+Background: docs/PLAN.md §18g (mechanisms and rules of round 1) and §18i (this round). The
 decisions of `add-broad-device-support/design.md` (D1 gating, D3 pack format, D9 network lights)
 apply unchanged.
 
@@ -89,7 +89,7 @@ opened and no discovery packet is sent unless the section is enabled and the dri
 
 ## D6. What is deferred and why
 
-Recorded in `docs/PLAN.md` §18h with the reason per family, so the next round can pick them up:
+Recorded in `docs/PLAN.md` §18i with the reason per family, so the next round can pick them up:
 no transport (USB control or bulk, serial, WMI), needs round 2's I2C and SMBus layers, or no
 public protocol source with a usable licence.
 
