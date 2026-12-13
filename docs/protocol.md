@@ -41,7 +41,7 @@ The first request on every connection MUST be `daemon.hello` (within 5 s, else t
 ```
 
 - `client.name`: 1–64 characters, no control characters.
-- `client.kind`: `"ui" | "cli" | "mcp" | "other"`.
+- `client.kind`: `"ui" | "cli" | "mcp" | "bridge" | "other"`. `bridge` is the SDK bridge host (see [SDK bridges](#sdk-bridges-bridgeconfig-bridgeattach-bridgepoll-bridgestatus)).
 - `protocol`: highest version supported by the client. Server replies with `min(client, 1)` if `>= 1`, otherwise fails with `unsupported` (`reason: "protocol_version"`, `data.supported: {"min":1,"max":1}`).
 - Any other method before `daemon.hello` fails with `-32600`, `invalid_params`, `reason: "handshake_required"`.
 - A repeated `daemon.hello` fails with `invalid_params`.
@@ -49,7 +49,7 @@ The first request on every connection MUST be `daemon.hello` (within 5 s, else t
 
 ### Capabilities
 
-`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`, `hue`.
+`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`, `hue`, `bridges` (not in standalone mode).
 
 Calling a contract method whose capability is not advertised fails with `-32006` (`unsupported`).
 
@@ -81,6 +81,10 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 | `hue.pair` | `{host?, bridge_id?}` | `{bridge: HueBridge, warnings?: [Warning]}` |
 | `hue.list` | `{}` | `{bridges: [HueBridge]}` |
 | `hue.forget` | `{bridge_id}` | `{bridge_id, removed}` |
+| `bridge.config` | `{protocol}` | `{protocol, bridges: [{name, driver, enabled, library?}], poll_wait_ms, stale_after_ms}` |
+| `bridge.attach` | `{protocol, host: {version}, bridges: [BridgeOffer]}` | `{devices: [{bridge, key, id, state, reason?}]}` |
+| `bridge.poll` | `{wait_ms, results?: [{bridge, key, seq, ok, message?}]}` | `{commands: [{bridge, key, seq, kind, colors?}]}` |
+| `bridge.status` | `{}` | `{host: {attached, pid?, user?, version?, since?}, bridges: [BridgeStatusEntry]}` |
 
 ### Key Result Shapes
 
@@ -336,6 +340,49 @@ reached at; `paired` is whether the daemon holds a key for it.
   [[hue.bridge]]
   host = "192.168.1.2"
   ```
+
+## SDK bridges (`bridge.config`, `bridge.attach`, `bridge.poll`, `bridge.status`)
+
+The bridge host is a user-session process that loads vendor SDKs and connects to the daemon
+like any client, with `client.kind = "bridge"`. The daemon never connects to it. All four
+methods need the `bridges` capability.
+
+- **`bridge.config`**: what the host should run. `protocol` must be `1` (else `unsupported`,
+  reason `bridge_protocol`). `enabled` is true when the bridge's `sdk_<name>` driver is allowed
+  by `[drivers]`. `library` is `[bridges.<name>] library` (only `icue` and `mysticlight`).
+- **`bridge.attach`**: the host's offer. Calling it again replaces the previous offer. A
+  `BridgeOffer` is `{name, state, message?, hint?, devices: [BridgeDevice]}`; a `BridgeDevice`
+  is `{key, name, vendor, kind, model?, usb?: {vid, pid}, serial?, min_frame_interval_ms?,
+  zones}` and a zone is `{name, leds}` or `{name, rows, cols}` (row-major). The result says,
+  per device, its Lightsmith id (`sdk:0000:0000:<bridge>-<hash>`) and whether it was
+  `published`, `suppressed` (a native driver owns the hardware) or `skipped` (config).
+- **`bridge.poll`**: a long poll, at most 2000 ms (`wait_ms` is clamped). It returns commands
+  for the host: `kind` is `frame` (with `colors`, lowercase hex, 6 characters per LED in zone
+  order) or `release` (give the device back to the vendor app). Only the newest frame per
+  device is kept. The host reports the outcome of earlier commands in `results`. A host that
+  stops polling for 10 s is detached.
+- **`bridge.status`**: for any client. `host.pid` and `host.user` are returned only to the host
+  itself and to privileged callers.
+
+Bridge states: `disabled`, `no_host`, `ok`, `app_missing`, `app_not_running`, `sdk_disabled`,
+`error`. Only a bridge in state `ok` can add devices.
+
+Who may attach: one host at a time, identified by its pipe connection. The daemon reads the
+caller's process, session and account from the pipe, never from the request. The service
+accepts a host only from the active console session.
+
+| Reason | Code | Meaning |
+| --- | --- | --- |
+| `bridge_protocol` | `unsupported` | The host and the daemon do not share a bridge protocol version |
+| `bridge_client_kind` | `invalid_params` | `bridge.attach` from a client that is not of kind `bridge` |
+| `bridge_not_console_session` | `permission_denied` | The caller is not in the active console session (service mode) |
+| `bridge_host_attached` | `already_exists` | Another connection is the host |
+| `bridge_not_attached` | `invalid_params` | `bridge.poll` from a connection that is not the host |
+
+Limits per attach: 64 devices per bridge, device keys of 1 to 64 characters from
+`[A-Za-z0-9._-]`, 64 zones and 4096 LEDs per device, 32768 LEDs in total, and at most one
+attach per second and ten per minute (`rate_limited`). A poll answer stays below the 1 MiB
+frame limit; what does not fit comes with the next poll.
 
 ## Notifications
 

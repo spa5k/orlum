@@ -219,10 +219,13 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
 - **Generic HID LampArray** — USB/Bluetooth devices exposing HID Usage Page `0x59` (compile-verified; no physical hardware test yet).
 - **WLED controllers** — networked strips over UDP DDP (`4048`), with automatic `_wled._tcp` mDNS discovery or manual `[[wled.device]]` hosts in `config.toml`.
 - **Experimental drivers (off until you turn them on)** — written from public protocol notes and not yet confirmed on real hardware:
-  - **Protocol packs:** 53 TOML-described HID drivers covering 295 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
+  - **Protocol packs:** 89 TOML-described HID drivers covering 505 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Thermaltake, Wooting, Cooler Master, Roccat, Ducky, Gigabyte and ASRock boards, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
   - **Generic keyboards and mice:** QMK/VIA keyboards and Logitech HID++ devices.
   - **OpenRGB bridge:** devices from a running OpenRGB SDK server.
-  - **Network lights:** Govee (LAN control), Elgato Key Light, Nanoleaf.
+  - **Vendor SDK bridges:** devices of a running iCUE, Razer Synapse, G HUB, SteelSeries GG, Armoury Crate or MSI Center, through `lightsmith bridge run` in your Windows session.
+  - **Corsair native drivers:** current and older keyboards and mice, Commander Core, iCUE LINK hub, Hydro Platinum coolers (lighting only).
+  - **Older MSI Mystic Light boards** (112, 162 and 185 byte variants).
+  - **Network lights:** Govee (LAN control), Elgato Key Light, Nanoleaf, LIFX, WiZ, Yeelight, TP-Link Kasa, Twinkly.
   - **NVIDIA graphics card lighting** through the installed NVIDIA driver (NVAPI).
   - **Gigabyte and Sapphire graphics card lighting** over the card's I2C bus (NVAPI or AMD ADLX).
   - **Memory and motherboard SMBus lighting** (ENE / ASUS Aura, T-Force Xtreem, Kingston FURY, Corsair Vengeance) through PawnIO, if you have installed it. Each driver is enabled by name.

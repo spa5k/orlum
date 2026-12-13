@@ -46,6 +46,9 @@ Every command accepts these flags (before or after the subcommand):
 | `hue pair [--host HOST] [--bridge ID] [--wait S]` | Pair with a Hue bridge (press its link button when asked) |
 | `hue list` | List the Hue bridges Lightsmith is paired with |
 | `hue forget <bridge-id> --yes` | Drop the stored pairing of a Hue bridge |
+| `bridge run [--allow-elevated]` | Run the SDK bridge host in this Windows session until stopped (see [SDK bridges](#sdk-bridges)) |
+| `bridge status` | The bridge host, and the state of every bridge and its devices |
+| `bridge autostart enable\|disable\|status` | Start the bridge host at every sign-in of the current user (one per-user Run value; no elevation) |
 | `fix dynamic-lighting [--yes]` | Turn off Windows Dynamic Lighting for the current user |
 
 ## JSON output
@@ -409,6 +412,57 @@ is changed, the hint holds the exact manual steps (`Settings > Personalization >
 Lighting > turn off 'Use Dynamic Lighting on my devices'`) and the command exits 8
 (`unsupported`).
 
+## SDK bridges
+
+Some devices are only reachable through their vendor's SDK (iCUE, Razer Chroma, G HUB,
+SteelSeries GG, Armoury Crate, MSI Center). Those SDKs work only inside a signed-in Windows
+session, and the Lightsmith service runs outside one. The **bridge host** closes the gap: it is
+a normal user program that loads the SDKs, connects to the service, and carries colour frames
+from the service to the vendor app. Bridge devices show up on the `sdk` bus like any other
+device.
+
+Every bridge is experimental and off by default. None has been confirmed against the vendor's
+software yet. To turn one on:
+
+1. Add its driver to `config.toml` and restart Lightsmith:
+
+   ```toml
+   [drivers]
+   enable = ["sdk_chroma"]      # sdk_icue, sdk_chroma, sdk_logitech, sdk_gamesense, sdk_aura, sdk_mysticlight
+
+   # Only iCUE and Mystic Light: the SDK DLL comes with the vendor's SDK download.
+   # [bridges.icue]
+   # library = 'C:\path\to\iCUESDK.x64_2019.dll'
+   ```
+
+2. Keep the vendor app running, with its "allow other programs to control lighting" switch on.
+3. Run `lightsmith bridge run` in your Windows session (or `lightsmith bridge autostart enable`
+   once, then sign out and in).
+4. Check with `lightsmith bridge status`, then `lightsmith devices`.
+
+`bridge run` starts a supervisor and a worker process. The worker holds the vendor libraries;
+if one crashes or hangs, the supervisor restarts the worker, and leaves that bridge out after
+repeated crashes. The host refuses to run as administrator unless you pass `--allow-elevated`
+(only `sdk_mysticlight` needs it; autostart never elevates). A second host for the same service
+exits with code 9 (`already_exists`); a service too old to know bridges gives 8
+(`unsupported`).
+
+**Who drives a device.** A device is never driven by a native driver and a bridge at once. By
+default the native driver wins: a bridge device is hidden while an enabled native driver claims
+a device of that brand and kind. Per bridge you can change that:
+
+```toml
+[bridges.chroma]
+prefer = "bridge"          # "native" (default) or "bridge"
+skip = ["*Mousepad*"]      # never publish matching bridge devices
+include = ["*"]            # publish only matching bridge devices
+```
+
+With `prefer = "bridge"` the brand's native USB devices are released while the bridge is
+healthy and come back when it is lost. See
+[supported-devices.md](supported-devices.md#vendor-sdk-bridges-sdk-bus) for what each bridge
+offers.
+
 ## Warning codes
 
 | Code | Where | Meaning |
@@ -420,6 +474,7 @@ Lighting > turn off 'Use Dynamic Lighting on my devices'`) and the command exits
 | `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
 | `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is not allowed in `[drivers]`; the hint names the lines to add |
 | `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
+| `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled but no bridge host is attached; the hint names `lightsmith bridge run` |
 | `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
 
 Warnings never change the exit code. In human mode they are `warning:` lines (plus `hint:`) on
