@@ -17,6 +17,7 @@ use super::twinkly::{self, RtVersion, TwinklyDevice, TwinklyHttp};
 use super::wiz::{self, WizDevice};
 use super::yeelight::{self, YeelightDevice};
 use super::*;
+use crate::test_net::ClosedPort;
 use crate::{Claim, Device, Frame, classify_open_error, find_claim};
 
 fn candidate(vendor: Vendor, host: &str) -> NetLightCandidate {
@@ -54,10 +55,10 @@ fn drain(s: &UdpSocket) -> Vec<Vec<u8>> {
     out
 }
 
-/// An address on 127.0.0.1 where nothing listens (UDP).
-fn dead_udp() -> SocketAddr {
-    let s = UdpSocket::bind("127.0.0.1:0").unwrap();
-    s.local_addr().unwrap()
+/// A 127.0.0.1 UDP socket that never answers, like a host that is down. It stays bound for
+/// the test, so no test running in parallel can take its port and see the datagrams.
+fn dead_udp() -> UdpSocket {
+    UdpSocket::bind("127.0.0.1:0").unwrap()
 }
 
 /// Serve UDP requests on `sock` with `reply` until `n` requests were answered or it idles.
@@ -393,8 +394,9 @@ fn lifx_host_down_is_offline_quickly() {
         tries: 2,
         timeout: Duration::from_millis(100),
     };
+    let dead = dead_udp();
     let t0 = Instant::now();
-    let err = match LifxDevice::open_at(&c, dead_udp(), timing) {
+    let err = match LifxDevice::open_at(&c, dead.local_addr().unwrap(), timing) {
         Ok(_) => panic!("opened a dead host"),
         Err(e) => e,
     };
@@ -482,7 +484,9 @@ fn wiz_lifecycle() {
 #[test]
 fn wiz_host_down_is_offline() {
     let c = candidate(Vendor::Wiz, "127.0.0.1");
-    let err = match WizDevice::open_at(&c, dead_udp(), 1, Duration::from_millis(100)) {
+    let dead = dead_udp();
+    let addr = dead.local_addr().unwrap();
+    let err = match WizDevice::open_at(&c, addr, 1, Duration::from_millis(100)) {
         Ok(_) => panic!("opened a dead host"),
         Err(e) => e,
     };
@@ -582,6 +586,10 @@ fn kasa_read(s: &mut TcpStream) -> Option<Value> {
 fn kasa_lifecycle() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
+    // The fake answers until the client closes the connection, and only then closes its
+    // own end and the listener: closing right after a reply can reset the connection before
+    // the client has read that reply (seen on Windows loopback), and the client's reconnect
+    // would then find the listener gone.
     let server = std::thread::spawn(move || {
         let (mut s, _) = listener.accept().unwrap();
         s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
@@ -595,9 +603,6 @@ fn kasa_lifecycle() {
             };
             s.write_all(&kasa::frame_tcp(&reply.to_string())).unwrap();
             seen.push(req);
-            if seen.len() == 3 {
-                break;
-            }
         }
         seen
     });
@@ -608,6 +613,8 @@ fn kasa_lifecycle() {
     dev.write_frame(Frame::Rgb(&[Rgb::new(255, 0, 0)])).unwrap();
     dev.write_frame(Frame::Rgb(&[Rgb::new(255, 0, 0)])).unwrap();
     dev.write_frame(Frame::Rgb(&[Rgb::BLACK])).unwrap();
+    // Every reply was read, so closing now leaves nothing unread on either end.
+    drop(dev);
     let seen = server.join().unwrap();
     assert_eq!(
         seen,
@@ -622,12 +629,9 @@ fn kasa_lifecycle() {
 #[test]
 fn kasa_refused_port_is_unsupported_klap() {
     // A loopback port with no listener refuses the connection, as KLAP-only firmware does.
-    let addr = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
+    let closed = ClosedPort::new();
     let c = candidate(Vendor::Kasa, "127.0.0.1");
-    let err = match KasaDevice::open_at(&c, addr) {
+    let err = match KasaDevice::open_at(&c, closed.addr()) {
         Ok(_) => panic!("opened a closed port"),
         Err(e) => e,
     };
@@ -677,33 +681,46 @@ fn yeelight_search_reply_parsing() {
     assert!(yeelight::parse_search_reply(b"M-SEARCH * HTTP/1.1\r\n", from).is_none());
 }
 
-fn read_lines(s: TcpStream, n: usize) -> Vec<Value> {
+/// A fake bulb's end of a connection, read line by line.
+fn line_reader(s: TcpStream) -> BufReader<TcpStream> {
     s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
     BufReader::new(s)
-        .lines()
+}
+
+/// The next `n` JSON lines (fewer if the connection ends or the read times out).
+fn read_n(r: &mut BufReader<TcpStream>, n: usize) -> Vec<Value> {
+    r.lines()
         .take(n)
         .map_while(std::result::Result::ok)
         .map(|l| serde_json::from_str(&l).unwrap())
         .collect()
 }
 
+/// Every further JSON line until the client closes the connection. The fakes never close
+/// first, and the tests close the client only once the fake has read what it expects:
+/// closing with data the peer has not read yet can reset the connection on Windows loopback
+/// and lose that data.
+fn read_rest(r: &mut BufReader<TcpStream>) -> Vec<Value> {
+    read_n(r, usize::MAX)
+}
+
 #[test]
 fn yeelight_music_mode_lifecycle() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
+    let (read_tx, read_rx) = std::sync::mpsc::channel();
     let server = std::thread::spawn(move || {
-        let (control, _) = listener.accept().unwrap();
-        let set_music = read_lines(control.try_clone().unwrap(), 1).remove(0);
+        let mut control = line_reader(listener.accept().unwrap().0);
+        let set_music = read_n(&mut control, 1).remove(0);
         assert_eq!(set_music["method"], "set_music");
         let p = &set_music["params"];
         assert_eq!(p[0], 1);
         let back: SocketAddr = format!("{}:{}", p[1].as_str().unwrap(), p[2])
             .parse()
             .unwrap();
-        let music = TcpStream::connect(back).unwrap();
-        let lines = read_lines(music, 4);
-        drop(control);
-        lines
+        let mut music = line_reader(TcpStream::connect(back).unwrap());
+        read_tx.send(read_n(&mut music, 4)).unwrap();
+        (read_rest(&mut control), read_rest(&mut music))
     });
     let c = candidate(Vendor::Yeelight, "127.0.0.1");
     let mut dev = YeelightDevice::open_at(&c, addr, Duration::from_secs(2)).unwrap();
@@ -717,7 +734,13 @@ fn yeelight_music_mode_lifecycle() {
     // No quota in music mode: the next frame goes out at once.
     dev.apply_at(Rgb::new(0, 255, 0), t0 + Duration::from_millis(50))
         .unwrap();
-    let lines = server.join().unwrap();
+    let lines = read_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("fake read the music lines");
+    drop(dev);
+    let (control_rest, music_rest) = server.join().unwrap();
+    assert!(control_rest.is_empty(), "{control_rest:?}");
+    assert!(music_rest.is_empty(), "{music_rest:?}");
     let methods: Vec<&str> = lines
         .iter()
         .map(|l| l["method"].as_str().unwrap())
@@ -732,10 +755,12 @@ fn yeelight_music_mode_lifecycle() {
 fn yeelight_without_music_mode_sends_one_colour_per_second() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
+    let (read_tx, read_rx) = std::sync::mpsc::channel();
     let server = std::thread::spawn(move || {
-        let (control, _) = listener.accept().unwrap();
+        let mut control = line_reader(listener.accept().unwrap().0);
         // Refuses music mode by never connecting back.
-        read_lines(control, 5)
+        read_tx.send(read_n(&mut control, 5)).unwrap();
+        read_rest(&mut control)
     });
     let c = candidate(Vendor::Yeelight, "127.0.0.1");
     let mut dev = YeelightDevice::open_at(&c, addr, Duration::from_millis(200)).unwrap();
@@ -750,8 +775,12 @@ fn yeelight_without_music_mode_sends_one_colour_per_second() {
         .unwrap();
     dev.apply_at(Rgb::new(0, 0, 255), t0 + Duration::from_millis(1000))
         .unwrap();
+    let lines = read_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("fake read the lines");
     drop(dev);
-    let lines = server.join().unwrap();
+    let rest = server.join().unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
     let methods: Vec<&str> = lines
         .iter()
         .map(|l| l["method"].as_str().unwrap())

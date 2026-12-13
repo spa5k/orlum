@@ -229,14 +229,8 @@ fn exchange(stream: &mut TcpStream, json: &str) -> std::io::Result<Value> {
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
-fn connect(host: &str, addr: SocketAddr) -> Result<TcpStream> {
-    let stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::ConnectionRefused {
-            klap_only(host)
-        } else {
-            offline(Vendor::Kasa, host, e)
-        }
-    })?;
+fn connect(addr: SocketAddr) -> std::io::Result<TcpStream> {
+    let stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)?;
     let _ = stream.set_read_timeout(Some(TIMEOUT));
     let _ = stream.set_write_timeout(Some(TIMEOUT));
     let _ = stream.set_nodelay(true);
@@ -263,7 +257,14 @@ impl KasaDevice {
     }
 
     pub(crate) fn open_at(c: &NetLightCandidate, addr: SocketAddr) -> Result<Self> {
-        let mut stream = connect(&c.host, addr)?;
+        // A refused port at open means the device does not speak the legacy protocol.
+        let mut stream = connect(addr).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::ConnectionRefused {
+                klap_only(&c.host)
+            } else {
+                offline(Vendor::Kasa, &c.host, e)
+            }
+        })?;
         let reply = exchange(&mut stream, &get_sysinfo().to_string())
             .map_err(|e| offline(Vendor::Kasa, &c.host, e))?;
         let si = parse_sysinfo(&reply).ok_or_else(|| {
@@ -333,7 +334,11 @@ impl KasaDevice {
     fn send(&mut self, json: &str) -> Result<()> {
         for attempt in 0..2 {
             if self.stream.is_none() {
-                self.stream = Some(connect(&self.host, self.addr)?);
+                // The device spoke the legacy protocol at open, so a refused reconnect means
+                // it is going away or restarting, not that it needs KLAP.
+                let stream =
+                    connect(self.addr).map_err(|e| offline(Vendor::Kasa, &self.host, e))?;
+                self.stream = Some(stream);
             }
             let Some(stream) = self.stream.as_mut() else {
                 continue;

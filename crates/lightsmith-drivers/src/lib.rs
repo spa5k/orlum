@@ -16,6 +16,8 @@ pub mod os;
 pub mod sdk;
 #[cfg(feature = "smbus")]
 pub mod smbus;
+#[cfg(all(test, any(feature = "net", feature = "sdk")))]
+mod test_net;
 pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;

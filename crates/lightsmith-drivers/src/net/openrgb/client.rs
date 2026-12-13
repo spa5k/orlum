@@ -171,13 +171,52 @@ impl Client {
 
     /// Switch controller `index` to its direct (custom) mode.
     pub fn set_custom_mode(&mut self, index: u32) -> Result<()> {
+        self.check_open()?;
         self.send(&proto::set_custom_mode(index), "selecting direct mode")
     }
 
     /// Send one frame of colours to controller `index`.
     pub fn update_leds(&mut self, index: u32, colors: &[[u8; 3]]) -> Result<()> {
+        self.check_open()?;
         let pkt = proto::update_leds(index, colors)?;
         self.send(&pkt, "sending LED colours")
+    }
+
+    /// Fail if the server closed the connection, skipping unsolicited packets that arrived
+    /// since the last request. Frames get no reply, so without this read a server that closed
+    /// the connection would still take the next frame without an error: TCP reports the
+    /// close only on a later write, once the server's reset has come back.
+    fn check_open(&mut self) -> Result<()> {
+        let mut probe = [0u8; 1];
+        for _ in 0..MAX_SKIPPED {
+            self.stream
+                .set_nonblocking(true)
+                .map_err(|e| io_error("checking the connection", &e))?;
+            let peeked = self.stream.peek(&mut probe);
+            self.stream
+                .set_nonblocking(false)
+                .map_err(|e| io_error("checking the connection", &e))?;
+            match peeked {
+                Ok(0) => return Err(offline("OpenRGB server closed the connection")),
+                Ok(_) => match self.read_packet() {
+                    Ok((h, _)) => {
+                        if h.packet_id == id::DEVICE_LIST_UPDATED {
+                            self.list_updated = true;
+                        }
+                    }
+                    Err(Timeout::Timeout) => {
+                        return Err(offline("OpenRGB server sent a truncated packet"));
+                    }
+                    Err(Timeout::Failed(e)) => return Err(e),
+                },
+                Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(()),
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) => return Err(io_error("checking the connection", &e)),
+            }
+        }
+        Err(Error::device_io(format!(
+            "OpenRGB server sent more than {MAX_SKIPPED} unrelated packets"
+        )))
     }
 
     fn send(&mut self, bytes: &[u8], what: &str) -> Result<()> {
@@ -250,6 +289,33 @@ impl Client {
             .read_exact(&mut payload)
             .map_err(|e| Timeout::Failed(io_error("reading a reply", &e)))?;
         Ok((h, payload))
+    }
+}
+
+#[cfg(test)]
+impl Client {
+    /// Block until the server's close reaches this end: end of file after a graceful close,
+    /// or a reset, which Windows sometimes sends instead. Panics if the server sends data or
+    /// nothing arrives within ten seconds (a guard against hanging, not the synchronisation:
+    /// a busy machine can take longer than the client's own I/O timeout to deliver the close).
+    pub(crate) fn wait_for_peer_close(&self) {
+        let mut probe = [0u8; 1];
+        self.stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("read timeout");
+        let peeked = self.stream.peek(&mut probe);
+        self.stream
+            .set_read_timeout(Some(self.timeout))
+            .expect("read timeout");
+        match peeked {
+            Ok(0) => {}
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted
+                ) => {}
+            other => panic!("expected the server to close the connection, got {other:?}"),
+        }
     }
 }
 

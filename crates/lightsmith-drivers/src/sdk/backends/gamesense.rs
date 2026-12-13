@@ -661,10 +661,9 @@ mod tests {
     #[test]
     fn stale_core_props_is_app_not_running_and_quick() {
         let dir = temp_dir("stale");
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .expect("port")
-            .port();
+        // A port nobody listens on, held for the test so no parallel test can take it.
+        let closed = crate::test_net::ClosedPort::new();
+        let port = closed.port();
         let file = dir.join("coreProps.json");
         std::fs::write(&file, format!(r#"{{"address": "127.0.0.1:{port}"}}"#)).expect("write");
         let mut b = GameSense::new(Some(file));
