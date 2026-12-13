@@ -4,6 +4,7 @@
 //!
 //! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
 
+pub mod by_relay;
 pub mod descriptor;
 #[cfg(windows)]
 mod devnode;
@@ -65,6 +66,28 @@ pub struct HidInterface {
     pub interface_number: i32,
     pub usage_page: u16,
     pub usage: u16,
+    /// Declared input reports as `(report_id, byte_len)` including the report-id byte
+    /// (read passively from OS-cached preparsed data during enumeration; empty when unknown).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input_reports: Vec<(u8, usize)>,
+    /// Declared output reports as `(report_id, byte_len)` including the report-id byte
+    /// (read passively from OS-cached preparsed data during enumeration; empty when unknown).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub output_reports: Vec<(u8, usize)>,
+}
+
+impl HidInterface {
+    /// Whether this collection declares an input report with `id` and total length `len`
+    /// (including the report-id byte).
+    pub fn has_input_report(&self, id: u8, len: usize) -> bool {
+        self.input_reports.contains(&(id, len))
+    }
+
+    /// Whether this collection declares an output report with `id` and total length `len`
+    /// (including the report-id byte).
+    pub fn has_output_report(&self, id: u8, len: usize) -> bool {
+        self.output_reports.contains(&(id, len))
+    }
 }
 
 /// One physical HID device with all its interfaces merged (design D2).
@@ -115,7 +138,7 @@ impl HidCandidate {
 
 /// Code (Rust) detectors for one specific device family, alphabetical. Add a new one here,
 /// one line each; they are matched before the protocol packs.
-pub static CODE_DETECTORS: &[&dyn Detector] = &[&msi_mysticlight::DETECTOR];
+pub static CODE_DETECTORS: &[&dyn Detector] = &[&by_relay::DETECTOR, &msi_mysticlight::DETECTOR];
 
 /// Generic code detectors that claim whole device classes (any VIA keyboard, any Logitech
 /// HID++ device). They come after the protocol packs so that a pack written for a specific
