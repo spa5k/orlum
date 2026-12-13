@@ -1,0 +1,198 @@
+# HyperX Alloy Elite 2: per-key and lightbar direct frames (04 F2 + nine 81 R G B reports).
+#
+# Protocol facts from OpenRGB Controllers/HyperXKeyboardController/
+# HyperXAlloyElite2Controller/HyperXAlloyElite2ControllerDetect.cpp,
+# HyperXAlloyElite2Controller.cpp / .h and RGBController_HyperXAlloyElite2.cpp
+# (all SPDX GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# On Windows OpenRGB opens USB interface 3, usage page 0xFF90. Every report is a 65-byte HID
+# feature report (byte 0 = report id 0). Each frame begins with the direct-mode header
+# `[0x00, 0x04, 0xf2]` (byte 9 is 0x00 on Alloy Elite 2), followed by nine colour reports of
+# sixteen 4-byte `[0x81, R, G, B]` entries (144 slots total): 128 LEDs (keys, media keys and
+# the 18-LED lightbar in OpenRGB's non-row-major wire order) plus 16 skipped wire indices
+# (23, 29, 41, 47, 70, 71, 76, 77, 87, 88, 93, 99, 100, 102, 108, 113) written as
+# `0x81, 0x00, 0x00, 0x00`. OpenRGB re-sends the frame after 1000 ms without an update, so
+# keepalive_ms is 1000. Direct mode only; nothing is written to device flash.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "hyperx_alloy_elite2"
+name = "HyperX Alloy Elite 2"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 1000
+
+[interface]
+number = 3
+usage_page = 0xff90
+
+[[zone]]
+name = "Keys"
+leds = 128
+
+[[device]]
+name = "HyperX Alloy Elite 2"
+kind = "keyboard"
+vid = 0x0951
+pid = 0x1711
+
+[[device]]
+name = "HyperX Alloy Elite 2 (HP)"
+kind = "keyboard"
+vid = 0x03f0
+pid = 0x058f
+
+[direct]
+order = "rgb"
+
+# SendDirectInitialization(): 04 F2 with byte 9 = 0x00.
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [0x00, 0x04, 0xf2]
+
+# Colour packet 0: wire slots 0..15 (LEDs 0..15).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:0:3",  0x81, "color_bytes:3:3",  0x81, "color_bytes:6:3",  0x81, "color_bytes:9:3",
+  0x81, "color_bytes:12:3", 0x81, "color_bytes:15:3", 0x81, "color_bytes:18:3", 0x81, "color_bytes:21:3",
+  0x81, "color_bytes:24:3", 0x81, "color_bytes:27:3", 0x81, "color_bytes:30:3", 0x81, "color_bytes:33:3",
+  0x81, "color_bytes:36:3", 0x81, "color_bytes:39:3", 0x81, "color_bytes:42:3", 0x81, "color_bytes:45:3",
+]
+
+# Colour packet 1: wire slots 16..31 (LEDs 16..29; skips at 23, 29).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:48:3", 0x81, "color_bytes:51:3", 0x81, "color_bytes:54:3", 0x81, "color_bytes:57:3",
+  0x81, "color_bytes:60:3", 0x81, "color_bytes:63:3", 0x81, "color_bytes:66:3", 0x81, 0x00, 0x00, 0x00,
+  0x81, "color_bytes:69:3", 0x81, "color_bytes:72:3", 0x81, "color_bytes:75:3", 0x81, "color_bytes:78:3",
+  0x81, "color_bytes:81:3", 0x81, 0x00, 0x00, 0x00,   0x81, "color_bytes:84:3", 0x81, "color_bytes:87:3",
+]
+
+# Colour packet 2: wire slots 32..47 (LEDs 30..43; skips at 41, 47).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:90:3",  0x81, "color_bytes:93:3",  0x81, "color_bytes:96:3",  0x81, "color_bytes:99:3",
+  0x81, "color_bytes:102:3", 0x81, "color_bytes:105:3", 0x81, "color_bytes:108:3", 0x81, "color_bytes:111:3",
+  0x81, "color_bytes:114:3", 0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:117:3", 0x81, "color_bytes:120:3",
+  0x81, "color_bytes:123:3", 0x81, "color_bytes:126:3", 0x81, "color_bytes:129:3", 0x81, 0x00, 0x00, 0x00,
+]
+
+# Colour packet 3: wire slots 48..63 (LEDs 44..59).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:132:3", 0x81, "color_bytes:135:3", 0x81, "color_bytes:138:3", 0x81, "color_bytes:141:3",
+  0x81, "color_bytes:144:3", 0x81, "color_bytes:147:3", 0x81, "color_bytes:150:3", 0x81, "color_bytes:153:3",
+  0x81, "color_bytes:156:3", 0x81, "color_bytes:159:3", 0x81, "color_bytes:162:3", 0x81, "color_bytes:165:3",
+  0x81, "color_bytes:168:3", 0x81, "color_bytes:171:3", 0x81, "color_bytes:174:3", 0x81, "color_bytes:177:3",
+]
+
+# Colour packet 4: wire slots 64..79 (LEDs 60..71; skips at 70, 71, 76, 77).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:180:3", 0x81, "color_bytes:183:3", 0x81, "color_bytes:186:3", 0x81, "color_bytes:189:3",
+  0x81, "color_bytes:192:3", 0x81, "color_bytes:195:3", 0x81, 0x00, 0x00, 0x00,    0x81, 0x00, 0x00, 0x00,
+  0x81, "color_bytes:198:3", 0x81, "color_bytes:201:3", 0x81, "color_bytes:204:3", 0x81, "color_bytes:207:3",
+  0x81, 0x00, 0x00, 0x00,    0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:210:3", 0x81, "color_bytes:213:3",
+]
+
+# Colour packet 5: wire slots 80..95 (LEDs 72..84; skips at 87, 88, 93).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:216:3", 0x81, "color_bytes:219:3", 0x81, "color_bytes:222:3", 0x81, "color_bytes:225:3",
+  0x81, "color_bytes:228:3", 0x81, "color_bytes:231:3", 0x81, "color_bytes:234:3", 0x81, 0x00, 0x00, 0x00,
+  0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:237:3", 0x81, "color_bytes:240:3", 0x81, "color_bytes:243:3",
+  0x81, "color_bytes:246:3", 0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:249:3", 0x81, "color_bytes:252:3",
+]
+
+# Colour packet 6: wire slots 96..111 (LEDs 85..96; skips at 99, 100, 102, 108).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:255:3", 0x81, "color_bytes:258:3", 0x81, "color_bytes:261:3", 0x81, 0x00, 0x00, 0x00,
+  0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:264:3", 0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:267:3",
+  0x81, "color_bytes:270:3", 0x81, "color_bytes:273:3", 0x81, "color_bytes:276:3", 0x81, "color_bytes:279:3",
+  0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:282:3", 0x81, "color_bytes:285:3", 0x81, "color_bytes:288:3",
+]
+
+# Colour packet 7: wire slots 112..127 (LEDs 97..111; skip at 113).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:291:3", 0x81, 0x00, 0x00, 0x00,    0x81, "color_bytes:294:3", 0x81, "color_bytes:297:3",
+  0x81, "color_bytes:300:3", 0x81, "color_bytes:303:3", 0x81, "color_bytes:306:3", 0x81, "color_bytes:309:3",
+  0x81, "color_bytes:312:3", 0x81, "color_bytes:315:3", 0x81, "color_bytes:318:3", 0x81, "color_bytes:321:3",
+  0x81, "color_bytes:324:3", 0x81, "color_bytes:327:3", 0x81, "color_bytes:330:3", 0x81, "color_bytes:333:3",
+]
+
+# Colour packet 8: wire slots 128..143 (LEDs 112..127).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [
+  0x00,
+  0x81, "color_bytes:336:3", 0x81, "color_bytes:339:3", 0x81, "color_bytes:342:3", 0x81, "color_bytes:345:3",
+  0x81, "color_bytes:348:3", 0x81, "color_bytes:351:3", 0x81, "color_bytes:354:3", 0x81, "color_bytes:357:3",
+  0x81, "color_bytes:360:3", 0x81, "color_bytes:363:3", 0x81, "color_bytes:366:3", 0x81, "color_bytes:369:3",
+  0x81, "color_bytes:372:3", 0x81, "color_bytes:375:3", 0x81, "color_bytes:378:3", 0x81, "color_bytes:381:3",
+]
+
+# Every LED #102030: verifies every skipped slot stays 81 00 00 00 across all 9 packets.
+[[example]]
+device = 0
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 04 f2 ..",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 00 00 00 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 00 00 00 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 00 00 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+]
+
+# HP revision: LED 0 red, LED 1 green, rest black.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+expect = [
+  "00 04 f2 ..",
+  "00 81 ff 00 00 81 00 ff 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+  "00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00 81 00 00 00",
+]
