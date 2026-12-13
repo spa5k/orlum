@@ -185,6 +185,7 @@ impl Engine {
             drivers_cfg.sensors = Some(lightsmith_drivers::os::OsConfig {
                 nvml: opts.config.sensors.nvml,
                 nvapi: opts.config.sensors.nvapi,
+                adlx: opts.config.sensors.adlx,
                 interval: Duration::from_millis(opts.config.sensors.interval_ms),
                 gigabyte_layouts: opts.config.gigabyte_gpu.layouts.clone(),
             });

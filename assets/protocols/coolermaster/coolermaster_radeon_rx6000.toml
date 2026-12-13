@@ -1,0 +1,73 @@
+# AMD Radeon RX 6800 / 6800 XT reference cards: the logo LED is driven by a Cooler Master
+# USB controller (2516:014d, HID interface 1) on an internal USB header, not by the GPU.
+#
+# Protocol facts from docs/protocols/cooler-master.md (family 6) and OpenRGB
+# Controllers/CoolerMasterController/CMR6000Controller/CMR6000Controller.cpp, CMR6000Controller.h,
+# RGBController_CMR6000Controller.cpp and CoolerMasterControllerDetect.cpp (all
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports with
+# report id 0x00. Every update sends, in order: enable [0x41, 0x80] (then reads one reply);
+# the mode packet, pre-filled with 0xff, [0x51, 0x2c, 0x01, 0x00, mode, speed, random,
+# option@0x08, 0xff, brightness@0x0a, R, G, B, 0x00, 0x00, 0x00]; the colour map
+# [0x51, 0xa0, 0x01, 0x00, 0x00, 0x03, 0x00, 0x00, 0x05, 0x06] with the mode byte repeated over
+# 0x0b..=0x19 (reply read); and apply [0x51, 0x28, 0x00, 0x00, 0xe0] (reply read). Direct is
+# mode 0x00 with speed 0xff, random 0x00, option 0xff and brightness 0xff; it shows one fixed
+# colour on the single logo LED. Nothing here writes to device memory and no save command is
+# known.
+# Left out: 2516:015b (RX 6900 XT reference). The same PID is listed for the Cooler Master
+# SK653 keyboard in Cooler Master's own device database (see the notes), so a pack keyed on it
+# could reach a keyboard. The 6900 variant also needs the extra second-colour packet
+# [0x51, 0x9c, 0x01, 0x00, R1, G1, B1, R2, G2, B2] before the mode packet.
+# Golden vectors were written from the byte layout above.
+
+schema = 1
+id = "coolermaster_radeon_rx6000"
+name = "AMD Radeon RX 6000 reference card logo (Cooler Master)"
+vendor = "AMD"
+status = "experimental"
+notes = "docs/protocols/cooler-master.md"
+min_frame_interval_ms = 100
+
+[[device]]
+name = "AMD Radeon RX 6800 / 6800 XT reference"
+kind = "gpu"
+vid = 0x2516
+pid = 0x014d
+model = "Cooler Master RX 6000 logo controller"
+interface = { number = 1 }
+
+[[zone]]
+name = "Logo"
+leds = 1
+
+[direct]
+order = "rgb"
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x41, 0x80]
+reply = { read = "input", len = 65, timeout_ms = 250 }
+
+[[direct.packet]]
+len = 65
+pad = 0xff
+data = [0x00, 0x51, 0x2c, 0x01, 0x00, 0x00, 0xff, 0x00, 0xff, 0xff, 0xff, "colors", 0x00, 0x00, 0x00]
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x51, 0xa0, 0x01, 0x00, 0x00, 0x03, 0x00, 0x00, 0x05, 0x06]
+reply = { read = "input", len = 65, timeout_ms = 250 }
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xe0]
+reply = { read = "input", len = 65, timeout_ms = 250 }
+
+[[example]]
+what = "frame"
+colors = ["#ff8000"]
+expect = [
+  "00 41 80 ..",
+  "00 51 2c 01 00 00 ff 00 ff ff ff ff 80 00 00 00 00 ..",
+  "00 51 a0 01 00 00 03 00 00 05 06 ..",
+  "00 51 28 00 00 e0 ..",
+]

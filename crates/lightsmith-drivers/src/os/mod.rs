@@ -11,12 +11,21 @@
 //!   partner and the illumination zones through `nvapi64.dll` (add-broad-device-support D8).
 //!   With `gigabyte_gpu` allowed, Gigabyte boards get RGB Fusion 2 zones over NVAPI I2C
 //!   (`gigabyte_gpu.rs`, protocol in `crate::gpu_i2c::gigabyte`).
+//! - `os:1002:<pid4>:gpu<n>` (kind `gpu`): AMD GPUs through the system's `amdadlx64.dll`
+//!   (experimental driver `adlx`), loaded only with `[sensors] adlx = true` and `[drivers]`
+//!   allowing `adlx` or a GPU I2C lighting driver. Lighting comes from the protocol drivers in
+//!   `gpu_i2c` over the card's ADLX I2C interface.
 
+mod adlx;
 mod gigabyte_gpu;
 mod host;
 mod nvapi;
 mod nvml;
 
+pub use adlx::{
+    AdlxGpuReport, AdlxReport, ProbeRead as AdlxProbeRead, line_name as adlx_line_name,
+    parse_line as adlx_parse_line, probe as adlx_probe,
+};
 pub use gigabyte_gpu::{GigabyteProbeReport, probe as gigabyte_probe};
 pub use nvapi::{NvapiGpuReport, probe as nvapi_probe};
 
@@ -42,6 +51,9 @@ pub struct OsConfig {
     /// the bus's gate also allows the experimental `nvapi_illum` driver (or `gigabyte_gpu`,
     /// which reaches the card's I2C bus through NVAPI).
     pub nvapi: bool,
+    /// Look for AMD GPUs through ADLX. Used only when the bus's gate also allows the
+    /// experimental `adlx` driver or a GPU I2C lighting driver.
+    pub adlx: bool,
     /// Poll interval for sensor readings (at least [`MIN_INTERVAL`]).
     pub interval: Duration,
     /// `[gigabyte_gpu.layout]`: lighting layout per PCI subsystem id.
@@ -53,6 +65,7 @@ impl Default for OsConfig {
         Self {
             nvml: true,
             nvapi: true,
+            adlx: true,
             interval: DEFAULT_INTERVAL,
             gigabyte_layouts: gigabyte::LayoutOverrides::new(),
         }
@@ -76,6 +89,11 @@ pub enum OsTarget {
         index: u32,
         pci_device: u16,
     },
+    /// ADLX GPU list index and PCI device id.
+    AmdGpu {
+        index: u32,
+        pci_device: u16,
+    },
 }
 
 /// Candidate produced by [`OsBus::scan`].
@@ -87,6 +105,15 @@ pub struct OsCandidate {
     nvml: Option<Arc<nvml::Nvml>>,
     nvapi: Option<Arc<nvapi::NvApi>>,
     policy: Arc<GpuPolicy>,
+    amd: Option<AmdCandidate>,
+}
+
+/// The ADLX GPU behind an `AmdGpu` candidate and the lighting driver chosen for it at scan
+/// time (a pure PCI-id match that the gate allows; no bus access).
+#[derive(Debug, Clone)]
+struct AmdCandidate {
+    gpu: Arc<adlx::AdlxGpu>,
+    lighting: Option<adlx::LightingClaim>,
 }
 
 impl OsCandidate {
@@ -105,6 +132,8 @@ pub struct OsBus {
     nvml: Mutex<Option<Option<Arc<nvml::Nvml>>>>,
     /// `None` until first use; `Some(None)` when NVAPI is off or unavailable.
     nvapi: Mutex<Option<Option<Arc<nvapi::NvApi>>>>,
+    /// `None` until first use; `Some(None)` when ADLX is off or unavailable.
+    adlx: Mutex<Option<Option<Arc<adlx::Adlx>>>>,
 }
 
 /// Whether NVAPI illumination (`nvapi_illum`) may be used: `[sensors] nvapi` and the gate.
@@ -133,6 +162,7 @@ impl OsBus {
             gate: DriverGate::default(),
             nvml: Mutex::new(None),
             nvapi: Mutex::new(None),
+            adlx: Mutex::new(None),
         }
     }
 
@@ -162,6 +192,70 @@ impl OsBus {
                 }
             })
             .clone()
+    }
+
+    fn adlx(&self) -> Option<Arc<adlx::Adlx>> {
+        if !adlx::allowed(self.config.adlx, &self.gate) {
+            return None;
+        }
+        let mut guard = self.adlx.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .get_or_insert_with(|| match adlx::Adlx::load() {
+                Ok(a) => {
+                    tracing::info!(bus = "os", driver = adlx::DRIVER, version = ?a.version, "AMD ADLX loaded");
+                    Some(Arc::new(a))
+                }
+                Err(e) => {
+                    // Machines without an AMD driver: no AMD GPU device, not a problem.
+                    tracing::info!(bus = "os", driver = adlx::DRIVER, error = %e, "no AMD ADLX; AMD GPUs unavailable");
+                    None
+                }
+            })
+            .clone()
+    }
+
+    fn amd_candidates(&self, out: &mut Vec<Candidate>) -> Result<()> {
+        let Some(api) = self.adlx() else {
+            return Ok(());
+        };
+        let gpus = match api.gpus() {
+            Ok(g) => g,
+            Err(e) => {
+                tracing::info!(bus = "os", driver = adlx::DRIVER, error = %e, "ADLX GPU enumeration failed");
+                return Ok(());
+            }
+        };
+        for gpu in gpus {
+            let Some(pci) = gpu
+                .info
+                .pci
+                .filter(|p| p.vendor == crate::gpu_i2c::PCI_VENDOR_AMD)
+            else {
+                continue;
+            };
+            let index = gpu.info.index;
+            let id = DeviceId::new("os", pci.vendor, pci.device, format!("gpu{index}"))?;
+            let lighting = match adlx::lighting_for(&pci, &self.gate) {
+                Ok(c) => c.map(|(driver, card)| adlx::LightingClaim { driver, card }),
+                Err(name) => {
+                    tracing::info!(device_id = %id, bus = "os", driver = name, "GPU lighting driver is switched off; no I2C access");
+                    None
+                }
+            };
+            out.push(Candidate::Os(OsCandidate {
+                id,
+                target: OsTarget::AmdGpu {
+                    index,
+                    pci_device: pci.device,
+                },
+                interval: self.config.interval,
+                nvml: None,
+                nvapi: None,
+                policy: Arc::default(),
+                amd: Some(AmdCandidate { gpu, lighting }),
+            }));
+        }
+        Ok(())
     }
 
     fn nvml(&self) -> Option<Arc<nvml::Nvml>> {
@@ -199,6 +293,7 @@ impl Bus for OsBus {
             nvml: None,
             nvapi: None,
             policy: Arc::default(),
+            amd: None,
         })];
         if let Some(nvml) = self.nvml() {
             match nvml.gpus() {
@@ -220,6 +315,7 @@ impl Bus for OsBus {
                             nvml: Some(Arc::clone(&nvml)),
                             nvapi: nvapi.clone(),
                             policy: Arc::clone(&policy),
+                            amd: None,
                         }));
                     }
                 }
@@ -228,6 +324,7 @@ impl Bus for OsBus {
                 }
             }
         }
+        self.amd_candidates(&mut out)?;
         Ok(out)
     }
 
@@ -303,6 +400,44 @@ impl Detector for NvmlDetector {
     }
 }
 
+/// AMD GPUs through ADLX. Reported as verified because the gate is applied before the
+/// library is even loaded ([`adlx::allowed`]): an `AmdGpu` candidate exists only when
+/// `[drivers]` allows `adlx` (experimental) or a GPU I2C lighting driver.
+struct AdlxDetector;
+
+impl Detector for AdlxDetector {
+    fn name(&self) -> &'static str {
+        adlx::DRIVER
+    }
+
+    fn matches(&self, c: &Candidate) -> bool {
+        matches!(
+            c,
+            Candidate::Os(OsCandidate {
+                target: OsTarget::AmdGpu { .. },
+                ..
+            })
+        )
+    }
+
+    fn identify(&self, c: &Candidate) -> Option<DeviceId> {
+        os_id(c)
+    }
+
+    fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
+        let oc = os_candidate(c)?;
+        let Some(amd) = &oc.amd else {
+            return Err(Error::unsupported("not an ADLX candidate"));
+        };
+        Ok(Box::new(adlx::AmdGpuDevice::open(
+            Arc::clone(&amd.gpu),
+            oc.id.clone(),
+            oc.interval,
+            amd.lighting,
+        )?))
+    }
+}
+
 fn os_id(c: &Candidate) -> Option<DeviceId> {
     #[allow(unreachable_patterns)]
     match c {
@@ -329,9 +464,10 @@ fn read_only(id: &DeviceId) -> Error {
 
 static HOST_DETECTOR: HostDetector = HostDetector;
 static NVML_DETECTOR: NvmlDetector = NvmlDetector;
+static ADLX_DETECTOR: AdlxDetector = AdlxDetector;
 
 /// Static detector table for [`OsBus`].
-pub static DETECTORS: &[&dyn Detector] = &[&HOST_DETECTOR, &NVML_DETECTOR];
+pub static DETECTORS: &[&dyn Detector] = &[&HOST_DETECTOR, &NVML_DETECTOR, &ADLX_DETECTOR];
 
 #[cfg(test)]
 mod tests {
@@ -401,5 +537,26 @@ mod tests {
             gigabyte::LayoutChoice::Layout(gigabyte::Layout::Gaming),
         );
         assert_eq!(gpu_policy(&cfg, &enabled).gigabyte.layouts.len(), 1);
+    }
+
+    #[test]
+    fn default_bus_never_loads_adlx() {
+        // Default gate: no ADLX-based driver is allowed, so amdadlx64.dll is never loaded and
+        // no AMD candidate (and no I2C interface) exists.
+        let bus = OsBus::new(OsConfig::default());
+        assert!(bus.adlx().is_none());
+        let mut out = Vec::new();
+        bus.amd_candidates(&mut out).unwrap();
+        assert!(out.is_empty());
+        let off = OsConfig {
+            adlx: false,
+            ..OsConfig::default()
+        };
+        assert!(
+            OsBus::new(off)
+                .with_gate(DriverGate::allow_all())
+                .adlx()
+                .is_none()
+        );
     }
 }

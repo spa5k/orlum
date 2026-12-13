@@ -47,6 +47,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 
 ### Index of notes
 
+- [AMD graphics cards through ADLX](amd-adlx.md)
 - [ASRock protocol notes](asrock.md)
 - [ASUS protocol notes](asus.md)
 - [Aula protocol notes](aula.md)
