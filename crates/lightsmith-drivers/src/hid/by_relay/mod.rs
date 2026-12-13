@@ -7,7 +7,10 @@
 //! matrix).
 //!
 //! Opening is read-only: it checks that the opened collection declares 20-byte input and
-//! output report `0x13`, then sends only the model query (`13 05 01 00 ... 19`). Known models
+//! output report `0x13`, then asks the battery query (`13 4a 01 00 ... 5e`) to see whether
+//! a keyboard answers at all, then the model query (`13 05 01 00 ... 19`, then
+//! `13 05 00 00 ... 18`). A keyboard that answers the battery query but not the model query
+//! opens with the Aula F75 layout and `model = "unverified"`. Known models
 //! expose a single keyboard-matrix zone with RAM-only live `0x88` frames (Direct mode only,
 //! `min_frame_interval` 120 ms, `keepalive_interval` 500 ms so the engine worker re-sends
 //! still frames before the firmware effect returns). Unknown model bytes open battery-only
@@ -51,6 +54,8 @@ pub const KEEPALIVE_INTERVAL: Duration = Duration::from_millis(500);
 /// Volatile battery poll interval and minimum interval between hardware `0x4A` queries
 /// (queries can wake an idle keyboard).
 pub const PROPERTY_POLL_INTERVAL: Duration = Duration::from_secs(60);
+/// `model` reported when the keyboard answers the battery query but not the model query.
+pub const MODEL_UNVERIFIED: &str = "unverified";
 
 /// One known Compx "BY" 2.4 GHz keyboard receiver USB id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -248,15 +253,31 @@ pub struct ByRelayDevice {
 }
 
 impl ByRelayDevice {
-    /// Run the read-only open sequence (model query `0x05`) and construct the device.
+    /// Run the read-only open sequence and construct the device.
     ///
-    /// - Known model byte (currently `0xCD` for Aula F75): exposes the keyboard matrix zone
-    ///   with live `0x88` Direct frames and battery properties.
-    /// - Any other model byte: opens battery-only (no zones, lighting disabled, `model`
-    ///   reports the hex byte, `status_hint()` explains why).
-    /// - No reply (asleep/out of range): fails with reason `"offline"`.
-    pub fn open(mut transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
-        let model_byte = session::query_model(transport.as_mut()).map_err(|e| {
+    /// 1. Presence: the battery query `0x4A` (asked twice), the one read the owner's F75
+    ///    receiver is measured to answer. Silence fails with reason `"offline"` so the
+    ///    engine keeps retrying.
+    /// 2. Identity: the model query `0x05` (two request forms, see
+    ///    [`session::query_model`]).
+    ///    - Known model byte (currently `0xCD` for Aula F75): keyboard matrix zone with live
+    ///      `0x88` Direct frames and battery properties.
+    ///    - Any other model byte: battery-only (no zones, lighting disabled, `model`
+    ///      reports the hex byte, `status_hint()` explains why).
+    ///    - No usable model reply although the battery query was answered: opens with the
+    ///      Aula F75 layout (the keyboard this receiver id and descriptor ship with), `model`
+    ///      reads `unverified`, and `status_hint()` says so. `0x88` frames are RAM-only, so
+    ///      a wrong guess only misplaces colours until the keyboard's own effect returns.
+    pub fn open(transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
+        Self::open_with(transport, meta, session::RETRY_WAIT)
+    }
+
+    fn open_with(
+        mut transport: Box<dyn Transport>,
+        meta: &Meta,
+        retry_wait: Duration,
+    ) -> Result<Self> {
+        let prefixed = |e: Error| {
             let mut out = Error::new(e.code(), format!("{}: {}", meta.id, e.message()));
             if let Some(reason) = e.reason() {
                 out = out.with_reason(reason);
@@ -265,10 +286,31 @@ impl ByRelayDevice {
                 out = out.with_hint(hint);
             }
             out
-        })?;
+        };
+        let battery =
+            match session::probe_presence(transport.as_mut(), retry_wait).map_err(prefixed)? {
+                session::Presence::Answered(reading) => reading,
+                session::Presence::Silent => return Err(prefixed(session::offline_error())),
+            };
+        let battery_at = Instant::now();
+        let model_byte = session::query_model(transport.as_mut(), retry_wait).map_err(prefixed)?;
 
-        let known = layout::lookup_model(model_byte);
-        let model_tag = format!("0x{model_byte:02x}");
+        let (known, model_tag, assumed) = match model_byte {
+            Some(b) => (layout::lookup_model(b), format!("0x{b:02x}"), false),
+            None => {
+                tracing::warn!(
+                    device_id = %meta.id,
+                    bus = "hid",
+                    driver = DRIVER,
+                    "BY relay keyboard answered the battery query but not the model query; assuming the Aula F75 layout"
+                );
+                (
+                    Some(layout::receiver_default_model()),
+                    MODEL_UNVERIFIED.to_owned(),
+                    true,
+                )
+            }
+        };
 
         let (vendor, name, zones, modes, caps, keepalive_interval, hint) = match known {
             Some(km) => {
@@ -288,7 +330,10 @@ impl ByRelayDevice {
                     vec![ModeInfo::new("Direct", ModeParams::default())],
                     caps,
                     Some(KEEPALIVE_INTERVAL),
-                    None,
+                    assumed.then(|| format!(
+                        "The keyboard answered the battery query but not the model query, so Lightsmith assumed the {} key layout. Lighting is never saved to the keyboard; if colours land on the wrong keys, report your keyboard model.",
+                        km.name
+                    )),
                 )
             }
             None => {
@@ -342,8 +387,8 @@ impl ByRelayDevice {
             transport,
             model: known,
             hint,
-            last_battery_query: None,
-            last_battery: None,
+            last_battery_query: Some(battery_at),
+            last_battery: battery,
             battery_min_interval: PROPERTY_POLL_INTERVAL,
             retry_wait: session::RETRY_WAIT,
             closed: false,
@@ -533,6 +578,27 @@ mod tests {
         .to_vec()
     }
 
+    /// Script a transport whose first read answers the open-time presence probe (battery
+    /// `0x4A`, 100 % on battery), followed by `reads`.
+    fn script<const N: usize>(reads: [Vec<u8>; N]) -> Arc<Mutex<RecordingTransport>> {
+        let mut t = RecordingTransport::with_reads([battery_reply(0x64, 0x01)]);
+        for r in reads {
+            t.push_read(r);
+        }
+        Arc::new(Mutex::new(t))
+    }
+
+    /// Open without retry pauses, then forget the open-time battery reading so tests see
+    /// the next battery query on the wire.
+    fn open_fresh(rec: &Arc<Mutex<RecordingTransport>>) -> ByRelayDevice {
+        let mut dev =
+            ByRelayDevice::open_with(Box::new(Shared(rec.clone())), &meta(), Duration::ZERO)
+                .expect("open");
+        dev.last_battery_query = None;
+        dev.last_battery = None;
+        dev
+    }
+
     fn battery_reply(level: u8, state: u8) -> Vec<u8> {
         encode_packet(cmd::BATTERY, 1, 0, 0, &[level, state])
             .expect("battery reply")
@@ -709,10 +775,8 @@ mod tests {
 
     #[test]
     fn open_with_model_0xcd_sets_up_f75_matrix_and_keepalive() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([model_reply(
-            MODEL_AULA_F75,
-        )])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75)]);
+        let mut dev = open_fresh(&rec);
 
         let info = dev.info();
         assert_eq!(info.vendor, "Aula");
@@ -731,13 +795,17 @@ mod tests {
         assert_eq!(dev.property_poll_interval(), Some(PROPERTY_POLL_INTERVAL));
         assert_eq!(dev.status_hint(), None);
 
-        // Open sent only the single read-only model query `13 05 01 00 ... 19`.
+        // Open sent only the read-only battery probe `13 4a 01 00 ... 5e` and the model
+        // query `13 05 01 00 ... 19`.
         let ops = rec.lock().expect("lock").take_ops();
         assert_all_ops_allowed(&ops);
-        let mut want = vec![0u8; REPORT_LEN];
-        want[..4].copy_from_slice(&[0x13, 0x05, 0x01, 0x00]);
-        want[19] = 0x19;
-        assert_eq!(writes(&ops), vec![want]);
+        let mut battery = vec![0u8; REPORT_LEN];
+        battery[..4].copy_from_slice(&[0x13, 0x4A, 0x01, 0x00]);
+        battery[19] = 0x5E;
+        let mut model = vec![0u8; REPORT_LEN];
+        model[..4].copy_from_slice(&[0x13, 0x05, 0x01, 0x00]);
+        model[19] = 0x19;
+        assert_eq!(writes(&ops), vec![battery, model]);
 
         // Only Direct mode (index 0) is supported; save_to_flash is unsupported.
         assert!(dev.set_mode(0, &ModeSettings::default()).is_ok());
@@ -759,11 +827,8 @@ mod tests {
 
     #[test]
     fn open_with_unknown_model_is_battery_only_and_refuses_lighting() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([
-            model_reply(0xA4),
-            battery_reply(0x61, 0x01),
-        ])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(0xA4), battery_reply(0x61, 0x01)]);
+        let mut dev = open_fresh(&rec);
 
         let info = dev.info();
         assert!(info.is_zoneless(), "unknown model must have no zones");
@@ -801,11 +866,8 @@ mod tests {
     #[test]
     fn battery_read_golden_bytes_charging_and_rate_limiting() {
         // Measured on owner's F75: 100%, on battery (0x01).
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([
-            model_reply(MODEL_AULA_F75),
-            battery_reply(0x64, 0x01),
-        ])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75), battery_reply(0x64, 0x01)]);
+        let mut dev = open_fresh(&rec);
         rec.lock().expect("lock").clear();
 
         let values = dev
@@ -836,13 +898,8 @@ mod tests {
         );
 
         // On the cable (state 0x10): charging = true, level omitted (receiver pins at 100).
-        let rec2 = Arc::new(Mutex::new(RecordingTransport::with_reads([
-            model_reply(MODEL_AULA_F75),
-            battery_reply(0x64, 0x10),
-        ])));
-        let mut dev2 = ByRelayDevice::open(Box::new(Shared(rec2.clone())), &meta())
-            .expect("open")
-            .with_test_timings(Duration::ZERO, PROPERTY_POLL_INTERVAL);
+        let rec2 = script([model_reply(MODEL_AULA_F75), battery_reply(0x64, 0x10)]);
+        let mut dev2 = open_fresh(&rec2).with_test_timings(Duration::ZERO, PROPERTY_POLL_INTERVAL);
         rec2.lock().expect("lock").clear();
         let cable = dev2
             .read_properties(&[ids::BATTERY_LEVEL, ids::BATTERY_CHARGING])
@@ -856,10 +913,8 @@ mod tests {
 
     #[test]
     fn solid_frame_and_keepalive_resend() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([model_reply(
-            MODEL_AULA_F75,
-        )])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75)]);
+        let mut dev = open_fresh(&rec);
         rec.lock().expect("lock").clear();
 
         let red = vec![Rgb::new(255, 0, 0); F75_KEY_COUNT];
@@ -877,10 +932,8 @@ mod tests {
 
     #[test]
     fn two_colour_frame_golden_bytes() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([model_reply(
-            MODEL_AULA_F75,
-        )])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75)]);
+        let mut dev = open_fresh(&rec);
         rec.lock().expect("lock").clear();
 
         // Escape (slot 0x00) = red, Space (slot 0x23) = dark blue, all other keys black.
@@ -907,10 +960,8 @@ mod tests {
 
     #[test]
     fn frame_with_more_than_37_colours_merges_within_limit_and_stays_allowed() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([model_reply(
-            MODEL_AULA_F75,
-        )])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75)]);
+        let mut dev = open_fresh(&rec);
         rec.lock().expect("lock").clear();
 
         let frame: Vec<Rgb> = (0..F75_KEY_COUNT)
@@ -951,11 +1002,8 @@ mod tests {
         // Exercise every device operation end-to-end (open, battery, solid, two-colour,
         // >37-colour, off, set_mode, save_to_flash, close) and assert every emitted packet
         // uses only `{0x05, 0x4A, 0x88}` and never uses feature reports.
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([
-            model_reply(MODEL_AULA_F75),
-            battery_reply(0x55, 0x01),
-        ])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75), battery_reply(0x55, 0x01)]);
+        let mut dev = open_fresh(&rec);
         let _ = dev.read_properties(&[ids::BATTERY_LEVEL, ids::BATTERY_CHARGING]);
         let _ = dev.set_mode(0, &ModeSettings::default());
         let _ = dev.write_frame(Frame::Rgb(&vec![Rgb::new(10, 20, 30); F75_KEY_COUNT]));
@@ -1042,24 +1090,25 @@ mod tests {
 
     #[test]
     fn silent_keyboard_on_open_is_offline_and_silent_battery_is_unavailable() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([Vec::new()])));
-        let err = ByRelayDevice::open(Box::new(Shared(rec)), &meta())
+        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([
+            Vec::new(),
+            Vec::new(),
+        ])));
+        let err = ByRelayDevice::open_with(Box::new(Shared(rec.clone())), &meta(), Duration::ZERO)
             .err()
             .expect("offline");
         assert_eq!(err.reason(), Some("offline"));
+        // A silent keyboard is asked only the battery question, twice; never the model query.
+        let sent = writes(&rec.lock().expect("lock").take_ops());
+        assert_eq!(sent.len(), 2);
+        assert!(sent.iter().all(|w| w[1] == cmd::BATTERY));
         assert_eq!(
             crate::classify_open_error(&err),
             Some(lightsmith_core::DeviceStatus::Offline)
         );
 
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([
-            model_reply(MODEL_AULA_F75),
-            Vec::new(),
-            Vec::new(),
-        ])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta())
-            .expect("open")
-            .with_test_timings(Duration::ZERO, PROPERTY_POLL_INTERVAL);
+        let rec = script([model_reply(MODEL_AULA_F75), Vec::new(), Vec::new()]);
+        let mut dev = open_fresh(&rec).with_test_timings(Duration::ZERO, PROPERTY_POLL_INTERVAL);
         rec.lock().expect("lock").clear();
         let values = dev
             .read_properties(&[ids::BATTERY_LEVEL, ids::BATTERY_CHARGING])
@@ -1078,10 +1127,8 @@ mod tests {
 
     #[test]
     fn closed_device_refuses_operations_and_sends_nothing() {
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads([model_reply(
-            MODEL_AULA_F75,
-        )])));
-        let mut dev = ByRelayDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
+        let rec = script([model_reply(MODEL_AULA_F75)]);
+        let mut dev = open_fresh(&rec);
         rec.lock().expect("lock").clear();
 
         dev.close().expect("close");
@@ -1093,5 +1140,46 @@ mod tests {
         );
         assert!(dev.read_properties(&[ids::BATTERY_LEVEL]).is_err());
         assert!(rec.lock().expect("lock").take_ops().is_empty());
+    }
+
+    #[test]
+    fn battery_answer_without_model_answer_opens_as_unverified_f75() {
+        // Presence answered (100 % on battery), both model query forms silent.
+        let rec = script([Vec::new(), Vec::new()]);
+        let mut dev =
+            ByRelayDevice::open_with(Box::new(Shared(rec.clone())), &meta(), Duration::ZERO)
+                .expect("open");
+        let info = dev.info();
+        assert_eq!(info.name, "Aula F75");
+        assert_eq!(info.model.as_deref(), Some(MODEL_UNVERIFIED));
+        assert_eq!(info.zones[0].len(), F75_KEY_COUNT);
+        assert!(info.caps.direct);
+        assert!(
+            dev.status_hint()
+                .is_some_and(|h| h.contains("model query") && h.contains("Aula F75"))
+        );
+        let sent = writes(&rec.lock().expect("lock").take_ops());
+        assert_eq!(
+            sent.iter().map(|w| (w[1], w[2])).collect::<Vec<_>>(),
+            vec![(0x4A, 0x01), (0x05, 0x01), (0x05, 0x00)]
+        );
+
+        // The open-time battery answer is reused: no second query within the rate limit.
+        let values = dev
+            .read_properties(&[ids::BATTERY_LEVEL, ids::BATTERY_CHARGING])
+            .expect("cached");
+        assert_eq!(
+            values,
+            vec![
+                (ids::BATTERY_LEVEL.to_owned(), ParamValue::Number(100.0)),
+                (ids::BATTERY_CHARGING.to_owned(), ParamValue::Bool(false)),
+            ]
+        );
+        assert!(rec.lock().expect("lock").take_ops().is_empty());
+
+        // Lighting works with the assumed layout and stays within the allow-list.
+        dev.write_frame(Frame::Rgb(&vec![Rgb::new(1, 2, 3); F75_KEY_COUNT]))
+            .expect("frame");
+        assert_all_ops_allowed(&rec.lock().expect("lock").take_ops());
     }
 }

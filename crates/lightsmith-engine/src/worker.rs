@@ -24,6 +24,11 @@ pub const COMMAND_QUEUE_CAPACITY: usize = 32;
 
 const BACKOFF_START: Duration = Duration::from_millis(500);
 const BACKOFF_MAX: Duration = Duration::from_secs(30);
+/// Reopen schedule for a device whose last open failed with status `offline` (a wireless
+/// peripheral asleep behind a receiver that stays plugged in, so no hotplug event will
+/// announce its return): 5 s doubling to 60 s.
+const OFFLINE_BACKOFF_START: Duration = Duration::from_secs(5);
+const OFFLINE_BACKOFF_MAX: Duration = Duration::from_secs(60);
 
 /// Floor for property polling and for volatile `property.changed` per device (design D5).
 pub(crate) const PROPERTY_MIN_INTERVAL: Duration = Duration::from_secs(1);
@@ -536,9 +541,20 @@ struct Backoff {
 
 impl Backoff {
     fn next(&mut self) -> Duration {
-        let base = BACKOFF_START
-            .saturating_mul(1u32 << self.attempt.min(16))
-            .min(BACKOFF_MAX);
+        self.next_in(BACKOFF_START, BACKOFF_MAX)
+    }
+
+    /// Next delay, on the slower `offline` schedule when `offline` is set.
+    fn next_for(&mut self, offline: bool) -> Duration {
+        if offline {
+            self.next_in(OFFLINE_BACKOFF_START, OFFLINE_BACKOFF_MAX)
+        } else {
+            self.next()
+        }
+    }
+
+    fn next_in(&mut self, start: Duration, max: Duration) -> Duration {
+        let base = start.saturating_mul(1u32 << self.attempt.min(16)).min(max);
         self.attempt = self.attempt.saturating_add(1);
         let jitter = 1.0 + (fastrand::f64() * 0.4 - 0.2);
         base.mul_f64(jitter)
@@ -616,7 +632,8 @@ pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
         dev,
     };
     if w.dev.is_none() {
-        w.next_reopen = Some(Instant::now() + w.backoff.next());
+        let offline = w.shared().status().status == DeviceStatus::Offline;
+        w.next_reopen = Some(Instant::now() + w.backoff.next_for(offline));
     }
     w.run();
 }
@@ -1176,12 +1193,21 @@ impl Worker {
                     }
                     None => StatusInfo::new(DeviceStatus::Error).with_hint(e.message()),
                 };
+                let offline = status.status == DeviceStatus::Offline;
                 if self.shared().set_status(status) {
                     self.ctx.events.publish(Notification::DeviceChanged {
                         device: self.shared().summary(),
                     });
                 }
-                self.next_reopen = Some(Instant::now() + self.backoff.next());
+                let delay = self.backoff.next_for(offline);
+                tracing::debug!(
+                    device_id = %self.shared().id,
+                    bus = self.shared().bus,
+                    driver = self.shared().driver,
+                    retry_in_ms = delay.as_millis() as u64,
+                    "next reopen scheduled"
+                );
+                self.next_reopen = Some(Instant::now() + delay);
             }
         }
     }
@@ -1240,5 +1266,33 @@ impl Worker {
             tracing::debug!(device_id = %id, error = %e, "close failed");
         }
         self.dev = None;
+    }
+}
+
+#[cfg(test)]
+mod backoff_tests {
+    use super::*;
+
+    #[test]
+    fn offline_backoff_starts_at_5s_and_caps_at_60s() {
+        let mut b = Backoff { attempt: 0 };
+        let first = b.next_for(true);
+        assert!(first >= Duration::from_secs(4) && first <= Duration::from_secs(6));
+        for _ in 0..10 {
+            b.next_for(true);
+        }
+        let capped = b.next_for(true);
+        assert!(capped >= Duration::from_secs(48) && capped <= Duration::from_secs(72));
+    }
+
+    #[test]
+    fn default_backoff_is_unchanged() {
+        let mut b = Backoff { attempt: 0 };
+        let first = b.next_for(false);
+        assert!(first >= Duration::from_millis(400) && first <= Duration::from_millis(600));
+        for _ in 0..20 {
+            b.next();
+        }
+        assert!(b.next() <= Duration::from_secs(36));
     }
 }
