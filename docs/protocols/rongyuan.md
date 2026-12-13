@@ -132,5 +132,17 @@ left out.
 
 1. Run passive enumeration (`lightsmith support enumerate --vid 3151`) and confirm your keyboard exposes usage page `0xFFFF`, usage `0x0002` with a 64-byte feature report (id 0).
 2. Enable `[drivers] enable = ["rongyuan_keyboard"]` in `config.toml` and inspect `lightsmith devices`: verify the `0x8F` identify succeeds and records `model 0x%08x` (if it fails with `identify_failed`, the board may be behind a `F6 0A` relay or speak another variant; nothing was written).
-3. On `5026`/`502d`/`502f`/`5030` boards, run `lightsmith properties get kind:keyboard` to verify whether `battery.level` and `battery.charging` return valid values or `unavailable`.
+3. On `5026`/`502d`/`502f`/`5030` boards, run `lightsmith prop get kind:keyboard` to verify whether `battery.level` and `battery.charging` return valid values or `unavailable`.
 4. Test `Static` mode with a solid colour (e.g. `#ff0000`): if the board plays rainbow instead of solid red, add its `"vid:pid"` to `[rongyuan] swap_color_flag` and restart Lightsmith.
+
+## Further ids from the shared driver table
+
+Epomaker's official driver is the same Rongyuan program (see
+[`oem-keyboards.md`](oem-keyboards.md)). Its device table lists 118 further ids on the
+`ffff:0002` vendor collection, under the vendor ids `3151`, `342d`, `374a`, `3794`, `347a`,
+`25aa`, `25a7`, `046a`, `2717` and `331a`. The driver matches them too
+(`SHARED_TABLE_IDS`), with conservative settings because their models and command
+generation are not known per id: speed 0 to 4 and no battery read. As for every row, the
+identify query is the only thing sent until it has answered. Boards that need the Epomaker
+`F6 0A` wrapper are not covered; whether they answer the plain identify query is not known.
+None of these ids was checked on hardware.

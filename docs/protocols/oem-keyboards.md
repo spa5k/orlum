@@ -91,6 +91,7 @@ application on Windows):
 | `3151:5026`, `3151:502f` | MonsGeek FUN60 Pro / Ultra / Max; Attack Shark X65 Pro, X85 Pro (pan1086 build) |
 | `3151:502d` | Attack Shark X65 HE, X85 (Rongyuan revision); MonsGeek FUN60 class |
 | `3151:5030` | MonsGeek M1 V5 HE, FUN60 class |
+| 118 further ids under `3151`, `342d`, `374a`, `3794`, `347a`, `25aa`, `25a7`, `046a`, `2717`, `331a` | Not named per id: read from the device table of Epomaker's official driver, which is the same program. Listed in `SHARED_TABLE_IDS` of the driver |
 
 ## Never sent by any driver in this note
 
