@@ -62,6 +62,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [Elgato protocol notes](elgato.md)
 - [Endgame Gear protocol notes](endgame-gear.md)
 - [EVGA protocol notes](evga.md)
+- [Fifine protocol notes](fifine.md)
 - [Gigabyte protocol notes](gigabyte.md)
 - [Glorious protocol notes](glorious.md)
 - [Govee LAN API](govee.md)
