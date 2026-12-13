@@ -159,3 +159,24 @@ Per-key direct: either one full frame per update (preferred; one report), or per
 - Per-key direct colours come free with the full-frame path (build the whole matrix each frame; 60 Hz is trivial at 257 bytes). The per-key feature commands are only useful for single-key touches.
 - VID `03eb` legacy support is optional (old firmware only); VID `31e3` with usage-page-driven generation choice is the main target. Skip the UwU non-RGB PID `1500`.
 - Read battery/polling etc. through the analog SDK domain if ever needed — the RGB protocol exposes only the layout byte (command 19).
+
+## Corrections found while writing the packs (round 3)
+
+Checked against the wooting-rgb-sdk source (MPL-2.0; the research copy under
+`D:\LightsmithRE\sdk\wooting` is byte-identical, by git blob hash, to upstream
+`31aa94627b814e3e300e26300494dc035a898d07`) and OpenRGB `fbe93df2` while writing
+`assets/protocols/wooting/wooting_rgb.toml`. Where this section and the text above disagree,
+this section wins.
+
+- The single-key wire bytes `01 D1 DA 1E B G R (row<<5|col)` are the V3 framing only (usage
+  page `0xFF55`). V1 and V2 firmware (usage page `0x1337`) send `00 D0 DA 1E B G R <key>`.
+- On V3 the two sources disagree: OpenRGB's feature reports keep report id 0 and magic `D0`,
+  and its colour frame goes to report id 4 (2046 bytes); the SDK uses report id 1 and magic
+  `D1`, and report id 5 with 2047 bytes written (its comment says report 4 is one byte short).
+  The pack follows the vendor SDK.
+- "60HE family 6×14 (116)": 116 is the SDK constant `WOOTING_TWO_KEY_CODE_LIMIT`, not an LED
+  count. The 60HE models have 6 x 14 matrix cells by the SDK's meta, while OpenRGB lays the
+  60HE out as 5 x 14 cells in framebuffer rows 1 to 5; the two disagree.
+- No full-frame path fits the protocol-pack format: V2/V3 need an RGB565 colour token, V1
+  needs a scattered planar memory map, a gamma table and CRC-16/CCITT-FALSE. The pack drives
+  the single-colour command (30) per key instead, plus init (33) and reset all (32).
