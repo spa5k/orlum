@@ -21,12 +21,9 @@ SHALL be gated by `[drivers]` exactly like any other driver.
 - **THEN** `bridge.config` reports only `chroma` as enabled
 
 ### Requirement: SDKs are loaded from the user's install
-A bridge SHALL load its vendor library only by absolute path from the vendor's install location
-(found through the registry or the vendor's documented folder), with a library search limited to
-that folder and the system folder. Before loading it SHALL verify the file's Authenticode
-signature and that the signer is the vendor (the open-source Wooting library is exempt and is
-loaded only from the Wootility folder or the configured `library` path). An HTTP bridge SHALL talk
-only to a loopback address. Lightsmith SHALL NOT ship vendor libraries.
+A bridge SHALL load its vendor library only by absolute path from the vendor's install location,
+after verifying its Authenticode signature and signer as design D6 describes. An HTTP bridge SHALL
+talk only to a loopback address. Lightsmith SHALL NOT ship vendor libraries.
 
 #### Scenario: Library missing
 - **WHEN** the vendor library is not at the vendor's install location

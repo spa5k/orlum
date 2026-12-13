@@ -63,11 +63,9 @@ pending.
 
 ### Requirement: Attach input is validated
 `bridge.attach` SHALL fail with `invalid_params` and publish nothing when the request exceeds a
-limit of design D2: an unknown, repeated or disabled bridge name, more than 64 devices in a
-bridge, a device key that is empty, longer than 64 characters, outside `[A-Za-z0-9._-]` or
-repeated in its bridge, a name longer than 128 characters, more than 64 zones, an empty zone, a
-matrix side over 64, more than 4096 LEDs in a device or more than 32 768 in the attach. Control and
-Unicode format characters SHALL be removed from text fields before they are stored or logged.
+limit listed in design D2 (bridge names, device count, key format, name lengths, zone and LED
+counts). Control and Unicode format characters SHALL be removed from text fields before they are
+stored or logged.
 
 #### Scenario: Too many LEDs
 - **WHEN** `bridge.attach` offers a device with 4097 LEDs
@@ -82,12 +80,10 @@ Unicode format characters SHALL be removed from text fields before they are stor
 - **THEN** the second call fails with `rate_limited`
 
 ### Requirement: The host is one connection of the console user
-The daemon SHALL bind the host to the pipe connection that called `bridge.attach`, SHALL accept
-`bridge.poll` only on that connection, and SHALL detach the host when that connection closes or
-has not polled for 10 seconds. In service mode it SHALL accept `bridge.attach` only from a client
-in the active console session and SHALL detach the host when the console session changes. While a
-host is attached, `bridge.attach` on another connection SHALL fail. The host's process id and user
-shown by `bridge.status` SHALL come from the pipe, not from the request.
+The daemon SHALL bind the host to the pipe connection that called `bridge.attach`, accept
+`bridge.poll` only there, and detach the host when that connection closes or has not polled for
+10 seconds. In service mode only a client in the active console session SHALL be able to attach.
+Only one host SHALL be attached at a time. The host's process id and user SHALL come from the pipe.
 
 #### Scenario: Second host
 - **WHEN** a second connection calls `bridge.attach` while a host is attached
