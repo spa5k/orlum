@@ -140,6 +140,8 @@ pub enum Candidate {
     OpenRgb(net::openrgb::OpenRgbCandidate),
     #[cfg(feature = "net")]
     NetLight(net::lights::NetLightCandidate),
+    #[cfg(feature = "net")]
+    Hue(net::hue::HueCandidate),
     #[cfg(all(windows, feature = "os-sensors"))]
     Os(os::OsCandidate),
     #[cfg(feature = "smbus")]
@@ -160,6 +162,8 @@ impl Candidate {
             Self::OpenRgb(c) => c.label(),
             #[cfg(feature = "net")]
             Self::NetLight(c) => c.label(),
+            #[cfg(feature = "net")]
+            Self::Hue(c) => c.label(),
             #[cfg(all(windows, feature = "os-sensors"))]
             Self::Os(c) => c.label(),
             #[cfg(feature = "smbus")]
@@ -506,6 +510,9 @@ pub struct DriversConfig {
     /// `[govee]`, `[elgato]`, `[nanoleaf]`: network lights on the `net` bus (each off by default).
     #[cfg(feature = "net")]
     pub lights: net::lights::LightsConfig,
+    /// `[hue]`: Philips Hue bridges on the `net` bus (only with `enabled = true`).
+    #[cfg(feature = "net")]
+    pub hue: Option<net::hue::HueConfig>,
     /// `Some` enables the read-only `os` sensor bus (`[sensors]`, Windows only).
     #[cfg(all(windows, feature = "os-sensors"))]
     pub sensors: Option<os::OsConfig>,
@@ -584,10 +591,12 @@ fn buses_ungated(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
         list.push(hid::bus(hid_cfg));
     }
     #[cfg(feature = "net")]
-    if cfg.wled.is_some() || cfg.lights.any_enabled() {
-        list.push(net::bus_with_lights(
+    if cfg.wled.is_some() || cfg.lights.any_enabled() || cfg.hue.as_ref().is_some_and(|h| h.enabled)
+    {
+        list.push(net::bus_with_hue(
             cfg.wled.as_ref(),
             &cfg.lights,
+            cfg.hue.as_ref(),
             &cfg.gate,
         ));
     }

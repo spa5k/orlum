@@ -26,7 +26,7 @@ use windows_service::service::{
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
 use crate::hooks::{InstallHook, hooks};
-use crate::security::{apply_data_dir_acl, is_elevated};
+use crate::security::{SECRET_DIRS, apply_data_dir_acl, apply_secret_dir_acl, is_elevated};
 use crate::ui_install;
 
 /// Windows service name.
@@ -517,7 +517,19 @@ fn create_data_dir(data_dir: &Path) -> Result<()> {
         std::fs::create_dir_all(&dir)
             .map_err(|e| Error::internal(format!("cannot create {}: {e}", dir.display())))?;
     }
-    apply_data_dir_acl(data_dir)
+    // Folders with secrets exist from the start, so they never inherit the Users-readable
+    // ACL: `apply_data_dir_acl` resets every child, so they are restricted again after it
+    // (also on `install --force`, which runs this for an existing data directory).
+    for sub in SECRET_DIRS {
+        let dir = data_dir.join(sub);
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| Error::internal(format!("cannot create {}: {e}", dir.display())))?;
+    }
+    apply_data_dir_acl(data_dir)?;
+    for sub in SECRET_DIRS {
+        apply_secret_dir_acl(&data_dir.join(sub))?;
+    }
+    Ok(())
 }
 
 fn run_install_hooks(rollback: &mut Rollback) -> Result<()> {

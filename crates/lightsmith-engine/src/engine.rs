@@ -188,7 +188,9 @@ impl Engine {
                 elgato: opts.config.elgato.clone(),
                 nanoleaf: opts.config.nanoleaf.clone(),
             };
-            // TODO(manager): drivers_cfg.hue = Some(hue_cfg.clone());
+            if hue_cfg.enabled {
+                drivers_cfg.hue = Some(hue_cfg.clone());
+            }
             // `[smbus]` (experimental, off by default). PawnIO module files are also looked
             // for in `<data_root>\pawnio\`.
             if opts.config.smbus.enabled {
