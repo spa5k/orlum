@@ -1,0 +1,185 @@
+# Lenovo Legion / LOQ / IdeaPad Gaming 4-zone RGB laptop keyboards (2020-2024):
+# 4-zone Direct mode and volatile hardware effects over a 33-byte feature report.
+#
+# Protocol facts from OpenRGB Controllers/LenovoControllers/Lenovo4ZoneUSBController/
+# Lenovo4ZoneUSBController.cpp, .h, Lenovo4ZoneUSBControllerDetect.cpp, LenovoDevices4Zone.h
+# and RGBController_Lenovo4ZoneUSB.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6, cross-checked against 4JX/L5P-Keyboard-RGB
+# driver/src/lib.rs (GPL-3.0-or-later) @ 6e54bd6bc3b91c6ad5ab0ad95887adec5e723bc7.
+#
+# Shared VID note: Lenovo uses ITE VID 0x048D with Lenovo-specific PIDs 0xC955..0xC995 on
+# vendor collection usage_page = 0xFF89, usage = 0xCC (both sources filter on this exact
+# usage page and usage on Windows). All 11 PIDs from L5P-Keyboard-RGB and OpenRGB are listed.
+#
+# Framing: 33-byte HID feature report with report id 0xCC in byte 0:
+# [0xCC, 0x16, effect, speed (1..=4), brightness (1..=2), zone0..3 RGB (12 bytes), 0x00,
+#  wave_ltr, wave_rtl, 0x00..].
+# Effects: 0x01 static (used for 4-zone Direct at brightness 2), 0x03 breathing, 0x04 rainbow
+# wave (byte 18 = left-to-right / "right", byte 19 = right-to-left / "left" per
+# L5P-Keyboard-RGB), 0x06 smooth / spectrum cycle.
+#
+# Safety: volatile only; OpenRGB marks saving unsupported and neither source has a save packet.
+# Expected bytes were computed by hand from Lenovo4ZoneUSBController.cpp and lib.rs.
+
+schema = 1
+id = "lenovo_legion_4zone"
+name = "Lenovo Legion 4-zone keyboards"
+vendor = "Lenovo"
+status = "experimental"
+notes = "docs/protocols/lenovo-legion.md"
+
+[interface]
+usage_page = 0xff89
+usage = 0xcc
+
+[[zone]]
+name = "Keyboard"
+leds = 4
+
+[[device]]
+name = "Lenovo Legion 5 (2020)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc955
+
+[[device]]
+name = "Lenovo IdeaPad Gaming 3 / Legion 5 (2021 IdeaPad)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc963
+
+[[device]]
+name = "Lenovo Legion 5 (2021)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc965
+
+[[device]]
+name = "Lenovo Legion 5 (2022 IdeaPad)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc973
+
+[[device]]
+name = "Lenovo Legion 5 (2022)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc975
+
+[[device]]
+name = "Lenovo LOQ (2023)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc983
+
+[[device]]
+name = "Lenovo Legion 5 (2023)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc984
+
+[[device]]
+name = "Lenovo Legion Pro 5 (2023)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc985
+
+[[device]]
+name = "Lenovo LOQ (2024)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc993
+
+[[device]]
+name = "Lenovo Legion 5 (2024)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc994
+
+[[device]]
+name = "Lenovo Legion Pro 5 (2024)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0xc995
+
+[direct]
+order = "rgb"
+
+# All four zones in one 33-byte feature report: static (0x01), speed 1, brightness 2 (high).
+[[direct.packet]]
+write = "feature"
+len = 33
+data = [0xcc, 0x16, 0x01, 0x01, 0x02, "colors"]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [1, 4]
+brightness = [1, 2]
+packets = [
+  { write = "feature", len = 33, data = [
+    0xcc, 0x16, 0x03, "speed", "brightness",
+    "c0.r", "c0.g", "c0.b",
+    "c0.r", "c0.g", "c0.b",
+    "c0.r", "c0.g", "c0.b",
+    "c0.r", "c0.g", "c0.b",
+  ] },
+]
+
+[[mode]]
+name = "Rainbow Wave"
+speed = [1, 4]
+brightness = [1, 2]
+directions = ["right", "left"]
+packets = [
+  { write = "feature", len = 33, data = [
+    0xcc, 0x16, 0x04, "speed", "brightness",
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, "1 - direction", "direction",
+  ] },
+]
+
+[[mode]]
+name = "Spectrum Cycle"
+speed = [1, 4]
+brightness = [1, 2]
+packets = [
+  { write = "feature", len = 33, data = [0xcc, 0x16, 0x06, "speed", "brightness"] },
+]
+
+[[example]]
+device = 2
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ff8000"]
+expect = ["cc 16 01 01 02 ff 00 00 00 ff 00 00 00 ff ff 80 00 .."]
+
+[[example]]
+what = "mode"
+mode = "Breathing"
+colors = ["#ff8000"]
+speed = 2
+brightness = 2
+expect = ["cc 16 03 02 02 ff 80 00 ff 80 00 ff 80 00 ff 80 00 .."]
+
+[[example]]
+what = "mode"
+mode = "Rainbow Wave"
+speed = 3
+brightness = 2
+direction = "right"
+expect = ["cc 16 04 03 02 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 .."]
+
+[[example]]
+what = "mode"
+mode = "Rainbow Wave"
+speed = 4
+brightness = 1
+direction = "left"
+expect = ["cc 16 04 04 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 .."]
+
+[[example]]
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 2
+brightness = 2
+expect = ["cc 16 06 02 02 .."]

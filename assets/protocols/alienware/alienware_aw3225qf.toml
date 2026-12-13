@@ -1,0 +1,99 @@
+# Alienware AW3225QF monitor (187c:1013): 3-zone Direct RGB over 65-byte output reports.
+#
+# Protocol facts from OpenRGB Controllers/AlienwareMonitorController/AlienwareMonitorController/
+# AlienwareMonitorController.cpp, .h, AlienwareMonitorControllerDetect.cpp and
+# RGBController_AlienwareMonitor.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Interface: usage_page = 0xFFDA, usage = 0x00DA (defined in AlienwareMonitorControllerDetect.cpp).
+# Zones: Logo (0x01), Number (0x02), Power Button (0x08).
+#
+# Framing: 65-byte HID output reports (report id 0x00 in byte 0), 50 ms apart:
+# - init (Initialize()):
+#   1. [00 95 00 00 00] padded with 0xFF, 50 ms
+#   2. [00 92 37 08 00 51 85 01 FE 03 00 06 40] padded with 0xFF, 50 ms
+#   3. [00 93 37 12] padded with 0x00, 50 ms
+# - colour (SendColor): [00 92 37 0A 00 51 87 D0 04 <led> R G B 64 <csum>] padded with 0xFF,
+#   50 ms. Checksum is 0x6E XOR bytes 5..=13; since 0x6E ^ 0x51 ^ 0x87 ^ 0xD0 ^ 0x04 ^ 0x64
+#   = 0x08, byte 14 evaluates directly as "0x08 ^ led ^ r ^ g ^ b".
+#
+# Safety: volatile Direct mode only; OpenRGB marks saving unsupported and no save command exists.
+# Expected bytes were computed by hand from AlienwareMonitorController.cpp.
+
+schema = 1
+id = "alienware_aw3225qf"
+name = "Alienware AW3225QF monitor"
+vendor = "Alienware"
+status = "experimental"
+notes = "docs/protocols/alienware.md"
+min_frame_interval_ms = 50
+
+[interface]
+usage_page = 0xffda
+usage = 0x00da
+
+[params]
+led = 0x01
+
+[[zone]]
+name = "Logo"
+leds = 1
+params = { led = 0x01 }
+
+[[zone]]
+name = "Number"
+leds = 1
+params = { led = 0x02 }
+
+[[zone]]
+name = "Power Button"
+leds = 1
+params = { led = 0x08 }
+
+[[device]]
+name = "Alienware AW3225QF"
+kind = "other"
+vid = 0x187c
+pid = 0x1013
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# Initialize(): 0x95 (0xFF-padded), 0x92 37 08 config (0xFF-padded), 0x93 37 12 (0x00-padded).
+[[direct.init]]
+len = 65
+pad = 0xff
+data = [0x00, 0x95, 0x00, 0x00, 0x00]
+delay_ms = 50
+
+[[direct.init]]
+len = 65
+pad = 0xff
+data = [0x00, 0x92, 0x37, 0x08, 0x00, 0x51, 0x85, 0x01, 0xfe, 0x03, 0x00, 0x06, 0x40]
+delay_ms = 50
+
+[[direct.init]]
+len = 65
+pad = 0x00
+data = [0x00, 0x93, 0x37, 0x12]
+delay_ms = 50
+
+# SendColor(): 0x92 37 0A + DDC/CI colour block + XOR checksum seeded with 0x6E.
+[[direct.packet]]
+len = 65
+pad = 0xff
+data = [0x00, 0x92, 0x37, 0x0a, 0x00, 0x51, 0x87, 0xd0, 0x04, "led", "r", "g", "b", 0x64, "0x08 ^ led ^ r ^ g ^ b"]
+delay_ms = 50
+
+[[example]]
+what = "frame"
+colors = ["#ff8000", "#00ff40", "#123456"]
+expect = [
+  "00 95 00 00 00 ..",
+  "00 92 37 08 00 51 85 01 fe 03 00 06 40 ..",
+  "00 93 37 12 ..",
+  "00 92 37 0a 00 51 87 d0 04 01 ff 80 00 64 76 ..",
+  "00 92 37 0a 00 51 87 d0 04 02 00 ff 40 64 b5 ..",
+  "00 92 37 0a 00 51 87 d0 04 08 12 34 56 64 70 ..",
+]
