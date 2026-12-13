@@ -4,6 +4,8 @@
 //! D3 and D9). These mirror `assets/devices/catalog.schema.json`; both reject unknown
 //! fields so the two stay in step.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// The only `schema` value this tool understands.
@@ -34,6 +36,12 @@ pub struct Entry {
     pub inherits: Option<String>,
     #[serde(default)]
     pub images: Images,
+    /// Drawings used instead of `images` for a device with that many fans.
+    #[serde(default)]
+    pub images_by_fans: BTreeMap<String, Images>,
+    /// Number of fans, when known.
+    #[serde(default)]
+    pub fans: Option<u8>,
     #[serde(default)]
     pub connectors: Vec<Connector>,
     #[serde(default)]
@@ -53,6 +61,24 @@ pub struct MatchKey {
     pub pid: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+}
+
+impl Entry {
+    /// `(field, set)` for every declared image: `images.<role>` and `images_by_fans.<n>.<role>`.
+    pub fn image_sets(&self) -> Vec<(String, &ImageSet)> {
+        let plain = self
+            .images
+            .roles()
+            .into_iter()
+            .map(|(role, set)| (format!("images.{role}"), set));
+        let by_fans = self.images_by_fans.iter().flat_map(|(fans, images)| {
+            images
+                .roles()
+                .into_iter()
+                .map(move |(role, set)| (format!("images_by_fans.{fans}.{role}"), set))
+        });
+        plain.chain(by_fans).collect()
+    }
 }
 
 /// Image roles.

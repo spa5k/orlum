@@ -45,6 +45,7 @@ public sealed class CatalogDevice
         Callouts = first.Callouts ?? inherited?.Callouts ?? [];
         Connectors = first.Connectors ?? inherited?.Connectors ?? [];
         Zones = first.Zones ?? inherited?.Zones ?? [];
+        Fans = first.Fans ?? inherited?.Fans;
         HeroAspect = ImageSet(CatalogImageRole.Hero)?.Set.Aspect is > 0 and var a ? a : 1;
         TileAspect = ImageSet(CatalogImageRole.Tile)?.Set.Aspect is > 0 and var t ? t : HeroAspect;
     }
@@ -64,6 +65,26 @@ public sealed class CatalogDevice
     public IReadOnlyList<CatalogConnector> Connectors { get; }
     public IReadOnlyList<CatalogZone> Zones { get; }
 
+    /// <summary>Number of fans, when the catalog knows it.</summary>
+    public int? Fans { get; }
+
+    /// <summary>
+    /// The images of one chain step for <paramref name="role"/>: the drawing for this device's number of fans when the
+    /// step has one, else its plain one.
+    /// </summary>
+    public CatalogImageSet? ImagesOf(CatalogChainStep step, CatalogImageRole role)
+    {
+        CatalogImages? byFans = null;
+        if (Fans is { } n)
+        {
+            step.Entry.ImagesByFans?.TryGetValue(n.ToString(System.Globalization.CultureInfo.InvariantCulture), out byFans);
+        }
+        return Pick(byFans, role) ?? Pick(step.Entry.Images, role);
+
+        static CatalogImageSet? Pick(CatalogImages? images, CatalogImageRole role) =>
+            role == CatalogImageRole.Hero ? images?.Hero : images?.Tile;
+    }
+
     /// <summary>Width / height of the hero image box (all coordinates are relative to it).</summary>
     public double HeroAspect { get; }
     public double TileAspect { get; }
@@ -75,8 +96,7 @@ public sealed class CatalogDevice
     {
         foreach (var step in Chain)
         {
-            var set = role == CatalogImageRole.Hero ? step.Entry.Images?.Hero : step.Entry.Images?.Tile;
-            if (set is not null)
+            if (ImagesOf(step, role) is { } set)
             {
                 return (set, step);
             }

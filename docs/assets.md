@@ -96,6 +96,8 @@ include asset packs.
 | `match` | device entries | One or more `{bus, vid, pid, model?}`. `vid` and `pid` are 4 lower-case hex digits. Categories take none. |
 | `inherits` | no | Another entry, normally `categories/<kind>`. Its images, callouts, zones and connectors are used for anything this entry leaves out. One level only. Categories cannot inherit. |
 | `images` | categories | Roles `hero` (device page, about 480 px tall) and `tile` (lists, about 160 px). Each role has `aspect` (width / height), `tint` (`theme` or `none`), a `light` variant and an optional `dark` variant. If `dark` is missing, `light` is used. A variant has `svg` and/or `png` with keys `1x`, `2x` and `4x`. |
+| `fans` | no | Number of fans (1 to 4), when known. |
+| `images_by_fans` | no | Other drawings by fan count: `{"3": {"hero": ..., "tile": ...}}`. A device whose entry says `fans` gets the drawing for that number, from its own entry or the one it inherits; without one it gets `images`. The `categories/gpu` art has two fans, the neutral drawing for a card whose fan count is not known. |
 | `callouts` | no | `{id, label, anchor, side, binds?}`: a labelled leader line from a point on the art. `side` is `left`, `right`, `top` or `bottom`. |
 | `zones` | categories | `{zone, friendly_name?, editable_name?, layout}` for each lighting zone. |
 | `connectors` | no | Motherboards and hubs: `{id, zone?, label, type, anchor, side}`. `type` is `argb_header`, `rgb_header`, `fan_header`, `pump_header` or `usb`. A connector with a `zone` shows that zone's light count and state. |
