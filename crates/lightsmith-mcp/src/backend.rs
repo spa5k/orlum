@@ -91,6 +91,7 @@ impl Backend {
                     ClientInfo {
                         name,
                         kind: ClientKind::Mcp,
+                        connection: 0,
                     },
                 )
                 .await?

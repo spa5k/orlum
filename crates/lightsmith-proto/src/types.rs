@@ -34,6 +34,9 @@ pub mod capabilities {
     /// `hue.discover`, `hue.pair`, `hue.list` and `hue.forget` are available
     /// (add-smbus-gpu-hue-devices).
     pub const HUE: &str = "hue";
+    /// `bridge.config`/`bridge.attach`/`bridge.poll`/`bridge.status` and client kind
+    /// `bridge` are available (add-sdk-bridges).
+    pub const BRIDGES: &str = "bridges";
 }
 
 /// All contract IPC method names.
@@ -63,6 +66,10 @@ pub const METHODS: &[&str] = &[
     "hue.pair",
     "hue.list",
     "hue.forget",
+    "bridge.config",
+    "bridge.attach",
+    "bridge.poll",
+    "bridge.status",
 ];
 
 /// All contract server notification names.
@@ -92,6 +99,8 @@ pub enum ClientKind {
     Cli,
     Mcp,
     Other,
+    /// The SDK bridge host (`lightsmith bridge run`, add-sdk-bridges).
+    Bridge,
 }
 
 impl ClientKind {
@@ -101,6 +110,7 @@ impl ClientKind {
             Self::Cli => "cli",
             Self::Mcp => "mcp",
             Self::Other => "other",
+            Self::Bridge => "bridge",
         }
     }
 }
@@ -120,8 +130,9 @@ impl FromStr for ClientKind {
             "cli" => Ok(Self::Cli),
             "mcp" => Ok(Self::Mcp),
             "other" => Ok(Self::Other),
+            "bridge" => Ok(Self::Bridge),
             _ => Err(Error::invalid_params(format!("unknown client kind '{s}'"))
-                .with_hint("Valid client kinds: ui, cli, mcp, other.")),
+                .with_hint("Valid client kinds: ui, cli, mcp, other, bridge.")),
         }
     }
 }
@@ -131,6 +142,9 @@ impl FromStr for ClientKind {
 pub struct ClientInfo {
     pub name: String,
     pub kind: ClientKind,
+    /// Daemon-assigned id of the connection (session) this client arrived on.
+    #[serde(default)]
+    pub connection: u64,
 }
 
 impl ClientInfo {
@@ -1064,6 +1078,14 @@ pub enum Request {
     HueList(HueListParams),
     #[serde(rename = "hue.forget")]
     HueForget(HueForarParams),
+    #[serde(rename = "bridge.config")]
+    BridgeConfig(crate::bridge::BridgeConfigParams),
+    #[serde(rename = "bridge.attach")]
+    BridgeAttach(crate::bridge::BridgeAttachParams),
+    #[serde(rename = "bridge.poll")]
+    BridgePoll(crate::bridge::BridgePollParams),
+    #[serde(rename = "bridge.status")]
+    BridgeStatus(crate::bridge::BridgeStatusParams),
 }
 
 impl Request {
@@ -1095,6 +1117,10 @@ impl Request {
             Self::HuePair(_) => "hue.pair",
             Self::HueList(_) => "hue.list",
             Self::HueForget(_) => "hue.forget",
+            Self::BridgeConfig(_) => "bridge.config",
+            Self::BridgeAttach(_) => "bridge.attach",
+            Self::BridgePoll(_) => "bridge.poll",
+            Self::BridgeStatus(_) => "bridge.status",
         }
     }
 }
@@ -1124,6 +1150,10 @@ pub enum Response {
     HueBridges(HueBridgesResult),
     HuePair(HuePairResult),
     HueForget(HueForgetResult),
+    BridgeConfig(crate::bridge::BridgeConfigResult),
+    BridgeAttach(crate::bridge::BridgeAttachResult),
+    BridgePoll(crate::bridge::BridgePollResult),
+    BridgeStatus(crate::bridge::BridgeStatusResult),
 }
 
 /// Action reported by `profile.changed` notifications.

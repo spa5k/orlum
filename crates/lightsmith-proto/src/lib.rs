@@ -2,6 +2,7 @@
 //! IPC wire types, framing and the session layer (JSON-RPC 2.0 over a named pipe).
 #![forbid(unsafe_code)]
 
+pub mod bridge;
 pub mod frame;
 pub mod rpc;
 pub mod session;

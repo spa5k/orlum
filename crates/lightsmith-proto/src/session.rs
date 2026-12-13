@@ -2,6 +2,7 @@
 //! Per-connection IPC session state machine (hello handshake, version negotiation, subscriptions).
 
 use std::any::Any;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use lightsmith_core::{Error, Result};
 
@@ -60,9 +61,13 @@ pub enum SessionReply {
     },
 }
 
+/// Source of connection ids: unique within the process, never 0.
+static NEXT_CONNECTION: AtomicU64 = AtomicU64::new(1);
+
 /// Per-connection IPC session enforcing the `daemon.hello` handshake and `events.subscribe`.
 pub struct Session {
     client: Option<ClientInfo>,
+    connection: u64,
     _guard: Option<Box<dyn Any + Send>>,
 }
 
@@ -73,12 +78,20 @@ impl Default for Session {
 }
 
 impl Session {
-    /// Create a new unauthenticated session.
+    /// Create a new unauthenticated session with a fresh connection id. The handler's
+    /// registration guard is dropped with the session, which is how the handler learns that
+    /// the connection ended.
     pub fn new() -> Self {
         Self {
             client: None,
+            connection: NEXT_CONNECTION.fetch_add(1, Ordering::Relaxed),
             _guard: None,
         }
+    }
+
+    /// The connection id given to [`ClientInfo::connection`] at hello.
+    pub fn connection(&self) -> u64 {
+        self.connection
     }
 
     /// Return the authenticated client identity, if `daemon.hello` has succeeded.
@@ -158,6 +171,7 @@ impl Session {
         let info = ClientInfo {
             name: params.client.name,
             kind,
+            connection: self.connection,
         };
         let guard = handler.register_client(&info);
         self.client = Some(info);
@@ -221,4 +235,79 @@ fn handle_subscribe(params: SubscribeParams) -> SessionReply {
         events
     };
     SessionReply::Subscribe { events, response }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::types::{HelloClient, StatusParams};
+
+    /// Records registered connections and which guards were dropped.
+    #[derive(Default)]
+    struct Recorder {
+        registered: Mutex<Vec<u64>>,
+        ended: Arc<Mutex<Vec<u64>>>,
+        seen: Mutex<Vec<u64>>,
+    }
+
+    struct Guard(u64, Arc<Mutex<Vec<u64>>>);
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            self.1.lock().expect("lock").push(self.0);
+        }
+    }
+
+    impl RequestHandler for Recorder {
+        fn daemon_version(&self) -> String {
+            "test".into()
+        }
+        fn capabilities(&self) -> Vec<String> {
+            Vec::new()
+        }
+        fn register_client(&self, client: &ClientInfo) -> Box<dyn Any + Send> {
+            self.registered
+                .lock()
+                .expect("lock")
+                .push(client.connection);
+            Box::new(Guard(client.connection, Arc::clone(&self.ended)))
+        }
+        fn handle(&self, client: &ClientInfo, _request: Request) -> Result<Response> {
+            self.seen.lock().expect("lock").push(client.connection);
+            Err(Error::unsupported("test"))
+        }
+    }
+
+    fn hello(kind: &str) -> Request {
+        Request::Hello(HelloParams {
+            protocol: crate::PROTOCOL_VERSION,
+            client: HelloClient {
+                name: "t".into(),
+                kind: kind.into(),
+            },
+        })
+    }
+
+    #[test]
+    fn connection_id_reaches_the_handler_and_the_guard_reports_the_end() {
+        let handler = Recorder::default();
+        let mut a = Session::new();
+        let mut b = Session::new();
+        assert_ne!(a.connection(), b.connection());
+        assert_ne!(a.connection(), 0);
+        a.handle(&handler, hello("bridge")).expect("hello a");
+        b.handle(&handler, hello("cli")).expect("hello b");
+        assert_eq!(a.client().map(|c| c.kind), Some(ClientKind::Bridge));
+        assert_eq!(a.client().map(|c| c.connection), Some(a.connection()));
+        let _ = a.handle(&handler, Request::Status(StatusParams {}));
+        assert_eq!(*handler.seen.lock().expect("lock"), vec![a.connection()]);
+        let (ida, idb) = (a.connection(), b.connection());
+        assert_eq!(*handler.registered.lock().expect("lock"), vec![ida, idb]);
+        drop(a);
+        assert_eq!(*handler.ended.lock().expect("lock"), vec![ida]);
+        drop(b);
+        assert_eq!(*handler.ended.lock().expect("lock"), vec![ida, idb]);
+    }
 }

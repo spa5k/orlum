@@ -1067,6 +1067,7 @@ dependencies = [
  "hidapi",
  "hmac",
  "lightsmith-core",
+ "lightsmith-proto",
  "mdns-sd",
  "serde",
  "serde_json",

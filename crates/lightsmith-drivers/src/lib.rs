@@ -14,6 +14,8 @@ pub mod net;
 pub mod os;
 #[cfg(feature = "smbus")]
 pub mod smbus;
+#[cfg(feature = "sdk")]
+pub mod sdk;
 pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;
@@ -146,6 +148,8 @@ pub enum Candidate {
     Os(os::OsCandidate),
     #[cfg(feature = "smbus")]
     Smbus(smbus::SmbusCandidate),
+    #[cfg(feature = "sdk")]
+    Sdk(sdk::SdkCandidate),
 }
 
 impl Candidate {
@@ -168,11 +172,14 @@ impl Candidate {
             Self::Os(c) => c.label(),
             #[cfg(feature = "smbus")]
             Self::Smbus(c) => c.label(),
+            #[cfg(feature = "sdk")]
+            Self::Sdk(c) => c.label(),
             #[cfg(not(any(
                 feature = "virtual",
                 feature = "hid",
                 feature = "net",
-                feature = "smbus"
+                feature = "smbus",
+                feature = "sdk"
             )))]
             _ => match *self {},
         }
@@ -294,6 +301,14 @@ pub trait Detector: Sync {
 
     /// Open `c` and return a live device handle.
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>>;
+
+    /// The real description of `c` to publish when its first open fails with a classified
+    /// error (for example a bridge device whose host is away: `offline` with its zones).
+    /// `None` (the default) publishes a synthesized description without zones.
+    fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
+        let _ = c;
+        None
+    }
 }
 
 /// Bus that enumerates [`Candidate`]s and exposes an ordered static table of [`Detector`]s.

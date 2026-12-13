@@ -239,6 +239,38 @@ impl Client {
         .await
     }
 
+    /// `bridge.config` (add-sdk-bridges).
+    pub async fn bridge_config(
+        &self,
+        p: lightsmith_proto::bridge::BridgeConfigParams,
+    ) -> Result<lightsmith_proto::bridge::BridgeConfigResult> {
+        self.call(Request::BridgeConfig(p)).await
+    }
+
+    /// `bridge.attach` (add-sdk-bridges).
+    pub async fn bridge_attach(
+        &self,
+        p: lightsmith_proto::bridge::BridgeAttachParams,
+    ) -> Result<lightsmith_proto::bridge::BridgeAttachResult> {
+        self.call(Request::BridgeAttach(p)).await
+    }
+
+    /// `bridge.poll` (add-sdk-bridges).
+    pub async fn bridge_poll(
+        &self,
+        p: lightsmith_proto::bridge::BridgePollParams,
+    ) -> Result<lightsmith_proto::bridge::BridgePollResult> {
+        self.call(Request::BridgePoll(p)).await
+    }
+
+    /// `bridge.status` (add-sdk-bridges).
+    pub async fn bridge_status(&self) -> Result<lightsmith_proto::bridge::BridgeStatusResult> {
+        self.call(Request::BridgeStatus(
+            lightsmith_proto::bridge::BridgeStatusParams {},
+        ))
+        .await
+    }
+
     pub async fn conflicts(&self) -> Result<ConflictsResult> {
         self.call(Request::DiagnosticsConflicts(ConflictsParams {}))
             .await

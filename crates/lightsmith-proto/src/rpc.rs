@@ -273,6 +273,10 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         "hue.pair" => decode_params::<HuePairParams>(&method, params).map(Request::HuePair),
         "hue.list" => decode_params::<HueListParams>(&method, params).map(Request::HueList),
         "hue.forget" => decode_params::<HueForarParams>(&method, params).map(Request::HueForget),
+        "bridge.config" => decode_params(&method, params).map(Request::BridgeConfig),
+        "bridge.attach" => decode_params(&method, params).map(Request::BridgeAttach),
+        "bridge.poll" => decode_params(&method, params).map(Request::BridgePoll),
+        "bridge.status" => decode_params(&method, params).map(Request::BridgeStatus),
         _ => Err(Error::unsupported(format!("unknown method '{method}'"))
             .with_reason("method_not_found")),
     };

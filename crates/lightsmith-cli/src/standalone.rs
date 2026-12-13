@@ -110,6 +110,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
         ClientInfo {
             name: opts.client_name,
             kind: opts.client_kind,
+            connection: 0,
         },
     )
     .await?;
