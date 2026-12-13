@@ -142,6 +142,9 @@ pub(crate) struct WorkerShared {
     retry: AtomicBool,
     exit_action: Mutex<Option<OnExit>>,
     props: Mutex<PropState>,
+    /// Set when the device's link went down outside a write (an SDK bridge host left); the
+    /// worker fails the open device with it (add-sdk-bridges D3).
+    link_error: Mutex<Option<Error>>,
 }
 
 impl WorkerShared {
@@ -175,6 +178,7 @@ impl WorkerShared {
             retry: AtomicBool::new(false),
             exit_action: Mutex::new(None),
             props: Mutex::new(PropState::default()),
+            link_error: Mutex::new(None),
         });
         (shared, cmd_rx, wake_rx)
     }
@@ -281,7 +285,7 @@ impl WorkerShared {
     }
 
     /// Returns `true` if the status changed.
-    fn set_status(&self, status: StatusInfo) -> bool {
+    pub(crate) fn set_status(&self, status: StatusInfo) -> bool {
         let mut cur = lock(&self.status);
         if *cur == status {
             false
@@ -437,6 +441,13 @@ impl WorkerShared {
     /// Ask the worker to retry its reopen now (no effect while the device is open).
     pub(crate) fn retry_open(&self) {
         self.retry.store(true, Ordering::SeqCst);
+        self.wake();
+    }
+
+    /// The device's link went down: the worker closes the device and reports `e` (classified,
+    /// so an `offline` error gives status `offline` without a `device.error` event).
+    pub(crate) fn link_lost(&self, e: Error) {
+        *lock(&self.link_error) = Some(e);
         self.wake();
     }
 
@@ -661,6 +672,13 @@ impl Worker {
 
             if self.shared().retry.swap(false, Ordering::SeqCst) && self.dev.is_none() {
                 self.next_reopen = Some(Instant::now());
+            }
+
+            let link_error = lock(&self.ctx.shared.link_error).take();
+            if let Some(e) = link_error
+                && self.dev.is_some()
+            {
+                self.fail(&e);
             }
 
             // Commands first, in order, so a mode change and a frame after it stay ordered.
@@ -1119,9 +1137,26 @@ impl Worker {
             "device write failed; reopening"
         );
         self.shared().mark_failed(self.dirty_seq, e.message());
-        self.shared()
-            .set_status(StatusInfo::new(DeviceStatus::Error).with_hint(e.message()));
-        if !self.error_episode {
+        // A bridge device that is unreachable for now (host gone, vendor app stopped) is
+        // `offline` with the hint and no `device.error` event (add-sdk-bridges D3). Other
+        // buses keep reporting `error`.
+        let offline = self.shared().bus == lightsmith_drivers::sdk::BUS
+            && classify_open_error(e) == Some(DeviceStatus::Offline);
+        if offline {
+            let hint = e.hint().unwrap_or(e.message());
+            if self
+                .shared()
+                .set_status(StatusInfo::new(DeviceStatus::Offline).with_hint(hint))
+            {
+                self.ctx.events.publish(Notification::DeviceChanged {
+                    device: self.shared().summary(),
+                });
+            }
+        } else {
+            self.shared()
+                .set_status(StatusInfo::new(DeviceStatus::Error).with_hint(e.message()));
+        }
+        if !self.error_episode && !offline {
             self.error_episode = true;
             self.ctx.events.publish(Notification::DeviceError {
                 id,

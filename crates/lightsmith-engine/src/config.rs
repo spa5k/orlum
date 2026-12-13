@@ -236,6 +236,8 @@ pub struct EngineConfig {
     /// `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]` (add-native-drivers-round-3 D5);
     /// its `govee`, `elgato` and `nanoleaf` stay default (they have their own fields).
     pub lan_lights: LightsConfig,
+    /// `[bridges.<name>]`: SDK bridge ownership settings (add-sdk-bridges D4).
+    pub bridges: crate::bridge::BridgesConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -348,6 +350,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
                     load_net_light(name, value, out, &mut warnings);
                 }
             }
+            "bridges" => crate::bridge::config::load(value, &mut cfg.bridges, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),

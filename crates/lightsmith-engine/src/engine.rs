@@ -89,10 +89,10 @@ pub(crate) struct Store {
 }
 
 #[derive(Default)]
-struct ScanState {
+pub(crate) struct ScanState {
     pending: usize,
-    opening: BTreeSet<DeviceId>,
-    initial_done: bool,
+    pub(crate) opening: BTreeSet<DeviceId>,
+    pub(crate) initial_done: bool,
 }
 
 /// The device engine. Shared by the daemon and standalone mode through
@@ -114,7 +114,7 @@ pub struct Engine {
     pub(crate) devices: RwLock<BTreeMap<DeviceId, Arc<WorkerShared>>>,
     pub(crate) store: Mutex<Store>,
     pub(crate) events: Arc<EventBus>,
-    scan: Mutex<ScanState>,
+    pub(crate) scan: Mutex<ScanState>,
     scan_cv: Condvar,
     threads: Mutex<Vec<JoinHandle<()>>>,
     pub(crate) clients: Mutex<BTreeMap<u64, ConnectedClient>>,
@@ -124,10 +124,10 @@ pub struct Engine {
     session_listeners: Mutex<Vec<SessionListener>>,
     suspended: AtomicBool,
     shutting_down: AtomicBool,
-    started_flag: AtomicBool,
+    pub(crate) started_flag: AtomicBool,
     /// Serializes plan-then-commit of mutations.
     pub(crate) mutation: Mutex<()>,
-    rescan_lock: Mutex<()>,
+    pub(crate) rescan_lock: Mutex<()>,
     /// Background (hotplug/discovery) rescans: 0 idle, 1 running, 2 running + one queued.
     bg_rescan: AtomicU8,
     pub(crate) conflict_state: ConflictState,
@@ -136,6 +136,8 @@ pub struct Engine {
     pub(crate) zone_config: RwLock<ZonesConfig>,
     /// `<device-id>/<zone>` keys already warned about (both sections set, clamped value).
     zone_warned: Mutex<BTreeSet<String>>,
+    /// SDK bridge hub (add-sdk-bridges).
+    pub(crate) bridge: Arc<crate::bridge::Hub>,
 }
 
 impl Engine {
@@ -218,7 +220,15 @@ impl Engine {
                 gigabyte_layouts: opts.config.gigabyte_gpu.layouts.clone(),
             });
         }
-        let buses = lightsmith_drivers::buses(&drivers_cfg);
+        let mut buses = lightsmith_drivers::buses(&drivers_cfg);
+        let bridge = crate::bridge::glue::setup(
+            opts.mode,
+            opts.instance.is_some(),
+            &opts.config,
+            &drivers_cfg.gate,
+            &mut buses,
+            &mut caps,
+        );
         let pack_warnings = user_pack_warnings(&drivers_cfg);
         tracing::info!(
             buses = ?buses.iter().map(|b| b.name()).collect::<Vec<_>>(),
@@ -270,6 +280,7 @@ impl Engine {
             conflict_state: ConflictState::default(),
             zone_config: RwLock::new(zone_config),
             zone_warned: Mutex::new(BTreeSet::new()),
+            bridge,
         })
     }
 
@@ -293,6 +304,7 @@ impl Engine {
             }));
         }
         self.start_conflict_watch();
+        self.start_bridge();
         let handle = std::thread::Builder::new()
             .name("lightsmith-scan".to_owned())
             .spawn(move || {
@@ -313,7 +325,7 @@ impl Engine {
                         }
                     }
                 }
-                me.scan_buses(None);
+                me.scan_buses(None, None);
                 let mut scan = lock(&me.scan);
                 scan.initial_done = true;
                 drop(scan);
@@ -377,7 +389,9 @@ impl Engine {
     }
 
     pub fn warnings(&self) -> Vec<Warning> {
-        lock(&self.warnings).clone()
+        let mut warnings = lock(&self.warnings).clone();
+        warnings.extend(self.bridge_warning());
+        warnings
     }
 
     /// Advertise an extra capability in `daemon.hello` (e.g. `profiles`).
@@ -432,7 +446,7 @@ impl Engine {
     pub fn rescan(&self) -> DevicesRescanResult {
         let _guard = lock(&self.rescan_lock);
         let (tx, rx) = crossbeam_channel::unbounded();
-        let (spawned, removed) = self.scan_buses(Some(tx));
+        let (spawned, removed) = self.scan_buses(Some(tx), None);
         let deadline = Instant::now() + RESCAN_WAIT;
         let mut result = DevicesRescanResult {
             removed,
@@ -562,6 +576,7 @@ impl Engine {
         }
         let end = Instant::now() + deadline;
         tracing::info!("engine shutdown");
+        self.bridge.shutdown();
         let running: Vec<DeviceId> = {
             let mut store = lock(&self.store);
             std::mem::take(&mut store.effects).into_iter().collect()
@@ -578,7 +593,8 @@ impl Engine {
                 .get(&d.id)
                 .and_then(|e| e.source.as_ref())
                 .is_some_and(|s| !matches!(s, Source::External));
-            let action = if managed {
+            // The bridge host releases `sdk` devices itself when it loses the daemon (D3).
+            let action = if managed && d.bus != lightsmith_drivers::sdk::BUS {
                 self.config.on_exit.for_device(&d.id).clone()
             } else {
                 OnExit::Keep
@@ -641,13 +657,21 @@ impl Engine {
         !self.scan_complete()
     }
 
-    /// Enumerate every bus and open unknown candidates. Returns the provisional ids of the
-    /// spawned opens (by spawn index) and the removed device ids.
-    fn scan_buses(&self, report: Option<OpenReport>) -> (Vec<Option<DeviceId>>, Vec<DeviceId>) {
+    /// Enumerate every bus (or only the bus named `only`) and open unknown candidates.
+    /// Returns the provisional ids of the spawned opens (by spawn index) and the removed
+    /// device ids.
+    pub(crate) fn scan_buses(
+        &self,
+        report: Option<OpenReport>,
+        only: Option<&str>,
+    ) -> (Vec<Option<DeviceId>>, Vec<DeviceId>) {
         let mut spawned = Vec::new();
         let mut removed = Vec::new();
         for bus in &self.buses {
             let bus_name = bus.name();
+            if only.is_some_and(|n| n != bus_name) {
+                continue;
+            }
             let candidates = match bus.scan() {
                 Ok(c) => c,
                 Err(e) => {
@@ -666,6 +690,13 @@ impl Engine {
                     None => continue,
                 };
                 let known = detector.identify(&cand);
+                // R3: a brand handed to its SDK bridge is not opened natively.
+                if known
+                    .as_ref()
+                    .is_some_and(|id| self.bridge.blocks_native(id))
+                {
+                    continue;
+                }
                 match &known {
                     Some(id) => {
                         seen.insert(id.clone());
@@ -709,7 +740,7 @@ impl Engine {
         (spawned, removed)
     }
 
-    fn remove_device(&self, id: &DeviceId) {
+    pub(crate) fn remove_device(&self, id: &DeviceId) {
         let Some(shared) = self.write_devices().remove(id) else {
             return;
         };
@@ -722,6 +753,7 @@ impl Engine {
         tracing::info!(device_id = %id, bus = shared.bus, driver = shared.driver, "device removed");
         self.events
             .publish(Notification::DeviceRemoved { id: id.clone() });
+        self.bridge_native_changed(id);
     }
 
     fn spawn_open(
@@ -830,7 +862,10 @@ impl Engine {
                     } else {
                         tracing::info!(device_id = %id, bus, driver, candidate = %label, "device has a switched-off driver; published as unsupported");
                     }
-                    let info = synthesized_info(id, &label);
+                    // A bridge device keeps its real zones while it is offline (D3).
+                    let info = detector
+                        .offline_info(&cand)
+                        .unwrap_or_else(|| synthesized_info(id, &label));
                     let (shared, cmd_rx, wake_rx) = WorkerShared::new(
                         info,
                         StatusInfo::new(status).with_hint(hint),
@@ -862,6 +897,7 @@ impl Engine {
         self.events.publish(Notification::DeviceAdded {
             device: shared.summary(),
         });
+        self.bridge_native_changed(&id);
         if dev.is_some() {
             self.device_opened(&shared, true);
         }
@@ -1116,12 +1152,15 @@ pub(crate) fn rfc3339(t: OffsetDateTime) -> String {
 pub(crate) struct ClientGuard {
     pub engine: Weak<Engine>,
     pub id: u64,
+    /// Pipe connection id (`ClientInfo::connection`); a bridge host attached on it detaches.
+    pub connection: u64,
 }
 
 impl Drop for ClientGuard {
     fn drop(&mut self) {
         if let Some(e) = self.engine.upgrade() {
             lock(&e.clients).remove(&self.id);
+            e.bridge_connection_closed(self.connection);
         }
     }
 }
