@@ -1,0 +1,85 @@
+# SteelSeries Apex (OG) / Apex Fnatic and Apex 350: five RGBA lighting zones.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp,
+# SteelSeriesDevices.h and SteelSeriesOldApexController/SteelSeriesOldApexController.cpp / .h /
+# RGBController_SteelSeriesOldApex.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Opens USB interface 0. SetColorDetailed() builds a 32-byte payload and send_usb_msg()
+# prefixes report id 0x00, writing a 33-byte HID output report:
+# `[0x00, 0x07, 0x00, (R, G, B, 0x08) * 5, 0x00 * 10]`.
+# The five zones in wire order are QWERTY, TenKey, FunctionKeys, MXKeys and Logo; the fourth
+# byte of each quad is the active brightness/mode value (0x08 in OpenRGB's Direct mode).
+# OpenRGB has no hardware modes, release report or save command for these keyboards; nothing
+# is written to device memory.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "steelseries_apex_og"
+name = "SteelSeries Apex (OG) / Apex 350"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+
+[[zone]]
+name = "QWERTY"
+leds = 1
+
+[[zone]]
+name = "TenKey"
+leds = 1
+
+[[zone]]
+name = "FunctionKeys"
+leds = 1
+
+[[zone]]
+name = "MXKeys"
+leds = 1
+
+[[zone]]
+name = "Logo"
+leds = 1
+
+[[device]]
+name = "SteelSeries Apex (OG) / Apex Fnatic"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1202
+
+[[device]]
+name = "SteelSeries Apex 350"
+kind = "keyboard"
+vid = 0x1038
+pid = 0x1206
+
+[direct]
+order = "rgb"
+entry = ["r", "g", "b", 0x08]
+
+# SetColorDetailed() + send_usb_msg(dev, usb_buf, 32): 33-byte output report.
+[[direct.packet]]
+len = 33
+data = [0x00, 0x07, 0x00, "entries:5"]
+
+# Distinct colours across all five zones (full 33 bytes verified).
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ff8000", "#abcdef"]
+expect = [
+  "00 07 00 ff 00 00 08 00 ff 00 08 00 00 ff 08 ff 80 00 08 ab cd ef 08 00 00 00 00 00 00 00 00 00 00",
+]
+
+# Apex 350, uniform #102030.
+[[example]]
+device = 1
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 07 00 10 20 30 08 10 20 30 08 10 20 30 08 10 20 30 08 10 20 30 08 ..",
+]
