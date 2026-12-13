@@ -1,4 +1,4 @@
-# Ducky One Series RGB (DKON1708ST): whole-keyboard colour through the live paint path.
+# Ducky One Series RGB (DKON1708ST): per-key and whole-keyboard colour through the live paint path.
 #
 # Protocol facts from OpenRGB Controllers/DuckyKeyboardController/DuckyOneSeriesController/
 # DuckyOneSeriesController.h, DuckyOneSeriesController.cpp, DuckyOneSeriesControllerDetect.cpp
@@ -22,17 +22,19 @@
 # used. The keyboard is left in paint mode after "Static", as OpenRGB does: clearing the mode
 # re-renders the stored profile's effect over the painted frame.
 #
+# Direct: the source's Direct mode (DeviceUpdateLEDs: EnterPaintMode + PaintColors). `init` is
+# the init sequence and EnterPaintMode; each frame is PaintKeys: 0xC0 paint reports
+# `C0 01 <count> 00` + up to 15 entries `fwindex, R, G, B`, 5 ms apart. The firmware LED index
+# is the slot index, so the zone is one linear zone "Keys" of the 120 slots and the entry's id
+# is the LED index. The source skips the slots its layout table marks unwired and sends one
+# fill report when every LED has the same colour; the pack sends all 120 slots every frame.
+# No release, as in the source: it leaves paint mode only before a profile command.
+#
 # Left out on purpose:
-# - Per-key colours (0xC0 paint reports with 15 entries of `fwindex, R, G, B`): the pack format
-#   has no per-LED index byte. The wire order is the firmware LED index, not row-major, so the
-#   zone is one linear zone "Keys" with the 120 wired slots.
 # - The hardware effects (0x51 / 0x52 five-step protocol): they fit fixed templates, but the
 #   source lists an "auto-persisted" device event and these commands edit the active profile's
 #   context, so they wait for a check on hardware.
-# - Ducky One 2 RGB / Shine 7 (04d9:0348, 04d9:0356, OpenRGB DuckyKeyboardController): the
-#   colour frame is eight 65-byte reports of which the first carries 40 colour bytes at offset
-#   0x19 and the others 60 at offset 0x05. The pack format uses one chunk size for every
-#   packet, so that split needs engine support.
+# - Ducky One 2 RGB / Shine 7 (04d9:0348, 04d9:0356) are in `ducky_one2_rgb`.
 # Expected bytes were computed by hand from the packet-building code named above.
 
 schema = 1
@@ -49,6 +51,29 @@ vid = 0x04d9
 pid = 0x0245
 interface = { number = 1, usage_page = 0xff00 }
 zones = [{ name = "Keys", leds = 120 }]
+
+[direct]
+order = "rgb"
+chunk = 15
+entry = ["index", "r", "g", "b"]
+init = [
+  { len = 65, data = [0x00, 0x42, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x40, 0x63], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x00], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x01, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x29, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x28], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+
+  # EnterPaintMode: stop the animation, enter paint mode, switch auto-refresh on.
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xfe], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 20 },
+  { len = 65, data = [0x00, 0x41, 0x02], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 20 },
+  { len = 65, data = [0x00, 0xc0, 0xf0, 0x00, 0x00, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 } },
+]
+
+# PaintKeys: one report per 15 LEDs.
+packet = [{ len = 65, data = [0x00, 0xc0, 0x01, "count", 0x00, "entries:15"], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 5 }]
 
 # The init sequence: event subscription, effect status query, config session, colour write
 # init, config header read, colour data header read.
@@ -92,7 +117,9 @@ packets = [
 [[example]]
 what = "mode"
 mode = "Static"
-colors = ["#ff8000"]
+colors = [
+  "#ff8000",
+]
 expect = [
   "00 42 00 00 00 01 00 00 01 01 ..",
   "00 40 63 ..",
@@ -122,4 +149,56 @@ expect = [
   "00 52 28 ..",
   "00 41 01 ..",
   "00 51 28 00 00 fe ..",
+]
+
+# Direct: init and paint mode, then eight paint reports; LED 0 red, LED 16 green, LED 119 blue.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#00ff00", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#0000ff"]
+expect = [
+  "00 42 00 00 00 01 00 00 01 01 ..",
+  "00 40 63 ..",
+  "00 41 01 ..",
+  "00 52 00 ..",
+  "00 52 01 01 ..",
+  "00 52 29 01 ..",
+  "00 52 28 ..",
+  "00 41 01 ..",
+  "00 51 28 00 00 fe ..",
+  "00 41 02 ..",
+  "00 c0 f0 00 00 01 ..",
+  "00 c0 01 0f 00 00 ff 00 00 01 00 00 00 02 00 00 00 03 00 00 00 04 00 00 00 05 00 00 00 06 00 00 00 07 00 00 00 08 00 00 00 09 00 00 00 0a 00 00 00 0b 00 00 00 0c 00 00 00 0d 00 00 00 0e 00 00 00 ..",
+  "00 c0 01 0f 00 0f 00 00 00 10 00 ff 00 11 00 00 00 12 00 00 00 13 00 00 00 14 00 00 00 15 00 00 00 16 00 00 00 17 00 00 00 18 00 00 00 19 00 00 00 1a 00 00 00 1b 00 00 00 1c 00 00 00 1d 00 00 00 ..",
+  "00 c0 01 0f 00 1e 00 00 00 1f 00 00 00 20 00 00 00 21 00 00 00 22 00 00 00 23 00 00 00 24 00 00 00 25 00 00 00 26 00 00 00 27 00 00 00 28 00 00 00 29 00 00 00 2a 00 00 00 2b 00 00 00 2c 00 00 00 ..",
+  "00 c0 01 0f 00 2d 00 00 00 2e 00 00 00 2f 00 00 00 30 00 00 00 31 00 00 00 32 00 00 00 33 00 00 00 34 00 00 00 35 00 00 00 36 00 00 00 37 00 00 00 38 00 00 00 39 00 00 00 3a 00 00 00 3b 00 00 00 ..",
+  "00 c0 01 0f 00 3c 00 00 00 3d 00 00 00 3e 00 00 00 3f 00 00 00 40 00 00 00 41 00 00 00 42 00 00 00 43 00 00 00 44 00 00 00 45 00 00 00 46 00 00 00 47 00 00 00 48 00 00 00 49 00 00 00 4a 00 00 00 ..",
+  "00 c0 01 0f 00 4b 00 00 00 4c 00 00 00 4d 00 00 00 4e 00 00 00 4f 00 00 00 50 00 00 00 51 00 00 00 52 00 00 00 53 00 00 00 54 00 00 00 55 00 00 00 56 00 00 00 57 00 00 00 58 00 00 00 59 00 00 00 ..",
+  "00 c0 01 0f 00 5a 00 00 00 5b 00 00 00 5c 00 00 00 5d 00 00 00 5e 00 00 00 5f 00 00 00 60 00 00 00 61 00 00 00 62 00 00 00 63 00 00 00 64 00 00 00 65 00 00 00 66 00 00 00 67 00 00 00 68 00 00 00 ..",
+  "00 c0 01 0f 00 69 00 00 00 6a 00 00 00 6b 00 00 00 6c 00 00 00 6d 00 00 00 6e 00 00 00 6f 00 00 00 70 00 00 00 71 00 00 00 72 00 00 00 73 00 00 00 74 00 00 00 75 00 00 00 76 00 00 00 77 00 00 ff .."
+]
+
+# Direct, every LED #102030: init and paint mode, then eight paint reports.
+[[example]]
+what = "frame"
+fill = "#102030"
+expect = [
+  "00 42 00 00 00 01 00 00 01 01 ..",
+  "00 40 63 ..",
+  "00 41 01 ..",
+  "00 52 00 ..",
+  "00 52 01 01 ..",
+  "00 52 29 01 ..",
+  "00 52 28 ..",
+  "00 41 01 ..",
+  "00 51 28 00 00 fe ..",
+  "00 41 02 ..",
+  "00 c0 f0 00 00 01 ..",
+  "00 c0 01 0f 00 00 10 20 30 01 10 20 30 02 10 20 30 03 10 20 30 04 10 20 30 05 10 20 30 06 10 20 30 07 10 20 30 08 10 20 30 09 10 20 30 0a 10 20 30 0b 10 20 30 0c 10 20 30 0d 10 20 30 0e 10 20 30 ..",
+  "00 c0 01 0f 00 0f 10 20 30 10 10 20 30 11 10 20 30 12 10 20 30 13 10 20 30 14 10 20 30 15 10 20 30 16 10 20 30 17 10 20 30 18 10 20 30 19 10 20 30 1a 10 20 30 1b 10 20 30 1c 10 20 30 1d 10 20 30 ..",
+  "00 c0 01 0f 00 1e 10 20 30 1f 10 20 30 20 10 20 30 21 10 20 30 22 10 20 30 23 10 20 30 24 10 20 30 25 10 20 30 26 10 20 30 27 10 20 30 28 10 20 30 29 10 20 30 2a 10 20 30 2b 10 20 30 2c 10 20 30 ..",
+  "00 c0 01 0f 00 2d 10 20 30 2e 10 20 30 2f 10 20 30 30 10 20 30 31 10 20 30 32 10 20 30 33 10 20 30 34 10 20 30 35 10 20 30 36 10 20 30 37 10 20 30 38 10 20 30 39 10 20 30 3a 10 20 30 3b 10 20 30 ..",
+  "00 c0 01 0f 00 3c 10 20 30 3d 10 20 30 3e 10 20 30 3f 10 20 30 40 10 20 30 41 10 20 30 42 10 20 30 43 10 20 30 44 10 20 30 45 10 20 30 46 10 20 30 47 10 20 30 48 10 20 30 49 10 20 30 4a 10 20 30 ..",
+  "00 c0 01 0f 00 4b 10 20 30 4c 10 20 30 4d 10 20 30 4e 10 20 30 4f 10 20 30 50 10 20 30 51 10 20 30 52 10 20 30 53 10 20 30 54 10 20 30 55 10 20 30 56 10 20 30 57 10 20 30 58 10 20 30 59 10 20 30 ..",
+  "00 c0 01 0f 00 5a 10 20 30 5b 10 20 30 5c 10 20 30 5d 10 20 30 5e 10 20 30 5f 10 20 30 60 10 20 30 61 10 20 30 62 10 20 30 63 10 20 30 64 10 20 30 65 10 20 30 66 10 20 30 67 10 20 30 68 10 20 30 ..",
+  "00 c0 01 0f 00 69 10 20 30 6a 10 20 30 6b 10 20 30 6c 10 20 30 6d 10 20 30 6e 10 20 30 6f 10 20 30 70 10 20 30 71 10 20 30 72 10 20 30 73 10 20 30 74 10 20 30 75 10 20 30 76 10 20 30 77 10 20 30 .."
 ]
