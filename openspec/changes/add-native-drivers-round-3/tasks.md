@@ -34,8 +34,8 @@
 
 ## 5. Docs and merge
 
-- [ ] 5.1 Regenerate `docs/supported-devices-packs.md`; update `docs/supported-devices.md`, `README.md` and `docs/PLAN.md` §18i (decisions, what is deferred and why).
-- [ ] 5.2 Run the full CI list from `AGENTS.md` and the Linux portable builds. Verify all pass before each merge to main.
+- [x] 5.1 Regenerate `docs/supported-devices-packs.md`; update `docs/supported-devices.md`, `README.md` and `docs/PLAN.md` §18i (decisions, what is deferred and why).
+- [x] 5.2 Run the full CI list from `AGENTS.md` and the Linux portable builds. Verify all pass before each merge to main.
 
 ## 6. Owner verification (needs the owner)
 
