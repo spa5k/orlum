@@ -522,6 +522,7 @@ mod tests {
             &ClientInfo {
                 name: "test".to_owned(),
                 kind: ClientKind::Cli,
+                connection: 0,
             },
             request,
         )

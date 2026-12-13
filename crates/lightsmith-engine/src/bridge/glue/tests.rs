@@ -37,6 +37,7 @@ fn engine(mode: HostMode, toml: &str) -> Arc<Engine> {
         config_warnings: Vec::new(),
         effect_provider: None,
         persistence: None,
+        hue_backend: None,
     });
     engine.start();
     engine.wait_scan(Duration::from_secs(5));

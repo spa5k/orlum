@@ -64,6 +64,8 @@ fn candidate(vid: u16, pid: u16, interfaces: &[(u16, u16)]) -> Candidate {
                 interface_number: 0,
                 usage_page: *page,
                 usage: *usage,
+                input_reports: Vec::new(),
+                output_reports: Vec::new(),
             })
             .collect(),
     })
