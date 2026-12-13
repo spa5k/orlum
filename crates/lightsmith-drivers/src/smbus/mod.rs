@@ -447,6 +447,7 @@ impl Detector for EneDetector {
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
         let addr = s.target.addr();
+        s.host.check_conflicts()?;
         if s.shared.allow_remap && addr == ENE_SHARED_ADDRESS {
             let moved = {
                 let mut bus = s.host.lock();

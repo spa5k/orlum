@@ -97,6 +97,20 @@ impl WritePolicy {
         self.generation.get().copied()
     }
 
+    /// Refuse any transfer, reads included, to `0x30`-`0x37`: on DDR4 a read there starts
+    /// with a write-addressed phase that acts as an SPD page select or write-protect
+    /// command (`internal`, reason [`REASON_PROTECTED_ADDRESS`]); nothing is sent.
+    pub fn check_access(&self, addr: u8) -> Result<()> {
+        check_addr(addr)?;
+        if matches!(addr, 0x30..=0x37) {
+            return Err(Error::internal(format!(
+                "refused a transfer to SMBus address 0x{addr:02x} (SPD page select / write protect range)"
+            ))
+            .with_reason(REASON_PROTECTED_ADDRESS));
+        }
+        Ok(())
+    }
+
     /// Refuse a write to `addr` that this policy forbids (`internal`, reason
     /// [`REASON_PROTECTED_ADDRESS`]); nothing is sent.
     pub fn check_write(&self, addr: u8) -> Result<()> {

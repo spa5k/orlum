@@ -88,7 +88,7 @@ pub const CHUNK_REGISTERS: usize = 8;
 pub const HOLD_BUDGET: Duration = Duration::from_millis(150);
 /// Each register write is followed by [`FURY_DELAY`], so a frame takes ~10 ms per changed
 /// register; the floor keeps the bus usable for other devices.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
+pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(2000);
 
 /// Central write check: only lighting registers, and only the documented values for the
 /// apply and mode registers.

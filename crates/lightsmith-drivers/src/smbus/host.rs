@@ -207,15 +207,19 @@ impl I2cBus for PolicyBus {
         self.inner.label()
     }
     fn read_byte(&mut self, addr: u8) -> Result<u8> {
+        self.policy.check_access(addr)?;
         self.inner.read_byte(addr)
     }
     fn read_byte_data(&mut self, addr: u8, command: u8) -> Result<u8> {
+        self.policy.check_access(addr)?;
         self.inner.read_byte_data(addr, command)
     }
     fn read_word_data(&mut self, addr: u8, command: u8) -> Result<u16> {
+        self.policy.check_access(addr)?;
         self.inner.read_word_data(addr, command)
     }
     fn read_block_data(&mut self, addr: u8, command: u8) -> Result<Vec<u8>> {
+        self.policy.check_access(addr)?;
         self.inner.read_block_data(addr, command)
     }
     fn write_byte(&mut self, addr: u8, value: u8) -> Result<()> {
@@ -239,6 +243,7 @@ impl I2cBus for PolicyBus {
         self.inner.i2c_write(addr, data)
     }
     fn i2c_read(&mut self, addr: u8, buf: &mut [u8]) -> Result<()> {
+        self.policy.check_access(addr)?;
         self.inner.i2c_read(addr, buf)
     }
     fn begin_group(&mut self) -> Result<()> {
