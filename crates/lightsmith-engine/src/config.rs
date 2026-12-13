@@ -134,6 +134,9 @@ pub struct SensorsConfig {
     /// Look for NVIDIA illumination zones through the system's NVAPI library (experimental
     /// driver `nvapi_illum`; also needs `[drivers]` to allow it).
     pub nvapi: bool,
+    /// Look for AMD GPUs through the system's ADLX library (experimental driver `adlx`; also
+    /// needs `[drivers]` to allow `adlx` or a GPU I2C lighting driver).
+    pub adlx: bool,
     /// Sensor poll interval in milliseconds (at least 1000).
     pub interval_ms: u64,
 }
@@ -144,6 +147,7 @@ impl Default for SensorsConfig {
             enabled: None,
             nvml: true,
             nvapi: true,
+            adlx: true,
             interval_ms: SENSORS_DEFAULT_INTERVAL_MS,
         }
     }
@@ -406,6 +410,10 @@ fn load_sensors(value: &toml::Value, out: &mut SensorsConfig, warnings: &mut Vec
             "nvapi" => match v.as_bool() {
                 Some(b) => out.nvapi = b,
                 None => warnings.push(invalid("sensors.nvapi", v, "a boolean", "true")),
+            },
+            "adlx" => match v.as_bool() {
+                Some(b) => out.adlx = b,
+                None => warnings.push(invalid("sensors.adlx", v, "a boolean", "true")),
             },
             "interval_ms" => match v.as_integer().and_then(|n| u64::try_from(n).ok()) {
                 Some(n) if n >= SENSORS_MIN_INTERVAL_MS => out.interval_ms = n,
@@ -1073,5 +1081,23 @@ mod gigabyte_gpu_tests {
         );
         let (_, warnings) = load_str("[gigabyte_gpu]\nlayout = \"gaming\"\n");
         assert_eq!(warnings.len(), 1, "{warnings:?}");
+    }
+}
+
+#[cfg(test)]
+mod adlx_sensor_tests {
+    use super::*;
+
+    #[test]
+    fn sensors_adlx_key() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        assert!(cfg.sensors.adlx);
+        let (cfg, warnings) = load_str("[sensors]\nadlx = false\n");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(!cfg.sensors.adlx);
+        let (cfg, warnings) = load_str("[sensors]\nadlx = \"no\"\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(cfg.sensors.adlx);
     }
 }

@@ -9,8 +9,8 @@ Navi 48 (RX 5500 XT … RX 9070 XT) Nitro+/Pure/Toxic cards at address `0x28`. B
 tiny single-LED register protocols — a handful of byte-wide registers for mode, RGB and
 brightness, plus effect speed registers on V3 and a dedicated "external control" mode
 (`0xFF`) that releases the strip to per-colour control. On Linux OpenRGB uses the kernel
-AMD GPU I²C adapters; on Windows the equivalent path is OpenRGB's AMD GPU I²C driver
-(`i2c_amd_gpu`). Best first implementation for Lightsmith: V3 (largest detection table,
+AMD GPU I²C adapters; on Windows OpenRGB uses AMD ADL (`i2c_smbus_amdadl`, `ADL2_Display_WriteAndReadI2C`);
+Lightsmith uses ADLX (`docs/protocols/amd-adlx.md`). Best first implementation for Lightsmith: V3 (largest detection table,
 per-colour mode), then V1; both are an afternoon of work once the AMD GPU I²C transport
 exists (transport notes: `docs/protocols/gpu-lighting.md` covers the NVIDIA/NVAPI analog).
 
@@ -66,7 +66,7 @@ vendor; `1da2` is the current one.
 | Radeon RX 7900 GRE Nitro+ | gpu | 1002:744c (sub 1da2:e475) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
 | Radeon RX 7900 XTX Nitro+ | gpu | 1002:744c (sub 1da2:e471) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
 | Radeon RX 9060 XT Pure | gpu | 1002:7590 (sub 1da2:493e) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
-| Radeon RX 9060 XT Nitro+ | gpu | 1002:7550 (sub 1da2:e493) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
+| Radeon RX 9060 XT Nitro+ | gpu | 1002:7590 (sub 1da2:e493) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
 | Radeon RX 9070 Pure | gpu | 1002:7550 (sub 1da2:4499) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
 | Radeon RX 9070 XT Nitro+ | gpu | 1002:7550 (sub 1da2:e489) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
 | Radeon RX 9070 XT Nitro+ (alt) | gpu | 1002:7550 (sub 1da2:4892) | GPU SMBus @0x28 | Sapphire Nitro Glow V3 | OpenRGB Sapphire detect |
@@ -76,8 +76,10 @@ vendor; `1da2` is the current one.
 
 ### 1. Sapphire Nitro Glow V1 (Polaris / Vega Nitro+) — I²C
 
-Transport: AMD GPU SMBus/I²C adapter (kernel i2c on Linux; OpenRGB's `i2c_amd_gpu` on
-Windows; the detector only accepts buses it classifies as AMD GPU I²C). Device address
+Transport: the AMD GPU's OEM I²C line (kernel i2c on Linux; AMD ADL on Windows in OpenRGB,
+ADLX in Lightsmith). The upstream detector only accepts buses whose name `i2c_amd_gpu.h`
+recognises as the AMD GPU OEM bus: "AMD ADL" (Windows), "AMDGPU DM i2c OEM bus" and
+"AMDGPU i2c bit bus OEM 0x97" (Linux 6.15+). Device address
 `0x55`. Presence probe: a plain byte read at the address succeeding. All access is single
 `write byte data` / `read byte data`. No checksum, no CRC, no keep-alive, no report ids.
 
@@ -90,7 +92,8 @@ Windows; the detector only accepts buses it classifies as AMD GPU I²C). Device 
 | `0x05` | 1 | blue |
 
 Static colour: write `0x04` (custom) to `0x00`, then R, G, B to `0x03`/`0x04`/`0x05` (R, G, B
-order). Per-LED direct: not supported — the device exposes exactly one LED (OpenRGB creates
+order). OpenRGB writes the mode register and then the brightness register on every mode
+change (brightness default `0x00` = brightest); "Off" (`0x05`) has no brightness. Per-LED direct: not supported — the device exposes exactly one LED (OpenRGB creates
 a single zone "GPU Zone" with one LED "GPU LED"). Reads work on all registers.
 
 **Flash-save behaviour:** none observed; treat as volatile.
@@ -114,11 +117,16 @@ checksum; no keep-alive.
 | `0x29` | 1 | music volume (audio visualization mode) |
 | `0x3E` | 1 | brightness |
 
-Static colour: write R, G, B to `0x1A`/`0x1B`/`0x1C`, brightness to `0x3E`, mode `0x06` to
-`0x10`. Per-LED direct colours: the closest thing is "external control" — set mode `0xFF`
-and write `0x01` to `0x0F`; the strip then follows the RGB registers (still one logical
-LED: OpenRGB models a single zone/LED). Colour order R, G, B. This is the mode Lightsmith
-would use for Direct-mode frames.
+Static colour (OpenRGB's per-LED-colour mode "Static"): write `0x00` to `0x0F` (external
+control off) and mode `0x06` to `0x10`; colours are then written as R, G, B to
+`0x1A`/`0x1B`/`0x1C` (one logical LED). OpenRGB never writes the brightness register `0x3E`
+for V3. **Correction:** "external control" is *not* the per-colour mode. OpenRGB's
+"External Control" mode has no colours: it writes only `0x01` to `0x0F` (the LEDs follow an
+external source), and the mode value `0xFF` is declared in the header but never written.
+Lightsmith's Direct mode therefore uses the static mode: entry `0x0F ← 0x00`,
+`0x10 ← 0x06`, then `0x1A/0x1B/0x1C ← R/G/B` per frame. Effect modes upstream write
+`0x0F ← 0x00`, the mode's speed register, then the mode; "Off" writes `0x0F ← 0x00`, the
+colour registers to zero, then `0x10 ← 0x07`.
 
 **Flash-save behaviour:** none observed; treat as volatile.
 
@@ -135,12 +143,24 @@ DLLs were not examined.
 | --- | --- | --- |
 | V1/V3 register maps and mode values | High | OpenRGB drivers, both in active use for years (V1 since 2020, V3 since 2021) |
 | V1 brightness is an inverted 3-step scale | Medium | encoded in the OpenRGB header constants; naming suggests the author measured it |
-| V3 "external control" = per-colour mode | Medium | implied by the register/mode pair; exact firmware behaviour unverified |
+| V3 per-colour mode = static `0x06` with external control `0x00` | High | OpenRGB "Static" mode (the only mode with per-LED colour); "external control" (`0x0F = 1`) hands the LED to an external source and takes no colours |
 | Addresses `0x55` / `0x28` | High | OpenRGB detector constants |
 | Detection tables (PCI ids) | High | taken verbatim from OpenRGB `pci_ids.h` + detector |
-| AMD GPU I²C bus access on Windows | Medium | OpenRGB's `i2c_amd_gpu` path exists; Lightsmith would need its own equivalent (see `gpu-lighting.md` for the NVIDIA analog) |
+| AMD GPU I²C bus access on Windows | Medium | Lightsmith uses ADLX `IADLXI2C` on the OEM line (`docs/protocols/amd-adlx.md`); OpenRGB uses ADL `ADL2_Display_WriteAndReadI2C` on line 1; unverified on a Sapphire card |
 
-## Implementation recommendation
+## Lightsmith implementation
+
+Experimental driver `sapphire_nitro_glow` (`crates/lightsmith-drivers/src/os/gpu_i2c/sapphire.rs`)
+over the ADLX I2C bus (`docs/protocols/amd-adlx.md`). Matching is the PCI table above
+(vendor `1002`, device, subsystem vendor and device). Identification is one read of the mode
+register (`0x00` on V1, `0x10` on V3) through the read-only bus view; upstream instead does a
+plain receive-byte at the address. Opening writes nothing. Direct frames: V3
+`0x0F ← 00, 0x10 ← 06` once, then `0x1A/0x1B/0x1C`; V1 `0x00 ← 04, 0x01 ← 00` once, then
+`0x03/0x04/0x05`. Identical frames are skipped. Hardware modes: V1 Sapphire Blue, Rainbow,
+PCB Temperature, Fan Speed (brightness 1..=3 → register `0x02/0x01/0x00`), Off; V3 Rainbow,
+Runway, Spectrum Cycle, Serial (speed registers left as they are), Off.
+
+## Implementation recommendation (original research)
 
 - **Both families are data-driven register maps**: mode register + colour registers +
   optional speed/brightness registers, all single bytes. A generic "SMBus register-map"
