@@ -92,19 +92,22 @@ impl I2cBus for SharedBus {
 /// Hosts over shared fakes. No program is ever reported running unless `conflict` is set.
 struct FakeBackend {
     hosts: Vec<(SharedBus, HostInfo)>,
-    conflict: Option<&'static str>,
+    conflict: Arc<std::sync::Mutex<Option<&'static str>>>,
 }
 
 impl Backend for FakeBackend {
     fn hosts(&self) -> Result<Vec<Host>> {
-        let conflict = self.conflict;
+        let conflict = Arc::clone(&self.conflict);
         Ok(self
             .hosts
             .iter()
             .map(|(bus, info)| {
+                let conflict = Arc::clone(&conflict);
                 Host::new(info.clone(), Box::new(bus.clone()))
                     .with_pacer(Arc::new(|_| {}))
-                    .with_conflict_check(Arc::new(move || conflict.map(str::to_owned)))
+                    .with_conflict_check(Arc::new(move || {
+                        conflict.lock().unwrap().map(str::to_owned)
+                    }))
             })
             .collect())
     }
@@ -155,7 +158,7 @@ fn setup_with_conflict(
         &smbus_config(allow_remap),
         Box::new(FakeBackend {
             hosts: vec![(shared.clone(), info)],
-            conflict,
+            conflict: Arc::new(std::sync::Mutex::new(conflict)),
         }),
     );
     (bus, shared)
@@ -555,7 +558,7 @@ fn two_hosts(a: FakeI2c, b: FakeI2c) -> (SmbusBus, SharedBus, SharedBus) {
                 (a.clone(), amd_host(host::PCI_SUBSYS_ASUS)),
                 (b.clone(), second),
             ],
-            conflict: None,
+            conflict: Arc::default(),
         }),
     );
     (bus, a, b)
@@ -712,7 +715,8 @@ fn ene_open_direct_frame_off_static_golden_bytes() {
 
     // open(): mirror reads, then register reads only (pointer writes are the only writes).
     let writes: Vec<I2cOp> = ops.iter().filter(|o| o.is_write()).cloned().collect();
-    assert_eq!(writes.len(), 16 + 16 + 64);
+    // The last one parks the pointer on the first direct-colour register.
+    assert_eq!(writes.len(), 16 + 16 + 64 + 1);
     assert!(writes.iter().all(|w| matches!(
         w,
         I2cOp::WriteWordData {
@@ -938,10 +942,20 @@ fn ene_writes_and_remap_are_refused_while_another_tool_runs() {
     let fake = FakeI2c::new()
         .with_registers(0x50, DDR4_SPD)
         .with_device(0x77, EneRegs::dimm().into_handler());
-    let (bus, fake) = setup_with_conflict(fake, amd_host(SUBSYS_MSI), false, Some("OpenRGB"));
+    // The tool starts after the device was opened: every later write is refused.
+    let running = Arc::new(std::sync::Mutex::new(None));
+    let fake = SharedBus::new(fake);
+    let bus = SmbusBus::with_backend(
+        &smbus_config(false),
+        Box::new(FakeBackend {
+            hosts: vec![(fake.clone(), amd_host(SUBSYS_MSI))],
+            conflict: Arc::clone(&running),
+        }),
+    );
     let cands = bus.scan().unwrap();
     let mut dev = open(&bus, candidate(&cands, 0x77)).unwrap();
     fake.take_ops();
+    *running.lock().unwrap() = Some("OpenRGB");
     for e in [
         dev.set_mode(mode(&*dev, "Direct"), &ModeSettings::default())
             .unwrap_err(),
@@ -952,6 +966,11 @@ fn ene_writes_and_remap_are_refused_while_another_tool_runs() {
         assert_eq!(e.reason(), Some(conflicts::REASON_SMBUS_TOOL_RUNNING));
         assert!(e.hint().unwrap().contains("OpenRGB"));
     }
+    assert!(fake.ops().is_empty());
+
+    // With the tool already running, open() itself is refused before its pointer writes.
+    let e = open(&bus, candidate(&cands, 0x77)).err().expect("refused");
+    assert_eq!(e.code(), ErrorCode::OwnershipConflict);
     assert!(fake.ops().is_empty());
 
     let (bus, fake) = setup_with_conflict(
@@ -1478,13 +1497,14 @@ fn fury_without_visible_signature_gets_zero_writes_in_scan_and_open() {
             .all(|c| !matches!(target(c), Target::Fury { .. })),
         "{cands:?}"
     );
-    // The evidence was gathered read-only: two signature reads, model and extra registers.
+    // The evidence was gathered read-only: two signature reads and, without the signature,
+    // nothing more.
     let reads = fake
         .ops()
         .iter()
         .filter(|o| matches!(o, I2cOp::ReadWordData { addr: 0x58, .. }))
         .count();
-    assert_eq!(reads, 4 + 4 + 1 + probe::FURY_EXTRA_REGISTERS.len());
+    assert_eq!(reads, 4 + 4);
 
     // Even a candidate made by hand (as an older scan did) is refused without a write, both
     // when the scan saw no signature and when it claims to have seen one.
@@ -1692,4 +1712,34 @@ fn bus_exists_only_when_enabled() {
         ..SmbusConfig::default()
     });
     assert!(crate::buses(&cfg).iter().any(|b| b.name() == BUS));
+}
+
+#[test]
+fn paging_addresses_refuse_reads_too_and_ddr4_needs_all_three_spd_bytes() {
+    // A read at 0x30-0x37 starts with a write-addressed phase (page select / write protect
+    // on DDR4), so the host refuses it before the bus.
+    let fake = FakeI2c::new().with_registers(0x50, DDR4_SPD);
+    let (bus, fake) = setup(fake, amd_host(SUBSYS_MSI), false);
+    let host = bus.bind().unwrap().hosts[0].0.clone();
+    fake.take_ops();
+    for addr in 0x30..=0x37u8 {
+        let e = host.lock().read_byte_data(addr, 0).unwrap_err();
+        assert_eq!(e.reason(), Some(guard::REASON_PROTECTED_ADDRESS));
+        assert!(host.lock().read_byte(addr).is_err());
+    }
+    assert!(fake.ops().is_empty());
+
+    assert_eq!(
+        probe::classify_spd(&[0x23, 0x11, 0x0C]),
+        probe::SpdKind::Ddr4
+    );
+    // Device type 0x0C alone (some other EEPROM) is not positive DDR4 evidence.
+    assert_eq!(
+        probe::classify_spd(&[0x00, 0x00, 0x0C]),
+        probe::SpdKind::Unknown
+    );
+    assert_eq!(
+        probe::classify_spd(&[0x23, 0x40, 0x0C]),
+        probe::SpdKind::Unknown
+    );
 }

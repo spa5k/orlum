@@ -82,7 +82,8 @@ impl SpdSlot {
 pub fn classify_spd(bytes: &[u8]) -> SpdKind {
     match bytes {
         [0x51, b1, ..] if b1 & 0xEF == 0x08 => SpdKind::Ddr5,
-        [_, _, 0x0C, ..] => SpdKind::Ddr4,
+        // DDR4: bytes-used code 0x23, SPD revision 1.0-1.3, device type 0x0C.
+        [0x23, 0x10..=0x13, 0x0C, ..] => SpdKind::Ddr4,
         _ => SpdKind::Unknown,
     }
 }
@@ -299,11 +300,13 @@ pub fn probe_fury(
     pause(FURY_REREAD_DELAY);
     ev.words_again = read_words(&mut g, addr, pause);
     ev.signature = fury_signature(&ev.words) && fury_signature(&ev.words_again);
+    // Whatever acknowledged without the signature is not a FURY controller: read no more.
+    if !ev.signature {
+        return ev;
+    }
     ev.model_word = g.read_word_data(addr, 0x06).ok();
     pause(FURY_DELAY);
-    if ev.signature {
-        ev.model = ev.model_word.map(|w| (w >> 8) as u8);
-    }
+    ev.model = ev.model_word.map(|w| (w >> 8) as u8);
     for reg in FURY_EXTRA_REGISTERS {
         ev.registers.push((reg, g.read_word_data(addr, reg).ok()));
         pause(FURY_DELAY);

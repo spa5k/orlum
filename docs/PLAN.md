@@ -944,6 +944,13 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
   family probe, DDR5 module ranges are write-banned centrally unless the machine is
   positively DDR4, compound operations hold the global SMBus mutex, and the PawnIO module
   files are pinned by SHA-256 (PawnIO.Modules 0.2.12).
+  The second review confirmed the fixes and added smaller points, also fixed: ENE
+  identification is refused while another lighting tool runs and parks the register
+  pointer; every transfer to `0x30`-`0x37` is refused, reads included; DDR4 needs all three
+  SPD bytes to match; Kingston FURY frames are at least 2 s apart so the system SMBus mutex
+  is not held most of the time. Left open, low: `PawnIOLib.dll` is not Authenticode-checked
+  and is found through `%ProgramFiles%`; FURY and Corsair writes do not check for other
+  running tools (their writes are volatile and use no shared pointer).
 - **Patriot Viper and G.Skill beyond the ENE family are not implemented**; the notes do not
   give enough verified facts. PIIX4 port 1 is opt-in (`[smbus] piix4_aux_port`).
 - **The installer protects the Hue key folder.** The data folder is readable by Users, so

@@ -770,6 +770,10 @@ pub fn identify(bus: &mut dyn I2cBus, addr: u8) -> Result<EneIdentity> {
         .with_reason(REASON_UNKNOWN_CONTROLLER));
     }
     let cfg = ene.read_n(REG_CONFIG_TABLE, 64)?;
+    // Leave the register pointer on a plain colour register, not inside the config table:
+    // a stray data byte from another program must not land there.
+    let park = park_register(&model);
+    grouped(&mut g, |b| Ene::pointer_on(b, addr, park))?;
     let zones = zones_from_config(&model, &cfg)?;
     Ok(EneIdentity {
         model,
@@ -784,6 +788,9 @@ fn caps() -> Caps {
 
 /// Open an ENE controller. No lighting register is written here.
 pub fn open_ene(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result<EneDevice> {
+    // Identification moves the controller's register pointer, so it is refused too while
+    // another lighting tool may be using the same pointer.
+    host.check_conflicts()?;
     let ident = {
         let mut bus = host.lock();
         identify(&mut *bus, addr)?

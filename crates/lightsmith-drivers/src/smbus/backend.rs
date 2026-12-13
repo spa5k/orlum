@@ -287,6 +287,7 @@ impl<E: ModuleExec, L: SystemLock> ModuleBus<E, L> {
     /// One transaction. Writes are checked against the policy before the lock is taken.
     fn transfer(&mut self, addr: u8, x: &Xfer<'_>) -> Result<[u64; XFER_OUT]> {
         check_addr(addr)?;
+        self.policy.check_access(addr)?;
         if x.is_write() {
             self.policy.check_write(addr)?;
         }
