@@ -1038,7 +1038,7 @@ gaps, with no further questions. These decisions were made by the manager of the
   - Cooler Master ARGB controllers and Wraith Prism, older Lian Li hubs (USB control
     transfers), ROG Claymore, SteelSeries Rival 5 and Arctis Nova 3: no volatile path, or the
     sources disagree on whether a packet saves.
-  - Razer Seiren V3 Mini: no public source documents its lighting; it needs a USB capture.
+  - Razer Seiren V3 Mini: no lighting to support. The owner confirmed it has only the red/green mute LED, matching `docs/protocols/razer.md`; no capture needed.
   - Written as packs but held back after the author's own review found claims the sources do
     not support (branch `t3/protocol-packs-round3`, not merged): Sony DualSense and DualShock 4
     over USB (HID interface filter unconfirmed, one invented init packet), ITE 8291 and the
