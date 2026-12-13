@@ -231,7 +231,7 @@ across restarts; each backend documents what its key is.
 
 | Driver | SDK | Transport | Notes |
 | --- | --- | --- | --- |
-| `sdk_icue` | iCUE SDK v4 | `iCUESDK.x64_2019.dll` from the iCUE install | per-LED; key = SDK device id |
+| `sdk_icue` | iCUE SDK v4 | `iCUESDK.x64_2019.dll` from the iCUE SDK download, path in `[bridges.icue] library` | per-LED; exclusive control, the shared layer when iCUE forbids exclusive; key = SDK device id |
 | `sdk_chroma` | Razer Chroma SDK | local REST | one device per Chroma class; heartbeat |
 | `sdk_logitech` | Logitech LED SDK | engine DLL named by `CLSID\{A6519E67-7632-4375-AFDF-CAA889744403}\ServerBinary` (G HUB / LGS) | per-key bitmap and zones; one device per class |
 | `sdk_gamesense` | SteelSeries GameSense | local HTTP, address from `coreProps.json` | per-key bitmap and zone events; heartbeat |
@@ -242,7 +242,10 @@ across restarts; each backend documents what its key is.
 **Loading vendor code safely (review).**
 - A library is loaded only by absolute path from the vendor's install location, with
   `LoadLibraryExW` and `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32`, never
-  through the current directory or `PATH`.
+  through the current directory or `PATH`. The iCUE and Mystic Light DLLs come with the
+  vendors' SDK downloads, not with their applications, and no installed copy is documented:
+  their absolute path is set by the user in `[bridges.<name>] library`; without it the bridge
+  reports `app_missing` with a hint naming that setting.
 - Before loading, the file's Authenticode signature is verified (`WinVerifyTrust`) and the signer
   name is compared with the vendor's. A failure is state `error` and nothing is loaded. Wooting's
   SDK DLL is open source and may be unsigned: it is loaded only from the Wootility install folder

@@ -21,13 +21,14 @@ SHALL be gated by `[drivers]` exactly like any other driver.
 - **THEN** `bridge.config` reports only `chroma` as enabled
 
 ### Requirement: SDKs are loaded from the user's install
-A bridge SHALL load its vendor library only by absolute path from the vendor's install location,
-after verifying its Authenticode signature and signer as design D6 describes. An HTTP bridge SHALL
+A bridge SHALL load its vendor library only by absolute path, from the vendor's install location
+or, for `icue` and `mysticlight`, from `[bridges.<name>] library`, after verifying its Authenticode
+signature and signer as design D6 describes. An HTTP bridge SHALL
 talk only to a loopback address. Lightsmith SHALL NOT ship vendor libraries.
 
 #### Scenario: Library missing
-- **WHEN** the vendor library is not at the vendor's install location
-- **THEN** the bridge reports `app_missing` and no library is loaded
+- **WHEN** the vendor library is not at the vendor's install location, or `[bridges.icue] library` is not set
+- **THEN** the bridge reports `app_missing` with a hint naming what to install or set, and no library is loaded
 
 #### Scenario: Signature mismatch
 - **WHEN** the library at the vendor's location is unsigned or signed by someone else

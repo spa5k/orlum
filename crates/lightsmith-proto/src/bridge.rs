@@ -72,7 +72,7 @@ pub struct BridgeConfigEntry {
     pub name: String,
     pub driver: String,
     pub enabled: bool,
-    /// `[bridges.<name>] library`, when set (only `wooting` has one).
+    /// `[bridges.<name>] library`, when set (only `icue` and `mysticlight` have one).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<String>,
 }

@@ -11,7 +11,7 @@ use lightsmith_proto::bridge::BridgeDevice;
 /// Settings the host passes when it creates a backend.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BackendOptions {
-    /// `[bridges.<name>] library` from the daemon's `bridge.config` (only `wooting` uses it).
+    /// `[bridges.<name>] library` from the daemon's `bridge.config` (only `icue` and `mysticlight` use it).
     /// Already known to be an absolute path; the backend still applies
     /// [`super::loader::check_library_path`].
     pub library: Option<PathBuf>,

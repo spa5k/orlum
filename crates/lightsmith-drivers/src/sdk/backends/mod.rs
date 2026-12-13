@@ -18,10 +18,11 @@ use lightsmith_proto::bridge::BridgeDevice;
 
 use super::backend::{BackendOptions, SdkBackend};
 
+mod common;
 mod loopback;
 
 // --- icue ---
-// mod icue;
+mod icue;
 // --- chroma ---
 mod chroma;
 // --- logitech ---
@@ -77,7 +78,7 @@ impl BackendEntry {
 /// Every backend, by bridge name.
 pub static BACKENDS: &[BackendEntry] = &[
     // --- icue ---
-    BackendEntry::stub("icue"),
+    BackendEntry::new("icue", icue::make),
     // --- chroma ---
     BackendEntry::new("chroma", chroma::make),
     // --- logitech ---

@@ -35,7 +35,7 @@
 ## 6. Backends
 
 - [x] 6.1 Vendor library loading helper: absolute path, restricted search, Authenticode signer check. Verify the signer-name comparison and the path rules in unit tests.
-- [ ] 6.2 `sdk_icue`. Verify struct sizes and the device mapping in unit tests.
+- [x] 6.2 `sdk_icue`. Verify struct sizes and the device mapping in unit tests.
 - [x] 6.3 `sdk_chroma`. Verify with golden JSON, the loopback rule and an in-process fake HTTP server.
 - [x] 6.4 `sdk_logitech`. Verify the bitmap layout in a unit test.
 - [x] 6.5 `sdk_gamesense`. Verify with golden JSON, the loopback rule and an in-process fake HTTP server.
