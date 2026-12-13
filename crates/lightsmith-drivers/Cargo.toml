@@ -23,6 +23,7 @@ hmac = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 getrandom = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
+lightsmith-proto = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # hidapi is only built with its `windows-native` backend; other OSes get a stub HID bus.
@@ -42,10 +43,16 @@ windows = { workspace = true, optional = true, features = [
     "Win32_System_LibraryLoader",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_System_JobObjects",
 ] }
 
 [features]
-default = ["virtual", "hid", "net", "os-sensors", "smbus"]
+default = ["virtual", "hid", "net", "os-sensors", "smbus", "sdk"]
 virtual = []
 hid = ["dep:hidapi", "dep:windows", "dep:toml"]
 net = [
@@ -65,6 +72,9 @@ os-sensors = ["dep:windows"]
 # Experimental `smbus` bus (DIMM / motherboard lighting through PawnIO on Windows). Off
 # unless `[smbus] enabled = true`; the PawnIO backend is Windows only.
 smbus = ["dep:windows", "dep:sha2"]
+# SDK bridges (add-sdk-bridges): attach validation, the proxy device, the backend registry;
+# Windows-only parts (library loader, host helpers) behind cfg(windows).
+sdk = ["dep:lightsmith-proto", "dep:windows"]
 
 # The probe examples use the `os` bus, so they are built only with `os-sensors`
 # (`--no-default-features --features virtual` on Linux skips them).
