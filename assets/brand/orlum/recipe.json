@@ -1,0 +1,11 @@
+{"name": "Orlum", "title": "Eclipse", "idea": "A solid disc split by a clean diagonal, with a smaller disc moving past: things turning around a centre.",
+ "grid": 48,
+ "mark": [
+  {"shape": "circle", "cx": 22, "cy": 26, "r": 19},
+  {"op": "cut", "shape": "rect", "x": 22, "y": -6, "w": 4, "h": 60, "rotate": 45, "about": [22, 26]},
+  {"op": "cut", "shape": "circle", "cx": 38, "cy": 10, "r": 10},
+  {"shape": "circle", "cx": 38, "cy": 10, "r": 7}
+ ],
+ "wordmark": {"text": "Orlum", "font": "Bricolage Grotesque", "weight": 700, "tracking": -20},
+ "lockup": {"mark_scale": 1.6, "gap": 0.6},
+ "palette": {"ink": "#1a1714", "paper": "#f7f3ec", "accent": "#f2a33a", "neutral": "#998f80", "tint": "#ece3d3"}}
