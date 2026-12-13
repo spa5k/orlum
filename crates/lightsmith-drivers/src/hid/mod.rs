@@ -148,7 +148,9 @@ pub static CODE_DETECTORS: &[&dyn Detector] = &[
     &by_relay::DETECTOR,
     &corsair::bragi::DETECTOR,
     &corsair::commander_core::DETECTOR,
+    &corsair::hydro_platinum::DETECTOR,
     &corsair::icue_link::DETECTOR,
+    &corsair::legacy::DETECTOR,
     &msi_mysticlight::DETECTOR,
     &rongyuan::DETECTOR,
 ];

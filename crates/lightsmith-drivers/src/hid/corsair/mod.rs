@@ -7,6 +7,10 @@
 //!   receivers.
 //! - [`commander_core`] (`corsair_commander_core`): Commander Core, Core XT and ST.
 //! - [`icue_link`] (`corsair_icue_link`): iCUE LINK System Hub.
+//! - [`legacy`] (`corsair_legacy`): legacy K55/K65/K68/K70/K95/Strafe keyboards, the wired
+//!   legacy mice and the K55 RGB PRO XT.
+//! - [`hydro_platinum`] (`corsair_hydro_platinum`): Hydro Platinum, Pro XT and Elite RGB
+//!   coolers, lighting only.
 //!
 //! Every driver switches the device to software lighting on open and back to hardware
 //! lighting on close (also when the device is dropped). No profile, onboard-memory, fan,
@@ -18,7 +22,9 @@
 
 pub mod bragi;
 pub mod commander_core;
+pub mod hydro_platinum;
 pub mod icue_link;
+pub mod legacy;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
