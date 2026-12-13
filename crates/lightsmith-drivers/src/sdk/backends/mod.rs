@@ -32,7 +32,7 @@ mod gamesense;
 // --- aura ---
 mod aura;
 // --- mysticlight ---
-// mod mysticlight;
+mod mysticlight;
 // --- wooting ---
 // mod wooting;
 // --- end ---
@@ -88,7 +88,7 @@ pub static BACKENDS: &[BackendEntry] = &[
     // --- aura ---
     BackendEntry::new("aura", aura::make),
     // --- mysticlight ---
-    BackendEntry::stub("mysticlight"),
+    BackendEntry::new("mysticlight", mysticlight::make),
     // --- wooting ---
     BackendEntry::stub("wooting"),
     // --- loopback (LIGHTSMITH_INSTANCE only; the host checks) ---
