@@ -314,7 +314,7 @@ pub fn validate_attach(
         let Some(spec) = spec::spec(&offer.name, loopback) else {
             return Err(
                 invalid(format!("unknown bridge '{}'", clean_text(&offer.name))).with_hint(
-                    "Bridge names: icue, chroma, logitech, gamesense, aura, mysticlight, wooting.",
+                    "Bridge names: icue, chroma, logitech, gamesense, aura, mysticlight.",
                 ),
             );
         };

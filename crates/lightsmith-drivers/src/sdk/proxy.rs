@@ -162,7 +162,6 @@ detector!(LOGITECH, "logitech");
 detector!(GAMESENSE, "gamesense");
 detector!(AURA, "aura");
 detector!(MYSTICLIGHT, "mysticlight");
-detector!(WOOTING, "wooting");
 detector!(LOOPBACK, "loopback");
 
 /// Detector table of the `sdk` bus: one detector per bridge driver.
@@ -173,7 +172,6 @@ pub static DETECTORS: &[&dyn Detector] = &[
     &GAMESENSE,
     &AURA,
     &MYSTICLIGHT,
-    &WOOTING,
     &LOOPBACK,
 ];
 

@@ -5,8 +5,8 @@
 use lightsmith_core::DeviceKind;
 use lightsmith_proto::bridge::BridgeState;
 
-/// USB vendor id of a brand, optionally narrowed to some product ids (Wooting's older
-/// keyboards use Atmel's vendor id `03eb`).
+/// USB vendor id of a brand, optionally narrowed to some product ids (for a brand that
+/// shares another vendor's id).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VendorMatch {
     pub vid: u16,
@@ -76,14 +76,16 @@ pub const NO_HOST_HINT: &str = "Run `lightsmith bridge run` in your Windows sess
 
 /// Bridges whose SDK library comes with the vendor's SDK download rather than with the
 /// vendor application, so its path is set in `[bridges.<name>] library`.
-pub const LIBRARY_BRIDGES: &[&str] = &["icue", "mysticlight", "wooting"];
+pub const LIBRARY_BRIDGES: &[&str] = &["icue", "mysticlight"];
 
 /// Whether `[bridges.<name>] library` applies to bridge `name`.
 pub fn takes_library(name: &str) -> bool {
     LIBRARY_BRIDGES.contains(&name)
 }
 
-/// The seven vendor bridges, in table order.
+/// The six vendor bridges, in table order. There is deliberately no Wooting bridge: the
+/// Wooting RGB SDK is plain HID with no vendor application behind it, so a bridge would add
+/// nothing and would fight a native driver (design D6, "Decision: no Wooting bridge").
 pub static BRIDGES: &[BridgeSpec] = &[
     BridgeSpec {
         name: "icue",
@@ -133,20 +135,6 @@ pub static BRIDGES: &[BridgeSpec] = &[
         app: "MSI Center with the Mystic Light module",
         sdk_setting: "Mystic Light in MSI Center",
     },
-    BridgeSpec {
-        name: "wooting",
-        driver: "sdk_wooting",
-        vendor: "Wooting",
-        vendor_ids: &[
-            VendorMatch::vid(0x31e3),
-            VendorMatch {
-                vid: 0x03eb,
-                pids: Some(&[0xff01, 0xff02]),
-            },
-        ],
-        app: "the Wooting RGB SDK (wooting-rgb-sdk64.dll, or set `[bridges.wooting] library`)",
-        sdk_setting: "the Wooting RGB SDK",
-    },
 ];
 
 /// The loopback bridge: tests and end-to-end checks without a vendor app. It exists only
@@ -160,7 +148,7 @@ pub static LOOPBACK: BridgeSpec = BridgeSpec {
     sdk_setting: "the loopback bridge",
 };
 
-/// Every bridge this process knows: the seven vendor bridges, plus the loopback bridge when
+/// Every bridge this process knows: the six vendor bridges, plus the loopback bridge when
 /// `loopback` is true (a named test instance).
 pub fn specs(loopback: bool) -> impl Iterator<Item = &'static BridgeSpec> {
     BRIDGES.iter().chain(loopback.then_some(&LOOPBACK))
@@ -199,7 +187,8 @@ mod tests {
 
     #[test]
     fn table_is_consistent() {
-        assert_eq!(BRIDGES.len(), 7);
+        assert_eq!(BRIDGES.len(), 6);
+        assert!(spec("wooting", true).is_none());
         for s in specs(true) {
             assert_eq!(s.driver, format!("sdk_{}", s.name));
             assert!(s.name.len() <= 12 && s.name.bytes().all(|b| b.is_ascii_lowercase()));
@@ -211,10 +200,12 @@ mod tests {
 
     #[test]
     fn brand_matching() {
-        let wooting = spec("wooting", false).expect("wooting");
-        assert!(wooting.owns_usb(0x31e3, 0x1100));
-        assert!(wooting.owns_usb(0x03eb, 0xff01));
-        assert!(!wooting.owns_usb(0x03eb, 0x2ff4));
+        let narrowed = VendorMatch {
+            vid: 0x03eb,
+            pids: Some(&[0xff01, 0xff02]),
+        };
+        assert!(narrowed.matches(0x03eb, 0xff01));
+        assert!(!narrowed.matches(0x03eb, 0x2ff4));
         let msi = spec("mysticlight", false).expect("msi");
         assert!(msi.owns_usb(0x0db0, 1) && msi.owns_usb(0x1462, 2));
         assert!(!msi.owns_usb(0x1b1c, 2));

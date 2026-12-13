@@ -221,7 +221,7 @@ fn config_reports_enabled_bridges_and_checks_the_protocol() {
     let c = hub
         .config(&BridgeConfigParams { protocol: 1 })
         .expect("config");
-    assert_eq!(c.bridges.len(), 7);
+    assert_eq!(c.bridges.len(), 6);
     assert!(c.bridges.iter().all(|b| !b.enabled));
     assert!(hub.warning().is_none());
 }

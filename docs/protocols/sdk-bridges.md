@@ -1009,6 +1009,8 @@ The device type string plus the device index used by `MLAPI_GetDeviceNameEx`, wi
 
 ## 7. Wooting RGB SDK
 
+Lightsmith has no Wooting bridge (decision of 2026-12-13, design D6 of `add-sdk-bridges`): the SDK below talks HID directly with no vendor application behind it, so Wooting keyboards get a native driver instead. The notes stay as reference for that driver.
+
 ### 7a. Sources and licence
 
 | Source | Location | Used for |
