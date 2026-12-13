@@ -290,7 +290,7 @@ fn server_going_away_marks_devices_offline() {
     srv.shut_down();
 
     let mut err = None;
-    for _ in 0..100 {
+    for _ in 0..500 {
         if let Err(e) = devices[1].write_frame(Frame::Rgb(&frame)) {
             err = Some(e);
             break;

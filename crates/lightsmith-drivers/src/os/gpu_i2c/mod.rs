@@ -12,6 +12,7 @@
 //! module plus one entry in [`DRIVERS`].
 
 pub mod gigabyte;
+pub mod gigabyte_amd;
 pub mod sapphire;
 
 use std::time::Duration;
@@ -90,7 +91,7 @@ impl std::fmt::Debug for GpuI2cDriver {
 }
 
 /// Every GPU I2C lighting driver, in match order.
-pub static DRIVERS: &[&GpuI2cDriver] = &[&sapphire::DRIVER];
+pub static DRIVERS: &[&GpuI2cDriver] = &[&sapphire::DRIVER, &gigabyte_amd::DRIVER];
 
 /// The first driver whose table lists this card. Pure: touches no bus.
 pub fn claim(pci: &PciIds) -> Option<(&'static GpuI2cDriver, CardMatch)> {
@@ -199,11 +200,18 @@ mod tests {
         let (d, m) = claim(&nitro).expect("RX 9070 XT Nitro+ is in the Sapphire table");
         assert_eq!(d.name, "sapphire_nitro_glow");
         assert_eq!(m.address, 0x28);
+        // Another board partner's card with no documented controller.
         let other = PciIds {
-            subsystem_vendor: 0x1458,
+            subsystem_vendor: 0x1043,
             ..nitro
         };
         assert!(claim(&other).is_none());
+        // Gigabyte Radeon cards of this generation go to `gigabyte_gpu`.
+        let gigabyte = PciIds {
+            subsystem_vendor: 0x1458,
+            ..nitro
+        };
+        assert_eq!(claim(&gigabyte).unwrap().0.name, "gigabyte_gpu");
     }
 
     #[test]
