@@ -43,6 +43,20 @@ the first frame with its init packets and each hardware mode it defines, and
 - **WHEN** `lightsmith dev pack check` runs on the repository
 - **THEN** it exits 0 and lists every pack
 
+### Requirement: MSI legacy Mystic Light driver
+The experimental `msi_mysticlight_legacy` driver SHALL drive the 112, 162 and 185 byte `0x52`
+Mystic Light controllers by reading the report, changing only the static colour bytes of the
+driven zones and writing it back with the save byte set to 0. While it is switched off, every
+`0db0:0076` device SHALL be claimed and opened by `msi_mysticlight` exactly as before.
+
+#### Scenario: Legacy driver off
+- **WHEN** a `0db0:0076` controller is connected and `[drivers]` does not enable `msi_mysticlight_legacy`
+- **THEN** `msi_mysticlight` opens or publishes it as before and the legacy driver sends nothing
+
+#### Scenario: Static colour frame
+- **WHEN** the legacy driver is enabled and a frame is written to a 185-byte board
+- **THEN** only `0x52` reports are sent, their last byte is 0, and only the driven zone records differ from the report read back
+
 ### Requirement: Probe examples build only with their feature
 The `sensors-probe` and `nvapi-probe` examples SHALL require the `os-sensors` feature.
 
