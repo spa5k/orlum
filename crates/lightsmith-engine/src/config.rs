@@ -13,6 +13,7 @@ use std::str::FromStr;
 
 use lightsmith_core::{DeviceId, Error, Result};
 use lightsmith_drivers::hid::HidConfig;
+use lightsmith_drivers::hid::rongyuan::RongyuanConfig;
 use lightsmith_drivers::net::hue::{HueBridgeConfig, HueConfig};
 use lightsmith_drivers::net::lights::{NetLightConfig, NetLightDeviceConfig};
 use lightsmith_drivers::net::openrgb::OpenRgbConfig;
@@ -226,6 +227,8 @@ pub struct EngineConfig {
     pub nanoleaf: NetLightConfig,
     /// `[gigabyte_gpu]`: layout overrides for Gigabyte graphics-card lighting.
     pub gigabyte_gpu: GigabyteGpuConfig,
+    /// `[rongyuan]`: per-VID:PID colour-source flag overrides for `rongyuan_keyboard`.
+    pub rongyuan: RongyuanConfig,
     /// `[hue]`: Philips Hue bridges. Pairing (`hue.*`) works while `enabled` is false.
     pub hue: HueConfig,
     /// `[smbus]`: the experimental SMBus (DRAM / motherboard) bus through PawnIO.
@@ -334,6 +337,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "elgato" => load_net_light("elgato", value, &mut cfg.elgato, &mut warnings),
             "nanoleaf" => load_net_light("nanoleaf", value, &mut cfg.nanoleaf, &mut warnings),
             "gigabyte_gpu" => load_gigabyte_gpu(value, &mut cfg.gigabyte_gpu, &mut warnings),
+            "rongyuan" => load_rongyuan(value, &mut cfg.rongyuan, &mut warnings),
             "hue" => load_hue(value, &mut cfg.hue, &mut warnings),
             "smbus" => load_smbus(value, &mut cfg.smbus, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
@@ -558,6 +562,43 @@ fn load_gigabyte_gpu(
                 None => warnings.push(
                     invalid(&key, layout, "a layout name", "the built-in layout")
                         .with_hint(&format!("Layouts: {}.", LayoutChoice::names())),
+                ),
+            }
+        }
+    }
+}
+
+fn load_rongyuan(value: &toml::Value, out: &mut RongyuanConfig, warnings: &mut Vec<Warning>) {
+    use lightsmith_drivers::hid::rongyuan::parse_vid_pid;
+    let Some(t) = expect_table("rongyuan", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        if k != "swap_color_flag" {
+            warnings.push(unknown(&format!("rongyuan.{k}")));
+            continue;
+        }
+        let Some(entries) = v.as_array() else {
+            warnings.push(invalid(
+                "rongyuan.swap_color_flag",
+                v,
+                "an array of \"vid:pid\" strings",
+                "[]",
+            ));
+            continue;
+        };
+        for (i, entry) in entries.iter().enumerate() {
+            let key = format!("rongyuan.swap_color_flag[{i}]");
+            match entry.as_str().map(parse_vid_pid) {
+                Some(Ok(vp)) => {
+                    out.swap_color_flag.insert(vp);
+                }
+                _ => warnings.push(
+                    warning(
+                        "config_invalid",
+                        format!("{key}: not a USB \"vid:pid\" string; entry ignored"),
+                    )
+                    .with_hint("Write entries as \"<vid>:<pid>\" in hex, e.g. \"3151:4015\"."),
                 ),
             }
         }
@@ -1248,6 +1289,41 @@ mod gigabyte_gpu_tests {
         );
         let (_, warnings) = load_str("[gigabyte_gpu]\nlayout = \"gaming\"\n");
         assert_eq!(warnings.len(), 1, "{warnings:?}");
+    }
+}
+
+#[cfg(test)]
+mod rongyuan_tests {
+    use super::*;
+
+    #[test]
+    fn swap_color_flag_parsing_and_warnings() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        assert!(cfg.rongyuan.swap_color_flag.is_empty());
+
+        let (cfg, warnings) =
+            load_str("[rongyuan]\nswap_color_flag = [\"3151:4015\", \" 3151:502D \"]\n");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(cfg.rongyuan.swaps_color_flag(0x3151, 0x4015));
+        assert!(cfg.rongyuan.swaps_color_flag(0x3151, 0x502D));
+        assert!(!cfg.rongyuan.swaps_color_flag(0x3151, 0x5030));
+
+        // Bad entries and unknown keys warn and are ignored while valid entries stay.
+        let (cfg, warnings) = load_str(
+            "[rongyuan]\nbogus = 1\nswap_color_flag = [\"3151:4015\", \"bad\", \"3151:40\", 123]\n",
+        );
+        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        assert!(cfg.rongyuan.swaps_color_flag(0x3151, 0x4015));
+        assert_eq!(cfg.rongyuan.swap_color_flag.len(), 1);
+
+        let (cfg, warnings) = load_str("[rongyuan]\nswap_color_flag = \"3151:4015\"\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(cfg.rongyuan.swap_color_flag.is_empty());
+
+        let (cfg, warnings) = load_str("rongyuan = true\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(cfg.rongyuan.swap_color_flag.is_empty());
     }
 }
 

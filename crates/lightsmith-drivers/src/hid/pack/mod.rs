@@ -580,9 +580,26 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
 /// Build a detector table: code detectors, then one [`PackDetector`] per pack in id order
 /// (repository packs and `user`), then LampArray. Leaked: built once per bus.
 pub(crate) fn build_table(user: &'static [Pack]) -> &'static [&'static dyn Detector] {
+    build_table_with(user, None)
+}
+
+fn build_table_with(
+    user: &'static [Pack],
+    rongyuan: Option<&super::rongyuan::RongyuanConfig>,
+) -> &'static [&'static dyn Detector] {
     let mut packs: Vec<&'static Pack> = embedded().iter().chain(user.iter()).collect();
     packs.sort_by(|a, b| a.id.cmp(&b.id));
     let mut table: Vec<&'static dyn Detector> = super::CODE_DETECTORS.to_vec();
+    if let Some(cfg) = rongyuan
+        && !cfg.swap_color_flag.is_empty()
+        && let Some(slot) = table
+            .iter_mut()
+            .find(|d| d.name() == super::rongyuan::DRIVER)
+    {
+        *slot = Box::leak(Box::new(super::rongyuan::RongyuanDetector::with_config(
+            cfg.clone(),
+        )));
+    }
     for pack in packs {
         table.push(Box::leak(Box::new(PackDetector::new(pack))));
     }
@@ -594,22 +611,43 @@ pub(crate) fn build_table(user: &'static [Pack]) -> &'static [&'static dyn Detec
 /// The table for a HID bus: the shared repository table, or (with a user pack folder) a
 /// new one that includes the valid user packs. Records the user pack problems for
 /// [`load_report`].
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn table_for(user_dir: Option<&Path>) -> &'static [&'static dyn Detector] {
-    let Some(dir) = user_dir else {
-        return *super::HID_DETECTORS;
+    table_for_parts(user_dir, None)
+}
+
+/// The table for a HID bus built from [`super::HidConfig`].
+pub(crate) fn table_for_config(cfg: &super::HidConfig) -> &'static [&'static dyn Detector] {
+    let rongyuan = (!cfg.rongyuan.swap_color_flag.is_empty()).then_some(&cfg.rongyuan);
+    table_for_parts(cfg.user_packs_dir.as_deref(), rongyuan)
+}
+
+fn table_for_parts(
+    user_dir: Option<&Path>,
+    rongyuan: Option<&super::rongyuan::RongyuanConfig>,
+) -> &'static [&'static dyn Detector] {
+    let user_packs: &'static [Pack] = match user_dir {
+        None => &[],
+        Some(dir) => {
+            let (packs, problems) = load_user_dir(dir);
+            for problem in &problems {
+                tracing::warn!(bus = "hid", %problem, "user protocol pack rejected");
+            }
+            for pack in &packs {
+                tracing::info!(bus = "hid", driver = %pack.id, file = %pack.source, "user protocol pack loaded (experimental)");
+            }
+            *LAST_REPORT.lock().unwrap_or_else(PoisonError::into_inner) = problems;
+            if packs.is_empty() {
+                &[]
+            } else {
+                Box::leak(packs.into_boxed_slice())
+            }
+        }
     };
-    let (packs, problems) = load_user_dir(dir);
-    for problem in &problems {
-        tracing::warn!(bus = "hid", %problem, "user protocol pack rejected");
-    }
-    for pack in &packs {
-        tracing::info!(bus = "hid", driver = %pack.id, file = %pack.source, "user protocol pack loaded (experimental)");
-    }
-    *LAST_REPORT.lock().unwrap_or_else(PoisonError::into_inner) = problems;
-    if packs.is_empty() {
+    if user_packs.is_empty() && rongyuan.is_none() {
         return *super::HID_DETECTORS;
     }
-    build_table(Box::leak(packs.into_boxed_slice()))
+    build_table_with(user_packs, rongyuan)
 }
 
 #[cfg(test)]

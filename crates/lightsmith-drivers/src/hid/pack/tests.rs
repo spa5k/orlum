@@ -956,6 +956,7 @@ fn detector_table_order_and_matching() {
     assert_eq!(&names[..code], &["by_relay_keyboard", "msi_mysticlight"]);
     assert_eq!(names.last(), Some(&"lamparray"));
     // Code detectors, packs, generic class detectors, LampArray.
+    let code = super::super::CODE_DETECTORS.len();
     let generic = super::super::GENERIC_DETECTORS.len();
     let packs: Vec<&str> = names[code..names.len() - 1 - generic].to_vec();
     assert_eq!(names[names.len() - 1 - generic], "logitech_hidpp");
