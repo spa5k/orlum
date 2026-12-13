@@ -3,20 +3,30 @@
 //! The experimental `smbus` bus: DIMM and motherboard lighting controllers on the
 //! motherboard's SMBus, reached on Windows through PawnIO (docs/protocols/smbus-dram.md).
 //!
-//! Off unless `[smbus] enabled = true`. Every driver here is `experimental`, so nothing is
-//! opened unless `[drivers]` also allows it. Safety model (docs/PLAN.md §5):
+//! Off unless `[smbus] enabled = true`; with only that, the bus is scan-only. Every driver
+//! here is `experimental` and opens devices only when named in `[drivers] enable`: the
+//! blanket `[drivers] experimental = true` does not switch on SMBus write drivers
+//! ([`crate::Detector::requires_enable_by_name`]). Safety model (docs/PLAN.md §5):
 //!
-//! - Only hosts on the PCI allow-list ([`host::HOST_ALLOW_LIST`]) are bound.
+//! - Only hosts on the PCI allow-list ([`host::HOST_ALLOW_LIST`]) are bound; the AMD
+//!   auxiliary port only with `[smbus] piix4_aux_port = true`.
+//! - Before any controller address is probed, the SPD type bytes of every host are read and
+//!   the memory generation of the whole machine is decided ([`probe::machine_generation`]).
+//!   It is fixed once in every host's [`guard::WritePolicy`], which refuses writes to SPD /
+//!   page-select addresses always and to the DDR5 sideband ranges unless the machine is
+//!   positively DDR4 (in the host handle and again inside the PawnIO backend).
 //! - The scan is read-only ([`probe`]): plain byte/word reads through `ReadOnly`, only at
-//!   the per-family address tables in [`guard`]. The SPD addresses are read for their type
-//!   bytes only, without paging.
-//! - Writes happen only in `open()` and later, after the signature is re-verified, and
-//!   always through [`guard::Guard`], which refuses writes to `0x30`-`0x37` and `0x50`-`0x57`
-//!   whatever the driver asks. Each family also checks its own registers and values; save
-//!   to flash is never sent.
+//!   the per-family address tables in [`guard`], and only for the families the generation
+//!   allows. The SPD addresses are read for their type bytes only, without paging.
+//! - Writes happen only after `open()` re-verified the signature, always through
+//!   [`guard::Guard`]. Each family also checks its own registers and values; save to flash
+//!   is never sent. Compound operations hold the system SMBus mutex for their whole length
+//!   ([`crate::i2c::grouped`]).
 //! - The scan result is cached: rescans do not touch the bus again, except after an opt-in
 //!   ENE remap (`[smbus] allow_remap = true`), which moves controllers to new addresses.
 
+pub mod backend;
+pub mod conflicts;
 pub mod corsair;
 pub mod ene;
 pub mod fury;
@@ -37,9 +47,9 @@ use std::sync::{Arc, Mutex};
 use lightsmith_core::{DeviceId, DeviceInfo, DeviceKind, Error, ModeSettings, Result};
 
 use crate::{Bus, Candidate, Detector, Device, Stability};
-use guard::ENE_SHARED_ADDRESS;
+use guard::{ENE_SHARED_ADDRESS, MemoryGeneration};
 use host::{Host, HostInfo};
-use probe::HostEvidence;
+use probe::{HostEvidence, SpdSlot};
 
 /// Bus name.
 pub const BUS: &str = "smbus";
@@ -71,6 +81,10 @@ pub struct SmbusConfig {
     /// `SmbusPIIX4.bin`), after `<folder of the running program>\pawnio\`. The engine adds
     /// `<data_root>\pawnio\`.
     pub module_dirs: Vec<PathBuf>,
+    /// Also bind and probe the AMD FCH auxiliary SMBus port (PIIX4 port 1, base `0x0B20`;
+    /// default false). The module has no side-effect-free check that the auxiliary
+    /// controller exists, so it is never touched unless asked for.
+    pub piix4_aux_port: bool,
 }
 
 /// Source of bound SMBus hosts (PawnIO on Windows). Loading hosts sends nothing on any bus.
@@ -85,9 +99,10 @@ pub enum Target {
     Ene { addr: u8 },
     /// T-Force Xtreem controller whose mirror registers passed.
     Xtreem { addr: u8 },
-    /// Something answered at the FURY address of a populated slot. `signature_seen`: the
-    /// `FURY` signature was readable without a transaction. `slots`: FURY candidates of the
-    /// same generation on this host.
+    /// A Kingston FURY controller whose `FURY` signature the read-only scan read (twice,
+    /// without any write). `signature_seen` is therefore always true for scanned
+    /// candidates; `open()` refuses, without writing, any candidate where it is not.
+    /// `slots`: verified FURY modules of the same generation on this host.
     Fury {
         addr: u8,
         slot: u8,
@@ -195,13 +210,10 @@ fn candidates_from(
     for m in ev.xtreem.iter().filter(|m| m.passed) {
         push(Target::Xtreem { addr: m.addr });
     }
-    for f in ev.fury.iter().filter(|f| f.ack) {
-        let slots = ev
-            .fury
-            .iter()
-            .filter(|o| o.ack && o.ddr5 == f.ddr5)
-            .count()
-            .min(4) as u8;
+    // FURY: only where the signature was read without a write; nothing is created for an
+    // address that merely acknowledged.
+    for f in ev.fury.iter().filter(|f| f.signature) {
+        let slots = ev.verified_fury(f.ddr5).min(4) as u8;
         push(Target::Fury {
             addr: f.addr,
             slot: f.slot,
@@ -223,10 +235,17 @@ fn candidates_from(
         .collect()
 }
 
+/// Hosts bound by the backend, their SPD evidence and the machine's memory generation.
+#[derive(Clone)]
+struct Bound {
+    hosts: Vec<(Arc<Host>, Vec<SpdSlot>)>,
+    generation: MemoryGeneration,
+}
+
 /// The `smbus` bus.
 pub struct SmbusBus {
     backend: Box<dyn Backend>,
-    hosts: Mutex<Option<Vec<Arc<Host>>>>,
+    bound: Mutex<Option<Bound>>,
     shared: Arc<Shared>,
 }
 
@@ -240,7 +259,7 @@ impl SmbusBus {
     pub fn with_backend(config: &SmbusConfig, backend: Box<dyn Backend>) -> Self {
         Self {
             backend,
-            hosts: Mutex::new(None),
+            bound: Mutex::new(None),
             shared: Arc::new(Shared {
                 allow_remap: config.allow_remap,
                 cache: Mutex::new(None),
@@ -249,10 +268,12 @@ impl SmbusBus {
         }
     }
 
-    fn hosts(&self) -> Result<Vec<Arc<Host>>> {
-        let mut guard = self.hosts.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(h) = guard.as_ref() {
-            return Ok(h.clone());
+    /// Bind the hosts on the allow-list, read every host's SPD type bytes (stage 1, read
+    /// only) and fix the machine's memory generation in every host's write policy. Done once.
+    fn bind(&self) -> Result<Bound> {
+        let mut guard = self.bound.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(b) = guard.as_ref() {
+            return Ok(b.clone());
         }
         let mut hosts = Vec::new();
         for h in self.backend.hosts()? {
@@ -267,8 +288,32 @@ impl SmbusBus {
                 }
             }
         }
-        *guard = Some(hosts.clone());
-        Ok(hosts)
+        let mut bound = Vec::new();
+        for host in hosts {
+            let spd = {
+                let mut bus = host.lock();
+                let pacer = Arc::clone(host.pacer());
+                probe::probe_spd(&mut *bus, &move |d| pacer(d))
+            };
+            tracing::debug!(bus = BUS, host = %host.info().label(), spd = ?spd, "SMBus SPD evidence");
+            bound.push((host, spd));
+        }
+        let generation = probe::machine_generation(bound.iter().flat_map(|(_, s)| s.iter()));
+        for (host, _) in &bound {
+            host.policy().fix(generation)?;
+        }
+        tracing::info!(bus = BUS, generation = %generation, hosts = bound.len(), "SMBus memory generation");
+        let b = Bound {
+            hosts: bound,
+            generation,
+        };
+        *guard = Some(b.clone());
+        Ok(b)
+    }
+
+    /// The machine's memory generation (binds the hosts if needed).
+    pub fn memory_generation(&self) -> Result<MemoryGeneration> {
+        Ok(self.bind()?.generation)
     }
 }
 
@@ -287,15 +332,18 @@ impl Bus for SmbusBus {
         {
             return Ok(c.clone());
         }
+        let bound = self.bind()?;
         let mut out = Vec::new();
-        for host in self.hosts()? {
+        for (host, spd) in &bound.hosts {
             let ev = {
                 let mut bus = host.lock();
                 let pacer = Arc::clone(host.pacer());
-                probe::probe_host(&mut **bus, host.info(), &move |d| pacer(d))
+                probe::probe_host(&mut *bus, host.info(), spd, bound.generation, &move |d| {
+                    pacer(d)
+                })
             };
             tracing::debug!(bus = BUS, host = %host.info().label(), evidence = ?ev, "SMBus scan evidence");
-            out.extend(candidates_from(&host, &ev, &self.shared)?);
+            out.extend(candidates_from(host, &ev, &self.shared)?);
         }
         *self.shared.cache.lock().unwrap_or_else(|e| e.into_inner()) = Some(out.clone());
         Ok(out)
@@ -317,7 +365,10 @@ pub fn bus(config: &SmbusConfig) -> Box<dyn Bus> {
 
 #[cfg(windows)]
 fn default_backend(config: &SmbusConfig) -> Box<dyn Backend> {
-    Box::new(pawnio::PawnIoBackend::new(config.module_dirs.clone()))
+    Box::new(pawnio::PawnIoBackend::new(
+        config.module_dirs.clone(),
+        config.piix4_aux_port,
+    ))
 }
 
 #[cfg(not(windows))]
@@ -384,6 +435,9 @@ impl Detector for EneDetector {
     fn stability(&self) -> Stability {
         Stability::Experimental
     }
+    fn requires_enable_by_name(&self) -> bool {
+        true
+    }
     fn matches(&self, c: &Candidate) -> bool {
         smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Ene { .. }))
     }
@@ -396,10 +450,12 @@ impl Detector for EneDetector {
         if s.shared.allow_remap && addr == ENE_SHARED_ADDRESS {
             let moved = {
                 let mut bus = s.host.lock();
-                let ident = ene::identify(&mut **bus, addr)?;
+                let ident = ene::identify(&mut *bus, addr)?;
                 if ident.model.kind == DeviceKind::Dram {
+                    s.host.check_conflicts()?;
                     let pacer = Arc::clone(s.host.pacer());
-                    ene::remap_shared(&mut **bus, &move |d| pacer(d))?
+                    let park = ene::park_register(&ident.model);
+                    ene::remap_shared(&mut *bus, park, &move |d| pacer(d))?
                 } else {
                     Vec::new()
                 }
@@ -428,6 +484,9 @@ impl Detector for XtreemDetector {
     fn stability(&self) -> Stability {
         Stability::Experimental
     }
+    fn requires_enable_by_name(&self) -> bool {
+        true
+    }
     fn matches(&self, c: &Candidate) -> bool {
         smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Xtreem { .. }))
     }
@@ -455,6 +514,9 @@ impl Detector for FuryDetector {
     fn stability(&self) -> Stability {
         Stability::Experimental
     }
+    fn requires_enable_by_name(&self) -> bool {
+        true
+    }
     fn matches(&self, c: &Candidate) -> bool {
         smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Fury { .. }))
     }
@@ -464,11 +526,21 @@ impl Detector for FuryDetector {
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
         let Target::Fury {
-            addr, ddr5, slots, ..
+            addr,
+            ddr5,
+            slots,
+            signature_seen,
+            ..
         } = s.target
         else {
             return Err(Error::unsupported("not a FURY candidate"));
         };
+        if !signature_seen {
+            return Err(Error::unsupported(format!(
+                "no FURY signature was read at 0x{addr:02x} without a write; it is left alone"
+            ))
+            .with_reason(REASON_SIGNATURE_MISMATCH));
+        }
         let dev = fury::open(
             Arc::clone(&s.host),
             s.id.clone(),
@@ -489,6 +561,9 @@ impl Detector for CorsairDetector {
     }
     fn stability(&self) -> Stability {
         Stability::Experimental
+    }
+    fn requires_enable_by_name(&self) -> bool {
+        true
     }
     fn matches(&self, c: &Candidate) -> bool {
         smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Corsair { .. }))

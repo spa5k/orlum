@@ -2,12 +2,21 @@
 // Copyright (C) 2026 Lightsmith contributors
 //! SMBus host controllers: identity, the PCI allow-list, and the shared, serialised handle
 //! that the scan and every open device use.
+//!
+//! Drivers reach the bus only through [`Host::lock`] (crate-internal), which applies the
+//! host's [`WritePolicy`] to every write. Tools outside the crate get [`Host::read_only`],
+//! which refuses every write before the bus.
 
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use crate::i2c::I2cBus;
+use lightsmith_core::Result;
+
+use super::backend::PortAudit;
+use super::conflicts::{self, ConflictCheck};
+use super::guard::WritePolicy;
+use crate::i2c::{I2cBus, ReadOnly};
 
 /// PCI vendor id of AMD.
 pub const PCI_VENDOR_AMD: u16 = 0x1022;
@@ -55,6 +64,9 @@ pub struct HostInfo {
     pub pci_device: u16,
     pub pci_subsys_vendor: u16,
     pub pci_subsys_device: u16,
+    /// Intel only: the host's SPD write protection bit (`SMBHSTCFG.SPD_WD`), as reported
+    /// read-only by the module (`ioctl_write_protection`). `None` when not available.
+    pub write_protection: Option<bool>,
 }
 
 impl HostInfo {
@@ -78,11 +90,16 @@ pub type Pacer = Arc<dyn Fn(Duration) + Send + Sync>;
 
 /// A bound host controller shared by the scan and the devices on it. Every bus access takes
 /// the host lock, so a multi-transaction register operation (pointer write + data) is never
-/// interleaved with another device's or the scan's traffic.
+/// interleaved with another device's or the scan's traffic. Compound operations also use
+/// [`crate::i2c::grouped`] so the backend keeps other programs off the bus for their length.
 pub struct Host {
     info: HostInfo,
-    bus: Mutex<Box<dyn I2cBus>>,
+    bus: Mutex<PolicyBus>,
+    /// The same policy the bus applies (readable without taking the bus lock).
+    policy: Arc<WritePolicy>,
     pacer: Pacer,
+    conflicts: ConflictCheck,
+    port_audit: Option<Arc<PortAudit>>,
 }
 
 impl fmt::Debug for Host {
@@ -92,11 +109,20 @@ impl fmt::Debug for Host {
 }
 
 impl Host {
+    /// A host with a fresh [`WritePolicy`] (strictest until the generation is fixed) and the
+    /// platform's running-program check ([`conflicts::running_tool`]).
     pub fn new(info: HostInfo, bus: Box<dyn I2cBus>) -> Self {
+        let policy = Arc::new(WritePolicy::new());
         Self {
             info,
-            bus: Mutex::new(bus),
+            bus: Mutex::new(PolicyBus {
+                inner: bus,
+                policy: Arc::clone(&policy),
+            }),
+            policy,
             pacer: Arc::new(std::thread::sleep),
+            conflicts: Arc::new(conflicts::running_tool),
+            port_audit: None,
         }
     }
 
@@ -106,13 +132,56 @@ impl Host {
         self
     }
 
+    /// Share `policy` with the backend that enforces it too.
+    pub fn with_policy(mut self, policy: Arc<WritePolicy>) -> Self {
+        self.bus.get_mut().unwrap_or_else(|e| e.into_inner()).policy = Arc::clone(&policy);
+        self.policy = policy;
+        self
+    }
+
+    /// Replace the check for other lighting / SMBus programs (tests).
+    pub fn with_conflict_check(mut self, check: ConflictCheck) -> Self {
+        self.conflicts = check;
+        self
+    }
+
+    /// Attach the backend's record of PIIX4 port selections.
+    pub fn with_port_audit(mut self, audit: Arc<PortAudit>) -> Self {
+        self.port_audit = Some(audit);
+        self
+    }
+
     pub fn info(&self) -> &HostInfo {
         &self.info
     }
 
-    /// Exclusive access to the bus for one register operation or one frame.
-    pub fn lock(&self) -> MutexGuard<'_, Box<dyn I2cBus>> {
+    /// The host's write policy (fixed once with the machine's memory generation).
+    pub fn policy(&self) -> &Arc<WritePolicy> {
+        &self.policy
+    }
+
+    /// The record of PIIX4 port selections, when the backend keeps one.
+    pub fn port_audit(&self) -> Option<&Arc<PortAudit>> {
+        self.port_audit.as_ref()
+    }
+
+    /// Refuse with `ownership_conflict` while a known lighting or SMBus program runs.
+    pub fn check_conflicts(&self) -> Result<()> {
+        match (self.conflicts)() {
+            Some(name) => Err(conflicts::conflict_error(&name)),
+            None => Ok(()),
+        }
+    }
+
+    /// Exclusive access to the bus for one register operation or one frame. Every write is
+    /// checked against the host's [`WritePolicy`] before it reaches the backend.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, PolicyBus> {
         self.bus.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Exclusive, read-only access for tools: every write is refused before the bus.
+    pub fn read_only(&self) -> ReadGuard<'_> {
+        ReadGuard(self.lock())
     }
 
     /// Wait `d` (bus pacing).
@@ -124,6 +193,69 @@ impl Host {
 
     pub(crate) fn pacer(&self) -> &Pacer {
         &self.pacer
+    }
+}
+
+/// The bus of a [`Host`] with the host's write policy applied to every write.
+pub(crate) struct PolicyBus {
+    inner: Box<dyn I2cBus>,
+    policy: Arc<WritePolicy>,
+}
+
+impl I2cBus for PolicyBus {
+    fn label(&self) -> String {
+        self.inner.label()
+    }
+    fn read_byte(&mut self, addr: u8) -> Result<u8> {
+        self.inner.read_byte(addr)
+    }
+    fn read_byte_data(&mut self, addr: u8, command: u8) -> Result<u8> {
+        self.inner.read_byte_data(addr, command)
+    }
+    fn read_word_data(&mut self, addr: u8, command: u8) -> Result<u16> {
+        self.inner.read_word_data(addr, command)
+    }
+    fn read_block_data(&mut self, addr: u8, command: u8) -> Result<Vec<u8>> {
+        self.inner.read_block_data(addr, command)
+    }
+    fn write_byte(&mut self, addr: u8, value: u8) -> Result<()> {
+        self.policy.check_write(addr)?;
+        self.inner.write_byte(addr, value)
+    }
+    fn write_byte_data(&mut self, addr: u8, command: u8, value: u8) -> Result<()> {
+        self.policy.check_write(addr)?;
+        self.inner.write_byte_data(addr, command, value)
+    }
+    fn write_word_data(&mut self, addr: u8, command: u8, value: u16) -> Result<()> {
+        self.policy.check_write(addr)?;
+        self.inner.write_word_data(addr, command, value)
+    }
+    fn write_block_data(&mut self, addr: u8, command: u8, data: &[u8]) -> Result<()> {
+        self.policy.check_write(addr)?;
+        self.inner.write_block_data(addr, command, data)
+    }
+    fn i2c_write(&mut self, addr: u8, data: &[u8]) -> Result<()> {
+        self.policy.check_write(addr)?;
+        self.inner.i2c_write(addr, data)
+    }
+    fn i2c_read(&mut self, addr: u8, buf: &mut [u8]) -> Result<()> {
+        self.inner.i2c_read(addr, buf)
+    }
+    fn begin_group(&mut self) -> Result<()> {
+        self.inner.begin_group()
+    }
+    fn end_group(&mut self) {
+        self.inner.end_group()
+    }
+}
+
+/// Exclusive, read-only access to a [`Host`] for tools (see [`Host::read_only`]).
+pub struct ReadGuard<'a>(MutexGuard<'a, PolicyBus>);
+
+impl ReadGuard<'_> {
+    /// The bus as a [`ReadOnly`] view: reads pass, every write is refused before the bus.
+    pub fn bus(&mut self) -> ReadOnly<'_> {
+        ReadOnly(&mut *self.0)
     }
 }
 

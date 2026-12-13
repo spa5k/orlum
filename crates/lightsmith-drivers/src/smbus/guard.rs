@@ -7,9 +7,15 @@
 //! - Writes to the SPD EEPROM / SPD5 hub (`0x50`-`0x57`) and to the DDR4 SPD page-select and
 //!   write-protect addresses (`0x30`-`0x37`) are refused for every driver, whatever its list
 //!   says. There is no way around this check.
+//! - [`WritePolicy`] repeats that ban below every driver (in the host handle and inside the
+//!   PawnIO backend), and adds the DDR5 ban (`0x10`-`0x17`, `0x48`-`0x4F`, `0x58`-`0x5F`)
+//!   on any machine not positively identified as DDR4.
 //!
 //! The per-family address tables live here too, so the full set of addresses Lightsmith can
 //! ever put on an SMBus is visible in one file.
+
+use std::fmt;
+use std::sync::OnceLock;
 
 use lightsmith_core::{Error, Result};
 
@@ -25,6 +31,91 @@ pub const REASON_PROTECTED_ADDRESS: &str = "protected_address";
 /// EEPROM, DDR5 SPD5 hub). Source: docs/protocols/smbus-dram.md "Risks and the safeguards".
 pub const fn is_write_protected(addr: u8) -> bool {
     matches!(addr, 0x30..=0x37 | 0x50..=0x57)
+}
+
+/// Whether a write to `addr` is forbidden on a machine that is not positively DDR4 (DDR5 or
+/// undetermined): the DDR5 sideband device ranges `0x10`-`0x17` (temperature sensor TS0),
+/// `0x48`-`0x4F` (PMIC) and `0x58`-`0x5F` (RCD on registered modules; the DDR4 RGB addresses
+/// on a DDR4 machine). TS1 (`0x30`-`0x37`) and the SPD5 hub (`0x50`-`0x57`) are covered by
+/// [`is_write_protected`]. Source: docs/protocols/smbus-dram.md "Implementation notes".
+pub const fn is_ddr5_write_banned(addr: u8) -> bool {
+    matches!(addr, 0x10..=0x17 | 0x48..=0x4F | 0x58..=0x5F)
+}
+
+/// Memory generation of the whole machine, from the read-only SPD evidence of every host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryGeneration {
+    /// At least one slot is positively DDR4 and no slot is (or may be) DDR5.
+    Ddr4,
+    /// At least one slot is DDR5, or reads `0x51` at byte 0 (an SPD5 hub).
+    Ddr5,
+    /// No positive evidence either way (no SPD answered, or only unclassified bytes).
+    Undetermined,
+}
+
+impl fmt::Display for MemoryGeneration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Ddr4 => "DDR4",
+            Self::Ddr5 => "DDR5",
+            Self::Undetermined => "undetermined",
+        })
+    }
+}
+
+/// The address-level write policy of one host, applied below every driver: in the host
+/// handle ([`super::host::Host`]) and in the PawnIO backend before the SMBus mutex is taken.
+///
+/// The SPD / page-select ban ([`is_write_protected`]) always applies. The DDR5 ban
+/// ([`is_ddr5_write_banned`]) applies until the machine's memory generation is fixed as
+/// [`MemoryGeneration::Ddr4`]; the generation can be fixed exactly once, right after the
+/// host is bound and the SPD type bytes of every host were read.
+#[derive(Debug, Default)]
+pub struct WritePolicy {
+    generation: OnceLock<MemoryGeneration>,
+}
+
+impl WritePolicy {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Fix the machine's memory generation. A second call with another value is refused.
+    pub fn fix(&self, generation: MemoryGeneration) -> Result<()> {
+        let fixed = *self.generation.get_or_init(|| generation);
+        if fixed == generation {
+            Ok(())
+        } else {
+            Err(Error::internal(format!(
+                "the memory generation of this SMBus host is already fixed as {fixed}; refused to change it to {generation}"
+            )))
+        }
+    }
+
+    /// The fixed generation, if any.
+    pub fn generation(&self) -> Option<MemoryGeneration> {
+        self.generation.get().copied()
+    }
+
+    /// Refuse a write to `addr` that this policy forbids (`internal`, reason
+    /// [`REASON_PROTECTED_ADDRESS`]); nothing is sent.
+    pub fn check_write(&self, addr: u8) -> Result<()> {
+        check_addr(addr)?;
+        if is_write_protected(addr) {
+            return Err(Error::internal(format!(
+                "refused a write to protected SMBus address 0x{addr:02x} (SPD / page select)"
+            ))
+            .with_reason(REASON_PROTECTED_ADDRESS));
+        }
+        if is_ddr5_write_banned(addr) && self.generation() != Some(MemoryGeneration::Ddr4) {
+            let generation = self.generation().unwrap_or(MemoryGeneration::Undetermined);
+            return Err(Error::internal(format!(
+                "refused a write to SMBus address 0x{addr:02x}: the memory generation of this machine is {generation}, and that address may belong to a DDR5 module device"
+            ))
+            .with_reason(REASON_PROTECTED_ADDRESS));
+        }
+        Ok(())
+    }
 }
 
 /// SPD EEPROM / SPD5 hub addresses, one per DIMM slot. Read-only (type bytes only).
@@ -161,6 +252,12 @@ impl I2cBus for Guard<'_> {
         self.check(addr, false)?;
         self.bus.i2c_read(addr, buf)
     }
+    fn begin_group(&mut self) -> Result<()> {
+        self.bus.begin_group()
+    }
+    fn end_group(&mut self) {
+        self.bus.end_group()
+    }
 }
 
 #[cfg(test)]
@@ -206,6 +303,35 @@ mod tests {
             assert!(g.write_byte_data(0x40, 0, 0).is_err());
         }
         assert!(bus.ops().is_empty());
+    }
+
+    #[test]
+    fn write_policy_bans_ddr5_ranges_until_ddr4_is_fixed() {
+        let p = WritePolicy::new();
+        for a in [0x10, 0x17, 0x48, 0x4F, 0x58, 0x5F] {
+            assert_eq!(
+                p.check_write(a).unwrap_err().reason(),
+                Some(REASON_PROTECTED_ADDRESS)
+            );
+        }
+        p.check_write(0x77).unwrap();
+        p.check_write(0x40).unwrap();
+        p.fix(MemoryGeneration::Ddr4).unwrap();
+        p.check_write(0x58).unwrap();
+        p.check_write(0x4F).unwrap();
+        assert!(p.check_write(0x50).is_err());
+        assert!(p.check_write(0x36).is_err());
+        // Fixed once: the same value is accepted, another is refused.
+        p.fix(MemoryGeneration::Ddr4).unwrap();
+        assert!(p.fix(MemoryGeneration::Ddr5).is_err());
+        assert_eq!(p.generation(), Some(MemoryGeneration::Ddr4));
+
+        let p = WritePolicy::new();
+        p.fix(MemoryGeneration::Ddr5).unwrap();
+        assert!(p.check_write(0x4E).is_err());
+        let p = WritePolicy::new();
+        p.fix(MemoryGeneration::Undetermined).unwrap();
+        assert!(p.check_write(0x5A).is_err());
     }
 
     #[test]

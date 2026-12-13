@@ -11,8 +11,13 @@
 //!   writes take the value in `[4]` (a send-byte takes its value in the command field, as in
 //!   Linux). Block writes take the `i2c_smbus_data` block byte-packed little-endian from
 //!   `[4]`: length byte, then the data. Input count 4..=9.
-//! - Output: `[0]` the byte/word for simple reads; for block reads `[0..5]` byte-packed
-//!   little-endian, length byte first. Output count 0..=5.
+//! - Output: `[0]` the byte/word for simple reads. Block reads differ per module
+//!   ([`BlockLayout`]): `SmbusPIIX4` packs length and data byte-wise from byte 0 of `[0]`
+//!   (`pack_bytes_le(out_data, out, 33)`); `SmbusI801` puts the length in the whole cell
+//!   `[0]` and packs the data from byte 8, i.e. from `[1]` (`out[0] = out_data[0]`,
+//!   `pack_bytes_le(out_data, out, 32, 1, 8)`: source offset in cells, destination offset in
+//!   bytes, per `include/util.inc`). Output count 0..=5. Verified against PawnIO.Modules
+//!   release 0.2.12 (`SmbusI801.p` blob `500ad7e`, `SmbusPIIX4.p` blob `2e0e794`).
 //! - `ioctl_identity` output: `[0]` controller name (ASCII, little-endian packed), `[1]` I/O
 //!   base, `[2]` PCI vendor | device << 16 | subsystem vendor << 32 | subsystem device << 48.
 
@@ -103,19 +108,28 @@ pub fn pack(addr: u8, x: &Xfer<'_>) -> Result<[u64; XFER_IN]> {
     Ok(input)
 }
 
-/// Data bytes of a block read from the output cells (length byte first).
-pub fn unpack_block(out: &[u64; XFER_OUT]) -> Result<Vec<u8>> {
-    let mut bytes = Vec::with_capacity(XFER_OUT * 8);
-    for cell in out {
-        bytes.extend_from_slice(&cell.to_le_bytes());
-    }
-    let len = usize::from(bytes[0]);
-    if len > SMBUS_BLOCK_MAX {
+/// How a module returns the data of a block read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlockLayout {
+    /// `SmbusPIIX4`: length byte, then the data, byte-packed from byte 0 of `out[0]`.
+    Piix4,
+    /// `SmbusI801`: length in the whole cell `out[0]`, data byte-packed from `out[1]`.
+    I801,
+}
+
+/// Data bytes of a block read from the output cells, decoded per module layout.
+pub fn unpack_block(layout: BlockLayout, out: &[u64; XFER_OUT]) -> Result<Vec<u8>> {
+    let bytes: Vec<u8> = out.iter().flat_map(|c| c.to_le_bytes()).collect();
+    let (len, data) = match layout {
+        BlockLayout::Piix4 => (u64::from(bytes[0]), &bytes[1..]),
+        BlockLayout::I801 => (out[0], &bytes[8..]),
+    };
+    if len > SMBUS_BLOCK_MAX as u64 {
         return Err(Error::device_io(format!(
             "SMBus block read reported {len} bytes (at most 32)"
         )));
     }
-    Ok(bytes[1..=len].to_vec())
+    Ok(data[..len as usize].to_vec())
 }
 
 /// Decoded `ioctl_identity` output.
@@ -198,13 +212,56 @@ mod tests {
     }
 
     #[test]
-    fn block_read_and_identity_decode() {
+    fn piix4_block_read_golden() {
+        // pack_bytes_le(out_data, out, 33): byte 0 = length, then the data.
         let mut out = [0u64; XFER_OUT];
         out[0] = u64::from_le_bytes([3, 0xAA, 0xBB, 0xCC, 0, 0, 0, 0]);
-        assert_eq!(unpack_block(&out).unwrap(), vec![0xAA, 0xBB, 0xCC]);
+        assert_eq!(
+            unpack_block(BlockLayout::Piix4, &out).unwrap(),
+            vec![0xAA, 0xBB, 0xCC]
+        );
+        let full: Vec<u8> = (1..=32).collect();
+        let mut bytes = vec![32u8];
+        bytes.extend(&full);
+        bytes.resize(40, 0);
+        let out: [u64; XFER_OUT] = std::array::from_fn(|i| {
+            u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().unwrap())
+        });
+        assert_eq!(unpack_block(BlockLayout::Piix4, &out).unwrap(), full);
+        let mut out = [0u64; XFER_OUT];
         out[0] = 40;
-        assert!(unpack_block(&out).is_err());
+        assert!(unpack_block(BlockLayout::Piix4, &out).is_err());
+    }
 
+    #[test]
+    fn i801_block_read_golden() {
+        // out[0] = length (whole cell); pack_bytes_le(out_data, out, 32, 1, 8): data from
+        // byte 8, i.e. out[1].
+        let mut out = [0u64; XFER_OUT];
+        out[0] = 3;
+        out[1] = u64::from_le_bytes([0xAA, 0xBB, 0xCC, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            unpack_block(BlockLayout::I801, &out).unwrap(),
+            vec![0xAA, 0xBB, 0xCC]
+        );
+        // The PIIX4 decoder would read this as length 3 with data 00 00 00: the layouts differ.
+        assert_eq!(
+            unpack_block(BlockLayout::Piix4, &out).unwrap(),
+            vec![0, 0, 0]
+        );
+        let full: Vec<u8> = (1..=32).collect();
+        let mut out = [0u64; XFER_OUT];
+        out[0] = 32;
+        for i in 0..4 {
+            out[1 + i] = u64::from_le_bytes(full[i * 8..i * 8 + 8].try_into().unwrap());
+        }
+        assert_eq!(unpack_block(BlockLayout::I801, &out).unwrap(), full);
+        out[0] = 33;
+        assert!(unpack_block(BlockLayout::I801, &out).is_err());
+    }
+
+    #[test]
+    fn identity_decode() {
         let id = unpack_identity(&[
             u64::from_le_bytes(*b"PIIX4\0\0\0"),
             0x0B00,
