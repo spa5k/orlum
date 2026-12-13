@@ -279,3 +279,148 @@ fn no_bridge_enabled_means_no_warning_and_no_attach() {
     assert_eq!(err.code(), ErrorCode::InvalidParams);
     e.shutdown(Duration::from_secs(1));
 }
+
+#[test]
+fn switched_off_native_devices_do_not_suppress_bridge_devices() {
+    use lightsmith_core::DeviceKind;
+    use lightsmith_drivers::sdk::validate_attach;
+
+    use super::native_for_ownership;
+    use crate::bridge::config::BridgePrefs;
+    use crate::bridge::ownership::{Ownership, evaluate};
+
+    // A Corsair keyboard whose native driver is switched off is published `unsupported`;
+    // the user enabled only `sdk_icue`. It must not suppress the iCUE keyboard (rule R2).
+    let corsair: DeviceId = "hid:1b1c:1b11:x".parse().expect("id");
+    let off = native_for_ownership(&corsair, "hid", DeviceStatus::Unsupported, None);
+    assert!(off.is_none(), "a switched-off native device does not count");
+    let mut p = attach_params();
+    p.bridges[0].name = "icue".to_owned();
+    p.bridges[0].devices[0].kind = "keyboard".to_owned();
+    let dev = validate_attach(&p, &|_| true, false)
+        .expect("valid")
+        .remove(0)
+        .devices
+        .remove(0);
+    let prefs = BridgePrefs::default();
+    let natives: Vec<_> = off.into_iter().collect();
+    assert_eq!(
+        evaluate(&dev, &prefs, false, &natives),
+        Ownership::Published
+    );
+
+    // A `busy` native mouse whose detector knows its kind suppresses only the mouse group.
+    let busy = native_for_ownership(&corsair, "hid", DeviceStatus::Busy, Some(DeviceKind::Mouse))
+        .expect("busy counts");
+    assert_eq!(
+        evaluate(&dev, &prefs, false, std::slice::from_ref(&busy)),
+        Ownership::Published
+    );
+    // Unknown kind (never opened, detector does not know): every group.
+    let unknown =
+        native_for_ownership(&corsair, "hid", DeviceStatus::Busy, None).expect("busy counts");
+    assert_eq!(
+        evaluate(&dev, &prefs, false, &[unknown]),
+        Ownership::Suppressed(corsair.clone())
+    );
+    // Bridge devices never count as native.
+    let sdk_id: DeviceId = "sdk:0000:0000:icue-0123456789ab".parse().expect("id");
+    assert!(native_for_ownership(&sdk_id, "sdk", DeviceStatus::Ok, None).is_none());
+}
+
+#[test]
+fn only_bridge_clients_attach_and_poll_and_status_hides_the_host() {
+    let e = engine(HostMode::Run, LOOPBACK_ON);
+    let cli = ClientInfo {
+        name: "cli".to_owned(),
+        kind: ClientKind::Cli,
+        connection: 200,
+    };
+    let err = e
+        .handle(&cli, Request::BridgeAttach(attach_params()))
+        .expect_err("a cli client cannot attach");
+    assert_eq!(
+        (err.code(), err.reason()),
+        (ErrorCode::InvalidParams, Some(super::REASON_CLIENT_KIND))
+    );
+    let h = host(201);
+    let _guard = e.register_client(&h);
+    e.handle(&h, Request::BridgeAttach(attach_params()))
+        .expect("attach");
+    // Same connection id, other client kind: not the host.
+    let impostor = ClientInfo {
+        kind: ClientKind::Cli,
+        ..h.clone()
+    };
+    let err = e
+        .handle(&impostor, Request::BridgePoll(BridgePollParams::default()))
+        .expect_err("not a bridge client");
+    assert_eq!(err.reason(), Some("bridge_not_attached"));
+
+    let status = |c: &ClientInfo, privilege| match e
+        .handle_as(c, privilege, Request::BridgeStatus(BridgeStatusParams {}))
+        .expect("status")
+    {
+        Response::BridgeStatus(s) => s,
+        other => panic!("unexpected {other:?}"),
+    };
+    use lightsmith_proto::session::CallerPrivilege;
+    let other = status(&cli, CallerPrivilege::UNPRIVILEGED);
+    assert!(other.host.attached);
+    assert_eq!((other.host.pid, other.host.user.as_deref()), (None, None));
+    assert!(!other.bridges.is_empty(), "bridge states stay visible");
+    let own = status(&h, CallerPrivilege::UNPRIVILEGED);
+    assert_eq!(own.host.pid, Some(1), "the host sees itself");
+    let admin = status(&cli, CallerPrivilege::ELEVATED);
+    assert_eq!(admin.host.pid, Some(1), "an administrator sees the host");
+    e.shutdown(Duration::from_secs(2));
+}
+
+#[test]
+fn new_layout_of_a_known_device_reopens_its_worker() {
+    let e = engine(HostMode::Run, LOOPBACK_ON);
+    let user = ClientInfo {
+        name: "cli".to_owned(),
+        kind: ClientKind::Cli,
+        connection: 300,
+    };
+    let h = host(301);
+    let _guard = e.register_client(&h);
+    let id = match e
+        .handle(&h, Request::BridgeAttach(attach_params()))
+        .expect("attach")
+    {
+        Response::BridgeAttach(r) => r.devices[0].id.clone(),
+        other => panic!("unexpected {other:?}"),
+    };
+    wait_until("the device to open", || {
+        status_of(&e, &id) == Some(DeviceStatus::Ok)
+    });
+    assert_eq!(set_color(&e, &user, &id, "#ff0000"), Outcome::Applied);
+    assert_eq!(poll(&e, &h).commands.len(), 1);
+
+    // The bridge stays `ok` but now reports 5 LEDs for the same key.
+    std::thread::sleep(Duration::from_millis(1100));
+    let mut p = attach_params();
+    p.bridges[0].devices[0].zones = vec![BridgeZone::Linear {
+        name: "Strip".to_owned(),
+        leds: 5,
+    }];
+    e.handle(&h, Request::BridgeAttach(p)).expect("attach");
+    wait_until("the device to reopen with 5 LEDs", || {
+        e.device(&id)
+            .is_some_and(|(i, s)| i.led_count() == 5 && s.status == DeviceStatus::Ok)
+    });
+    // The current colour comes back at the new length, never as a 3-LED frame.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut colors = Vec::new();
+    while Instant::now() < deadline {
+        colors.extend(poll(&e, &h).commands.into_iter().filter_map(|c| c.colors));
+        if colors.last().is_some_and(|c| c.len() == 30) {
+            break;
+        }
+    }
+    assert_eq!(colors.last().map(String::len), Some(30), "{colors:?}");
+    assert!(colors.iter().all(|c| c.len() == 30), "{colors:?}");
+    e.shutdown(Duration::from_secs(2));
+}

@@ -14,7 +14,7 @@ use lightsmith_engine::{Engine, HostMode, Subscription};
 use lightsmith_proto::frame::{read_frame_async, write_frame_async};
 use lightsmith_proto::rpc::{decode_request, encode_notification, encode_response};
 use lightsmith_proto::session::{CallerPrivilege, RequestHandler, Session, SessionReply};
-use lightsmith_proto::types::Request;
+use lightsmith_proto::types::{ClientKind, Request};
 use tokio::io::{AsyncWrite, ReadHalf};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::{Notify, mpsc, watch};
@@ -256,19 +256,32 @@ async fn handle_frame(
         Err((id, e)) => return Step::Reply(encode_response(id, &Err(e))),
     };
 
-    let privilege = caller_privilege(engine.mode(), raw_pipe, &request);
-    // The bridge host's process, session and user come from the pipe, never from the params.
-    if let Request::BridgeAttach(p) = &mut request {
-        p.caller = Some(crate::bridge_caller::pipe_caller(HANDLE(
-            raw_pipe as *mut std::ffi::c_void,
-        )));
-    }
+    let mode = engine.mode();
     let Some(mut s) = session.take() else {
         return Step::Close;
     };
     let eng = Arc::clone(handler);
-    // `handle` may block up to ~2 s (wait options), so it runs on the blocking pool.
+    // `handle` may block up to ~2 s (wait options), and the privilege and caller lookups
+    // impersonate the client, so all of it runs on the blocking pool.
     let joined = tokio::task::spawn_blocking(move || {
+        // Only a connection that completed `daemon.hello` gets a token lookup, and only a
+        // `bridge` client gets the caller lookup of `bridge.attach`.
+        let ready = s.is_ready();
+        let privilege = if ready {
+            caller_privilege(mode, raw_pipe, &request)
+        } else {
+            CallerPrivilege::UNPRIVILEGED
+        };
+        // The bridge host's process, session and user come from the pipe, never from the
+        // params.
+        if let Request::BridgeAttach(p) = &mut request {
+            p.caller = None;
+            if s.client().is_some_and(|c| c.kind == ClientKind::Bridge) {
+                p.caller = Some(crate::bridge_caller::pipe_caller(HANDLE(
+                    raw_pipe as *mut std::ffi::c_void,
+                )));
+            }
+        }
         let reply = s.handle_as(&*eng, request, privilege);
         (s, reply)
     })
@@ -290,12 +303,13 @@ async fn handle_frame(
     Step::Reply(encode_response(id, &result))
 }
 
-/// Caller privilege for one request (zone-resize design D3). Only `devices.resize_zone` in
-/// service scope needs it, so only then is the client's token checked. The `run` pipe is
-/// owner-only, so its caller is the user who started the daemon.
+/// Caller privilege for one request (zone-resize design D3). Only `devices.resize_zone` and
+/// `bridge.status` (the host's pid and user, add-sdk-bridges D2) in service scope need it, so
+/// only then is the client's token checked. The `run` pipe is owner-only, so its caller is
+/// the user who started the daemon.
 fn caller_privilege(mode: HostMode, raw_pipe: usize, request: &Request) -> CallerPrivilege {
     match (mode, request) {
-        (HostMode::Service, Request::DevicesResizeZone(_)) => {
+        (HostMode::Service, Request::DevicesResizeZone(_) | Request::BridgeStatus(_)) => {
             let pipe = HANDLE(raw_pipe as *mut std::ffi::c_void);
             CallerPrivilege {
                 elevated: crate::security::pipe_client_is_elevated_admin(pipe),

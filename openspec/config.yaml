@@ -523,7 +523,7 @@ context: |
   - bridge.poll {wait_ms (clamped to 2000), results?:[{bridge, key, seq, ok,
     message?}]} returns {commands:[{bridge, key, seq, kind: frame | release, colors?:
     "<lowercase hex, 6 chars per LED>"}]}. One pending frame per device (newest wins);
-    at most 768 KiB of colour data per answer.
+    at most 768 KiB per answer, counting colour data and 256 bytes per command.
   - bridge.status {} returns {host:{attached, pid?, user?, version?, since?},
     bridges:[{name, driver, enabled, prefer, state, message?, hint?, devices:[{key, id?,
     name, kind, led_count, state, reason?}]}]}.
@@ -533,7 +533,9 @@ context: |
     reason `bridge_not_attached`; the host is detached when the connection closes or has
     not polled for 10 s. One host at a time (already_exists, reason
     `bridge_host_attached`). In service mode only a client in the active console session
-    may attach (permission_denied, reason `bridge_not_console_session`).
+    may attach (permission_denied, reason `bridge_not_console_session`). Only client kind
+    `bridge` may attach (invalid_params, reason `bridge_client_kind`) or poll. bridge.status
+    shows the host's pid and user only to the host and to administrators.
   - ClientInfo carries the daemon-assigned connection id.
   - Daemon warning code: `bridge_host_missing`.
 

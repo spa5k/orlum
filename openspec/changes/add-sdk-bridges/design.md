@@ -44,18 +44,23 @@ existing direction adds no new trust: any interactive user may already set every
   (heartbeat) and one before and after every vendor call (`enter <bridge>`, `leave <bridge>`).
   When a bridge has been inside a call for 10 s, or heartbeats stop for 10 s, the supervisor
   terminates the worker (`TerminateProcess`: a process stuck in a vendor call cannot exit
-  cleanly) and starts a new one. A crash is attributed to the bridge that was inside a call.
+  cleanly) and starts a new one. A kill is attributed to the bridge that hung; a crash (an
+  exit code that is an NTSTATUS error, 0xC0000000 and above) to the bridge that was inside a
+  call. The supervisor reads the worker's output to its end before it handles the exit, so a
+  `leave` written just before the exit counts. Ordinary exit codes (1-10) blame no bridge.
   A bridge with two crashes or hangs within 10 minutes is passed to the next worker as
   `--without <bridge>` and reported as `error` ("the vendor SDK crashed or stopped answering")
   until the supervisor is restarted.
 - Restart backoff: 1 s doubling to 60 s, reset after 5 minutes up.
 - **Giving control back.** The worker releases every device and disconnects every SDK on Ctrl+C,
-  on the console logoff and shutdown events, and when it loses the daemon connection for more
-  than 5 s. After a kill nothing can be released; `docs/protocols/sdk-bridges.md` says per SDK
+  on the console logoff and shutdown events, when it loses the daemon connection for more
+  than 5 s, and on every other way out of the worker (an error such as another host being
+  attached). The release runs on a blocking thread so the worker keeps serving signals. After a kill nothing can be released; `docs/protocols/sdk-bridges.md` says per SDK
   what the vendor app does when its client dies.
 - **Sleep and vendor app restarts (review).** On resume from sleep and on any SDK error the
-  bridge thread reconnects its SDK, lists devices again and the worker re-attaches. The daemon
-  re-sends the last frame of every device on each attach (D3).
+  bridge thread reconnects its SDK, lists devices again and the worker re-attaches. A device
+  that stayed reachable gets its last frame again on that attach; a device that went offline
+  gets its state back from its worker re-applying on reopen (D3).
 - **Elevation.** The host refuses to start elevated unless `--allow-elevated` is given. The
   Mystic Light SDK needs an elevated caller, so `sdk_mysticlight` works only in a host the user
   started elevated with that flag; in a normal host it reports `error` with that hint. Autostart
@@ -66,7 +71,11 @@ existing direction adds no new trust: any interactive user may already set every
 
 All four methods need the `bridges` capability; a daemon without it answers `unsupported`. An
 older daemon rejects client kind `bridge` at hello; the host reports "the Lightsmith service is
-older than this bridge host" and exits.
+older than this bridge host" and exits. `bridge.attach` and `bridge.poll` are accepted only from
+a client of kind `bridge` (review): an attach from another kind is `invalid_params`, reason
+`bridge_client_kind`; a poll from another kind is `bridge_not_attached`. The daemon reads the
+caller's process, session and user only for a `bridge` client after its hello, on a blocking
+thread.
 
 ```
 bridge.config {protocol: 1}  -> {protocol: 1, bridges: [{name, driver, enabled}],
@@ -95,7 +104,9 @@ bridge.status {}             -> {host: {attached, pid?, user?, version?, since?}
   session changes, the hub detaches the old host. A second attach while a host is attached is
   `already_exists`, reason `bridge_host_attached`. In `run` mode the pipe is owner-only and no
   session check is made. The host's pid and user in `bridge.status` come from the pipe
-  (`GetNamedPipeClientProcessId`), never from the params.
+  (`GetNamedPipeClientProcessId`), never from the params, and are returned only to the host's
+  own connection and to an elevated administrator (service mode) or the pipe owner (`run`
+  mode); other callers get the bridge states without them.
 - **Rate limit.** `bridge.attach` is accepted at most once per second and ten times per minute per
   daemon; more is `rate_limited`.
 - **`BridgeDevice`:** `{key, name, vendor, kind, model?, usb?: {vid, pid}, serial?,
@@ -113,14 +124,19 @@ bridge.status {}             -> {host: {attached, pid?, user?, version?, since?}
   offered zones (matrix zones row-major). `seq` increases per device. A `frame` after a `release`
   takes control again.
 - **Poll.** `wait_ms` is clamped to 2000. The call returns as soon as a command is pending, after
-  waiting up to 8 ms more to batch other devices' frames. An answer carries at most 768 KiB of
-  colour data; frames that do not fit stay pending and are served first next time, so no answer
-  can exceed the 1 MiB frame limit. The daemon keeps one pending frame per device (newest wins).
+  waiting up to 8 ms more to batch other devices' frames. An answer carries at most 768 KiB,
+  counting the colour data and 256 bytes per command (frame or release); commands that do not
+  fit stay pending and are served first next time, so no answer can exceed the 1 MiB frame
+  limit. The daemon keeps one pending frame per device (newest wins).
 - **Results.** At most one per device per poll; a result for an older `seq` is ignored. `ok:
   false` sets the device to `error` with the message; the next `ok: true` clears it. For `sdk`
   devices the mutation outcome `applied` means "handed to the host".
 - `bridge.attach` replaces everything this host offered before. The host calls it at start and
   whenever a bridge's state or device list changes.
+- **Bounded growth (review).** Only a bridge offered as `ok` adds devices. A bridge offered in
+  another state updates the devices it offered before and adds none; they stay listed,
+  `offline`. The devices of a bridge the attach leaves out are removed. The hub never holds more
+  than 64 devices per bridge, so at most 64 times the number of bridges in the table.
 
 ## D3. Daemon side: the `sdk` bus
 
@@ -147,13 +163,21 @@ bridge.status {}             -> {host: {attached, pid?, user?, version?, since?}
     publishes `offline` with the hint and no `device.error` event (`Worker::fail` now classifies
     the error with `classify_open_error`).
   - The proxy's reopen asks the hub for the device's current record by id, so a re-attach with a
-    new layout is not opened with the old one.
-  - The hub keeps the last frame per device and queues it again on every attach and every bridge
-    transition to `ok`.
+    new layout is not opened with the old one. When a bridge stays `ok` but reports new zones or
+    a new LED count for a known key, the hub drops its pending frame and asks the worker to
+    close and reopen the device (as for a lost link, hint "new layout"); the hub refuses a
+    frame whose length differs from the record's LED count with the same `offline` error.
+  - A device that went offline closed its proxy, which cleared its last frame; its state comes
+    back from the worker re-applying on reopen. The hub queues the last frame again on attach
+    only for devices that stayed reachable (the host reconnected its SDK without leaving `ok`).
   - A state change while the device is `offline` is recorded and returns `deferred`, as for any
     offline device.
-  - An attach that no longer offers a device removes it (explicit `remove_device`, not the "gone"
-    scan logic).
+  - An attach whose `ok` bridge no longer offers a device, or that leaves the bridge out,
+    removes it (the `sdk` scan no longer returns it).
+  - A native open that finishes after its brand was handed to the bridge (R3) is not published:
+    the open thread checks `blocks_native` under the devices lock just before it inserts the
+    device (lock order devices, then hub), so the removal pass either sees the device or the
+    open sees the hand-over.
 - **Scans.** Attach and bridge state changes trigger a scan of the `sdk` bus only, plus the
   ownership pass; they do not rescan HID or the network.
 - **Shutdown (review).** The pipe server closes connections before the engine stops, so the
@@ -180,9 +204,11 @@ are compared in groups: {keyboard}, {mouse}, {mousepad}, {headset, speaker, micr
 - **R1, exact match.** When the SDK gives a USB vendor and product id and a native device has the
   same ids, the two are one device and `prefer` picks the writer.
 - **R2, `prefer = "native"` (default).** Without an exact match, a bridge device is published
-  only when the brand has no native device in the same kind group, in any status, including one
-  that is still opening or is `busy`. Otherwise it is `suppressed` and `bridge.status` names the
-  native device.
+  only when the brand has no native device in the same kind group, in any status in which an
+  enabled native driver claims it, including one that is still opening or is `busy`. A device
+  only a switched-off driver claims (`unsupported`) does not count. A device that has not opened
+  yet counts with the kind its detector knows without opening (device packs know it), otherwise
+  for every kind group. Otherwise it is `suppressed` and `bridge.status` names the native device.
 - **R3, `prefer = "bridge"`.** The whole brand goes to the bridge: after the bridge has been `ok`
   with at least one device for 10 s, native devices of the brand on the `hid` bus are closed and
   removed (explicit `remove_device`) and not opened again. The brand is given back, by a rescan,
@@ -252,7 +278,9 @@ Wooting keyboards will get a native driver (`docs/protocols/wooting.md`); the br
   their absolute path is set by the user in `[bridges.<name>] library`; without it the bridge
   reports `app_missing` with a hint naming that setting.
 - Before loading, the file's Authenticode signature is verified (`WinVerifyTrust`) and the signer
-  name is compared with the vendor's. A failure is state `error` and nothing is loaded.
+  name is compared with the vendor's. After loading, the module's file (`GetModuleFileNameW`)
+  must be the verified file (same volume serial and file index); otherwise it is unloaded and
+  the bridge reports `error`. A failure is state `error` and nothing is loaded.
 - HTTP bridges talk to loopback only: the Chroma session URI and the GameSense address must
   resolve to `localhost`, `127.0.0.1` or `::1`, otherwise state `error`.
 

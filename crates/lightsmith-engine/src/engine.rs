@@ -92,6 +92,9 @@ pub(crate) struct Store {
 pub(crate) struct ScanState {
     pending: usize,
     pub(crate) opening: BTreeSet<DeviceId>,
+    /// The opens in `opening` that an enabled driver makes, with the kind the detector knows
+    /// before the open (SDK bridge ownership, add-sdk-bridges D4).
+    pub(crate) opening_native: BTreeMap<DeviceId, Option<DeviceKind>>,
     pub(crate) initial_done: bool,
 }
 
@@ -768,11 +771,15 @@ impl Engine {
         let Some(me) = self.me.upgrade() else {
             return;
         };
+        let kind = detector.known_kind(&cand);
         {
             let mut scan = lock(&self.scan);
             scan.pending += 1;
             if let Some(id) = &known {
                 scan.opening.insert(id.clone());
+                if allowed {
+                    scan.opening_native.insert(id.clone(), kind);
+                }
             }
         }
         let label = cand.label();
@@ -801,6 +808,7 @@ impl Engine {
         scan.pending = scan.pending.saturating_sub(1);
         if let Some(id) = known {
             scan.opening.remove(id);
+            scan.opening_native.remove(id);
         }
         drop(scan);
         self.scan_cv.notify_all();
@@ -873,6 +881,9 @@ impl Engine {
                         bus,
                         driver,
                     );
+                    if let Some(kind) = detector.known_kind(&cand) {
+                        shared.set_detected_kind(kind);
+                    }
                     ((shared, cmd_rx, wake_rx), None)
                 }
                 _ => {
@@ -890,9 +901,33 @@ impl Engine {
         if self.suspended.load(Ordering::SeqCst) {
             shared.set_suspended(true);
         }
-        self.write_devices().insert(id.clone(), Arc::clone(&shared));
+        {
+            let mut devices = self.write_devices();
+            // R3 (add-sdk-bridges D4): the brand may have gone to its SDK bridge while this
+            // open ran. Checked under the devices lock (lock order: devices, then hub), so
+            // the hand-over's removal pass either sees this device or this check sees the
+            // hand-over: never two writers.
+            if self.bridge.blocks_native(&id) {
+                drop(devices);
+                tracing::info!(device_id = %id, bus, driver, "native device handed to its SDK bridge while opening; not published");
+                if let Some(mut dev) = dev {
+                    let _ = dev.close();
+                }
+                self.finish_open(known.as_ref());
+                if known.as_ref() != Some(&id) {
+                    let mut scan = lock(&self.scan);
+                    scan.opening.remove(&id);
+                    scan.opening_native.remove(&id);
+                }
+                send_report(None);
+                return false;
+            }
+            devices.insert(id.clone(), Arc::clone(&shared));
+        }
         if known.as_ref() != Some(&id) {
-            lock(&self.scan).opening.remove(&id);
+            let mut scan = lock(&self.scan);
+            scan.opening.remove(&id);
+            scan.opening_native.remove(&id);
         }
         self.events.publish(Notification::DeviceAdded {
             device: shared.summary(),

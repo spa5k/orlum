@@ -11,6 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use lightsmith_core::{DeviceId, DeviceInfo, Error, Result, Rgb};
+use lightsmith_drivers::sdk::device::MAX_DEVICES_PER_BRIDGE;
 use lightsmith_drivers::sdk::spec::{self, NO_HOST_HINT};
 use lightsmith_drivers::sdk::{
     BUS, BridgeSpec, SdkCandidate, SdkDevice, SdkLink, ValidOffer, clean_text,
@@ -34,7 +35,9 @@ pub const STALE_AFTER: Duration = Duration::from_secs(10);
 pub const HANDOVER_AFTER: Duration = Duration::from_secs(10);
 /// R3: the brand goes back to native drivers this long after the bridge was lost.
 pub const GIVE_BACK_AFTER: Duration = Duration::from_secs(30);
-/// Colour data carried by one poll answer at most (6 hex characters per LED).
+/// Size of one poll answer at most: colour data (6 hex characters per LED) plus
+/// [`COMMAND_OVERHEAD`] per command. The first command always goes, so an answer stays well
+/// under the 1 MiB frame limit.
 pub const ANSWER_BUDGET: usize = 768 * 1024;
 /// A poll that found a command waits this much longer to batch other devices' frames.
 pub const BATCH: Duration = Duration::from_millis(8);
@@ -42,6 +45,12 @@ pub const BATCH: Duration = Duration::from_millis(8);
 pub const HOST_MISSING: &str = "bridge_host_missing";
 /// Hint of [`HOST_MISSING`] when nobody is signed in at the console.
 pub const NOBODY_SIGNED_IN_HINT: &str = "No user is signed in. The bridge host runs in the signed-in user's session and starts when someone signs in (with `lightsmith bridge autostart enable`).";
+/// Hint of the link loss that makes a worker reopen a device whose layout changed.
+const RELAYOUT_HINT: &str =
+    "The bridge reports a new layout for this device; Lightsmith reopens it with the new zones.";
+/// Every command counts this many bytes toward the answer budget besides its colour data
+/// (JSON keys, bridge name, key, seq), so an answer of many small commands stays bounded.
+pub const COMMAND_OVERHEAD: usize = 256;
 const NOT_RUN_BY_HOST: &str = "the bridge host does not run this bridge";
 const MAX_VERSION_LEN: usize = 64;
 const ATTACH_MIN_GAP: Duration = Duration::from_secs(1);
@@ -301,7 +310,7 @@ impl Hub {
         {
             return Err(Error::already_exists("a bridge host is already attached")
                 .with_reason("bridge_host_attached")
-                .with_hint("Stop the other `lightsmith bridge run` first; `lightsmith bridge status` shows its process id."));
+                .with_hint("Stop the other `lightsmith bridge run` first; `lightsmith bridge status` from an elevated prompt shows its process id."));
         }
         while st
             .attaches
@@ -349,7 +358,7 @@ impl Hub {
                 st.generation += 1;
             }
         }
-        self.replace(&mut st, offers);
+        let relayout = self.replace(&mut st, offers);
         let mut fx = Effects {
             rescan_sdk: true,
             ..Effects::default()
@@ -359,6 +368,13 @@ impl Hub {
         self.prune_pending(&mut st);
         self.requeue(&mut st);
         fx.link_lost = self.lost(&st, &before);
+        // A known device with a new layout is closed and reopened with its new record (S2).
+        for id in relayout {
+            if !fx.link_lost.iter().any(|(l, _)| *l == id) {
+                fx.link_lost
+                    .push((id.clone(), offline_error(&id, RELAYOUT_HINT)));
+            }
+        }
 
         let mut devices = Vec::new();
         for offer in &p.bridges {
@@ -383,8 +399,15 @@ impl Hub {
         Ok((BridgeAttachResult { devices }, fx))
     }
 
-    /// Replace everything the host offered before with `offers` (design D2, D3).
-    fn replace(&self, st: &mut State, offers: Vec<ValidOffer>) {
+    /// Replace everything the host offered before with `offers` (design D2, D3). Returns the
+    /// known devices whose layout (zones, LED count) changed: their workers must reopen.
+    ///
+    /// Growth is bounded (review): only an `ok` offer adds devices; a bridge that is not `ok`
+    /// updates the devices it already had and keeps them (offline); the devices of a bridge
+    /// the host no longer runs are dropped. No bridge holds more than
+    /// [`MAX_DEVICES_PER_BRIDGE`] devices, so the hub never holds more than that many per
+    /// bridge of the table.
+    fn replace(&self, st: &mut State, offers: Vec<ValidOffer>) -> Vec<DeviceId> {
         let offered: BTreeSet<&str> = offers.iter().map(|o| o.spec.name).collect();
         for spec in self.specs() {
             let rec = st.bridges.entry(spec.name).or_default();
@@ -395,6 +418,10 @@ impl Hub {
                 rec.hint = None;
             }
         }
+        // The attached host no longer runs these bridges: their devices are gone.
+        st.devices
+            .retain(|_, r| offered.contains(r.dev.bridge.name));
+        let mut relayout = Vec::new();
         for offer in offers {
             let ok = offer.state == BridgeState::Ok;
             let rec = st.bridges.entry(offer.spec.name).or_default();
@@ -416,14 +443,19 @@ impl Hub {
                 ids.insert(id.clone());
                 match st.devices.get_mut(&id) {
                     Some(r) => {
-                        if r.dev.info.led_count() != dev.info.led_count() {
+                        if r.dev.info.zones != dev.info.zones
+                            || r.dev.info.led_count() != dev.info.led_count()
+                        {
                             r.last_frame = None;
                             if matches!(r.pending, Some((_, Cmd::Frame(_)))) {
                                 r.pending = None;
                             }
+                            relayout.push(id);
                         }
                         r.dev = dev;
                     }
+                    // A bridge that is not `ok` cannot add devices: it only updates known ones.
+                    None if !ok => {}
                     None => {
                         st.devices.insert(
                             id,
@@ -446,9 +478,34 @@ impl Hub {
                 st.devices
                     .retain(|id, r| r.dev.bridge.name != offer.spec.name || ids.contains(id));
             }
+            // Hard cap per bridge after the merge (validation already limits one offer).
+            let mut n = 0usize;
+            st.devices.retain(|_, r| {
+                if r.dev.bridge.name != offer.spec.name {
+                    return true;
+                }
+                n += 1;
+                n <= MAX_DEVICES_PER_BRIDGE
+            });
         }
+        // Hard total: never more than the per-bridge cap for every bridge of the table.
+        let total = self.specs().count() * MAX_DEVICES_PER_BRIDGE;
+        if st.devices.len() > total {
+            tracing::warn!(
+                devices = st.devices.len(),
+                cap = total,
+                "bridge device table over its cap"
+            );
+            let mut n = 0usize;
+            st.devices.retain(|_, _| {
+                n += 1;
+                n <= total
+            });
+        }
+        relayout.retain(|id| st.devices.contains_key(id));
         let State { order, devices, .. } = st;
         order.retain(|id| devices.get(id).is_some_and(|r| r.pending.is_some()));
+        relayout
     }
 
     /// Apply R1-R4 to every device. A device that stops being published loses its pending
@@ -484,7 +541,7 @@ impl Hub {
         let reachable = self.reachable(st);
         let State { devices, order, .. } = st;
         for (id, rec) in devices.iter_mut() {
-            if !reachable.contains(id) && matches!(rec.pending, Some((_, Cmd::Frame(_)))) {
+            if !reachable.contains_key(id) && matches!(rec.pending, Some((_, Cmd::Frame(_)))) {
                 rec.pending = None;
             }
         }
@@ -495,7 +552,7 @@ impl Hub {
     fn requeue(&self, st: &mut State) {
         let reachable = self.reachable(st);
         let State { devices, order, .. } = st;
-        for id in reachable {
+        for id in reachable.into_keys() {
             let Some(rec) = devices.get_mut(&id) else {
                 continue;
             };
@@ -521,28 +578,28 @@ impl Hub {
                 .is_some_and(|b| b.offered && b.state == Some(BridgeState::Ok))
     }
 
-    /// Devices that can take frames now.
-    fn reachable(&self, st: &State) -> BTreeSet<DeviceId> {
+    /// Devices that can take frames now, with their bridge.
+    fn reachable(&self, st: &State) -> BTreeMap<DeviceId, &'static BridgeSpec> {
         st.devices
             .iter()
             .filter(|(_, r)| {
                 r.own == Ownership::Published && Self::bridge_ok(st, r.dev.bridge.name)
             })
-            .map(|(id, _)| id.clone())
+            .map(|(id, r)| (id.clone(), r.dev.bridge))
             .collect()
     }
 
-    fn lost(&self, st: &State, before: &BTreeSet<DeviceId>) -> Vec<(DeviceId, Error)> {
+    /// Devices reachable in `before` and not now (including devices dropped meanwhile).
+    fn lost(
+        &self,
+        st: &State,
+        before: &BTreeMap<DeviceId, &'static BridgeSpec>,
+    ) -> Vec<(DeviceId, Error)> {
         let after = self.reachable(st);
         before
-            .difference(&after)
-            .filter_map(|id| {
-                let rec = st.devices.get(id)?;
-                Some((
-                    id.clone(),
-                    offline_error(id, self.offline_hint(st, rec.dev.bridge)),
-                ))
-            })
+            .iter()
+            .filter(|(id, _)| !after.contains_key(*id))
+            .map(|(id, spec)| (id.clone(), offline_error(id, self.offline_hint(st, spec))))
             .collect()
     }
 
@@ -773,8 +830,8 @@ impl Hub {
                     st.order.pop_front();
                     continue;
                 }
-                Some((_, Cmd::Frame(c))) => c.len() * 6,
-                Some((_, Cmd::Release)) => 0,
+                Some((_, Cmd::Frame(c))) => COMMAND_OVERHEAD + c.len() * 6,
+                Some((_, Cmd::Release)) => COMMAND_OVERHEAD,
             };
             if !out.is_empty() && used + size > self.cfg.budget {
                 break;
@@ -800,17 +857,22 @@ impl Hub {
         out
     }
 
-    /// `bridge.status`.
-    pub fn status(&self) -> BridgeStatusResult {
+    /// `bridge.status` for the client on connection `viewer`. The host's process id and
+    /// user are shown only to the host's own connection and to `privileged` callers (an
+    /// elevated administrator in service mode, the owner of the `run` pipe).
+    pub fn status(&self, viewer: u64, privileged: bool) -> BridgeStatusResult {
         let st = self.lock();
         let host = match &st.host {
-            Some(h) => BridgeHostStatus {
-                attached: true,
-                pid: h.caller.pid,
-                user: h.caller.user.clone(),
-                version: Some(h.version.clone()),
-                since: Some(h.since.clone()),
-            },
+            Some(h) => {
+                let show = privileged || (viewer != 0 && viewer == h.connection);
+                BridgeHostStatus {
+                    attached: true,
+                    pid: h.caller.pid.filter(|_| show),
+                    user: h.caller.user.clone().filter(|_| show),
+                    version: Some(h.version.clone()),
+                    since: Some(h.since.clone()),
+                }
+            }
             None => BridgeHostStatus::default(),
         };
         let bridges = self
@@ -979,6 +1041,10 @@ impl SdkLink for Hub {
         let Some(rec) = devices.get_mut(id) else {
             return Ok(());
         };
+        // A frame for an older layout: the worker must reopen with the current record.
+        if colors.len() != rec.dev.info.led_count() {
+            return Err(offline_error(id, RELAYOUT_HINT));
+        }
         rec.seq += 1;
         rec.last_frame = Some(colors.to_vec());
         if rec.pending.is_none() {

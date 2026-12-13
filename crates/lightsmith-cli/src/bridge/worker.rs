@@ -533,7 +533,15 @@ impl Host {
         }
     }
 
-    /// Release every device, disconnect every SDK and end the threads (bounded wait).
+    /// [`Host::stop`] on the blocking pool, so the runtime keeps serving signals meanwhile.
+    pub async fn stop_async(self) {
+        if let Err(e) = tokio::task::spawn_blocking(move || self.stop()).await {
+            tracing::warn!(error = %e, "stopping the bridges failed");
+        }
+    }
+
+    /// Release every device, disconnect every SDK and end the threads (bounded wait). Blocks
+    /// up to 5 s: call [`Host::stop_async`] from async code.
     pub fn stop(mut self) {
         for b in &self.bridges {
             b.inbox.stop();
@@ -649,25 +657,36 @@ pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
     }
     let (stop_tx, mut stop) = watch::channel(false);
     tokio::spawn(stop_signals(stop_tx));
+    let mut host: Option<Host> = None;
+    let r = run_session(&args, &instance, &crumbs, &mut host, &mut stop).await;
+    // Every way out releases the devices held through an SDK and disconnects the SDKs.
+    if let Some(h) = host.take() {
+        h.stop_async().await;
+    }
+    r
+}
+
+/// The worker's daemon loop. The caller stops `host` on every return.
+async fn run_session(
+    args: &RunArgs,
+    instance: &Option<String>,
+    crumbs: &Crumbs,
+    host: &mut Option<Host>,
+    stop: &mut watch::Receiver<bool>,
+) -> Result<()> {
     let loopback = instance.is_some();
     let mut wait = Duration::from_secs(1);
-    let mut host: Option<Host> = None;
     loop {
         if *stop.borrow() {
             break;
         }
         // Connect and read the configuration; until then no SDK is loaded.
-        let client = match connect(&instance).await {
+        let client = match connect(instance).await {
             Ok(c) => c,
-            Err(e) if e.code() == ErrorCode::Unsupported => {
-                if let Some(h) = host.take() {
-                    h.stop();
-                }
-                return Err(e);
-            }
+            Err(e) if e.code() == ErrorCode::Unsupported => return Err(e),
             Err(e) => {
                 tracing::debug!(error = %e, "daemon not reachable; retrying");
-                if pause(wait, &mut stop).await {
+                if pause(wait, stop).await {
                     break;
                 }
                 wait = (wait * 2).min(Duration::from_secs(30));
@@ -684,7 +703,7 @@ pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
             Err(e) if e.code() == ErrorCode::Unsupported => return Err(super::too_old()),
             Err(e) => {
                 tracing::warn!(error = %e, "bridge.config failed; retrying");
-                if pause(wait, &mut stop).await {
+                if pause(wait, stop).await {
                     break;
                 }
                 continue;
@@ -696,9 +715,6 @@ pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
             eprintln!(
                 "No SDK bridge is enabled. Add a bridge driver such as \"sdk_icue\" to `[drivers] enable` in config.toml."
             );
-            if let Some(h) = host.take() {
-                h.stop();
-            }
             return Ok(());
         }
         // Keep running bridges across a short daemon outage if the set is the same.
@@ -706,21 +722,21 @@ pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
         if host.as_ref().is_some_and(|h| h.names() != names)
             && let Some(h) = host.take()
         {
-            h.stop();
+            h.stop_async().await;
         }
-        let h = host.get_or_insert_with(|| Host::start(&enabled, &args.without, &crumbs));
+        let h = host.get_or_insert_with(|| Host::start(&enabled, &args.without, crumbs));
         h.dirty = true;
-        match serve(&client, h, &mut stop).await? {
+        match serve(&client, h, stop).await? {
             Outcome::Stop => break,
             Outcome::Lost => {
                 eprintln!("Lost the connection to the Lightsmith service; reconnecting.");
                 let lost_at = Instant::now();
                 let mut back = None;
                 while lost_at.elapsed() < DAEMON_LOSS_RELEASE {
-                    if pause(Duration::from_millis(500), &mut stop).await {
+                    if pause(Duration::from_millis(500), stop).await {
                         break;
                     }
-                    if let Ok(c) = connect(&instance).await {
+                    if let Ok(c) = connect(instance).await {
                         back = Some(c);
                         break;
                     }
@@ -729,14 +745,11 @@ pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
                 if lost_at.elapsed() >= DAEMON_LOSS_RELEASE || *stop.borrow() {
                     // Give control back to the vendor applications.
                     if let Some(h) = host.take() {
-                        h.stop();
+                        h.stop_async().await;
                     }
                 }
             }
         }
-    }
-    if let Some(h) = host.take() {
-        h.stop();
     }
     Ok(())
 }

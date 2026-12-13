@@ -29,9 +29,9 @@ bridge device with `prefer = "bridge"`.
 
 ### Requirement: Native drivers win by default
 With `prefer = "native"` and no exact match, a bridge device SHALL be published only when no native
-device exists, in any status, whose USB vendor id is one of the bridge's vendor ids and whose kind
-is in the same kind group (design D4) as the bridge device. The momentary status of the native
-device SHALL NOT matter.
+device that an enabled native driver claims exists, in any status, whose USB vendor id is one of
+the bridge's vendor ids and whose kind is in the same kind group (design D4). The momentary status
+of the native device SHALL NOT matter; a device only a switched-off driver claims SHALL NOT count.
 
 #### Scenario: Keyboard driven natively
 - **WHEN** a native Corsair keyboard exists and the iCUE bridge offers a keyboard without USB ids
@@ -40,6 +40,14 @@ device SHALL NOT matter.
 #### Scenario: Native device busy
 - **WHEN** that native keyboard is `busy` because the vendor app holds it
 - **THEN** the bridge keyboard stays `suppressed`, and the native device's hint names `[bridges.icue] prefer = "bridge"`
+
+#### Scenario: Native driver switched off
+- **WHEN** a native Corsair keyboard is published as `unsupported` because its experimental driver is not enabled, and only `sdk_icue` is enabled
+- **THEN** the iCUE bridge keyboard is published
+
+#### Scenario: Kind known before the open
+- **WHEN** a native device of the brand has not opened yet and its driver knows from enumeration that it is a mouse
+- **THEN** it suppresses only bridge devices in the mouse kind group
 
 #### Scenario: No native device of that kind
 - **WHEN** the iCUE bridge offers a cooler and no native device with vendor id `1b1c` is in the cooler's kind group

@@ -13,8 +13,8 @@ use super::config::{BridgePrefs, Prefer};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeDev {
     pub id: DeviceId,
-    /// `None` while the device is still opening (its kind is not known yet): it then counts
-    /// for every kind group.
+    /// `None` while the kind is not known (the device has not opened and its detector does
+    /// not know the kind): it then counts for every kind group.
     pub kind: Option<DeviceKind>,
 }
 
@@ -51,7 +51,8 @@ pub fn evaluate(
             .find(|n| n.id.vid() == u.vid && n.id.pid() == u.pid)
             .map(|n| n.id.clone())
     });
-    // R2: the brand has a native device in the same kind group, in any status.
+    // R2: the brand has a native device in the same kind group, in any status in which an
+    // enabled native driver claims it (the caller leaves out switched-off devices).
     let group = dev.group();
     let same_group = || {
         natives()

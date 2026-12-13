@@ -25,7 +25,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lightsmith_core::{
-    DeviceId, DeviceInfo, DeviceStatus, Error, ModeSettings, OutputFormat, ParamValue,
+    DeviceId, DeviceInfo, DeviceKind, DeviceStatus, Error, ModeSettings, OutputFormat, ParamValue,
     PropertySpec, Result, Rgb, Rgbw,
 };
 
@@ -308,6 +308,13 @@ pub trait Detector: Sync {
     fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
         let _ = c;
         None
+    }
+
+    /// The kind of `c` known from enumeration alone (for example from a device pack), before
+    /// any open. The SDK bridge ownership rules use it for a device that has not opened yet.
+    /// The default takes it from [`Detector::offline_info`].
+    fn known_kind(&self, c: &Candidate) -> Option<DeviceKind> {
+        self.offline_info(c).map(|i| i.kind)
     }
 }
 

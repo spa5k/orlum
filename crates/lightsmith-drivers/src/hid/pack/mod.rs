@@ -511,6 +511,11 @@ impl Detector for PackDetector {
         hid(c).map(|h| h.id.clone())
     }
 
+    fn known_kind(&self, c: &Candidate) -> Option<DeviceKind> {
+        let (index, _) = self.pack.find(hid(c)?)?;
+        self.pack.devices.get(index).map(|d| d.kind)
+    }
+
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let h = hid(c).ok_or_else(|| Error::internal("pack driver: not a HID candidate"))?;
         open_hid(self.pack, h)

@@ -57,6 +57,10 @@ pending.
 - **WHEN** the pending frames of all devices hold more than 768 KiB of colour data
 - **THEN** one poll answer carries at most 768 KiB of it and the rest is delivered first by the following polls
 
+#### Scenario: Many small commands
+- **WHEN** releases are pending for many devices
+- **THEN** each command counts 256 bytes toward the 768 KiB budget, so the answer stays within it
+
 #### Scenario: Failed result
 - **WHEN** a poll carries the result `ok: false` with a message for a device's newest `seq`
 - **THEN** the device status becomes `error` with that message, and the next `ok: true` result returns it to `ok`
@@ -79,11 +83,24 @@ stored or logged.
 - **WHEN** `bridge.attach` is called twice within one second
 - **THEN** the second call fails with `rate_limited`
 
+#### Scenario: New keys from a bridge that is not ok
+- **WHEN** an attach offers a bridge with a state other than `ok` and device keys the daemon has not seen
+- **THEN** none of those devices is published, and the bridge's known devices stay listed as `offline`
+
+#### Scenario: Bridge left out
+- **WHEN** an attach leaves out a bridge the host offered before
+- **THEN** that bridge's devices are removed
+
+#### Scenario: Not a bridge client
+- **WHEN** a client whose kind is not `bridge` calls `bridge.attach`
+- **THEN** the call fails with `invalid_params`, reason `bridge_client_kind`
+
 ### Requirement: The host is one connection of the console user
 The daemon SHALL bind the host to the pipe connection that called `bridge.attach`, accept
 `bridge.poll` only there, and detach the host when that connection closes or has not polled for
 10 seconds. In service mode only a client in the active console session SHALL be able to attach.
-Only one host SHALL be attached at a time. The host's process id and user SHALL come from the pipe.
+Only one host SHALL be attached at a time. The host's process id and user SHALL come from the pipe
+and SHALL be shown only to the host and to administrators.
 
 #### Scenario: Second host
 - **WHEN** a second connection calls `bridge.attach` while a host is attached
@@ -96,6 +113,10 @@ Only one host SHALL be attached at a time. The host's process id and user SHALL 
 #### Scenario: Poll from another connection
 - **WHEN** `bridge.poll` arrives on a connection that did not attach
 - **THEN** it fails at once with `invalid_params`, reason `bridge_not_attached`
+
+#### Scenario: Status for other users
+- **WHEN** in service mode a client that is neither the host nor an elevated administrator calls `bridge.status`
+- **THEN** the answer carries the bridge states and the host's `attached` flag without its pid and user
 
 #### Scenario: Not the console session
 - **WHEN** in service mode a client in a remote desktop session calls `bridge.attach`
@@ -127,6 +148,10 @@ device's current frame again without a new request.
 #### Scenario: Device no longer offered
 - **WHEN** a later attach of the same bridge leaves out a device it offered before
 - **THEN** that device is removed
+
+#### Scenario: New layout
+- **WHEN** a bridge stays `ok` and reports other zones or another LED count for a device key it offered before
+- **THEN** the device is reopened with the new zones and receives its current state at the new length
 
 ### Requirement: Clear status when something is missing
 `bridge.status` and `lightsmith bridge status` SHALL report for every bridge one of the states
@@ -166,10 +191,14 @@ vendor call.
 - **WHEN** the same bridge hangs twice within 10 minutes
 - **THEN** the next worker runs without it and `bridge.status` reports it as `error`
 
+#### Scenario: Ordinary exit
+- **WHEN** the worker exits with an ordinary error code (1 to 10) while a bridge is inside a vendor call
+- **THEN** no bridge is blamed, and the worker is restarted with backoff
+
 ### Requirement: The host gives control back
 The worker SHALL release every device and disconnect every SDK when it is asked to stop (Ctrl+C,
-console logoff or shutdown event) and when it has lost the daemon connection for more than 5
-seconds. After resume from sleep it SHALL reconnect its SDKs and attach again.
+console logoff or shutdown event), when it has lost the daemon connection for more than 5
+seconds, and before it exits for any other reason. After resume from sleep it SHALL reconnect its SDKs and attach again.
 
 #### Scenario: Daemon stops
 - **WHEN** the daemon is stopped while the host runs

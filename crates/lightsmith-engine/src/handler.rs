@@ -169,7 +169,9 @@ impl RequestHandler for Engine {
             Request::BridgeConfig(p) => self.bridge_config(&p).map(Response::BridgeConfig),
             Request::BridgeAttach(p) => self.bridge_attach(client, &p).map(Response::BridgeAttach),
             Request::BridgePoll(p) => self.bridge_poll(client, &p).map(Response::BridgePoll),
-            Request::BridgeStatus(_) => self.bridge_status().map(Response::BridgeStatus),
+            Request::BridgeStatus(_) => self
+                .bridge_status(client, CallerPrivilege::UNPRIVILEGED)
+                .map(Response::BridgeStatus),
             Request::Hello(_) | Request::EventsSubscribe(_) => Err(Error::internal(format!(
                 "'{}' is handled by the session layer",
                 request.method()
@@ -187,6 +189,9 @@ impl RequestHandler for Engine {
             Request::DevicesResizeZone(p) => self
                 .resize_zone(client, privilege, p)
                 .map(Response::DevicesResizeZone),
+            Request::BridgeStatus(_) => self
+                .bridge_status(client, privilege)
+                .map(Response::BridgeStatus),
             other => self.handle(client, other),
         }
     }
