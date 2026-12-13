@@ -1,0 +1,125 @@
+# Ducky One Series RGB (DKON1708ST): whole-keyboard colour through the live paint path.
+#
+# Protocol facts from OpenRGB Controllers/DuckyKeyboardController/DuckyOneSeriesController/
+# DuckyOneSeriesController.h, DuckyOneSeriesController.cpp, DuckyOneSeriesControllerDetect.cpp
+# and RGBController_DuckyOneSeries.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6. The RGB interface is USB interface 1, usage
+# page 0xFF00. Every report is 64 bytes with the command in byte 0, written as a 65-byte
+# output report (byte 0 = report id 0), and the keyboard answers each one with a 64-byte input
+# report (`FF AA` in bytes 0-1 means rejected); this pack reads that answer and drops it.
+# The source waits 10 ms after each setup step and 20 ms around a mode switch.
+#
+# Every mode starts with the source's init sequence (RunInitSequence), because a pack has no
+# "device opened" step: the sequence is seven queries and session selects that "prime the
+# config context" without switching the keyboard's profile. A mode set is therefore the same
+# byte sequence OpenRGB sends when it starts and the user picks the mode.
+# - "Static": EnterPaintMode + PaintFill. Paint mode is entered with the 0xFE stop marker, then
+#   `C0 F0 00 00 01` switches auto-refresh on and `C0 00 00 00 R G B` fills the frame.
+# - "Off": StopAnimation, the 0xFE stop marker.
+# The source calls the painted frame "RAM-only ... not part of the device context" and marks
+# every mode MODE_FLAG_MANUAL_SAVE: nothing is stored until `50 55` (SaveActiveProfile) is
+# sent, which this pack never does. The same goes for the 0xB0 per-key upload, which is not
+# used. The keyboard is left in paint mode after "Static", as OpenRGB does: clearing the mode
+# re-renders the stored profile's effect over the painted frame.
+#
+# Left out on purpose:
+# - Per-key colours (0xC0 paint reports with 15 entries of `fwindex, R, G, B`): the pack format
+#   has no per-LED index byte. The wire order is the firmware LED index, not row-major, so the
+#   zone is one linear zone "Keys" with the 120 wired slots.
+# - The hardware effects (0x51 / 0x52 five-step protocol): they fit fixed templates, but the
+#   source lists an "auto-persisted" device event and these commands edit the active profile's
+#   context, so they wait for a check on hardware.
+# - Ducky One 2 RGB / Shine 7 (04d9:0348, 04d9:0356, OpenRGB DuckyKeyboardController): the
+#   colour frame is eight 65-byte reports of which the first carries 40 colour bytes at offset
+#   0x19 and the others 60 at offset 0x05. The pack format uses one chunk size for every
+#   packet, so that split needs engine support.
+# Expected bytes were computed by hand from the packet-building code named above.
+
+schema = 1
+id = "ducky_one_series"
+name = "Ducky One Series RGB"
+vendor = "Ducky"
+status = "experimental"
+notes = "docs/protocols/ducky.md"
+
+[[device]]
+name = "Ducky One Series RGB (DKON1708ST)"
+kind = "keyboard"
+vid = 0x04d9
+pid = 0x0245
+interface = { number = 1, usage_page = 0xff00 }
+zones = [{ name = "Keys", leds = 120 }]
+
+# The init sequence: event subscription, effect status query, config session, colour write
+# init, config header read, colour data header read.
+[[mode]]
+name = "Static"
+colors = 1
+packets = [
+  { len = 65, data = [0x00, 0x42, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x40, 0x63], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x00], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x01, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x29, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x28], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+
+  # Stop the running animation, enter paint mode, switch auto-refresh on, fill the frame.
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xfe], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 20 },
+  { len = 65, data = [0x00, 0x41, 0x02], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 20 },
+  { len = 65, data = [0x00, 0xc0, 0xf0, 0x00, 0x00, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 } },
+  { len = 65, data = [0x00, 0xc0, 0x00, 0x00, 0x00, "c0.r", "c0.g", "c0.b"], reply = { read = "input", len = 64, timeout_ms = 100 } },
+]
+
+[[mode]]
+name = "Off"
+packets = [
+  { len = 65, data = [0x00, 0x42, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x40, 0x63], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x00], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x01, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x29, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x52, 0x28], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+
+  # Stop the running animation.
+  { len = 65, data = [0x00, 0x41, 0x01], reply = { read = "input", len = 64, timeout_ms = 100 }, delay_ms = 10 },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xfe], reply = { read = "input", len = 64, timeout_ms = 100 } },
+]
+
+# Static, orange: init sequence, stop marker, paint mode, auto-refresh, fill.
+[[example]]
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "00 42 00 00 00 01 00 00 01 01 ..",
+  "00 40 63 ..",
+  "00 41 01 ..",
+  "00 52 00 ..",
+  "00 52 01 01 ..",
+  "00 52 29 01 ..",
+  "00 52 28 ..",
+  "00 41 01 ..",
+  "00 51 28 00 00 fe ..",
+  "00 41 02 ..",
+  "00 c0 f0 00 00 01 ..",
+  "00 c0 00 00 00 ff 80 00 ..",
+]
+
+# Off: init sequence, stop marker.
+[[example]]
+what = "mode"
+mode = "Off"
+expect = [
+  "00 42 00 00 00 01 00 00 01 01 ..",
+  "00 40 63 ..",
+  "00 41 01 ..",
+  "00 52 00 ..",
+  "00 52 01 01 ..",
+  "00 52 29 01 ..",
+  "00 52 28 ..",
+  "00 41 01 ..",
+  "00 51 28 00 00 fe ..",
+]

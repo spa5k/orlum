@@ -128,3 +128,22 @@ Ducky's own configurator for the One 3 is a WebHID web app; the OpenKey project 
 - **`ducky_direct_v1` is the best data-driven protocol-pack candidate of this whole brand survey**: ten fixed 65-byte output-report templates, per-key colour bytes at fixed offsets (40 bytes at 0x19 in packet 0, 60 bytes at 0x05 thereafter), no checksum, no keep-alive, no flash writes, no response parsing. Two PIDs (`0348`/`0356`) and two LED-count variants.
 - **`ducky_oneseries` needs real code**: session state machine (config vs paint mode), chunking (15 keys/report), timing, and the effects' per-effect speed tables. Worth it — it is the only Ducky family with a clean, volatile, hardware-blanking direct mode plus real hardware effects. Restrict Lightsmith to the paint path + `51 28 … FE` off; never `50 55` / `0xB0` (persistent).
 - **Skip** the One 3 until someone publishes captures; the WebHID app would make a capture straightforward if an owner contributes one.
+
+## Corrections found while writing the packs (round 3)
+
+Checked against OpenRGB `fbe93df29f3362c0b9b787700989ee6106deb1b6` while writing
+`assets/protocols/ducky/ducky_one_series.toml`. Where this section and the text above
+disagree, this section wins.
+
+- One 2 RGB / Shine 7: the eight colour packets do not split at an LED boundary. Packet 0
+  carries 40 colour bytes at 0x19 (LEDs 0-12 and the red byte of LED 13), packets 1-7 carry 60
+  bytes each at 0x05; OpenRGB always sends 465 bytes (155 LEDs). A protocol pack sends the
+  same number of LEDs in every packet, so this frame needs engine support (first chunk of 13
+  LEDs with a 25-byte header, then chunks of 20).
+- One Series (`04d9:0245`): every mode of the OpenRGB driver carries `MODE_FLAG_MANUAL_SAVE`
+  and the painted frame is "RAM-only", but the init sequence subscribes to an "auto-persisted"
+  device event. The hardware effects (`0x51`/`0x52` five-step protocol) edit the active
+  profile's context and may be saved by the firmware itself; the pack has only the paint fill
+  and the `0xFE` stop marker. Per-key paint reports need a per-LED index byte (`fwindex`,
+  R, G, B), which the pack format lacks.
+- One Series zone: 120 firmware LED slots (0-119), wire order = slot number, not row-major.
