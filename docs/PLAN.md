@@ -902,6 +902,41 @@ available for questions; these decisions were made by the manager of the change
 - **The owner's graphics card is a Gigabyte board** (PCI subsystem `1458:4183`), found from the
   Windows display adapter list.
 
+## 18h. Device support round 2 (2026-12-13)
+
+The owner asked for the device support that §18g left out, again with no questions back:
+SMBus lighting through PawnIO, AMD cards through ADLX, Philips Hue, Gigabyte cards over NVAPI
+I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**. Change:
+`add-smbus-gpu-hue-devices`. Decisions, made by the manager of that change:
+
+- **Nobody writing the change touched hardware.** No SMBus or I2C access, not even reads, and
+  no HID writes. Every driver is experimental. Each bus has a read-only probe example and
+  steps for the owner in `docs/hardware-inventory.md`.
+- **One I2C trait, and detection cannot write.** SMBus hosts and GPU I2C masters share
+  `lightsmith_drivers::i2c::I2cBus`. Detection gets the bus only through a read-only view that
+  refuses writes before they are sent. The trait has no quick-write.
+- **SMBus has two switches.** `[smbus] enabled = true` allows the read-only scan; `[drivers]`
+  allows each driver to write. The scan is stricter than OpenRGB's: no quick-write, no SPD
+  page select, no register-pointer write and no slot remap. Those moved into `open()`, or
+  behind `[smbus] allow_remap`. SPD and paging addresses are never written. This supersedes
+  the looser wording in §5 ("write only after the ID matches").
+- **PawnIO is used if installed, never installed by us.** Its module files are not in the
+  repository; the user (or later the release packaging) puts them next to the binary.
+- **Gigabyte GPU detection does not use the published handshake**, because that starts with a
+  write. Detection is the PCI subsystem vendor plus one plain read. The owner's card
+  (`1458:4183`) is in no public table and gets a conservative default layout that
+  `config.toml` can correct.
+- **AMD goes through ADLX**, with vtable layouts taken from the public SDK headers. There is
+  no AMD card on the owner's machine, so this is the least verified part.
+- **Hue pairing is a daemon method** (`hue.pair`), because the service owns the data folder
+  where the key is stored. The CLI repeats the call while the user walks to the bridge.
+- **DTLS for Hue is an in-tree client** for one cipher suite, on RustCrypto primitives. A
+  vendored OpenSSL would need Perl and NASM on every build machine.
+- **The owner's receiver does not match the earlier notes.** A passive descriptor read shows
+  20-byte reports (id `0x13`) on `ff02:0002` and an 8-byte feature report (id 6) on
+  `ff04:0002`, so the 17-byte battery query and the 520-byte lighting frames in the notes do
+  not apply to this unit. The notes and the pack were corrected.
+
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter

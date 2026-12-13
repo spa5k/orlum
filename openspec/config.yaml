@@ -444,6 +444,47 @@ context: |
   databases, manifests and strings is allowed for these notes; decompiling or
   disassembling vendor binaries is not, and no vendor code enters the repository.
 
+  ---------------------------------------------------------------------------------
+  Round 2 device contracts (added 2026-12-13; docs/PLAN.md §18h; change
+  add-smbus-gpu-hue-devices). Everything above stays valid. This is the "SMBus/PawnIO"
+  post-MVP change named at the top, widened by the owner.
+
+  I2C and SMBus safety (binding for every driver that uses `lightsmith_drivers::i2c`):
+  - Detection is reads only, through `i2c::ReadOnly`, at allow-listed addresses. No
+    quick-write, no SPD page select, no register-pointer write, no remap during a scan.
+  - SMBus addresses 0x50-0x57 (SPD) and 0x30-0x37 (paging) are never written.
+  - No save or commit-to-flash values. Writes happen only in `open()` and after, for a
+    driver the user allowed, and only after the controller's signature was verified.
+  - Lightsmith never installs PawnIO, its modules, or any vendor driver.
+
+  Buses, sections and driver names (round 2):
+  - New bus name `smbus`: `smbus:<vid4>:<pid4>:<disc>`, where vid/pid are the PCI ids of
+    the SMBus host controller and <disc> names the port and controller address.
+    Section `[smbus]`: enabled (default false), allow_remap (default false). PawnIO is
+    loaded from its install folder; module files from `<exe dir>\pawnio\` or
+    `<data_root>\pawnio\`. Reasons (with `unsupported`): `pawnio_missing`,
+    `pawnio_modules_missing`.
+  - `[sensors] adlx` (bool, default true): AMD GPUs on the `os` bus as
+    `os:1002:<pid4>:gpu<n>`, through the driver's amdadlx64.dll.
+  - `[hue]`: enabled (default false), discovery (default true), `[[hue.bridge]]` with
+    host. Keys of paired bridges: `<data_root>\hue\`, never logged or returned.
+  - Experimental driver names added: `ene_smbus`, `kingston_fury_dram` (and one per
+    further SMBus DRAM family), `gigabyte_gpu`, `sapphire_nitro_glow`, `hue`, and the
+    Aula F75 driver or pack.
+  - Reason `read_only_bus` (with `internal`): a write was attempted during detection.
+
+  Hue methods (capability string `hue`):
+  - hue.discover {timeout_ms?} returns {bridges:[{bridge_id, host, name?, model?,
+    paired}]}.
+  - hue.pair {host?, bridge_id?} returns {bridge}. One attempt per call. Reasons:
+    `link_button_not_pressed` (permission_denied), `no_bridge` (not_found),
+    `ambiguous_bridge` (invalid_params). The host must be a private or link-local
+    address.
+  - hue.list {} returns {bridges:[...]}. hue.forget {bridge_id} returns {bridge_id,
+    removed}.
+  - CLI: `lightsmith hue discover | pair [--host] [--bridge] [--wait <s>] | list |
+    forget <bridge-id> --yes`. No MCP tools for pairing.
+
 rules:
   proposal:
     - State explicitly what is out of scope for this change.
