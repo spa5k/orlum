@@ -74,6 +74,15 @@ impl BridgeSpec {
 /// Hint for a bridge driver that is enabled while no bridge host is attached.
 pub const NO_HOST_HINT: &str = "Run `lightsmith bridge run` in your Windows session, or run `lightsmith bridge autostart enable` once to start it at every sign-in.";
 
+/// Bridges whose SDK library comes with the vendor's SDK download rather than with the
+/// vendor application, so its path is set in `[bridges.<name>] library`.
+pub const LIBRARY_BRIDGES: &[&str] = &["icue", "mysticlight", "wooting"];
+
+/// Whether `[bridges.<name>] library` applies to bridge `name`.
+pub fn takes_library(name: &str) -> bool {
+    LIBRARY_BRIDGES.contains(&name)
+}
+
 /// The seven vendor bridges, in table order.
 pub static BRIDGES: &[BridgeSpec] = &[
     BridgeSpec {

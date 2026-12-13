@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
 //! `[bridges.<name>]` in config.toml (sdk-bridge-ownership spec): `prefer`, `skip`,
-//! `include` and, for `wooting` only, `library`. Bad values warn and fall back to defaults.
+//! `include` and, for the bridges of [`spec::LIBRARY_BRIDGES`] only, `library`. Bad values
+//! warn and fall back to defaults.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -36,7 +37,8 @@ pub struct BridgePrefs {
     pub skip: Vec<NameGlob>,
     /// Device-name globs always published (rule R4).
     pub include: Vec<NameGlob>,
-    /// `[bridges.wooting] library`: absolute path of the Wooting SDK DLL.
+    /// `[bridges.<name>] library`: absolute path of the vendor SDK DLL (only the bridges of
+    /// [`spec::LIBRARY_BRIDGES`]).
     pub library: Option<PathBuf>,
 }
 
@@ -114,7 +116,7 @@ pub fn load(value: &toml::Value, out: &mut BridgesConfig, warnings: &mut Vec<War
                 },
                 "skip" => prefs.skip = globs(&key, v, warnings),
                 "include" => prefs.include = globs(&key, v, warnings),
-                "library" if name == "wooting" => match v.as_str().map(str::trim) {
+                "library" if spec::takes_library(name) => match v.as_str().map(str::trim) {
                     Some(p) if check_library_path(std::path::Path::new(p)).is_ok() => {
                         prefs.library = Some(PathBuf::from(p));
                     }
@@ -122,7 +124,7 @@ pub fn load(value: &toml::Value, out: &mut BridgesConfig, warnings: &mut Vec<War
                         &key,
                         v,
                         "the absolute path of a .dll file on a local drive",
-                        "the Wootility install folder",
+                        "none",
                     )),
                 },
                 _ => warnings.push(unknown(&key)),
@@ -144,14 +146,14 @@ mod tests {
         assert!(warnings.is_empty());
         assert!(cfg.bridges.is_empty());
         let (cfg, warnings) = load_str(
-            "[bridges.icue]\nprefer = \"bridge\"\nskip = [\"*Vengeance*\"]\ninclude = [\"*K100*\"]\n[bridges.wooting]\nlibrary = 'C:\\Wootility\\wooting-rgb-sdk64.dll'\n",
+            "[bridges.icue]\nprefer = \"bridge\"\nskip = [\"*Vengeance*\"]\ninclude = [\"*K100*\"]\n[bridges.mysticlight]\nlibrary = 'C:\\MSI\\MysticLight_SDK_x64.dll'\n",
         );
         assert!(warnings.is_empty(), "{warnings:?}");
         let icue = &cfg.bridges["icue"];
         assert_eq!(icue.prefer, Prefer::Bridge);
         assert!(icue.skip[0].matches("Vengeance RGB PRO"));
         assert!(icue.include[0].matches("K100 RGB"));
-        assert!(cfg.bridges["wooting"].library.is_some());
+        assert!(cfg.bridges["mysticlight"].library.is_some());
     }
 
     #[test]
@@ -161,12 +163,12 @@ mod tests {
         assert_eq!(warnings[0].code, "config_invalid");
         assert_eq!(cfg.bridges["icue"].prefer, Prefer::Native);
         let (cfg, warnings) = load_str(
-            "[bridges.nope]\nprefer = \"bridge\"\n[bridges.chroma]\nskip = \"x\"\nlibrary = 'C:\\x.dll'\nbogus = 1\n[bridges.wooting]\nlibrary = 'relative.dll'\n",
+            "[bridges.nope]\nprefer = \"bridge\"\n[bridges.chroma]\nskip = \"x\"\nlibrary = 'C:\\x.dll'\nbogus = 1\n[bridges.icue]\nlibrary = 'relative.dll'\n",
         );
         assert_eq!(warnings.len(), 5, "{warnings:?}");
         assert!(!cfg.bridges.contains_key("nope"));
         assert!(cfg.bridges["chroma"].skip.is_empty());
-        assert_eq!(cfg.bridges["wooting"].library, None);
+        assert_eq!(cfg.bridges["icue"].library, None);
         let (_, warnings) = load_str("bridges = 1\n");
         assert_eq!(warnings.len(), 1);
     }
