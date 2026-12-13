@@ -1,0 +1,100 @@
+# HyperX Alloy Origins 60 and 65: per-key direct frames (04 F2 + five 81 R G B reports).
+#
+# Protocol facts from OpenRGB Controllers/HyperXKeyboardController/
+# HyperXAlloyOrigins60and65Controller/HyperXAlloyOrigins60and65ControllerDetect.cpp,
+# HyperXAlloyOrigins60and65Controller.cpp / .h and RGBController_HyperXAlloyOrigins60and65.cpp
+# (all SPDX GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# On Windows OpenRGB opens USB interface 3. Every report is a 65-byte HID feature report
+# (byte 0 = report id 0). Each frame begins with `[0x00, 0x04, 0xf2, 0x00 * 6, 0x05]`, followed
+# by five colour reports carrying up to sixteen 4-byte `[0x81, R, G, B]` entries each, with
+# unused trailing slots in the fifth report zero-filled (Origins 60: 71 wire slots = 4 x 16 + 7;
+# Origins 65: 77 wire slots = 4 x 16 + 13; unused key positions are part of the linear wire
+# vector in OpenRGB, and the layout is not row-major because of unused gaps and the 65% nav
+# column). OpenRGB re-sends the frame after 50 ms without an update, so keepalive_ms is 50.
+# Direct mode only; nothing is written to device flash.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "hyperx_alloy_origins_60_65"
+name = "HyperX Alloy Origins 60 / 65"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 50
+
+[interface]
+number = 3
+
+[[device]]
+name = "HyperX Alloy Origins 60"
+kind = "keyboard"
+vid = 0x0951
+pid = 0x1734
+zones = [{ name = "Keys", leds = 71 }]
+
+[[device]]
+name = "HyperX Alloy Origins 60 (HP)"
+kind = "keyboard"
+vid = 0x03f0
+pid = 0x0c8e
+zones = [{ name = "Keys", leds = 71 }]
+
+[[device]]
+name = "HyperX Alloy Origins 65 (HP)"
+kind = "keyboard"
+vid = 0x03f0
+pid = 0x038f
+zones = [{ name = "Keys", leds = 77 }]
+
+[direct]
+order = "rgb"
+chunk = 16
+entry = [0x81, "r", "g", "b"]
+
+# SendDirectInitialization() before chunk 0 of every frame, then chunk 0.
+[[direct.first_packet]]
+write = "feature"
+len = 65
+data = [0x00, 0x04, 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05]
+
+[[direct.first_packet]]
+write = "feature"
+len = 65
+data = [0x00, "entries:16"]
+
+# Chunks 1..4 (up to 16 entries per report; unused slots zero-filled).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [0x00, "entries:16"]
+
+# Origins 60 (71 LEDs): first two LEDs red and green, rest #102030; last report has 7 entries.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#102030"
+expect = [
+  "00 04 f2 00 00 00 00 00 00 05 ..",
+  "00 81 ff 00 00 81 00 ff 00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30",
+  "00 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 81 10 20 30 ..",
+]
+
+# Origins 65 (77 LEDs): every LED #abcdef; last report has 13 entries and 12 zero bytes.
+[[example]]
+device = 2
+what = "frame"
+fill = "#abcdef"
+expect = [
+  "00 04 f2 00 00 00 00 00 00 05 ..",
+  "00 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef",
+  "00 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef",
+  "00 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef",
+  "00 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef",
+  "00 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 81 ab cd ef 00 00 00 00 00 00 00 00 00 00 00 00",
+]
