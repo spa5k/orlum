@@ -977,6 +977,75 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
   third, narrowed run; some download URLs were not recorded by the failed runs, so those
   notes name the vendor's download page and the file hashes.
 
+## 18i. Device support round 3: SDK bridges and native families (2026-12-13)
+
+The owner asked for vendor SDK bridges and, where possible, native Rust drivers for the largest
+gaps, with no further questions. These decisions were made by the manager of the changes
+`add-sdk-bridges` and `add-native-drivers-round-3` and can be revisited.
+
+**SDK bridges**
+
+- **The service never loads a vendor SDK.** The service runs as LocalSystem in session 0, where
+  vendor SDKs do not work and where a vendor DLL would run with full rights. A bridge host runs
+  in the user's session (`lightsmith bridge run`), loads the SDKs there and connects to the
+  service over the existing pipe. The service never connects to a user process.
+- **The host is one pipe connection.** There is no token. The service takes the caller's
+  process, session and account from the pipe itself, accepts a host only from the active
+  console session (service mode), and drops it when the connection closes or stops polling.
+- **A supervisor and a worker.** Vendor DLLs can crash or hang. The worker process holds them;
+  the supervisor restarts it with backoff, kills it when a bridge call hangs for 10 s, and
+  leaves a bridge out after repeated abnormal exits.
+- **Ownership: native first.** A bridge device is published only when no enabled native driver
+  claims a device of that brand in the same kind group (`prefer = "native"`, the default).
+  `[bridges.<name>] prefer = "bridge"` reverses it: the brand's native HID devices are
+  released while the bridge is healthy. A device is never driven by both.
+- **SDKs are loaded from the user's install,** by absolute path, with a restricted DLL search
+  and an Authenticode signer check. No vendor DLL or header is in the repository. iCUE and
+  Mystic Light need `[bridges.<name>] library` because no install location is documented.
+- **Mystic Light is minimal and needs an elevated host** (`--allow-elevated`); autostart never
+  elevates. Its SDK document is marked confidential and carries no licence, so only publicly
+  documented function names are used.
+- **No Wooting bridge.** The Wooting RGB SDK is plain HID with no vendor app, so a bridge would
+  only compete with a native driver. Wooting keyboards are covered by protocol packs.
+- **Chroma, GameSense and Logitech are class based.** Their SDKs address "the keyboard", not a
+  device, so each bridge shows one device per class.
+- **Rejected from the design review:** a new `yielded` device status. Native devices released
+  to a bridge are removed and come back when the bridge is lost.
+- **Not built:** the hint "state last set under the other id" (design D4).
+- **Reviews.** The design and the hub, session check and host were each reviewed by Claude Opus;
+  the findings were fixed before merging (the first code review found one way for a host to
+  make the service grow without limit).
+- **Nothing was run against vendor software.** Every bridge is experimental and off by default.
+
+**Native families**
+
+- **Corsair is code, not packs:** `corsair_bragi`, `corsair_commander_core`, `corsair_icue_link`,
+  `corsair_legacy` and `corsair_hydro_platinum` (lighting only; no cooling command is ever
+  sent). The legacy protocols need replies and counters that packs cannot express.
+- **Older MSI boards** get a second detector, `msi_mysticlight_legacy`. The verified 761 path
+  is unchanged, and a controller with the interface the verified driver uses is never claimed
+  by the legacy driver.
+- **LAN lights:** LIFX, WiZ, Yeelight, Kasa (legacy port 9999 only; KLAP and Tapo need account
+  credentials and are reported `unsupported`) and Twinkly.
+- **Pack format additions** were made only where several devices needed them: `direct.max_sum`
+  (LED limiter for the Lian Li hubs) and the additions listed in `docs/protocol-packs.md`.
+- **Left out, with the reason:**
+  - Aqua Computer: lighting is part of the configuration report that also carries pump and fan
+    settings; no volatile per-LED path is public.
+  - EK-Loop Connect: effect packets only, and whether they are saved is unknown.
+  - Deepcool, Phanteks, ASUS Ryujin II/III: no public lighting protocol.
+  - Glorious mice: every documented path writes the stored profile.
+  - Cooler Master ARGB controllers and Wraith Prism, older Lian Li hubs (USB control
+    transfers), ROG Claymore, SteelSeries Rival 5 and Arctis Nova 3: no volatile path, or the
+    sources disagree on whether a packet saves.
+  - Razer Seiren V3 Mini: no public source documents its lighting; it needs a USB capture.
+  - Partner GPU lighting: waits for the I2C layer of round 2.
+- **Helpers.** Research and packs were written by GLM models through T3 (at most three at a
+  time because of provider rate limits), hard parts and reviews by Claude Opus. Helper commits
+  carry the `Co-Authored-By: Claude Opus 5.5` trailer the brief asked for; the manager's own
+  commits carry the trailer of the model that wrote them (Claude Fable 5.2).
+- **No hardware was written to,** and no vendor software was installed or run.
+
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
