@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Input;
 namespace Orlum.App;
 
 /// <summary>
-/// Sidebar search (task 4.11, design D9). The index (<see cref="SearchIndex"/>) is rebuilt from what exists every time
+/// Title-bar search (task 4.11, design D9). The index (<see cref="SearchIndex"/>) is rebuilt from what exists every time
 /// the box gets focus or the text changes, so it always matches the sidebar, the connected devices and the scenes.
 /// Typing filters; arrow keys move through the results; Enter opens the highlighted result, or the first one. Choosing
 /// a result opens its page, scrolls to the section and moves focus there. Ctrl+E or Ctrl+F focuses the box.
@@ -31,17 +31,8 @@ public sealed partial class MainWindow
         FocusSearch();
     }
 
-    /// <summary>Move keyboard focus to the search box (opening the pane first when it is collapsed).</summary>
-    public void FocusSearch()
-    {
-        if (!NavView.IsPaneOpen && NavView.DisplayMode != NavigationViewDisplayMode.Expanded)
-        {
-            NavView.IsPaneOpen = true;
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => SearchBox.Focus(FocusState.Keyboard));
-            return;
-        }
-        SearchBox.Focus(FocusState.Keyboard);
-    }
+    /// <summary>Move keyboard focus to the search box in the title bar.</summary>
+    public void FocusSearch() => SearchBox.Focus(FocusState.Keyboard);
 
     private void OnSearchGotFocus(object sender, RoutedEventArgs e) => RebuildSearchIndex();
 
@@ -65,12 +56,16 @@ public sealed partial class MainWindow
         }
         RebuildSearchIndex();
         var results = SearchIndex.Query(_searchIndex, sender.Text);
-        sender.ItemsSource = results.Count > 0 ? results.Cast<object>().ToList() : new List<object> { SearchNothingFound.Instance };
+        sender.ItemsSource = results.Count > 0 ? results.Cast<object>().ToList() : new List<object> { SearchItem.NothingFound };
     }
 
     private void OnSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         var item = args.ChosenSuggestion as SearchItem;
+        if (item?.Kind == SearchKind.Nothing)
+        {
+            return;
+        }
         if (item is null && args.ChosenSuggestion is null && !string.IsNullOrWhiteSpace(args.QueryText))
         {
             RebuildSearchIndex();

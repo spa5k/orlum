@@ -87,8 +87,11 @@ public sealed partial class SceneSwitcher : Button
         HorizontalAlignment = HorizontalAlignment.Stretch;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         Padding = new Thickness(12, 8, 12, 8);
-        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        BorderThickness = new Thickness(0);
+        // A quiet card in the expanded pane (so it reads as "current scene", not as one more menu item); bare in the
+        // collapsed pane, where it is an icon like the items around it.
+        CornerRadius = new CornerRadius(6);
+        ApplyChrome();
+        ActualThemeChanged += (_, _) => ApplyChrome();
         AccessKey = "S";
 
         _caption.Style = (Style)Application.Current.Resources["LsSmallTextStyle"];
@@ -149,6 +152,13 @@ public sealed partial class SceneSwitcher : Button
 
     /// <summary>Icon-only look for the collapsed navigation pane.</summary>
     public bool IsCompact { get => (bool)GetValue(IsCompactProperty); set => SetValue(IsCompactProperty, value); }
+
+    private void ApplyChrome()
+    {
+        Background = IsCompact ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : ThemeBrushes.Resolve(this, "LsCardBrush");
+        BorderBrush = ThemeBrushes.Resolve(this, "LsCardStrokeBrush");
+        BorderThickness = IsCompact ? new Thickness(0) : new Thickness(1);
+    }
 
     /// <summary>The text Narrator reads after "Scene": the current scene, "Custom" or "No scenes yet".</summary>
     public string CurrentText { get; private set; } = "";
@@ -264,6 +274,7 @@ public sealed partial class SceneSwitcher : Button
         _chevron.Visibility = IsCompact ? Visibility.Collapsed : Visibility.Visible;
         HorizontalContentAlignment = IsCompact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
         Padding = IsCompact ? new Thickness(0, 8, 0, 8) : new Thickness(12, 8, 12, 8);
+        ApplyChrome();
         ToolTipService.SetToolTip(this, IsCompact ? $"Scene: {CurrentText}" : null);
 
         var oldName = AutomationProperties.GetName(this);

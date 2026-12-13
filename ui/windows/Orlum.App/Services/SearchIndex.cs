@@ -5,23 +5,50 @@ using Orlum.Client;
 
 namespace Orlum.App.Services;
 
-/// <summary>One thing search can find: a page, a section, a setting, a device or a scene.</summary>
-/// <param name="Title">What the result list shows ("Pointer speed").</param>
-/// <param name="Context">Where it is ("Mouse"), shown after the title; null for pages.</param>
-/// <param name="Synonyms">Plain-language words people may type instead ("dpi", "sensitivity").</param>
-/// <param name="Target">Where choosing it goes: page, device and section (scrolled to and focused).</param>
-public sealed record SearchItem(string Title, string? Context, IReadOnlyList<string> Synonyms, NavRequest Target)
+/// <summary>What a search result is; picks its icon.</summary>
+public enum SearchKind
 {
-    /// <summary>The text of the result in the list (also its accessible name).</summary>
-    public override string ToString() => Context is null ? Title : $"{Title} · {Context}";
+    Page,
+    Section,
+    Setting,
+    Device,
+    Scene,
+    Nothing,
 }
 
-/// <summary>The "Nothing found" row: shown when no item matches; choosing it does nothing.</summary>
-public sealed record SearchNothingFound
+/// <summary>One thing search can find: a page, a section, a setting, a device or a scene.</summary>
+/// <param name="Title">What the result list shows ("Pointer speed").</param>
+/// <param name="Context">The page it is on ("Mouse"), shown under the title; null for pages.</param>
+/// <param name="Synonyms">Plain-language words people may type instead ("dpi", "sensitivity").</param>
+/// <param name="Target">Where choosing it goes: page, device and section (scrolled to and focused).</param>
+/// <param name="Kind">What it is (its icon).</param>
+/// <param name="Glyph">Icon override (pages and devices use their sidebar icon).</param>
+/// <param name="DeviceName">The device it belongs to when the page shows several of that kind.</param>
+public sealed record SearchItem(string Title, string? Context, IReadOnlyList<string> Synonyms, NavRequest Target,
+    SearchKind Kind = SearchKind.Section, string? Glyph = null, string? DeviceName = null)
 {
-    public static readonly SearchNothingFound Instance = new();
+    /// <summary>The "Nothing found" row: shown when no item matches; choosing it does nothing.</summary>
+    public static readonly SearchItem NothingFound =
+        new("Nothing found", "Try another word, such as a device or a setting", [], new NavRequest(""), SearchKind.Nothing);
 
-    public override string ToString() => "Nothing found";
+    /// <summary>Where the result lives: "Memory › Virtual DRAM 1", "Mouse", or null for a page.</summary>
+    public string? Subtitle => DeviceName is null ? Context : Context is null ? DeviceName : $"{Context} › {DeviceName}";
+
+    public bool HasSubtitle => Subtitle is not null;
+
+    /// <summary>Segoe Fluent Icons glyph for the result row.</summary>
+    public string Icon => Glyph ?? Kind switch
+    {
+        SearchKind.Page => Glyphs.Home,
+        SearchKind.Setting => "\uE9E9",
+        SearchKind.Device => "\uE772",
+        SearchKind.Scene => Glyphs.Scenes,
+        SearchKind.Nothing => "\uE721",
+        _ => "\uE8FD",
+    };
+
+    /// <summary>The text of the result in the list (also its accessible name).</summary>
+    public override string ToString() => Subtitle is null ? Title : $"{Title}, {Subtitle}";
 }
 
 /// <summary>
@@ -114,7 +141,7 @@ public static class SearchIndex
         // Pages that exist in the sidebar.
         foreach (var e in entries)
         {
-            items.Add(new SearchItem(e.Title, null, PageSynonyms.GetValueOrDefault(e.Key, []), new NavRequest(e.Key)));
+            items.Add(new SearchItem(e.Title, null, PageSynonyms.GetValueOrDefault(e.Key, []), new NavRequest(e.Key), SearchKind.Page, e.Glyph));
         }
 
         // Fixed sections of pages that exist.
@@ -136,8 +163,8 @@ public static class SearchIndex
         // Scenes.
         foreach (var scene in SceneService.Ordered(App.Store.Profiles))
         {
-            items.Add(new SearchItem(SceneService.DisplayName(scene), "Scene", [scene.Name],
-                new NavRequest(NavKeys.Scenes, Section: "scene:" + scene.Name)));
+            items.Add(new SearchItem(SceneService.DisplayName(scene), "Scenes", [scene.Name],
+                new NavRequest(NavKeys.Scenes, Section: "scene:" + scene.Name), SearchKind.Scene));
         }
 
         // Sections registered on the open page that the tables above do not know (e.g. sections a page adds later).
@@ -167,11 +194,13 @@ public static class SearchIndex
             return;
         }
         var several = all.Count(x => x.Kind == d.Kind) > 1;
-        var context = several ? $"{pageTitle}, {d.Name}" : pageTitle;
+        var context = pageTitle;
+        var device = several ? d.Name : null;
         var deviceId = several || pageKey == NavKeys.Cooling ? d.Id : null;
 
         // The device itself, by name.
-        items.Add(new SearchItem(d.Name, pageTitle, [d.Vendor, NavigationModel.KindTitle(d.Kind)], new NavRequest(pageKey, deviceId)));
+        items.Add(new SearchItem(d.Name, pageTitle, [d.Vendor, NavigationModel.KindTitle(d.Kind)], new NavRequest(pageKey, deviceId),
+            SearchKind.Device, NavigationModel.KindGlyph(d.Kind)));
 
         if (d.Status != DeviceStatus.Ok)
         {
@@ -186,11 +215,11 @@ public static class SearchIndex
             if (d.Zones.Count > 0)
             {
                 items.Add(new SearchItem("Light strips", context, ["argb", "rgb header", "strip", "connector", "number of lights", "led count"],
-                    new NavRequest(pageKey, deviceId, "strips")));
+                    new NavRequest(pageKey, deviceId, "strips"), DeviceName: device));
             }
             if (plan.HasCoolingReadings)
             {
-                items.Add(new SearchItem("Cooling", context, ["fans", "temperature", "rpm"], new NavRequest(pageKey, deviceId, "cooling")));
+                items.Add(new SearchItem("Cooling", context, ["fans", "temperature", "rpm"], new NavRequest(pageKey, deviceId, "cooling"), DeviceName: device));
             }
             return;
         }
@@ -199,7 +228,7 @@ public static class SearchIndex
             // System health draws its own cards; offer each reading by name on that page.
             foreach (var spec in App.Properties.GetSpecs(d.Id).Where(s => App.Properties.GetEntry(d.Id, s.Id) is { HasValue: true }))
             {
-                items.Add(new SearchItem(spec.Label, pageTitle, PropertySynonyms(spec.Id), new NavRequest(pageKey)));
+                items.Add(new SearchItem(spec.Label, pageTitle, PropertySynonyms(spec.Id), new NavRequest(pageKey), SearchKind.Setting));
             }
             return;
         }
@@ -211,17 +240,18 @@ public static class SearchIndex
         {
             if (section.Kind == DeviceSectionKind.Lighting)
             {
-                items.Add(new SearchItem("Lighting", context, SectionSynonyms("lighting"), new NavRequest(pageKey, deviceId, "lighting")));
+                items.Add(new SearchItem("Lighting", context, SectionSynonyms("lighting"), new NavRequest(pageKey, deviceId, "lighting"), DeviceName: device));
                 continue;
             }
             foreach (var (key, title, specs) in SplitSection(section, d.Kind))
             {
-                items.Add(new SearchItem(title, context, SectionSynonyms(key), new NavRequest(pageKey, deviceId, key)));
+                items.Add(new SearchItem(title, context, SectionSynonyms(key), new NavRequest(pageKey, deviceId, key), DeviceName: device));
                 foreach (var spec in specs)
                 {
                     if (!string.Equals(spec.Label, title, StringComparison.OrdinalIgnoreCase))
                     {
-                        items.Add(new SearchItem(spec.Label, context, PropertySynonyms(spec.Id), new NavRequest(pageKey, deviceId, key)));
+                        items.Add(new SearchItem(spec.Label, context, PropertySynonyms(spec.Id), new NavRequest(pageKey, deviceId, key),
+                            SearchKind.Setting, DeviceName: device));
                     }
                 }
             }
@@ -270,10 +300,18 @@ public static class SearchIndex
                 scored.Add((s, i, items[i]));
             }
         }
-        return scored
-            .OrderBy(s => s.Score)
-            .ThenBy(s => s.Index)
-            .Select(s => s.Item)
+        var ordered = scored.OrderBy(s => s.Score).ThenBy(s => s.Index).Select(s => s.Item).ToList();
+        // The same section or setting on several devices of one kind (four memory sticks) is one result: it opens the
+        // page, whose device picker chooses between them. Searching a device's name still finds that device.
+        var perDevice = ordered.Where(i => i.DeviceName is not null && i.Target.Key != NavKeys.Cooling)
+            .GroupBy(i => (i.Title.ToLowerInvariant(), i.Target.Key, i.Target.Section))
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet();
+        return ordered
+            .Select(i => i.DeviceName is not null && perDevice.Contains((i.Title.ToLowerInvariant(), i.Target.Key, i.Target.Section))
+                ? i with { DeviceName = null, Target = i.Target with { DeviceId = null } }
+                : i)
             .DistinctBy(i => i.ToString(), StringComparer.OrdinalIgnoreCase)
             .Take(max)
             .ToList();
@@ -316,7 +354,7 @@ public static class SearchIndex
         {
             return best;
         }
-        if ((item.Context ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) && q.Length >= 3)
+        if ((item.Subtitle ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) && q.Length >= 3)
         {
             return 9;
         }
