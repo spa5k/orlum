@@ -498,6 +498,51 @@ context: |
   - CLI: `lightsmith hue discover | pair [--host] [--bridge] [--wait <s>] | list |
     forget <bridge-id> --yes`. No MCP tools for pairing.
 
+  SDK bridge contracts (added 2026-12-13; docs/PLAN.md §18h; change add-sdk-bridges).
+  Everything above stays valid.
+
+  Process model (bridges):
+  - Vendor SDKs (iCUE, Chroma, Logitech LED, GameSense, Aura, Mystic Light, Wooting RGB)
+    are used only by the bridge host, `lightsmith bridge run`, a process in the signed-in
+    user's session. It is a client of the daemon pipe with client kind `bridge`.
+    lightsmithd never loads a vendor SDK and never connects to a user process.
+  - `lightsmith bridge run` supervises a worker (`--worker`) and restarts it with
+    backoff. Each bridge has its own thread; a vendor call longer than 10 s restarts the
+    worker.
+
+  IPC (bridges; capability string `bridges` in daemon.hello):
+  - bridge.config {} returns {bridges:[{name, driver, enabled, prefer, skip}],
+    poll_wait_ms, stale_after_ms}.
+  - bridge.attach {host:{pid, version}, bridges:[{name, state, message?, hint?,
+    devices:[{key, name, vendor, kind, model?, usb?:{vid, pid}, serial?, zones:[{name,
+    leds} | {name, rows, cols}]}]}]} returns {token, generation, devices:[{bridge, key,
+    id, state, reason?}]}. It replaces everything the host offered before. Limits: 64
+    devices per bridge, 4096 LEDs per device.
+  - bridge.poll {token, wait_ms (<= 2000), results?:[{bridge, key, seq, ok, message?}]}
+    returns {commands:[{bridge, key, seq, kind: frame | release, colors?: "<hex
+    rrggbb per LED>"}], reattach}. One pending frame per device (newest wins).
+  - bridge.status {} returns {host:{attached, pid?, version?, since?}, bridges:[{name,
+    driver, enabled, prefer, state, message?, hint?, devices:[{key, id?, name, kind,
+    led_count, state, reason?}]}]}.
+  - Bridge states: disabled | no_host | ok | app_missing | app_not_running |
+    sdk_disabled | error. Bridge device states: published | suppressed | skipped.
+  - One live host. A host is stale after 10 s without a poll. A second attach while a
+    host is live fails with already_exists, reason `bridge_host_attached`.
+  - Daemon warning code: `bridge_host_missing`.
+
+  Bus and drivers (bridges):
+  - New bus name `sdk`. Device ids `sdk:0000:0000:<bridge>-<hash12>`. Direct mode only.
+  - Bridge names: icue, chroma, logitech, gamesense, aura, mysticlight, wooting. Driver
+    names: `sdk_<bridge name>`. All experimental, gated by `[drivers]`.
+  - config.toml: `[bridges.<name>]` with `prefer` (native | bridge, default native) and
+    `skip` ([device-name glob]).
+  - Ownership: with prefer = native a bridge device is suppressed while a matching
+    native device is `ok`; with prefer = bridge native HID devices of the brand's USB
+    vendor ids are not opened while the bridge is `ok`.
+
+  CLI (bridges): `lightsmith bridge run | status | autostart enable|disable|status`.
+  Autostart is one value under the current user's Run key; no elevation.
+
 rules:
   proposal:
     - State explicitly what is out of scope for this change.
