@@ -624,6 +624,9 @@ mod handshake_tests {
                 if let Some(mut s) = child.stderr.take() {
                     let _ = s.read_to_string(&mut err);
                 }
+                if let Some(mut s) = child.stdout.take() {
+                    let _ = s.read_to_string(&mut err);
+                }
                 panic!("handshake with openssl failed: {e}\n{err}");
             }
         };
