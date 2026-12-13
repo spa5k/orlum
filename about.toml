@@ -27,3 +27,7 @@ ignore-build-dependencies = true
 ignore-dev-dependencies = true
 
 private = { ignore = true }
+
+# Mozilla root certificates as data; the same single-crate exception as deny.toml.
+[webpki-roots]
+accepted = ["CDLA-Permissive-2.0"]
