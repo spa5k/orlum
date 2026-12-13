@@ -114,6 +114,11 @@ pub fn install() -> Result<()> {
 
 /// Idempotently remove the inbound "Orlum (mDNS)" Windows Firewall rule.
 pub fn uninstall() -> Result<()> {
+    remove_rule(RULE_NAME)
+}
+
+/// Idempotently remove the Windows Firewall rule named `rule_name`.
+pub fn remove_rule(rule_name: &str) -> Result<()> {
     let _com = ComGuard::init()?;
 
     // SAFETY: COM is initialized on this thread; `NetFwPolicy2` is a standard Windows Firewall
@@ -125,7 +130,7 @@ pub fn uninstall() -> Result<()> {
             .Rules()
             .map_err(|e| Error::internal(format!("failed to get firewall rules: {e}")))?;
 
-        let name = BSTR::from(RULE_NAME);
+        let name = BSTR::from(rule_name);
         // `INetFwRules::Remove` is a no-op if the rule does not exist, or returns an error
         // if access is denied.
         if let Err(e) = rules.Remove(&name) {

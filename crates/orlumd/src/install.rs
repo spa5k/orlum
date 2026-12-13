@@ -26,7 +26,10 @@ use windows_service::service::{
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
 use crate::hooks::{InstallHook, hooks};
-use crate::security::{SECRET_DIRS, apply_data_dir_acl, apply_secret_dir_acl, is_elevated};
+use crate::legacy;
+use crate::security::{
+    SECRET_DIRS, apply_data_dir_acl, apply_secret_dir_acl, is_admin_owned, is_elevated,
+};
 use crate::ui_install;
 
 /// Windows service name.
@@ -41,7 +44,7 @@ const WAIT: Duration = Duration::from_secs(10);
 const ENV_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
 const ERROR_ACCESS_DENIED: i32 = 5;
-const ERROR_SERVICE_DOES_NOT_EXIST: i32 = 1060;
+pub(crate) const ERROR_SERVICE_DOES_NOT_EXIST: i32 = 1060;
 const ERROR_SERVICE_CANNOT_ACCEPT_CTRL: i32 = 1061;
 const ERROR_SERVICE_NOT_ACTIVE: i32 = 1062;
 const ERROR_SERVICE_ALREADY_RUNNING: i32 = 1056;
@@ -88,6 +91,15 @@ pub fn install(force: bool) -> Result<()> {
         println!("Stopping the Orlum service for the upgrade...");
         stop_and_wait(service)?;
     }
+    // An install under the former name must stop first: both would drive the same hardware.
+    let old_service = legacy::open_service(&manager)?;
+    if let Some(service) = &old_service {
+        println!(
+            "Stopping the old {} service; this install replaces it...",
+            legacy::LEGACY_SERVICE_NAME
+        );
+        stop_and_wait(service)?;
+    }
 
     // Steps 2-5 with rollback of what this run created.
     let mut rollback = Rollback::default();
@@ -102,13 +114,13 @@ pub fn install(force: bool) -> Result<()> {
         rollback.created_ui_dir |= catalog.created_ui_dir;
         rollback.path_added = path_add(&install_dir)?;
         broadcast_environment_change();
-        create_data_dir(&data_dir)?;
+        create_or_migrate_data_dir(&data_dir, &mut rollback)?;
         run_install_hooks(&mut rollback)?;
         Ok(())
     })();
     if let Err(e) = result {
         rollback.undo(&install_dir);
-        if let Some(service) = &existing {
+        for service in [&existing, &old_service].into_iter().flatten() {
             let _ = service.start::<&str>(&[]);
         }
         return Err(e);
@@ -127,11 +139,18 @@ pub fn install(force: bool) -> Result<()> {
             Ok(s) => s,
             Err(e) => {
                 rollback.undo(&install_dir);
+                if let Some(old) = &old_service {
+                    let _ = old.start::<&str>(&[]);
+                }
                 return Err(ws_error("cannot register the Orlum service", e));
             }
         },
     };
     configure_service(&service)?;
+
+    // The new install is in place: remove what is left of the old one.
+    legacy::remove_install(old_service, &src_dir, &install_dir);
+    legacy::migrate_user_data();
 
     // Step 7: start and wait for Running.
     start_and_wait(&service, &data_dir)?;
@@ -263,7 +282,7 @@ fn not_installed() -> Error {
         .with_hint("install it with `orlumd install` from an elevated terminal")
 }
 
-fn ws_error(context: &str, e: windows_service::Error) -> Error {
+pub(crate) fn ws_error(context: &str, e: windows_service::Error) -> Error {
     match &e {
         windows_service::Error::Winapi(io) if io.raw_os_error() == Some(ERROR_ACCESS_DENIED) => {
             Error::permission_denied(format!("{context}: {e}"))
@@ -272,7 +291,7 @@ fn ws_error(context: &str, e: windows_service::Error) -> Error {
     }
 }
 
-fn os_error_of(e: &windows_service::Error) -> Option<i32> {
+pub(crate) fn os_error_of(e: &windows_service::Error) -> Option<i32> {
     match e {
         windows_service::Error::Winapi(io) => io.raw_os_error(),
         _ => None,
@@ -427,6 +446,7 @@ fn stop_and_wait(service: &Service) -> Result<()> {
 
 #[derive(Default)]
 struct Rollback {
+    created_data_dir: Option<PathBuf>,
     created_install_dir: bool,
     created_ui_dir: bool,
     created_shortcut: Option<PathBuf>,
@@ -445,6 +465,9 @@ impl Rollback {
                     e.message()
                 );
             }
+        }
+        if let Some(dir) = self.created_data_dir.take() {
+            let _ = std::fs::remove_dir_all(dir);
         }
         if self.path_added {
             if let Err(e) = path_remove(install_dir) {
@@ -554,6 +577,40 @@ fn create_data_dir(data_dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Create the data directory. When it is new and an install under the former name left one,
+/// copy its settings across; the old directory stays.
+fn create_or_migrate_data_dir(data_dir: &Path, rollback: &mut Rollback) -> Result<()> {
+    let fresh = !data_dir.exists();
+    create_data_dir(data_dir)?;
+    if !fresh {
+        return Ok(());
+    }
+    rollback.created_data_dir = Some(data_dir.to_path_buf());
+    let old = data_dir.with_file_name(legacy::LEGACY_DIR_NAME);
+    if !old.is_dir() {
+        return Ok(());
+    }
+    // `%ProgramData%` lets any user create folders: only trust one an elevated install made,
+    // or a user could plant settings for the LocalSystem service.
+    if !is_admin_owned(&old)? {
+        eprintln!(
+            "warning: {} is not owned by Administrators; its settings were not copied",
+            old.display()
+        );
+        return Ok(());
+    }
+    if legacy::copy_data(&old, data_dir)? {
+        // Again, so the copied files get the administrator-only access control lists.
+        create_data_dir(data_dir)?;
+        println!(
+            "Copied the settings from {} to {}; the old folder was kept.",
+            old.display(),
+            data_dir.display()
+        );
+    }
+    Ok(())
+}
+
 fn run_install_hooks(rollback: &mut Rollback) -> Result<()> {
     for hook in hooks() {
         (hook.install)().map_err(|e| {
@@ -578,7 +635,7 @@ fn to_wide(path: &Path) -> Vec<u16> {
 
 /// Remove `dir`; files that cannot be deleted (in use) are scheduled for deletion at reboot.
 /// Returns whether anything was scheduled.
-fn remove_dir_or_schedule(dir: &Path) -> bool {
+pub(crate) fn remove_dir_or_schedule(dir: &Path) -> bool {
     if !dir.exists() || std::fs::remove_dir_all(dir).is_ok() {
         return false;
     }
@@ -722,7 +779,9 @@ fn normalize_entry(entry: &str) -> String {
 fn is_install_entry(entry: &str, install_dir: &Path) -> bool {
     let e = normalize_entry(entry);
     e == normalize_entry(&install_dir.to_string_lossy())
-        || e == normalize_entry(r"%ProgramFiles%\Orlum")
+        || install_dir.file_name().is_some_and(|name| {
+            e == normalize_entry(&format!(r"%ProgramFiles%\{}", name.to_string_lossy()))
+        })
 }
 
 /// Append `install_dir` to the machine `Path` unless present. Returns whether it was added.
@@ -751,7 +810,7 @@ fn path_add(install_dir: &Path) -> Result<bool> {
 }
 
 /// Remove every `install_dir` entry from the machine `Path`. Returns whether it changed.
-fn path_remove(install_dir: &Path) -> Result<bool> {
+pub(crate) fn path_remove(install_dir: &Path) -> Result<bool> {
     let key = open_env_key()?;
     let (value, kind) = read_path(&key)?;
     let kept: Vec<&str> = value
@@ -766,7 +825,7 @@ fn path_remove(install_dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
-fn broadcast_environment_change() {
+pub(crate) fn broadcast_environment_change() {
     let env = wide_str("Environment");
     // SAFETY: `env` is a NUL-terminated string that outlives the (timeout-bounded) call.
     unsafe {

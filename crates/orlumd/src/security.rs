@@ -10,14 +10,15 @@ use orlum_core::{Error, Result};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
-    ProgressInvokeNever, SDDL_REVISION_1, SE_FILE_OBJECT, TreeResetNamedSecurityInfoW,
+    GetNamedSecurityInfoW, ProgressInvokeNever, SDDL_REVISION_1, SE_FILE_OBJECT,
+    TreeResetNamedSecurityInfoW,
 };
 use windows::Win32::Security::{
     ACL, CheckTokenMembership, CreateWellKnownSid, DACL_SECURITY_INFORMATION,
-    GetSecurityDescriptorDacl, GetSecurityDescriptorOwner, GetTokenInformation,
+    GetSecurityDescriptorDacl, GetSecurityDescriptorOwner, GetTokenInformation, IsWellKnownSid,
     OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
     SECURITY_ATTRIBUTES, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
-    WinBuiltinAdministratorsSid,
+    WinBuiltinAdministratorsSid, WinLocalSystemSid,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{BOOL, PCWSTR, PWSTR};
@@ -268,6 +269,38 @@ pub fn apply_data_dir_acl(path: &Path) -> Result<()> {
 /// the Users-readable ACL.
 pub fn apply_secret_dir_acl(path: &Path) -> Result<()> {
     apply_tree_acl(path, SECRET_DIR_SDDL)
+}
+
+/// Whether `path` is owned by Administrators or SYSTEM, as the folders an elevated install
+/// creates are. A folder an ordinary user created is owned by that user.
+pub fn is_admin_owned(path: &Path) -> Result<bool> {
+    let path_w: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut owner = PSID::default();
+    let mut sd = PSECURITY_DESCRIPTOR::default();
+    // SAFETY: `path_w` is NUL-terminated; the out pointers are valid. `owner` points into `sd`,
+    // which is LocalAlloc'd and freed below.
+    let status = unsafe {
+        GetNamedSecurityInfoW(
+            PCWSTR(path_w.as_ptr()),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            Some(&mut owner),
+            None,
+            None,
+            None,
+            &mut sd,
+        )
+    };
+    status.ok().map_err(|e| {
+        Error::internal(format!("cannot read the owner of {}: {e}", path.display()))
+    })?;
+    // SAFETY: `owner` is a valid SID inside `sd`, which is still alive.
+    let trusted = unsafe {
+        IsWellKnownSid(owner, WinBuiltinAdministratorsSid).as_bool()
+            || IsWellKnownSid(owner, WinLocalSystemSid).as_bool()
+    };
+    free_local(sd.0);
+    Ok(trusted)
 }
 
 fn apply_tree_acl(path: &Path, sddl: &str) -> Result<()> {

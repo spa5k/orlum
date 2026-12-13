@@ -12,6 +12,8 @@ pub mod hooks;
 #[cfg(windows)]
 pub mod install;
 #[cfg(windows)]
+mod legacy;
+#[cfg(windows)]
 mod power;
 pub mod runtime;
 #[cfg(windows)]
