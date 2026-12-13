@@ -73,6 +73,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [Kingston FURY protocol notes](kingston-fury.md)
 - [Lian Li protocol notes](lian-li.md)
 - [LIFX LAN protocol](lifx.md)
+- [Lenovo Legion protocol notes](lenovo-legion.md)
 - [Logitech HID++ 2.0 (`logitech_hidpp` driver)](logitech.md)
 - [MSI protocol notes](msi.md)
 - [Nanoleaf OpenAPI and external control](nanoleaf.md)
