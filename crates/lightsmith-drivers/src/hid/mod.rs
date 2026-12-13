@@ -16,6 +16,7 @@ mod hotplug;
 pub mod lamparray;
 pub mod logitech_hidpp;
 pub mod msi_mysticlight;
+pub mod msi_mysticlight_legacy;
 pub mod pack;
 pub mod qmk_via;
 pub mod rongyuan;
@@ -143,7 +144,9 @@ impl HidCandidate {
 }
 
 /// Code (Rust) detectors for one specific device family, alphabetical. Add a new one here,
-/// one line each; they are matched before the protocol packs.
+/// one line each; they are matched before the protocol packs. Exception: the experimental
+/// `msi_mysticlight_legacy` comes before the verified `msi_mysticlight` so that it can claim
+/// the legacy `0db0:0076` controllers when enabled; while it is off the claim falls through.
 pub static CODE_DETECTORS: &[&dyn Detector] = &[
     &by_relay::DETECTOR,
     &corsair::bragi::DETECTOR,
@@ -151,6 +154,7 @@ pub static CODE_DETECTORS: &[&dyn Detector] = &[
     &corsair::hydro_platinum::DETECTOR,
     &corsair::icue_link::DETECTOR,
     &corsair::legacy::DETECTOR,
+    &msi_mysticlight_legacy::DETECTOR,
     &msi_mysticlight::DETECTOR,
     &rongyuan::DETECTOR,
 ];

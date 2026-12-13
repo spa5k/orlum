@@ -295,3 +295,46 @@ A second pass over the sources while writing the protocol packs found these erro
 sections above. Where the two disagree, this section wins.
 
 - The 3-zone laptop keyboard (1770:ff00) uses feature reports with report id 1, not output reports, and writes regions 1-7 (4 LEDs), not three zones.
+
+## Corrections found while writing the legacy Mystic Light driver
+
+A pass over `MSIMotherboardControllerDetect.cpp`, `MSIMotherboardCommon.h` and the 112, 162
+and 185 controllers (OpenRGB `fbe93df`) for the `msi_mysticlight_legacy` driver found these
+errors and gaps in family 1 above. Where the two disagree, this section wins.
+
+- The detector registers **109** board PIDs under `1462`, all on usage page `0x0001` usage
+  `0x00`, plus the two `0db0:0076` rows. "122" counts the 13 PIDs behind
+  `ENABLE_UNTESTED_MYSTIC_LIGHT` as well. The six udev-only PIDs (MS_7E12 … MS_7E49) are not
+  registered for detection at all.
+- The variant is decided by the length of the `0x52` report for every registered row,
+  including the `1462:7Exx` rows; no PID table picks the variant. The report descriptor
+  already declares `0x52` with the exact length, so it can be read without any I/O.
+- On `0db0:0076` the 185 controller takes the board id from the first four characters of
+  the USB serial number (hex). The 112 and 162 controllers use the USB PID as is.
+- Onboard records: slot 0 is the sync master; onboard LED `k` is slot `k + 1`. The 112
+  report has 7 slots, so only 6 onboard LEDs have their own record (upstream's 7th LED has
+  none). Static mode on 112/162 clears the master's onboard-sync bit; on 185 it keeps it.
+- Record mapping quirks: on 162 boards JRAINBOW 2 is the onboard slot 10 record (@141). On
+  185 boards with board id `>= 0x7D03` ("mixed mode") JRGB 2 is the onboard slot 6 record
+  (@134) and onboard slot 6 moves to the OUTERLL120 record (@64). JRAINBOW 3 (a 185 zone
+  the table above omits) shares the JCORSAIR record (@53) and needs byte 9 of it set to 4.
+  On 185 boards without onboard LEDs, JRGB/JPIPE settings are mirrored into the master
+  record with the onboard-sync bit set.
+- "112/162 direct mode" is only true for 112: the 162 controller has no direct mode (its
+  "Direct" is static mode on the state packet). The 112 packet, and the 185 zone-based
+  direct packet used by a few boards, are built from scratch (unused records zeroed), not
+  edited from the report read back.
+- The 185 per-LED `0x53` report needs an "enable per-LED" `0x52` report first, also built
+  from scratch (master mode byte `0x25`, fixed flag bytes, JRAINBOW LED counts 40/200/240).
+  `0x25` in the master's mode byte is how upstream recognises a board left in direct mode.
+- 185 static writes send two `0x52` reports: the state just read back, then the new state
+  ("Windows Mystic Light sends two consecutive reports").
+- Only one board row has a minimum firmware: `0x7C56` (MPG B550 GAMING PLUS) needs APROM
+  version `0x06` (byte 2 of the answer to `01 b0 cc…`); upstream skips the board below it.
+- The 185 JCORSAIR record is 11 bytes: bytes 5-7 are the Corsair device quantity and
+  padding, not colour 2. Upstream's static mode writes colour 2 over them; Lightsmith keeps
+  them and writes only the mode, colour, speed/brightness and flags bytes.
+- `msi_mysticlight_legacy` (experimental) sets every driven zone to a static colour by
+  editing the report read back (mode `1`, colour 1 and 2, speed/brightness `0x28`, flags
+  bit 7; sync bits cleared on the master as described in the driver) and always sends save
+  byte `0`. It uses neither the `0x53` per-LED report nor the scratch-built direct packets.
