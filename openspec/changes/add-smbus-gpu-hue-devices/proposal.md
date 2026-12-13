@@ -31,6 +31,10 @@ carries the SPD EEPROM of every memory module, so safety comes first in this cha
   group `lightsmith hue`.
 - **Aula F75**: the inventory, catalog entry and protocol notes name the keyboard; lighting and
   battery for the receiver the owner has, as far as public sources document the protocol.
+- **OEM keyboard families** (owner update): the configurators of Aula and of the budget brands
+  that share its chipsets and firmware are compared by static inspection, the protocol
+  families are recorded in `docs/protocols/oem-keyboards.md`, and each established family
+  becomes one experimental pack or driver that lists many VID:PIDs.
 - **Probe examples** the owner's agent can run to confirm each driver's read-only detection on
   the real machine before anything is enabled.
 

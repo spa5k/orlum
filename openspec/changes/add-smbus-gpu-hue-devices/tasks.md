@@ -42,6 +42,13 @@
 - [ ] 6.3 Add F75 lighting as far as the notes document it (pack or code driver, experimental). Verify with golden examples.
 - [ ] 6.4 Update `docs/hardware-inventory.md` and the device catalog entry (model "Aula F75"). Verify with `lightsmith dev catalog check`.
 
+## 6b. OEM keyboard families (owner update, 2026-12-13)
+
+- [ ] 6b.1 Download the official software of Aula and of the OEM-family brands (Epomaker, Royal Kludge, Ajazz, Weikav, MCHOSE, Akko/MonsGeek, Attack Shark, Redragon, Machenike) to a folder outside the repository and inspect it statically (never run, no decompiling). Verify that each group note lists every download with its SHA-256.
+- [ ] 6b.2 Write `docs/protocols/oem-keyboards.md`: the protocol families, and brand and VID:PID coverage per family. Verify that every frame rated high has two sources.
+- [ ] 6b.3 Implement each family whose frames are established as one experimental pack or driver with the VID:PIDs from the tables (lighting modes, per-key colour where present, battery, polling rate). Verify with pack examples and `lightsmith dev pack check`.
+- [ ] 6b.4 List the read-only checks for the owner's agent in `docs/hardware-inventory.md`.
+
 ## 7. Contracts, docs and merge
 
 - [ ] 7.1 Add the round-2 contracts to `openspec/config.yaml` and decisions to `docs/PLAN.md` §18h.
