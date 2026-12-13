@@ -469,7 +469,7 @@ public sealed partial class LightingPage : ShellPage
         var notes = new List<string>();
         if (d.Status != DeviceStatus.Ok)
         {
-            notes.Add(DeviceNotice.StatusWords(d.Status) + (string.IsNullOrWhiteSpace(d.Hint) ? "" : $". {d.Hint}"));
+            notes.Add(DeviceNotice.StatusWords(d.Status, d.Kind, d.Id) + (string.IsNullOrWhiteSpace(d.Hint) ? "" : $". {d.Hint}"));
         }
         if (s_notes.TryGetValue(d.Id, out var note))
         {

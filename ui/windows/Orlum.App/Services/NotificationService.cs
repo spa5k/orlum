@@ -204,8 +204,10 @@ public sealed class NotificationService : IDisposable
 
     private void Disconnected(DeviceItem d)
     {
-        // A lost service connection is not a device unplugged; the app says that separately.
-        if (!App.Connection.IsConnected || !Prefs.DeviceDisconnected || !_offlineNotified.Add(d.Id))
+        // A lost service connection is not a device unplugged; the app says that separately. A wireless device going
+        // to sleep is not either.
+        if (DeviceWording.IsAsleep(d.Status, d.Kind, d.Id) ||
+            !App.Connection.IsConnected || !Prefs.DeviceDisconnected || !_offlineNotified.Add(d.Id))
         {
             return;
         }

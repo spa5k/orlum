@@ -259,7 +259,9 @@ public sealed partial class AddDevicePage : ShellPage
                 App.Properties.GetValues(d.Id),
                 App.Properties.GetUnavailable(d.Id));
 
-            if (d.Status != DeviceStatus.Ok || plan.Mode != DevicePageMode.Controls)
+            // A sleeping wireless device needs no attention.
+            if ((d.Status != DeviceStatus.Ok && !DeviceWording.IsAsleep(d.Status, d.Kind, d.Id))
+                || (d.Status == DeviceStatus.Ok && plan.Mode != DevicePageMode.Controls))
             {
                 attention.Add((d, plan));
             }
@@ -346,10 +348,10 @@ public sealed partial class AddDevicePage : ShellPage
     private SettingsRow BuildAttentionRow(DeviceItem d, DevicePagePlan plan)
     {
         var isCantControl = d.Status == DeviceStatus.Ok && plan.Mode == DevicePageMode.CantControlYet;
-        var statusText = isCantControl ? "Can't control yet" : DeviceNotice.StatusWords(d.Status);
+        var statusText = isCantControl ? "Can't control yet" : DeviceNotice.StatusWords(d.Status, d.Kind, d.Id);
         var statusKind = isCantControl ? StatusKind.Neutral : DeviceNotice.StatusKindFor(d.Status);
 
-        var pres = plan.EmptyOrStatusState ?? DeviceSectionPlanner.StatusPresentation(d.Status, d.Hint);
+        var pres = plan.EmptyOrStatusState ?? DeviceSectionPlanner.StatusPresentation(d.Status, d.Hint, d.Kind, d.Id);
         var descParts = new List<string>();
         if (!string.IsNullOrWhiteSpace(d.Vendor) && !d.Name.Contains(d.Vendor, StringComparison.OrdinalIgnoreCase))
         {

@@ -205,6 +205,25 @@ public sealed class Phase2DtoTests
     }
 
     [Fact]
+    public void PropertiesGet_result_reads_last_readings_of_unavailable_properties()
+    {
+        const string sample = """
+            { "devices": [
+                { "id": "hid:093a:522c:0", "values": {}, "unavailable": ["battery.level"],
+                  "last": { "battery.level": { "value": 67.0, "at": "2026-12-13T16:05:00.5Z" } } },
+                { "id": "os:0000:0000:host", "values": {} }
+            ] }
+            """;
+        var r = JsonSerializer.Deserialize<PropertiesGetResult>(sample, Json)!;
+
+        var last = r.Devices[0].Last!["battery.level"];
+        Assert.Equal(67.0, last.Value.GetDouble());
+        Assert.Equal(new DateTimeOffset(2026, 12, 13, 16, 5, 0, 500, TimeSpan.Zero), last.At);
+        // Older daemons, and devices with nothing to add, leave `last` out.
+        Assert.Null(r.Devices[1].Last);
+    }
+
+    [Fact]
     public void PropertiesSet_params_match_wire_shape()
     {
         // Same anonymous shape OrlumClient.SetPropertiesAsync sends; values are untagged ParamValues.

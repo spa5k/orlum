@@ -81,6 +81,8 @@ public static class PropertySections
         {
             DeviceSectionKind.Audio => BuildAudio(entries, deviceKind, bindings),
             DeviceSectionKind.Battery => [Group(key, SectionTitle(section.Kind, deviceKind), null, BatteryRows(entries, deviceKind, bindings))],
+            // Only devices without lighting get this section, so it says so.
+            DeviceSectionKind.Status => [Group(key, section.Title, "Lighting isn't supported on this model.", StatusRows(entries, deviceKind, bindings))],
             _ => [Group(key, SectionTitle(section.Kind, deviceKind), SectionCaption(section.Kind),
                     entries.Select(e => Row(e, deviceKind, bindings)).ToList())],
         };
@@ -228,6 +230,20 @@ public static class PropertySections
         return row;
     }
 
+    private static IReadOnlyList<FrameworkElement> StatusRows(List<PropertyEntry> entries, string deviceKind, SectionBindings bindings)
+    {
+        var battery = entries.Where(e => e.Id.StartsWith("battery.", StringComparison.Ordinal)).ToList();
+        var rows = new List<FrameworkElement>(BatteryRows(battery, deviceKind, bindings));
+        rows.AddRange(entries.Except(battery).Select(e => Row(e, deviceKind, bindings)));
+        return rows;
+    }
+
+    /// <summary>What a reading that can't be taken says: the last value with its age, else why there is none.</summary>
+    private static string ReadingWords(PropertyEntry entry, string deviceKind) =>
+        entry.Reading
+        ?? (App.Properties.GetEntry(entry.DeviceId, PropertyIds.ConnectionLink)?.EnumValue == DeviceWording.LinkDown ? DeviceWording.OffWords(deviceKind)
+            : entry.IsUnavailable ? "Not available right now" : "—");
+
     private static IReadOnlyList<FrameworkElement> BatteryRows(List<PropertyEntry> entries, string deviceKind, SectionBindings bindings)
     {
         var level = entries.FirstOrDefault(e => e.Id == PropertyIds.BatteryLevel);
@@ -247,11 +263,15 @@ public static class PropertySections
             void Update()
             {
                 var v = level.NumberValue;
-                text.Text = v is { } p ? level.DisplayValue : "Unknown";
-                bar.Value = v ?? 0;
+                text.Text = ReadingWords(level, deviceKind);
+                var shown = v ?? (level.LastValue is { ValueKind: System.Text.Json.JsonValueKind.Number } last ? last.GetDouble() : null);
+                bar.Value = shown ?? 0;
+                bar.Visibility = shown is null ? Visibility.Collapsed : Visibility.Visible;
                 var isCharging = charging?.BoolValue == true;
                 pill.Visibility = isCharging ? Visibility.Visible : Visibility.Collapsed;
-                row.Description = v is < 15 && !isCharging ? "Low battery. Charge it soon." : null;
+                row.Description = v is < 15 && !isCharging ? "Low battery. Charge it soon."
+                    : level.Reading is null && deviceKind == DeviceKinds.Mouse ? "The mouse reports this while it moves."
+                    : null;
                 AutomationProperties.SetName(row, $"Battery {text.Text}{(isCharging ? ", charging" : "")}");
             }
             bindings.Track(level, Update);
@@ -288,7 +308,9 @@ public static class PropertySections
             row.Content = text;
             bindings.Track(entry, () =>
             {
-                text.Text = entry.HasValue ? entry.DisplayValue : entry.IsUnavailable ? "Not available right now" : "—";
+                text.Text = entry.Id == PropertyIds.ConnectionLink && entry.EnumValue == DeviceWording.LinkDown
+                    ? DeviceWording.OffWords(deviceKind)
+                    : ReadingWords(entry, deviceKind);
                 AutomationProperties.SetName(text, $"{title}: {text.Text}");
             });
             SetDescription(null);
@@ -445,7 +467,7 @@ public static class PropertySections
         PropertyIds.PointerDpi => ("Pointer speed", "", null),
         PropertyIds.PointerPollingRateHz => ("Smoothness", "", "Smoother movement uses a little more battery."),
         PropertyIds.ConnectionType => ("Connected by", "", null),
-        PropertyIds.ConnectionLink => ("Status", null, null),
+        PropertyIds.ConnectionLink => ("Wireless link", null, null),
         PropertyIds.AudioSidetone => ("Hear my voice", "", null),
         PropertyIds.AudioSidetoneLevel => ("How loud", null, null),
         PropertyIds.MicGain => ("Microphone volume", "", null),
