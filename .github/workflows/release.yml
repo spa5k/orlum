@@ -198,6 +198,7 @@ jobs:
 
           ### Upgrade & Uninstall
 
+          - **Upgrade from the old name:** `orlumd install` moves an existing install made under the product's former name: it stops and removes the old service, shortcut, firewall rule, `PATH` entry and program folder, and copies the settings to the new data folders. The old data folders are kept.
           - **Upgrade:** Verify, unblock, and unzip the new release anywhere, then run from an elevated prompt in the new folder:
             ```pwsh
             .\orlumd.exe install --force

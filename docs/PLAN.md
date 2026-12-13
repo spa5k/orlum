@@ -1059,7 +1059,7 @@ gaps, with no further questions. These decisions were made by the manager of the
 
 ## 18j. New product name: Orlum (2026-12-13)
 
-The owner chose **Orlum** (or-LUM) as the new name for Orlum. It is short, invented, and
+The owner chose **Orlum** (or-LUM) as the new name for Lightsmith. It is short, invented, and
 reads as "orbit of light": all of a user's devices around one hub. It does not lock the app into
 lighting only.
 
@@ -1077,13 +1077,16 @@ Rejected along the way: Lumentra (lumentra.com is a lighting photometry company)
 long), Ovan (`ovan.io` is a live product), and most four- and five-letter invented names (domains
 taken).
 
+Done on 2026-12-13, directly rather than as an OpenSpec change (owner request): crates,
+binaries, the Windows service, the pipe, data folders, environment variables, UI, docs and the
+app icon. `orlumd install` migrates an install made under the old name.
+
 Not done yet:
 
 - registering the domains and the GitHub organisation (owner);
+- renaming the GitHub repository (owner); links still point at the old address;
 - a formal trademark search (USPTO, EUIPO);
-- the rename itself: repository, crates, the `orlum` command, the Windows service, the pipe,
-  data folders, config paths, UI and docs. It will be planned as its own OpenSpec change.
-- the app icon (samples in progress).
+- retaking the screenshots in `docs/images/`, which still show the old name.
 
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.

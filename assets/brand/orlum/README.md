@@ -1,6 +1,6 @@
 # Orlum brand: Eclipse
 
-The chosen logo direction for Orlum (the planned new name for Lightsmith), picked by the owner on 2026-12-13.
+The chosen logo direction for Orlum (formerly Lightsmith), picked by the owner on 2026-12-13.
 
 - **Idea:** a solid disc split by a clean diagonal, with a smaller disc moving past: things turning around a centre.
 - **Wordmark:** Bricolage Grotesque Bold (SIL Open Font License, see `LICENSES/`).

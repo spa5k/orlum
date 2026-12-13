@@ -1,6 +1,6 @@
-# orlum
+# Orlum
 
-Open-source RGB lighting control, written in Rust.
+Open-source RGB lighting control, written in Rust. Orlum was formerly called Lightsmith.
 
 - **One core, native UIs.** There's one daemon that owns your hardware, with
   native apps on top: WinUI 3 on Windows, SwiftUI on macOS, GTK4 on Linux.
@@ -67,6 +67,7 @@ The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 
 ### Upgrade and uninstall
 
+- **Upgrade from the old name:** `orlumd install` moves an existing install made under the old name: it stops and removes the old service, shortcut, firewall rule, `PATH` entry and program folder, and copies your settings to the new data folders. The old data folders are kept.
 - **Upgrade:** Download, verify, unblock, and unzip the new release anywhere, then run from an elevated prompt in the new folder:
 
   ```pwsh
