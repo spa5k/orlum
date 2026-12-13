@@ -20,6 +20,12 @@
 | `net` | `elgato` | Elgato Key Light family and Light Strip (HTTP port 9123) | One colour per light (Key Lights: brightness and colour temperature) | No | No | — | **Experimental**: fake-HTTP tested only |
 | `net` | `nanoleaf` | Nanoleaf panels (OpenAPI, needs a pairing token) | One colour per panel | No | No | — | **Experimental**: fake-server tested only |
 | `os` | `nvapi_illum` | NVIDIA GPUs with illumination zones, through the driver's `nvapi64.dll` (mostly Founders Edition cards) | One colour per zone, added to the GPU's `os:` device | No | RGBW zones written with W = 0 | Board partner as `model` | **Experimental**: struct layouts unit-tested, never run against a GPU |
+| `os` | `gigabyte_gpu` | Gigabyte graphics cards with RGB Fusion 2 at I2C address `0x75` (NVIDIA through `nvapi64.dll`, Radeon through ADLX); unknown Gigabyte subsystem ids get the all-zones layout | One colour per zone | Yes | No | — | **Experimental**: golden-byte tested only. Detection is a PCI id match plus one I2C read |
+| `os` | `adlx` | AMD GPUs through the driver's `amdadlx64.dll` (`[sensors] adlx`, default on) | — | — | — | Name and board partner as `model` | Enumeration run once on the owner's PC (integrated GPU); no lighting of its own |
+| `os` | `sapphire_nitro_glow` | Sapphire Nitro+ Radeon cards (Nitro Glow V1 at `0x55`, V3 at `0x28`) through ADLX I2C | One colour for the card | Yes | No | — | **Experimental**: golden-byte tested only |
+| `smbus` | `ene_smbus`, `tforce_xtreem_dram`, `kingston_fury_dram`, `corsair_vengeance_dram` | Memory modules and ASUS Aura motherboard controllers on the chipset SMBus, through PawnIO (off unless `[smbus] enabled = true`) | Per-LED where the controller has it | Yes | No | — | **Experimental**: fake-bus tested only. Each driver must be enabled by name; see "SMBus lighting" below |
+| `net` | `hue` | Philips Hue bridges (off unless `[hue] enabled = true`): lights over the local REST API, entertainment areas over the Entertainment API | One colour per light; per-channel streaming for entertainment areas | No | No | — | **Experimental**: fake-bridge and loopback DTLS tested only |
+| `hid` | `by_relay_keyboard` | Keyboards behind the Compx 2.4 GHz receiver `3554:fa09` with the 20-byte report `0x13` (Aula F75 and its family) | Per-key on the Aula F75; other models battery only | No | No | `battery.level`, `battery.charging` (read-only) | **Experimental**: battery frame confirmed on an Aula F75; lighting golden-byte tested only |
 
 ## Experimental drivers
 
@@ -64,6 +70,36 @@ enabled = true
 [sensors]
 nvapi = true         # default; NVIDIA illumination also needs "nvapi_illum" enabled above
 ```
+
+### SMBus lighting
+
+Memory modules and some motherboard lights sit on the chipset SMBus next to the SPD chips of
+the memory, where a wrong write can damage a module. Lightsmith therefore:
+
+- needs [PawnIO](https://pawnio.eu) installed by you, and the module files `SmbusPIIX4.bin`
+  and `SmbusI801.bin` from PawnIO.Modules release 0.2.12 in `<data root>\pawnio\` (other
+  builds are refused). Without them the bus reports `pawnio_missing` or
+  `pawnio_modules_missing` with a hint and does nothing. Lightsmith never installs PawnIO;
+- scans with reads only, at the addresses known for lighting controllers, and never writes
+  to SPD or paging addresses, nor to DDR5 module ranges unless the machine is positively DDR4;
+- opens a controller only for a driver you list by name under `[drivers] enable`;
+  `experimental = true` does not switch SMBus drivers on;
+- refuses to write while another lighting or SMBus tool is running.
+
+```toml
+[smbus]
+enabled = true          # read-only scan; add the driver name under [drivers] enable to light
+# allow_remap = false   # let ene_smbus give each module its own address (DDR4 only)
+# piix4_aux_port = false
+
+[hue]
+enabled = true          # also needs "hue" under [drivers] enable
+# [[hue.bridge]]
+# host = "192.168.1.20"
+```
+
+Pair a Hue bridge with `lightsmith hue pair` (press the link button when asked). The key is
+kept in `<data root>\hue\` and is never logged.
 
 How packs are written: [protocol-packs.md](protocol-packs.md). What is known about each brand,
 including devices that have no driver yet: the brand notes in [protocols/](protocols/).
