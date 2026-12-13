@@ -434,6 +434,13 @@ pub const KNOWN_MODELS: &[KeyboardModel] = &[
     },
 ];
 
+/// Layout assumed when a keyboard on the receiver answers the battery query but not the
+/// model query: the Aula F75 three-mode, the keyboard `3554:fa09` with a 20-byte report
+/// `0x13` collection is matched for (`docs/protocols/aula.md`).
+pub fn receiver_default_model() -> &'static KeyboardModel {
+    &KNOWN_MODELS[0]
+}
+
 /// Look up a keyboard model with a known layout by its command `0x05` model byte.
 pub fn lookup_model(model_byte: u8) -> Option<&'static KeyboardModel> {
     KNOWN_MODELS.iter().find(|m| m.model_byte == model_byte)
