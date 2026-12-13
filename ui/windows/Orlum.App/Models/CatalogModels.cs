@@ -75,6 +75,10 @@ public sealed record CatalogEntry
     public List<CatalogMatchKey>? Match { get; init; }
     public string? Inherits { get; init; }
     public CatalogImages? Images { get; init; }
+    /// <summary>Drawings used instead of <see cref="Images"/> for a device with that many fans (<c>"3"</c>).</summary>
+    public Dictionary<string, CatalogImages>? ImagesByFans { get; init; }
+    /// <summary>Number of fans, when known.</summary>
+    public int? Fans { get; init; }
     public List<CatalogCallout>? Callouts { get; init; }
     public List<CatalogZone>? Zones { get; init; }
     public List<CatalogConnector>? Connectors { get; init; }

@@ -326,7 +326,7 @@ public sealed class CatalogService : IDisposable
         foreach (var step in device.Chain)
         {
             ct.ThrowIfCancellationRequested();
-            var set = role == CatalogImageRole.Hero ? step.Entry.Images?.Hero : step.Entry.Images?.Tile;
+            var set = device.ImagesOf(step, role);
             if (set is null)
             {
                 continue;

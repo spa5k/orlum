@@ -1,0 +1,25 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "gigabyte/rtx-5070-ti-windforce-sff",
+  "display_name": "GIGABYTE RTX 5070 Ti WINDFORCE SFF OC",
+  "short_name": "Graphics card",
+  "vendor": "Gigabyte",
+  "kind": "gpu",
+  "match": [
+    {
+      "bus": "os",
+      "vid": "10de",
+      "pid": "2c05",
+      "model": "Gigabyte 1458:4183"
+    }
+  ],
+  "inherits": "categories/gpu",
+  "fans": 3,
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Orlum contributors",
+    "source": "original metadata; art inherited from the category",
+    "notes": "Product name as plain text only; no vendor art. PCI subsystem 1458:4183, a dual-slot SFF card with three fans and no lighting."
+  }
+}

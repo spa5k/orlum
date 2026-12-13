@@ -56,6 +56,27 @@
         "tile": { "$ref": "#/$defs/imageSet", "description": "Home and list image, drawn about 160 px tall." }
       }
     },
+    "images_by_fans": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[1-4]$": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hero": { "$ref": "#/$defs/imageSet" },
+            "tile": { "$ref": "#/$defs/imageSet" }
+          }
+        }
+      },
+      "description": "Other drawings of the same thing by number of fans, used instead of `images` for a device whose entry says `fans`."
+    },
+    "fans": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "Number of fans on the card or cooler, when known. Picks the drawing from `images_by_fans`."
+    },
     "connectors": {
       "type": "array",
       "items": { "$ref": "#/$defs/connector" },

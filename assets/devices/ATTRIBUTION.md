@@ -5,11 +5,11 @@ Every entry in this catalog records where its art and metadata come from and und
 
 | Entry | Name | Art | Licence | Author | Source | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `aula/f75` | Aula F75 | art from `categories/keyboard` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. The 2.4 GHz receiver id 3554:fa09 is shared by other keyboards; the owner's unit is an Aula F75. |
+| `aula/f75` | Aula F75 | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Product name as plain text only. A 75% key layout drawn in the order of the driver's LEDs; no vendor art. The 2.4 GHz receiver id 3554:fa09 is shared by other keyboards, so the entry matches the F75's model byte. |
 | `categories/cooler` | Cooler | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/dram` | Memory | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/fan_hub` | Fan and light hub | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
-| `categories/gpu` | Graphics card | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
+| `categories/gpu` | Graphics card | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. Two fans unless the card's entry says it has another number. |
 | `categories/headset` | Headset | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/keyboard` | Keyboard | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/led_strip` | Light strip | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
@@ -21,6 +21,7 @@ Every entry in this catalog records where its art and metadata come from and und
 | `categories/other` | Device | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/speaker` | Speaker | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/system` | This PC | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
+| `gigabyte/rtx-5070-ti-windforce-sff` | GIGABYTE RTX 5070 Ti WINDFORCE SFF OC | art from `categories/gpu` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. PCI subsystem 1458:4183, a dual-slot SFF card with three fans and no lighting. |
 | `hyperx/cloud-alpha-wireless` | HyperX Cloud Alpha Wireless | art from `categories/headset` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. |
 | `msi/mag-x870e-tomahawk-wifi` | MSI MAG X870E Tomahawk WiFi | art from `categories/motherboard` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. |
 | `nvidia/geforce-rtx-5070-ti` | NVIDIA GeForce RTX 5070 Ti | art from `categories/gpu` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. |

@@ -21,20 +21,32 @@
       }
     }
   },
+  "images_by_fans": {
+    "3": {
+      "hero": {
+        "aspect": 2.0,
+        "tint": "theme",
+        "light": {
+          "svg": "hero-3fan.svg"
+        }
+      },
+      "tile": {
+        "aspect": 2.0,
+        "tint": "theme",
+        "light": {
+          "svg": "tile-3fan.svg"
+        }
+      }
+    }
+  },
   "zones": [
     {
       "zone": "*",
       "layout": {
         "type": "path",
         "points": [
-          [
-            0.5958,
-            0.2313
-          ],
-          [
-            0.9083,
-            0.2313
-          ]
+          [0.5958, 0.2313],
+          [0.9083, 0.2313]
         ],
         "closed": false
       }
@@ -44,20 +56,14 @@
     {
       "id": "fans",
       "label": "Fans",
-      "anchor": [
-        0.5208,
-        0.5083
-      ],
+      "anchor": [0.7083, 0.5083],
       "side": "bottom",
       "binds": "fan"
     },
     {
       "id": "temperature",
       "label": "Temperature",
-      "anchor": [
-        0.2583,
-        0.5083
-      ],
+      "anchor": [0.3125, 0.5083],
       "side": "left",
       "binds": "temp.gpu"
     }
@@ -66,6 +72,6 @@
     "spdx": "CC0-1.0",
     "author": "Orlum contributors",
     "source": "original, drawn for Orlum",
-    "notes": "Generic category illustration in theme token colours; no vendor art."
+    "notes": "Generic category illustration in theme token colours; no vendor art. Two fans unless the card's entry says it has another number."
   }
 }

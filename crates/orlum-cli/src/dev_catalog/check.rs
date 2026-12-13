@@ -92,18 +92,18 @@ pub fn check(catalog: &Catalog, report: &mut Report) {
         };
         check_entry(catalog, id, entry, is_pack, &kinds, report);
         // Referenced files.
-        for (role, set) in entry.images.roles() {
+        for (prefix, set) in entry.image_sets() {
             if !(set.aspect.is_finite() && set.aspect > 0.0) {
                 report.problem(
                     id,
                     Some(DEVICE_JSON),
-                    Some(&format!("images.{role}.aspect")),
+                    Some(&format!("{prefix}.aspect")),
                     "aspect",
                     "aspect must be a positive number (width / height)",
                 );
             }
             for (theme, variant) in set.variants() {
-                let field = format!("images.{role}.{theme}");
+                let field = format!("{prefix}.{theme}");
                 if variant.svg.is_none()
                     && variant.png.as_ref().is_none_or(|p| p.files().is_empty())
                 {
@@ -401,6 +401,19 @@ fn check_entry(
             "match",
             "a device entry needs at least one match key, or it can never be chosen",
         );
+    }
+
+    let fan_counts = e.fans.map(|n| n.to_string()).into_iter();
+    for n in fan_counts.chain(e.images_by_fans.keys().cloned()) {
+        if !matches!(n.as_str(), "1" | "2" | "3" | "4") {
+            report.problem(
+                id,
+                f,
+                Some("fans"),
+                "fans",
+                format!("'{n}': a fan count is 1 to 4"),
+            );
+        }
     }
 
     for (i, m) in e.matches.iter().enumerate() {
