@@ -67,9 +67,10 @@ What a driver may rely on:
 
 - The 20-byte frame, its checksum and the battery query are **hardware**-checked on the
   owner's F75 and reported independently for MCHOSE boards.
-- Live lighting (`13 88`) is implemented from sanshoku's description for the F75 and F99.
-  Other models of the family are expected to accept it, which is not shown; the driver
-  therefore asks the model first and lights only models in its table.
+- Live lighting (`13 88`) is implemented from sanshoku's description and key table for the
+  F75 (model byte `cd`) only. The driver asks the model first; every other model of the
+  family opens with battery readings and its model byte, and receives no lighting frame
+  until its key table is known.
 - The flash-backed commands (`13 44`/`13 04` settings, `13 49`/`13 09` palette) and the
   8-byte feature report 6 on `ff04:0002` are never sent.
 
@@ -111,8 +112,8 @@ of them writes a setting.
    and run `lightsmith prop get <device-id>`. This sends the 20-byte battery query
    `13 4a 01 00 … 5e` and reads the answer. A sleeping keyboard does not answer.
 3. by-relay lighting: enable `by_relay_keyboard`. Opening the device sends the model query
-   `13 05` once; `lightsmith devices` then shows the model. A model that is not in the
-   table stays `unsupported` and receives nothing more.
+   `13 05` once; `lightsmith info <device-id>` then shows the model byte. A model other
+   than the F75 gets battery readings only and no lighting frame.
 4. rongyuan: enable `rongyuan_keyboard`. Opening the device sends the identify query `8f`
    once; `lightsmith devices` then shows the model id. Send the id with a device request so
    it can be added to the table.

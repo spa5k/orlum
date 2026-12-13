@@ -31,6 +31,22 @@ kind = "keyboard"
 vid = 0x3554
 pid = 0xfa09
 
+# MCHOSE receivers (G75 V2 / G87 / G98 V2 class) answer the same 20-byte battery frame on
+# ff02:0002 (HaloBattery issue 378; MCHOSE M HUB matchers). Not checked on hardware here.
+[[device]]
+name = "MCHOSE 2.4G Wireless Keyboard"
+kind = "keyboard"
+vendor = "MCHOSE"
+vid = 0x41e4
+pid = 0x2001
+
+[[device]]
+name = "MCHOSE 2.4G Wireless Keyboard"
+kind = "keyboard"
+vendor = "MCHOSE"
+vid = 0x41e4
+pid = 0x2004
+
 [[property]]
 id = "battery.level"
 label = "Battery"
