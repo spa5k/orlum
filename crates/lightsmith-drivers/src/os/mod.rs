@@ -506,7 +506,7 @@ mod tests {
             nvapi: false,
             ..OsConfig::default()
         };
-        let owner = crate::gpu_i2c::PciIdentity::from_words(0x2c05_10de, 0x4183_1458);
+        let owner = crate::gpu_i2c::PciIdentity::from_words(0x2c05_10de, 0x41fe_1458);
         let enabled = DriverGate {
             enable: ["gigabyte_gpu".to_owned()].into(),
             ..DriverGate::default()
@@ -533,7 +533,7 @@ mod tests {
         // Config layouts reach the policy.
         let mut cfg = OsConfig::default();
         cfg.gigabyte_layouts.insert(
-            (0x1458, 0x4183),
+            (0x1458, 0x41fe),
             gigabyte::LayoutChoice::Layout(gigabyte::Layout::Gaming),
         );
         assert_eq!(gpu_policy(&cfg, &enabled).gigabyte.layouts.len(), 1);

@@ -94,6 +94,7 @@ jobs:
           $releaseDir = "target/x86_64-pc-windows-msvc/release"
           Copy-Item -Path (Join-Path $releaseDir "lightsmith.exe") -Destination $stageDir
           Copy-Item -Path (Join-Path $releaseDir "lightsmithd.exe") -Destination $stageDir
+          Copy-Item -Path (Join-Path $releaseDir "lightsmith-bridge.exe") -Destination $stageDir
           Copy-Item -Path "LICENSE" -Destination $stageDir
           Copy-Item -Path "THIRD-PARTY-LICENSES" -Destination $stageDir
           Copy-Item -Path "README.md" -Destination $stageDir
@@ -120,7 +121,7 @@ jobs:
           } finally {
             $archive.Dispose()
           }
-          $requiredRoot = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "lightsmith.exe", "lightsmithd.exe" | Sort-Object)
+          $requiredRoot = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "lightsmith-bridge.exe", "lightsmith.exe", "lightsmithd.exe" | Sort-Object)
           $rootEntries = @($entries | Where-Object { $_ -notlike "ui/*" } | Sort-Object)
           Write-Host "Zip root contents ($zipName):"
           $rootEntries | ForEach-Object { Write-Host "  $_" }
