@@ -1,0 +1,126 @@
+# SteelSeries QcK Prism Cloth mousepads: two-zone feature report plus output commit.
+#
+# Protocol facts from OpenRGB Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp,
+# SteelSeriesDevices.h and SteelSeriesQCKMatController/SteelSeriesQCKMatController.cpp / .h /
+# RGBController_SteelSeriesQCKMat.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Opens USB interface 0. SetColors() sends a 525-byte HID feature report (byte 0 = report id 0)
+# carrying the two edge zones (Bottom at bytes 5..7, Top at bytes 0x11..0x13) with fixed timing
+# bytes `FF 32 C8` at 0x08..0x0A and 0x14..0x16 and flags `0x01` at 0x0E, 0x19, 0x1A and 0x1C,
+# followed by a 65-byte HID output commit report `[0x00, 0x0d, 0x00...]`.
+# Direct mode only; OpenRGB has no hardware modes or save command for these mousepads.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "steelseries_qck_prism"
+name = "SteelSeries QcK Prism Cloth"
+vendor = "SteelSeries"
+status = "experimental"
+notes = "docs/protocols/steelseries.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 0
+
+[[zone]]
+name = "Bottom"
+leds = 1
+
+[[zone]]
+name = "Top"
+leds = 1
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth Medium"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x150a
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth XL"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x150d
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth XL Destiny Edition"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x151e
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth XL Destiny 2 Lightfall Edition"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x1520
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth XL CS:GO Neon Rider Edition"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x1514
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth XL CS:GO Neo Noir Edition"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x151c
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth 3XL"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x1516
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth 4XL"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x1518
+
+[[device]]
+name = "SteelSeries QcK Prism Cloth 5XL"
+kind = "mousepad"
+vid = 0x1038
+pid = 0x151a
+
+[direct]
+order = "rgb"
+
+# SetColors(): 525-byte feature report with Bottom (0x05..0x07) and Top (0x11..0x13).
+[[direct.packet]]
+write = "feature"
+len = 525
+data = [
+  0x00, 0x0e, 0x00, 0x02, 0x00,
+  "color_bytes:0:3",
+  0xff, 0x32, 0xc8, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+  "color_bytes:3:3",
+  0xff, 0x32, 0xc8, 0x00, 0x00, 0x01, 0x01, 0x00, 0x01,
+]
+
+# Commit output report (65 bytes).
+[[direct.commit]]
+len = 65
+data = [0x00, 0x0d]
+
+# Medium: bottom red, top blue.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#0000ff"]
+expect = [
+  "00 0e 00 02 00 ff 00 00 ff 32 c8 00 00 00 01 00 00 00 00 ff ff 32 c8 00 00 01 01 00 01 ..",
+  "00 0d ..",
+]
+
+# XL: bottom #123456, top #abcdef.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#123456", "#abcdef"]
+expect = [
+  "00 0e 00 02 00 12 34 56 ff 32 c8 00 00 00 01 00 00 ab cd ef ff 32 c8 00 00 01 01 00 01 ..",
+  "00 0d ..",
+]
