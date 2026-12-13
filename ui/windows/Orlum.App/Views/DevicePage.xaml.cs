@@ -311,25 +311,45 @@ public sealed partial class DevicePage : ShellPage
         var id = _device.Id;
         var status = _device.Status;
         var connection = App.Properties.GetEntry(id, PropertyIds.ConnectionType);
-        var statusText = DeviceNotice.StatusWords(status);
-        if (status == DeviceStatus.Ok && connection is { HasValue: true })
+        var statusText = DeviceNotice.StatusWords(status, _device.Kind, id);
+        var statusKind = DeviceNotice.StatusKindFor(status);
+        if (status == DeviceStatus.Ok && LinkIsDown(id))
+        {
+            statusText = DeviceWording.ReceiverOnlyWords(_device.Kind);
+            statusKind = StatusKind.Neutral;
+        }
+        else if (status == DeviceStatus.Ok && connection is { HasValue: true })
         {
             statusText = $"Connected · {connection.DisplayValue}";
         }
-        Pills.Children.Add(new StatusPill { Text = statusText, Kind = DeviceNotice.StatusKindFor(status) });
-        if (App.Properties.GetEntry(id, PropertyIds.BatteryLevel) is { NumberValue: { } pct } battery)
+        Pills.Children.Add(new StatusPill { Text = statusText, Kind = statusKind });
+        if (App.Properties.GetEntry(id, PropertyIds.BatteryLevel) is { Reading: { } reading } battery)
         {
             var charging = App.Properties.GetEntry(id, PropertyIds.BatteryCharging)?.BoolValue == true;
             Pills.Children.Add(new StatusPill
             {
-                Text = $"Battery {battery.DisplayValue}{(charging ? ", charging" : "")}",
-                Kind = pct < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
+                Text = $"Battery {reading}{(charging ? ", charging" : "")}",
+                Kind = battery.NumberValue is < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
             });
         }
         if (_device.Zones.Count > 0)
         {
             Pills.Children.Add(new StatusPill { Text = DevicePreview.Describe(_device.Source, App.Store.Effects), Kind = StatusKind.Accent, ShowDot = false });
         }
+    }
+
+    /// <summary>True when the receiver is there but says the device is off (<c>connection.link</c>).</summary>
+    private static bool LinkIsDown(string id) =>
+        App.Properties.GetEntry(id, PropertyIds.ConnectionLink)?.EnumValue == DeviceWording.LinkDown;
+
+    /// <summary>The battery callout: the level and charging, the last level with its age, or why there is none.</summary>
+    private string BatteryCallout(PropertyEntry level)
+    {
+        var id = level.DeviceId;
+        var charging = App.Properties.GetEntry(id, PropertyIds.BatteryCharging)?.BoolValue == true;
+        return level.Reading is { } reading ? reading + (charging ? ", charging" : "")
+            : LinkIsDown(id) ? DeviceWording.OffWords(_kind)
+            : "Not available right now";
     }
 
     /// <summary>Callout values: each callout's <c>binds</c> → the bound property's display value.</summary>
@@ -361,7 +381,8 @@ public sealed partial class DevicePage : ShellPage
             if (entry is not null)
             {
                 // A mute switch answers "is it muted?": "Off" next to the microphone would read as "the mic is off".
-                values[c.Binds] = !entry.HasValue ? null
+                values[c.Binds] = entry.Id == PropertyIds.BatteryLevel ? BatteryCallout(entry)
+                    : !entry.HasValue ? null
                     : entry.Id.EndsWith(".mute", StringComparison.Ordinal) && entry.BoolValue is { } muted ? (muted ? "Muted" : "On")
                     : entry.DisplayValue;
             }

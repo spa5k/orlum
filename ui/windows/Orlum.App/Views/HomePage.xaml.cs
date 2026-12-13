@@ -112,7 +112,8 @@ public sealed partial class HomePage : ShellPage
     {
         var devices = App.Store.Devices.ToList();
         var problems = new List<string>();
-        var notOk = devices.Count(d => d.Status != DeviceStatus.Ok);
+        // A sleeping wireless device is fine.
+        var notOk = devices.Count(d => d.Status != DeviceStatus.Ok && !DeviceWording.IsAsleep(d.Status, d.Kind, d.Id));
         if (notOk > 0)
         {
             problems.Add(notOk == 1 ? "1 device needs attention." : $"{notOk} devices need attention.");
@@ -293,18 +294,26 @@ public sealed partial class HomePage : ShellPage
         tile.Pills.Children.Clear();
         var words = new List<string> { TileTitle(d), d.Name };
 
-        var statusText = DeviceNotice.StatusWords(d.Status);
-        if (d.Status == DeviceStatus.Ok && App.Properties.GetEntry(d.Id, PropertyIds.ConnectionType) is { HasValue: true } conn)
+        var linkDown = d.Status == DeviceStatus.Ok
+            && App.Properties.GetEntry(d.Id, PropertyIds.ConnectionLink)?.EnumValue == DeviceWording.LinkDown;
+        var statusText = DeviceNotice.StatusWords(d.Status, d.Kind, d.Id);
+        var statusKind = DeviceNotice.StatusKindFor(d.Status);
+        if (linkDown)
+        {
+            statusText = DeviceWording.OffWords(d.Kind);
+            statusKind = StatusKind.Neutral;
+        }
+        else if (d.Status == DeviceStatus.Ok && App.Properties.GetEntry(d.Id, PropertyIds.ConnectionType) is { HasValue: true } conn)
         {
             statusText = conn.DisplayValue;
         }
-        tile.Pills.Children.Add(new StatusPill { Text = statusText, Kind = DeviceNotice.StatusKindFor(d.Status) });
-        words.Add(d.Status == DeviceStatus.Ok && statusText != "Connected" ? $"Connected, {statusText}" : statusText);
+        tile.Pills.Children.Add(new StatusPill { Text = statusText, Kind = statusKind });
+        words.Add(d.Status == DeviceStatus.Ok && !linkDown && statusText != "Connected" ? $"Connected, {statusText}" : statusText);
 
-        if (App.Properties.GetEntry(d.Id, PropertyIds.BatteryLevel) is { NumberValue: { } pct } battery)
+        if (App.Properties.GetEntry(d.Id, PropertyIds.BatteryLevel) is { Reading: { } reading } battery)
         {
-            tile.Pills.Children.Add(new StatusPill { Text = battery.DisplayValue, Kind = pct < 15 ? StatusKind.Warning : StatusKind.Neutral, ShowDot = false });
-            words.Add($"Battery {battery.DisplayValue}");
+            tile.Pills.Children.Add(new StatusPill { Text = reading, Kind = battery.NumberValue is < 15 ? StatusKind.Warning : StatusKind.Neutral, ShowDot = false });
+            words.Add($"Battery {reading}");
         }
         if (d.Zones.Count > 0)
         {
@@ -312,7 +321,8 @@ public sealed partial class HomePage : ShellPage
             tile.Pills.Children.Add(new StatusPill { Text = look, Kind = StatusKind.Neutral, ShowDot = false });
             words.Add($"Lights: {look}");
         }
-        if (d.Status != DeviceStatus.Ok && !string.IsNullOrWhiteSpace(d.Hint))
+        ToolTipService.SetToolTip(tile.Item, null);
+        if (d.Status != DeviceStatus.Ok && !DeviceWording.IsAsleep(d.Status, d.Kind, d.Id) && !string.IsNullOrWhiteSpace(d.Hint))
         {
             words.Add(d.Hint!);
             ToolTipService.SetToolTip(tile.Item, d.Hint);

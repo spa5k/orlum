@@ -27,7 +27,9 @@ public static class DeviceNotice
     public static Card Create(DeviceStatusPresentation presentation, DevicePageMode mode, DeviceStatus status)
     {
         var res = Application.Current.Resources;
-        var isProblem = mode == DevicePageMode.StatusHint;
+        var isStatus = mode == DevicePageMode.StatusHint;
+        // A sleeping device (it has its own badge) is a state, not a problem.
+        var isProblem = isStatus && presentation.Badge is null;
         var panel = new StackPanel { Spacing = 8 };
 
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
@@ -47,9 +49,9 @@ public static class DeviceNotice
         };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         head.Children.Add(title);
-        if (isProblem)
+        if (isStatus)
         {
-            head.Children.Add(new StatusPill { Text = StatusWords(status), Kind = StatusKindFor(status), VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new StatusPill { Text = presentation.Badge ?? StatusWords(status), Kind = StatusKindFor(status), VerticalAlignment = VerticalAlignment.Center });
         }
         panel.Children.Add(head);
 
@@ -82,7 +84,10 @@ public static class DeviceNotice
     }
 
     /// <summary>A device status in plain words (for pills and tiles).</summary>
-    public static string StatusWords(DeviceStatus status) => status switch
+    public static string StatusWords(DeviceStatus status, string kind = "", string deviceId = "") =>
+        DeviceWording.IsAsleep(status, kind, deviceId) ? DeviceWording.AsleepWords(kind) : PlainStatusWords(status);
+
+    private static string PlainStatusWords(DeviceStatus status) => status switch
     {
         DeviceStatus.Ok => "Connected",
         DeviceStatus.Offline => "Offline",

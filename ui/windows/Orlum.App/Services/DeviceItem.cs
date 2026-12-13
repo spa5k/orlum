@@ -34,7 +34,7 @@ public sealed partial class DeviceItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(Name), nameof(Kind), nameof(Vendor), nameof(Status), nameof(Hint), nameof(HasHint), nameof(Zones), nameof(Modes))]
     public partial DeviceSummary Summary { get; private set; }
 
-    public string Name => Summary.Name;
+    public string Name => DeviceWording.DisplayName(Summary.Name, Summary.Kind);
     public string Kind => Summary.Kind;
     public string Vendor => Summary.Vendor;
     public DeviceStatus Status => Summary.Status;

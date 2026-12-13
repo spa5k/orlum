@@ -54,6 +54,43 @@ public sealed partial class PropertyEntry : ObservableObject
     [ObservableProperty]
     public partial bool IsUnavailable { get; internal set; }
 
+    /// <summary>The value as it was last read, kept when the device can't give one now.</summary>
+    public JsonElement? LastValue { get; private set; }
+
+    /// <summary>When <see cref="LastValue"/> was read.</summary>
+    public DateTimeOffset? LastReadAt { get; private set; }
+
+    /// <summary>
+    /// What to show for a reading: the current value, else the last one with its age ("67% · 5 min ago"), else null.
+    /// </summary>
+    public string? Reading =>
+        HasValue ? DisplayValue
+        : LastValue is { } last && LastReadAt is { } at ? $"{FormatDisplay(Spec, last)} · {DeviceWording.Age(at, DateTimeOffset.Now)}"
+        : null;
+
+    /// <summary>Live readings (battery, link, polling rate) are never shown as current once they can't be read.</summary>
+    private bool KeepsStaleValue => Spec.IsWritable || Spec.Group is PropertyGroup.Sensors or PropertyGroup.Fans;
+
+    internal void Remember(JsonElement value, DateTimeOffset at)
+    {
+        LastValue = value;
+        LastReadAt = at;
+        OnPropertyChanged(nameof(Reading));
+    }
+
+    /// <summary>Mark the property as not readable now. Returns true when the current value was dropped.</summary>
+    internal bool MarkUnavailable()
+    {
+        IsUnavailable = true;
+        if (KeepsStaleValue)
+        {
+            return false;
+        }
+        Value = null;
+        OnPropertyChanged(nameof(Reading));
+        return true;
+    }
+
     /// <summary>True while a write for this property is queued or in flight.</summary>
     [ObservableProperty]
     public partial bool IsPendingWrite { get; internal set; }
@@ -166,6 +203,8 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
     private bool _lastSubscribedPropertyChanged;
     private readonly SemaphoreSlim _subscriptionGate = new(1, 1);
     private bool _disposed;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _refresh;
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
 
     public PropertyStore(
         ConnectionService connection,
@@ -281,6 +320,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
             _hasSyncedSubscription = true;
             _lastSubscribedPropertyChanged = wantPropChanged;
 
+            KeepReadingsCurrent(wantPropChanged);
             try
             {
                 await _connection.SetSubscriptionAsync(events, ct);
@@ -304,6 +344,32 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         if (refreshIfActivated && _connection.IsConnected && _capabilities.HasProperties)
         {
             await RefreshAllAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// While values are on screen, read them again now and then: no notification says a value can no longer be read
+    /// (a headset switched off, a mouse gone idle), and the ages of last readings move on.
+    /// </summary>
+    private void KeepReadingsCurrent(bool on)
+    {
+        if (_refresh is null)
+        {
+            _refresh = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.CreateTimer();
+            if (_refresh is null)
+            {
+                return;
+            }
+            _refresh.Interval = RefreshInterval;
+            _refresh.Tick += (_, _) => _ = RefreshAllAsync();
+        }
+        if (on)
+        {
+            _refresh.Start();
+        }
+        else
+        {
+            _refresh.Stop();
         }
     }
 
@@ -884,6 +950,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
                         entry.Value = cloned.Clone();
                     }
                     entry.IsUnavailable = false;
+                    entry.Remember(cloned.Clone(), DateTimeOffset.Now);
                     updatedIds.Add(propId);
                 }
             }
@@ -892,7 +959,14 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
                 var key = new PropKey(dev.Id, propId);
                 if (_entryIndex.TryGetValue(key, out var entry))
                 {
-                    entry.IsUnavailable = true;
+                    if (dev.Last is { } lastRead && lastRead.TryGetValue(propId, out var last))
+                    {
+                        entry.Remember(last.Value.Clone(), last.At);
+                    }
+                    if (entry.MarkUnavailable())
+                    {
+                        _confirmedValues.Remove(key);
+                    }
                     updatedIds.Add(propId);
                 }
             }
@@ -922,6 +996,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
                     entry.Value = cloned.Clone();
                 }
                 entry.IsUnavailable = false;
+                entry.Remember(cloned.Clone(), DateTimeOffset.Now);
                 updatedIds.Add(propId);
             }
         }
@@ -938,6 +1013,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
             return;
         }
         _disposed = true;
+        _refresh?.Stop();
         _connection.Connected -= OnConnected;
         _connection.Disconnected -= OnDisconnected;
         _connection.NotificationReceived -= OnNotificationReceived;

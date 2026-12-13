@@ -30,6 +30,8 @@ public enum DeviceSectionKind
     Sensors,
     Fans,
     Other,
+    /// <summary>The read-only battery, connection and pointer readings of a device without lighting.</summary>
+    Status,
 }
 
 /// <summary>One concrete section on a device page together with the property specs it renders (empty for Lighting).</summary>
@@ -43,7 +45,8 @@ public sealed record DeviceStatusPresentation(
     string Title,
     string Message,
     string? Hint,
-    bool ShowHelpLink);
+    bool ShowHelpLink,
+    string? Badge = null);
 
 /// <summary>Pure decision result describing what a device page should render (design D5).</summary>
 public sealed record DevicePagePlan(
@@ -180,7 +183,8 @@ public static class DeviceSectionPlanner
             device.Properties,
             propertiesSupported,
             propertyValues,
-            unavailableProperties);
+            unavailableProperties,
+            device.Id);
     }
 
     /// <summary>Pure overload accepting the individual device fields directly.</summary>
@@ -192,18 +196,21 @@ public static class DeviceSectionPlanner
         IReadOnlyList<PropertySpec> properties,
         bool propertiesSupported = true,
         IReadOnlyDictionary<string, JsonElement>? propertyValues = null,
-        IReadOnlySet<string>? unavailableProperties = null)
+        IReadOnlySet<string>? unavailableProperties = null,
+        string deviceId = "")
     {
         if (status != DeviceStatus.Ok)
         {
             return new DevicePagePlan(
                 DevicePageMode.StatusHint,
                 [],
-                StatusPresentation(status, hint),
+                StatusPresentation(status, hint, deviceKind, deviceId),
                 HasCoolingReadings: false);
         }
 
+        var hasLighting = zones is { Count: > 0 };
         var grouped = new Dictionary<DeviceSectionKind, List<PropertySpec>>();
+        var readings = new List<PropertySpec>();
         if (propertiesSupported && properties is { Count: > 0 })
         {
             foreach (var spec in properties)
@@ -213,6 +220,11 @@ public static class DeviceSectionPlanner
                     continue;
                 }
                 var sectionKind = GroupToSection(spec.Group);
+                if (!hasLighting && !spec.IsWritable && IsStatusReading(spec.Group))
+                {
+                    readings.Add(spec);
+                    continue;
+                }
                 if (!grouped.TryGetValue(sectionKind, out var list))
                 {
                     list = [];
@@ -222,9 +234,12 @@ public static class DeviceSectionPlanner
             }
         }
 
-        var hasLighting = zones is { Count: > 0 };
         var order = OrderForKind(deviceKind);
         var sections = new List<DevicePageSection>();
+        if (readings.Count > 0)
+        {
+            sections.Add(new DevicePageSection(DeviceSectionKind.Status, SectionTitle(DeviceSectionKind.Status), readings));
+        }
         var hasCoolingReadings = false;
 
         foreach (var sectionKind in order)
@@ -297,11 +312,29 @@ public static class DeviceSectionPlanner
         DeviceSectionKind.Sensors => "Sensors",
         DeviceSectionKind.Fans => "Fans",
         DeviceSectionKind.Other => "Other settings",
+        DeviceSectionKind.Status => "Status",
         _ => "Other settings",
     };
 
     /// <summary>Build the plain-language status and hint presentation for a non-<see cref="DeviceStatus.Ok"/> device.</summary>
-    public static DeviceStatusPresentation StatusPresentation(DeviceStatus status, string? hint) => status switch
+    public static DeviceStatusPresentation StatusPresentation(DeviceStatus status, string? hint, string kind = "", string deviceId = "")
+    {
+        if (DeviceWording.IsAsleep(status, kind, deviceId))
+        {
+            var noun = NavigationModel.KindNoun(kind);
+            var badge = DeviceWording.AsleepWords(kind);
+            var (title, message) = kind switch
+            {
+                DeviceKinds.Keyboard => ("Asleep", "The keyboard is asleep. Press a key to wake it."),
+                DeviceKinds.Mouse => ("Asleep", "The mouse is asleep. Move it to wake it."),
+                _ => (badge, $"The receiver is connected. Turn the {noun} on to use it."),
+            };
+            return new(title, message, null, ShowHelpLink: false, badge);
+        }
+        return StatusByWord(status, hint);
+    }
+
+    private static DeviceStatusPresentation StatusByWord(DeviceStatus status, string? hint) => status switch
     {
         DeviceStatus.Offline => new(
             "Offline",
@@ -340,13 +373,17 @@ public static class DeviceSectionPlanner
         {
             return true;
         }
-        // Read-only readings are omitted only when explicitly reported unavailable and no value exists.
-        if (unavailable is not null && unavailable.Contains(spec.Id))
+        // Sensor and fan readings are omitted when reported unavailable with no value. Battery, link and polling
+        // rate are always shown: a wireless device that is idle still has them, with the last value or in words.
+        if (unavailable is not null && unavailable.Contains(spec.Id) && !IsStatusReading(spec.Group))
         {
             return values is not null && values.ContainsKey(spec.Id);
         }
         return true;
     }
+
+    private static bool IsStatusReading(PropertyGroup group) =>
+        group is PropertyGroup.Battery or PropertyGroup.Connection or PropertyGroup.Pointer;
 
     private static DeviceSectionKind[] OrderForKind(string deviceKind) => deviceKind switch
     {

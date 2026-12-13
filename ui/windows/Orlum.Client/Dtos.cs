@@ -612,6 +612,15 @@ public sealed record DeviceProperties
     public IReadOnlyDictionary<string, JsonElement> Values { get; init; } = new Dictionary<string, JsonElement>();
     /// <summary>Requested property ids the device could not read right now.</summary>
     public IReadOnlyList<string> Unavailable { get; init; } = [];
+    /// <summary>The last value the daemon read of each unavailable id it read before.</summary>
+    public IReadOnlyDictionary<string, LastReading>? Last { get; init; }
+}
+
+/// <summary>A value read earlier, in <see cref="DeviceProperties.Last"/>.</summary>
+public sealed record LastReading
+{
+    public JsonElement Value { get; init; }
+    public DateTimeOffset At { get; init; }
 }
 
 /// <summary>Result of <c>properties.get</c>.</summary>
