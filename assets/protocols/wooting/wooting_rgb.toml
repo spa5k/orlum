@@ -1,0 +1,1511 @@
+# Wooting keyboards: one colour per key through the 8-byte command channel.
+#
+# Protocol facts from the vendor's own open-source SDK, wooting-rgb-sdk (MPL-2.0; facts only,
+# no SDK code is copied): src/wooting-usb.h, src/wooting-usb.c, src/wooting-rgb-sdk.c and
+# src/wooting-rgb-sdk.h @ 31aa94627b814e3e300e26300494dc035a898d07 (the blob hashes of the
+# reviewed copy match that commit's tree), cross-checked against OpenRGB
+# Controllers/WootingKeyboardController/*.cpp and *.h (SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# The command channel is one 8-byte HID feature report on the interface whose usage page is
+# 0x1337 (report id 0, magic D0 DA; the V1 and V2 firmware generations) or 0xFF55 (report id
+# 1, magic D1 DA; the "multi-report" generation V3): {report id, magic, 0xDA, command, param3,
+# param2, param1, param0}. Commands used here: 33 colour init, 30 single colour, 32 reset all.
+# After every command the SDK reads the device's answer (128, 256 or 2046 bytes, depending on
+# the generation); this pack reads one input report of up to 2046 bytes and drops it.
+# OpenRGB waits 50 ms after the init command; so does this pack.
+#
+# There is no [direct] section on purpose. The per-frame colour report cannot be expressed in
+# the pack format: V2/V3 firmware take 6 x 21 RGB565 values (little-endian, (R & 0xF8) << 8 |
+# (G & 0xFC) << 3 | (B & 0xF8) >> 3) in one 257-byte output report (split into four 65-byte
+# writes on ARM boards) or in report id 5 of 2047 bytes; V1 firmware takes five 129-byte output
+# reports with a planar, gamma-mapped LED memory layout and a CRC-16/CCITT-FALSE (poly 0x1021,
+# init 0) over the first 127 bytes. Both need engine support (RGB565 colour token; CRC-16).
+#
+# What fits is the single-colour command, so:
+# - "Static" sends the init command and then command 30 once per key. The SDK documents
+#   command 30 for single keys and recommends the full-frame report for whole-keyboard
+#   changes, but that report does not fit the pack format (above). On V2/V3 firmware
+#   param0 is the matrix id row << 5 | column for every cell of the model's rows x columns
+#   (the SDK's max_rows and max_columns; cells without a switch are included, as the full
+#   frame includes them). On V1 firmware param0 is the physical LED index; the pack sends every
+#   index of the SDK's rgb_led_index table up to the model's led_index_max, which covers both
+#   the ANSI and the ISO left-shift and enter LEDs the SDK writes in pairs.
+# - "Profile lighting" sends command 32 (reset all), the command the SDK sends when an
+#   application closes the keyboard: every key returns to the profile stored in Wootility.
+# Both are volatile overlays: the SDK has no command that stores colours, and none is sent.
+# A pack without [direct] has no release step, so the overlay stays when Lightsmith closes;
+# select "Profile lighting" to clear it. Colours are 8-bit RGB on this path (the SDK applies
+# no gamma here).
+#
+# The firmware generation is chosen by the usage page, as both sources do, so every 31e3 id is
+# listed twice: once for usage page 0x1337 (params rid 0, magic 0xD0) and once for 0xFF55
+# (rid 1, magic 0xD1). On V3 the two sources disagree: OpenRGB keeps report id 0 and magic
+# D0 for feature commands and writes its frame to report id 4 (2046 bytes), while the SDK
+# uses report id 1 / magic D1 and report id 5 (2047 bytes, its comment says report 4 is one
+# byte too short). The vendor SDK is followed. The three product ids per model differ only in
+# the gamepad-emulation mode (low nibble 0 XInput, 1 DirectInput, 2 none).
+# The V1 firmware zone is one linear zone "Keys" with the number of LED indices the SDK
+# addresses; V2/V3 models get a row-major matrix zone (rows x columns of the SDK's meta).
+# `when` uses the pack's arithmetic: "k - n >> 63" is -1 (send) while k < n, else 0 (skip);
+# V1 devices have mcols = 0 and V2/V3 devices leds = 0, so each block fits its devices only.
+# The UwU RGB has five rows, so the first seven cells of row 5 are sent only when the model
+# has more than 13 columns.
+# Expected bytes were computed independently from the SDK's packet-building functions.
+
+schema = 1
+id = "wooting_rgb"
+name = "Wooting keyboards"
+vendor = "Wooting"
+status = "experimental"
+notes = "docs/protocols/wooting.md"
+
+# Command channel framing (V2 firmware); `leds` counts the V1 LED indices (none here) and
+# `mcols` is the model's matrix column count (0 on V1 firmware).
+[params]
+rid = 0x00
+magic = 0xd0
+leds = 0
+mcols = 0
+
+# V2 firmware: usage page 0x1337.
+[[device]]
+name = "Wooting One"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1100
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting One (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1101
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting One (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1102
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting Two"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1200
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1201
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1202
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two Lekker Edition"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1210
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two Lekker Edition (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1211
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two Lekker Edition (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1212
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1220
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1221
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1222
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (ARM)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1230
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (ARM) (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1231
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (ARM) (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1232
+interface = { usage_page = 0x1337 }
+params = { mcols = 21 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting 60HE"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1300
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1301
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1302
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (ARM)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1310
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (ARM) (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1311
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (ARM) (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1312
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE+"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1320
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE+ (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1321
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE+ (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1322
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE V2"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1340
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE V2 (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1341
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE V2 (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1342
+interface = { usage_page = 0x1337 }
+params = { mcols = 14 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 80HE"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1400
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1401
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1402
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE+"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1410
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE+ (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1411
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE+ (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1412
+interface = { usage_page = 0x1337 }
+params = { mcols = 17 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting UwU RGB"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1510
+interface = { usage_page = 0x1337 }
+params = { mcols = 7 }
+zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
+
+[[device]]
+name = "Wooting UwU RGB (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1511
+interface = { usage_page = 0x1337 }
+params = { mcols = 7 }
+zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
+
+[[device]]
+name = "Wooting UwU RGB (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1512
+interface = { usage_page = 0x1337 }
+params = { mcols = 7 }
+zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
+
+# V3 (multi-report) firmware: usage page 0xFF55, report id 1, magic 0xD1.
+[[device]]
+name = "Wooting One"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1100
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting One (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1101
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting One (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1102
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting Two"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1200
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1201
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1202
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two Lekker Edition"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1210
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two Lekker Edition (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1211
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two Lekker Edition (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1212
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1220
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1221
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1222
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (ARM)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1230
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (ARM) (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1231
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting Two HE (ARM) (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1232
+interface = { usage_page = 0xff55 }
+params = { mcols = 21, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
+
+[[device]]
+name = "Wooting 60HE"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1300
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1301
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1302
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (ARM)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1310
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (ARM) (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1311
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE (ARM) (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1312
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE+"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1320
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE+ (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1321
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE+ (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1322
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE V2"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1340
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE V2 (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1341
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 60HE V2 (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1342
+interface = { usage_page = 0xff55 }
+params = { mcols = 14, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
+
+[[device]]
+name = "Wooting 80HE"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1400
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1401
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1402
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE+"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1410
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE+ (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1411
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting 80HE+ (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1412
+interface = { usage_page = 0xff55 }
+params = { mcols = 17, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Wooting UwU RGB"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1510
+interface = { usage_page = 0xff55 }
+params = { mcols = 7, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
+
+[[device]]
+name = "Wooting UwU RGB (DirectInput)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1511
+interface = { usage_page = 0xff55 }
+params = { mcols = 7, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
+
+[[device]]
+name = "Wooting UwU RGB (no gamepad emulation)"
+kind = "keyboard"
+vid = 0x31e3
+pid = 0x1512
+interface = { usage_page = 0xff55 }
+params = { mcols = 7, rid = 0x01, magic = 0xd1 }
+zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
+
+# Legacy V1 firmware on the Atmel vendor id.
+[[device]]
+name = "Wooting One (legacy firmware)"
+kind = "keyboard"
+vid = 0x03eb
+pid = 0xff01
+interface = { usage_page = 0x1337 }
+params = { leds = 96 }
+zones = [{ name = "Keys", leds = 91 }]
+
+[[device]]
+name = "Wooting Two (legacy firmware)"
+kind = "keyboard"
+vid = 0x03eb
+pid = 0xff02
+interface = { usage_page = 0x1337 }
+params = { leds = 117 }
+zones = [{ name = "Keys", leds = 112 }]
+
+# Static: colour init, then one single-colour command (30) per key; the parameters travel
+# reversed (byte 4 = blue, 5 = green, 6 = red, 7 = key).
+[[mode]]
+name = "Static"
+colors = 1
+packets = [
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x21, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 2046, timeout_ms = 20 }, delay_ms = 50 },
+
+  # V1 firmware (03eb): param0 = physical LED index.
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x00], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "0 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x01], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "1 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x02], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "2 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x03], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "3 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x04], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "4 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x05], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "5 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x06], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "6 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x07], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x08], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x09], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x10], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x11], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x12], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x13], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x14], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x15], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "21 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x16], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "22 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x17], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "23 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x18], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "24 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x19], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "25 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x1a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "26 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x1b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "27 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x1c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "28 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x1d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "29 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x1e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "30 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x1f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "31 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x20], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "32 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x21], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "33 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x22], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "34 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x23], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "35 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x24], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "36 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x25], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "37 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x26], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "38 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x27], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "39 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x28], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "40 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x29], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "41 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "42 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "43 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "44 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "45 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "46 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "47 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x30], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "48 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x31], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "49 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x33], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "51 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x34], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "52 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x35], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "53 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x36], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "54 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x37], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "55 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x39], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "57 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x3a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "58 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x3b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "59 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x3d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "61 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x3e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "62 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x3f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "63 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x41], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "65 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x42], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "66 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x43], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "67 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x44], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "68 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x46], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "70 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x47], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "71 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x48], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "72 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x49], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "73 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "74 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "75 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "76 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "77 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "78 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "79 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x50], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "80 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x51], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "81 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x52], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "82 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x53], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "83 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x54], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "84 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x55], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "85 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x56], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "86 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x57], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "87 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x58], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "88 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x59], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "89 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x5a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "90 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x5b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "91 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x5c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "92 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x5d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "93 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x5e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "94 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x5f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "95 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x60], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "96 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x61], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "97 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x62], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "98 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x63], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "99 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x64], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "100 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x65], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "101 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x66], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "102 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x67], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "103 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x68], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "104 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x69], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "105 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "106 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "107 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "108 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "109 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "110 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "111 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x70], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "112 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x71], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "113 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x72], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "114 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x73], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "115 - leds >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x74], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "116 - leds >> 63" },
+
+  # V2/V3 firmware (31e3): param0 = row << 5 | column.
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x00], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "0 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x01], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "1 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x02], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "2 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x03], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "3 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x04], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "4 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x05], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "5 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x06], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "6 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x07], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x08], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x09], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x0f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x10], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x11], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x12], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x13], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x14], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x20], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "0 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x21], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "1 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x22], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "2 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x23], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "3 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x24], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "4 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x25], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "5 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x26], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "6 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x27], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x28], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x29], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x2f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x30], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x31], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x32], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x33], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x34], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x40], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "0 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x41], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "1 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x42], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "2 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x43], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "3 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x44], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "4 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x45], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "5 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x46], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "6 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x47], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x48], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x49], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x4f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x50], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x51], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x52], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x53], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x54], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x60], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "0 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x61], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "1 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x62], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "2 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x63], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "3 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x64], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "4 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x65], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "5 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x66], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "6 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x67], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x68], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x69], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x6f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x70], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x71], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x72], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x73], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x74], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x80], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "0 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x81], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "1 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x82], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "2 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x83], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "3 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x84], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "4 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x85], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "5 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x86], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "6 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x87], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x88], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x89], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x8a], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x8b], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x8c], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x8d], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x8e], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x8f], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x90], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x91], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x92], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x93], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0x94], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa0], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa1], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa2], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa3], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa4], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa5], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa6], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa7], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "7 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa8], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "8 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xa9], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "9 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xaa], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "10 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xab], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "11 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xac], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "12 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xad], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "13 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xae], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "14 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xaf], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "15 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xb0], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "16 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xb1], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "17 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xb2], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "18 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xb3], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "19 - mcols >> 63" },
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x1e, "c0.b", "c0.g", "c0.r", 0xb4], reply = { read = "input", len = 2046, timeout_ms = 20 }, when = "20 - mcols >> 63" },
+]
+
+# Profile lighting: reset all keys to the colours of the keyboard's own profile.
+[[mode]]
+name = "Profile lighting"
+packets = [
+  { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x20, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 2046, timeout_ms = 20 } },
+]
+
+# 60HE on V2 firmware (usage page 0x1337): init, then 6 x 14 = 84 matrix ids.
+[[example]]
+device = 15
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "00 d0 da 21 00 00 00 00",
+  "00 d0 da 1e 00 80 ff 00",
+  "00 d0 da 1e 00 80 ff 01",
+  "00 d0 da 1e 00 80 ff 02",
+  "00 d0 da 1e 00 80 ff 03",
+  "00 d0 da 1e 00 80 ff 04",
+  "00 d0 da 1e 00 80 ff 05",
+  "00 d0 da 1e 00 80 ff 06",
+  "00 d0 da 1e 00 80 ff 07",
+  "00 d0 da 1e 00 80 ff 08",
+  "00 d0 da 1e 00 80 ff 09",
+  "00 d0 da 1e 00 80 ff 0a",
+  "00 d0 da 1e 00 80 ff 0b",
+  "00 d0 da 1e 00 80 ff 0c",
+  "00 d0 da 1e 00 80 ff 0d",
+  "00 d0 da 1e 00 80 ff 20",
+  "00 d0 da 1e 00 80 ff 21",
+  "00 d0 da 1e 00 80 ff 22",
+  "00 d0 da 1e 00 80 ff 23",
+  "00 d0 da 1e 00 80 ff 24",
+  "00 d0 da 1e 00 80 ff 25",
+  "00 d0 da 1e 00 80 ff 26",
+  "00 d0 da 1e 00 80 ff 27",
+  "00 d0 da 1e 00 80 ff 28",
+  "00 d0 da 1e 00 80 ff 29",
+  "00 d0 da 1e 00 80 ff 2a",
+  "00 d0 da 1e 00 80 ff 2b",
+  "00 d0 da 1e 00 80 ff 2c",
+  "00 d0 da 1e 00 80 ff 2d",
+  "00 d0 da 1e 00 80 ff 40",
+  "00 d0 da 1e 00 80 ff 41",
+  "00 d0 da 1e 00 80 ff 42",
+  "00 d0 da 1e 00 80 ff 43",
+  "00 d0 da 1e 00 80 ff 44",
+  "00 d0 da 1e 00 80 ff 45",
+  "00 d0 da 1e 00 80 ff 46",
+  "00 d0 da 1e 00 80 ff 47",
+  "00 d0 da 1e 00 80 ff 48",
+  "00 d0 da 1e 00 80 ff 49",
+  "00 d0 da 1e 00 80 ff 4a",
+  "00 d0 da 1e 00 80 ff 4b",
+  "00 d0 da 1e 00 80 ff 4c",
+  "00 d0 da 1e 00 80 ff 4d",
+  "00 d0 da 1e 00 80 ff 60",
+  "00 d0 da 1e 00 80 ff 61",
+  "00 d0 da 1e 00 80 ff 62",
+  "00 d0 da 1e 00 80 ff 63",
+  "00 d0 da 1e 00 80 ff 64",
+  "00 d0 da 1e 00 80 ff 65",
+  "00 d0 da 1e 00 80 ff 66",
+  "00 d0 da 1e 00 80 ff 67",
+  "00 d0 da 1e 00 80 ff 68",
+  "00 d0 da 1e 00 80 ff 69",
+  "00 d0 da 1e 00 80 ff 6a",
+  "00 d0 da 1e 00 80 ff 6b",
+  "00 d0 da 1e 00 80 ff 6c",
+  "00 d0 da 1e 00 80 ff 6d",
+  "00 d0 da 1e 00 80 ff 80",
+  "00 d0 da 1e 00 80 ff 81",
+  "00 d0 da 1e 00 80 ff 82",
+  "00 d0 da 1e 00 80 ff 83",
+  "00 d0 da 1e 00 80 ff 84",
+  "00 d0 da 1e 00 80 ff 85",
+  "00 d0 da 1e 00 80 ff 86",
+  "00 d0 da 1e 00 80 ff 87",
+  "00 d0 da 1e 00 80 ff 88",
+  "00 d0 da 1e 00 80 ff 89",
+  "00 d0 da 1e 00 80 ff 8a",
+  "00 d0 da 1e 00 80 ff 8b",
+  "00 d0 da 1e 00 80 ff 8c",
+  "00 d0 da 1e 00 80 ff 8d",
+  "00 d0 da 1e 00 80 ff a0",
+  "00 d0 da 1e 00 80 ff a1",
+  "00 d0 da 1e 00 80 ff a2",
+  "00 d0 da 1e 00 80 ff a3",
+  "00 d0 da 1e 00 80 ff a4",
+  "00 d0 da 1e 00 80 ff a5",
+  "00 d0 da 1e 00 80 ff a6",
+  "00 d0 da 1e 00 80 ff a7",
+  "00 d0 da 1e 00 80 ff a8",
+  "00 d0 da 1e 00 80 ff a9",
+  "00 d0 da 1e 00 80 ff aa",
+  "00 d0 da 1e 00 80 ff ab",
+  "00 d0 da 1e 00 80 ff ac",
+  "00 d0 da 1e 00 80 ff ad",
+]
+
+# Two on V2 firmware: all 126 cells of the 6 x 21 block.
+[[example]]
+device = 3
+what = "mode"
+mode = "Static"
+colors = ["#123456"]
+expect = [
+  "00 d0 da 21 00 00 00 00",
+  "00 d0 da 1e 56 34 12 00",
+  "00 d0 da 1e 56 34 12 01",
+  "00 d0 da 1e 56 34 12 02",
+  "00 d0 da 1e 56 34 12 03",
+  "00 d0 da 1e 56 34 12 04",
+  "00 d0 da 1e 56 34 12 05",
+  "00 d0 da 1e 56 34 12 06",
+  "00 d0 da 1e 56 34 12 07",
+  "00 d0 da 1e 56 34 12 08",
+  "00 d0 da 1e 56 34 12 09",
+  "00 d0 da 1e 56 34 12 0a",
+  "00 d0 da 1e 56 34 12 0b",
+  "00 d0 da 1e 56 34 12 0c",
+  "00 d0 da 1e 56 34 12 0d",
+  "00 d0 da 1e 56 34 12 0e",
+  "00 d0 da 1e 56 34 12 0f",
+  "00 d0 da 1e 56 34 12 10",
+  "00 d0 da 1e 56 34 12 11",
+  "00 d0 da 1e 56 34 12 12",
+  "00 d0 da 1e 56 34 12 13",
+  "00 d0 da 1e 56 34 12 14",
+  "00 d0 da 1e 56 34 12 20",
+  "00 d0 da 1e 56 34 12 21",
+  "00 d0 da 1e 56 34 12 22",
+  "00 d0 da 1e 56 34 12 23",
+  "00 d0 da 1e 56 34 12 24",
+  "00 d0 da 1e 56 34 12 25",
+  "00 d0 da 1e 56 34 12 26",
+  "00 d0 da 1e 56 34 12 27",
+  "00 d0 da 1e 56 34 12 28",
+  "00 d0 da 1e 56 34 12 29",
+  "00 d0 da 1e 56 34 12 2a",
+  "00 d0 da 1e 56 34 12 2b",
+  "00 d0 da 1e 56 34 12 2c",
+  "00 d0 da 1e 56 34 12 2d",
+  "00 d0 da 1e 56 34 12 2e",
+  "00 d0 da 1e 56 34 12 2f",
+  "00 d0 da 1e 56 34 12 30",
+  "00 d0 da 1e 56 34 12 31",
+  "00 d0 da 1e 56 34 12 32",
+  "00 d0 da 1e 56 34 12 33",
+  "00 d0 da 1e 56 34 12 34",
+  "00 d0 da 1e 56 34 12 40",
+  "00 d0 da 1e 56 34 12 41",
+  "00 d0 da 1e 56 34 12 42",
+  "00 d0 da 1e 56 34 12 43",
+  "00 d0 da 1e 56 34 12 44",
+  "00 d0 da 1e 56 34 12 45",
+  "00 d0 da 1e 56 34 12 46",
+  "00 d0 da 1e 56 34 12 47",
+  "00 d0 da 1e 56 34 12 48",
+  "00 d0 da 1e 56 34 12 49",
+  "00 d0 da 1e 56 34 12 4a",
+  "00 d0 da 1e 56 34 12 4b",
+  "00 d0 da 1e 56 34 12 4c",
+  "00 d0 da 1e 56 34 12 4d",
+  "00 d0 da 1e 56 34 12 4e",
+  "00 d0 da 1e 56 34 12 4f",
+  "00 d0 da 1e 56 34 12 50",
+  "00 d0 da 1e 56 34 12 51",
+  "00 d0 da 1e 56 34 12 52",
+  "00 d0 da 1e 56 34 12 53",
+  "00 d0 da 1e 56 34 12 54",
+  "00 d0 da 1e 56 34 12 60",
+  "00 d0 da 1e 56 34 12 61",
+  "00 d0 da 1e 56 34 12 62",
+  "00 d0 da 1e 56 34 12 63",
+  "00 d0 da 1e 56 34 12 64",
+  "00 d0 da 1e 56 34 12 65",
+  "00 d0 da 1e 56 34 12 66",
+  "00 d0 da 1e 56 34 12 67",
+  "00 d0 da 1e 56 34 12 68",
+  "00 d0 da 1e 56 34 12 69",
+  "00 d0 da 1e 56 34 12 6a",
+  "00 d0 da 1e 56 34 12 6b",
+  "00 d0 da 1e 56 34 12 6c",
+  "00 d0 da 1e 56 34 12 6d",
+  "00 d0 da 1e 56 34 12 6e",
+  "00 d0 da 1e 56 34 12 6f",
+  "00 d0 da 1e 56 34 12 70",
+  "00 d0 da 1e 56 34 12 71",
+  "00 d0 da 1e 56 34 12 72",
+  "00 d0 da 1e 56 34 12 73",
+  "00 d0 da 1e 56 34 12 74",
+  "00 d0 da 1e 56 34 12 80",
+  "00 d0 da 1e 56 34 12 81",
+  "00 d0 da 1e 56 34 12 82",
+  "00 d0 da 1e 56 34 12 83",
+  "00 d0 da 1e 56 34 12 84",
+  "00 d0 da 1e 56 34 12 85",
+  "00 d0 da 1e 56 34 12 86",
+  "00 d0 da 1e 56 34 12 87",
+  "00 d0 da 1e 56 34 12 88",
+  "00 d0 da 1e 56 34 12 89",
+  "00 d0 da 1e 56 34 12 8a",
+  "00 d0 da 1e 56 34 12 8b",
+  "00 d0 da 1e 56 34 12 8c",
+  "00 d0 da 1e 56 34 12 8d",
+  "00 d0 da 1e 56 34 12 8e",
+  "00 d0 da 1e 56 34 12 8f",
+  "00 d0 da 1e 56 34 12 90",
+  "00 d0 da 1e 56 34 12 91",
+  "00 d0 da 1e 56 34 12 92",
+  "00 d0 da 1e 56 34 12 93",
+  "00 d0 da 1e 56 34 12 94",
+  "00 d0 da 1e 56 34 12 a0",
+  "00 d0 da 1e 56 34 12 a1",
+  "00 d0 da 1e 56 34 12 a2",
+  "00 d0 da 1e 56 34 12 a3",
+  "00 d0 da 1e 56 34 12 a4",
+  "00 d0 da 1e 56 34 12 a5",
+  "00 d0 da 1e 56 34 12 a6",
+  "00 d0 da 1e 56 34 12 a7",
+  "00 d0 da 1e 56 34 12 a8",
+  "00 d0 da 1e 56 34 12 a9",
+  "00 d0 da 1e 56 34 12 aa",
+  "00 d0 da 1e 56 34 12 ab",
+  "00 d0 da 1e 56 34 12 ac",
+  "00 d0 da 1e 56 34 12 ad",
+  "00 d0 da 1e 56 34 12 ae",
+  "00 d0 da 1e 56 34 12 af",
+  "00 d0 da 1e 56 34 12 b0",
+  "00 d0 da 1e 56 34 12 b1",
+  "00 d0 da 1e 56 34 12 b2",
+  "00 d0 da 1e 56 34 12 b3",
+  "00 d0 da 1e 56 34 12 b4",
+]
+
+# UwU RGB on V3 firmware (usage page 0xFF55): report id 1, magic D1, 5 x 7 = 35 ids.
+[[example]]
+device = 69
+what = "mode"
+mode = "Static"
+colors = ["#00ff80"]
+expect = [
+  "01 d1 da 21 00 00 00 00",
+  "01 d1 da 1e 80 ff 00 00",
+  "01 d1 da 1e 80 ff 00 01",
+  "01 d1 da 1e 80 ff 00 02",
+  "01 d1 da 1e 80 ff 00 03",
+  "01 d1 da 1e 80 ff 00 04",
+  "01 d1 da 1e 80 ff 00 05",
+  "01 d1 da 1e 80 ff 00 06",
+  "01 d1 da 1e 80 ff 00 20",
+  "01 d1 da 1e 80 ff 00 21",
+  "01 d1 da 1e 80 ff 00 22",
+  "01 d1 da 1e 80 ff 00 23",
+  "01 d1 da 1e 80 ff 00 24",
+  "01 d1 da 1e 80 ff 00 25",
+  "01 d1 da 1e 80 ff 00 26",
+  "01 d1 da 1e 80 ff 00 40",
+  "01 d1 da 1e 80 ff 00 41",
+  "01 d1 da 1e 80 ff 00 42",
+  "01 d1 da 1e 80 ff 00 43",
+  "01 d1 da 1e 80 ff 00 44",
+  "01 d1 da 1e 80 ff 00 45",
+  "01 d1 da 1e 80 ff 00 46",
+  "01 d1 da 1e 80 ff 00 60",
+  "01 d1 da 1e 80 ff 00 61",
+  "01 d1 da 1e 80 ff 00 62",
+  "01 d1 da 1e 80 ff 00 63",
+  "01 d1 da 1e 80 ff 00 64",
+  "01 d1 da 1e 80 ff 00 65",
+  "01 d1 da 1e 80 ff 00 66",
+  "01 d1 da 1e 80 ff 00 80",
+  "01 d1 da 1e 80 ff 00 81",
+  "01 d1 da 1e 80 ff 00 82",
+  "01 d1 da 1e 80 ff 00 83",
+  "01 d1 da 1e 80 ff 00 84",
+  "01 d1 da 1e 80 ff 00 85",
+  "01 d1 da 1e 80 ff 00 86",
+]
+
+# Legacy One (V1 firmware): init, then every LED index up to 95 in the SDK's table.
+[[example]]
+device = 72
+what = "mode"
+mode = "Static"
+colors = ["#abcdef"]
+expect = [
+  "00 d0 da 21 00 00 00 00",
+  "00 d0 da 1e ef cd ab 00",
+  "00 d0 da 1e ef cd ab 01",
+  "00 d0 da 1e ef cd ab 02",
+  "00 d0 da 1e ef cd ab 03",
+  "00 d0 da 1e ef cd ab 04",
+  "00 d0 da 1e ef cd ab 05",
+  "00 d0 da 1e ef cd ab 06",
+  "00 d0 da 1e ef cd ab 07",
+  "00 d0 da 1e ef cd ab 08",
+  "00 d0 da 1e ef cd ab 09",
+  "00 d0 da 1e ef cd ab 0a",
+  "00 d0 da 1e ef cd ab 0b",
+  "00 d0 da 1e ef cd ab 0c",
+  "00 d0 da 1e ef cd ab 0d",
+  "00 d0 da 1e ef cd ab 0e",
+  "00 d0 da 1e ef cd ab 0f",
+  "00 d0 da 1e ef cd ab 10",
+  "00 d0 da 1e ef cd ab 11",
+  "00 d0 da 1e ef cd ab 12",
+  "00 d0 da 1e ef cd ab 13",
+  "00 d0 da 1e ef cd ab 14",
+  "00 d0 da 1e ef cd ab 15",
+  "00 d0 da 1e ef cd ab 16",
+  "00 d0 da 1e ef cd ab 17",
+  "00 d0 da 1e ef cd ab 18",
+  "00 d0 da 1e ef cd ab 19",
+  "00 d0 da 1e ef cd ab 1a",
+  "00 d0 da 1e ef cd ab 1b",
+  "00 d0 da 1e ef cd ab 1c",
+  "00 d0 da 1e ef cd ab 1d",
+  "00 d0 da 1e ef cd ab 1e",
+  "00 d0 da 1e ef cd ab 1f",
+  "00 d0 da 1e ef cd ab 20",
+  "00 d0 da 1e ef cd ab 21",
+  "00 d0 da 1e ef cd ab 22",
+  "00 d0 da 1e ef cd ab 23",
+  "00 d0 da 1e ef cd ab 24",
+  "00 d0 da 1e ef cd ab 25",
+  "00 d0 da 1e ef cd ab 26",
+  "00 d0 da 1e ef cd ab 27",
+  "00 d0 da 1e ef cd ab 28",
+  "00 d0 da 1e ef cd ab 29",
+  "00 d0 da 1e ef cd ab 2a",
+  "00 d0 da 1e ef cd ab 2b",
+  "00 d0 da 1e ef cd ab 2c",
+  "00 d0 da 1e ef cd ab 2d",
+  "00 d0 da 1e ef cd ab 2e",
+  "00 d0 da 1e ef cd ab 2f",
+  "00 d0 da 1e ef cd ab 30",
+  "00 d0 da 1e ef cd ab 31",
+  "00 d0 da 1e ef cd ab 33",
+  "00 d0 da 1e ef cd ab 34",
+  "00 d0 da 1e ef cd ab 35",
+  "00 d0 da 1e ef cd ab 36",
+  "00 d0 da 1e ef cd ab 37",
+  "00 d0 da 1e ef cd ab 39",
+  "00 d0 da 1e ef cd ab 3a",
+  "00 d0 da 1e ef cd ab 3b",
+  "00 d0 da 1e ef cd ab 3d",
+  "00 d0 da 1e ef cd ab 3e",
+  "00 d0 da 1e ef cd ab 3f",
+  "00 d0 da 1e ef cd ab 41",
+  "00 d0 da 1e ef cd ab 42",
+  "00 d0 da 1e ef cd ab 43",
+  "00 d0 da 1e ef cd ab 44",
+  "00 d0 da 1e ef cd ab 46",
+  "00 d0 da 1e ef cd ab 47",
+  "00 d0 da 1e ef cd ab 48",
+  "00 d0 da 1e ef cd ab 49",
+  "00 d0 da 1e ef cd ab 4a",
+  "00 d0 da 1e ef cd ab 4b",
+  "00 d0 da 1e ef cd ab 4c",
+  "00 d0 da 1e ef cd ab 4d",
+  "00 d0 da 1e ef cd ab 4e",
+  "00 d0 da 1e ef cd ab 4f",
+  "00 d0 da 1e ef cd ab 50",
+  "00 d0 da 1e ef cd ab 51",
+  "00 d0 da 1e ef cd ab 52",
+  "00 d0 da 1e ef cd ab 53",
+  "00 d0 da 1e ef cd ab 54",
+  "00 d0 da 1e ef cd ab 55",
+  "00 d0 da 1e ef cd ab 56",
+  "00 d0 da 1e ef cd ab 57",
+  "00 d0 da 1e ef cd ab 58",
+  "00 d0 da 1e ef cd ab 59",
+  "00 d0 da 1e ef cd ab 5a",
+  "00 d0 da 1e ef cd ab 5b",
+  "00 d0 da 1e ef cd ab 5c",
+  "00 d0 da 1e ef cd ab 5d",
+  "00 d0 da 1e ef cd ab 5e",
+  "00 d0 da 1e ef cd ab 5f",
+]
+
+# Legacy Two (V1 firmware): init, then every LED index up to 116 in the SDK's table.
+[[example]]
+device = 73
+what = "mode"
+mode = "Static"
+colors = ["#010203"]
+expect = [
+  "00 d0 da 21 00 00 00 00",
+  "00 d0 da 1e 03 02 01 00",
+  "00 d0 da 1e 03 02 01 01",
+  "00 d0 da 1e 03 02 01 02",
+  "00 d0 da 1e 03 02 01 03",
+  "00 d0 da 1e 03 02 01 04",
+  "00 d0 da 1e 03 02 01 05",
+  "00 d0 da 1e 03 02 01 06",
+  "00 d0 da 1e 03 02 01 07",
+  "00 d0 da 1e 03 02 01 08",
+  "00 d0 da 1e 03 02 01 09",
+  "00 d0 da 1e 03 02 01 0a",
+  "00 d0 da 1e 03 02 01 0b",
+  "00 d0 da 1e 03 02 01 0c",
+  "00 d0 da 1e 03 02 01 0d",
+  "00 d0 da 1e 03 02 01 0e",
+  "00 d0 da 1e 03 02 01 0f",
+  "00 d0 da 1e 03 02 01 10",
+  "00 d0 da 1e 03 02 01 11",
+  "00 d0 da 1e 03 02 01 12",
+  "00 d0 da 1e 03 02 01 13",
+  "00 d0 da 1e 03 02 01 14",
+  "00 d0 da 1e 03 02 01 15",
+  "00 d0 da 1e 03 02 01 16",
+  "00 d0 da 1e 03 02 01 17",
+  "00 d0 da 1e 03 02 01 18",
+  "00 d0 da 1e 03 02 01 19",
+  "00 d0 da 1e 03 02 01 1a",
+  "00 d0 da 1e 03 02 01 1b",
+  "00 d0 da 1e 03 02 01 1c",
+  "00 d0 da 1e 03 02 01 1d",
+  "00 d0 da 1e 03 02 01 1e",
+  "00 d0 da 1e 03 02 01 1f",
+  "00 d0 da 1e 03 02 01 20",
+  "00 d0 da 1e 03 02 01 21",
+  "00 d0 da 1e 03 02 01 22",
+  "00 d0 da 1e 03 02 01 23",
+  "00 d0 da 1e 03 02 01 24",
+  "00 d0 da 1e 03 02 01 25",
+  "00 d0 da 1e 03 02 01 26",
+  "00 d0 da 1e 03 02 01 27",
+  "00 d0 da 1e 03 02 01 28",
+  "00 d0 da 1e 03 02 01 29",
+  "00 d0 da 1e 03 02 01 2a",
+  "00 d0 da 1e 03 02 01 2b",
+  "00 d0 da 1e 03 02 01 2c",
+  "00 d0 da 1e 03 02 01 2d",
+  "00 d0 da 1e 03 02 01 2e",
+  "00 d0 da 1e 03 02 01 2f",
+  "00 d0 da 1e 03 02 01 30",
+  "00 d0 da 1e 03 02 01 31",
+  "00 d0 da 1e 03 02 01 33",
+  "00 d0 da 1e 03 02 01 34",
+  "00 d0 da 1e 03 02 01 35",
+  "00 d0 da 1e 03 02 01 36",
+  "00 d0 da 1e 03 02 01 37",
+  "00 d0 da 1e 03 02 01 39",
+  "00 d0 da 1e 03 02 01 3a",
+  "00 d0 da 1e 03 02 01 3b",
+  "00 d0 da 1e 03 02 01 3d",
+  "00 d0 da 1e 03 02 01 3e",
+  "00 d0 da 1e 03 02 01 3f",
+  "00 d0 da 1e 03 02 01 41",
+  "00 d0 da 1e 03 02 01 42",
+  "00 d0 da 1e 03 02 01 43",
+  "00 d0 da 1e 03 02 01 44",
+  "00 d0 da 1e 03 02 01 46",
+  "00 d0 da 1e 03 02 01 47",
+  "00 d0 da 1e 03 02 01 48",
+  "00 d0 da 1e 03 02 01 49",
+  "00 d0 da 1e 03 02 01 4a",
+  "00 d0 da 1e 03 02 01 4b",
+  "00 d0 da 1e 03 02 01 4c",
+  "00 d0 da 1e 03 02 01 4d",
+  "00 d0 da 1e 03 02 01 4e",
+  "00 d0 da 1e 03 02 01 4f",
+  "00 d0 da 1e 03 02 01 50",
+  "00 d0 da 1e 03 02 01 51",
+  "00 d0 da 1e 03 02 01 52",
+  "00 d0 da 1e 03 02 01 53",
+  "00 d0 da 1e 03 02 01 54",
+  "00 d0 da 1e 03 02 01 55",
+  "00 d0 da 1e 03 02 01 56",
+  "00 d0 da 1e 03 02 01 57",
+  "00 d0 da 1e 03 02 01 58",
+  "00 d0 da 1e 03 02 01 59",
+  "00 d0 da 1e 03 02 01 5a",
+  "00 d0 da 1e 03 02 01 5b",
+  "00 d0 da 1e 03 02 01 5c",
+  "00 d0 da 1e 03 02 01 5d",
+  "00 d0 da 1e 03 02 01 5e",
+  "00 d0 da 1e 03 02 01 5f",
+  "00 d0 da 1e 03 02 01 60",
+  "00 d0 da 1e 03 02 01 61",
+  "00 d0 da 1e 03 02 01 62",
+  "00 d0 da 1e 03 02 01 63",
+  "00 d0 da 1e 03 02 01 64",
+  "00 d0 da 1e 03 02 01 65",
+  "00 d0 da 1e 03 02 01 66",
+  "00 d0 da 1e 03 02 01 67",
+  "00 d0 da 1e 03 02 01 68",
+  "00 d0 da 1e 03 02 01 69",
+  "00 d0 da 1e 03 02 01 6a",
+  "00 d0 da 1e 03 02 01 6b",
+  "00 d0 da 1e 03 02 01 6c",
+  "00 d0 da 1e 03 02 01 6d",
+  "00 d0 da 1e 03 02 01 6e",
+  "00 d0 da 1e 03 02 01 6f",
+  "00 d0 da 1e 03 02 01 70",
+  "00 d0 da 1e 03 02 01 71",
+  "00 d0 da 1e 03 02 01 72",
+  "00 d0 da 1e 03 02 01 73",
+  "00 d0 da 1e 03 02 01 74",
+]
+
+# Profile lighting on V3 firmware: reset all.
+[[example]]
+device = 66
+what = "mode"
+mode = "Profile lighting"
+expect = [
+  "01 d1 da 20 00 00 00 00",
+]
+
+# Profile lighting on V2 firmware: reset all.
+[[example]]
+device = 12
+what = "mode"
+mode = "Profile lighting"
+expect = [
+  "00 d0 da 20 00 00 00 00",
+]
