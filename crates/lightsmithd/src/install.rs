@@ -35,6 +35,8 @@ const SERVICE_DISPLAY_NAME: &str = "Lightsmith";
 const SERVICE_DESCRIPTION: &str = "Lightsmith RGB lighting controller: owns the lighting hardware and serves the lightsmith CLI over a local named pipe.";
 const DAEMON_EXE: &str = "lightsmithd.exe";
 const CLI_EXE: &str = "lightsmith.exe";
+/// Window-less launcher of `lightsmith bridge run` (add-sdk-bridges D7); copied when present.
+const BRIDGE_EXE: &str = "lightsmith-bridge.exe";
 const WAIT: Duration = Duration::from_secs(10);
 const ENV_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
@@ -507,6 +509,25 @@ fn copy_binaries(
         if !existed {
             rollback.copied.push(dst);
         }
+    }
+    let src_bridge = src_daemon.with_file_name(BRIDGE_EXE);
+    if src_bridge.is_file() {
+        let dst = install_dir.join(BRIDGE_EXE);
+        let existed = dst.exists();
+        std::fs::copy(&src_bridge, &dst).map_err(|e| {
+            Error::internal(format!(
+                "cannot copy {} to {}: {e}",
+                src_bridge.display(),
+                dst.display()
+            ))
+        })?;
+        if !existed {
+            rollback.copied.push(dst);
+        }
+    } else {
+        eprintln!(
+            "warning: {BRIDGE_EXE} is not in the release folder; `lightsmith bridge autostart` will not be available"
+        );
     }
     Ok(())
 }

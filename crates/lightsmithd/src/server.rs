@@ -246,7 +246,7 @@ async fn handle_frame(
     sub: &mut Option<Arc<Subscription>>,
     notify: &Arc<Notify>,
 ) -> Step {
-    let (id, request) = match decode_request(bytes) {
+    let (id, mut request) = match decode_request(bytes) {
         Ok((Some(id), req)) => (Some(id), req),
         // Client notifications (no id) are ignored.
         Ok((None, _)) => return Step::Ignore,
@@ -257,6 +257,12 @@ async fn handle_frame(
     };
 
     let privilege = caller_privilege(engine.mode(), raw_pipe, &request);
+    // The bridge host's process, session and user come from the pipe, never from the params.
+    if let Request::BridgeAttach(p) = &mut request {
+        p.caller = Some(crate::bridge_caller::pipe_caller(HANDLE(
+            raw_pipe as *mut std::ffi::c_void,
+        )));
+    }
     let Some(mut s) = session.take() else {
         return Step::Close;
     };

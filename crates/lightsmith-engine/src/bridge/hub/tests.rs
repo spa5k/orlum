@@ -485,7 +485,11 @@ fn lost_host_keeps_devices_offline_and_resends_the_last_frame() {
         err.hint()
             .is_some_and(|h| h.contains("lightsmith bridge run"))
     );
-    assert_eq!(ids(&f.hub), std::slice::from_ref(&id), "still listed with its zones");
+    assert_eq!(
+        ids(&f.hub),
+        std::slice::from_ref(&id),
+        "still listed with its zones"
+    );
     assert!(f.hub.submit(&id, &[BLUE; 3]).is_err());
     assert!(f.hub.open(&id).is_err());
     let w = f.hub.warning().expect("warning");
