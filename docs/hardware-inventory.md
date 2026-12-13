@@ -143,9 +143,8 @@ device was opened or written to while building it. Every driver named here is
    appears only when the mouse has sent a report during the read (move it while reading). The
    polling-rate read sends one 9-byte feature report `09 8d`.
 4. **Keyboard battery.** Enable `compx_keyboard_battery`, then `lightsmith prop get <receiver
-   id>`. One 17-byte report `08 04 .. 49` is sent. No value means the keyboard is not of the
-   F75 class; the query may wake an idle keyboard. Please note the keyboard's model name so the
-   right frames can be added.
+   id>`. One 20-byte report `13 4a 01 … 5e` is sent (confirmed on the owner's F75: 100 %).
+   The query may wake an idle keyboard; a sleeping one does not answer.
 5. **GPU, read-only.** `cargo run -p lightsmith-drivers --example nvapi-probe` prints what
    NVAPI reports (GPU name, PCI ids, illumination zones). It makes no set call.
 6. **OpenRGB bridge (optional).** With OpenRGB running and its SDK server started: set
@@ -154,3 +153,64 @@ device was opened or written to while building it. Every driver named here is
    itself.
 
 Report what happened for each step; a driver confirmed here is promoted to `verified`.
+
+## Device support round 2: what applies to the owner's devices (2026-12-13)
+
+From the change `add-smbus-gpu-hue-devices`. None of it has been run against the owner's
+hardware: no SMBus, I2C or HID device was opened while building it. Every driver named here
+is `experimental` and off until `config.toml` allows it.
+
+| Device | What was built | Driver | Needs |
+| --- | --- | --- | --- |
+| Aula F75 on the Compx receiver `3554:fa09` | Battery (already checked on this keyboard) and per-key live lighting over the 20-byte report `0x13` on `ff02:0002`. Frames are held in the keyboard's RAM only and repeated every 500 ms; nothing is stored. | pack `compx_keyboard_battery`, driver `by_relay_keyboard` | keyboard awake on 2.4 GHz |
+| Gigabyte RTX 5070 Ti (`1458:4183`) | RGB Fusion 2 lighting at I2C address `0x75` through `nvapi64.dll`. The subsystem id is in no published table, so the card gets the generic all-zones layout. | `gigabyte_gpu` | NVIDIA driver; `[sensors] nvapi` (default on) |
+| Memory modules and motherboard SMBus lighting | SMBus through PawnIO with ENE / Aura, T-Force Xtreem, Kingston FURY and Corsair Vengeance drivers. This board is AMD with DDR5: on a DDR5 machine only Kingston FURY DDR5 and the Aura address `0x40` are probed. | `ene_smbus`, `kingston_fury_dram`, `tforce_xtreem_dram`, `corsair_vengeance_dram` | PawnIO installed by the owner, the two module files, Administrator or the service |
+| AMD integrated GPU (`1002:13c0`) | Listed through ADLX with its name. It has no lighting. | `adlx` | AMD driver |
+| Philips Hue bridge | Discovery, link-button pairing, lights over the local REST API and entertainment areas over the Entertainment API. | `hue` | a bridge on the local network |
+
+### Owner verification steps, round 2 (safe order)
+
+Run one step at a time, with vendor lighting software closed. Each step says what it sends.
+
+1. **Keyboard battery (already confirmed).** `[drivers] enable = ["compx_keyboard_battery"]`,
+   then `lightsmith prop get <receiver id>`. Sends the 20-byte output report
+   `13 4a 01 00 … 5e`; expect `battery.level`.
+2. **Keyboard model, read-only.** Replace the entry with `"by_relay_keyboard"` and restart.
+   Opening sends one model query `13 05 01 00 … 19`. `lightsmith info <receiver id>` should
+   show name "Aula F75", model `0xcd` and an 80-key zone. If the model differs, stop and
+   report the byte: no lighting frame is sent to an unknown model.
+3. **Keyboard lighting.** `lightsmith color <receiver id> red`. Sends the live frame
+   `13 88 01 00 23 ff 00 00 … be` every 500 ms. Expect the whole board red; the keyboard's own
+   effect returns shortly after the frames stop (disable the driver or stop Lightsmith).
+   Then try per-key colours with an effect (`lightsmith effect apply rainbow-wave
+   <receiver id>`). Nothing is written to the keyboard's memory.
+4. **Gigabyte card, one read.** `cargo run -p lightsmith-drivers --example gigabyte-gpu-probe`.
+   Sends exactly one 4-byte I2C read at `0x75` on GPU port 1 and no write. Expect the card
+   listed with subsystem `1458:4183` and either four bytes or "no answer".
+5. **Gigabyte card, handshake.** The same with `-- --handshake`. Sends one 64-byte write
+   `10 01 00 …` and reads 4 bytes; it changes no lighting. Expect `01 01 01 xx`. If the reply
+   differs, stop and report it.
+6. **Gigabyte lighting.** `[drivers] enable = ["gigabyte_gpu"]`, restart, then
+   `lightsmith color kind:gpu red`. Sends 64-byte colour packets to register `0x16`; the save
+   command is never sent. If only some zones light, set the layout:
+   `[gigabyte_gpu.layout] "1458:4183" = "gaming"` (see `docs/protocols/gigabyte.md`).
+7. **SMBus, stage 1 (needs PawnIO).** Install PawnIO yourself from pawnio.eu and put
+   `SmbusPIIX4.bin` and `SmbusI801.bin` from PawnIO.Modules release 0.2.12 into
+   `<data root>\pawnio\`. Close every other lighting and monitoring tool. From an elevated
+   prompt: `cargo run -p lightsmith-drivers --example smbus-probe -- --spd-only`. It reads
+   SPD bytes 0 to 2 at `0x50`-`0x57` and nothing else. Expect "DDR5" for the machine and
+   "no SMBus writes were sent". Without PawnIO it prints the `pawnio_missing` hint and exits.
+8. **SMBus, stage 2.** The same without `--spd-only`. On this DDR5 machine it additionally
+   reads the Kingston FURY registers at `0x60`+slot and the Aura address `0x40`. Reads only.
+   Send the output before enabling any SMBus driver.
+9. **SMBus lighting.** Only if stage 2 found a controller: `[smbus] enabled = true` and the
+   one matching driver by name under `[drivers] enable` (`experimental = true` does not
+   switch SMBus drivers on).
+10. **AMD, read-only.** `cargo run -p lightsmith-drivers --example adlx-probe`. ADLX queries
+    only; expect the integrated GPU listed and "Sent on I2C: nothing".
+11. **Hue.** `[hue] enabled = true`, `[drivers] enable = ["hue"]`, restart. `lightsmith hue
+    discover` sends an mDNS query on the local network and reads `/api/config` from each
+    bridge that answers; no cloud service is contacted.
+    `lightsmith hue pair` asks you to press the bridge's link button and stores the key under
+    `<data root>\hue\` (readable by SYSTEM and Administrators only; never logged).
+    `lightsmith devices` then lists the lights and entertainment areas.

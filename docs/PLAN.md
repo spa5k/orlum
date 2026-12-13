@@ -926,8 +926,8 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
   write. Detection is the PCI subsystem vendor plus one plain read. The owner's card
   (`1458:4183`) is in no public table and gets a conservative default layout that
   `config.toml` can correct.
-- **AMD goes through ADLX**, with vtable layouts taken from the public SDK headers. There is
-  no AMD card on the owner's machine, so this is the least verified part.
+- **AMD goes through ADLX**, with vtable layouts taken from the public SDK headers. No
+  Radeon card with lighting is on the owner's machine, so this is the least verified part.
 - **Hue pairing is a daemon method** (`hue.pair`), because the service owns the data folder
   where the key is stored. The CLI repeats the call while the user walks to the bridge.
 - **DTLS for Hue is an in-tree client** for one cipher suite, on RustCrypto primitives. A
@@ -936,6 +936,38 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
   20-byte reports (id `0x13`) on `ff02:0002` and an 8-byte feature report (id 6) on
   `ff04:0002`, so the 17-byte battery query and the 520-byte lighting frames in the notes do
   not apply to this unit. The notes and the pack were corrected.
+- **SMBus got two independent reviews and a stricter gate.** The first review found that a
+  blanket `experimental = true` would switch on SMBus writers, that Kingston FURY detection
+  could write to an unverified address, that the bus lock was held per transfer only, and
+  that DDR4 probes could run on a DDR5 machine. All were fixed before merging: SMBus drivers
+  are enabled by name only, the memory generation is decided for the whole machine before any
+  family probe, DDR5 module ranges are write-banned centrally unless the machine is
+  positively DDR4, compound operations hold the global SMBus mutex, and the PawnIO module
+  files are pinned by SHA-256 (PawnIO.Modules 0.2.12).
+- **Patriot Viper and G.Skill beyond the ENE family are not implemented**; the notes do not
+  give enough verified facts. PIIX4 port 1 is opt-in (`[smbus] piix4_aux_port`).
+- **The installer protects the Hue key folder.** The data folder is readable by Users, so
+  `lightsmithd install` creates `hue\` with an ACL for SYSTEM and Administrators only.
+- **There is an AMD integrated GPU on the owner's machine** (`1002:13c0`), so ADLX
+  enumeration was seen working once; AMD I2C lighting stays unverified.
+- **The DTLS client's by-hand OpenSSL check is unconfirmed.** The helper that wrote it
+  reported a successful run against `openssl s_server`; the manager's rerun got no answer
+  from that server, and neither did OpenSSL's own client on the same machine, so the result
+  says nothing either way. The in-process handshake tests pass.
+- **Aula F75 lighting is a code driver** (`by_relay_keyboard`): multi-packet frames, a model
+  query and colour grouping do not fit a pack. Only the live command `13 88` is sent; the
+  flash-backed settings and palette commands and the unexplained 8-byte feature report are
+  never sent. Models other than the F75 open battery-only until their key table is known.
+- **OEM keyboard families (owner update).** Official software of Aula, MCHOSE, Akko,
+  MonsGeek, Attack Shark, Epomaker, Royal Kludge, Ajazz, Weikav, Redragon and Machenike was
+  downloaded outside the repository and read statically. The families and their coverage are
+  in `docs/protocols/oem-keyboards.md`. Two families have drivers: the Compx/BY receiver
+  (`by_relay_keyboard`, battery pack) and Rongyuan (`rongyuan_keyboard`, hardware modes
+  only, because per-key writes land in the keyboard's stored profile). The cable protocol of
+  the BY boards (`258a:010c`) and the other families are documented but not driven: their
+  setting writes are flash-backed or their frames are not established. The research helpers
+  for two brand groups failed repeatedly on the provider's rate limit; the manager read the
+  device tables of those groups directly.
 
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
