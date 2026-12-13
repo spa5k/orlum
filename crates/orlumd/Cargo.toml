@@ -10,6 +10,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[build-dependencies]
+embed-resource.workspace = true
+
 [dependencies]
 orlum-core = { workspace = true, features = ["logging"] }
 orlum-engine.workspace = true
