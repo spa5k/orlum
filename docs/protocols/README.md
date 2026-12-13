@@ -67,6 +67,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [Govee LAN API](govee.md)
 - [GPU lighting: NVIDIA illumination zones through NVAPI](gpu-lighting.md)
 - [G.Skill protocol notes](gskill.md)
+- [HP Omen / Victus protocol notes](hp-omen.md)
 - [HyperX protocol notes](hyperx.md)
 - [ITE 829x laptop keyboard and lightbar protocol notes](ite-829x.md)
 - [Keychron protocol notes](keychron.md)
