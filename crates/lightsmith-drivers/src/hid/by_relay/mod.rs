@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Lightsmith contributors
 //! Compx "BY" 2.4 GHz keyboard receiver driver (`by_relay_keyboard`, 20-byte report `0x13`
-//! on collection `ff02:0002`). Experimental.
+//! on collection `ff02:0002`). Verified on an Aula F75 (battery, model 0xcd, per-key lighting).
 //!
 //! First supported keyboard: Aula F75 three-mode (`3554:fa09`, model byte `0xCD`, 80-key
 //! matrix).
@@ -138,7 +138,8 @@ impl Detector for ByRelayDetector {
     }
 
     fn stability(&self) -> Stability {
-        Stability::Experimental
+        // Verified 2026-12-13 on the owner's Aula F75: model query, battery and live red frame.
+        Stability::Verified
     }
 
     fn matches(&self, c: &Candidate) -> bool {
@@ -701,7 +702,7 @@ mod tests {
     #[test]
     fn detector_matches_20_byte_collection_and_rejects_17_byte_collection() {
         assert_eq!(DETECTOR.name(), DRIVER);
-        assert_eq!(DETECTOR.stability(), Stability::Experimental);
+        assert_eq!(DETECTOR.stability(), Stability::Verified);
 
         // 20-byte report 0x13 on 3554:fa09 ff02:0002 -> matches.
         let c20 = candidate_with_reports(
@@ -1071,16 +1072,17 @@ mod tests {
             Some(crate::Claim::Open(d)) if d.name() != DRIVER
         ));
 
-        // With default gate, 20-byte receiver is gated behind by_relay_keyboard.
+        // With the default gate, the verified driver opens the 20-byte receiver directly.
         let default_bus = TableBus(crate::DriverGate::default());
         assert!(matches!(
             crate::find_claim(&default_bus, &c20),
-            Some(crate::Claim::Gated(d)) if d.name() == DRIVER
+            Some(crate::Claim::Open(d)) if d.name() == DRIVER
         ));
 
-        // Enabling only compx_keyboard_battery still allows falling through to the pack.
+        // Disabling by_relay_keyboard and enabling compx_keyboard_battery falls through to the pack.
         let mut pack_only = crate::DriverGate::default();
         pack_only.enable.insert("compx_keyboard_battery".to_owned());
+        pack_only.disable.insert(DRIVER.to_owned());
         let pack_bus = TableBus(pack_only);
         assert!(matches!(
             crate::find_claim(&pack_bus, &c20),
