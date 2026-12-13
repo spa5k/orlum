@@ -236,7 +236,7 @@ across restarts; each backend documents what its key is.
 | `sdk_logitech` | Logitech LED SDK | engine DLL named by `CLSID\{A6519E67-7632-4375-AFDF-CAA889744403}\ServerBinary` (G HUB / LGS) | per-key bitmap and zones; one device per class |
 | `sdk_gamesense` | SteelSeries GameSense | local HTTP, address from `coreProps.json` | per-key bitmap and zone events; heartbeat |
 | `sdk_aura` | ASUS Aura SDK | COM `aura.sdk.1`, late bound through `IDispatch`; the in-process server DLL is signer-checked before activation | one device per Aura device; `SwitchMode` and `Enumerate` at connect, `ReleaseControl` until the first frame; empty device list = `app_not_running`; key = type, name and ordinal |
-| `sdk_mysticlight` | MSI Mystic Light SDK | `MysticLight_SDK_x64.dll` | elevated host only (D1) |
+| `sdk_mysticlight` | MSI Mystic Light SDK | `MysticLight_SDK_x64.dll` from the SDK download, path in `[bridges.mysticlight] library` | elevated host only (D1); minimal: one device per type string, one `MLAPI_SetLedColor` per LED area; key = type string |
 | `sdk_wooting` | Wooting RGB SDK | `wooting-rgb-sdk64.dll` if present | grid per keyboard |
 
 **Loading vendor code safely (review).**

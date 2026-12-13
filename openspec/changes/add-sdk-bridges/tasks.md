@@ -40,7 +40,7 @@
 - [x] 6.4 `sdk_logitech`. Verify the bitmap layout in a unit test.
 - [x] 6.5 `sdk_gamesense`. Verify with golden JSON, the loopback rule and an in-process fake HTTP server.
 - [x] 6.6 `sdk_aura`. Verify the device mapping and key scheme in a unit test.
-- [ ] 6.7 `sdk_mysticlight`. Verify the mapping and the elevation hint in a unit test.
+- [x] 6.7 `sdk_mysticlight`. Verify the mapping and the elevation hint in a unit test.
 - [ ] 6.8 `sdk_wooting`. Verify the grid mapping and the library path rule in a unit test.
 
 ## 7. Review and docs

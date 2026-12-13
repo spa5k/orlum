@@ -183,6 +183,10 @@ given.
 - **WHEN** `lightsmith bridge run` is started from an elevated prompt without the flag
 - **THEN** it exits with code 5 and a hint naming the flag, and loads no SDK
 
+#### Scenario: Mystic Light in a normal host
+- **WHEN** `sdk_mysticlight` is enabled and the host runs without an elevated token
+- **THEN** the `mysticlight` bridge reports `error` with a hint naming `--allow-elevated`, and its library is not loaded
+
 ### Requirement: Per-user autostart without elevation
 `lightsmith bridge autostart enable|disable|status` SHALL manage one value under the current
 user's `Software\Microsoft\Windows\CurrentVersion\Run` key naming the window-less launcher
