@@ -1,11 +1,16 @@
-# Compx 2.4G keyboard receiver (3554:fa09): battery reading, 17-byte variant.
+# Compx 2.4G keyboard receiver (3554:fa09): battery reading, 20-byte variant.
 #
-# Protocol facts from docs/protocols/compx.md (public projects listed there): a 17-byte
-# output report with id 0x08 on the vendor collection ff02:0002, command 0x04, zero body and
-# a last byte chosen so that all 17 bytes sum to 0x55 (0x55 - 0x08 - 0x04 = 0x49). The reply
-# is a 17-byte input report with the same id and command: level in byte 6, charging in
-# byte 7. Keyboards known to answer: Aula F75 / H108 class. Other keyboards on the same
-# receiver id use different frames and simply give no reading here.
+# Protocol facts from docs/protocols/compx.md (HaloBattery docs/protocols.md, GPL-3.0-or-later;
+# MCHOSE M HUB getBattery template) and checked on the owner's AULA F75 (2026-12-13): the
+# receiver's vendor collection ff02:0002 declares one 20-byte report, id 0x13, in both
+# directions. The query is the output report `13 4a 01`, zero body, and a last byte that is the
+# low byte of the sum of bytes 0..18 (0x5e). The reply is a 20-byte input report
+# `13 4a 01 00 02 <level> <flags> ... <checksum>`: level in byte 5, flags in byte 6 (low
+# nibble = full status, high nibble = charge state, 0x10 while on the cable).
+# Measured: `13 4a 01 00 02 64 01 00 .. 00 c5` = 100 %, full, not charging.
+# Other keyboards on the same receiver id use the 17-byte report-0x08 frame instead (a
+# 17-byte collection). The engine only writes a property request whose report id and length
+# the opened collection declares, so this frame never reaches those receivers.
 # Caution (from the notes): a sleeping keyboard does not answer, and the query can wake an
 # idle keyboard. Nothing here writes to device memory. Lighting is not covered.
 
@@ -30,15 +35,14 @@ pid = 0xfa09
 id = "battery.level"
 label = "Battery"
 unit = "percent"
-request = { len = 17, data = [0x08, 0x04], checksum = { algo = "const_minus_sum8", value = 0x55, from = 0, to = 15, at = 16 } }
-reply = { read = "input", len = 17, timeout_ms = 500, match = [[0, 0x08], [1, 0x04]], skip = 8 }
-value = { offset = 6, min = 0, max = 100 }
+request = { len = 20, data = [0x13, 0x4a, 0x01], checksum = { algo = "sum8", from = 0, to = 18, at = 19 } }
+reply = { read = "input", len = 20, timeout_ms = 500, match = [[0, 0x13], [1, 0x4a], [2, 0x01], [4, 0x02]], skip = 8 }
+value = { offset = 5, min = 0, max = 100 }
 
 [[property]]
 id = "battery.charging"
 label = "Charging"
 type = "bool"
-request = { len = 17, data = [0x08, 0x04], checksum = { algo = "const_minus_sum8", value = 0x55, from = 0, to = 15, at = 16 } }
-reply = { read = "input", len = 17, timeout_ms = 500, match = [[0, 0x08], [1, 0x04]], skip = 8 }
-value = { offset = 7 }
-true_values = [1]
+request = { len = 20, data = [0x13, 0x4a, 0x01], checksum = { algo = "sum8", from = 0, to = 18, at = 19 } }
+reply = { read = "input", len = 20, timeout_ms = 500, match = [[0, 0x13], [1, 0x4a], [2, 0x01], [4, 0x02]], skip = 8 }
+value = { offset = 6, mask = 0xf0, shift = 4 }

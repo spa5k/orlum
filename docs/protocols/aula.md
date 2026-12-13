@@ -27,7 +27,7 @@ Aula (Wolf Teeth / 狼蛛) ships four distinct firmware families across its keyb
 | SC900-family alt dongle id 2 | mouse | 379a:0cef | 2.4 GHz receiver | pixart8k (Incott) | AulaToolkit `sc900.ts` |
 | Incott Ghero / G23 / G24 / G23V2 / Zero 29 / Zero 39 (same firmware family, not Aula) | mouse | 093a:522c / 093a:622c | USB + 2.4 GHz | pixart8k (Incott) | IncottHIDApp README |
 | AULA F75 keyboard (cable) | keyboard | 258a:010c | USB HID feature | g5kb (SinoWealth BYCOMBO4) | vendor `KB.ini`, open-aula PROTOCOL.md |
-| AULA F75 keyboard (2.4 GHz dongle "Compx 2.4G Wireless Receiver") | keyboard | 3554:fa09 | 2.4 GHz receiver | g5kb config + Compx 17-byte battery | vendor `KB.ini` (`VID_Wireless=0x3554 PID_Wireless=0xfa09`); HaloBattery #247 |
+| AULA F75 keyboard (2.4 GHz dongle "Compx 2.4G Wireless Receiver") | keyboard | 3554:fa09 | 2.4 GHz receiver | g5kb config + Compx 17-byte battery **or** MCHOSE 20-byte battery (`13 4a 01`, report 0x13), by receiver | vendor `KB.ini` (`VID_Wireless=0x3554 PID_Wireless=0xfa09`); HaloBattery #247 (17-byte); owner's unit (20-byte, measured 2026-12-13, see compx.md) |
 | AULA F75 KR variant | keyboard | 258a:010c / 3554:fa09 | USB + 2.4 GHz | g5kb | vendor driver `Dev/kb/F75KR/KB.ini` |
 | AULA H108 keyboard | keyboard | 258a:010c / 3554:fa09 | USB + 2.4 GHz | g5kb | vendor data in AulaSofwareLinux `assets/devices/h108-1/device.ini` |
 | AULA F75 Max (battery reports show a Sonix id; protocol undocumented) | keyboard | 0c45:800a | USB | sonix family (unconfirmed variant) | BatteryHub unsupported list |

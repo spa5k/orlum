@@ -26,7 +26,8 @@ Receivers are shared across products; a receiver PID names a dongle, not a model
 
 | Device | Kind | VID:PID | Transport | Protocol family | Source |
 |---|---|---|---|---|---|
-| Compx 2.4G Wireless Receiver (AULA F75 / H108 / LEOBOG Hi75C Pro dongle) | keyboard | 3554:fa09 | 2.4 GHz receiver, ff02:0002 (+ ff04:0002) | G5KB config + 17-byte battery | vendor KB.ini; HaloBattery #247/#257; owner's unit |
+| Compx 2.4G Wireless Receiver (AULA F75 / H108 / LEOBOG Hi75C Pro dongle) | keyboard | 3554:fa09 | 2.4 GHz receiver, ff02:0002 (+ ff04:0002) | G5KB config + 17-byte battery | vendor KB.ini; HaloBattery #247/#257 |
+| Compx 2.4G Wireless Receiver, owner's AULA F75 | keyboard | 3554:fa09 | 2.4 GHz receiver, ff02:0002 with **20-byte report 0x13** (+ ff04:0002 feature 0x06) | MCHOSE 20-byte battery (`13 4a 01`) | owner's unit, measured 2026-12-13 |
 | Same receiver, MCHOSE G75 Pro / AULA F99 Pro variant | keyboard | 3554:fa09 | 2.4 GHz, ff02:0002 (20-byte reports) | MCHOSE 20-byte battery | HaloBattery `docs/protocols.md` #636 |
 | Same receiver, AULA F87 Pro variant | keyboard | 3554:fa09 | 2.4 GHz, ff02:0002 | own (undocumented) battery command | HaloBattery #360 |
 | AULA F65 / some F75 / Redragon K673 on the BY receiver | keyboard | 3554:fa09 | 2.4 GHz | none documented (answers nothing) | BatteryHub unsupported list |
@@ -155,6 +156,9 @@ Used by newer ATK/VXE mice (A9 Pro Max 2.0 family, NearLink R1 NK, A9 Plus 3.0, 
 
 The owner's receiver exposes interface 0 = boot keyboard (`0001:0006`), interface 1 = combined mouse/consumer/system collections **plus the vendor collections `ff02:0002` and `ff04:0002`**. Which battery frame works depends on the keyboard class; probe in this order and stop at the first valid, checksum-checked reply:
 
+**Measured on the owner's receiver (AULA F75, 2026-12-13).** Interface 1 collections: `ff02:0002` with one 20-byte report, **id 0x13**, input and output (no report 0x08, no feature reports); `000c:0001` (input 0x05, 3 B); `0001:0080` (input 0x03, 2 B); `0001:0006` (input 0x04, 21 B); `0001:0002` (input 0x07, 8 B); `ff04:0002` (feature 0x06, 8 B). Interface 0 is the boot keyboard (9 B in, 2 B out). So this F75 is of the **20-byte class**, and the 17-byte `08 04` frame below never reached it: Windows pads a short write to the collection's report length, so the old pack sent `08 04 00 … 49 00 00 00` with an id the collection does not declare, and got no answer. The 20-byte frame answered at once: `13 4a 01 00 … 00 5e` → `13 4a 01 00 02 64 01 00 … 00 c5` (100 %, flags 0x01 = full, not on the cable; the checksum is the sum of bytes 0..18). A sleeping keyboard answers nothing; it answered again only after typing. Windows also accepts an over-long write and truncates it, so the frame length alone does not protect the other class: the pack engine only sends a property request whose report id and length the opened collection declares in its report descriptor.
+
+
 1. **17-byte Compx query (AULA F75 / H108 / LEOBOG Hi75C Pro):** output `08 04 00 00 … 00 49` — command 0x04, all-zero body, final byte `0x49` (chk = `0x4d − 0x04` = `0x55 − 0x0c`). Reply: 17-byte input report, level byte 6, charging byte 7, mV bytes 8–9. The collection's Windows-reported **output report length is exactly 17** — a collection reporting 20 bytes is a different keyboard class.
 2. **20-byte MCHOSE frame (MCHOSE G75 Pro / AULA F99 Pro / MCHOSE K87 / G98 Pro):** output `13 4a 01 00 00 … 00 5e` (20 bytes; `5e` = sum of bytes 0..18). Reply `13 4a 01 00 02 <level> <flags> … <chk>` with `chk` = low byte of sum(bytes 0..18); level at byte 5 (0x55 = 85 %); flags low nibble = full-status, high nibble = charge state (0x10 seen while charging). Only send it to a fa09 collection whose output report Windows reports as 20 bytes — otherwise the two keyboards cross-contaminate.
 3. **AULA F87 Pro:** answers a **different command entirely** (HaloBattery #360); the frame is not public yet. AULA F65, some F75 units and Redragon K673 answer nothing documented — do not guess commands at them.
@@ -194,7 +198,7 @@ Downloaded / fetched (static inspection only, nothing executed):
 | DPI encodings per sensor family | high | OpenMouse `src/atk` sensor tables cross-checked against ATK HUB's model table and owner hardware reports |
 | 0xFF05 64-byte protocol frame, checksum, command list | high | atk-control + atk-hub-linux agree; command-by-command verified on VXE R1 NK; A9 Pro Max writes confirmed to survive power cycle |
 | ATK Zero nordic54 battery framing (link index, sub-index 7, mV LE) | high | mouse_tray `nordic54.py` documents it as measured on hardware |
-| fa09 = AULA F75/H108 dongle (KB.ini evidence) + F75 answers 17-byte query | high | Vendor `KB.ini` states `VID_Wireless=0x3554 PID_Wireless=0xfa09`; HaloBattery #247 read a real F75 |
+| fa09 = AULA F75/H108 dongle (KB.ini evidence) + F75 answers 17-byte query | high (dongle) / medium (frame) | Vendor `KB.ini` states `VID_Wireless=0x3554 PID_Wireless=0xfa09`; HaloBattery #247 read a real F75 with the 17-byte frame, but the owner's F75 receiver has only the 20-byte report 0x13 and answers the `13 4a 01` frame instead: the F75 ships in both classes |
 | F99 Pro answers the 20-byte `13 4a` frame; G75 Pro receiver reports are 20-byte | high | HaloBattery #636 and the G75 Pro measurement; checksums in the captured frames self-verify |
 | F87 Pro on fa09 uses a different command | high (fact) / low (bytes) | HaloBattery #360 confirms behaviour; the frame is not published |
 | CID/MID → model table completeness | medium | Table is a snapshot of ATK HUB 3.2.29; new mice appear constantly; unknown models must stay read-only |
