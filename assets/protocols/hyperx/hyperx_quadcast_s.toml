@@ -1,0 +1,120 @@
+# HyperX QuadCast S and DuoCast microphones: two-zone direct feature reports.
+#
+# Protocol facts from OpenRGB Controllers/HyperXMicrophoneController/
+# HyperXMicrophoneControllerDetect.cpp, HyperXMicrophoneController.cpp / .h and
+# RGBController_HyperXMicrophone.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Opens USB interface 0. Every report is a 65-byte HID feature report (byte 0 = report id 0).
+# SendDirect() writes the two-zone colour report `[0x00, 0x81, R_top, G_top, B_top, 0x81,
+# R_bot, G_bot, B_bot, 0x00...]`, waits 15 ms, then writes the apply register command
+# `[0x00, 0x04, 0xf2, 0x00 * 6, 0x01]` and waits 15 ms. OpenRGB re-sends the frame after 50 ms
+# without an update, so keepalive_ms is 50.
+# The save-to-flash transaction (`0x53`, frame packets, `0x02`, `0x23`, EOT `0x08 ... AA 55`)
+# is never sent; only the volatile direct path is used.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "hyperx_quadcast_s"
+name = "HyperX QuadCast S / DuoCast"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 50
+
+[interface]
+number = 0
+
+[[zone]]
+name = "Top"
+leds = 1
+
+[[zone]]
+name = "Bottom"
+leds = 1
+
+[[device]]
+name = "HyperX QuadCast S"
+kind = "microphone"
+vid = 0x0951
+pid = 0x171f
+
+[[device]]
+name = "HyperX QuadCast S (HP)"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x0f8b
+
+[[device]]
+name = "HyperX QuadCast S (HP)"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x068c
+
+[[device]]
+name = "HyperX QuadCast S (HP)"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x0294
+
+[[device]]
+name = "HyperX QuadCast S (HP)"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x028c
+
+[[device]]
+name = "HyperX QuadCast S (HP)"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x048c
+
+[[device]]
+name = "HyperX QuadCast S (HP)"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x0d8b
+
+[[device]]
+name = "HyperX DuoCast"
+kind = "microphone"
+vid = 0x03f0
+pid = 0x098c
+
+[direct]
+order = "rgb"
+entry = [0x81, "r", "g", "b"]
+
+# SendDirect(): colour report then apply register 0xF2 (param1 = 0, param2 = 1).
+[[direct.packet]]
+write = "feature"
+len = 65
+data = [0x00, "entries:2"]
+delay_ms = 15
+
+[[direct.commit]]
+write = "feature"
+len = 65
+data = [0x00, 0x04, 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01]
+delay_ms = 15
+
+# QuadCast S: top red, bottom blue.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#0000ff"]
+expect = [
+  "00 81 ff 00 00 81 00 00 ff ..",
+  "00 04 f2 00 00 00 00 00 00 01 ..",
+]
+
+# DuoCast: both zones #123456.
+[[example]]
+device = 7
+what = "frame"
+fill = "#123456"
+expect = [
+  "00 81 12 34 56 81 12 34 56 ..",
+  "00 04 f2 00 00 00 00 00 00 01 ..",
+]
