@@ -12,12 +12,22 @@
 //! LEDs). Two SMBus primitives only: write-byte-data and read-word-data (the high byte of
 //! the word is the register value). Every change is wrapped in a transaction: register
 //! `0x08` = `0x53` begins, `0x08` = `0x44` ends/applies. 10 ms between transactions,
-//! failed transfers are retried at most 5 times on the same address with growing back-off.
-//! The controller has no save command; nothing is persistent.
+//! failed transfers are retried with growing back-off within a bounded budget. The
+//! controller has no save command; nothing is persistent.
 //!
-//! The signature (`FURY` in the high bytes of registers 1-4) and the model code (register 6)
-//! are read inside a transaction, so they are verified in `open()`; the scan only records
-//! the read-only evidence.
+//! Identification is read-only. Upstream reads the signature inside a begin/end transaction,
+//! i.e. after a write to an unidentified address; here a candidate exists only when the scan
+//! read the `FURY` signature words without any write, and `open()` re-reads signature and
+//! model read-only before anything is written. A module that shows its signature only
+//! after a begin write is left alone (the scan evidence records what is needed to decide
+//! that later).
+//!
+//! Bus hold: every begin…end transaction is one [`grouped`] operation, so the system SMBus
+//! mutex is held across it, in chunks of at most [`CHUNK_REGISTERS`] register writes. The
+//! hold is bounded: at most [`HOLD_BUDGET`] of pacing and back-off (the success path of a
+//! full chunk is 10 writes × 10 ms = 100 ms), plus one closing write and its 10 ms delay,
+//! plus the transfer time of the writes themselves (well under 1 ms each at 100 kHz, at most
+//! the module's 64 ms transfer timeout on a failure).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -31,7 +41,7 @@ use super::guard::Guard;
 use super::host::Host;
 use super::probe::{FURY_DELAY, fury_signature};
 use super::{REASON_SIGNATURE_MISMATCH, REASON_UNKNOWN_CONTROLLER, closed_error, mode_at};
-use crate::i2c::I2cBus;
+use crate::i2c::{I2cBus, ReadOnly, grouped};
 use crate::{Device, Frame, check_frame_len};
 
 /// Driver name.
@@ -69,8 +79,13 @@ pub const MODELS_DDR4: &[u8] = &[0x21, 0x23];
 /// DDR5 model codes (Beast, Renegade, Beast RGB White, Beast 2).
 pub const MODELS_DDR5: &[u8] = &[0x10, 0x11, 0x12, 0x15];
 
-/// Retries after a failed transfer (upstream: 5 attempts, back-off 3 × attempt × 10 ms).
+/// Attempts per write (upstream: 5 attempts, back-off 3 × attempt × 10 ms), as long as the
+/// group's [`HOLD_BUDGET`] allows the back-off.
 const ATTEMPTS: u32 = 5;
+/// Register writes between one begin and its end (one mutex hold).
+pub const CHUNK_REGISTERS: usize = 8;
+/// Pacing and back-off allowed while one transaction holds the SMBus mutex.
+pub const HOLD_BUDGET: Duration = Duration::from_millis(150);
 /// Each register write is followed by [`FURY_DELAY`], so a frame takes ~10 ms per changed
 /// register; the floor keeps the bus usable for other devices.
 pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
@@ -105,25 +120,68 @@ struct Fury<'a> {
     bus: Guard<'a>,
     addr: u8,
     pause: &'a dyn Fn(Duration),
+    /// Pacing spent in the current hold.
+    spent: Duration,
 }
 
-impl Fury<'_> {
+impl<'a> Fury<'a> {
+    fn new(
+        bus: &'a mut dyn I2cBus,
+        addrs: &'a [u8],
+        addr: u8,
+        pause: &'a dyn Fn(Duration),
+    ) -> Self {
+        Self {
+            bus: Guard::new(bus, addrs, DRIVER),
+            addr,
+            pause,
+            spent: Duration::ZERO,
+        }
+    }
+
+    fn pace(&mut self, d: Duration) {
+        self.spent += d;
+        (self.pause)(d);
+    }
+
+    /// One register write. The first attempt is always made; a retry only while its
+    /// back-off fits in [`HOLD_BUDGET`].
     fn write(&mut self, reg: u8, val: u8) -> Result<()> {
         check_write(reg, val)?;
-        let mut last = None;
-        for attempt in 1..=ATTEMPTS {
+        let mut attempt = 1;
+        loop {
             match self.bus.write_byte_data(self.addr, reg, val) {
                 Ok(()) => {
-                    (self.pause)(FURY_DELAY);
+                    self.pace(FURY_DELAY);
                     return Ok(());
                 }
                 Err(e) => {
-                    (self.pause)(FURY_DELAY * 3 * attempt);
-                    last = Some(e);
+                    let backoff = FURY_DELAY * 3 * attempt;
+                    if attempt >= ATTEMPTS || self.spent + backoff > HOLD_BUDGET {
+                        return Err(e);
+                    }
+                    self.pace(backoff);
+                    attempt += 1;
                 }
             }
         }
-        Err(last.unwrap_or_else(|| Error::device_io("FURY write failed")))
+    }
+
+    /// One begin…end transaction of at most [`CHUNK_REGISTERS`] writes. The end write is
+    /// sent whenever the begin write was acknowledged. `done` receives each register written.
+    fn transaction(&mut self, regs: &[(u8, u8)], mut done: impl FnMut(u8, u8)) -> Result<()> {
+        debug_assert!(regs.len() <= CHUNK_REGISTERS);
+        self.write(REG_APPLY, BEGIN)?;
+        let mut result = Ok(());
+        for &(r, v) in regs {
+            if let Err(e) = self.write(r, v) {
+                result = Err(e);
+                break;
+            }
+            done(r, v);
+        }
+        let ended = self.write(REG_APPLY, END);
+        result.and(ended)
     }
 
     fn read(&mut self, reg: u8) -> Result<u16> {
@@ -147,40 +205,33 @@ impl Fury<'_> {
     }
 }
 
-/// Re-verify the controller in a begin/end transaction: signature and model code. Returns
-/// the model code. The transaction is always closed, also on a mismatch.
+/// Re-verify the controller read-only: signature words and model code, without any write
+/// (the bus is wrapped in [`ReadOnly`]). Returns the model code.
 pub fn verify(bus: &mut dyn I2cBus, addr: u8, ddr5: bool, pause: &dyn Fn(Duration)) -> Result<u8> {
     let addrs = [addr];
-    let mut f = Fury {
-        bus: Guard::new(bus, &addrs, DRIVER),
-        addr,
-        pause,
-    };
-    f.write(REG_APPLY, BEGIN)?;
-    let checked = (|| {
-        let mut words = Vec::with_capacity(4);
-        for reg in 1..=4u8 {
-            words.push(f.read(reg)?);
+    let mut ro = ReadOnly(bus);
+    let mut f = Fury::new(&mut ro, &addrs, addr, pause);
+    let mut words = Vec::with_capacity(4);
+    for reg in 1..=4u8 {
+        match f.read(reg) {
+            Ok(w) => words.push(w),
+            Err(_) => break,
         }
-        if !fury_signature(&words) {
-            return Err(Error::unsupported(format!(
-                "the controller at 0x{addr:02x} does not carry the FURY signature"
-            ))
-            .with_reason(REASON_SIGNATURE_MISMATCH));
-        }
-        let model = (f.read(REG_MODEL)? >> 8) as u8;
-        let known = if ddr5 { MODELS_DDR5 } else { MODELS_DDR4 };
-        if !known.contains(&model) {
-            return Err(Error::unsupported(format!(
-                "unknown Kingston FURY model code 0x{model:02x} at 0x{addr:02x}; it is left alone"
-            ))
-            .with_reason(REASON_UNKNOWN_CONTROLLER));
-        }
-        Ok(model)
-    })();
-    let ended = f.write(REG_APPLY, END);
-    let model = checked?;
-    ended?;
+    }
+    if !fury_signature(&words) {
+        return Err(Error::unsupported(format!(
+            "the controller at 0x{addr:02x} does not show the FURY signature without a write; it is left alone"
+        ))
+        .with_reason(REASON_SIGNATURE_MISMATCH));
+    }
+    let model = (f.read(REG_MODEL)? >> 8) as u8;
+    let known = if ddr5 { MODELS_DDR5 } else { MODELS_DDR4 };
+    if !known.contains(&model) {
+        return Err(Error::unsupported(format!(
+            "unknown Kingston FURY model code 0x{model:02x} at 0x{addr:02x}; it is left alone"
+        ))
+        .with_reason(REASON_UNKNOWN_CONTROLLER));
+    }
     Ok(model)
 }
 
@@ -209,8 +260,9 @@ pub struct FuryDevice {
 }
 
 impl FuryDevice {
-    /// Send `regs` in one begin/end transaction, skipping registers that already hold the
-    /// value. A mode change is preceded by the upstream preamble (slot index 0).
+    /// Send `regs` in begin/end transactions of at most [`CHUNK_REGISTERS`] writes, each
+    /// holding the bus as one group, skipping registers that already hold the value. A mode
+    /// change is preceded by the upstream preamble (slot index 0) in its own transaction.
     fn commit(&mut self, regs: &[(u8, u8)]) -> Result<()> {
         let changed: Vec<(u8, u8)> = regs
             .iter()
@@ -227,31 +279,26 @@ impl FuryDevice {
         let host = Arc::clone(&self.host);
         let mut bus = host.lock();
         let addrs = [self.addr];
+        let addr = self.addr;
         let pacer = Arc::clone(host.pacer());
         let pause = move |d: Duration| pacer(d);
-        let mut f = Fury {
-            bus: Guard::new(&mut **bus, &addrs, DRIVER),
-            addr: self.addr,
-            pause: &pause,
-        };
         if mode_change {
-            f.write(REG_APPLY, BEGIN)?;
-            let r = f.write(REG_INDEX, 0);
-            f.write(REG_APPLY, END)?;
-            r?;
+            grouped(&mut *bus, |b| {
+                Fury::new(b, &addrs, addr, &pause).transaction(&[(REG_INDEX, 0)], |_, _| {})
+            })?;
         }
-        f.write(REG_APPLY, BEGIN)?;
-        let mut result = Ok(());
-        for (r, v) in changed {
-            self.cache.remove(&r);
-            if let Err(e) = f.write(r, v) {
-                result = Err(e);
-                break;
+        let cache = &mut self.cache;
+        for chunk in changed.chunks(CHUNK_REGISTERS) {
+            for (r, _) in chunk {
+                cache.remove(r);
             }
-            self.cache.insert(r, v);
+            grouped(&mut *bus, |b| {
+                Fury::new(b, &addrs, addr, &pause).transaction(chunk, |r, v| {
+                    cache.insert(r, v);
+                })
+            })?;
         }
-        let ended = f.write(REG_APPLY, END);
-        result.and(ended)
+        Ok(())
     }
 
     fn static_regs(&self, color: Rgb, brightness: u8) -> Vec<(u8, u8)> {
@@ -333,7 +380,8 @@ impl Device for FuryDevice {
     }
 }
 
-/// Open the FURY controller at `addr` after verifying signature and model in a transaction.
+/// Open the FURY controller at `addr` after re-verifying signature and model read-only.
+/// Nothing is written here. `slots` counts the verified FURY modules of this generation.
 pub fn open(
     host: Arc<Host>,
     id: DeviceId,
@@ -345,7 +393,7 @@ pub fn open(
     let model = {
         let mut bus = host.lock();
         let pacer = Arc::clone(host.pacer());
-        verify(&mut **bus, addr, ddr5, &move |d| pacer(d))?
+        verify(&mut *bus, addr, ddr5, &move |d| pacer(d))?
     };
     let leds = if ddr5 { LEDS_DDR5 } else { LEDS_DDR4 };
     let brightness = Some(0..=100);
@@ -397,6 +445,34 @@ pub fn open(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn write_retries_stop_at_the_hold_budget() {
+        use crate::i2c::FakeI2c;
+        use std::sync::Mutex;
+        // Nothing answers: the first attempt is always made, retries only within the budget.
+        let mut bus = FakeI2c::new();
+        let slept = Mutex::new(Duration::ZERO);
+        let pause = |d: Duration| *slept.lock().unwrap() += d;
+        let addrs = [0x58];
+        let mut f = Fury::new(&mut bus, &addrs, 0x58, &pause);
+        assert!(
+            f.transaction(&[(REG_MODE, MODE_DIRECT)], |_, _| {})
+                .is_err()
+        );
+        let spent = *slept.lock().unwrap();
+        assert!(spent <= HOLD_BUDGET, "{spent:?}");
+        // Begin failed: no register write and no end write after it.
+        assert!(bus.ops().iter().all(|o| matches!(
+            o,
+            crate::i2c::I2cOp::WriteByteData {
+                command: REG_APPLY,
+                value: BEGIN,
+                ..
+            }
+        )));
+        assert!(bus.ops().len() <= ATTEMPTS as usize);
+    }
 
     #[test]
     fn write_check() {

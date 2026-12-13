@@ -13,17 +13,19 @@
 //!   used (`pawnio_version`, `pawnio_open`, `pawnio_load`, `pawnio_execute`, `pawnio_close`).
 //! - The SMBus modules (`SmbusI801.bin`, `SmbusPIIX4.bin`, from the PawnIO.Modules release,
 //!   LGPL-2.1) are not part of Lightsmith. They are read from `<folder of the running
-//!   program>\pawnio\` and the configured folders (the engine adds `<data_root>\pawnio\`).
-//! - Every transfer and every PIIX4 port select holds the system-wide SMBus mutex
-//!   `Global\Access_SMBUS.HTP.Method` (shared with HWiNFO, OpenRGB and vendor tools). A
-//!   timeout is an error; nothing is sent without the mutex.
+//!   program>\pawnio\` and the configured folders (the engine adds `<data_root>\pawnio\`),
+//!   and loaded only when their SHA-256 is on [`super::backend::KNOWN_MODULES`].
+//! - Every transfer, every group of transfers and every PIIX4 port select holds the
+//!   system-wide SMBus mutex `Global\Access_SMBUS.HTP.Method` (shared with HWiNFO, OpenRGB
+//!   and vendor tools). A timeout is an error; nothing is sent without the mutex.
+//! - PIIX4 port 1 (the auxiliary controller) is bound only with `[smbus] piix4_aux_port`.
 //!
-//! The argument layouts are in [`super::xfer`].
+//! The transfer logic (write policy, grouping, port audit) is in [`super::backend`]; the
+//! argument layouts are in [`super::xfer`].
 
 use std::ffi::{CStr, c_char, c_void};
-use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use lightsmith_core::{Error, Result};
 use windows::Win32::Foundation::{
@@ -39,10 +41,13 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::{PCSTR, PCWSTR, w};
 
+use super::backend::{
+    self, KnownModule, LockOutcome, ModuleBus, ModuleExec, PortAudit, SystemLock,
+};
+use super::guard::WritePolicy;
 use super::host::{Host, HostInfo, host_allowed};
-use super::xfer::{self, XFER_IN, XFER_OUT, Xfer};
+use super::xfer::{self, BlockLayout};
 use super::{Backend, PAWNIO_URL, REASON_PAWNIO_MISSING, REASON_PAWNIO_MODULES_MISSING};
-use crate::i2c::{I2cBus, check_addr};
 
 /// Module file of the Intel PCH SMBus host (`i2c-i801` equivalent).
 pub const MODULE_I801: &str = "SmbusI801.bin";
@@ -151,6 +156,17 @@ pub fn is_elevated() -> bool {
     ok && elevation.TokenIsElevated != 0
 }
 
+/// A module file found on disk (read and hashed, never loaded by [`status`]).
+#[derive(Debug, Clone)]
+pub struct ModuleFile {
+    pub name: String,
+    pub path: PathBuf,
+    /// SHA-256 (lowercase hex), or the read error.
+    pub sha256: std::result::Result<String, String>,
+    /// The allow-list entry, when the hash is a verified build.
+    pub known: Option<&'static KnownModule>,
+}
+
 /// What is installed and found, without loading anything (for the probe example and hints).
 #[derive(Debug, Clone, Default)]
 pub struct PawnIoStatus {
@@ -159,7 +175,7 @@ pub struct PawnIoStatus {
     /// `DisplayVersion` of the PawnIO uninstall entry.
     pub version: Option<String>,
     /// Module files found, by name.
-    pub modules: Vec<(String, PathBuf)>,
+    pub modules: Vec<ModuleFile>,
     /// Folders searched for module files.
     pub module_dirs: Vec<PathBuf>,
     pub elevated: bool,
@@ -178,7 +194,8 @@ pub fn module_dirs(extra: &[PathBuf]) -> Vec<PathBuf> {
     dirs
 }
 
-/// Inspect the PawnIO installation (files and registry only; nothing is loaded or opened).
+/// Inspect the PawnIO installation (files and registry only; module files are read and
+/// hashed, nothing is loaded or opened).
 pub fn status(extra_module_dirs: &[PathBuf]) -> PawnIoStatus {
     let install_dir = install_dirs()
         .into_iter()
@@ -187,10 +204,20 @@ pub fn status(extra_module_dirs: &[PathBuf]) -> PawnIoStatus {
     let modules = [MODULE_I801, MODULE_PIIX4]
         .iter()
         .filter_map(|name| {
-            dirs.iter()
-                .map(|d| d.join(name))
-                .find(|p| p.is_file())
-                .map(|p| ((*name).to_owned(), p))
+            let path = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file())?;
+            let sha256 = read_module(&path)
+                .map(|b| backend::sha256_hex(&b))
+                .map_err(|e| e.to_string());
+            let known = sha256
+                .as_ref()
+                .ok()
+                .and_then(|h| backend::known_module(name, h));
+            Some(ModuleFile {
+                name: (*name).to_owned(),
+                path,
+                sha256,
+                known,
+            })
         })
         .collect();
     PawnIoStatus {
@@ -313,6 +340,16 @@ struct Executor {
     handle: *mut c_void,
 }
 
+// SAFETY: the executor handle is a process-wide PawnIO handle usable from any thread; every
+// use is serialised by the `Host` mutex that owns the bus (`&mut self` in `ModuleExec`).
+unsafe impl Send for Executor {}
+
+impl ModuleExec for Executor {
+    fn execute(&mut self, name: &CStr, input: &[u64], out: &mut [u64]) -> Result<usize> {
+        Executor::execute(self, name, input, out)
+    }
+}
+
 impl Executor {
     fn open(lib: &Arc<Lib>, blob: &[u8]) -> Result<Executor> {
         let mut handle: *mut c_void = std::ptr::null_mut();
@@ -374,6 +411,11 @@ impl Drop for Executor {
 /// The system-wide SMBus mutex.
 struct SmbusMutex(HANDLE);
 
+// SAFETY: a mutex handle is a process-wide kernel handle usable from any thread. Ownership
+// is per thread: `ModuleBus` acquires and releases it within one call or one `grouped`
+// operation, both on the calling thread.
+unsafe impl Send for SmbusMutex {}
+
 impl SmbusMutex {
     fn open() -> Result<SmbusMutex> {
         // SAFETY: the name is a NUL-terminated literal; default security attributes.
@@ -384,21 +426,29 @@ impl SmbusMutex {
         })?;
         Ok(SmbusMutex(h))
     }
+}
 
-    /// Run `f` holding the mutex. A timeout is an error and `f` does not run.
-    fn with<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
+impl SystemLock for SmbusMutex {
+    /// Wait up to [`MUTEX_TIMEOUT_MS`]. A timeout is an error and nothing is sent.
+    fn acquire(&self) -> Result<LockOutcome> {
         // SAFETY: `self.0` is a valid mutex handle owned by this struct.
         let wait = unsafe { WaitForSingleObject(self.0, MUTEX_TIMEOUT_MS) };
-        if wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED {
-            return Err(Error::device_io(
+        if wait == WAIT_OBJECT_0 {
+            Ok(LockOutcome::Acquired)
+        } else if wait == WAIT_ABANDONED {
+            Ok(LockOutcome::Abandoned)
+        } else {
+            Err(Error::device_io(
                 "the SMBus is busy (another program holds Global\\Access_SMBUS.HTP.Method); nothing was sent",
             )
-            .with_reason("busy"));
+            .with_reason("busy"))
         }
-        let r = f();
-        // SAFETY: this thread owns the mutex (acquired above).
-        let _ = unsafe { ReleaseMutex(self.0) };
-        r
+    }
+
+    fn release(&self) -> Result<()> {
+        // SAFETY: called only by the thread that acquired the mutex (see `ModuleBus`).
+        unsafe { ReleaseMutex(self.0) }
+            .map_err(|e| Error::internal(format!("ReleaseMutex failed: {e}")))
     }
 }
 
@@ -410,91 +460,7 @@ impl Drop for SmbusMutex {
 }
 
 /// An SMBus host bound through a PawnIO module.
-pub struct PawnIoBus {
-    exec: Executor,
-    mutex: SmbusMutex,
-    info: HostInfo,
-    /// `Some(port)` for PIIX4 hosts: the port is selected (and the primary port restored)
-    /// under the mutex around every transfer.
-    piix4_port: Option<u8>,
-}
-
-// SAFETY: the PawnIO executor handle and the mutex handle are process-wide handles usable
-// from any thread. `Host` serialises every use of a `PawnIoBus` behind its own mutex, and
-// the SMBus mutex is acquired and released on the same thread inside one call.
-unsafe impl Send for PawnIoBus {}
-
-impl fmt::Debug for PawnIoBus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("PawnIoBus")
-            .field("info", &self.info)
-            .finish()
-    }
-}
-
-impl PawnIoBus {
-    fn port_sel(&self, port: i64) -> Result<i64> {
-        let mut out = [0u64; 1];
-        self.exec
-            .execute(c"ioctl_piix4_port_sel", &[port as u64], &mut out)?;
-        Ok(out[0] as i64)
-    }
-
-    fn transfer(&self, addr: u8, x: &Xfer<'_>) -> Result<[u64; XFER_OUT]> {
-        check_addr(addr)?;
-        let input: [u64; XFER_IN] = xfer::pack(addr, x)?;
-        self.mutex.with(|| {
-            let restore = match self.piix4_port {
-                Some(port) => {
-                    let old = self.port_sel(i64::from(port))?;
-                    // Port 1 is a separate register block; only the primary port index is
-                    // shared hardware state that other software may rely on.
-                    (port == 0 && old != 0).then_some(old)
-                }
-                None => None,
-            };
-            let mut out = [0u64; XFER_OUT];
-            let r = self.exec.execute(c"ioctl_smbus_xfer", &input, &mut out);
-            if let Some(old) = restore {
-                let _ = self.port_sel(old);
-            }
-            r.map(|_| out)
-        })
-    }
-}
-
-impl I2cBus for PawnIoBus {
-    fn label(&self) -> String {
-        format!("PawnIO {}", self.info.label())
-    }
-    fn read_byte(&mut self, addr: u8) -> Result<u8> {
-        Ok(self.transfer(addr, &Xfer::ReadByte)?[0] as u8)
-    }
-    fn read_byte_data(&mut self, addr: u8, command: u8) -> Result<u8> {
-        Ok(self.transfer(addr, &Xfer::ReadByteData(command))?[0] as u8)
-    }
-    fn read_word_data(&mut self, addr: u8, command: u8) -> Result<u16> {
-        Ok(self.transfer(addr, &Xfer::ReadWordData(command))?[0] as u16)
-    }
-    fn read_block_data(&mut self, addr: u8, command: u8) -> Result<Vec<u8>> {
-        xfer::unpack_block(&self.transfer(addr, &Xfer::ReadBlockData(command))?)
-    }
-    fn write_byte(&mut self, addr: u8, value: u8) -> Result<()> {
-        self.transfer(addr, &Xfer::WriteByte(value)).map(drop)
-    }
-    fn write_byte_data(&mut self, addr: u8, command: u8, value: u8) -> Result<()> {
-        self.transfer(addr, &Xfer::WriteByteData(command, value))
-            .map(drop)
-    }
-    fn write_word_data(&mut self, addr: u8, command: u8, value: u16) -> Result<()> {
-        self.transfer(addr, &Xfer::WriteWordData(command, value))
-            .map(drop)
-    }
-    fn write_block_data(&mut self, addr: u8, command: u8, data: &[u8]) -> Result<()> {
-        self.transfer(addr, &Xfer::WriteBlockData(command, data))
-            .map(drop)
-    }
-}
+type PawnIoBus = ModuleBus<Executor, SmbusMutex>;
 
 /// Load a module blob, refusing anything implausibly large.
 fn read_module(path: &Path) -> Result<Vec<u8>> {
@@ -511,13 +477,27 @@ fn read_module(path: &Path) -> Result<Vec<u8>> {
         .map_err(|e| Error::unsupported(format!("cannot read {}: {e}", path.display())))
 }
 
-/// Open one module instance and identify its host. No bus traffic: `ioctl_identity` reads
-/// PCI configuration space only, `ioctl_set_sleep_mode` changes the module's polling.
-fn bind(lib: &Arc<Lib>, blob: &[u8], piix4_port: Option<u8>) -> Result<PawnIoBus> {
+/// Open one module instance and identify its host. No bus traffic: `ioctl_identity` and
+/// `ioctl_write_protection` (I801) read PCI configuration / module state only,
+/// `ioctl_set_sleep_mode` changes the module's polling.
+fn bind(
+    lib: &Arc<Lib>,
+    blob: &[u8],
+    module: &KnownModule,
+    piix4_port: Option<u8>,
+) -> Result<(PawnIoBus, Arc<WritePolicy>, Arc<PortAudit>)> {
     let exec = Executor::open(lib, blob)?;
     let mut out = [0u64; 3];
     exec.execute(c"ioctl_identity", &[0], &mut out)?;
     let id = xfer::unpack_identity(&out);
+    let write_protection = if module.layout == BlockLayout::I801 {
+        let mut wp = [0u64; 1];
+        exec.execute(c"ioctl_write_protection", &[0], &mut wp)
+            .ok()
+            .map(|_| wp[0] != 0)
+    } else {
+        None
+    };
     let mut sleep_out = [0u64; 1];
     let _ = exec.execute(
         c"ioctl_set_sleep_mode",
@@ -531,23 +511,45 @@ fn bind(lib: &Arc<Lib>, blob: &[u8], piix4_port: Option<u8>) -> Result<PawnIoBus
         pci_device: id.pci_device,
         pci_subsys_vendor: id.pci_subsys_vendor,
         pci_subsys_device: id.pci_subsys_device,
+        write_protection,
     };
-    Ok(PawnIoBus {
+    let policy = Arc::new(WritePolicy::new());
+    let audit = Arc::new(PortAudit::default());
+    let bus = ModuleBus::new(
         exec,
-        mutex: SmbusMutex::open()?,
+        SmbusMutex::open()?,
         info,
+        module.layout,
         piix4_port,
-    })
+        Arc::clone(&policy),
+        Arc::clone(&audit),
+    );
+    Ok((bus, policy, audit))
 }
 
 /// The PawnIO [`Backend`].
 pub struct PawnIoBackend {
     extra_module_dirs: Vec<PathBuf>,
+    piix4_aux_port: bool,
+    loaded_version: Mutex<Option<u32>>,
 }
 
 impl PawnIoBackend {
-    pub fn new(extra_module_dirs: Vec<PathBuf>) -> Self {
-        Self { extra_module_dirs }
+    /// `piix4_aux_port`: also bind PIIX4 port 1 (`[smbus] piix4_aux_port`).
+    pub fn new(extra_module_dirs: Vec<PathBuf>, piix4_aux_port: bool) -> Self {
+        Self {
+            extra_module_dirs,
+            piix4_aux_port,
+            loaded_version: Mutex::new(None),
+        }
+    }
+
+    /// `pawnio_version` of the loaded `PawnIOLib.dll`, after [`Backend::hosts`].
+    pub fn loaded_version(&self) -> Option<u32> {
+        *self
+            .loaded_version
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -576,33 +578,60 @@ impl Backend for PawnIoBackend {
                 "Run SMBus lighting from the Lightsmith service (or an elevated `lightsmithd run`). Nothing was sent on the bus.",
             ));
         }
-        let lib = Arc::new(Lib::load(&dir)?);
-        let version = lib.version()?;
-        tracing::info!(bus = super::BUS, driver = "pawnio", version = format_args!("0x{version:08x}"), dir = %dir.display(), "PawnIO loaded");
-
-        let mut hosts = Vec::new();
-        for (name, path) in &st.modules {
-            let blob = match read_module(path) {
+        // Verify every module file before PawnIO is loaded at all.
+        let mut verified = Vec::new();
+        let mut refused = None;
+        for m in &st.modules {
+            let blob = match read_module(&m.path) {
                 Ok(b) => b,
                 Err(e) => {
-                    tracing::warn!(bus = super::BUS, driver = "pawnio", module = %name, error = %e, "module not usable");
+                    tracing::warn!(bus = super::BUS, driver = "pawnio", module = %m.name, error = %e, "module not usable");
                     continue;
                 }
             };
-            let ports: &[Option<u8>] = if name == MODULE_PIIX4 {
-                &[Some(0), Some(1)]
+            match backend::verify_module(&m.name, &blob) {
+                Ok(known) => verified.push((m.name.clone(), blob, known)),
+                Err(e) => refused = Some(e),
+            }
+        }
+        if verified.is_empty() {
+            return Err(refused.unwrap_or_else(|| {
+                Error::unsupported("no PawnIO SMBus module could be read")
+                    .with_reason(REASON_PAWNIO_MODULES_MISSING)
+            }));
+        }
+        let lib = Arc::new(Lib::load(&dir)?);
+        let version = lib.version()?;
+        *self
+            .loaded_version
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(version);
+        tracing::info!(bus = super::BUS, driver = "pawnio", version = format_args!("0x{version:08x}"), dir = %dir.display(), "PawnIO loaded");
+
+        let mut hosts = Vec::new();
+        for (name, blob, known) in &verified {
+            let ports: Vec<Option<u8>> = if name == MODULE_PIIX4 {
+                if self.piix4_aux_port {
+                    vec![Some(0), Some(1)]
+                } else {
+                    vec![Some(0)]
+                }
             } else {
-                &[None]
+                vec![None]
             };
-            for &port in ports {
-                match bind(&lib, &blob, port) {
-                    Ok(b) => {
-                        if host_allowed(b.info.pci_vendor, b.info.pci_device).is_none() {
-                            tracing::info!(bus = super::BUS, driver = "pawnio", host = %b.info.label(), "SMBus host not on the allow-list; closed");
+            for port in ports {
+                match bind(&lib, blob, known, port) {
+                    Ok((b, policy, audit)) => {
+                        let info = b.info().clone();
+                        if host_allowed(info.pci_vendor, info.pci_device).is_none() {
+                            tracing::info!(bus = super::BUS, driver = "pawnio", host = %info.label(), "SMBus host not on the allow-list; closed");
                             continue;
                         }
-                        let info = b.info.clone();
-                        hosts.push(Host::new(info, Box::new(b)));
+                        hosts.push(
+                            Host::new(info, Box::new(b))
+                                .with_policy(policy)
+                                .with_port_audit(audit),
+                        );
                     }
                     Err(e) => {
                         tracing::debug!(bus = super::BUS, driver = "pawnio", module = %name, error = %e, "module did not bind");

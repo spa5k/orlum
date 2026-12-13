@@ -598,8 +598,8 @@ fn load_openrgb(value: &toml::Value, out: &mut OpenRgbConfig, warnings: &mut Vec
     }
 }
 
-/// `[smbus]`: `enabled`, `allow_remap` (both default false) and `module_dirs` (absolute
-/// folders holding the PawnIO SMBus module files).
+/// `[smbus]`: `enabled`, `allow_remap`, `piix4_aux_port` (all default false) and
+/// `module_dirs` (absolute folders holding the PawnIO SMBus module files).
 fn load_smbus(value: &toml::Value, out: &mut SmbusConfig, warnings: &mut Vec<Warning>) {
     let Some(t) = expect_table("smbus", value, warnings) else {
         return;
@@ -613,6 +613,10 @@ fn load_smbus(value: &toml::Value, out: &mut SmbusConfig, warnings: &mut Vec<War
             "allow_remap" => match v.as_bool() {
                 Some(b) => out.allow_remap = b,
                 None => warnings.push(invalid("smbus.allow_remap", v, "a boolean", "false")),
+            },
+            "piix4_aux_port" => match v.as_bool() {
+                Some(b) => out.piix4_aux_port = b,
+                None => warnings.push(invalid("smbus.piix4_aux_port", v, "a boolean", "false")),
             },
             "module_dirs" => {
                 let dirs: Option<Vec<std::path::PathBuf>> = v.as_array().and_then(|a| {
@@ -1147,6 +1151,7 @@ mod smbus_tests {
         assert_eq!(cfg.smbus, SmbusConfig::default());
         assert!(!cfg.smbus.enabled);
         assert!(!cfg.smbus.allow_remap);
+        assert!(!cfg.smbus.piix4_aux_port);
     }
 
     #[test]
@@ -1157,18 +1162,19 @@ mod smbus_tests {
             "/opt/lightsmith/pawnio"
         };
         let (cfg, warnings) = load_str(&format!(
-            "[smbus]\nenabled = true\nallow_remap = true\nmodule_dirs = [\"{dir}\"]\n"
+            "[smbus]\nenabled = true\nallow_remap = true\npiix4_aux_port = true\nmodule_dirs = [\"{dir}\"]\n"
         ));
         assert!(warnings.is_empty(), "{warnings:?}");
         assert!(cfg.smbus.enabled);
         assert!(cfg.smbus.allow_remap);
+        assert!(cfg.smbus.piix4_aux_port);
         assert_eq!(cfg.smbus.module_dirs.len(), 1);
         assert!(cfg.smbus.module_dirs[0].is_absolute());
 
         let (cfg, warnings) = load_str(
-            "[smbus]\nenabled = \"yes\"\nallow_remap = 1\nmodule_dirs = [\"relative\"]\nbogus = 1\n",
+            "[smbus]\nenabled = \"yes\"\nallow_remap = 1\npiix4_aux_port = \"no\"\nmodule_dirs = [\"relative\"]\nbogus = 1\n",
         );
-        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        assert_eq!(warnings.len(), 5, "{warnings:?}");
         assert_eq!(cfg.smbus, SmbusConfig::default());
 
         let (cfg, warnings) = load_str("smbus = 3\n");

@@ -10,7 +10,12 @@
 //!   every address it touches.
 //! - Detection code receives the bus wrapped in [`ReadOnly`], so a write during detection is
 //!   an `internal` error that never reaches the hardware, by construction.
-//! - [`FakeI2c`] is the test double. It records every operation in order.
+//! - A compound operation (a register-pointer write and its data, a remap step, a bounded
+//!   vendor transaction) runs inside [`grouped`]: a backend that shares the bus with other
+//!   programs (PawnIO's system-wide SMBus mutex) keeps exclusive access for the whole group,
+//!   so no foreign transaction lands between its parts.
+//! - [`FakeI2c`] is the test double. It records every operation in order, and the
+//!   boundaries of every group.
 
 use std::collections::BTreeMap;
 
@@ -105,6 +110,37 @@ pub trait I2cBus: Send {
         let _ = buf;
         Err(unsupported(self, addr, "raw I2C read"))
     }
+
+    /// Start a compound operation: until the matching [`I2cBus::end_group`], the backend
+    /// keeps exclusive access to the physical bus (for PawnIO: the system-wide SMBus mutex
+    /// and the PIIX4 port selection), so no other program's transaction is interleaved.
+    /// Groups nest; only the outermost pair takes and releases the bus. Use [`grouped`]
+    /// rather than calling this directly. Backends without other users keep the default.
+    fn begin_group(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    /// End the compound operation started by [`I2cBus::begin_group`].
+    fn end_group(&mut self) {}
+}
+
+/// Ends a group when dropped, also while unwinding from a panic.
+struct GroupGuard<'a> {
+    bus: &'a mut dyn I2cBus,
+}
+
+impl Drop for GroupGuard<'_> {
+    fn drop(&mut self) {
+        self.bus.end_group();
+    }
+}
+
+/// Run `f` as one compound operation on `bus` ([`I2cBus::begin_group`]). The group ends
+/// when `f` returns or panics. If the bus cannot be taken, `f` does not run.
+pub fn grouped<T>(bus: &mut dyn I2cBus, f: impl FnOnce(&mut dyn I2cBus) -> Result<T>) -> Result<T> {
+    bus.begin_group()?;
+    let guard = GroupGuard { bus };
+    f(&mut *guard.bus)
 }
 
 fn unsupported<B: I2cBus + ?Sized>(bus: &B, addr: u8, what: &str) -> Error {
@@ -147,6 +183,12 @@ impl<B: I2cBus + ?Sized> I2cBus for Box<B> {
     }
     fn i2c_read(&mut self, addr: u8, buf: &mut [u8]) -> Result<()> {
         (**self).i2c_read(addr, buf)
+    }
+    fn begin_group(&mut self) -> Result<()> {
+        (**self).begin_group()
+    }
+    fn end_group(&mut self) {
+        (**self).end_group()
     }
 }
 
@@ -200,6 +242,12 @@ impl I2cBus for ReadOnly<'_> {
     }
     fn i2c_read(&mut self, addr: u8, buf: &mut [u8]) -> Result<()> {
         self.0.i2c_read(addr, buf)
+    }
+    fn begin_group(&mut self) -> Result<()> {
+        self.0.begin_group()
+    }
+    fn end_group(&mut self) {
+        self.0.end_group()
     }
 }
 
@@ -292,6 +340,12 @@ impl I2cBus for Recorder<'_> {
         });
         self.inner.i2c_read(addr, buf)
     }
+    fn begin_group(&mut self) -> Result<()> {
+        self.inner.begin_group()
+    }
+    fn end_group(&mut self) {
+        self.inner.end_group()
+    }
 }
 
 /// One recorded bus transaction of [`FakeI2c`].
@@ -360,11 +414,17 @@ impl I2cOp {
 pub type FakeHandler = Box<dyn FnMut(&I2cOp) -> Option<Vec<u8>> + Send>;
 
 /// In-memory bus for tests: devices are handlers keyed by address, and every transaction is
-/// recorded. An address with no handler does not acknowledge (`device_io`).
+/// recorded, together with the boundaries of every outermost [`grouped`] operation. An
+/// address with no handler does not acknowledge (`device_io`).
 #[derive(Default)]
 pub struct FakeI2c {
     devices: BTreeMap<u8, FakeHandler>,
     ops: Vec<I2cOp>,
+    /// Op index ranges of completed outermost groups.
+    groups: Vec<std::ops::Range<usize>>,
+    /// Nesting depth and start index of the open group.
+    group_depth: usize,
+    group_start: usize,
 }
 
 impl FakeI2c {
@@ -408,8 +468,33 @@ impl FakeI2c {
         self.ops.iter().filter(|o| o.is_write()).cloned().collect()
     }
 
+    /// Take the recorded transactions and forget the recorded groups.
     pub fn take_ops(&mut self) -> Vec<I2cOp> {
+        self.groups.clear();
+        self.group_start = 0;
         std::mem::take(&mut self.ops)
+    }
+
+    /// The transactions of every completed outermost group, in order.
+    pub fn groups(&self) -> Vec<Vec<I2cOp>> {
+        self.groups
+            .iter()
+            .map(|r| self.ops[r.clone()].to_vec())
+            .collect()
+    }
+
+    /// Write transactions that were sent outside any group.
+    pub fn ungrouped_writes(&self) -> Vec<I2cOp> {
+        self.ops
+            .iter()
+            .enumerate()
+            .filter(|(i, o)| {
+                o.is_write()
+                    && !self.groups.iter().any(|r| r.contains(i))
+                    && !(self.group_depth > 0 && *i >= self.group_start)
+            })
+            .map(|(_, o)| o.clone())
+            .collect()
     }
 
     fn run(&mut self, addr: u8, op: I2cOp) -> Result<Vec<u8>> {
@@ -512,6 +597,23 @@ impl I2cBus for FakeI2c {
         }
         Ok(())
     }
+    fn begin_group(&mut self) -> Result<()> {
+        if self.group_depth == 0 {
+            self.group_start = self.ops.len();
+        }
+        self.group_depth += 1;
+        Ok(())
+    }
+    fn end_group(&mut self) {
+        match self.group_depth {
+            0 => {}
+            1 => {
+                self.group_depth = 0;
+                self.groups.push(self.group_start..self.ops.len());
+            }
+            _ => self.group_depth -= 1,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -542,6 +644,28 @@ mod tests {
                 command: 0x01
             }]
         );
+    }
+
+    #[test]
+    fn groups_nest_and_end_on_error() {
+        let mut bus = FakeI2c::new().with_registers(0x58, []);
+        bus.write_byte_data(0x58, 0, 1).unwrap();
+        grouped(&mut bus, |b| {
+            b.write_byte_data(0x58, 1, 1)?;
+            grouped(b, |b| b.read_byte_data(0x58, 1))?;
+            b.write_byte_data(0x58, 2, 2)
+        })
+        .unwrap();
+        let err: Result<()> = grouped(&mut bus, |b| {
+            b.write_byte_data(0x58, 3, 3)?;
+            b.write_byte_data(0x59, 3, 3)
+        });
+        assert!(err.is_err());
+        let groups = bus.groups();
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].len(), 3);
+        assert_eq!(groups[1].len(), 2);
+        assert_eq!(bus.ungrouped_writes().len(), 1);
     }
 
     #[test]

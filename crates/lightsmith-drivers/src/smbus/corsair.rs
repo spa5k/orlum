@@ -79,7 +79,7 @@ impl CorsairDevice {
         ];
         let mut bus = self.host.lock();
         let addrs = [self.addr];
-        let mut g = Guard::new(&mut **bus, &addrs, DRIVER);
+        let mut g = Guard::new(&mut *bus, &addrs, DRIVER);
         for (r, v) in regs {
             check_write(r, v)?;
             g.write_byte_data(self.addr, r, v)?;
@@ -131,7 +131,7 @@ pub fn open(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result
     {
         let mut bus = host.lock();
         let addrs = [addr];
-        let mut g = Guard::new(&mut **bus, &addrs, DRIVER);
+        let mut g = Guard::new(&mut *bus, &addrs, DRIVER);
         if !corsair_signature(&mut g, addr).passed {
             return Err(Error::unsupported(format!(
                 "no Corsair Vengeance RGB controller at 0x{addr:02x} any more"

@@ -24,6 +24,14 @@
 //!   `0x01`. The ENE "save to flash" value `0xAA` is a forbidden constant.
 //! - The slot remap registers are writable only from [`remap_shared`], which runs only with
 //!   `[smbus] allow_remap = true` and after the mirror, Micron and device-string checks.
+//! - A pointer write and its data are one [`grouped`] operation, so the backend holds the
+//!   system SMBus mutex across both and no other program can move the pointer in between.
+//!   A failed pointer write is never followed by its data write.
+//! - After writing an apply register or a remap register, the pointer is parked on the
+//!   first direct-colour register before the bus is released, so a foreign byte write can
+//!   only change a colour, never apply-with-save or move a module.
+//! - While another lighting / SMBus program runs ([`super::conflicts`]), writes and remap
+//!   are refused with `ownership_conflict`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,7 +45,7 @@ use super::guard::{ENE_DRAM_ADDRESSES, ENE_MOBO_ADDRESSES, ENE_REMAP_TARGETS, Gu
 use super::host::Host;
 use super::probe::{ADDRESS_DELAY, ene_mirror, xtreem_mirror};
 use super::{REASON_SIGNATURE_MISMATCH, REASON_UNKNOWN_CONTROLLER, closed_error, mode_at};
-use crate::i2c::I2cBus;
+use crate::i2c::{I2cBus, grouped};
 use crate::{Device, Frame, check_frame_len};
 
 /// Driver name of ENE motherboard and DIMM controllers.
@@ -145,27 +153,53 @@ pub fn check_write(reg: u16, data: &[u8], remap: bool) -> Result<()> {
     }
 }
 
+/// Whether the pointer must not be left on `reg` when the bus is released: the apply
+/// registers (`0xAA` there saves to flash) and the remap registers (a value there moves a
+/// module to another address).
+pub fn must_park_after(reg: u16) -> bool {
+    matches!(
+        reg,
+        REG_APPLY | XTREEM_REG_APPLY | REG_SLOT_INDEX | REG_I2C_ADDRESS
+    )
+}
+
 /// One ENE controller at `addr`, reached through `bus` (a [`Guard`]).
 pub struct Ene<'a> {
     bus: &'a mut dyn I2cBus,
     addr: u8,
+    /// Harmless register the pointer is parked on after an apply or remap write.
+    park: u16,
 }
 
 impl<'a> Ene<'a> {
+    /// A controller whose pointer is parked on [`REG_COLORS_DIRECT`].
     pub fn new(bus: &'a mut dyn I2cBus, addr: u8) -> Self {
-        Self { bus, addr }
+        Self {
+            bus,
+            addr,
+            park: REG_COLORS_DIRECT,
+        }
     }
 
-    fn pointer(&mut self, reg: u16) -> Result<()> {
+    /// Park the pointer on `reg` (the layout's first direct-colour register).
+    pub fn with_park(mut self, reg: u16) -> Self {
+        debug_assert!(check_write(reg, &[0], false).is_ok() && !must_park_after(reg));
+        self.park = reg;
+        self
+    }
+
+    fn pointer_on(bus: &mut dyn I2cBus, addr: u8, reg: u16) -> Result<()> {
         // Word data goes low byte first on the wire, so swap: register high byte first.
-        self.bus
-            .write_word_data(self.addr, CMD_POINTER, reg.swap_bytes())
+        bus.write_word_data(addr, CMD_POINTER, reg.swap_bytes())
     }
 
-    /// Read one register.
+    /// Read one register: pointer write and data read as one group.
     pub fn read(&mut self, reg: u16) -> Result<u8> {
-        self.pointer(reg)?;
-        self.bus.read_byte_data(self.addr, CMD_READ)
+        let addr = self.addr;
+        grouped(self.bus, |b| {
+            Self::pointer_on(b, addr, reg)?;
+            b.read_byte_data(addr, CMD_READ)
+        })
     }
 
     /// Read `n` consecutive registers.
@@ -173,10 +207,19 @@ impl<'a> Ene<'a> {
         (0..n).map(|i| self.read(reg + i)).collect()
     }
 
+    /// Pointer write, data write and (after an apply or remap register) the park, as one
+    /// group. Runs inside an enclosing group too (a remap step).
     fn write_checked(&mut self, reg: u16, val: u8, remap: bool) -> Result<()> {
         check_write(reg, &[val], remap)?;
-        self.pointer(reg)?;
-        self.bus.write_byte_data(self.addr, CMD_WRITE, val)
+        let (addr, park) = (self.addr, self.park);
+        grouped(self.bus, |b| {
+            Self::pointer_on(b, addr, reg)?;
+            b.write_byte_data(addr, CMD_WRITE, val)?;
+            if must_park_after(reg) && !remap {
+                Self::pointer_on(b, addr, park)?;
+            }
+            Ok(())
+        })
     }
 
     /// Write one register.
@@ -188,8 +231,12 @@ impl<'a> Ene<'a> {
     /// back to one pointer + byte write per register (same address).
     pub fn write_block(&mut self, reg: u16, data: &[u8]) -> Result<()> {
         check_write(reg, data, false)?;
-        self.pointer(reg)?;
-        match self.bus.write_block_data(self.addr, CMD_BLOCK, data) {
+        let addr = self.addr;
+        let r = grouped(self.bus, |b| {
+            Self::pointer_on(b, addr, reg)?;
+            b.write_block_data(addr, CMD_BLOCK, data)
+        });
+        match r {
             Err(e) if e.code() == ErrorCode::Unsupported => {
                 for (i, b) in data.iter().enumerate() {
                     self.write(reg + i as u16, *b)?;
@@ -198,6 +245,15 @@ impl<'a> Ene<'a> {
             }
             other => other,
         }
+    }
+}
+
+/// First direct-colour register of an ENE model (where its pointer is parked).
+pub fn park_register(model: &EneModel) -> u16 {
+    if model.v2 {
+        REG_COLORS_DIRECT_V2
+    } else {
+        REG_COLORS_DIRECT
     }
 }
 
@@ -470,11 +526,14 @@ pub struct EneDevice {
 }
 
 impl EneDevice {
+    /// Run `f` on the controller. Refused with `ownership_conflict`, before anything is
+    /// sent, while another lighting / SMBus program runs.
     fn with_bus<T>(&self, f: impl FnOnce(&mut Ene<'_>) -> Result<T>) -> Result<T> {
+        self.host.check_conflicts()?;
         let mut bus = self.host.lock();
         let addrs = [self.addr];
-        let mut g = Guard::new(&mut **bus, &addrs, self.driver);
-        let mut ene = Ene::new(&mut g, self.addr);
+        let mut g = Guard::new(&mut *bus, &addrs, self.driver);
+        let mut ene = Ene::new(&mut g, self.addr).with_park(self.layout.direct_colors);
         f(&mut ene)
     }
 
@@ -610,8 +669,12 @@ fn answers(bus: &mut dyn I2cBus, addr: u8) -> bool {
 /// device-string checks. Before every step the shared address must still pass the mirror
 /// test and the target must not answer. Returns the addresses that now answer.
 ///
+/// Each step (slot index, new address, parking the pointers) is one [`grouped`] operation:
+/// the controllers still at the shared address and the moved one at its new address get
+/// their pointer parked on `park` (a direct-colour register) before the bus is released.
+///
 /// [`ENE_SHARED_ADDRESS`]: super::guard::ENE_SHARED_ADDRESS
-pub fn remap_shared(bus: &mut dyn I2cBus, pause: &dyn Fn(Duration)) -> Result<Vec<u8>> {
+pub fn remap_shared(bus: &mut dyn I2cBus, park: u16, pause: &dyn Fn(Duration)) -> Result<Vec<u8>> {
     let shared = super::guard::ENE_SHARED_ADDRESS;
     let mut g = Guard::new(bus, ENE_DRAM_ADDRESSES, ENE_DRIVER);
     let mut moved = Vec::new();
@@ -630,12 +693,23 @@ pub fn remap_shared(bus: &mut dyn I2cBus, pause: &dyn Fn(Duration)) -> Result<Ve
             }
         };
         let Some(target) = target else { break };
-        {
-            let mut ene = Ene::new(&mut g, shared);
-            ene.write_checked(REG_SLOT_INDEX, slot, true)?;
-            ene.write_checked(REG_I2C_ADDRESS, target << 1, true)?;
-        }
-        pause(ADDRESS_DELAY);
+        grouped(&mut g, |b| {
+            {
+                let mut ene = Ene::new(b, shared).with_park(park);
+                ene.write_checked(REG_SLOT_INDEX, slot, true)?;
+                ene.write_checked(REG_I2C_ADDRESS, target << 1, true)?;
+            }
+            // The controllers left at the shared address saw both pointer writes.
+            if let Err(e) = Ene::pointer_on(b, shared, park) {
+                tracing::debug!(bus = "smbus", driver = ENE_DRIVER, error = %e, "no controller left at the shared address to park");
+            }
+            pause(ADDRESS_DELAY);
+            // The moved controller keeps its pointer on the address register.
+            if let Err(e) = Ene::pointer_on(b, target, park) {
+                tracing::debug!(bus = "smbus", driver = ENE_DRIVER, address = target, error = %e, "moved controller did not take the pointer park");
+            }
+            Ok(())
+        })?;
         if answers(&mut g, target) {
             tracing::info!(
                 bus = "smbus",
@@ -712,7 +786,7 @@ fn caps() -> Caps {
 pub fn open_ene(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result<EneDevice> {
     let ident = {
         let mut bus = host.lock();
-        identify(&mut **bus, addr)?
+        identify(&mut *bus, addr)?
     };
     let leds: usize = ident.zones.iter().map(Zone::len).sum();
     let (vendor, name) = match ident.model.kind {
@@ -758,7 +832,7 @@ pub fn open_xtreem(host: Arc<Host>, id: DeviceId, addr: u8, location: String) ->
     {
         let mut bus = host.lock();
         let addrs = [addr];
-        let mut g = Guard::new(&mut **bus, &addrs, XTREEM_DRIVER);
+        let mut g = Guard::new(&mut *bus, &addrs, XTREEM_DRIVER);
         if !xtreem_mirror(&mut g, addr).passed {
             return Err(Error::unsupported(format!(
                 "no T-Force Xtreem controller at 0x{addr:02x} any more (mirror test failed)"
@@ -816,6 +890,19 @@ mod tests {
         assert!(check_write(0x800E, &[1, 2, 3], false).is_err());
         assert!(check_write(0x8000, &[1, 2, 3, 4], false).is_err());
         assert!(check_write(0xE12A, &[1, 2, 3], false).is_ok());
+    }
+
+    #[test]
+    fn park_registers_are_plain_colour_registers() {
+        for m in ENE_MODELS {
+            let r = park_register(m);
+            assert!(check_write(r, &[0], false).is_ok());
+            assert!(!must_park_after(r));
+        }
+        assert!(check_write(XTREEM_REG_COLORS_DIRECT, &[0], false).is_ok());
+        for r in [REG_APPLY, XTREEM_REG_APPLY, REG_SLOT_INDEX, REG_I2C_ADDRESS] {
+            assert!(must_park_after(r));
+        }
     }
 
     #[test]

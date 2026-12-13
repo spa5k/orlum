@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 use lightsmith_core::{Direction, ErrorCode, ModeSettings, Result, Rgb};
 
 use super::ene::{self, Ene};
+use super::fury;
+use super::guard::MemoryGeneration;
 use super::guard::{
     CORSAIR_ADDRESSES, ENE_DRAM_ADDRESSES, ENE_MOBO_ADDRESSES, FURY_ADDRESSES, Guard,
     SPD_ADDRESSES, XTREEM_ADDRESSES,
@@ -36,6 +38,12 @@ impl SharedBus {
     }
     fn ops(&self) -> Vec<I2cOp> {
         self.0.lock().unwrap().ops().to_vec()
+    }
+    fn groups(&self) -> Vec<Vec<I2cOp>> {
+        self.0.lock().unwrap().groups()
+    }
+    fn ungrouped_writes(&self) -> Vec<I2cOp> {
+        self.0.lock().unwrap().ungrouped_writes()
     }
 }
 
@@ -73,18 +81,32 @@ impl I2cBus for SharedBus {
     fn i2c_read(&mut self, addr: u8, buf: &mut [u8]) -> Result<()> {
         self.0.lock().unwrap().i2c_read(addr, buf)
     }
+    fn begin_group(&mut self) -> Result<()> {
+        self.0.lock().unwrap().begin_group()
+    }
+    fn end_group(&mut self) {
+        self.0.lock().unwrap().end_group()
+    }
 }
 
+/// Hosts over shared fakes. No program is ever reported running unless `conflict` is set.
 struct FakeBackend {
-    bus: SharedBus,
-    info: HostInfo,
+    hosts: Vec<(SharedBus, HostInfo)>,
+    conflict: Option<&'static str>,
 }
 
 impl Backend for FakeBackend {
     fn hosts(&self) -> Result<Vec<Host>> {
-        Ok(vec![
-            Host::new(self.info.clone(), Box::new(self.bus.clone())).with_pacer(Arc::new(|_| {})),
-        ])
+        let conflict = self.conflict;
+        Ok(self
+            .hosts
+            .iter()
+            .map(|(bus, info)| {
+                Host::new(info.clone(), Box::new(bus.clone()))
+                    .with_pacer(Arc::new(|_| {}))
+                    .with_conflict_check(Arc::new(move || conflict.map(str::to_owned)))
+            })
+            .collect())
     }
 }
 
@@ -106,21 +128,34 @@ fn amd_host(subsys_vendor: u16) -> HostInfo {
         pci_device: 0x790B,
         pci_subsys_vendor: subsys_vendor,
         pci_subsys_device: 0x7E00,
+        write_protection: None,
+    }
+}
+
+fn smbus_config(allow_remap: bool) -> SmbusConfig {
+    SmbusConfig {
+        enabled: true,
+        allow_remap,
+        ..SmbusConfig::default()
     }
 }
 
 fn setup(fake: FakeI2c, info: HostInfo, allow_remap: bool) -> (SmbusBus, SharedBus) {
+    setup_with_conflict(fake, info, allow_remap, None)
+}
+
+fn setup_with_conflict(
+    fake: FakeI2c,
+    info: HostInfo,
+    allow_remap: bool,
+    conflict: Option<&'static str>,
+) -> (SmbusBus, SharedBus) {
     let shared = SharedBus::new(fake);
-    let cfg = SmbusConfig {
-        enabled: true,
-        allow_remap,
-        module_dirs: Vec::new(),
-    };
     let bus = SmbusBus::with_backend(
-        &cfg,
+        &smbus_config(allow_remap),
         Box::new(FakeBackend {
-            bus: shared.clone(),
-            info,
+            hosts: vec![(shared.clone(), info)],
+            conflict,
         }),
     );
     (bus, shared)
@@ -128,6 +163,8 @@ fn setup(fake: FakeI2c, info: HostInfo, allow_remap: bool) -> (SmbusBus, SharedB
 
 const DDR4_SPD: [(u8, u8); 3] = [(0, 0x23), (1, 0x11), (2, 0x0C)];
 const DDR5_SPD: [(u8, u8); 3] = [(0, 0x51), (1, 0x18), (2, 0x00)];
+/// Bytes that classify as neither (e.g. a DDR4 EEPROM with page 1 selected).
+const UNKNOWN_SPD: [(u8, u8); 3] = [(0, 0x00), (1, 0x00), (2, 0x00)];
 
 /// Register model of an ENE (or Xtreem) controller.
 struct EneRegs {
@@ -506,6 +543,134 @@ fn ddr5_scan_skips_ddr4_families_and_pmic_addresses() {
     );
 }
 
+/// Two hosts (AMD port 0 with the DIMMs, a second host without SPDs) sharing one machine.
+fn two_hosts(a: FakeI2c, b: FakeI2c) -> (SmbusBus, SharedBus, SharedBus) {
+    let (a, b) = (SharedBus::new(a), SharedBus::new(b));
+    let mut second = amd_host(host::PCI_SUBSYS_ASUS);
+    second.port = 1;
+    let bus = SmbusBus::with_backend(
+        &smbus_config(false),
+        Box::new(FakeBackend {
+            hosts: vec![
+                (a.clone(), amd_host(host::PCI_SUBSYS_ASUS)),
+                (b.clone(), second),
+            ],
+            conflict: None,
+        }),
+    );
+    (bus, a, b)
+}
+
+/// Every DDR4 family address and the DDR5 PMIC range, populated so that a probe there
+/// would be acknowledged (and recorded).
+fn ddr4_family_devices(fake: FakeI2c) -> FakeI2c {
+    let mut fake = fake;
+    for a in (0x48..=0x4F)
+        .chain(0x58..=0x5F)
+        .chain(0x18..=0x1F)
+        .chain([0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x66, 0x67])
+        .chain(0x70..=0x77)
+    {
+        fake = fake.with_registers(a, [(0, 1)]);
+    }
+    fake
+}
+
+fn touched(ops: &[I2cOp], range: impl Fn(u8) -> bool) -> Vec<I2cOp> {
+    ops.iter().filter(|o| range(op_addr(o))).cloned().collect()
+}
+
+#[test]
+fn ddr5_with_unknown_slots_never_probes_ddr4_families_or_pmics_machine_wide() {
+    // Host A: one DDR5 hub and one unclassified slot. Host B (no SPD at all, like the AMD
+    // second port) still belongs to the DDR5 machine.
+    let a = ddr4_family_devices(
+        FakeI2c::new()
+            .with_registers(0x50, DDR5_SPD)
+            .with_registers(0x51, UNKNOWN_SPD),
+    );
+    let b = ddr4_family_devices(FakeI2c::new().with_registers(0x52, UNKNOWN_SPD));
+    let (bus, a, b) = two_hosts(a, b);
+    bus.scan().unwrap();
+    assert_eq!(bus.memory_generation().unwrap(), MemoryGeneration::Ddr5);
+    for fake in [&a, &b] {
+        let ops = fake.ops();
+        assert!(ops.iter().all(|o| !o.is_write()));
+        let ddr4_only = |x: u8| {
+            (0x48..=0x4F).contains(&x)
+                || (0x58..=0x5F).contains(&x)
+                || (0x18..=0x1F).contains(&x)
+                || (0x70..=0x77).contains(&x)
+                || (0x39..=0x3D).contains(&x)
+                || x == 0x66
+                || x == 0x67
+        };
+        assert!(touched(&ops, ddr4_only).is_empty(), "{ops:?}");
+    }
+    // Only the DDR5 slot of host A got a FURY DDR5 probe.
+    assert!(a.ops().iter().any(|o| op_addr(o) == 0x60));
+    assert!(!b.ops().iter().any(|o| (0x60..=0x67).contains(&op_addr(o))));
+
+    // The host handle refuses writes to the DDR5 ranges on this machine, without a Guard.
+    let bound = bus.bind().unwrap();
+    for (host, _) in &bound.hosts {
+        let mut lock = host.lock();
+        for addr in [0x10, 0x4E, 0x4F, 0x58, 0x5F, 0x50, 0x36] {
+            let e = lock.write_byte_data(addr, 0, 0).unwrap_err();
+            assert_eq!(e.reason(), Some(guard::REASON_PROTECTED_ADDRESS));
+        }
+    }
+    assert!(a.ops().iter().all(|o| !o.is_write()));
+}
+
+#[test]
+fn undetermined_machine_probes_no_dram_family_and_only_aura_0x40() {
+    let fake = ddr4_family_devices(
+        FakeI2c::new()
+            .with_registers(0x50, UNKNOWN_SPD)
+            .with_registers(0x51, UNKNOWN_SPD)
+            .with_device(
+                0x40,
+                EneRegs::ene("AUMA0-E6K5-0104", 3, &[(1, 0x85), (2, 0x86)], 0x1B).into_handler(),
+            ),
+    );
+    let (bus, fake) = setup(fake, amd_host(host::PCI_SUBSYS_ASUS), false);
+    let cands = bus.scan().unwrap();
+    assert_eq!(
+        bus.memory_generation().unwrap(),
+        MemoryGeneration::Undetermined
+    );
+    let ops = fake.ops();
+    for op in &ops {
+        let a = op_addr(op);
+        assert!(SPD_ADDRESSES.contains(&a) || a == 0x40, "{op:?}");
+    }
+    assert_eq!(cands.len(), 1);
+    assert_eq!(target(&cands[0]), Target::Ene { addr: 0x40 });
+}
+
+#[test]
+fn ddr4_machine_probes_aura_0x4e_and_corsair_low_range_only_after_a_nack() {
+    // Slot 0: Corsair at 0x58 (no 0x18 probe). Slot 1: nothing at 0x59, so 0x19 is read.
+    let fake = FakeI2c::new()
+        .with_registers(0x50, DDR4_SPD)
+        .with_registers(0x51, DDR4_SPD)
+        .with_registers(0x58, corsair_regs())
+        .with_registers(0x18, [(0, 0)])
+        .with_registers(0x19, [(0, 0)])
+        .with_registers(0x4E, [(0, 0)]);
+    let (bus, fake) = setup(fake, amd_host(host::PCI_SUBSYS_ASUS), false);
+    bus.scan().unwrap();
+    assert_eq!(bus.memory_generation().unwrap(), MemoryGeneration::Ddr4);
+    let ops = fake.ops();
+    assert!(
+        !ops.iter().any(|o| op_addr(o) == 0x18),
+        "0x18 probed after 0x58 answered"
+    );
+    assert!(ops.iter().any(|o| op_addr(o) == 0x19));
+    assert!(ops.iter().any(|o| op_addr(o) == 0x4E));
+}
+
 #[test]
 fn scan_without_backend_reports_the_reason_and_sends_nothing() {
     let bus = SmbusBus::with_backend(&SmbusConfig::default(), Box::new(FailingBackend));
@@ -573,6 +738,7 @@ fn ene_open_direct_frame_off_static_golden_bytes() {
     // Direct.
     dev.set_mode(mode(&*dev, "Direct"), &ModeSettings::default())
         .unwrap();
+    let (groups, ungrouped) = (fake.groups(), fake.ungrouped_writes());
     let ops = fake.take_ops();
     assert_eq!(
         ops,
@@ -597,8 +763,19 @@ fn ene_open_direct_frame_off_static_golden_bytes() {
                 command: 0x01,
                 value: 0x01
             },
+            // After the apply register the pointer is parked on the first colour register.
+            I2cOp::WriteWordData {
+                addr: 0x77,
+                command: 0x00,
+                value: 0x0080
+            },
         ]
     );
+    // Pointer + data (+ park) are one group each.
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0], ops[..2]);
+    assert_eq!(groups[1], ops[2..]);
+    assert!(ungrouped.is_empty());
     all.extend(ops);
 
     // One colour frame: R,B,G per LED, one 3-byte block each, no apply.
@@ -692,6 +869,102 @@ fn ene_open_direct_frame_off_static_golden_bytes() {
 
     assert!(dev.save_to_flash().is_err());
     assert_safe(&all, false);
+}
+
+#[test]
+fn ene_failed_pointer_write_is_never_followed_by_its_data() {
+    // A controller that acknowledges reads and data writes but refuses pointer writes.
+    let mut fake = FakeI2c::new().with_device(
+        0x77,
+        Box::new(|op| match op {
+            I2cOp::WriteWordData { .. } => None,
+            _ => Some(vec![0]),
+        }),
+    );
+    {
+        let addrs = [0x77];
+        let mut g = Guard::new(&mut fake, &addrs, "test");
+        let mut e = Ene::new(&mut g, 0x77);
+        assert!(e.write(ene::REG_MODE, 1).is_err());
+        assert!(e.write(ene::REG_APPLY, ene::APPLY_VAL).is_err());
+        assert!(e.write_block(ene::REG_COLORS_DIRECT, &[1, 2, 3]).is_err());
+        assert!(e.read(ene::REG_DEVICE_NAME).is_err());
+    }
+    let ops = fake.ops();
+    assert_eq!(ops.len(), 4);
+    assert!(
+        ops.iter()
+            .all(|o| matches!(o, I2cOp::WriteWordData { command: 0x00, .. })),
+        "{ops:?}"
+    );
+}
+
+#[test]
+fn ene_pointer_is_parked_after_every_apply() {
+    let (bus, fake, cands) = ene_dimm_machine(false);
+    let mut dev = open(&bus, candidate(&cands, 0x77)).unwrap();
+    fake.take_ops();
+    let settings = ModeSettings {
+        colors: vec![Rgb::new(1, 2, 3)],
+        ..ModeSettings::default()
+    };
+    dev.set_mode(mode(&*dev, "Static"), &settings).unwrap();
+    let groups = fake.groups();
+    assert!(fake.ungrouped_writes().is_empty());
+    let mut applies = 0;
+    for g in &groups {
+        if ene_writes(g, 0x77)
+            .iter()
+            .any(|(r, _)| *r == ene::REG_APPLY)
+        {
+            applies += 1;
+            // pointer, data, park: the pointer never stays on the apply register.
+            assert_eq!(g.len(), 3, "{g:?}");
+            assert_eq!(
+                g[2],
+                I2cOp::WriteWordData {
+                    addr: 0x77,
+                    command: 0x00,
+                    value: ene::REG_COLORS_DIRECT.swap_bytes()
+                }
+            );
+        }
+    }
+    assert_eq!(applies, 3);
+}
+
+#[test]
+fn ene_writes_and_remap_are_refused_while_another_tool_runs() {
+    let fake = FakeI2c::new()
+        .with_registers(0x50, DDR4_SPD)
+        .with_device(0x77, EneRegs::dimm().into_handler());
+    let (bus, fake) = setup_with_conflict(fake, amd_host(SUBSYS_MSI), false, Some("OpenRGB"));
+    let cands = bus.scan().unwrap();
+    let mut dev = open(&bus, candidate(&cands, 0x77)).unwrap();
+    fake.take_ops();
+    for e in [
+        dev.set_mode(mode(&*dev, "Direct"), &ModeSettings::default())
+            .unwrap_err(),
+        dev.write_frame(Frame::Rgb(&rgb_frame(5, |_| Rgb::WHITE)))
+            .unwrap_err(),
+    ] {
+        assert_eq!(e.code(), ErrorCode::OwnershipConflict);
+        assert_eq!(e.reason(), Some(conflicts::REASON_SMBUS_TOOL_RUNNING));
+        assert!(e.hint().unwrap().contains("OpenRGB"));
+    }
+    assert!(fake.ops().is_empty());
+
+    let (bus, fake) = setup_with_conflict(
+        remap_machine(),
+        amd_host(SUBSYS_MSI),
+        true,
+        Some("SignalRGB"),
+    );
+    let cands = bus.scan().unwrap();
+    let e = open(&bus, candidate(&cands, 0x77)).err().expect("refused");
+    assert_eq!(e.code(), ErrorCode::OwnershipConflict);
+    // Identification reads (pointer writes only); no remap register was written.
+    assert_safe(&fake.ops(), false);
 }
 
 #[test]
@@ -926,6 +1199,7 @@ fn ene_remap_with_opt_in_moves_dimms_and_rescans() {
     let err = open(&bus, candidate(&cands, 0x77)).err().expect("remapped");
     assert_eq!(err.reason(), Some(ene::REASON_REMAPPED));
     assert!(notified.load(Ordering::SeqCst));
+    let (groups, ungrouped) = (fake.groups(), fake.ungrouped_writes());
     let ops = fake.take_ops();
     assert_eq!(
         ene_writes(&ops, 0x77),
@@ -938,7 +1212,39 @@ fn ene_remap_with_opt_in_moves_dimms_and_rescans() {
     );
     assert_safe(&ops, true);
     for op in ops.iter().filter(|o| o.is_write()) {
-        assert_eq!(op_addr(op), 0x77, "remap wrote elsewhere: {op:?}");
+        // Besides 0x77, only the pointer park of a moved controller (0x8000, high byte
+        // first) at its new address.
+        assert!(
+            op_addr(op) == 0x77
+                || matches!(
+                    op,
+                    I2cOp::WriteWordData {
+                        addr: 0x70 | 0x71,
+                        command: 0x00,
+                        value: 0x0080
+                    }
+                ),
+            "remap wrote elsewhere: {op:?}"
+        );
+    }
+    // Every write of a remap step is inside one group, and each step ends with the pointers
+    // parked: at the shared address (while a controller is left there) and at the target.
+    assert!(ungrouped.is_empty());
+    let park = |addr| I2cOp::WriteWordData {
+        addr,
+        command: 0x00,
+        value: 0x0080,
+    };
+    let steps: Vec<Vec<I2cOp>> = groups
+        .into_iter()
+        .filter(|g| g.iter().any(|o| o.is_write()))
+        .filter(|g| g.len() > 2)
+        .collect();
+    assert_eq!(steps.len(), 2, "{steps:?}");
+    for (step, target) in steps.iter().zip([0x70u8, 0x71]) {
+        assert_eq!(step.last(), Some(&park(target)), "{step:?}");
+        assert!(step.contains(&park(0x77)), "{step:?}");
+        assert_eq!(ene_writes(step, 0x77).len(), 2);
     }
 
     let cands = bus.scan().unwrap();
@@ -1023,6 +1329,17 @@ fn xtreem_direct_frame_zigzag_golden_bytes() {
 // ---------------------------------------------------------------------------------------
 // Kingston FURY
 
+/// FURY byte writes `regs` as begin…end transactions of at most `fury::CHUNK_REGISTERS`.
+fn fury_chunks(regs: &[(u8, u8)]) -> Vec<(u8, u8)> {
+    let mut out = Vec::new();
+    for chunk in regs.chunks(fury::CHUNK_REGISTERS) {
+        out.push((0x08, 0x53));
+        out.extend_from_slice(chunk);
+        out.push((0x08, 0x44));
+    }
+    out
+}
+
 #[test]
 fn fury_ddr4_open_frame_off_golden_bytes() {
     let fake = FakeI2c::new()
@@ -1032,41 +1349,14 @@ fn fury_ddr4_open_frame_off_golden_bytes() {
     let cands = bus.scan().unwrap();
     fake.take_ops();
     let mut dev = open(&bus, candidate(&cands, 0x58)).unwrap();
+    // open(): signature and model re-read read-only, no begin/end, no write at all.
     let ops = fake.take_ops();
     assert_eq!(
         ops,
-        [
-            I2cOp::WriteByteData {
-                addr: 0x58,
-                command: 0x08,
-                value: 0x53
-            },
-            I2cOp::ReadWordData {
-                addr: 0x58,
-                command: 1
-            },
-            I2cOp::ReadWordData {
-                addr: 0x58,
-                command: 2
-            },
-            I2cOp::ReadWordData {
-                addr: 0x58,
-                command: 3
-            },
-            I2cOp::ReadWordData {
-                addr: 0x58,
-                command: 4
-            },
-            I2cOp::ReadWordData {
-                addr: 0x58,
-                command: 6
-            },
-            I2cOp::WriteByteData {
-                addr: 0x58,
-                command: 0x08,
-                value: 0x44
-            },
-        ]
+        [1u8, 2, 3, 4, 6].map(|command| I2cOp::ReadWordData {
+            addr: 0x58,
+            command
+        })
     );
     let mut all = ops;
     assert_eq!(dev.info().led_count(), 10);
@@ -1074,6 +1364,7 @@ fn fury_ddr4_open_frame_off_golden_bytes() {
 
     dev.set_mode(mode(&*dev, "Direct"), &ModeSettings::default())
         .unwrap();
+    let (groups, ungrouped) = (fake.groups(), fake.ungrouped_writes());
     let ops = fake.take_ops();
     assert_eq!(
         byte_writes(&ops, 0x58),
@@ -1088,18 +1379,33 @@ fn fury_ddr4_open_frame_off_golden_bytes() {
             (0x08, 0x44),
         ]
     );
+    // Each begin…end transaction is one mutex hold.
+    assert!(ungrouped.is_empty());
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0].len(), 3);
+    assert_eq!(groups[1].len(), 5);
     all.extend(ops);
 
     let colors = rgb_frame(10, |i| Rgb::new(i as u8, 0x10 + i as u8, 0x20 + i as u8));
     dev.write_frame(Frame::Rgb(&colors)).unwrap();
+    let (groups, ungrouped) = (fake.groups(), fake.ungrouped_writes());
     let ops = fake.take_ops();
-    let mut expected = vec![(0x08, 0x53)];
+    let mut regs = Vec::new();
     for i in 0..10u8 {
         let base = 0x50 + 3 * i;
-        expected.extend([(base, i), (base + 2, 0x20 + i), (base + 1, 0x10 + i)]);
+        regs.extend([(base, i), (base + 2, 0x20 + i), (base + 1, 0x10 + i)]);
     }
-    expected.push((0x08, 0x44));
-    assert_eq!(byte_writes(&ops, 0x58), expected);
+    assert_eq!(byte_writes(&ops, 0x58), fury_chunks(&regs));
+    // 30 colour registers in bounded transactions: 8 + 8 + 8 + 6, one hold each.
+    assert!(ungrouped.is_empty());
+    assert_eq!(
+        groups.iter().map(Vec::len).collect::<Vec<_>>(),
+        [10, 10, 10, 8]
+    );
+    for g in &groups {
+        assert_eq!(byte_writes(g, 0x58).first(), Some(&(0x08, 0x53)));
+        assert_eq!(byte_writes(g, 0x58).last(), Some(&(0x08, 0x44)));
+    }
     all.extend(ops);
 
     dev.write_frame(Frame::Rgb(&colors)).unwrap();
@@ -1108,32 +1414,26 @@ fn fury_ddr4_open_frame_off_golden_bytes() {
     dev.set_mode(mode(&*dev, "Off"), &ModeSettings::default())
         .unwrap();
     let ops = fake.take_ops();
-    assert_eq!(
-        byte_writes(&ops, 0x58),
-        [
-            (0x08, 0x53),
-            (0x0B, 0x00),
-            (0x08, 0x44),
-            (0x08, 0x53),
-            (0x09, 0x00),
-            (0x0C, 0x01),
-            (0x0D, 0x00),
-            (0x0E, 0x00),
-            (0x30, 0x01),
-            (0x31, 0x00),
-            (0x32, 0x00),
-            (0x33, 0x00),
-            (0x20, 0x00),
-            (0x08, 0x44),
-        ]
-    );
+    let mut expected = vec![(0x08, 0x53), (0x0B, 0x00), (0x08, 0x44)];
+    expected.extend(fury_chunks(&[
+        (0x09, 0x00),
+        (0x0C, 0x01),
+        (0x0D, 0x00),
+        (0x0E, 0x00),
+        (0x30, 0x01),
+        (0x31, 0x00),
+        (0x32, 0x00),
+        (0x33, 0x00),
+        (0x20, 0x00),
+    ]));
+    assert_eq!(byte_writes(&ops, 0x58), expected);
     all.extend(ops);
     assert!(dev.save_to_flash().is_err());
     assert_safe(&all, false);
 }
 
 #[test]
-fn fury_ddr5_has_twelve_leds_and_unknown_models_are_refused() {
+fn fury_ddr5_has_twelve_leds_and_unknown_models_are_refused_without_writing() {
     let fake = FakeI2c::new()
         .with_registers(0x50, DDR5_SPD)
         .with_registers(0x51, DDR5_SPD)
@@ -1144,27 +1444,91 @@ fn fury_ddr5_has_twelve_leds_and_unknown_models_are_refused() {
     let dev = open(&bus, candidate(&cands, 0x60)).unwrap();
     assert_eq!(dev.info().led_count(), 12);
     assert_eq!(dev.info().name, "Kingston FURY Renegade RGB DDR5");
-    fake.take_ops();
     let err = open(&bus, candidate(&cands, 0x61))
         .err()
         .expect("unknown model");
     assert_eq!(err.reason(), Some(REASON_UNKNOWN_CONTROLLER));
-    // The transaction is closed even on a refusal, and nothing else is written.
-    assert_eq!(byte_writes(&fake.ops(), 0x61), [(0x08, 0x53), (0x08, 0x44)]);
+    // Neither the scan nor either open() wrote anything.
+    assert!(fake.ops().iter().all(|o| !o.is_write()));
+}
+
+/// Something that acknowledges at a FURY address but shows no signature without a begin
+/// write (word reads return zeros), and counts every write it receives.
+fn silent_fury(writes: Arc<Mutex<u32>>) -> crate::i2c::FakeHandler {
+    Box::new(move |op| {
+        if op.is_write() {
+            *writes.lock().unwrap() += 1;
+        }
+        Some(vec![0, 0])
+    })
 }
 
 #[test]
-fn fury_without_signature_is_refused_after_closing_the_transaction() {
+fn fury_without_visible_signature_gets_zero_writes_in_scan_and_open() {
+    let writes = Arc::new(Mutex::new(0));
     let fake = FakeI2c::new()
         .with_registers(0x50, DDR4_SPD)
-        .with_registers(0x58, [(0, 0)]);
+        .with_device(0x58, silent_fury(Arc::clone(&writes)));
     let (bus, fake) = setup(fake, amd_host(SUBSYS_MSI), false);
     let cands = bus.scan().unwrap();
-    // Something answers at 0x58 (a candidate), but it is not a FURY controller.
-    fake.take_ops();
-    let err = open(&bus, candidate(&cands, 0x58)).err().expect("no FURY");
-    assert_eq!(err.reason(), Some(REASON_SIGNATURE_MISMATCH));
-    assert_eq!(byte_writes(&fake.ops(), 0x58), [(0x08, 0x53), (0x08, 0x44)]);
+    // An acknowledge alone creates no candidate.
+    assert!(
+        cands
+            .iter()
+            .all(|c| !matches!(target(c), Target::Fury { .. })),
+        "{cands:?}"
+    );
+    // The evidence was gathered read-only: two signature reads, model and extra registers.
+    let reads = fake
+        .ops()
+        .iter()
+        .filter(|o| matches!(o, I2cOp::ReadWordData { addr: 0x58, .. }))
+        .count();
+    assert_eq!(reads, 4 + 4 + 1 + probe::FURY_EXTRA_REGISTERS.len());
+
+    // Even a candidate made by hand (as an older scan did) is refused without a write, both
+    // when the scan saw no signature and when it claims to have seen one.
+    let host = bus.bind().unwrap().hosts[0].0.clone();
+    for signature_seen in [false, true] {
+        let c = Candidate::Smbus(SmbusCandidate {
+            id: device_id(host.info(), 0x58).unwrap(),
+            target: Target::Fury {
+                addr: 0x58,
+                slot: 0,
+                ddr5: false,
+                signature_seen,
+                slots: 1,
+            },
+            host: Arc::clone(&host),
+            shared: Arc::clone(&bus.shared),
+        });
+        let err = open(&bus, &c).err().expect("no FURY");
+        assert_eq!(err.reason(), Some(REASON_SIGNATURE_MISMATCH));
+    }
+    assert_eq!(*writes.lock().unwrap(), 0);
+    assert!(fake.ops().iter().all(|o| !o.is_write()));
+}
+
+#[test]
+fn fury_slots_count_verified_modules_only() {
+    let writes = Arc::new(Mutex::new(0));
+    let fake = FakeI2c::new()
+        .with_registers(0x50, DDR4_SPD)
+        .with_registers(0x51, DDR4_SPD)
+        .with_device(0x58, fury_device(0x23))
+        .with_device(0x59, silent_fury(Arc::clone(&writes)));
+    let (bus, _fake) = setup(fake, amd_host(SUBSYS_MSI), false);
+    let cands = bus.scan().unwrap();
+    assert_eq!(
+        target(candidate(&cands, 0x58)),
+        Target::Fury {
+            addr: 0x58,
+            slot: 0,
+            ddr5: false,
+            signature_seen: true,
+            slots: 1,
+        }
+    );
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1255,6 +1619,66 @@ fn all_drivers_are_experimental_and_gated_by_default() {
     assert!(matches!(find_claim(&bus, c), Some(Claim::Open(d)) if d.name() == ene::ENE_DRIVER));
     let c = candidate(&cands, 0x58);
     assert!(matches!(find_claim(&bus, c), Some(Claim::Gated(_))));
+}
+
+#[test]
+fn blanket_experimental_does_not_open_smbus_drivers() {
+    let (bus, fake) = setup(crowded_ddr4(), amd_host(host::PCI_SUBSYS_ASUS), false);
+    let cands = bus.scan().unwrap();
+    fake.take_ops();
+    // `[drivers] experimental = true` alone: every smbus candidate stays gated.
+    let gate = DriverGate {
+        experimental: true,
+        ..DriverGate::default()
+    };
+    let bus = WithGate(bus, gate);
+    assert!(!cands.is_empty());
+    for c in &cands {
+        let Some(Claim::Gated(d)) = find_claim(&bus, c) else {
+            panic!("an smbus driver opened under the blanket experimental switch");
+        };
+        assert!(d.requires_enable_by_name());
+        let err = crate::gated_error(d, d.identify(c).as_ref());
+        assert_eq!(err.reason(), Some(crate::REASON_EXPERIMENTAL_DISABLED));
+        assert!(err.hint().unwrap().contains("enabled by name"), "{err:?}");
+    }
+    let report = crate::detect(&[&bus as &dyn Bus]);
+    assert!(report.devices.is_empty());
+    assert!(fake.ops().is_empty(), "a gated driver touched the bus");
+
+    // Named, it opens; `disable` still wins.
+    let mut gate = DriverGate::allow_all();
+    gate.enable.insert(fury::DRIVER.to_owned());
+    let bus = WithGate(bus.0, gate);
+    assert!(matches!(
+        find_claim(&bus, candidate(&cands, 0x58)),
+        Some(Claim::Open(_))
+    ));
+    assert!(matches!(
+        find_claim(&bus, candidate(&cands, 0x77)),
+        Some(Claim::Gated(_))
+    ));
+    let mut gate = bus.1.clone();
+    gate.disable.insert(fury::DRIVER.to_owned());
+    let bus = WithGate(bus.0, gate);
+    assert!(matches!(
+        find_claim(&bus, candidate(&cands, 0x58)),
+        Some(Claim::Gated(_))
+    ));
+
+    // `buses()` gives the smbus bus a gate without the blanket switch (nothing is loaded or
+    // scanned by building it).
+    let mut cfg = DriversConfig::new();
+    cfg.gate.experimental = true;
+    cfg.smbus = Some(smbus_config(false));
+    let built = crate::buses(&cfg);
+    let smbus = built.iter().find(|b| b.name() == BUS).unwrap();
+    assert!(!smbus.gate().experimental);
+}
+
+#[test]
+fn piix4_aux_port_is_off_by_default() {
+    assert!(!SmbusConfig::default().piix4_aux_port);
 }
 
 #[test]

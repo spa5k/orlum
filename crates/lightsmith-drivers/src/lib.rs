@@ -220,9 +220,15 @@ impl DriverGate {
         }
     }
 
-    /// Whether `detector` may open devices.
+    /// Whether `detector` may open devices. A detector that
+    /// [requires enabling by name](Detector::requires_enable_by_name) counts only an
+    /// explicit `enable` entry, never the blanket `experimental` switch.
     pub fn allows(&self, detector: &dyn Detector) -> bool {
-        self.allows_named(detector.name(), detector.stability())
+        let name = detector.name();
+        if detector.requires_enable_by_name() {
+            return !self.disable.contains(name) && self.enable.contains(name);
+        }
+        self.allows_named(name, detector.stability())
     }
 }
 
@@ -235,6 +241,12 @@ pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
     let name = detector.name();
     let what = id.map_or_else(|| "this device".to_owned(), |id| format!("device '{id}'"));
     let (why, how) = match detector.stability() {
+        Stability::Experimental if detector.requires_enable_by_name() => (
+            format!("the driver '{name}' for {what} is experimental and switched off"),
+            format!(
+                "The '{name}' driver writes to the motherboard SMBus and has not been tested on real hardware. It must be enabled by name: `experimental = true` does not switch it on. To try it, add `enable = [\"{name}\"]` under `[drivers]` in config.toml and restart Lightsmith. Nothing was sent to the device."
+            ),
+        ),
         Stability::Experimental => (
             format!("the driver '{name}' for {what} is experimental and switched off"),
             format!(
@@ -262,6 +274,12 @@ pub trait Detector: Sync {
     /// only when the bus's [`DriverGate`] allows them.
     fn stability(&self) -> Stability {
         Stability::Verified
+    }
+
+    /// Whether only an explicit `[drivers] enable = ["<name>"]` entry switches this driver
+    /// on; the blanket `[drivers] experimental = true` does not (SMBus write drivers).
+    fn requires_enable_by_name(&self) -> bool {
+        false
     }
 
     /// Cheap check whether this detector claims `c`.
@@ -569,10 +587,15 @@ pub fn buses(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     buses_ungated(cfg)
         .into_iter()
         .map(|inner| {
-            Box::new(GatedBus {
-                inner,
-                gate: cfg.gate.clone(),
-            }) as Box<dyn Bus>
+            #[allow(unused_mut)]
+            let mut gate = cfg.gate.clone();
+            // SMBus write drivers count only explicit `enable` entries (their detectors also
+            // say so through `requires_enable_by_name`).
+            #[cfg(feature = "smbus")]
+            if inner.name() == smbus::BUS {
+                gate.experimental = false;
+            }
+            Box::new(GatedBus { inner, gate }) as Box<dyn Bus>
         })
         .collect()
 }
