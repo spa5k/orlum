@@ -87,8 +87,6 @@ public sealed partial class MainWindow : Window
 
         if (InstanceText is { } instanceText)
         {
-            InstanceBadgeText.Text = instanceText;
-            InstanceBadge.Visibility = Visibility.Visible;
             Title = $"Orlum ({instanceText})";
         }
 
@@ -189,11 +187,13 @@ public sealed partial class MainWindow : Window
         NavigateTo(new NavRequest(key));
     }
 
-    private void OnNavBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args) => App.Navigation.GoBack();
+    private void OnTitleBarBackRequested(TitleBar sender, object args) => App.Navigation.GoBack();
+
+    private void OnTitleBarPaneToggleRequested(TitleBar sender, object args) => NavView.IsPaneOpen = !NavView.IsPaneOpen;
 
     private void OnFrameNavigated(object sender, NavigationEventArgs e)
     {
-        NavView.IsBackEnabled = ContentFrame.CanGoBack;
+        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         ClearMessages();
         SyncSelection();
     }
@@ -260,9 +260,6 @@ public sealed partial class MainWindow : Window
                     case NavGroup.ThisPc:
                         menu.Add(Header("hdr:thispc", "This PC"));
                         break;
-                    case NavGroup.Lighting:
-                        menu.Add(Separator("sep:lighting"));
-                        break;
                 }
                 lastGroup = entry.Group;
             }
@@ -325,21 +322,37 @@ public sealed partial class MainWindow : Window
         {
             return h;
         }
-        var header = new NavigationViewItemHeader { Content = title };
+        // The template shows Content through a TextBlock (Text="{TemplateBinding Content}"), so Content stays a string
+        // and the quieter caption look (12 px, secondary) is applied to that TextBlock once the template is up: group
+        // headers should not read as one more item.
+        var header = new NavigationViewItemHeader { Content = title, Margin = new Thickness(0, 6, 0, 0) };
+        header.Loaded += (_, _) =>
+        {
+            if (FindChild<TextBlock>(header, "HeaderText") is { } text)
+            {
+                text.FontSize = 12;
+            }
+        };
         AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
         _items[key] = header;
         return header;
     }
 
-    private NavigationViewItemSeparator Separator(string key)
+    private static T? FindChild<T>(DependencyObject parent, string name) where T : FrameworkElement
     {
-        if (_items.TryGetValue(key, out var o) && o is NavigationViewItemSeparator s)
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
         {
-            return s;
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T t && t.Name == name)
+            {
+                return t;
+            }
+            if (FindChild<T>(child, name) is { } found)
+            {
+                return found;
+            }
         }
-        var sep = new NavigationViewItemSeparator();
-        _items[key] = sep;
-        return sep;
+        return null;
     }
 
     // ------------------------------------------------------------------ scene switcher in the pane
@@ -494,14 +507,6 @@ public sealed partial class MainWindow : Window
         var c = App.Connection;
         NavView.Visibility = c.IsConnected ? Visibility.Visible : Visibility.Collapsed;
         DisconnectedView.Visibility = c.IsConnected ? Visibility.Collapsed : Visibility.Visible;
-
-        var (key, text) = c.IsConnected
-            ? ("SystemFillColorSuccessBrush", $"Connected · v{c.Hello?.DaemonVersion}")
-            : c.IsConnecting
-                ? ("SystemFillColorCautionBrush", "Connecting…")
-                : ("SystemFillColorCriticalBrush", "Disconnected");
-        ConnectionDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[key];
-        ConnectionText.Text = text;
 
         if (c.IsConnected != _wasConnected)
         {

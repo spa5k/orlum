@@ -4,7 +4,7 @@
 <!--
     The shell (redesign task 3.2, design D2, D3): Mica, custom title bar, a navigation pane whose items are built
     from the connected devices (MainWindow.xaml.cs, Services/NavigationModel.cs), the scene switcher above the
-    footer items, a message area over the page, and the Disconnected page while the service is unavailable.
+    footer items, search in the title bar, a message area over the page, and the Disconnected page while the service is unavailable.
 -->
 <Window
     x:Class="Orlum.App.MainWindow"
@@ -12,6 +12,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls"
+    xmlns:services="using:Orlum.App.Services"
     Title="Orlum">
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -29,54 +30,69 @@
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchAccelerator" />
         </Grid.KeyboardAccelerators>
 
-        <!-- Custom title bar (drag region). Caption buttons are drawn by the system on the right. -->
-        <Grid x:Name="AppTitleBar" Height="48" Padding="16,0,140,0" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Image Source="ms-appx:///Assets/Orlum.png" Width="18" Height="18" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock Grid.Column="1" Text="Orlum" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Border x:Name="InstanceBadge" Style="{StaticResource StatusBadgeStyle}" Background="{ThemeResource SystemFillColorAttentionBrush}" Visibility="Collapsed">
-                    <TextBlock x:Name="InstanceBadgeText" Style="{StaticResource StatusBadgeTextStyle}" />
-                </Border>
-                <Ellipse x:Name="ConnectionDot" Width="8" Height="8" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                <TextBlock x:Name="ConnectionText" Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" />
-            </StackPanel>
-        </Grid>
+        <Grid.Resources>
+            <!-- One search result: icon, title, and where it lives (page › device). -->
+            <DataTemplate x:Key="SearchResultTemplate" x:DataType="services:SearchItem">
+                <Grid ColumnSpacing="12" Padding="0,6,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="32" Height="32" CornerRadius="6" Background="{ThemeResource LsInsetBrush}" VerticalAlignment="Center">
+                        <FontIcon Glyph="{x:Bind Icon}" FontSize="15" Foreground="{ThemeResource LsTextSecondaryBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource LsBodyTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind HasSubtitle}" Style="{StaticResource LsCaptionTextStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+        </Grid.Resources>
+
+        <!-- Title bar (system TitleBar control): back, pane toggle, app name on the left, search in the
+             middle, caption buttons drawn by the system on the right. Interactive content is passed through. -->
+        <TitleBar
+            x:Name="AppTitleBar"
+            Title="Orlum"
+            IsBackButtonVisible="True"
+            IsBackButtonEnabled="False"
+            IsPaneToggleButtonVisible="True"
+            BackRequested="OnTitleBarBackRequested"
+            PaneToggleRequested="OnTitleBarPaneToggleRequested">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/Orlum.png" />
+            </TitleBar.IconSource>
+            <!-- Search (task 4.11, design D9): MainWindow.Search.cs and Services/SearchIndex.cs. Ctrl+E or Ctrl+F focuses it. -->
+            <TitleBar.Content>
+                <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search devices, settings and scenes" QueryIcon="Find"
+                                UpdateTextOnSelect="False" MinWidth="420" MaxWidth="560" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                ItemTemplate="{StaticResource SearchResultTemplate}"
+                                AutomationProperties.Name="Search" AutomationProperties.HelpText="Find a page, a setting, a device or a scene (Ctrl+E)"
+                                TextChanged="OnSearchTextChanged" QuerySubmitted="OnSearchQuerySubmitted" GotFocus="OnSearchGotFocus" />
+            </TitleBar.Content>
+        </TitleBar>
 
         <NavigationView
             x:Name="NavView"
             Grid.Row="1"
             IsSettingsVisible="False"
-            IsBackButtonVisible="Auto"
+            IsBackButtonVisible="Collapsed"
             IsBackEnabled="False"
             PaneDisplayMode="Auto"
             OpenPaneLength="248"
             CompactModeThresholdWidth="640"
             ExpandedModeThresholdWidth="900"
-            IsPaneToggleButtonVisible="True"
+            IsPaneToggleButtonVisible="False"
             SelectionChanged="OnNavSelectionChanged"
-            BackRequested="OnNavBackRequested"
             PaneOpening="OnPaneChanged"
             PaneClosing="OnPaneChanged"
             DisplayModeChanged="OnNavDisplayModeChanged">
-            <!-- Search (task 4.11, design D9): MainWindow.Search.cs and Services/SearchIndex.cs. Ctrl+E or Ctrl+F focuses it. -->
-            <NavigationView.AutoSuggestBox>
-                <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search (Ctrl+E)" QueryIcon="Find" UpdateTextOnSelect="False"
-                                AutomationProperties.Name="Search" AutomationProperties.HelpText="Find a page, a setting, a device or a scene"
-                                TextChanged="OnSearchTextChanged" QuerySubmitted="OnSearchQuerySubmitted" GotFocus="OnSearchGotFocus" />
-            </NavigationView.AutoSuggestBox>
             <!-- The footer has a fixed height and a divider on top: NavigationView sizes the scrolling item list from the
                  footer's height when the pane is laid out, so a footer that grew later (a scene with preview dots) let the
                  last items run under it. Now the list always ends above the line. -->
             <NavigationView.PaneFooter>
-                <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource LsDividerBrush}" Padding="0,4,0,0">
-                    <controls:SceneSwitcher x:Name="SceneSwitcher" Margin="4,0,4,0" Height="64" />
-                </Border>
+                <controls:SceneSwitcher x:Name="SceneSwitcher" Margin="8,4,8,4" Height="60" />
             </NavigationView.PaneFooter>
 
             <Grid>

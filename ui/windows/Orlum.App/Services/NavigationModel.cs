@@ -9,12 +9,12 @@ public enum NavGroup
 {
     /// <summary>Home (top, no header).</summary>
     Top,
+    /// <summary>Lighting and Scenes, under Home (no header).</summary>
+    Lighting,
     /// <summary>"Devices": one item per connected device kind.</summary>
     Devices,
     /// <summary>"This PC": Cooling &amp; lights, System health.</summary>
     ThisPc,
-    /// <summary>Lighting and Scenes (after a separator, no header).</summary>
-    Lighting,
     /// <summary>Footer: Add a device, Settings (the scene switcher sits above them).</summary>
     Footer,
 }
@@ -67,8 +67,8 @@ public static class NavigationModel
         new HashSet<string>(StringComparer.Ordinal) { DeviceKinds.Motherboard, DeviceKinds.Cooler, DeviceKinds.FanHub };
 
     /// <summary>
-    /// Build the sidebar for devices given as (kind, has zones). Order: Home; Devices (tailored kinds, then every other
-    /// kind in <see cref="DeviceKinds.All"/> order, then unknown kinds alphabetically); This PC; Lighting; Scenes;
+    /// Build the sidebar for devices given as (kind, has zones). Order: Home; Lighting; Scenes; Devices (tailored kinds, then every other
+    /// kind in <see cref="DeviceKinds.All"/> order, then unknown kinds alphabetically); This PC;
     /// footer. <paramref name="devices"/> may contain offline devices: an item stays until the daemon removes the device.
     /// </summary>
     public static IReadOnlyList<NavEntry> Build(IEnumerable<(string Kind, bool HasZones)> devices)
@@ -76,6 +76,12 @@ public static class NavigationModel
         var list = devices.ToList();
         var kinds = list.Select(d => d.Kind).ToHashSet(StringComparer.Ordinal);
         var entries = new List<NavEntry> { new(NavKeys.Home, "Home", Glyphs.Home, NavGroup.Top) };
+        // Lighting and Scenes act on every device, so they sit with Home above the per-device groups.
+        if (list.Any(d => d.HasZones))
+        {
+            entries.Add(new(NavKeys.Lighting, "Lighting", Glyphs.Lighting, NavGroup.Lighting));
+        }
+        entries.Add(new(NavKeys.Scenes, "Scenes", Glyphs.Scenes, NavGroup.Lighting));
 
         foreach (var kind in DeviceKindOrder(kinds))
         {
@@ -89,11 +95,6 @@ public static class NavigationModel
         {
             entries.Add(new(NavKeys.Health, "System health", Glyphs.Health, NavGroup.ThisPc));
         }
-        if (list.Any(d => d.HasZones))
-        {
-            entries.Add(new(NavKeys.Lighting, "Lighting", Glyphs.Lighting, NavGroup.Lighting));
-        }
-        entries.Add(new(NavKeys.Scenes, "Scenes", Glyphs.Scenes, NavGroup.Lighting));
         entries.Add(new(NavKeys.AddDevice, "Add a device", Glyphs.Add, NavGroup.Footer));
         entries.Add(new(NavKeys.Settings, "Settings", Glyphs.Settings, NavGroup.Footer));
         return entries;
