@@ -448,6 +448,11 @@ impl Engine {
         if !matches!(status, DeviceStatus::Busy | DeviceStatus::AccessDenied) {
             return None;
         }
+        if status == DeviceStatus::Busy
+            && let Some(hint) = self.bridge_busy_hint(id)
+        {
+            return Some(hint);
+        }
         let detected = self.conflicts_cached().detected;
         let matching: Vec<_> = detected
             .iter()

@@ -77,6 +77,7 @@ impl RequestHandler for Engine {
         Box::new(ClientGuard {
             engine: self.me.clone(),
             id,
+            connection: client.connection,
         })
     }
 
@@ -165,6 +166,10 @@ impl RequestHandler for Engine {
             Request::HueForget(p) => self
                 .hue_forget(client, &p.bridge_id)
                 .map(Response::HueForget),
+            Request::BridgeConfig(p) => self.bridge_config(&p).map(Response::BridgeConfig),
+            Request::BridgeAttach(p) => self.bridge_attach(client, &p).map(Response::BridgeAttach),
+            Request::BridgePoll(p) => self.bridge_poll(client, &p).map(Response::BridgePoll),
+            Request::BridgeStatus(_) => self.bridge_status().map(Response::BridgeStatus),
             Request::Hello(_) | Request::EventsSubscribe(_) => Err(Error::internal(format!(
                 "'{}' is handled by the session layer",
                 request.method()
