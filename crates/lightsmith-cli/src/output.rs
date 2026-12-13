@@ -94,6 +94,18 @@ impl Output {
         let _ = stderr.flush();
     }
 
+    /// One plain line on `stderr` in human mode, and nothing with `--json` (stdout holds
+    /// only the envelope, stderr only errors). For progress notes such as "press the
+    /// button now".
+    pub fn note(&self, line: &str) {
+        if self.json {
+            return;
+        }
+        let mut stderr = io::stderr().lock();
+        let _ = writeln!(stderr, "{line}");
+        let _ = stderr.flush();
+    }
+
     /// `warning:` / `hint:` lines on `stderr` (human mode only; JSON puts them in the envelope).
     pub fn print_warnings(&self, warnings: &[Warning]) {
         if self.json || warnings.is_empty() {

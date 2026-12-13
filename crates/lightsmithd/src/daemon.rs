@@ -213,6 +213,7 @@ impl Daemon {
             config_warnings: warnings,
             effect_provider: Some(effect_provider),
             persistence: Some(persistence),
+            hue_backend: None,
         });
         for w in effect_warnings {
             engine.add_warning(w);

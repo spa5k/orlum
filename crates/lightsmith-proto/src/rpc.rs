@@ -10,10 +10,11 @@ use serde_json::{Map, Value};
 use crate::PROTOCOL_VERSION;
 use crate::types::{
     ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
-    HelloParams, Notification, OffParams, ProfilesDeleteParams, ProfilesListParams,
-    ProfilesLoadParams, ProfilesSaveParams, ProfilesSetMetaParams, PropertiesGetParams,
-    PropertiesSetParams, Request, ResizeZoneParams, Response, SetColorParams, SetEffectParams,
-    SetModeParams, StateGetParams, StatusParams, SubscribeParams,
+    HelloParams, HueDiscoverParams, HueForarParams, HueListParams, HuePairParams, Notification,
+    OffParams, ProfilesDeleteParams, ProfilesListParams, ProfilesLoadParams, ProfilesSaveParams,
+    ProfilesSetMetaParams, PropertiesGetParams, PropertiesSetParams, Request, ResizeZoneParams,
+    Response, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, StatusParams,
+    SubscribeParams,
 };
 
 /// JSON-RPC protocol version string.
@@ -266,6 +267,12 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         "properties.set" => {
             decode_params::<PropertiesSetParams>(&method, params).map(Request::PropertiesSet)
         }
+        "hue.discover" => {
+            decode_params::<HueDiscoverParams>(&method, params).map(Request::HueDiscover)
+        }
+        "hue.pair" => decode_params::<HuePairParams>(&method, params).map(Request::HuePair),
+        "hue.list" => decode_params::<HueListParams>(&method, params).map(Request::HueList),
+        "hue.forget" => decode_params::<HueForarParams>(&method, params).map(Request::HueForget),
         _ => Err(Error::unsupported(format!("unknown method '{method}'"))
             .with_reason("method_not_found")),
     };

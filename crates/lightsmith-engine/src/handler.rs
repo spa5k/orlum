@@ -159,6 +159,12 @@ impl RequestHandler for Engine {
             Request::DiagnosticsConflicts(_) => Ok(Response::Conflicts(self.conflicts())),
             Request::PropertiesGet(p) => self.properties_get(p).map(Response::PropertiesGet),
             Request::PropertiesSet(p) => self.properties_set(client, p).map(Response::Mutation),
+            Request::HueDiscover(p) => self.hue_discover(p).map(Response::HueBridges),
+            Request::HuePair(p) => self.hue_pair(client, p).map(Response::HuePair),
+            Request::HueList(_) => self.hue_list().map(Response::HueBridges),
+            Request::HueForget(p) => self
+                .hue_forget(client, &p.bridge_id)
+                .map(Response::HueForget),
             Request::Hello(_) | Request::EventsSubscribe(_) => Err(Error::internal(format!(
                 "'{}' is handled by the session layer",
                 request.method()

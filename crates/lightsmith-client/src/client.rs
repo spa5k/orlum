@@ -11,12 +11,13 @@ use lightsmith_proto::session::RequestHandler;
 use lightsmith_proto::types::{
     ClientInfo, ClientKind, ConflictsParams, ConflictsResult, DevicesGetParams, DevicesGetResult,
     DevicesListParams, DevicesListResult, DevicesRescanParams, DevicesRescanResult,
-    EffectsListParams, EffectsListResult, HelloResult, MutationResult, Notification, OffParams,
-    ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams, ProfilesListResult,
-    ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult, PropertiesGetParams,
-    PropertiesGetResult, PropertiesSetParams, Request, SetColorParams, SetEffectParams,
-    SetModeParams, StateGetParams, StateGetResult, StatusParams, StatusResult, SubscribeParams,
-    SubscribeResult,
+    EffectsListParams, EffectsListResult, HelloResult, HueBridgesResult, HueDiscoverParams,
+    HueForarParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
+    Notification, OffParams, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
+    ProfilesListResult, ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult,
+    PropertiesGetParams, PropertiesGetResult, PropertiesSetParams, Request, SetColorParams,
+    SetEffectParams, SetModeParams, StateGetParams, StateGetResult, StatusParams, StatusResult,
+    SubscribeParams, SubscribeResult,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -211,6 +212,31 @@ impl Client {
     /// `properties.set` (add-device-capabilities).
     pub async fn properties_set(&self, p: PropertiesSetParams) -> Result<MutationResult> {
         self.call(Request::PropertiesSet(p)).await
+    }
+
+    /// `hue.discover`: Hue bridges on the local network. A discovery can take up to
+    /// `timeout_ms` (3000 ms unless given), so the request timeout must cover it.
+    pub async fn hue_discover(&self, p: HueDiscoverParams) -> Result<HueBridgesResult> {
+        self.call(Request::HueDiscover(p)).await
+    }
+
+    /// `hue.pair`: one attempt. Fails with `permission_denied`, reason `link_button_not_pressed`,
+    /// until the bridge's link button was pressed; the caller retries.
+    pub async fn hue_pair(&self, p: HuePairParams) -> Result<HuePairResult> {
+        self.call(Request::HuePair(p)).await
+    }
+
+    /// `hue.list`: the bridges the daemon holds a key for.
+    pub async fn hue_list(&self) -> Result<HueBridgesResult> {
+        self.call(Request::HueList(HueListParams {})).await
+    }
+
+    /// `hue.forget`: remove the stored key of a paired bridge.
+    pub async fn hue_forget(&self, bridge_id: &str) -> Result<HueForgetResult> {
+        self.call(Request::HueForget(HueForarParams {
+            bridge_id: bridge_id.to_owned(),
+        }))
+        .await
     }
 
     pub async fn conflicts(&self) -> Result<ConflictsResult> {

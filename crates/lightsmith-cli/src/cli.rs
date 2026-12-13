@@ -141,6 +141,9 @@ pub enum Command {
     /// List, read or change device properties (battery, DPI, sensors, ...).
     Prop(crate::prop::PropArgs),
 
+    /// Find, pair with, list and forget Philips Hue bridges.
+    Hue(crate::hue::HueArgs),
+
     /// Serve the Model Context Protocol over stdio for AI agents (add --standalone to run
     /// without a daemon).
     Mcp,
