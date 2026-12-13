@@ -10,8 +10,10 @@
 //! `nvapi64.dll` ships with the NVIDIA display driver in System32. It is loaded at run time with
 //! `LOAD_LIBRARY_SEARCH_SYSTEM32`, and every function is resolved by its id through the DLL's
 //! only export, `nvapi_QueryInterface`. Only these functions are resolved: initialise/unload,
-//! GPU enumeration, name, PCI identifiers and bus, illumination device and zone info, and zone
-//! control get/set. Zone writes use the manual control mode on the *active* settings
+//! GPU enumeration, name, PCI identifiers and bus, illumination device and zone info, zone
+//! control get/set, and the plain I2C write/read used by GPU I2C lighting drivers (`i2c.rs`,
+//! called only by an enabled I2C driver such as `gigabyte_gpu`, never by `nvapi_illum`).
+//! Zone writes use the manual control mode on the *active* settings
 //! (`bDefault = 0`); the card's power-on default is never written, and the illumination
 //! *device* control (sync) setter is not resolved at all.
 //!
@@ -47,6 +49,8 @@ use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLi
 use windows::core::w;
 
 use self::ffi::*;
+
+pub(super) mod i2c;
 
 /// Driver name used with the `[drivers]` gate.
 pub(super) const DRIVER: &str = "nvapi_illum";
@@ -797,6 +801,9 @@ pub(super) struct NvApi {
     zones_info: Option<FnIllumZonesGetInfo>,
     zones_get: Option<FnIllumZonesControl>,
     zones_set: Option<FnIllumZonesControl>,
+    /// `NvAPI_I2CWriteEx` / `NvAPI_I2CReadEx` (`i2c.rs`); missing means no I2C.
+    i2c_write: Option<i2c::FnI2cEx>,
+    i2c_read: Option<i2c::FnI2cEx>,
 }
 
 // SAFETY: the struct holds a module handle and plain function pointers into that module,
@@ -863,6 +870,8 @@ impl NvApi {
                         zones_info: by_id(q, ID_GPU_CLIENT_ILLUM_ZONES_GET_INFO),
                         zones_get: by_id(q, ID_GPU_CLIENT_ILLUM_ZONES_GET_CONTROL),
                         zones_set: by_id(q, ID_GPU_CLIENT_ILLUM_ZONES_SET_CONTROL),
+                        i2c_write: by_id(q, i2c::ID_I2C_WRITE_EX),
+                        i2c_read: by_id(q, i2c::ID_I2C_READ_EX),
                     },
                 ))
             }
@@ -917,11 +926,11 @@ impl NvApi {
         Ok(bus)
     }
 
-    /// The physical GPU on PCI bus `bus` (the NVML GPU match).
-    pub(super) fn gpu_on_bus(&self, bus: u32) -> Result<Option<GpuHandle>> {
-        for gpu in self.gpus()? {
+    /// The physical GPU on PCI bus `bus` (the NVML GPU match) and its enumeration index.
+    pub(super) fn gpu_on_bus(&self, bus: u32) -> Result<Option<(GpuHandle, usize)>> {
+        for (index, gpu) in self.gpus()?.into_iter().enumerate() {
             if self.bus_id(gpu).ok() == Some(bus) {
-                return Ok(Some(gpu));
+                return Ok(Some((gpu, index)));
             }
         }
         Ok(None)
@@ -1091,13 +1100,16 @@ pub(super) struct Board {
     pub model: Option<String>,
     /// Present only when the GPU reports at least one controllable zone.
     pub illumination: Option<Illumination>,
+    /// The matching NVAPI GPU and its enumeration index (for I2C drivers).
+    pub gpu: Option<(GpuHandle, usize)>,
 }
 
-/// Find the NVAPI GPU on NVML's PCI bus `bus` and read its partner and zones. Never fails:
-/// a missing GPU or failed query leaves the device exactly as NVML describes it.
-pub(super) fn probe_board(api: &Arc<NvApi>, bus: u32, id: &DeviceId) -> Board {
-    let gpu = match api.gpu_on_bus(bus) {
-        Ok(Some(gpu)) => gpu,
+/// Find the NVAPI GPU on NVML's PCI bus `bus` and read its partner and, with `illum` (the
+/// `nvapi_illum` driver allowed), its illumination zones. Never fails: a missing GPU or failed
+/// query leaves the device exactly as NVML describes it.
+pub(super) fn probe_board(api: &Arc<NvApi>, bus: u32, id: &DeviceId, illum: bool) -> Board {
+    let (gpu, gpu_index) = match api.gpu_on_bus(bus) {
+        Ok(Some(found)) => found,
         Ok(None) => {
             tracing::info!(device_id = %id, bus = "os", driver = DRIVER, pci_bus = bus, "no NVAPI GPU on this PCI bus");
             return Board::default();
@@ -1114,6 +1126,13 @@ pub(super) fn probe_board(api: &Arc<NvApi>, bus: u32, id: &DeviceId) -> Board {
             tracing::debug!(device_id = %id, bus = "os", driver = DRIVER, error = %e, "no PCI identifiers")
         })
         .ok();
+    if !illum {
+        return Board {
+            model,
+            illumination: None,
+            gpu: Some((gpu, gpu_index)),
+        };
+    }
     let zones = match api.illum_zones_control(gpu) {
         Ok(ctrl) => {
             let mut zones = match api.illum_zones_info(gpu) {
@@ -1141,6 +1160,7 @@ pub(super) fn probe_board(api: &Arc<NvApi>, bus: u32, id: &DeviceId) -> Board {
             zones,
             last: None,
         }),
+        gpu: Some((gpu, gpu_index)),
     }
 }
 

@@ -180,6 +180,13 @@ impl DriversSection {
     }
 }
 
+/// `[gigabyte_gpu]`: the experimental Gigabyte graphics-card lighting driver.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GigabyteGpuConfig {
+    /// `[gigabyte_gpu.layout]`: `"<svid>:<ssid>" = "<layout>"`, valid entries only.
+    pub layouts: lightsmith_drivers::gpu_i2c::gigabyte::LayoutOverrides,
+}
+
 /// `[zones."<device-id>"]` tables: device id (as written, unknown ids kept) to zone name
 /// to LED count. Counts are kept as written; the engine clamps them to the zone's range.
 pub type ZonesConfig = BTreeMap<String, BTreeMap<String, usize>>;
@@ -211,6 +218,8 @@ pub struct EngineConfig {
     pub elgato: NetLightConfig,
     /// `[nanoleaf]`: Nanoleaf panels (add-broad-device-support D9).
     pub nanoleaf: NetLightConfig,
+    /// `[gigabyte_gpu]`: layout overrides for Gigabyte graphics-card lighting.
+    pub gigabyte_gpu: GigabyteGpuConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -314,6 +323,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "govee" => load_net_light("govee", value, &mut cfg.govee, &mut warnings),
             "elgato" => load_net_light("elgato", value, &mut cfg.elgato, &mut warnings),
             "nanoleaf" => load_net_light("nanoleaf", value, &mut cfg.nanoleaf, &mut warnings),
+            "gigabyte_gpu" => load_gigabyte_gpu(value, &mut cfg.gigabyte_gpu, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -419,6 +429,50 @@ fn load_sensors(value: &toml::Value, out: &mut SensorsConfig, warnings: &mut Vec
                 )),
             },
             _ => warnings.push(unknown(&format!("sensors.{k}"))),
+        }
+    }
+}
+
+fn load_gigabyte_gpu(
+    value: &toml::Value,
+    out: &mut GigabyteGpuConfig,
+    warnings: &mut Vec<Warning>,
+) {
+    use lightsmith_drivers::gpu_i2c::{gigabyte::LayoutChoice, parse_subsystem};
+    let Some(t) = expect_table("gigabyte_gpu", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        if k != "layout" {
+            warnings.push(unknown(&format!("gigabyte_gpu.{k}")));
+            continue;
+        }
+        let Some(layouts) = expect_table("gigabyte_gpu.layout", v, warnings) else {
+            continue;
+        };
+        for (sub, layout) in layouts {
+            let key = format!("gigabyte_gpu.layout.\"{sub}\"");
+            let Ok(id) = parse_subsystem(sub) else {
+                warnings.push(
+                    warning(
+                        "config_invalid",
+                        format!("{key}: not a PCI subsystem id; entry ignored"),
+                    )
+                    .with_hint(
+                        "Keys are subsystem ids such as \"1458:4183\" (see the GPU's model).",
+                    ),
+                );
+                continue;
+            };
+            match layout.as_str().and_then(LayoutChoice::from_name) {
+                Some(choice) => {
+                    out.layouts.insert(id, choice);
+                }
+                None => warnings.push(
+                    invalid(&key, layout, "a layout name", "the built-in layout")
+                        .with_hint(&format!("Layouts: {}.", LayoutChoice::names())),
+                ),
+            }
         }
     }
 }
@@ -981,5 +1035,43 @@ mod net_light_tests {
         assert!(!cfg.elgato.enabled);
         assert_eq!(cfg.elgato.device.len(), 1);
         assert_eq!(cfg.elgato.device[0].token, None);
+    }
+}
+
+#[cfg(test)]
+mod gigabyte_gpu_tests {
+    use super::*;
+    use lightsmith_drivers::gpu_i2c::gigabyte::{Layout, LayoutChoice};
+
+    #[test]
+    fn layout_overrides() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        assert!(cfg.gigabyte_gpu.layouts.is_empty());
+        let (cfg, warnings) = load_str(
+            "[gigabyte_gpu.layout]\n\"1458:4183\" = \"gaming\"\n\"1458:41CA\" = \"none\"\n",
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(
+            cfg.gigabyte_gpu.layouts.get(&(0x1458, 0x4183)),
+            Some(&LayoutChoice::Layout(Layout::Gaming))
+        );
+        assert_eq!(
+            cfg.gigabyte_gpu.layouts.get(&(0x1458, 0x41ca)),
+            Some(&LayoutChoice::Disabled)
+        );
+        // Bad keys, bad values and unknown keys warn and are ignored.
+        let (cfg, warnings) = load_str(
+            "[gigabyte_gpu]\nbogus = 1\n[gigabyte_gpu.layout]\n\"4183\" = \"gaming\"\n\"1458:4183\" = \"rainbow\"\n\"1458:4184\" = 3\n",
+        );
+        assert_eq!(warnings.len(), 4, "{warnings:?}");
+        assert!(cfg.gigabyte_gpu.layouts.is_empty());
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.hint.as_deref().is_some_and(|h| h.contains("all_zones")))
+        );
+        let (_, warnings) = load_str("[gigabyte_gpu]\nlayout = \"gaming\"\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
     }
 }

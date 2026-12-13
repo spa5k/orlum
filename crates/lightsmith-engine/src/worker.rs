@@ -36,6 +36,14 @@ pub(crate) type ReadReply = Result<BTreeMap<String, ParamValue>>;
 
 /// The device description the engine publishes: the driver's info with its property
 /// descriptors (add-device-capabilities design D4).
+/// The `ok` status of an open device, with the driver's hint if it has one.
+pub(crate) fn ok_status(dev: &dyn Device) -> StatusInfo {
+    match dev.status_hint() {
+        Some(hint) => StatusInfo::ok().with_hint(hint),
+        None => StatusInfo::ok(),
+    }
+}
+
 pub(crate) fn published_info(dev: &dyn Device) -> DeviceInfo {
     let mut info = dev.info().clone();
     info.properties = dev.properties();
@@ -969,12 +977,17 @@ impl Worker {
         self.read_failures = 0;
         if self.read_error {
             self.read_error = false;
-            if self.shared().set_status(StatusInfo::ok()) {
+            if self.shared().set_status(self.ok_status()) {
                 self.ctx.events.publish(Notification::DeviceChanged {
                     device: self.shared().summary(),
                 });
             }
         }
+    }
+
+    /// `ok`, with the open device's hint.
+    fn ok_status(&self) -> StatusInfo {
+        self.dev.as_deref().map_or_else(StatusInfo::ok, ok_status)
     }
 
     fn next_frame_at(&self) -> Option<Instant> {
@@ -1017,7 +1030,7 @@ impl Worker {
         self.recovering = false;
         self.error_episode = false;
         self.backoff.reset();
-        if self.shared().set_status(StatusInfo::ok()) {
+        if self.shared().set_status(self.ok_status()) {
             self.ctx.events.publish(Notification::DeviceChanged {
                 device: self.shared().summary(),
             });
