@@ -13,6 +13,7 @@ use lightsmith_core::{DeviceKind, ErrorCode, Rgb, ZoneShape};
 
 use super::proto::{self, ControllerData, HEADER_LEN, Header, build, id};
 use super::*;
+use crate::test_net::ClosedPort;
 use crate::{Device, detect};
 
 #[derive(Default)]
@@ -31,9 +32,11 @@ struct FakeServer {
     addr: SocketAddr,
     state: Arc<Mutex<FakeState>>,
     stop: Arc<AtomicBool>,
-    streams: Arc<Mutex<Vec<TcpStream>>>,
     accept: Option<JoinHandle<()>>,
 }
+
+/// How often an idle fake connection checks whether the server is shutting down.
+const STOP_POLL: Duration = Duration::from_millis(10);
 
 impl FakeServer {
     fn start(server_version: u32, controllers: Vec<ControllerData>) -> Self {
@@ -46,20 +49,24 @@ impl FakeServer {
             ..FakeState::default()
         }));
         let stop = Arc::new(AtomicBool::new(false));
-        let streams = Arc::new(Mutex::new(Vec::new()));
         let accept = {
-            let (state, stop, streams) = (state.clone(), stop.clone(), streams.clone());
+            let (state, stop) = (state.clone(), stop.clone());
             std::thread::spawn(move || {
+                let mut conns = Vec::new();
                 while !stop.load(Ordering::SeqCst) {
                     match listener.accept() {
                         Ok((s, _)) => {
                             s.set_nonblocking(false).expect("blocking");
-                            streams.lock().unwrap().push(s.try_clone().expect("clone"));
-                            let state = state.clone();
-                            std::thread::spawn(move || serve(s, &state));
+                            s.set_read_timeout(Some(STOP_POLL)).expect("timeout");
+                            let (state, stop) = (state.clone(), stop.clone());
+                            conns.push(std::thread::spawn(move || serve(s, &state, &stop)));
                         }
                         Err(_) => std::thread::sleep(Duration::from_millis(5)),
                     }
+                }
+                drop(listener);
+                for c in conns {
+                    c.join().expect("connection thread");
                 }
             })
         };
@@ -67,7 +74,6 @@ impl FakeServer {
             addr,
             state,
             stop,
-            streams,
             accept: Some(accept),
         }
     }
@@ -76,14 +82,12 @@ impl FakeServer {
         self.addr.port()
     }
 
-    /// Stop listening and close every connection.
+    /// Stop listening and close every connection. Each connection thread closes its own
+    /// socket, and this returns once all of them have.
     fn shut_down(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(t) = self.accept.take() {
             t.join().expect("accept thread");
-        }
-        for s in self.streams.lock().unwrap().drain(..) {
-            let _ = s.shutdown(std::net::Shutdown::Both);
         }
     }
 
@@ -109,17 +113,41 @@ impl Drop for FakeServer {
     }
 }
 
-fn serve(mut s: TcpStream, state: &Mutex<FakeState>) {
+/// Fill `buf`, or return false at end of file, on an error, or once `stop` is set.
+fn read_full(s: &mut TcpStream, buf: &mut [u8], stop: &AtomicBool) -> bool {
+    let mut got = 0;
+    while got < buf.len() {
+        match s.read(&mut buf[got..]) {
+            Ok(0) => return false,
+            Ok(n) => got += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                if stop.load(Ordering::SeqCst) {
+                    return false;
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+fn serve(mut s: TcpStream, state: &Mutex<FakeState>, stop: &AtomicBool) {
     loop {
         let mut hdr = [0u8; HEADER_LEN];
-        if s.read_exact(&mut hdr).is_err() {
+        if !read_full(&mut s, &mut hdr, stop) {
             return;
         }
         let Ok(h) = Header::decode(&hdr) else {
             return;
         };
         let mut payload = vec![0u8; h.size as usize];
-        if s.read_exact(&mut payload).is_err() {
+        if !read_full(&mut s, &mut payload, stop) {
             return;
         }
         let mut st = state.lock().unwrap();
@@ -287,17 +315,18 @@ fn server_going_away_marks_devices_offline() {
     devices[1]
         .write_frame(Frame::Rgb(&frame))
         .expect("first frame");
+    // The first frame reached the server before it goes away.
+    assert_eq!(srv.wait_received(2).len(), 2);
     srv.shut_down();
-
-    let mut err = None;
-    for _ in 0..500 {
-        if let Err(e) = devices[1].write_frame(Frame::Rgb(&frame)) {
-            err = Some(e);
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    let err = err.expect("writes fail once the server is gone");
+    // Wait for the server's close to reach the client, then the very next frame fails.
+    lock(&bus.link.state)
+        .client
+        .as_ref()
+        .expect("still connected")
+        .wait_for_peer_close();
+    let err = devices[1]
+        .write_frame(Frame::Rgb(&frame))
+        .expect_err("writes fail once the server is gone");
     assert_eq!(err.code(), ErrorCode::DeviceIo);
     assert_eq!(err.reason(), Some("offline"));
     // The sibling sees the dropped connection too.
@@ -342,10 +371,8 @@ fn unsolicited_list_update_is_skipped_and_triggers_rescan() {
 
 #[test]
 fn no_server_scans_empty() {
-    let port = {
-        let l = TcpListener::bind("127.0.0.1:0").expect("bind");
-        l.local_addr().expect("addr").port()
-    };
+    let closed = ClosedPort::new();
+    let port = closed.port();
     assert!(bus(port).scan().expect("scan").is_empty());
 }
 
@@ -391,10 +418,8 @@ fn natively_driven_controller_is_skipped() {
 
 #[test]
 fn timer_requests_rescans() {
-    let port = {
-        let l = TcpListener::bind("127.0.0.1:0").expect("bind");
-        l.local_addr().expect("addr").port()
-    };
+    let closed = ClosedPort::new();
+    let port = closed.port();
     let bus = bus_with(port, DriverGate::allow_all(), Duration::from_millis(20));
     let calls = Arc::new(AtomicUsize::new(0));
     let c = calls.clone();

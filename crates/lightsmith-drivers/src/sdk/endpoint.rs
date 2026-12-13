@@ -294,11 +294,9 @@ mod tests {
             .call(Method::Get, "https://localhost:1/", None)
             .expect_err("https");
         assert_eq!(e.reason(), Some("not_loopback"));
-        // A port nobody listens on (bound, then closed).
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .expect("port")
-            .port();
+        // A port nobody listens on, held for the test so no parallel test can take it.
+        let closed = crate::test_net::ClosedPort::new();
+        let port = closed.port();
         let e = http
             .call(Method::Get, &format!("http://127.0.0.1:{port}/"), None)
             .expect_err("closed");
