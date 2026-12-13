@@ -27,6 +27,7 @@ use crate::config::{EngineConfig, OnExit, ZonesConfig};
 use crate::diagnostics::conflicts::ConflictState;
 use crate::events::{EventBus, Subscription, lock};
 use crate::hooks::{DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, StatePersistence};
+use crate::hue::{DriverHueBackend, HueBackend};
 use crate::worker::{self, WorkerCtx, WorkerShared};
 use crate::zones::{self as zone_counts, CountOrigin};
 
@@ -74,6 +75,9 @@ pub struct EngineOptions {
     pub config_warnings: Vec<Warning>,
     pub effect_provider: Option<Arc<dyn EffectProvider>>,
     pub persistence: Option<Arc<dyn StatePersistence>>,
+    /// Bridge access behind `hue.discover`/`hue.pair`/`hue.list`/`hue.forget`. `None` uses
+    /// the Hue driver with the key store under `<data_root>\hue`; tests pass a fake.
+    pub hue_backend: Option<Arc<dyn HueBackend>>,
 }
 
 pub(crate) struct Store {
@@ -102,6 +106,8 @@ pub struct Engine {
     config: EngineConfig,
     pub(crate) effect_provider: Option<Arc<dyn EffectProvider>>,
     pub(crate) persistence: Option<Arc<dyn StatePersistence>>,
+    /// Philips Hue bridge access for the `hue.*` methods (see [`crate::hue`]).
+    pub(crate) hue: Arc<dyn HueBackend>,
     pub(crate) started_at: OffsetDateTime,
     pub(crate) started: Instant,
     buses: Vec<Box<dyn Bus>>,
@@ -143,6 +149,7 @@ impl Engine {
             capabilities::EVENTS.to_owned(),
             capabilities::ZONE_RESIZE.to_owned(),
             capabilities::PROPERTIES.to_owned(),
+            capabilities::HUE.to_owned(),
         ];
         if opts.effect_provider.is_some() {
             caps.push(capabilities::STATE_EFFECT.to_owned());
@@ -157,6 +164,10 @@ impl Engine {
         // A named test instance only ever sees the virtual bus.
         let mut drivers_cfg = DriversConfig::new().with_virtual(virt);
         drivers_cfg.gate = opts.config.drivers.gate();
+        // `[hue]` plus the key store folder `<data_root>\hue`. Pairing (`hue.*`) works in
+        // every mode and also while `enabled` is false.
+        let mut hue_cfg = opts.config.hue.clone();
+        hue_cfg.store_dir = opts.paths.root().join("hue");
         if opts.instance.is_none() {
             if opts.config.buses.hid {
                 let mut hid = opts.config.hid.clone();
@@ -177,7 +188,13 @@ impl Engine {
                 elgato: opts.config.elgato.clone(),
                 nanoleaf: opts.config.nanoleaf.clone(),
             };
+            // TODO(manager): drivers_cfg.hue = Some(hue_cfg.clone());
         }
+        // The default backend is the Hue driver; a host (or a test) may supply its own.
+        let hue: Arc<dyn HueBackend> = match opts.hue_backend {
+            Some(backend) => backend,
+            None => Arc::new(DriverHueBackend::new(hue_cfg)),
+        };
         // The `os` bus is read-only (host and GPU sensors). A named test instance scans it
         // only when `[sensors] enabled = true` is written explicitly.
         #[cfg(windows)]
@@ -208,6 +225,7 @@ impl Engine {
             config: opts.config,
             effect_provider: opts.effect_provider,
             persistence: opts.persistence,
+            hue,
             started_at: now,
             started: Instant::now(),
             buses,

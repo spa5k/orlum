@@ -91,6 +91,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
         config_warnings,
         effect_provider: Some(effect_provider),
         persistence: None,
+        hue_backend: None,
     });
     for w in effect_warnings {
         engine.add_warning(w);

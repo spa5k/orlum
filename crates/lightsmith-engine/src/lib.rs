@@ -7,6 +7,7 @@ mod engine;
 pub mod events;
 mod handler;
 pub mod hooks;
+mod hue;
 pub mod ownership;
 pub mod persist;
 mod props;
@@ -22,4 +23,5 @@ pub use handler::{WAIT_BOUND, summary_of};
 pub use hooks::{
     DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, FrameSink, StatePersistence,
 };
+pub use hue::HueBackend;
 pub use worker::COMMAND_QUEUE_CAPACITY;

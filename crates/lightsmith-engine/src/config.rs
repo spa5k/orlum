@@ -13,6 +13,7 @@ use std::str::FromStr;
 
 use lightsmith_core::{DeviceId, Error, Result};
 use lightsmith_drivers::hid::HidConfig;
+use lightsmith_drivers::net::hue::{HueBridgeConfig, HueConfig};
 use lightsmith_drivers::net::lights::{NetLightConfig, NetLightDeviceConfig};
 use lightsmith_drivers::net::openrgb::OpenRgbConfig;
 use lightsmith_drivers::net::{WledConfig, WledDeviceConfig};
@@ -224,6 +225,8 @@ pub struct EngineConfig {
     pub nanoleaf: NetLightConfig,
     /// `[gigabyte_gpu]`: layout overrides for Gigabyte graphics-card lighting.
     pub gigabyte_gpu: GigabyteGpuConfig,
+    /// `[hue]`: Philips Hue bridges. Pairing (`hue.*`) works while `enabled` is false.
+    pub hue: HueConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }
 
@@ -328,6 +331,7 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             "elgato" => load_net_light("elgato", value, &mut cfg.elgato, &mut warnings),
             "nanoleaf" => load_net_light("nanoleaf", value, &mut cfg.nanoleaf, &mut warnings),
             "gigabyte_gpu" => load_gigabyte_gpu(value, &mut cfg.gigabyte_gpu, &mut warnings),
+            "hue" => load_hue(value, &mut cfg.hue, &mut warnings),
             name if RAW_SECTIONS.contains(&name) => {
                 match name {
                     "hid" => load_hid(value, &mut cfg.hid, &mut warnings),
@@ -363,8 +367,79 @@ pub fn validate_instance(name: &str) -> Result<()> {
 fn defaults() -> EngineConfig {
     EngineConfig {
         schema: SUPPORTED_SCHEMA,
+        hue: default_hue(),
         ..EngineConfig::default()
     }
+}
+
+/// `[hue]` as documented. `HueConfig`'s derived `Default` gives `discovery = false`, which
+/// is not the documented default; the key store folder is set by the engine.
+fn default_hue() -> HueConfig {
+    HueConfig {
+        enabled: false,
+        discovery: true,
+        bridges: Vec::new(),
+        store_dir: Default::default(),
+    }
+}
+
+/// `[hue]`: Philips Hue bridges (add-smbus-gpu-hue-devices).
+fn load_hue(value: &toml::Value, out: &mut HueConfig, warnings: &mut Vec<Warning>) {
+    let Some(t) = expect_table("hue", value, warnings) else {
+        return;
+    };
+    for (k, v) in t {
+        match k.as_str() {
+            "enabled" => match v.as_bool() {
+                Some(b) => out.enabled = b,
+                None => warnings.push(invalid("hue.enabled", v, "a boolean", "false")),
+            },
+            "discovery" => match v.as_bool() {
+                Some(b) => out.discovery = b,
+                None => warnings.push(invalid("hue.discovery", v, "a boolean", "true")),
+            },
+            "bridge" => {
+                let Some(entries) = v.as_array() else {
+                    warnings.push(invalid("hue.bridge", v, "an array of tables", "none"));
+                    continue;
+                };
+                for (i, entry) in entries.iter().enumerate() {
+                    if let Some(b) = load_hue_bridge(i, entry, warnings) {
+                        out.bridges.push(b);
+                    }
+                }
+            }
+            _ => warnings.push(unknown(&format!("hue.{k}"))),
+        }
+    }
+}
+
+fn load_hue_bridge(
+    index: usize,
+    value: &toml::Value,
+    warnings: &mut Vec<Warning>,
+) -> Option<HueBridgeConfig> {
+    let key = format!("hue.bridge[{index}]");
+    let t = expect_table(&key, value, warnings)?;
+    let host = match t.get("host").map(|h| h.as_str().map(str::trim)) {
+        Some(Some(h)) if !h.is_empty() => h.to_owned(),
+        _ => {
+            warnings.push(
+                warning(
+                    "config_invalid",
+                    format!("{key}.host: missing or empty host; entry ignored"),
+                )
+                .with_hint("Each [[hue.bridge]] needs host = \"<ip-or-hostname>\"."),
+            );
+            return None;
+        }
+    };
+    for k in t.keys() {
+        if k != "host" {
+            warnings.push(unknown(&format!("{key}.{k}")));
+        }
+    }
+    Some(HueBridgeConfig { host })
 }
 
 fn load_buses(value: &toml::Value, out: &mut BusesConfig, warnings: &mut Vec<Warning>) {
@@ -1099,5 +1174,85 @@ mod adlx_sensor_tests {
         let (cfg, warnings) = load_str("[sensors]\nadlx = \"no\"\n");
         assert_eq!(warnings.len(), 1, "{warnings:?}");
         assert!(cfg.sensors.adlx);
+    }
+}
+
+#[cfg(test)]
+mod hue_tests {
+    use super::*;
+
+    #[test]
+    fn hue_defaults_values_and_warnings() {
+        let (cfg, warnings) = load_str("");
+        assert!(warnings.is_empty());
+        assert_eq!(cfg.hue, default_hue());
+        assert!(!cfg.hue.enabled && cfg.hue.discovery && cfg.hue.bridges.is_empty());
+
+        let (cfg, warnings) = load_str(
+            "[hue]\nenabled = true\ndiscovery = false\n[[hue.bridge]]\nhost = \" 192.168.1.2 \"\n[[hue.bridge]]\nhost = \"hue.local\"\n",
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(cfg.hue.enabled && !cfg.hue.discovery);
+        assert_eq!(
+            cfg.hue.bridges,
+            [
+                HueBridgeConfig {
+                    host: "192.168.1.2".to_owned()
+                },
+                HueBridgeConfig {
+                    host: "hue.local".to_owned()
+                },
+            ]
+        );
+
+        // Wrong types warn and fall back; unknown keys warn. (`toml` tables are iterated in
+        // key order, so the warnings are compared regardless of their order.)
+        let (cfg, warnings) = load_str(
+            "[hue]\nenabled = 1\ndiscovery = \"yes\"\nbogus = 1\n[[hue.bridge]]\nhost = \"\"\n[[hue.bridge]]\nhost = \"h\"\nname = \"Kitchen\"\n",
+        );
+        assert_eq!(warnings.len(), 5, "{warnings:?}");
+        let mut codes: Vec<&str> = warnings.iter().map(|w| w.code.as_str()).collect();
+        codes.sort_unstable();
+        assert_eq!(
+            codes,
+            [
+                "config_invalid",
+                "config_invalid",
+                "config_invalid",
+                "config_unknown_key",
+                "config_unknown_key",
+            ]
+        );
+        let messages: Vec<String> = warnings.iter().map(|w| w.message.clone()).collect();
+        for part in [
+            "hue.enabled",
+            "hue.discovery",
+            "hue.bridge[0].host",
+            "hue.bridge[1].name",
+            "'hue.bogus'",
+        ] {
+            assert!(
+                messages.iter().any(|m| m.contains(part)),
+                "no warning mentions {part}: {messages:?}"
+            );
+        }
+        assert_eq!(
+            cfg.hue,
+            HueConfig {
+                bridges: vec![HueBridgeConfig {
+                    host: "h".to_owned()
+                }],
+                ..default_hue()
+            }
+        );
+        assert!(!cfg.hue.enabled && cfg.hue.discovery);
+
+        // A section that is not a table, or a `bridge` that is not an array, keeps the defaults.
+        let (cfg, warnings) = load_str("hue = true\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(cfg.hue, default_hue());
+        let (cfg, warnings) = load_str("[hue]\nbridge = \"192.168.1.2\"\n");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(cfg.hue, default_hue());
     }
 }

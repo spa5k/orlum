@@ -49,7 +49,7 @@ The first request on every connection MUST be `daemon.hello` (within 5 s, else t
 
 ### Capabilities
 
-`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`.
+`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`, `hue`.
 
 Calling a contract method whose capability is not advertised fails with `-32006` (`unsupported`).
 
@@ -77,6 +77,10 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 | `properties.get` | `{selector?, ids?}` | `{devices: [{id, values, unavailable}]}` (see [Device properties](#device-properties-propertiesget-propertiesset)) |
 | `properties.set` | `{selector, values}` | `MutationResult` |
 | `diagnostics.conflicts` | `{}` | `{conflicts: [{kind, name, detail}], checked_at?, software?, dynamic_lighting?, hint?}` |
+| `hue.discover` | `{timeout_ms?}` | `{bridges: [HueBridge]}` |
+| `hue.pair` | `{host?, bridge_id?}` | `{bridge: HueBridge, warnings?: [Warning]}` |
+| `hue.list` | `{}` | `{bridges: [HueBridge]}` |
+| `hue.forget` | `{bridge_id}` | `{bridge_id, removed}` |
 
 ### Key Result Shapes
 
@@ -269,6 +273,70 @@ interval_ms = 2000  # poll interval while someone watches; minimum 1000
 **Id stability.** `os:0000:0000:host` never changes. GPU ids use the NVML index, which follows
 the PCI order and can change when GPUs are added or removed.
 
+## Hue bridges (`hue.discover`, `hue.pair`, `hue.list`, `hue.forget`)
+
+Philips Hue lights are reached through their bridge, which admits only paired applications.
+Advertised as the `hue` capability in `daemon.hello`. The four methods work in service, `run`
+and standalone mode and need no elevation: the daemon writes the key store (`<data_root>\hue\`),
+not the caller. Results never contain a key; the application and client keys of a paired
+bridge stay in that store.
+
+**`HueBridge`:** `{bridge_id, host, name?, model?, paired}`. `bridge_id` is 16 lowercase hex
+digits and stays the same when the bridge's address changes; `host` is the address it was last
+reached at; `paired` is whether the daemon holds a key for it.
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `hue.discover` | `{timeout_ms?}` | `{bridges: [HueBridge]}` |
+| `hue.pair` | `{host?, bridge_id?}` | `{bridge: HueBridge, warnings?}` |
+| `hue.list` | `{}` | `{bridges: [HueBridge]}` |
+| `hue.forget` | `{bridge_id}` | `{bridge_id, removed}` |
+
+- **`hue.discover`** looks for bridges on the local network for `timeout_ms` milliseconds
+  (default `3000`, clamped to `500..=10000`): through mDNS, at the `[[hue.bridge]]` hosts of
+  `config.toml` and among the bridges already in the key store. It sends nothing but discovery
+  queries and an unauthenticated config read. The call blocks for up to that long: a client
+  whose own request timeout is shorter gets a local timeout instead of the result.
+- **`hue.pair`** is one attempt. A success returns the paired bridge (`paired: true`) and is
+  followed by the same rescan as `devices.rescan`, so the bridge's lights open without a
+  restart. Which bridge:
+  - `host`: the bridge at that address. With `bridge_id` as well, the bridge that answers there
+    is expected to have that id; another one is paired anyway and the result carries a
+    `bridge_id_mismatch` warning.
+  - `bridge_id` alone: the bridge with that id, wherever discovery finds it now.
+  - neither: the only bridge `hue.discover` finds that is not paired yet. None gives
+    `not_found` with reason `no_bridge` (also when every bridge found is paired already);
+    several give `invalid_params` with reason `ambiguous_bridge` and a hint listing their
+    hosts.
+- Ids are matched case-insensitively, ignoring surrounding blanks. A blank `host` or
+  `bridge_id` is `invalid_params`. A bridge that is already paired is never chosen by the last
+  rule; name it to pair it again.
+- **The link button.** Until its round link button has been pressed, the bridge refuses
+  pairing with `permission_denied`, reason `link_button_not_pressed`. The daemon passes the
+  code, reason and hint through unchanged and never retries by itself; the client retries
+  about once per second.
+- **`hue.list`** returns the paired bridges from the key store.
+- **`hue.forget`** removes the stored key of `bridge_id` and returns `{bridge_id, removed}`,
+  with the id as the daemon stores it (lowercase). An unknown id is `not_found` with reason
+  `no_bridge` and nothing changes. A removed key is followed by a rescan, so the bridge's
+  lights leave the device list without a restart.
+- **`warnings`** is present only when it is not empty. `hue_disabled`: the bridge is paired but
+  its lights are not driven, because `[hue] enabled` is `false` or the `hue` driver is not
+  allowed in `[drivers]`; the hint names the lines to add and whether to restart Lightsmith.
+- **`config.toml`:** `[hue]` has `enabled` (default `false`: scan for and drive bridges) and
+  `discovery` (default `true`: find bridges with mDNS); `[[hue.bridge]]` entries have `host`.
+  A wrong type gives a `config_invalid` warning and the default, an unknown key
+  `config_unknown_key`. Pairing works while `enabled` is `false`.
+
+  ```toml
+  [hue]
+  enabled = true
+  discovery = true
+
+  [[hue.bridge]]
+  host = "192.168.1.2"
+  ```
+
 ## Notifications
 
 Connections receive notifications only after `events.subscribe`. Omitting `events` subscribes to all; unknown names are ignored; repeated calls replace the subscription set. Each subscriber has a bounded queue (capacity 256) that coalesces `state.changed` and `device.changed` per device at >=75% full and disconnects on overflow.
@@ -289,9 +357,9 @@ Clients MUST branch on `error.data.code` only. `daemon_unavailable` and `untrust
 
 | `error.data.code` | JSON-RPC `code` | CLI Exit | Notes |
 | --- | --- | --- | --- |
-| `invalid_params` | `-32602` (`-32700` parse, `-32600` invalid request) | `2` | `reason`: `parse_error`, `invalid_request`, `handshake_required`, `frame_too_large`, `empty_frame` |
-| `not_found` | `-32001` | `3` | |
-| `permission_denied` | `-32003` | `5` | |
+| `invalid_params` | `-32602` (`-32700` parse, `-32600` invalid request) | `2` | `reason`: `parse_error`, `invalid_request`, `handshake_required`, `frame_too_large`, `empty_frame`, `ambiguous_bridge` |
+| `not_found` | `-32001` | `3` | `reason`: `no_bridge` (`hue.pair`, `hue.forget`) |
+| `permission_denied` | `-32003` | `5` | `reason`: `link_button_not_pressed` (`hue.pair`), `not_elevated` |
 | `device_io` | `-32004` | `6` | |
 | `ownership_conflict` | `-32005` | `7` | |
 | `unsupported` | `-32006` (`-32601` unknown method) | `8` | `reason`: `method_not_found`, `protocol_version` (with `data.supported`) |

@@ -8,6 +8,7 @@ mod commands;
 mod dev;
 mod dev_catalog;
 mod dev_pack;
+mod hue;
 mod output;
 mod prop;
 mod scene;

@@ -381,6 +381,11 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
             let conn = Session::open(&globals).await?;
             crate::prop::run(args, conn.client(), conn.engine(), out).await
         }
+        Command::Hue(args) => {
+            crate::hue::check(&args)?;
+            let conn = open_hue_session(&globals).await?;
+            crate::hue::run(args, conn.client(), out).await
+        }
         Command::Fix(args) => match args.command {
             FixCommand::DynamicLighting { yes } => fix_dynamic_lighting(yes),
         },
@@ -400,6 +405,18 @@ async fn connect_daemon(globals: &Globals) -> Result<Client> {
     })
     .await
     .map_err(daemon_unavailable_hint)
+}
+
+/// The `hue` commands never answer faster than the bridge does: a discovery alone can take
+/// 10 s, and a pairing adds one attempt and a rescan. Their requests therefore wait at
+/// least this long, even with a lower `--timeout` (a higher one is kept).
+const HUE_MIN_TIMEOUT_MS: u64 = 20_000;
+
+/// A session for a `hue` command (see [`HUE_MIN_TIMEOUT_MS`]).
+async fn open_hue_session(globals: &Globals) -> Result<Session> {
+    let mut globals = globals.clone();
+    globals.timeout = globals.timeout.max(HUE_MIN_TIMEOUT_MS);
+    Session::open(&globals).await
 }
 
 /// A daemon that cannot be reached: keep the client's message and hint, and make sure the

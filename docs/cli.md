@@ -42,6 +42,10 @@ Every command accepts these flags (before or after the subcommand):
 | `profile save <name> [--force] [--selector S]` | Save the current state as a profile |
 | `profile delete <name>` | Delete a profile |
 | `prop list\|get\|set ...` | Read or change device properties (see [Device properties](#device-properties)) |
+| `hue discover` | Look for Philips Hue bridges on the local network |
+| `hue pair [--host HOST] [--bridge ID] [--wait S]` | Pair with a Hue bridge (press its link button when asked) |
+| `hue list` | List the Hue bridges Lightsmith is paired with |
+| `hue forget <bridge-id> --yes` | Drop the stored pairing of a Hue bridge |
 | `fix dynamic-lighting [--yes]` | Turn off Windows Dynamic Lighting for the current user |
 
 ## JSON output
@@ -72,9 +76,9 @@ Argument errors (unknown command, missing argument, `--param` without `=`) use t
 | 0 | *(success)* | |
 | 1 | `internal` | Unexpected internal error |
 | 2 | `invalid_params`, `usage` | Bad argument, color, selector or parameter |
-| 3 | `not_found` | Unknown device, mode, effect or profile, or a selector that matched nothing |
+| 3 | `not_found` | Unknown device, mode, effect, profile or Hue bridge, or a selector that matched nothing |
 | 4 | `daemon_unavailable` | Daemon not running, pipe busy, or a request timed out |
-| 5 | `permission_denied` | Access denied, or the pipe server is not trusted (`untrusted_server`) |
+| 5 | `permission_denied` | Access denied, the pipe server is not trusted (`untrusted_server`), or the Hue link button was not pressed |
 | 6 | `device_io` | A device write failed |
 | 7 | `ownership_conflict` | Another Lightsmith process owns the hardware |
 | 8 | `unsupported` | The daemon, device or build does not support the operation |
@@ -296,6 +300,80 @@ lightsmith watch --events property.changed   # includes live sensor readings
 Plain `lightsmith watch` shows property changes too, but not the live readings of volatile
 properties (sensors, battery); name `property.changed` in `--events` to get them.
 
+## Philips Hue
+
+Lightsmith controls Hue lights through their bridge, never the bulbs directly. A bridge admits
+only paired applications, and pairing needs a press on the bridge itself, so it is a command of
+its own. The daemon holds the keys; the CLI never sees them.
+
+| Command | Effect |
+| --- | --- |
+| `hue discover` | Look for bridges on the local network (up to 3 seconds) |
+| `hue pair [--host HOST] [--bridge ID] [--wait S]` | Pair with one bridge: one attempt, or one about every second for `S` seconds (default 30) |
+| `hue list` | The bridges Lightsmith is paired with |
+| `hue forget <bridge-id> --yes` | Remove the stored key of a paired bridge |
+
+`discover` and `list` print one row per bridge: its id, address, model, whether it is paired,
+and the name it was given in the Hue app. `--json` prints the `hue.discover`/`hue.list`,
+`hue.pair` and `hue.forget` results (see [protocol.md](protocol.md#hue-bridges-huediscover-huepair-huelist-hueforget)).
+
+- **Pick the bridge.** `hue pair` with neither flag pairs the only bridge found that is not
+  paired yet. With none it exits 3 (`not_found`, reason `no_bridge`); with several it exits 2
+  (`invalid_params`, reason `ambiguous_bridge`) and the hint lists their addresses. To choose
+  one, pass its address (`--host 192.168.1.2`) or its id (`--bridge 001788fffe123456`, as
+  `hue list` and `hue discover` show it; the case does not matter). The id follows a bridge
+  when its address changes. A bridge that is already paired is never picked by the "only
+  unpaired bridge" rule: name it to pair it again.
+- **Press the button.** Each try needs the bridge's round link button to have been pressed.
+  With `--wait S` (default 30) the command prints `Press the round button on the Hue bridge
+  now...` to stderr once, then asks about once a second until the bridge accepts or `S` seconds
+  pass. `--wait 0` is a single attempt and prints nothing extra. The command never prompts and
+  never reads stdin; Ctrl+C stops it. With `--json`, stdout holds only the envelope.
+- **After pairing** the daemon rescans at once, so the bridge's lights show up in
+  `lightsmith devices` without a restart. Pairing works while `[hue]` is switched off; the
+  result then carries a `hue_disabled` warning that names the lines `config.toml` still needs
+  before the lights are controlled:
+
+  ```toml
+  [hue]
+  enabled = true
+
+  [drivers]
+  enable = ["hue"]   # the Hue driver is experimental until it is confirmed on real hardware
+  ```
+
+  Restart Lightsmith after editing `config.toml`, or run the command again with
+  `--standalone`. Bridges that discovery cannot see can be named by hand
+  (`[[hue.bridge]]` with `host = "192.168.1.2"`).
+- **Errors.** Until the button is pressed the bridge refuses with `permission_denied` (exit
+  5), reason `link_button_not_pressed`; when `--wait` runs out, that is the error and its hint
+  says how long was waited. Any other failure (no bridge, an ambiguous choice, a daemon that
+  cannot be reached) ends the command at once. `hue forget` without `--yes` exits 2
+  (`invalid_params`, reason `consent_required`) and changes nothing; an unknown bridge id
+  exits 3 (`not_found`, reason `no_bridge`).
+- **Which pairing counts.** Keys are stored per Lightsmith instance: the Windows service keeps
+  them in `%ProgramData%\Lightsmith\hue\`, `lightsmithd run` and `--standalone` in
+  `%LOCALAPPDATA%\Lightsmith\hue\` (or `%LIGHTSMITH_HOME%\hue\`). Pair against the daemon you
+  will use.
+- The `hue` commands wait up to 20 seconds for each answer (longer with a higher `--timeout`):
+  a discovery alone takes up to 3 seconds, and pairing adds its own attempt and a rescan.
+
+```sh
+lightsmith hue discover
+# BRIDGE ID         HOST         MODEL   PAIRED  NAME
+# 001788fffe123456  192.168.1.2  BSB002  no      Hue Bridge 1
+lightsmith hue pair --host 192.168.1.2
+# Press the round button on the Hue bridge now...
+# Paired with Hue bridge 'Hue Bridge 1' (001788fffe123456) at 192.168.1.2.
+lightsmith --json hue list
+# {"schema":"lightsmith.v1","ok":true,"data":{"bridges":[{"bridge_id":"001788fffe123456","host":"192.168.1.2","name":"Hue Bridge 1","model":"BSB002","paired":true}]}}
+lightsmith hue forget 001788fffe123456 --yes
+# Forgot Hue bridge 001788fffe123456.
+```
+
+There is no MCP tool for pairing: it needs the button on the bridge, so a person runs the
+command.
+
 ## Standalone mode
 
 `lightsmith --standalone` runs the engine in the CLI's own process as the current user:
@@ -340,6 +418,8 @@ Lighting > turn off 'Use Dynamic Lighting on my devices'`) and the command exits
 | `vendor_software_running` | `devices` | Another RGB application (for example iCUE or SignalRGB) is running |
 | `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names `lightsmith fix dynamic-lighting --yes` |
 | `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
+| `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is not allowed in `[drivers]`; the hint names the lines to add |
+| `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
 | `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
 
 Warnings never change the exit code. In human mode they are `warning:` lines (plus `hint:`) on
