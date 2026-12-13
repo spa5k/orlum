@@ -74,7 +74,7 @@ os-sensors = ["dep:windows"]
 smbus = ["dep:windows", "dep:sha2"]
 # SDK bridges (add-sdk-bridges): attach validation, the proxy device, the backend registry;
 # Windows-only parts (library loader, host helpers) behind cfg(windows).
-sdk = ["dep:lightsmith-proto", "dep:windows"]
+sdk = ["dep:lightsmith-proto", "dep:windows", "dep:ureq", "dep:serde_json"]
 
 # The probe examples use the `os` bus, so they are built only with `os-sensors`
 # (`--no-default-features --features virtual` on Linux skips them).
