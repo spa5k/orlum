@@ -25,6 +25,12 @@
 | `os` | `sapphire_nitro_glow` | Sapphire Nitro+ Radeon cards (Nitro Glow V1 at `0x55`, V3 at `0x28`) through ADLX I2C | One colour for the card | Yes | No | — | **Experimental**: golden-byte tested only |
 | `smbus` | `ene_smbus`, `tforce_xtreem_dram`, `kingston_fury_dram`, `corsair_vengeance_dram` | Memory modules and ASUS Aura motherboard controllers on the chipset SMBus, through PawnIO (off unless `[smbus] enabled = true`) | Per-LED where the controller has it | Yes | No | — | **Experimental**: fake-bus tested only. Each driver must be enabled by name; see "SMBus lighting" below |
 | `net` | `hue` | Philips Hue bridges (off unless `[hue] enabled = true`): lights over the local REST API, entertainment areas over the Entertainment API | One colour per light; per-channel streaming for entertainment areas | No | No | — | **Experimental**: fake-bridge and loopback DTLS tested only |
+| `hid` | `corsair_bragi`, `corsair_legacy` | Corsair keyboards, mice and mousepads: the current "Bragi" protocol (42 ids) and the older K/M-series protocol with the K55 RGB PRO XT (36 ids) | Yes (per-LED; keyboards as one `Keys` zone) | No | No | — | **Experimental**: golden-byte tested only. Returns the device to hardware mode on close |
+| `hid` | `corsair_commander_core`, `corsair_icue_link` | Corsair Commander Core / Core XT / ST (7 ids) and the iCUE LINK System Hub with 34 child device types | Yes (per-LED, one zone per port or child) | No | No | — | **Experimental**: golden-byte tested only. Lighting only: no fan or pump command is sent |
+| `hid` | `corsair_hydro_platinum` | Corsair Hydro Platinum, Pro XT and Elite RGB coolers (13 ids) | Yes (pump and fan LEDs) | No | No | — | **Experimental**: golden-byte tested only. Lighting only: the cooling command is never sent |
+| `hid` | `msi_mysticlight_legacy` | Older MSI boards whose Mystic Light controller uses the 112, 162 or 185 byte report (109 board ids under `1462`, and `0db0:0076` controllers without the interface the verified driver uses) | One colour per zone | No | No | — | **Experimental**: golden-byte tested only. Never saves to the board. The verified `msi_mysticlight` driver is unchanged |
+| `net` | `lifx`, `wiz`, `yeelight`, `kasa`, `twinkly` | LAN lights (see [LAN lights](#lan-lights-net-bus)) | One colour per light; LIFX strips and tiles and Twinkly per-LED | No | Twinkly RGBW | — | **Experimental**: loopback tested only |
+| `sdk` | `sdk_icue`, `sdk_chroma`, `sdk_logitech`, `sdk_gamesense`, `sdk_aura`, `sdk_mysticlight` | Devices of a running vendor app, through its SDK (see [Vendor SDK bridges](#vendor-sdk-bridges-sdk-bus)) | Yes | No | No | — | **Experimental**: tested against fakes only, never against the vendor software |
 | `hid` | `by_relay_keyboard` | Keyboards behind the Compx 2.4 GHz receiver `3554:fa09` with the 20-byte report `0x13` (Aula F75 and its family) | Per-key on the Aula F75; other models battery only | No | No | `battery.level`, `battery.charging` (read-only) | **Verified** on the owner's Aula F75 (2026-12-13): model `0xcd`, battery and per-key live lighting. On by default; other models on this receiver are battery only |
 | `hid` | `rongyuan_keyboard` | Akko, MonsGeek, Attack Shark, Epomaker and other keyboards of the Rongyuan OEM family that expose the vendor collection `ffff:0002` (126 USB ids; see [protocols/rongyuan.md](protocols/rongyuan.md)) | No | Yes (16 modes, colour, speed, brightness) | No | `battery.level`, `battery.charging` on four ids (read-only) | **Experimental**: golden-byte tested only. The board is identified by a query before anything else is sent |
 
@@ -104,6 +110,72 @@ kept in `<data root>\hue\` and is never logged.
 
 How packs are written: [protocol-packs.md](protocol-packs.md). What is known about each brand,
 including devices that have no driver yet: the brand notes in [protocols/](protocols/).
+
+## Vendor SDK bridges (`sdk` bus)
+
+A bridge drives devices through the vendor's own app. Use one when Lightsmith has no native
+driver for a device, or when the native driver does not work for you. The Lightsmith service
+cannot load vendor SDKs (they need a signed-in Windows session), so a small user program, the
+bridge host, does it: run `lightsmith bridge run`, or `lightsmith bridge autostart enable` once.
+See [cli.md](cli.md#sdk-bridges) for the steps.
+
+**None of the bridges has been tested against the vendor software yet.** All are experimental
+and off until their driver is listed under `[drivers] enable`.
+
+| Driver | Vendor app that must be running | Extra setup | Devices you get |
+| --- | --- | --- | --- |
+| `sdk_icue` | Corsair iCUE 4.31 or later, not as administrator, with its SDK switch on | `[bridges.icue] library` must name `iCUESDK.x64_2019.dll` from Corsair's SDK download (Lightsmith may not ship it) | One device per Corsair device iCUE lists, per-LED |
+| `sdk_chroma` | Razer Synapse with Chroma apps allowed | — | One device per Chroma class: `keyboard` (6×22), `mouse` (9×7), `mousepad`, `headset`, `keypad`, `chromalink`. A class is listed even when no such hardware is connected |
+| `sdk_logitech` | Logitech G HUB with "allow programs to control lighting" on | — | `perkey-keyboard` (6×21) and zone devices for keyboard, mouse, mousemat, headset and speaker |
+| `sdk_gamesense` | SteelSeries GG (Engine) | — | One device per GameSense device type: per-key keyboard (6×22), `mouse`, `headset`, and `rgb-N-zone` types |
+| `sdk_aura` | ASUS Armoury Crate with the Aura lighting service | — | One device per Aura device, per-LED |
+| `sdk_mysticlight` | MSI Center with Mystic Light | `[bridges.mysticlight] library` must name `MysticLight_SDK_x64.dll`; the host must run as administrator with `lightsmith bridge run --allow-elevated` | One device per MSI device type, one colour per LED area |
+
+Chroma, GameSense and Logitech address "the keyboard" or "the mouse", not one device. With two
+Razer keyboards, both show the same colours.
+
+There is no Wooting bridge: the Wooting SDK talks to the keyboard directly, without a vendor
+app, so Wooting keyboards are covered by protocol packs (`wooting_rgb_frame`, `wooting_rgb`).
+
+### How ownership works
+
+A device is never driven by a native driver and a bridge at the same time.
+
+- By default (`prefer = "native"`) a bridge device is hidden while an enabled native driver
+  claims a device of the same brand and kind. A native driver that is switched off does not
+  count.
+- `[bridges.<name>] prefer = "bridge"` turns it around: while the bridge is healthy, the
+  brand's native USB devices are released; they return about 30 s after the bridge is lost.
+- `skip` and `include` (name patterns with `*`) hide or select single bridge devices.
+- When the bridge host or the vendor app stops, bridge devices go `offline` with a hint and
+  come back, with their last state, when it returns.
+
+## LAN lights (`net` bus)
+
+Five more families of network lights, each with its own section in `config.toml` and its own
+experimental driver of the same name:
+
+```toml
+[drivers]
+enable = ["lifx"]
+
+[lifx]                 # also: [wiz], [yeelight], [kasa], [twinkly]
+enabled = true
+discovery = true       # default; false: only the hosts listed below
+[[lifx.device]]
+host = "192.168.1.40"
+name = "Desk lamp"     # optional
+```
+
+Nothing is sent on the network for a section that is not enabled.
+
+| Driver | Lights | Notes |
+| --- | --- | --- |
+| `lifx` | LIFX bulbs, strips and tiles (UDP 56700) | Strips: one LED per zone. Tiles of up to 64 pixels as a grid; larger ones as one colour |
+| `wiz` | WiZ bulbs (UDP 38899) | One colour and brightness; white channels are not used |
+| `yeelight` | Yeelight bulbs (TCP 55443) | Needs "LAN Control" switched on in the Yeelight app. Uses music mode when the bulb accepts it; otherwise one colour change per second |
+| `kasa` | TP-Link Kasa colour bulbs and light strips (TCP 9999) | One colour. Newer firmware (KLAP) and Tapo devices need a TP-Link account and are reported `unsupported` |
+| `twinkly` | Twinkly strings (HTTP and UDP 7777) | Per-LED, RGB and RGBW |
 
 ## Sensors (`os` bus)
 
