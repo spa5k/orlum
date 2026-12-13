@@ -238,3 +238,21 @@ A second pass over the sources while writing the protocol packs found these erro
 sections above. Where the two disagree, this section wins.
 
 - HeadsetControl's upstream is `Sapd/HeadsetControl`.
+- Roccat mice and Horde Aimo, checked against OpenRGB `fbe93df2` while writing
+  `roccat_burst_kone_pro.toml`, `roccat_kone_pro_air.toml`, `roccat_kone_xtd.toml` and
+  `roccat_horde_aimo.toml`:
+  - Every detector also pins a usage: Horde Aimo, Kone Aimo, Kone XTD and Kova take usage 0 on
+    page `0x0B`; Burst Core / Pro, Kone Pro and Kone XP usage 1 on `0xFF01`; Kone Pro Air usage 1
+    on `0xFF00` (2.4 GHz) or `0xFF13` (cable); Sense Aimo usage 1 on `0xFF01`; Burst Pro Air usage
+    2 on page `0x01` (not "feature 0x06" on page `0x0001` as the table says).
+  - Burst Core has one LED (scroll wheel), Burst Pro two (scroll wheel, logo), Kone Pro two
+    (left and right button). The direct report is 11 bytes: `0D 0B` and two colours.
+  - Kone XTD: libratbag's roccat drivers have no report `0x10`; the live-colour "talk" report
+    (`10 10 02 01` + four colours) is documented by OpenRGB's controller only.
+  - Horde Aimo: interface 1, usage page `0x0B`, usage 0; the 24-byte zone report is followed
+    by a 3-byte feature read of report `0x13`; the device has no save and no effects.
+  - No volatile per-zone path fits fixed templates for Kone Aimo (`R G B pad` slots), Kone XP
+    (`R G B FF FF FF` slots), Burst Pro Air (5-byte slots) or Sense Aimo (`R G B FF` per zone):
+    they need a per-LED stride in the pack format. Kova has only the profile write.
+  - Vulcan keyboards need two HID interfaces (control and LED); the hardware-mode frame on the
+    control interface is checksummed and writes the onboard profile.

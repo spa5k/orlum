@@ -1,0 +1,62 @@
+# Roccat Kone Pro Air: left and right button colours.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatKoneProAirController/
+# RoccatKoneProAirController.cpp and .h, RGBController_RoccatKoneProAir.cpp and
+# RoccatControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# OpenRGB opens the 2.4 GHz receiver on interface 2 (usage page 0xFF00, usage 1) and the cable
+# connection on interface 1 (usage page 0xFF13, usage 1) and writes one 16-byte output report per
+# frame: `00 10 10 0B 00 09 64 64 64 0B <R G B> <R G B>` = report id 0, command 0x10, direct
+# (0x10), 0x0B, direct flag 0, direct mode value 0x09, per-LED brightness 0x64, brightness 0x64,
+# speed 0x0B, then the left and the right button colour. There is no init packet and no save
+# command in the direct path. OpenRGB's effects first read the mouse's settings and copy 20
+# bytes of that answer into a settings write, which a pack cannot do, so they are left out.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_kone_pro_air"
+name = "Roccat Kone Pro Air"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[[device]]
+name = "Roccat Kone Pro Air (2.4 GHz)"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2c8e
+interface = { number = 2, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Left Button", leds = 1 }, { name = "Right Button", leds = 1 }]
+
+[[device]]
+name = "Roccat Kone Pro Air (wired)"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2c92
+interface = { number = 1, usage_page = 0xff13, usage = 0x01 }
+zones = [{ name = "Left Button", leds = 1 }, { name = "Right Button", leds = 1 }]
+
+[direct]
+order = "rgb"
+
+# SendRGB(direct): one 16-byte output report per frame.
+[[direct.packet]]
+len = 16
+data = [0x00, 0x10, 0x10, 0x0b, 0x00, 0x09, 0x64, 0x64, 0x64, 0x0b, "colors:2"]
+
+# 2.4 GHz receiver: left button orange, right button blue.
+[[example]]
+what = "frame"
+colors = ["#ff8000", "#0000ff"]
+expect = [
+  "00 10 10 0b 00 09 64 64 64 0b ff 80 00 00 00 ff",
+]
+
+# Cable connection: the same report.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#abcdef", "#123456"]
+expect = [
+  "00 10 10 0b 00 09 64 64 64 0b ab cd ef 12 34 56",
+]
