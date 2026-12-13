@@ -526,12 +526,35 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
     })?;
     let what = format!("'{}' interface of {}", pack.id, h.id);
     let transport = crate::hid::transport::open_interface(&iface.path, &what)?;
+    let outputs = match transport.report_descriptor() {
+        Ok(bytes) => {
+            let desc = super::descriptor::ReportDescriptor::parse(&bytes);
+            Some(
+                desc.reports_of(super::descriptor::ReportKind::Output)
+                    .map(|r| (r.id, 1 + r.byte_len()))
+                    .collect::<Vec<_>>(),
+            )
+        }
+        Err(error) => {
+            tracing::debug!(
+                device_id = %h.id,
+                bus = "hid",
+                driver = %pack.id,
+                %error,
+                "report descriptor unavailable; output reports not checked"
+            );
+            None
+        }
+    };
     let meta = device::DeviceMeta {
         id: h.id.clone(),
         location: format!("HID: {}", h.location),
         serial: h.serial.clone(),
     };
-    let dev = device::PackHidDevice::new(pack, index, meta, Box::new(transport))?;
+    let mut dev = device::PackHidDevice::new(pack, index, meta, Box::new(transport))?;
+    if let Some(outputs) = outputs {
+        dev = dev.with_output_reports(outputs);
+    }
     tracing::info!(
         device_id = %h.id,
         bus = "hid",

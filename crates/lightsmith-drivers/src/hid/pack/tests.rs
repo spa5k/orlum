@@ -1155,32 +1155,61 @@ fn headset_pack_has_no_zones_and_reads_battery() {
 }
 
 #[test]
-fn compx_battery_request_sums_to_0x55() {
+fn compx_battery_request_is_the_20_byte_frame() {
     let pack = embedded_pack("compx_keyboard_battery");
-    let mut reply = vec![0u8; 17];
-    reply[..2].copy_from_slice(&[0x08, 0x04]);
-    reply[6] = 80;
-    reply[7] = 1;
-    let (mut dev, h) = open(pack, vec![reply]);
+    // Measured on an AULA F75 receiver: 100 %, full, not charging.
+    let mut full = vec![0u8; 20];
+    full[..7].copy_from_slice(&[0x13, 0x4a, 0x01, 0x00, 0x02, 0x64, 0x01]);
+    full[19] = 0xc5;
+    let (mut dev, h) = open(pack, vec![full]);
     let values = dev
         .read_properties(&["battery.level", "battery.charging"])
         .expect("read");
     assert_eq!(
         values,
         [
-            ("battery.level".to_owned(), ParamValue::Number(80.0)),
-            ("battery.charging".to_owned(), ParamValue::Bool(true)),
+            ("battery.level".to_owned(), ParamValue::Number(100.0)),
+            ("battery.charging".to_owned(), ParamValue::Bool(false)),
         ]
     );
     let sent = writes(&take(&h));
     assert_eq!(sent.len(), 1, "both properties share one exchange");
-    let mut want = vec![0u8; 17];
-    want[0] = 0x08;
-    want[1] = 0x04;
-    want[16] = 0x49;
+    let mut want = vec![0u8; 20];
+    want[..3].copy_from_slice(&[0x13, 0x4a, 0x01]);
+    want[19] = 0x5e;
     assert_eq!(sent[0], want);
+
+    // On the cable the high nibble of the flags byte is set.
+    let mut charging = vec![0u8; 20];
+    charging[..7].copy_from_slice(&[0x13, 0x4a, 0x01, 0x00, 0x02, 0x5e, 0x10]);
+    let (mut dev, _h) = open(pack, vec![charging]);
+    let values = dev
+        .read_properties(&["battery.level", "battery.charging"])
+        .expect("read");
     assert_eq!(
-        sent[0].iter().map(|b| u32::from(*b)).sum::<u32>() & 0xff,
-        0x55
+        values,
+        [
+            ("battery.level".to_owned(), ParamValue::Number(94.0)),
+            ("battery.charging".to_owned(), ParamValue::Bool(true)),
+        ]
     );
+}
+
+#[test]
+fn property_request_needs_a_declared_output_report() {
+    let pack = embedded_pack("compx_keyboard_battery");
+    // A receiver whose collection declares the 17-byte report 0x08: nothing is sent.
+    let (dev, h) = open(pack, Vec::new());
+    let mut dev = dev.with_output_reports(vec![(0x08, 17)]);
+    let values = dev
+        .read_properties(&["battery.level", "battery.charging"])
+        .expect("read");
+    assert!(values.is_empty());
+    assert!(take(&h).is_empty(), "undeclared report is not written");
+
+    // The declared 20-byte report 0x13 is written.
+    let (dev, h) = open(pack, Vec::new());
+    let mut dev = dev.with_output_reports(vec![(0x13, 20)]);
+    dev.read_properties(&["battery.level"]).expect("read");
+    assert_eq!(writes(&take(&h)).len(), 1);
 }

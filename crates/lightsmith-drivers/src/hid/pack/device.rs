@@ -43,6 +43,10 @@ pub struct PackHidDevice {
     /// Anything was sent since open (release is only sent then).
     touched: bool,
     closed: bool,
+    /// Output reports the opened collection declares, as (report id, length including the
+    /// id byte); `None` when the descriptor could not be read. Property requests are only
+    /// written as output reports the collection declares.
+    output_reports: Option<Vec<(u8, usize)>>,
 }
 
 fn build_zone(z: &ZoneSpec) -> Result<Zone> {
@@ -134,7 +138,31 @@ impl PackHidDevice {
             last_sent_at: None,
             touched: false,
             closed: false,
+            output_reports: None,
         })
+    }
+
+    /// Restrict property requests sent as output reports to these (report id, length
+    /// including the id byte) pairs, taken from the collection's report descriptor. Two
+    /// keyboards behind one receiver id can carry different vendor collections (17-byte
+    /// report 0x08 or 20-byte report 0x13), and Windows pads or truncates a write of the
+    /// wrong length instead of refusing it, so the frame of one would reach the other.
+    #[must_use]
+    pub fn with_output_reports(mut self, reports: Vec<(u8, usize)>) -> Self {
+        self.output_reports = Some(reports);
+        self
+    }
+
+    /// Whether `p` is a property request the collection declares (always true for
+    /// feature reports and when the descriptor is unknown).
+    fn request_declared(&self, p: &Packet) -> bool {
+        match (&self.output_reports, p.write) {
+            (Some(reports), WriteKind::Output) => {
+                let id = p.bytes.first().copied().unwrap_or(0);
+                reports.contains(&(id, p.bytes.len()))
+            }
+            _ => true,
+        }
     }
 
     fn spec(&self) -> &'static PackDevice {
@@ -413,6 +441,20 @@ impl Device for PackHidDevice {
             if let Some(req) = &first.request
                 && let Some(packet) = render::render_request(req, params)?
             {
+                if !self.request_declared(&packet) {
+                    for p in &group {
+                        tracing::debug!(
+                            device_id = %self.info.id,
+                            bus = "hid",
+                            driver = %self.pack.id,
+                            property = %p.spec.id,
+                            report_id = packet.bytes.first().copied().unwrap_or(0),
+                            len = packet.bytes.len(),
+                            "collection does not declare this output report; request not sent"
+                        );
+                    }
+                    continue;
+                }
                 report_id = first
                     .reply
                     .report_id
