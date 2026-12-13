@@ -7,7 +7,7 @@
 
 ## 2. Packs
 
-- [ ] 2.1 Corsair legacy peripherals and Hydro Platinum coolers. Verify with `lightsmith dev pack check`.
+- [x] 2.1 Corsair legacy peripherals and Hydro Platinum coolers. Verify with `lightsmith dev pack check`. Outcome: only the ST100 fits a pack; the keyboards, mice and coolers are the code drivers of tasks 3.5 and 3.6.
 - [ ] 2.2 Lian Li UNI FAN hubs and GA II Trinity; Thermaltake, Deepcool and Cooler Master ARGB controllers. Verify with `lightsmith dev pack check`.
 - [ ] 2.3 Gigabyte RGB Fusion 2 USB, ASRock Polychrome USB, ASUS Aura USB keyboards and AIO coolers. Verify with `lightsmith dev pack check`.
 - [ ] 2.4 Wooting, Glorious, Ducky and Cooler Master keyboards and mice. Verify with `lightsmith dev pack check`.
