@@ -1,0 +1,95 @@
+# Roccat Kone Aimo / Kone Aimo 16K mice: eleven LEDs through the 46-byte colour report.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatKoneAimoController/
+# RoccatKoneAimoController.cpp and .h, RGBController_RoccatKoneAimo.cpp and
+# RoccatControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6. The detector opens interface 0, usage page
+# 0x0B, usage 0. On open the driver writes the software-mode switch `0E 06 01 01 00 FF`
+# (6-byte feature report); it first reads a 3-byte feature report ("swarm does it"), which a
+# pack cannot do without writing, so that read is left out. Every update writes the whole
+# 46-byte feature report `0D 2E` + eleven 4-byte slots `R G B 00` (the fourth byte is never
+# set and stays zero) and then reads a 3-byte feature report of id 0x0D, which this pack reads
+# and drops. Slots are channels in LED order: scroll wheel (0), left strip (1-4), right strip
+# (5-8), lower left (9), lower right (10). The driver has no hardware modes, no save and no
+# release step; nothing is stored. The slots are per-LED entries (`entry`).
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_kone_aimo"
+name = "Roccat Kone Aimo"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[interface]
+number = 0
+usage_page = 0x0b
+usage = 0x00
+
+[[zone]]
+name = "Scroll Wheel"
+leds = 1
+
+[[zone]]
+name = "Strip left"
+leds = 4
+
+[[zone]]
+name = "Strip right"
+leds = 4
+
+[[zone]]
+name = "Lower left"
+leds = 1
+
+[[zone]]
+name = "Lower right"
+leds = 1
+
+[[device]]
+name = "Roccat Kone Aimo"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2e27
+
+[[device]]
+name = "Roccat Kone Aimo 16K"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2e2c
+
+[direct]
+order = "rgb"
+entry = ["r", "g", "b", 0x00]
+
+# SendInit(): software mode.
+[[direct.init]]
+write = "feature"
+len = 6
+data = [0x0e, 0x06, 0x01, 0x01, 0x00, 0xff]
+
+# SendUpdate(): the whole colour buffer, then the 3-byte read of report 0x0D.
+[[direct.packet]]
+write = "feature"
+len = 46
+data = [0x0d, 0x2e, "entries:11"]
+reply = { read = "feature", len = 3 }
+
+# Wheel red, first left-strip LED green, lower right blue.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#0000ff"]
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 2e ff 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 00",
+]
+
+# Kone Aimo 16K, every LED #123456.
+[[example]]
+device = 1
+what = "frame"
+fill = "#123456"
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 2e 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00 12 34 56 00",
+]

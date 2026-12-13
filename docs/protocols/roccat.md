@@ -254,5 +254,12 @@ sections above. Where the two disagree, this section wins.
   - No volatile per-zone path fits fixed templates for Kone Aimo (`R G B pad` slots), Kone XP
     (`R G B FF FF FF` slots), Burst Pro Air (5-byte slots) or Sense Aimo (`R G B FF` per zone):
     they need a per-LED stride in the pack format. Kova has only the profile write.
+  - Round 3: the pack format's per-LED entries now cover Kone Aimo (`roccat_kone_aimo`), Kone XP
+    (`roccat_kone_xp`) and Burst Pro Air (`roccat_burst_pro_air`). Kone Aimo skips OpenRGB's
+    opening 3-byte read. Kone XP sends only the volatile switch and the direct report; OpenRGB
+    first writes mode Direct (0x0B) into the stored profile, which the pack never does, so frames
+    on a Kone XP whose stored profile runs an effect are unconfirmed. Sense Aimo stays out: its
+    direct report `03 (R G B FF)x2` is honoured only after the stored mode is set to Direct by a
+    profile write (`02 ...`).
   - Vulcan keyboards need two HID interfaces (control and LED); the hardware-mode frame on the
     control interface is checksummed and writes the onboard profile.

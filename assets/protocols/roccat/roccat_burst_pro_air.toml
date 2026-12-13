@@ -1,0 +1,54 @@
+# Roccat Burst Pro Air mouse: four LEDs through the 30-byte colour report.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatBurstProAirController/
+# RoccatBurstProAirController.cpp and .h, RGBController_RoccatBurstProAir.cpp and
+# RoccatControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6. The detector opens interface 0, usage page 0x01,
+# usage 2. SetColors() writes feature report 0x06, 30 bytes: `06 01 4C 06 14` then one 5-byte
+# slot per LED, `<LED number from 1> FF R G B`, zero-filled. LEDs in OpenRGB's order: scroll
+# wheel, logo, left button, right button. OpenRGB opens the mouse without any other report and
+# writes SetColors() for every update; that is all this pack sends. No checksum, no save.
+#
+# Left out: the mode report `06 01 4C 06 06 <mode> <speed> <brightness> 0F` (OpenRGB sends it
+# only when the user picks a mode); whether it is stored on the mouse is not documented, so it
+# waits for a check on hardware.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_burst_pro_air"
+name = "Roccat Burst Pro Air"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[[device]]
+name = "Roccat Burst Pro Air"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2ca6
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Mouse", leds = 4 }]
+
+[direct]
+order = "rgb"
+entry = ["index + 1", 0xff, "r", "g", "b"]
+
+# SetColors().
+[[direct.packet]]
+write = "feature"
+len = 30
+data = [0x06, 0x01, 0x4c, 0x06, 0x14, "entries:4"]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"]
+expect = [
+  "06 01 4c 06 14 01 ff ff 00 00 02 ff 00 ff 00 03 ff 00 00 ff 04 ff ff ff ff 00 00 00 00 00",
+]
+
+[[example]]
+what = "frame"
+fill = "#123456"
+expect = [
+  "06 01 4c 06 14 01 ff 12 34 56 02 ff 12 34 56 03 ff 12 34 56 04 ff 12 34 56 00 00 00 00 00",
+]

@@ -1,0 +1,87 @@
+# Roccat Kone XP mouse: twenty LEDs through the volatile direct report.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatKoneXPController/
+# RoccatKoneXPController.cpp and .h, RGBController_RoccatKoneXP.cpp and
+# RoccatControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6. The detector opens interface 3, usage page
+# 0xFF01, usage 1. EnableDirect() writes the software-mode switch `0E 06 01 <01 on | 00 off>
+# 00 FF` (6-byte feature report); SendDirect() writes the 122-byte feature report `0D 7A` +
+# twenty 6-byte slots `R G B FF FF FF` (the second triple is a per-channel gain that OpenRGB
+# pins to 0xFF). LEDs in OpenRGB's order: left strip 9, right strip 9, scroll wheel, DPI button.
+#
+# Left out on purpose: OpenRGB's mode change reads the profile report 0x06 (174 bytes), sets
+# the lighting mode (Direct is 0x0B) and writes it back with a 16-bit sum: that writes the
+# mouse's onboard profile, and this pack never sends it. The pack sends only the volatile
+# switch and the direct report, the way the Burst / Kone Pro driver of the same family works.
+# Not confirmed on hardware: OpenRGB always stores mode Direct in the profile before it enables
+# direct mode, so a Kone XP whose stored profile runs another effect may ignore these frames.
+# OpenRGB polls report 0x04 until it reads ready after each switch; a pack cannot poll, so init
+# waits 100 ms instead. `release` sends the switch back to the built-in mode, as OpenRGB does
+# when a hardware mode is chosen.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_kone_xp"
+name = "Roccat Kone XP"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[interface]
+number = 3
+usage_page = 0xff01
+usage = 0x01
+
+[[device]]
+name = "Roccat Kone XP"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2c8b
+zones = [
+  { name = "Left", leds = 9 },
+  { name = "Right", leds = 9 },
+  { name = "Scrollwheel", leds = 1 },
+  { name = "DPI button", leds = 1 },
+]
+
+[direct]
+order = "rgb"
+entry = ["r", "g", "b", 0xff, 0xff, 0xff]
+
+# EnableDirect(true).
+[[direct.init]]
+write = "feature"
+len = 6
+data = [0x0e, 0x06, 0x01, 0x01, 0x00, 0xff]
+delay_ms = 100
+
+# SendDirect(): 0x7A bytes, twenty RGB + gain slots.
+[[direct.packet]]
+write = "feature"
+len = 122
+data = [0x0d, 0x7a, "entries:20"]
+
+# EnableDirect(false).
+[[direct.release]]
+write = "feature"
+len = 6
+data = [0x0e, 0x06, 0x01, 0x00, 0x00, 0xff]
+
+# First left LED #102030, the rest black.
+[[example]]
+what = "frame"
+colors = ["#102030"]
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 7a 10 20 30 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff 00 00 00 ff ff ff",
+]
+
+# Every LED white; the DPI button (LED 19) orange.
+[[example]]
+what = "frame"
+fill = "#ffffff"
+colors = ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ff8000"]
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 7a ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 80 00 ff ff ff",
+]
