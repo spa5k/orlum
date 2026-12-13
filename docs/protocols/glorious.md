@@ -180,7 +180,7 @@ VIA protocol summary (identical to [qmk-via.md](qmk-via.md)): usage page `0xFF60
 
 ## Implementation recommendation
 
-- **Data-driven HID pack candidates:** the `sinowealth_blob` protocol is almost ideal for a Lightsmith "protocol pack": fixed 520-byte feature-report template, colour bytes at fixed offsets (0x39-0x3B, 0x3E-0x52, 0x56-0x67, 0x75-0x7A), per-mode mode bytes, no checksum, no keep-alive. Required beyond plain templates: the read-modify-write cycle (read blob, patch, write), the 50 ms post-write wait, and the configurable R/B/G byte order. One pack covers Model O/O-, D/D- (two PIDs) and Everest GT-100.
+- **Data-driven HID pack candidates:** the `sinowealth_blob` protocol is almost ideal for an Orlum "protocol pack": fixed 520-byte feature-report template, colour bytes at fixed offsets (0x39-0x3B, 0x3E-0x52, 0x56-0x67, 0x75-0x7A), per-mode mode bytes, no checksum, no keep-alive. Required beyond plain templates: the read-modify-write cycle (read blob, patch, write), the 50 ms post-write wait, and the configurable R/B/G byte order. One pack covers Model O/O-, D/D- (two PIDs) and Everest GT-100.
 - **Real code, small:** `sinowealth_gmow` (three fixed 65-byte feature reports per frame, brightness scaling, black→1 clamp) — a compact driver, still template-friendly but with enough sequencing logic to prefer code.
 - **Reuse VIA driver:** GMMK 2 / Numpad after the user flashes QMK+VIA (VIA def `qmk_rgblight`); GMMK Pro once it has QMK (but expect no lighting menu — verify per unit). Nothing new to write beyond [qmk-via.md](qmk-via.md).
 - **Avoid:** stock GMMK keyboards (no protocol), DFU command `0x75`, macro command `0x30`, and never write a blob that was not fully read from the device first (the zero-blob incident class).

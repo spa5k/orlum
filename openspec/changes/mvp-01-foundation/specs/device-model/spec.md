@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the shared vocabulary every Lightsmith component uses to describe lighting devices, colors, targets and failures. It also defines the contracts that drivers implement, so the engine, IPC, CLI, effects and agent layers agree on one model.
+Defines the shared vocabulary every Orlum component uses to describe lighting devices, colors, targets and failures. It also defines the contracts that drivers implement, so the engine, IPC, CLI, effects and agent layers agree on one model.
 
 ## ADDED Requirements
 

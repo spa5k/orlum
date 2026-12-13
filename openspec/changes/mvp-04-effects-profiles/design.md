@@ -5,12 +5,12 @@
 See proposal.md for the motivation. Requirements are in `specs/effects/spec.md` and
 `specs/state-persistence/spec.md`. The pieces this design builds on:
 
-- **mvp-01** provides `lightsmith-core`: `DeviceInfo`, `Zone` and `ZoneShape`
+- **mvp-01** provides `orlum-core`: `DeviceInfo`, `Zone` and `ZoneShape`
   (`Single | Linear | Matrix{w,h,map}`), `Caps` (incl. `direct`), the `Source` enum
   (serde-tagged by `kind`), `LinearRgb`, `ParamValue`, and the color input parser.
   Per config.yaml, `ParamSpec`, `ParamValue`, `EffectInfo`, `LinearRgb`, `LedPos` and
   `DeviceStatus` all live in core.
-- **mvp-02** provides `lightsmith-engine` and `lightsmithd`:
+- **mvp-02** provides `orlum-engine` and `orlumd`:
   - the **in-memory** desired-state store (one `{source, brightness}` entry per device,
     brightness 0.0–1.0, plus the `active_profile` slot reported by `state.get`; entries kept for
     absent devices, applied when a device is published), a **persistence hook** to
@@ -25,7 +25,7 @@ See proposal.md for the motivation. Requirements are in `specs/effects/spec.md` 
     `applied|deferred|skipped|absent|failed`), plus `daemon.status` warnings and hello
     capabilities
   - the config.toml loader and validation, the data-directory resolution, the Windows
-    service (LocalSystem), `lightsmithd install` (which creates the data directories
+    service (LocalSystem), `orlumd install` (which creates the data directories
     with ACLs), on-exit behavior and suspend/resume reapply
   - the CLI envelope, exit codes and `--standalone`, which runs the same request
     handler in-process (PLAN §18b.17)
@@ -60,7 +60,7 @@ where they differ.
 
 ### D1. The effect host runs on a dedicated OS thread, not a tokio task
 
-The host is one `std::thread` named `lightsmith-effects`. It owns every effect
+The host is one `std::thread` named `orlum-effects`. It owns every effect
 instance and group. Its `EffectProvider` implementation (mvp-02's trait) turns the
 engine's start/stop calls into commands sent through a `std::sync::mpsc` channel, and
 it writes frames through the `FrameSink` handle of each device. The commands are: `UpsertMember`, `RemoveMember`, `SetFps`,
@@ -84,7 +84,7 @@ it writes frames through the `FrameSink` handle of each device. The commands are
 Alternatives considered:
 - **A tokio `interval` task.** Rendering is CPU-bound and would steal time from
   runtime workers serving IPC. tokio's timer has 1 ms granularity anyway, and on
-  Windows it's further limited by the system timer. `lightsmith-engine` should also
+  Windows it's further limited by the system timer. `orlum-engine` should also
   stay usable without a runtime, for standalone mode and tests.
 - **`spawn_blocking`.** That pool is meant for finite jobs, and a forever-loop
   occupies a slot with no benefit over a named thread.
@@ -176,13 +176,13 @@ Alternatives considered:
 
 ### D5. Effect, parameter and wire types
 
-- **Wire-visible data types** live in `lightsmith-core` (shared contract), so
-  `lightsmith-proto` doesn't depend on effect implementations. That means
+- **Wire-visible data types** live in `orlum-core` (shared contract), so
+  `orlum-proto` doesn't depend on effect implementations. That means
   `ParamSpec`, `ParamKind`, `ParamValue`, `EffectInfo` (`id`, `name`, `description`,
   `animated`, `params`), `LinearRgb` and `LedPos`. All of them are defined by mvp-01
   (`ParamValue` has the variants `Bool`, `Number`, `Color`, `ColorList` and `Enum`);
   this change uses them unchanged.
-- **`lightsmith-effects`** owns the `Effect` trait:
+- **`orlum-effects`** owns the `Effect` trait:
 
   ```rust
   fn info(&self) -> &EffectInfo
@@ -205,7 +205,7 @@ Alternatives considered:
   name (`period_s`).
 
 Alternatives considered:
-- **All types in `lightsmith-effects`.** That would force `proto` and `client` to
+- **All types in `orlum-effects`.** That would force `proto` and `client` to
   depend on effect code.
 - **A tagged `ParamValue` (`{"type":"color","value":...}`).** Noisier for humans
   hand-editing TOML.
@@ -222,7 +222,7 @@ Alternatives considered:
 
 ### D7. Persistence store: one writer thread, debounce plus a max-delay, temp + rename
 
-`lightsmith-engine::persist::StateStore` is a thread that plugs into mvp-02's
+`orlum-engine::persist::StateStore` is a thread that plugs into mvp-02's
 desired-state persistence hook. At start it seeds the in-memory store from
 `state.toml`. Afterwards it receives "dirty" notifications with a snapshot taken under
 the store's lock. mvp-02 stays free of any file format.
@@ -240,7 +240,7 @@ the store's lock. mvp-02 stays free of any file format.
      `MOVEFILE_REPLACE_EXISTING`, which is atomic on NTFS for same-volume renames.
 
   The same `atomic_write(path, bytes)` helper is used for profiles.
-- **Shared by** lightsmithd only, in both service and `run` mode. In standalone mode
+- **Shared by** orlumd only, in both service and `run` mode. In standalone mode
   the store isn't constructed
   (spec: Standalone mode does not touch state.toml), so a quick
   `--standalone color` never clobbers the daemon's saved scene.
@@ -346,14 +346,14 @@ reported by mvp-02's loader, so the earlier `config_invalid` and
 
 ### D12. Data directory, service writes and ACLs
 
-The data directory is resolved by mvp-02 (service: `%ProgramData%\Lightsmith\`;
-`run` and standalone: `%LOCALAPPDATA%\Lightsmith\`; `LIGHTSMITH_HOME` overrides
+The data directory is resolved by mvp-02 (service: `%ProgramData%\Orlum\`;
+`run` and standalone: `%LOCALAPPDATA%\Orlum\`; `ORLUM_HOME` overrides
 both) and handed to the `StateStore` and `ProfileStore` at construction.
 
 - **Who writes.** Under the service, every `state.toml` and profile write happens in
   the LocalSystem service process, including profiles that a standard interactive
   user saves over IPC. Users never need write access to the data directory.
-- **ACLs.** `lightsmithd install` (mvp-02) creates the directories with their ACLs.
+- **ACLs.** `orlumd install` (mvp-02) creates the directories with their ACLs.
   This change creates files and the `profiles\` subdirectory with default
   inheritance and never sets explicit security descriptors. The temp file is created
   in the target's directory, so after the rename the target carries the inherited
@@ -361,8 +361,8 @@ both) and handed to the `StateStore` and `ProfileStore` at construction.
 - **Path safety.** Because SYSTEM writes on behalf of users, the profile path is built
   only from a validated name (`[a-z0-9][a-z0-9_-]{0,63}`, no reserved names) joined
   to the profiles directory. Nothing else from a request reaches a path.
-- **Standalone** uses `%LOCALAPPDATA%\Lightsmith\profiles\`, so it does not see
-  profiles saved through the service unless `LIGHTSMITH_HOME` points both at one
+- **Standalone** uses `%LOCALAPPDATA%\Orlum\profiles\`, so it does not see
+  profiles saved through the service unless `ORLUM_HOME` points both at one
   directory. This is accepted for the MVP: standalone is a development and
   recovery tool.
 
@@ -379,7 +379,7 @@ Alternatives considered:
   → The criterion per-frame budget is the hard gate. The process-CPU test is
   `#[ignore]` and run manually or in a nightly job.
 - **[Trade-off]** state.toml keeps entries for every device ever seen.
-  → Entries are small. Pruning (a `lightsmith state forget <id>`) can come later.
+  → Entries are small. Pruning (an `orlum state forget <id>`) can come later.
 - **[Trade-off]** Profile load leaves unlisted devices unchanged, rather than turning
   them off. A partial profile can't express "everything else off".
   → Save a full profile (no selector) to capture everything.
@@ -401,7 +401,7 @@ Alternatives considered:
 
 This is greenfield: there are no existing files to migrate. The schema 1 files are
 created on first save in the data directory. Rollback means stopping the service and
-deleting `state.toml` (as an administrator under `%ProgramData%\Lightsmith\`),
+deleting `state.toml` (as an administrator under `%ProgramData%\Orlum\`),
 after which the daemon starts with empty state.
 
 ## Open Questions

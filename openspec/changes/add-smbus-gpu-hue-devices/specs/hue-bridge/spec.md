@@ -26,7 +26,7 @@ none, `not_found`, reason `no_bridge`. A successful pairing SHALL trigger a devi
 - **THEN** the error code is `permission_denied` and the reason is `link_button_not_pressed`
 
 #### Scenario: CLI waits for the button
-- **WHEN** `lightsmith hue pair --wait 30` runs and the user presses the button after 5 seconds
+- **WHEN** `orlum hue pair --wait 30` runs and the user presses the button after 5 seconds
 - **THEN** the command repeats the call, succeeds and exits with code 0 without prompting
 
 #### Scenario: Host outside the local network

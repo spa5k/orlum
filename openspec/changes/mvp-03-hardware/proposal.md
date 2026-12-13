@@ -2,19 +2,19 @@
 
 ## Why
 
-After mvp-02, Lightsmith runs end to end (the `lightsmithd` Windows service, IPC, CLI)
+After mvp-02, Orlum runs end to end (the `orlumd` Windows service, IPC, CLI)
 but only against `virtual` devices. Phase P2 (docs/PLAN.md §15) needs the owner's real
-lights to respond to `lightsmith color`: USB HID peripherals and WLED strips on
-Windows 11. It also needs Lightsmith to warn when another RGB app or Windows Dynamic
+lights to respond to `orlum color`: USB HID peripherals and WLED strips on
+Windows 11. It also needs Orlum to warn when another RGB app or Windows Dynamic
 Lighting is competing for the same hardware (§12, §18b item 14). Without these warnings,
 a "broken" device is usually a silent conflict. Per the owner's decision (§18c),
-Lightsmith also offers a one-command way to take LampArray devices back from Windows
+Orlum also offers a one-command way to take LampArray devices back from Windows
 Dynamic Lighting.
 
 ## What Changes
 
-- Add the **HID bus** to `lightsmith-drivers`, built on `hidapi` with the
-  `windows-native` backend, driven from the `lightsmithd` service (LocalSystem,
+- Add the **HID bus** to `orlum-drivers`, built on `hidapi` with the
+  `windows-native` backend, driven from the `orlumd` service (LocalSystem,
   session 0):
   - Enumerate HID interfaces and merge the interfaces of one physical device into one
     candidate.
@@ -41,7 +41,7 @@ Dynamic Lighting.
 - Add **1–3 vendor-specific HID drivers** for hardware the owner has. They are specified
   by generic per-driver acceptance criteria. Choosing them is an explicit blocking task
   that waits for the owner's hardware list. Ports from OpenRGB are allowed only from
-  upstream files tagged `GPL-2.0-or-later` (Lightsmith is GPL-3.0-or-later; translating
+  upstream files tagged `GPL-2.0-or-later` (Orlum is GPL-3.0-or-later; translating
   to Rust does not change that rule), with attribution headers. Anything else is
   reimplemented from protocol docs or captures.
 - Add a **WLED network driver**, driven from the service:
@@ -52,7 +52,7 @@ Dynamic Lighting.
     realtime timeout.
   - WLED's own state restored on release.
   - Defined offline and recovery behavior.
-  - A Windows Firewall rule for inbound mDNS, added by `lightsmithd install` and removed
+  - A Windows Firewall rule for inbound mDNS, added by `orlumd install` and removed
     by `uninstall`.
 - Add **conflict detection** for vendor RGB software running (by process and service
   name, across all sessions) and for Windows Dynamic Lighting being enabled:
@@ -60,9 +60,9 @@ Dynamic Lighting.
     of the user signed in at the active console session (`HKEY_USERS\<SID>`), and
     follows session changes.
   - The results come from the existing `diagnostics.conflicts` IPC method.
-  - `lightsmith devices` shows them in the contract's `warnings` array.
+  - `orlum devices` shows them in the contract's `warnings` array.
   - Detection only reads. It never kills or changes anything.
-- Add the **`lightsmith fix dynamic-lighting --yes`** command. It runs in the user's own
+- Add the **`orlum fix dynamic-lighting --yes`** command. It runs in the user's own
   context (no daemon needed) and turns off Windows Dynamic Lighting control for the
   current user, using the registry values the spike verified. Without `--yes` it exits
   2 with a hint and never prompts. If the values cannot be changed reliably, it prints
@@ -80,7 +80,7 @@ Dynamic Lighting.
 - **Proper Dynamic Lighting takeover (post-MVP future work).** The tray app registers
   as Windows' ambient/background lighting controller (MSIX package identity plus the
   `com.microsoft.windows.lighting` AppExtension) and proxies LampArray devices to the
-  service, so Windows hands control to Lightsmith cleanly instead of being switched
+  service, so Windows hands control to Orlum cleanly instead of being switched
   off. The MVP only detects and offers the registry fix.
 - Re-enabling Dynamic Lighting from the CLI (users turn it back on in Settings).
 - Linux and macOS hotplug, udev rules and IOHIDManager. The code stays behind `cfg` and
@@ -101,8 +101,8 @@ Dynamic Lighting.
   handling.
 - `conflict-detection`: detecting competing RGB software and Windows Dynamic Lighting
   (including reading the interactive user's setting from the service), reporting
-  through `diagnostics.conflicts`, showing warnings in `lightsmith devices`, and the
-  `lightsmith fix dynamic-lighting` command.
+  through `diagnostics.conflicts`, showing warnings in `orlum devices`, and the
+  `orlum fix dynamic-lighting` command.
 
 ### Modified Capabilities
 - None. This change only adds capabilities. It relies on these existing contracts:
@@ -111,24 +111,24 @@ Dynamic Lighting.
     recording transport with its golden-file format;
   - from mvp-02: the service and its control handler, the engine and workers, the
     `devices.*` methods, `diagnostics.conflicts`, the CLI and its JSON envelope with
-    the `warnings` array, the config.toml loader, and `lightsmithd install|uninstall`.
+    the `warnings` array, the config.toml loader, and `orlumd install|uninstall`.
 
   It adds no requirements to capabilities owned by those changes.
 
 ## Impact
 
 - **Code**:
-  - `crates/lightsmith-drivers/src/hid/` (bus, devnode lookups, hotplug, `lamparray`,
+  - `crates/orlum-drivers/src/hid/` (bus, devnode lookups, hotplug, `lamparray`,
     vendor drivers);
-  - `crates/lightsmith-drivers/src/net/wled/`;
-  - `crates/lightsmith-drivers/examples/` (`pcap2golden`, `hid-inventory`);
-  - golden files under `crates/lightsmith-drivers/tests/golden/`;
-  - `crates/lightsmith-engine` (conflict detection, the interactive-user Dynamic
+  - `crates/orlum-drivers/src/net/wled/`;
+  - `crates/orlum-drivers/examples/` (`pcap2golden`, `hid-inventory`);
+  - golden files under `crates/orlum-drivers/tests/golden/`;
+  - `crates/orlum-engine` (conflict detection, the interactive-user Dynamic
     Lighting reader, wiring of the buses and hotplug);
-  - `crates/lightsmith-cli` (warnings in `devices`, the `fix dynamic-lighting`
+  - `crates/orlum-cli` (warnings in `devices`, the `fix dynamic-lighting`
     command);
-  - `crates/lightsmithd` (registering the mDNS firewall rule as an install/uninstall
-    hook of mvp-02's `lightsmithd install`). Forwarding session-change events to the
+  - `crates/orlumd` (registering the mDNS firewall rule as an install/uninstall
+    hook of mvp-02's `orlumd install`). Forwarding session-change events to the
     engine is mvp-02's; this change registers the session listener that consumes them.
 - **APIs**:
   - `diagnostics.conflicts` is implemented and advertised. It fills mvp-02's base
@@ -151,6 +151,6 @@ Dynamic Lighting.
   - `pcap-file` (dev and example only).
 - **Systems**: all hardware and network I/O runs in the LocalSystem service in
   session 0. The service touches the network only for WLED, and only on the local LAN.
-  `lightsmithd install` (already elevated) also adds one inbound firewall rule for
-  mDNS. `lightsmith fix dynamic-lighting` writes only the current user's HKCU and needs
+  `orlumd install` (already elevated) also adds one inbound firewall rule for
+  mDNS. `orlum fix dynamic-lighting` writes only the current user's HKCU and needs
   no elevation.

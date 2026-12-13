@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Lightsmith IPC protocol (`lightsmith-proto`) is the wire contract between `lightsmithd` and every client (CLI, MCP, UIs in any language). It fixes the framing, the JSON-RPC 2.0 envelope, the handshake and versioning, each method's params and result, the notifications, the error mapping, and the forward-compatibility rules.
+The Orlum IPC protocol (`orlum-proto`) is the wire contract between `orlumd` and every client (CLI, MCP, UIs in any language). It fixes the framing, the JSON-RPC 2.0 envelope, the handshake and versioning, each method's params and result, the notifications, the error mapping, and the forward-compatibility rules.
 
 ## ADDED Requirements
 
@@ -54,7 +54,7 @@ The server SHALL process requests from one connection in the order received, and
 The first request on every connection MUST be `daemon.hello` with params `{protocol: <int>, client: {name: <1-64 chars, no control characters>, kind: "ui"|"cli"|"mcp"|"other"}}`. Its result SHALL be `{protocol, daemon_version, capabilities: [string]}`. Any other method before a successful hello SHALL fail with code -32600, `data.code` `invalid_params` and `data.reason` `handshake_required`. A connection that does not complete the hello within 5 s SHALL be closed.
 
 #### Scenario: Successful hello
-- **WHEN** a client sends `daemon.hello {protocol: 1, client: {name: "lightsmith-cli", kind: "cli"}}`
+- **WHEN** a client sends `daemon.hello {protocol: 1, client: {name: "orlum-cli", kind: "cli"}}`
 - **THEN** the result is `{protocol: 1, daemon_version: "<semver>", capabilities: [...]}`, and the capabilities include `devices`, `state.static`, `state.mode`, `state.off` and `events`
 
 #### Scenario: Request before hello

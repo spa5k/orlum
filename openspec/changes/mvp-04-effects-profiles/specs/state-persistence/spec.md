@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps Lightsmith's lighting across restarts and lets users name and switch between
+Keeps Orlum's lighting across restarts and lets users name and switch between
 lighting setups. This covers automatic saving and restoring of the desired device
 state (which mvp-02 keeps in memory only), the `[effects]` configuration keys, and
 named profiles with their IPC and CLI surface.
@@ -10,22 +10,22 @@ named profiles with their IPC and CLI surface.
 ## ADDED Requirements
 
 ### Requirement: File locations
-`state.toml` and the `profiles\` directory SHALL live in the daemon's data directory: `%ProgramData%\Lightsmith\` when lightsmithd runs as the Windows service, `%LOCALAPPDATA%\Lightsmith\` for `lightsmithd run` and `lightsmith --standalone`, and the `LIGHTSMITH_HOME` directory in any mode when that variable is set.
+`state.toml` and the `profiles\` directory SHALL live in the daemon's data directory: `%ProgramData%\Orlum\` when orlumd runs as the Windows service, `%LOCALAPPDATA%\Orlum\` for `orlumd run` and `orlum --standalone`, and the `ORLUM_HOME` directory in any mode when that variable is set.
 
 #### Scenario: Development run mode
-- **WHEN** `lightsmithd run` is used with `LIGHTSMITH_HOME` unset and a color is applied
-- **THEN** state is saved to `%LOCALAPPDATA%\Lightsmith\state.toml`, and nothing under `%ProgramData%\Lightsmith\` is written
+- **WHEN** `orlumd run` is used with `ORLUM_HOME` unset and a color is applied
+- **THEN** state is saved to `%LOCALAPPDATA%\Orlum\state.toml`, and nothing under `%ProgramData%\Orlum\` is written
 
-#### Scenario: LIGHTSMITH_HOME override
-- **WHEN** a test daemon starts with `LIGHTSMITH_HOME=C:\tmp\ls-a`
+#### Scenario: ORLUM_HOME override
+- **WHEN** a test daemon starts with `ORLUM_HOME=C:\tmp\ls-a`
 - **THEN** it reads and writes `C:\tmp\ls-a\state.toml` and `C:\tmp\ls-a\profiles\`, and no other data directory
 
 ### Requirement: Service writes and file ACLs
 Under the service, `state.toml` and profile files SHALL be written only by the service process (LocalSystem), including profiles saved by any interactive user over IPC. New files SHALL inherit the ACL of the directory they are created in, and this change SHALL NOT add or change ACEs. A missing `profiles\` directory SHALL be created on first save.
 
 #### Scenario: Profile saved by a standard user under the service
-- **WHEN** a non-administrator interactive user runs `lightsmith profile save evening` against the service
-- **THEN** the file `%ProgramData%\Lightsmith\profiles\evening.toml` is created by the service process, its ACL is inherited from the `profiles\` directory, and the user did not need write access to that directory
+- **WHEN** a non-administrator interactive user runs `orlum profile save evening` against the service
+- **THEN** the file `%ProgramData%\Orlum\profiles\evening.toml` is created by the service process, its ACL is inherited from the `profiles\` directory, and the user did not need write access to that directory
 
 ### Requirement: Versioned file schema
 `state.toml` and every profile file SHALL carry a top-level integer `schema` field (currently `1`). A file with an older supported schema SHALL be migrated when it is read. A file with a schema newer than the daemon supports, or with no `schema` field, SHALL NOT be interpreted as valid data. Writers SHALL always emit the current schema.
@@ -91,10 +91,10 @@ At startup, before devices are published, the daemon SHALL load `state.toml` and
 - **THEN** startup succeeds with empty desired state, and no warning is reported
 
 ### Requirement: Standalone mode does not touch state.toml
-`lightsmith --standalone` SHALL neither restore from nor write to `state.toml`. It SHALL apply only what the command requests. Standalone mode can still read and manage profiles in its own data directory.
+`orlum --standalone` SHALL neither restore from nor write to `state.toml`. It SHALL apply only what the command requests. Standalone mode can still read and manage profiles in its own data directory.
 
 #### Scenario: Standalone color is not persisted
-- **WHEN** `LIGHTSMITH_HOME` points at a directory with an existing state.toml, a user runs `lightsmith --standalone color all red`, and then starts `lightsmithd run`
+- **WHEN** `ORLUM_HOME` points at a directory with an existing state.toml, a user runs `orlum --standalone color all red`, and then starts `orlumd run`
 - **THEN** state.toml is byte-identical after the standalone command, and the daemon restores the state.toml content from before it
 
 ### Requirement: Absent devices keep their state
@@ -184,11 +184,11 @@ An existing profile SHALL only be replaced by `profiles.save` when `overwrite` i
 - **THEN** the call fails with `already_exists`, the hint says `use --force or overwrite:true`, the file is unchanged, and no `profile.changed` is sent
 
 #### Scenario: Overwrite without flag from the CLI
-- **WHEN** a user runs `lightsmith profile save gaming` while `gaming` exists
+- **WHEN** a user runs `orlum profile save gaming` while `gaming` exists
 - **THEN** the error code is `already_exists`, and the exit code is 9
 
 #### Scenario: Overwrite with flag
-- **WHEN** a user runs `lightsmith profile save gaming --force` while `gaming` exists
+- **WHEN** a user runs `orlum profile save gaming --force` while `gaming` exists
 - **THEN** the profile is replaced, the result has `overwritten: true`, and the exit code is 0
 
 ### Requirement: Load profile
@@ -200,14 +200,14 @@ An existing profile SHALL only be replaced by `profiles.save` when `overwrite` i
 
 #### Scenario: Profile not found
 - **WHEN** a client calls `profiles.load` with name `nosuch`
-- **THEN** the call fails with `not_found`, and `lightsmith profile load nosuch` exits with code 3
+- **THEN** the call fails with `not_found`, and `orlum profile load nosuch` exits with code 3
 
 #### Scenario: Invalid profile content
 - **WHEN** a profile file is not valid TOML, or it references an unknown effect id
 - **THEN** `profiles.load` fails with `invalid_params`, the message names the profile and the problem, and no device state changes
 
 ### Requirement: Profile load results
-`profiles.load` SHALL return mvp-02's per-device mutation result `{devices:[{id, outcome, code?, message?}]}`. A listed device that is not present SHALL be `absent`, and a busy or offline one `deferred`. A present device that cannot take its entry SHALL be `skipped` with a `code` and `message`, and SHALL keep its state. `lightsmith profile load` SHALL exit 0 if any device is `applied` or `deferred` or none `failed`, else with the first failure's code.
+`profiles.load` SHALL return mvp-02's per-device mutation result `{devices:[{id, outcome, code?, message?}]}`. A listed device that is not present SHALL be `absent`, and a busy or offline one `deferred`. A present device that cannot take its entry SHALL be `skipped` with a `code` and `message`, and SHALL keep its state. `orlum profile load` SHALL exit 0 if any device is `applied` or `deferred` or none `failed`, else with the first failure's code.
 
 #### Scenario: Device in profile not present
 - **WHEN** profile `gaming` lists device D, which is not connected, and it is loaded
@@ -243,11 +243,11 @@ A successful `profiles.load` SHALL set `active_profile` in the `state.get` resul
 `profiles.delete {name}` SHALL delete the profile file and send `profile.changed` with `action: "deleted"`. Deleting a missing profile SHALL fail with `not_found`. Deleting SHALL NOT change the current device state.
 
 #### Scenario: Delete existing
-- **WHEN** a user runs `lightsmith profile delete gaming`
+- **WHEN** a user runs `orlum profile delete gaming`
 - **THEN** `profiles\gaming.toml` no longer exists, the device state is unchanged, and the exit code is 0
 
 #### Scenario: Delete missing
-- **WHEN** a user runs `lightsmith profile delete nosuch`
+- **WHEN** a user runs `orlum profile delete nosuch`
 - **THEN** the error code is `not_found`, and the exit code is 3
 
 ### Requirement: Profile capability advertisement
@@ -265,16 +265,16 @@ The daemon SHALL send a `profile.changed` notification `{name, action}`, where a
 - **THEN** A receives `profile.changed` with `{name: "work", action: "saved"}`
 
 ### Requirement: CLI profile commands
-The CLI SHALL provide `lightsmith profile list`, `profile load <name>`, `profile save <name> [--force] [--selector <sel>]` and `profile delete <name>`. They map to the `profiles.*` methods (`--force` sends `overwrite: true`), support `--json`, and never prompt. `profile save` with `--standalone` SHALL fail with a usage error (exit 2), because a standalone process has no persisted desired state to snapshot.
+The CLI SHALL provide `orlum profile list`, `profile load <name>`, `profile save <name> [--force] [--selector <sel>]` and `profile delete <name>`. They map to the `profiles.*` methods (`--force` sends `overwrite: true`), support `--json`, and never prompt. `profile save` with `--standalone` SHALL fail with a usage error (exit 2), because a standalone process has no persisted desired state to snapshot.
 
 #### Scenario: JSON profile list
-- **WHEN** a user runs `lightsmith --json profile list`
-- **THEN** stdout is a `lightsmith.v1` success envelope whose `data` is the `profiles.list` result, and the exit code is 0
+- **WHEN** a user runs `orlum --json profile list`
+- **THEN** stdout is an `orlum.v1` success envelope whose `data` is the `profiles.list` result, and the exit code is 0
 
 #### Scenario: Standalone profile load
-- **WHEN** a user runs `lightsmith --standalone profile load gaming` with no daemon running and `gaming` exists in the standalone data directory
+- **WHEN** a user runs `orlum --standalone profile load gaming` with no daemon running and `gaming` exists in the standalone data directory
 - **THEN** the profile is applied in-process to the present devices, and the command exits 0 (animated effects stop when the process exits)
 
 #### Scenario: Standalone profile save rejected
-- **WHEN** a user runs `lightsmith --standalone profile save gaming`
+- **WHEN** a user runs `orlum --standalone profile save gaming`
 - **THEN** the command exits 2, and the hint says to save profiles through the daemon

@@ -1,4 +1,4 @@
-# Lightsmith device report — prompt for your AI assistant
+# Orlum device report — prompt for your AI assistant
 
 **How to use:** open an AI coding assistant on your Windows PC (Claude Code, Codex, Cursor, GitHub Copilot agent, …), paste **everything in this file** into it, and follow along. It takes about 5–10 minutes. At the end you get a zip on your Desktop; send that zip to the person who gave you this prompt.
 
@@ -6,7 +6,7 @@ Nothing is uploaded anywhere, nothing needs admin rights, and nothing is sent to
 
 ---
 
-You are helping me collect information about the RGB lighting and gaming/PC peripherals on this Windows PC, so the developers of **Lightsmith** (an open-source RGB and device controller for Windows) can add support for my hardware. The result is a zip file on my Desktop that I will send to them myself.
+You are helping me collect information about the RGB lighting and gaming/PC peripherals on this Windows PC, so the developers of **Orlum** (an open-source RGB and device controller for Windows) can add support for my hardware. The result is a zip file on my Desktop that I will send to them myself.
 
 ## Rules (follow strictly)
 - **Read-only.** Never send commands or data to any device, never change device, driver, BIOS or Windows settings, never run firmware updaters.
@@ -17,10 +17,10 @@ You are helping me collect information about the RGB lighting and gaming/PC peri
 - Keep explanations short and in plain language. I may not be technical.
 
 ## Step 1 — run the collector script
-1. Create the folder `%USERPROFILE%\Desktop\lightsmith-report` and save the script at the end of this prompt into it as `lightsmith-device-report.ps1`, exactly as given.
+1. Create the folder `%USERPROFILE%\Desktop\orlum-report` and save the script at the end of this prompt into it as `orlum-device-report.ps1`, exactly as given.
 2. Tell me in two sentences what it does (read-only scan of devices and installed lighting software, removes personal info), then run it:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Desktop\lightsmith-report\lightsmith-device-report.ps1" -OutDir "$env:USERPROFILE\Desktop\lightsmith-report" -NoZip`
-   It takes up to a minute and prints the folder it wrote (under `%TEMP%`). Move that folder's contents into `Desktop\lightsmith-report\report\`.
+   `powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Desktop\orlum-report\orlum-device-report.ps1" -OutDir "$env:USERPROFILE\Desktop\orlum-report" -NoZip`
+   It takes up to a minute and prints the folder it wrote (under `%TEMP%`). Move that folder's contents into `Desktop\orlum-report\report\`.
 3. Read `summary.md`, `hid.json` and `software.json`. Work out which devices are likely lighting / gaming devices (keyboards, mice, headsets, mice pads, coolers, fan hubs, LED controllers, motherboard RGB, graphics cards, RAM). Hints: HID interfaces with a vendor-defined usage page (0xFFxx) and feature/output reports are usually where lighting and settings are controlled; usage page 0x0059 is Windows "LampArray" (Dynamic Lighting).
 
 ## Step 2 — ask me about my devices
@@ -28,7 +28,7 @@ Ask me short questions, a few at a time, and write my answers into `report\notes
 - For each likely device you found: does it have lights? Exact model name (from the box, the label underneath, or the vendor app)? Wired, wireless dongle or Bluetooth?
 - RGB parts inside the PC that USB can't see: RAM sticks with lights, graphics card lights, case fans, LED strips, CPU cooler — and which motherboard header (e.g. ARGB / JRAINBOW / ADD_GEN2) they are plugged into, and how many LEDs if known.
 - Which app I use today for each (iCUE, G HUB, Synapse, Armoury Crate, MSI Center, RGB Fusion, SignalRGB, OpenRGB, the vendor's own app…), and which version if shown.
-- What I would like Lightsmith to control: lights, DPI/pointer speed, buttons, polling rate, battery, headset/mic settings, fan speeds, temperatures.
+- What I would like Orlum to control: lights, DPI/pointer speed, buttons, polling rate, battery, headset/mic settings, fan speeds, temperatures.
 - Anything that works badly today.
 Also add a short section listing each device as: `VID:PID — model — has lights? — vendor app — what I want controlled`.
 
@@ -45,16 +45,16 @@ This is the most useful data for adding a new device, but it needs two free tool
 1. List every file in `report\` with its size.
 2. Search all text files for my user name (`$env:USERNAME`), PC name (`$env:COMPUTERNAME`), email addresses, serial-looking strings and paths containing my user name; remove or replace them with `<redacted>`. Do not edit `.pcapng` files, but remind me what they contain.
 3. Show me `summary.md` and `notes.md` and ask me to confirm the zip may be created.
-4. Create the zip: `Compress-Archive -Path "$env:USERPROFILE\Desktop\lightsmith-report\report\*" -DestinationPath "$env:USERPROFILE\Desktop\lightsmith-device-report-$(Get-Date -Format yyyyMMdd).zip" -Force`
+4. Create the zip: `Compress-Archive -Path "$env:USERPROFILE\Desktop\orlum-report\report\*" -DestinationPath "$env:USERPROFILE\Desktop\orlum-device-report-$(Get-Date -Format yyyyMMdd).zip" -Force`
 5. Tell me where the zip is and to send it to the person who gave me this prompt. Then you are done; do not upload it.
 
-## The collector script (save as `lightsmith-device-report.ps1`, unchanged)
+## The collector script (save as `orlum-device-report.ps1`, unchanged)
 
 ```powershell
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lightsmith contributors
+# Copyright (C) 2026 Orlum contributors
 #
-# Lightsmith device report: collects what Lightsmith needs to support your RGB / peripheral
+# Orlum device report: collects what Orlum needs to support your RGB / peripheral
 # hardware and writes a zip to your Desktop.
 #
 # READ-ONLY. It never sends anything to a device, never changes settings, needs no admin rights
@@ -62,7 +62,7 @@ This is the most useful data for adding a new device, but it needs two free tool
 # descriptor summary (report sizes, report IDs, usages). Serial numbers, your user name and your
 # computer name are removed. Works in Windows PowerShell 5.1 and PowerShell 7.
 #
-# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File .\lightsmith-device-report.ps1
+# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File .\orlum-device-report.ps1
 #         [-OutDir <folder>] [-NoZip]
 
 [CmdletBinding()]
@@ -74,7 +74,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$work = Join-Path ([IO.Path]::GetTempPath()) "lightsmith-device-report-$stamp"
+$work = Join-Path ([IO.Path]::GetTempPath()) "orlum-device-report-$stamp"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
 function Write-Step($msg) { Write-Host "  - $msg" }
@@ -199,7 +199,7 @@ $vendorNames = @{
 }
 
 Write-Host ""
-Write-Host "Lightsmith device report (read-only)"
+Write-Host "Orlum device report (read-only)"
 
 # ---------------------------------------------------------------- 1. system
 Write-Step "PC: motherboard, graphics, memory, processor"
@@ -290,7 +290,7 @@ Save-Json $sw 'software.json'
 # Human-readable summary: one line per physical USB device (grouped by VID:PID).
 $groups = @($devices | Where-Object { $_.vid -and $_.pid } | Group-Object { "$($_.vid):$($_.pid)" })
 $lines = New-Object System.Collections.Generic.List[string]
-$lines.Add('# Lightsmith device report')
+$lines.Add('# Orlum device report')
 $lines.Add('')
 $lines.Add("Created $((Get-Date).ToString('yyyy-MM-dd HH:mm')). Read-only scan; serial numbers, user name and PC name removed.")
 $lines.Add('')
@@ -330,7 +330,7 @@ Fill this in (or let your AI assistant fill it in with you). Plain words are fin
 
 - Which devices have lights (RGB)? Exact model names if you know them:
 - Which app do you use today to control them (e.g. iCUE, G HUB, Synapse, Armoury Crate)?
-- What do you want Lightsmith to control (lights, DPI, buttons, fan speeds, headset settings...)?
+- What do you want Orlum to control (lights, DPI, buttons, fan speeds, headset settings...)?
 - Anything plugged into the motherboard's RGB / ARGB headers (fans, strips, cooler)? How many LEDs if known?
 - Anything that does NOT work well today?
 '@ | Set-Content -Path $notes -Encoding UTF8
@@ -342,7 +342,7 @@ Get-ChildItem $work -File | ForEach-Object { $t = Get-Content $_.FullName -Raw; 
 if ($NoZip) {
     Write-Host ""; Write-Host "Done. Files are in: $work"; return
 }
-$zip = Join-Path $OutDir "lightsmith-device-report-$stamp.zip"
+$zip = Join-Path $OutDir "orlum-device-report-$stamp.zip"
 Compress-Archive -Path (Join-Path $work '*') -DestinationPath $zip -Force
 Write-Host ""
 Write-Host "Done. Report saved to:"

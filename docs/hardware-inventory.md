@@ -5,7 +5,7 @@ Snapshot of the owner's development machine captured with the `hid-inventory` ex
 ## How to regenerate
 
 ```pwsh
-cargo run -p lightsmith-drivers --example hid-inventory
+cargo run -p orlum-drivers --example hid-inventory
 ```
 
 ## HID enumeration (2026-12-12)
@@ -22,7 +22,7 @@ cargo run -p lightsmith-drivers --example hid-inventory
 ## Machine environment notes
 
 - **HID LampArray (`0x59`):** None of the connected devices exposes HID usage page `0x59` (Lighting and Illumination / LampArray).
-- **Competing RGB software:** `OpenRGB` was running on this machine and is detected by Lightsmith's conflict detection (`diagnostics.conflicts` / `vendor_software_running` warning in `lightsmith devices`).
+- **Competing RGB software:** `OpenRGB` was running on this machine and is detected by Orlum's conflict detection (`diagnostics.conflicts` / `vendor_software_running` warning in `orlum devices`).
 - **Windows Dynamic Lighting:** Disabled for the current user account during this capture.
 
 ## Vendor driver selection
@@ -39,7 +39,7 @@ Upstream: OpenRGB, pinned commit `efb0857028a05ed28ad186a5c0ca322935bc89e9`. Eac
 
 | Upstream file | SPDX tag | Ported into |
 | --- | --- | --- |
-| `Controllers/MSIMotherboardController/MSIMotherboardControllerDetect.cpp` | `GPL-2.0-or-later` | `crates/lightsmith-drivers/src/hid/msi_mysticlight/mod.rs` (VID/PID, collections, variant probe idea) |
+| `Controllers/MSIMotherboardController/MSIMotherboardControllerDetect.cpp` | `GPL-2.0-or-later` | `crates/orlum-drivers/src/hid/msi_mysticlight/mod.rs` (VID/PID, collections, variant probe idea) |
 | `Controllers/MSIMotherboardController/MSIMotherboardCommon.h` | `GPL-2.0-or-later` | `.../msi_mysticlight/protocol.rs` (per-LED report layout, zone ids) |
 | `Controllers/MSIMotherboardController/MSIMotherboard761Controller/MSIMotherboard761Controller.cpp` | `GPL-2.0-or-later` | `.../msi_mysticlight/protocol.rs`, `boards.rs`, `device.rs` (setup rows, direct template, board table, update flow) |
 | `Controllers/MSIMotherboardController/MSIMotherboard761Controller/RGBController_MSIMotherboard761.cpp` | `GPL-2.0-or-later` | `.../msi_mysticlight/device.rs` (zone names, sizes, Direct mode) |
@@ -50,17 +50,17 @@ Upstream: OpenRGB, pinned commit `efb0857028a05ed28ad186a5c0ca322935bc89e9`. Eac
 ## MSI Mystic Light read-only probe (task 1.2, 2026-12-12)
 
 ```pwsh
-cargo run -p lightsmith-drivers --example mystic-probe
+cargo run -p orlum-drivers --example mystic-probe
 ```
 
-Run on the owner's machine with OpenRGB and the Lightsmith service running (HID opens are shared). The probe sends **no** feature or output report; it only reads the report descriptor and GET_FEATURE reports.
+Run on the owner's machine with OpenRGB and the Orlum service running (HID opens are shared). The probe sends **no** feature or output report; it only reads the report descriptor and GET_FEATURE reports.
 
 - Device: `MSI` / `MYSTIC LIGHT`, one collection `0:ff00/0001` (serial redacted).
 - Report descriptor feature reports (total bytes incl. id): `0x50` 290, `0x51` 727, `0x90`–`0x93` 302, `0xb0`–`0xb3` 761, `0xf0` 64. Input/output `0x01` and `0xfa`, 64 bytes. **No report `0x52`**, so the legacy 112/162/185 variants do not apply.
 - `GET 0x52` (upstream's length probe): fails with Win32 error 87 → upstream would fall through to the 761 path.
 - `GET 0x50`: 290 bytes. Parse → serialize is byte-identical.
 - `GET 0x51` answers with the 290-byte `0x50` report, so the per-LED report cannot be read back.
-- Note: the 761-byte `0x51` "probe" upstream's detector sends does not match the descriptor (`0x51` is 727 bytes); Lightsmith never sends it.
+- Note: the 761-byte `0x51` "probe" upstream's detector sends does not match the descriptor (`0x51` is 727 bytes); Orlum never sends it.
 
 Decoded `0x50` setup report (state left by OpenRGB, which was running):
 
@@ -78,7 +78,7 @@ Driver open (read-only path, same run): `MSI Mystic Light (MAG X870E TOMAHAWK WI
 
 ## MSI Mystic Light live smoke test (task 3.x, 2026-12-12)
 
-Run with the owner watching, OpenRGB ended and the `Lightsmith` service stopped, using `lightsmith --standalone` (debug build) with `[hid.msi_mysticlight]` set to 60 LEDs on each of JAF and JARGB 1-3.
+Run with the owner watching, OpenRGB ended and the `Orlum` service stopped, using `orlum --standalone` (debug build) with `[hid.msi_mysticlight]` set to 60 LEDs on each of JAF and JARGB 1-3.
 
 | Step | Command | Result |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ device record's `model`. On this machine it is expected to be
 `assets/devices/msi/mag-x870e-tomahawk-wifi` matches that string case-insensitively.
 **Owner step, not run:** the installed service is the previous build and does not report
 `model` yet. After upgrading it, confirm the exact string with
-`lightsmith --json info kind:motherboard` and correct this line and the entry's `match`
+`orlum --json info kind:motherboard` and correct this line and the entry's `match`
 if they differ.
 
 The graphics card is `os:10de:2c05` (NVIDIA GeForce RTX 5070 Ti, from the Windows display
@@ -133,23 +133,23 @@ device was opened or written to while building it. Every driver named here is
 
 ### Owner verification steps (safe order)
 
-1. **Read-only, no driver change.** `lightsmith support enumerate` and `lightsmith devices`
+1. **Read-only, no driver change.** `orlum support enumerate` and `orlum devices`
    after upgrading: the headset, mouse and keyboard receiver should now be listed as
    `unsupported` with a hint naming their pack. Nothing is sent to them.
 2. **Headset battery.** Add `enable = ["hyperx_cloud_alpha_wireless"]` under `[drivers]`,
-   restart, then `lightsmith prop get <headset id>`. Expect a battery percentage. This sends
+   restart, then `orlum prop get <headset id>`. Expect a battery percentage. This sends
    three 31-byte query reports (`21 bb 03`, `21 bb 0b`, `21 bb 0c`) and nothing else.
-3. **Mouse.** Enable `aula_sc900`, then `lightsmith prop get <mouse id>`. The battery value
+3. **Mouse.** Enable `aula_sc900`, then `orlum prop get <mouse id>`. The battery value
    appears only when the mouse has sent a report during the read (move it while reading). The
    polling-rate read sends one 9-byte feature report `09 8d`.
-4. **Keyboard battery.** Enable `compx_keyboard_battery`, then `lightsmith prop get <receiver
+4. **Keyboard battery.** Enable `compx_keyboard_battery`, then `orlum prop get <receiver
    id>`. One 20-byte report `13 4a 01 … 5e` is sent (confirmed on the owner's F75: 100 %).
    The query may wake an idle keyboard; a sleeping one does not answer.
-5. **GPU, read-only.** `cargo run -p lightsmith-drivers --example nvapi-probe` prints what
+5. **GPU, read-only.** `cargo run -p orlum-drivers --example nvapi-probe` prints what
    NVAPI reports (GPU name, PCI ids, illumination zones). It makes no set call.
 6. **OpenRGB bridge (optional).** With OpenRGB running and its SDK server started: set
    `[openrgb] enabled = true` and `[drivers] enable = ["openrgb"]`. OpenRGB's devices appear
-   as `openrgb:` devices; the motherboard controller is skipped because Lightsmith drives it
+   as `openrgb:` devices; the motherboard controller is skipped because Orlum drives it
    itself.
 
 Report what happened for each step; a driver confirmed here is promoted to `verified`.
@@ -173,31 +173,31 @@ is `experimental` and off until `config.toml` allows it.
 Run one step at a time, with vendor lighting software closed. Each step says what it sends.
 
 1. **Keyboard battery (already confirmed).** `[drivers] enable = ["compx_keyboard_battery"]`,
-   then `lightsmith prop get <receiver id>`. Sends the 20-byte output report
+   then `orlum prop get <receiver id>`. Sends the 20-byte output report
    `13 4a 01 00 … 5e`; expect `battery.level`.
 2. **Keyboard model, read-only.** Replace the entry with `"by_relay_keyboard"` and restart.
-   Opening sends one model query `13 05 01 00 … 19`. `lightsmith info <receiver id>` should
+   Opening sends one model query `13 05 01 00 … 19`. `orlum info <receiver id>` should
    show name "Aula F75", model `0xcd` and an 80-key zone. If the model differs, stop and
    report the byte: no lighting frame is sent to an unknown model.
-3. **Keyboard lighting.** `lightsmith color <receiver id> red`. Sends the live frame
+3. **Keyboard lighting.** `orlum color <receiver id> red`. Sends the live frame
    `13 88 01 00 23 ff 00 00 … be` every 500 ms. Expect the whole board red; the keyboard's own
-   effect returns shortly after the frames stop (disable the driver or stop Lightsmith).
-   Then try per-key colours with an effect (`lightsmith effect apply rainbow-wave
+   effect returns shortly after the frames stop (disable the driver or stop Orlum).
+   Then try per-key colours with an effect (`orlum effect apply rainbow-wave
    <receiver id>`). Nothing is written to the keyboard's memory.
-4. **Gigabyte card, one read.** `cargo run -p lightsmith-drivers --example gigabyte-gpu-probe`.
+4. **Gigabyte card, one read.** `cargo run -p orlum-drivers --example gigabyte-gpu-probe`.
    Sends exactly one 4-byte I2C read at `0x75` on GPU port 1 and no write. Expect the card
    listed with subsystem `1458:4183` and either four bytes or "no answer".
 5. **Gigabyte card, handshake.** The same with `-- --handshake`. Sends one 64-byte write
    `10 01 00 …` and reads 4 bytes; it changes no lighting. Expect `01 01 01 xx`. If the reply
    differs, stop and report it.
 6. **Gigabyte lighting.** `[drivers] enable = ["gigabyte_gpu"]`, restart, then
-   `lightsmith color kind:gpu red`. Sends 64-byte colour packets to register `0x16`; the save
+   `orlum color kind:gpu red`. Sends 64-byte colour packets to register `0x16`; the save
    command is never sent. If only some zones light, set the layout:
    `[gigabyte_gpu.layout] "1458:4183" = "gaming"` (see `docs/protocols/gigabyte.md`).
 7. **SMBus, stage 1 (needs PawnIO).** Install PawnIO yourself from pawnio.eu and put
    `SmbusPIIX4.bin` and `SmbusI801.bin` from PawnIO.Modules release 0.2.12 into
    `<data root>\pawnio\`. Close every other lighting and monitoring tool. From an elevated
-   prompt: `cargo run -p lightsmith-drivers --example smbus-probe -- --spd-only`. It reads
+   prompt: `cargo run -p orlum-drivers --example smbus-probe -- --spd-only`. It reads
    SPD bytes 0 to 2 at `0x50`-`0x57` and nothing else. Expect "DDR5" for the machine and
    "no SMBus writes were sent". Without PawnIO it prints the `pawnio_missing` hint and exits.
 8. **SMBus, stage 2.** The same without `--spd-only`. On this DDR5 machine it additionally
@@ -206,18 +206,18 @@ Run one step at a time, with vendor lighting software closed. Each step says wha
 9. **SMBus lighting.** Only if stage 2 found a controller: `[smbus] enabled = true` and the
    one matching driver by name under `[drivers] enable` (`experimental = true` does not
    switch SMBus drivers on).
-10. **AMD, read-only.** `cargo run -p lightsmith-drivers --example adlx-probe`. ADLX queries
+10. **AMD, read-only.** `cargo run -p orlum-drivers --example adlx-probe`. ADLX queries
     only; expect the integrated GPU listed and "Sent on I2C: nothing".
-11. **Hue.** `[hue] enabled = true`, `[drivers] enable = ["hue"]`, restart. `lightsmith hue
+11. **Hue.** `[hue] enabled = true`, `[drivers] enable = ["hue"]`, restart. `orlum hue
     discover` sends an mDNS query on the local network and reads `/api/config` from each
     bridge that answers; no cloud service is contacted.
-    `lightsmith hue pair` asks you to press the bridge's link button and stores the key under
+    `orlum hue pair` asks you to press the bridge's link button and stores the key under
     `<data root>\hue\` (readable by SYSTEM and Administrators only; never logged).
-    `lightsmith devices` then lists the lights and entertainment areas.
+    `orlum devices` then lists the lights and entertainment areas.
 
 ### Verified results (2026-12-13)
 
-- `by_relay_keyboard` on the Aula F75 (`3554:fa09`): the keyboard answered the model query (`0xcd`, F75), battery read 100 %, and `lightsmith color kind:keyboard red` turned the whole board red. Promoted to **verified** (on by default). A keyboard asleep at start-up comes online about a minute after a key press.
+- `by_relay_keyboard` on the Aula F75 (`3554:fa09`): the keyboard answered the model query (`0xcd`, F75), battery read 100 %, and `orlum color kind:keyboard red` turned the whole board red. Promoted to **verified** (on by default). A keyboard asleep at start-up comes online about a minute after a key press.
 - `aula_sc900` (SC900 Pro): battery and 1000 Hz polling rate read correctly; still marked experimental.
 - `hyperx_cloud_alpha_wireless`: after unplugging and replugging the dongle it read battery 88 %, not charging, link connected. Before the replug the dongle answered no query at all, even with the headset on: the dongle can get stuck, and a replug fixes it. Promoted to **verified**.
 - `gigabyte_gpu` probe: NVAPI rejects both the read and the handshake at `0x75` with status -1. The owner's card is a Gigabyte RTX 5070 Ti **WINDFORCE SFF OC**, which has no RGB lighting, so there is no lighting controller to answer. Debugging stopped; the driver stays experimental until someone tests it on a Gigabyte card with RGB (AORUS / GAMING / EAGLE).

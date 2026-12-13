@@ -2,7 +2,7 @@
 
 ## Why
 
-Lightsmith only models lights. The approved UI design (`ui/windows/Lightsmith.Design`) is a device app: battery and connection on the mouse and headset, pointer speed, polling rate and button mapping, sidetone and equalizer, microphone gain/mute/monitoring, auto power-off, fans, temperatures, load and firmware version. None of that has a model, an IPC method, a CLI command or an MCP tool, so the redesigned pages would have nothing real to show. docs/PLAN.md §1 even lists fan control and sensor monitoring as non-goals; §18d reverses that for reading, and keeps writing to fans out for now.
+Orlum only models lights. The approved UI design (`ui/windows/Orlum.Design`) is a device app: battery and connection on the mouse and headset, pointer speed, polling rate and button mapping, sidetone and equalizer, microphone gain/mute/monitoring, auto power-off, fans, temperatures, load and firmware version. None of that has a model, an IPC method, a CLI command or an MCP tool, so the redesigned pages would have nothing real to show. docs/PLAN.md §1 even lists fan control and sensor monitoring as non-goals; §18d reverses that for reading, and keeps writing to fans out for now.
 
 This change adds the **model and plumbing** for non-lighting capabilities, proves it end to end on virtual devices and on the readings that need no protocol research, and is honest that most of the owner's peripherals need protocol work (through `add-device-support-kit`) before their pages fill in.
 
@@ -16,7 +16,7 @@ This change adds the **model and plumbing** for non-lighting capabilities, prove
   - `os:0000:0000:host` ("This PC", kind `system`): processor load and memory load from Windows.
   - `os:<vid>:<pid>:gpu<n>` (kind `gpu`): temperature, load, fan speed and memory use through NVML when the NVIDIA driver is installed.
 - **Virtual devices** gain properties (mouse: battery, DPI, polling rate, buttons; a new virtual headset: battery, sidetone, EQ, mic, auto-off; a virtual system with synthetic sensors) so the UI and tests work without hardware.
-- **CLI:** `lightsmith prop list|get|set`; `watch --events property.changed`.
+- **CLI:** `orlum prop list|get|set`; `watch --events property.changed`.
 - **MCP:** `get_properties` (read-only) and `set_property` (rate limited), so agents have parity.
 - **Safety rules for writes:** descriptors mark what is stored in the device's own memory; button mapping can never leave a pointing device without a primary click; fan duty is read-only in this change.
 - **A hardware reality table** (design D9) saying, per owner device, what is realistic now and what needs captures.
@@ -42,10 +42,10 @@ This change adds the **model and plumbing** for non-lighting capabilities, prove
 
 ## Impact
 
-- **`lightsmith-core`:** `PropertySpec`, `PropertyAccess`, `PropertyPersistence`; `DeviceKind::{Microphone, System}`; `DeviceInfo` optional fields.
-- **`lightsmith-drivers`:** `Device` trait methods with defaults; virtual device properties; new module `os/` (host and NVML devices) behind feature `os-sensors` (`cfg(windows)`).
-- **`lightsmith-engine`:** worker polling and write commands, property cache, `state.toml` `properties` table, handlers, broad-selector rule for devices without zones.
-- **`lightsmith-proto`, `lightsmith-client`, `lightsmith-cli`, `lightsmith-mcp`:** new types, client methods, commands and tools.
+- **`orlum-core`:** `PropertySpec`, `PropertyAccess`, `PropertyPersistence`; `DeviceKind::{Microphone, System}`; `DeviceInfo` optional fields.
+- **`orlum-drivers`:** `Device` trait methods with defaults; virtual device properties; new module `os/` (host and NVML devices) behind feature `os-sensors` (`cfg(windows)`).
+- **`orlum-engine`:** worker polling and write commands, property cache, `state.toml` `properties` table, handlers, broad-selector rule for devices without zones.
+- **`orlum-proto`, `orlum-client`, `orlum-cli`, `orlum-mcp`:** new types, client methods, commands and tools.
 - **New dependency (to be confirmed by task 1.1):** `nvml-wrapper` (MIT/Apache-2.0) loading the system's `nvml.dll` at run time. No NVIDIA code is shipped.
 - **Config:** new `[sensors]` section (`enabled`, `nvml`, `interval_ms`).
 - **Docs:** `docs/protocol.md`, `docs/cli.md`, `docs/agents.md`, `docs/supported-devices.md` (a properties column), `docs/writing-a-driver.md` (property hooks).

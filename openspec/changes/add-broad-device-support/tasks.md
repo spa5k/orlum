@@ -7,8 +7,8 @@
 
 ## 2. Driver gating
 
-- [x] 2.1 Add `Stability`, `Detector::stability`, `DriverGate`, `Bus::gate`, `Claim`, `find_claim` and `gated_error` to `lightsmith-drivers`; map reason `experimental_disabled` to `unsupported` in `classify_open_error`. Verify with unit tests for `DriverGate::allows` and `find_claim` on the virtual bus.
-- [x] 2.2 Load `[drivers]` in `lightsmith-engine` `config.rs` (defaults, warnings) and pass the gate through `DriversConfig`. Verify with config unit tests.
+- [x] 2.1 Add `Stability`, `Detector::stability`, `DriverGate`, `Bus::gate`, `Claim`, `find_claim` and `gated_error` to `orlum-drivers`; map reason `experimental_disabled` to `unsupported` in `classify_open_error`. Verify with unit tests for `DriverGate::allows` and `find_claim` on the virtual bus.
+- [x] 2.2 Load `[drivers]` in `orlum-engine` `config.rs` (defaults, warnings) and pass the gate through `DriversConfig`. Verify with config unit tests.
 - [x] 2.3 Use `find_claim` in the engine open path and in `detect()`; publish gated devices as `unsupported` with the hint and never open them. Verify with the `find_claim` and `gated_error` unit tests and by code review of the three engine call sites (open, reopen, scan). *(The engine crate has no test harness for fake buses; owner decision "tests deferred" applies.)*
 - [x] 2.4 Add the `[drivers]` contract, the `openrgb` bus name and the `experimental_disabled` reason to `openspec/config.yaml`.
 
@@ -18,11 +18,11 @@
 - [x] 3.2 Add the renderer (frames, chunking, by-row, init/commit/release, modes) and `[[example]]` checking. Verify with unit tests on a synthetic pack and a test that validates every embedded pack and its examples.
 - [x] 3.3 Add the pack device and detectors (open the named interface only, frames, modes, properties, release on close, save unsupported) and register them between the code detectors and `lamparray`. Verify on `RecordingTransport`.
 - [x] 3.4 Load user packs from `<data_root>\protocols\` when `user_packs = true`, forced experimental, with daemon warnings for rejected files. Verify with a temp-dir test.
-- [x] 3.5 Add `lightsmith dev pack check [path]`. Verify that it exits 0 on the repository and 2 on a broken pack.
+- [x] 3.5 Add `orlum dev pack check [path]`. Verify that it exits 0 on the repository and 2 on a broken pack.
 
 ## 4. Packs from the research
 
-- [x] 4.1 Write packs for the families the notes rate medium or high confidence and that fit schema 1, each with at least one example per packet kind. Review every pack against a second source. Verify with `lightsmith dev pack check`.
+- [x] 4.1 Write packs for the families the notes rate medium or high confidence and that fit schema 1, each with at least one example per packet kind. Review every pack against a second source. Verify with `orlum dev pack check`.
 - [x] 4.2 Add packs or properties for the owner's devices where the notes allow (HyperX Cloud Alpha Wireless battery, Compx receiver, SC900 Pro). Verify with examples; record owner verification steps in `docs/hardware-inventory.md`.
 
 ## 5. Generic HID drivers
@@ -47,7 +47,7 @@
 
 ## 9. Catalog and docs
 
-- [x] 9.1 Add `tools/gen-pack-docs.py`, which writes `docs/supported-devices-packs.md` (every pack and device) from the packs. No per-device catalog entries are generated (design D10). Verify by running it and `lightsmith dev catalog check`.
+- [x] 9.1 Add `tools/gen-pack-docs.py`, which writes `docs/supported-devices-packs.md` (every pack and device) from the packs. No per-device catalog entries are generated (design D10). Verify by running it and `orlum dev catalog check`.
 - [x] 9.2 Update `docs/supported-devices.md` (every driver and pack with stability and how to enable it), `docs/PLAN.md` §18g, `README.md` device summary and `docs/hardware-inventory.md` (owner verification steps).
 - [x] 9.3 Run the full CI command list from `AGENTS.md` and the Linux portable builds where possible. Verify all pass before each merge to main.
 

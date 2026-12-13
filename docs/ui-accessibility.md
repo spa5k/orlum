@@ -1,7 +1,7 @@
 # Windows app accessibility pass
 
 Results of tasks 6.1–6.3 of `openspec/changes/redesign-windows-ui`, run on 2026-12-13 against a
-`lightsmithd run --virtual` dev daemon (own `LIGHTSMITH_INSTANCE` and temporary `LIGHTSMITH_HOME`, virtual
+`orlumd run --virtual` dev daemon (own `ORLUM_INSTANCE` and temporary `ORLUM_HOME`, virtual
 devices only), Windows 11 at 100 % display scale, with the theme switched in the app's own **Settings → Theme**.
 Windows contrast themes, text scaling, "Animation effects" and Narrator were not touched; they are listed under
 [Owner checks still open](#owner-checks-still-open).
@@ -47,7 +47,7 @@ A throwaway FlaUI (UIA3) script drove the app by keyboard only and logged every 
   "Scene Evening is on" is raised.
 - **Change a colour:** on Lighting, Tab through the switches, style tiles and effect settings; on the Light
   strip page, Tab to the colour swatches and press Enter on "Red": the strip is set to `#ff0000` (checked with
-  `lightsmith state`).
+  `orlum state`).
 - **Remap a mouse button:** F6 to the page, Tab to "Back side button" (ComboBox), Alt+Down, Down, Enter: the
   daemon reports `buttons.4.action = Forward`. A rejected change (Left button) reverts and is announced
   ("Couldn't change Left button. …").
@@ -76,7 +76,7 @@ These need Windows settings or Narrator, which this pass did not change. Each ta
 setting afterwards.
 
 1. **Contrast theme (6.1).** Settings → Accessibility → Contrast themes → pick "Night sky" → Apply. Open
-   Lightsmith, then Accessibility Insights for Windows → FastPass → select the Lightsmith window → run the
+   Orlum, then Accessibility Insights for Windows → FastPass → select the Orlum window → run the
    automated checks on each page in the table above. Expect only the Mouse note. Also look that text, borders,
    focus rectangles, the scene switcher and the device pictures use the theme's colours. Set Contrast themes
    back to "None".

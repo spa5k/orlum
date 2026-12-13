@@ -53,7 +53,7 @@ disable = []              # never use these drivers (verified ones too)
 user_packs = false        # load <data_root>\protocols\*.toml
 ```
 
-Loaded and validated in `lightsmith-engine` `config.rs` like `[sensors]`. Changes take effect
+Loaded and validated in `orlum-engine` `config.rs` like `[sensors]`. Changes take effect
 on daemon restart (same as every other section). Names that match no known driver give a
 config warning, not an error (packs may come and go).
 
@@ -160,7 +160,7 @@ counts (use `resizable`); no property writes. Families that need those get code 
 
 ### D4. Pack driver structure
 
-`crates/lightsmith-drivers/src/hid/pack/`: `schema.rs` (serde types, `deny_unknown_fields`),
+`crates/orlum-drivers/src/hid/pack/`: `schema.rs` (serde types, `deny_unknown_fields`),
 `expr.rs` (tokens and expressions), `validate.rs`, `render.rs` (pure: pack + device + frame ->
 `Vec<Packet>`; no I/O, portable), `device.rs` (the `Device` over a `Transport`), `mod.rs`
 (embedded packs, user packs, detectors). `build.rs` walks `assets/protocols/` (path relative to

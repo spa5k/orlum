@@ -1,6 +1,6 @@
 # Yeelight Inter-Operation protocol
 
-Driver: `yeelight` (`crates/lightsmith-drivers/src/net/lights/yeelight.rs`), experimental,
+Driver: `yeelight` (`crates/orlum-drivers/src/net/lights/yeelight.rs`), experimental,
 off by default. Enable with `[yeelight] enabled = true` and the driver gate (`[drivers]
 enable = ["yeelight"]`).
 
@@ -9,7 +9,7 @@ enable = ["yeelight"]`).
 - Manufacturer: Yeelight. Wi-Fi colour bulbs, strips and lamps with "LAN Control" turned on
   in the Yeelight app.
 - Bus: IP network. TCP 55443 for commands, UDP multicast `239.255.255.250:1982` for search.
-- Identity: the search reply carries a 64-bit `id` but no MAC. Lightsmith uses the low 48
+- Identity: the search reply carries a 64-bit `id` but no MAC. Orlum uses the low 48
   bits of `id` as the identity of discovered devices (`net:0000:0000:<12 hex>`). Configured
   hosts get `net:0000:0000:h<hash>` over `yeelight:<host>`.
 
@@ -25,7 +25,7 @@ enable = ["yeelight"]`).
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real Yeelight by Lightsmith yet.
+Nothing below has been run against a real Yeelight by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Nothing below has been run against a real Yeelight by Lightsmith yet.
 - Replies: `{"id":1,"result":["ok"]}` or `{"id":1,"error":{"code":-1,"message":"…"}}`;
   property changes arrive as `{"method":"props","params":{…}}`.
 
-## What Lightsmith does
+## What Orlum does
 
 - Discovery (only while enabled, `discovery = true` and allowed by the gate): one search
   every 60 s from an OS-assigned port.

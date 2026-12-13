@@ -2,7 +2,7 @@
 
 ## Context
 
-`Device::resize_zone(zone, len)` already exists in `crates/lightsmith-drivers/src/lib.rs` and is implemented by `msi_mysticlight` and the virtual strip, but no IPC method reaches it. `crates/lightsmith-engine/src/config.rs` reads `[hid.msi_mysticlight]` (zone name → count) at start. `openspec/config.yaml` said "No MVP method needs elevation" and "config.toml lives in an admin-writable directory, and changes take effect on service restart"; this change adds the first exception and records it there ("Zone resize"). Owner decision: docs/PLAN.md §18d #3.
+`Device::resize_zone(zone, len)` already exists in `crates/orlum-drivers/src/lib.rs` and is implemented by `msi_mysticlight` and the virtual strip, but no IPC method reaches it. `crates/orlum-engine/src/config.rs` reads `[hid.msi_mysticlight]` (zone name → count) at start. `openspec/config.yaml` said "No MVP method needs elevation" and "config.toml lives in an admin-writable directory, and changes take effect on service restart"; this change adds the first exception and records it there ("Zone resize"). Owner decision: docs/PLAN.md §18d #3.
 
 ## Goals / Non-Goals
 
@@ -28,7 +28,7 @@ Generic across drivers, keyed by the stable device id, so a future WLED or hub d
 *Alternative:* `state.toml`. Rejected: LED counts are machine configuration, not desired lighting state, and `--standalone` never touches `state.toml`.
 
 ### D3. Privilege: elevated Administrators in service scope
-The service handler asks the transport for the caller's token (`ImpersonateNamedPipeClient` → `OpenThreadToken` → `CheckTokenMembership` against the Administrators SID with the token as-is, so a filtered UAC token fails) and reverts immediately. Not elevated → `permission_denied`, reason `not_elevated`, hint "Run this from an elevated terminal". In `lightsmithd run` (owner-only pipe) and `--standalone` the current user owns the data directory, so no check applies. The engine gets a `CallerPrivilege {elevated: bool}` value with each request; only this method reads it.
+The service handler asks the transport for the caller's token (`ImpersonateNamedPipeClient` → `OpenThreadToken` → `CheckTokenMembership` against the Administrators SID with the token as-is, so a filtered UAC token fails) and reverts immediately. Not elevated → `permission_denied`, reason `not_elevated`, hint "Run this from an elevated terminal". In `orlumd run` (owner-only pipe) and `--standalone` the current user owns the data directory, so no check applies. The engine gets a `CallerPrivilege {elevated: bool}` value with each request; only this method reads it.
 *Why admin-only:* `config.toml` is admin-writable by contract, and a wrong count is a persistent, machine-wide change. It also keeps the "what a user's agent does is up to them" boundary honest: an unprivileged agent cannot change it.
 *Alternative:* let any interactive user resize. Rejected by the owner (admin-only in service scope).
 
@@ -52,7 +52,7 @@ The handler sends a `Resize` command through the device's ordered command queue 
 If writing `config.toml` fails, nothing is applied and the call fails with `internal` (hint names the path): config and live state never disagree.
 
 ### D6. CLI
-`lightsmith zone resize <device> <zone> <count>` and `... --default`. `<device>` is an exact id, or a selector that matches exactly one device (resolved with `devices.list`; more than one match is `invalid_params` with the ids in the hint). Human output: `JARGB 1: 60 -> 30 lights (saved)`. JSON `data` is the method result. `zone` is a new command group so later zone commands have a home; `info` keeps listing zones.
+`orlum zone resize <device> <zone> <count>` and `... --default`. `<device>` is an exact id, or a selector that matches exactly one device (resolved with `devices.list`; more than one match is `invalid_params` with the ids in the hint). Human output: `JARGB 1: 60 -> 30 lights (saved)`. JSON `data` is the method result. `zone` is a new command group so later zone commands have a home; `info` keeps listing zones.
 
 ### D7. No MCP tool, no UI
 Decided conservatively: a resize is rare, persistent and admin-only, and MCP sessions are normally not elevated. `list_devices` already returns per-zone `led_count`. `docs/agents.md` gains a short "wrong number of lights" recipe telling agents to give the user the command rather than attempt it.

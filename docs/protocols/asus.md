@@ -1,10 +1,10 @@
 # ASUS protocol notes
 
-ASUS (USB vendor id `0b05`, plus legacy OEM id `195d` on two old peripherals) splits into seven protocol worlds. (1) **Aura USB motherboard / addressable-header controllers** (`0b05:1867`, `1872`, `18a3`, `18a5`, `18f3`, `1939`, `19af`, `1aa6`, `1bed`, cooler `1b29`, Aura Terminal `1889`): plain 65-byte HID output reports with report id `0xEC`, a config-table read (`0xB0`) that reports LED counts, a firmware string read (`0x82`), a per-LED direct mode (`0x40`, up to 20 RGB LEDs per packet, apply flag on the last packet) and effect mode `0x35`/`0x3B`. (2) **Aura SMBus** (ENE controllers on DRAM modules, motherboards and GPUs): a 16-bit-register byte/block SMBus protocol with a fixed register map (device string `0x1000`, config table `0x1C00`, direct colours `0x8000`/`0x8100` in **R,B,G** order, mode/speed/direction at `0x8021`-`0x8023`, apply `0x80A0`) and an apply register whose value `0x01` applies and `0xAA` **saves to flash**. (3) **Aura Core laptops** (`0b05:1854/1866/1869`, SCAR etc.): 64-byte HID **feature** reports with report id `0x5D`, commands `0xB3`/`0xB4`/`0xB5`/`0xBA`/`0xBC`/`0xBD`, 168-key direct frames in 11 packets of 16 RGB triplets. (4) **TUF laptops** through the Windows ATK WMI interface (`\\.\ATKACPI`, device ids `0x00100056`/`0x00100057`, save magic `0xB4`). (5) **Aura USB peripherals** - ROG/TUF keyboards (65-byte reports, per-key direct `0xC0 0x81`, save command `0x50 0x55` writes flash), mice (`0x51 0x29` per-LED packets, save `0x50 0x03`), Balteus mousepads (report id `0xEE`), ROG Throne headset stands, two monitor generations (8-byte feature reports `0x03`, or the `0xEC` protocol), ROG Ryuo/Ryujin coolers and ROG Strix LC pumps (both reuse `0xEC` families), and the ROG Ally handheld (report ids `0x5A`/`0x5D` feature reports). (6) **Legacy peripherals** (Cerberus Mech, Strix Claw, Sagaris GK1100) with small feature/output-report protocols. (7) The **Aura SDK** (COM `aura.sdk.1`, type library `AuraServiceLib`) is the vendor-supported third-party path: it ships inside Armoury Crate / LightingService, and any program may call it, but it requires ASUS software installed and a running Windows service. Best first implementations for Lightsmith: Aura USB motherboards/addressable headers (fully documented, no flash writes), then Aura SMBus DRAM/motherboard/GPU (needs an SMBus backend, beware the `0xAA` save value), Aura Core laptops, then Aura USB keyboards/mice; the Aura SDK is an optional bridge, never a primary path.
+ASUS (USB vendor id `0b05`, plus legacy OEM id `195d` on two old peripherals) splits into seven protocol worlds. (1) **Aura USB motherboard / addressable-header controllers** (`0b05:1867`, `1872`, `18a3`, `18a5`, `18f3`, `1939`, `19af`, `1aa6`, `1bed`, cooler `1b29`, Aura Terminal `1889`): plain 65-byte HID output reports with report id `0xEC`, a config-table read (`0xB0`) that reports LED counts, a firmware string read (`0x82`), a per-LED direct mode (`0x40`, up to 20 RGB LEDs per packet, apply flag on the last packet) and effect mode `0x35`/`0x3B`. (2) **Aura SMBus** (ENE controllers on DRAM modules, motherboards and GPUs): a 16-bit-register byte/block SMBus protocol with a fixed register map (device string `0x1000`, config table `0x1C00`, direct colours `0x8000`/`0x8100` in **R,B,G** order, mode/speed/direction at `0x8021`-`0x8023`, apply `0x80A0`) and an apply register whose value `0x01` applies and `0xAA` **saves to flash**. (3) **Aura Core laptops** (`0b05:1854/1866/1869`, SCAR etc.): 64-byte HID **feature** reports with report id `0x5D`, commands `0xB3`/`0xB4`/`0xB5`/`0xBA`/`0xBC`/`0xBD`, 168-key direct frames in 11 packets of 16 RGB triplets. (4) **TUF laptops** through the Windows ATK WMI interface (`\\.\ATKACPI`, device ids `0x00100056`/`0x00100057`, save magic `0xB4`). (5) **Aura USB peripherals** - ROG/TUF keyboards (65-byte reports, per-key direct `0xC0 0x81`, save command `0x50 0x55` writes flash), mice (`0x51 0x29` per-LED packets, save `0x50 0x03`), Balteus mousepads (report id `0xEE`), ROG Throne headset stands, two monitor generations (8-byte feature reports `0x03`, or the `0xEC` protocol), ROG Ryuo/Ryujin coolers and ROG Strix LC pumps (both reuse `0xEC` families), and the ROG Ally handheld (report ids `0x5A`/`0x5D` feature reports). (6) **Legacy peripherals** (Cerberus Mech, Strix Claw, Sagaris GK1100) with small feature/output-report protocols. (7) The **Aura SDK** (COM `aura.sdk.1`, type library `AuraServiceLib`) is the vendor-supported third-party path: it ships inside Armoury Crate / LightingService, and any program may call it, but it requires ASUS software installed and a running Windows service. Best first implementations for Orlum: Aura USB motherboards/addressable headers (fully documented, no flash writes), then Aura SMBus DRAM/motherboard/GPU (needs an SMBus backend, beware the `0xAA` save value), Aura Core laptops, then Aura USB keyboards/mice; the Aura SDK is an optional bridge, never a primary path.
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later` unless marked otherwise**, so Lightsmith may port from them:
+OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later` unless marked otherwise**, so Orlum may port from them:
 
 - `Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.h` / `.cpp` - `SPDX-License-Identifier: GPL-2.0-or-later` (base class: config table `0xB0`, firmware `0x82`, direct `0x40`, apply flag `0x80`, 8-bit overflow `0x10`, 20 LEDs/packet)
 - `Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraMainboardController.h` / `.cpp` - `GPL-2.0-or-later` (effect `0x35`, colour `0x36`, commit `0x3F`, gen1 init `0x52 0x53`, config-table offsets `0x1B`/`0x1D`/`0x02`)
@@ -51,7 +51,7 @@ Other background (not used for packet facts): OpenRGB wiki https://gitlab.com/Ca
 
 ## Device table
 
-Kind values follow the Lightsmith device-kind table. All USB rows are HID unless noted. Motherboard rows are per-controller-generation PIDs; each PID covers many board models (identified at run time via DMI board name). SMBus rows have no USB VID:PID; they are located by I2C address and PCI subsystem, which is shown instead.
+Kind values follow the Orlum device-kind table. All USB rows are HID unless noted. Motherboard rows are per-controller-generation PIDs; each PID covers many board models (identified at run time via DMI board name). SMBus rows have no USB VID:PID; they are located by I2C address and PCI subsystem, which is shown instead.
 
 ### Motherboards / addressable headers / Aura Terminal (Aura USB, report id `0xEC`, 65-byte reports)
 
@@ -305,7 +305,7 @@ Mode values (both `0x35` and `0x3B` variants):
 
 Colour byte order: **RGB** everywhere in this family.
 
-Checksum: none. Keep-alive: none observed; settings persist until changed. SAVE TO FLASH: no flash-save command is known in this family - everything is volatile, which makes it safe for Lightsmith.
+Checksum: none. Keep-alive: none observed; settings persist until changed. SAVE TO FLASH: no flash-save command is known in this family - everything is volatile, which makes it safe for Orlum.
 
 ### 2. ROG Ryuo / Ryujin AIO (`0x0b05:1887`, `18ae`)
 
@@ -388,7 +388,7 @@ Per-key direct colour packet (`0xC0 0x81`) - the packet family the brief asks fo
 
 15 LEDs per packet; repeat until every key is written. On non-per-key keyboards (TUF K1/K5) byte 0x05 of each entry is `0x00` and the colour applies to the zone the index selects.
 
-**SAVE TO FLASH**: `0x50 0x55` (`[0x01]=0x50 [0x02]=0x55`) stores the current mode to the keyboard's onboard memory. Lightsmith must never send it.
+**SAVE TO FLASH**: `0x50 0x55` (`[0x01]=0x50 [0x02]=0x55`) stores the current mode to the keyboard's onboard memory. Orlum must never send it.
 
 Special cases:
 
@@ -433,7 +433,7 @@ Per-LED direct packet (`0x51 0x29`) - exact layout:
 
 Repeat with offset += 5 until all LEDs (per-device LED count and zone-to-LED maps come from the device table; e.g. Strix Impact = 1 LED, Gladius II = 2 zones (logo, scroll), Chakram = several).
 
-**SAVE TO FLASH**: `[0x01]=0x50 [0x02]=0x03`. Lightsmith must never send it. Non-lighting (DPI, polling rate, button remap) uses other report ids on the same interface in ASUS Armoury Crate; not covered by the OpenRGB lighting driver.
+**SAVE TO FLASH**: `[0x01]=0x50 [0x02]=0x03`. Orlum must never send it. Non-lighting (DPI, polling rate, button remap) uses other report ids on the same interface in ASUS Armoury Crate; not covered by the OpenRGB lighting driver.
 
 Generation-1 mice (ROG Spatha, ROG Strix Evolve - `AsusAuraMouseGen1Controller`) use unrelated feature-report packets (`[0x00]=0x0C [0x01]=0xC4/0xDE`-style); treat as a separate small family if ever needed.
 
@@ -446,7 +446,7 @@ Transport: HID output reports, 65 bytes, report id `0xEE` (note: not `0x00`), us
 | `0x12 0x00` | Firmware version (reply 6-8 = major.mid.minor) |
 | `0xC0 0x81 0x00 0x00` + 15 entries of [0x00, R, G, B] at 4-byte stride from 0x05 | per-LED direct (single packet: offsets 0x05..0x40) |
 | `0x51 0x28 0x00 0x00 mode speed brightness pattern 0x00` + colours from 0x0A | effect mode |
-| `0x50 0x03` | **SAVE TO FLASH** - must never be sent by Lightsmith |
+| `0x50 0x03` | **SAVE TO FLASH** - must never be sent by Orlum |
 
 ### 7. Aura USB headset stands (ROG Throne family)
 
@@ -457,7 +457,7 @@ Transport: HID output reports, 65 bytes, report id `0x00`. 18 LEDs (15 + 3).
 | `0x12 0x00` | Firmware version (reply 6-7 = big-endian word) |
 | `0xC0 0x81 0x00 0x00` + 15 entries ([0x00,R,G,B], 4-byte stride) ; then `0xC0 0x81 0x01 0x00` + 3 entries | per-LED direct, two packets |
 | `0x51 0x28 0x00 0x00 mode speed brightness 0x00 0x00 R G B` | effect mode (single colour) |
-| `0x50 0x55` | **SAVE TO FLASH** - must never be sent by Lightsmith |
+| `0x50 0x55` | **SAVE TO FLASH** - must never be sent by Orlum |
 
 ### 8. Aura monitors - generation 1 (XG27/XG32/PG32UQ family)
 
@@ -497,7 +497,7 @@ Handshake (once at open): report id `0x5D`, `[0x01]=0xB9`; then report id `0x5D`
 | `0x5A 0xBA 0xC5 0xC4 brightness` | brightness |
 | `0x5A 0xD1 0x08 0x0C` + RGB triplets from 0x04 | per-LED direct (4 LEDs: A/B button ring quadrants) |
 | `0x5A 0xB3 0x00 mode R G B speed direction R2 G2 B2` then `0x5A 0xB5` | effect mode + apply |
-| `0x5A 0xB4` | **SAVE TO FLASH** - must never be sent by Lightsmith |
+| `0x5A 0xB4` | **SAVE TO FLASH** - must never be sent by Orlum |
 
 Modes: `0x00` static, `0x01` breathing, `0x02` spectrum cycle, `0x03` rainbow, `0x0A` flashing (plus vendor extras); speed `0x00`-`0x04`.
 
@@ -549,7 +549,7 @@ Transport: Windows WMI/DeviceIOControl on the `\\.\ATKACPI` device (created by t
 
 ### 13. Aura SMBus (ENE controllers: DRAM, motherboards, GPUs)
 
-Transport: SMBus (I2C). **Needs an SMBus backend** (PCI-based SMBus host controller, e.g. via a kernel driver; on Windows via AsIO/ATK WMI or a dedicated driver - this is an implementation decision for Lightsmith). Register addressing protocol:
+Transport: SMBus (I2C). **Needs an SMBus backend** (PCI-based SMBus host controller, e.g. via a kernel driver; on Windows via AsIO/ATK WMI or a dedicated driver - this is an implementation decision for Orlum). Register addressing protocol:
 
 1. Write a **word** to command `0x00` containing the 16-bit register address byte-swapped (low byte first on the wire).
 2. Then either read a byte at command `0x81`, or write a byte to command `0x01`.
@@ -583,7 +583,7 @@ Sequences:
 - *(a) One static colour:* write the RGB triplets (duplicated per LED) to the effect-colour register, write mode `0x01` at `0x8021`, speed/direction as desired, then write `0x01` to `0x80A0`.
 - *(b) Per-LED direct:* write the RGB triplets to the direct-colour register (`0x8000` gen 1 / `0x8100` gen 2), write `0x01` to `0x8020` (direct select), then `0x01` to `0x80A0`. On GPUs the legacy register variant is: mode at `0x07` (`0x01` static, `0x05` "direct"), colours R/G/B at `0x04`/`0x05`/`0x06`, sync `0x0C`, apply `0x0E` (`0x01`) - detection magic: registers read back containing `0x1589`.
 
-Colour byte order: **R,B,G** (green and blue swapped relative to the USB family!). Checksums: none. Keep-alive: none. **SAVE TO FLASH: apply value `0xAA`** - the vendor "save mode" operation; Lightsmith must never write `0xAA` to `0x80A0`. A GPU-specific quirk: on some cards the apply register write itself is the save (Strix Vega 64 class); treat all GPU apply writes as potentially persistent and rate-limit them.
+Colour byte order: **R,B,G** (green and blue swapped relative to the USB family!). Checksums: none. Keep-alive: none. **SAVE TO FLASH: apply value `0xAA`** - the vendor "save mode" operation; Orlum must never write `0xAA` to `0x80A0`. A GPU-specific quirk: on some cards the apply register write itself is the save (Strix Vega 64 class); treat all GPU apply writes as potentially persistent and rate-limit them.
 
 The Aura GPU SMBus family (older cards) is a small 8-bit-register variant: registers `0x04` R / `0x05` G / `0x06` B / `0x07` mode / `0x0C` sync / `0x0E` apply (`0x01`), modes `0x01` static, `0x02` breathing, `0x03` flashing, `0x04` spectrum cycle, `0x05` "direct" (not a real mode). Its apply register is documented as "Save or Apply" - on most cards writing `0x01` applies only, but OpenRGB conservatively treats GPU writes as potentially persistent.
 
@@ -600,7 +600,7 @@ What it is: a COM automation server (`AuraServiceLib`) fronting the LightingServ
 - ProgID `aura.sdk.1` (version-independent `aura.sdk` also registered), class `AuraServiceLib.AuraSdk`, CLSID `{05921124-5057-483E-A037-E9497B523590}`, type library LIBID `{F1AA5209-5217-4B82-BA7E-A68198999AFA}`; interfaces `IAuraSdk`/`IAuraSdk2`, `IAuraSyncDevice`, `IAuraRgbLight`, `IAuraRgbKey`.
 - Flow: `SwitchMode()` (acquire control) → `Enumerate(type)` (0 = all; type ids include `0x10000` motherboards, `0x20000` GPUs, `0x70000` DRAM, `0x80000/0x80001` USB keyboards full/5-zone, `0x90000` mice, `0x91000` mousepads, `0xD1000` water coolers) → set `Light.Color` per LED (format `0x00GGBBRR`) → `device.Apply()`; `ReleaseControl()` via `IAuraSdk2`.
 - What must be installed: since SDK 3.02.04 the SDK ships with the **LightingService library**: run `AuraServiceSetup.exe`, which installs the `LightingService` service plus the per-device-class HAL packages in the `aac` folder (keyboard, mouse, mousepad, headset, MB, VGA, DRAM, display, AIO fan, ...). Every device class you want must have its HAL installed. Armoury Crate installs the same stack; Aura Layer Manager is only needed for Unity/UE4 plugins.
-- May a third-party program call it? **Yes - this is the officially supported third-party path** (public dev portal with C++, C# and Python tutorials; Python via `win32com.client.Dispatch("aura.sdk.1")`). No licence text restricts calling it from third-party code; redistribution of the installer itself is not covered by any licence we found, so Lightsmith must require the user's own ASUS software installation. Downsides: requires ASUS software + a running service, acquires exclusive control (vendor software must be idle), and Windows-only.
+- May a third-party program call it? **Yes - this is the officially supported third-party path** (public dev portal with C++, C# and Python tutorials; Python via `win32com.client.Dispatch("aura.sdk.1")`). No licence text restricts calling it from third-party code; redistribution of the installer itself is not covered by any licence we found, so Orlum must require the user's own ASUS software installation. Downsides: requires ASUS software + a running service, acquires exclusive control (vendor software must be idle), and Windows-only.
 
 ## Vendor software
 
@@ -639,13 +639,13 @@ Loadable vendor DLLs a third-party program could call at run time: `AuraServiceL
 | No keep-alive needed anywhere in these families | medium | No driver sends one; long-session behaviour unverified on hardware |
 | 65-byte HID buffer length convention (report id + 64) | high | Consistent across all OpenRGB ASUS drivers |
 
-Nothing in this file has been tested on hardware by Lightsmith.
+Nothing in this file has been tested on hardware by Orlum.
 
 ## Implementation recommendation
 
 - **Generic data-driven HID pack (fixed templates + colour offsets):** Aura USB addressable/motherboard direct mode (one template: `0xEC 0x40` + channel/apply flags, 20 LEDs/packet), Aura USB mice (`0x51 0x29`, 5 LEDs/packet) and keyboards' direct mode (`0xC0 0x81`, 15 LEDs/packet with 4-byte stride), Balteus and Throne direct packets, monitor gen-2 `0x40 0x84`, ROG Ally `0x5A 0xD1`. All are fixed-length, checksum-free output/feature reports where only a channel byte, an offset and RGB bytes change. A small "post-write" hook list (motherboard `0x36`+`0x3F` commit, Ally apply `0x5A 0xB5`) covers the effect path.
 - **Real code needed:** Aura SMBus/ENE (two-step register addressing, block writes, DRAM remap, per-generation register bases and the R,B,G order), Aura Core laptop `0xBC` streaming frames and DMI-keyed device selection, the keyboard effect-mode packet family (per-model layout differences, Claymore variant), monitor gen-1 byte-per-write apply scheme, Ryuo/Strix LC oddities, and the TUF ATK WMI transport.
-- **Never implement / guard against:** every save command - keyboard `0x50 0x55`, mouse/mousepad `0x50 0x03`, headset stand `0x50 0x55`, ROG Ally `0x5A 0xB4`, TUF WMI magic `0xB4`/save bit, ENE apply register value `0xAA`, GPU apply-as-save quirk. Lightsmith's driver layer should treat these ids as forbidden constants.
+- **Never implement / guard against:** every save command - keyboard `0x50 0x55`, mouse/mousepad `0x50 0x03`, headset stand `0x50 0x55`, ROG Ally `0x5A 0xB4`, TUF WMI magic `0xB4`/save bit, ENE apply register value `0xAA`, GPU apply-as-save quirk. Orlum's driver layer should treat these ids as forbidden constants.
 - **Optional bridge:** Aura SDK COM (`aura.sdk.1`) could be a Windows-only fallback backend when the user already runs Armoury Crate/LightingService, but it should never be the primary path (service dependency, exclusive control, no Linux support).
 
 ## Corrections found while writing the packs (round 3)

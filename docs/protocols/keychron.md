@@ -16,7 +16,7 @@ Keychron splits into two very different worlds. The current Q / V / K Pro / K Ma
 | SonixQMK documentation FAQ | https://github.com/SonixQMK/SonixDocs/blob/develop/FAQ.md | open source (repo docs) | Non-Pro K series = Sonix SN32 MCUs; community QMK fork; OpenRGB support requires flashing `sn32_master_orgb` firmware with `OPENRGB_ENABLE = YES` |
 | SonixQMK firmware fork | https://github.com/SonixQMK/qmk_firmware | GPL-2.0-or-later (QMK fork) | Community firmware for non-Pro K boards (K2, K4 v1/v2, K6, K8, C series, optical switch support) |
 | Keychron official QMK fork | https://github.com/Keychron/qmk_firmware | GPL-2.0-or-later (QMK fork) | Keychron publishes board sources (incl. newer K HE / Max boards) in their fork |
-| Lightsmith scan script + outputs | `D:\LightsmithRE\qmk\scan_via_keyboards.py` (own work, not in repo) | GPL-3.0-or-later (own) | Definition scan, counts, board table below |
+| Orlum scan script + outputs | `D:\LightsmithRE\qmk\scan_via_keyboards.py` (own work, not in repo) | GPL-3.0-or-later (own) | Definition scan, counts, board table below |
 
 Files relied on that were **not** used for protocol facts: none.
 
@@ -75,7 +75,7 @@ Covered in detail by [qmk-via.md](qmk-via.md); only Keychron-specific points are
 
 - Transport: USB HID raw-HID top-level collection, usage page `0xFF60`, usage `0x61`, 32-byte output/input reports, no report id (33-byte hidapi buffer with report id `0`).
 - Lighting menu per VIA definition: Q-series, V-series, C-series, S1 and Q9 Plus/Q10/Q11/Q12 use `qmk_rgb_matrix` (per-key RGB matrix, VIA channel 3); K Pro and Q1 Pro use `qmk_rgblight` (underglow, channel 2); white-backlight PIDs define no lighting menu at all.
-- Colour model: hue/saturation/value via channel value ids 1/2/4; the firmware applies `*_noeeprom` setters, so **nothing Lightsmith sends through VIA persists**. VIA command `0x09` (lighting save) writes to EEPROM and must never be sent.
+- Colour model: hue/saturation/value via channel value ids 1/2/4; the firmware applies `*_noeeprom` setters, so **nothing Orlum sends through VIA persists**. VIA command `0x09` (lighting save) writes to EEPROM and must never be sent.
 - Per-key direct colours: **not available** through the standard VIA channels — the standard lighting values are one global HSV colour for effect 1 (solid). True per-key direct on a QMK board requires a custom (channel 0) implementation, which Keychron boards do not define in VIA.
 - Keep-alive: none needed.
 - Keychron-specific extension: K Pro / Q1 Pro definitions add an `underglowEffects` list (23 named QMK RGB-matrix effect names) used by their custom "next underglow effect" keycodes; it does not change the VIA protocol.
@@ -123,7 +123,7 @@ Effect ids: `0x00` custom/off-frame, `0x01` static, `0x02` keystroke light-up, `
 - Colour byte order: **RGB** at the offsets given above.
 - Checksum: fixed two-byte marker `AA 55` per effect entry (not a computed CRC).
 - Keep-alive: none.
-- **Save to flash:** OpenRGB marks every mode `MODE_FLAG_AUTOMATIC_SAVE` — the transaction writes a "LED effect definition area", i.e. the keyboard's persistent lighting config, and the customization on/off command implies persistence. Treat the whole transaction as potentially flash-writing; if Lightsmith implements this, always write back the state read at open when closing, and never expose it as a "volatile" device.
+- **Save to flash:** OpenRGB marks every mode `MODE_FLAG_AUTOMATIC_SAVE` — the transaction writes a "LED effect definition area", i.e. the keyboard's persistent lighting config, and the customization on/off command implies persistence. Treat the whole transaction as potentially flash-writing; if Orlum implements this, always write back the state read at open when closing, and never expose it as a "volatile" device.
 - Non-lighting features: commands `0x05` (basic info), `0x10`-`0x17` (keymap, macros, game mode) exist but are undocumented in the OpenRGB driver.
 
 ### 3. Non-QMK K series (older K2/K4/K6/K8), K-series HE, and everything else
@@ -131,7 +131,7 @@ Effect ids: `0x00` custom/off-frame, `0x01` static, `0x02` keystroke light-up, `
 What is known, honestly:
 
 - Pre-Pro K-series RGB boards (K2, K4 v1/v2, K6, K8) use **Sonix SN32F24x** MCUs with proprietary stock firmware. There is no public host-side RGB protocol for stock firmware.
-- The community **SonixQMK** fork supports flashing many of these boards to QMK (losing Bluetooth on some models); its `sn32_master_orgb` fork builds with an OpenRGB-compatible raw-HID lighting protocol (`OPENRGB_ENABLE = YES`) — but that only helps people who flash third-party firmware, which is out of scope for Lightsmith.
+- The community **SonixQMK** fork supports flashing many of these boards to QMK (losing Bluetooth on some models); its `sn32_master_orgb` fork builds with an OpenRGB-compatible raw-HID lighting protocol (`OPENRGB_ENABLE = YES`) — but that only helps people who flash third-party firmware, which is out of scope for Orlum.
 - Keychron's own **QMK fork** (github.com/Keychron/qmk_firmware) publishes board code for newer boards (including the K-series HE hall-effect models and Max series); their HE/Max boards still present VIA/QMK or Keychron-specific raw HID, but the HE-specific host protocol (Keychron Launcher / web launcher) is not documented in any source used here.
 - The newer K Pro / Max / V / Q families are all covered by family 1 above.
 
@@ -330,6 +330,6 @@ The 150 most relevant RGB-capable boards across all vendors (deduplicated by VID
 
 ## Implementation recommendation
 
-- **Generic data-driven VIA coverage (already exists):** the `qmk_via` driver covers every board in the 150-row table for single-colour solid lighting without new code. Ship it; just extend the VID:PID allowlist (or accept any device that answers the VIA probe) so all `3434:` boards match. No keep-alive, no flash writes — matches the Lightsmith safety model exactly.
+- **Generic data-driven VIA coverage (already exists):** the `qmk_via` driver covers every board in the 150-row table for single-colour solid lighting without new code. Ship it; just extend the VID:PID allowlist (or accept any device that answers the VIA probe) so all `3434:` boards match. No keep-alive, no flash writes — matches the Orlum safety model exactly.
 - **Real code, small:** the `05ac:024f` optical protocol is worth a dedicated driver (per-key direct colours, the only Keychron family offering them). It needs a small state machine (customization on → open area → 18 packets → end → apply) plus two LED-layout tables; packet templates alone are not enough because of the multi-packet transaction, but it is still simple and offline-safe except that the effect-area write is believed persistent — restore-on-close is mandatory.
-- **Skip:** stock non-Pro K-series (Sonix) and HE-series proprietary firmware — no public protocol; only flashable community firmware, which Lightsmith should not depend on.
+- **Skip:** stock non-Pro K-series (Sonix) and HE-series proprietary firmware — no public protocol; only flashable community firmware, which Orlum should not depend on.

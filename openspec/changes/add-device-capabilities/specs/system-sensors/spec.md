@@ -31,7 +31,7 @@ Reading them SHALL work both as LocalSystem and as an unprivileged user.
 - **THEN** `properties.get` for `kind:system` returns `load.cpu` and `load.memory` between 0 and 100
 
 #### Scenario: Standalone
-- **WHEN** `lightsmith --standalone prop get kind:system` runs as a normal user
+- **WHEN** `orlum --standalone prop get kind:system` runs as a normal user
 - **THEN** it returns the same two properties
 
 ### Requirement: NVIDIA graphics card device
@@ -40,7 +40,7 @@ loaded from the system, the daemon SHALL publish one device per NVIDIA GPU with 
 `os:10de:<pid4>:gpu<n>`, kind `gpu`, and read-only, volatile properties `temp.gpu`
 (celsius), `load.gpu` (percent), `load.gpu_memory` (percent) and `fan.<n>.duty`
 (percent) for each fan the library reports, plus `fan.<n>.rpm` where the library
-reports a speed. Lightsmith SHALL NOT ship the library.
+reports a speed. Orlum SHALL NOT ship the library.
 
 #### Scenario: NVIDIA driver installed
 - **WHEN** the machine has an NVIDIA GPU and driver

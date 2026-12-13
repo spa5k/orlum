@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Orlum contributors
+//! Draft HID driver for {{DEVICE_DISPLAY}} (`{{VID_LOWER}}:{{PID_LOWER}}`).
+//!
+//! Scaffolded by `orlum dev new-driver` from support session `{{SESSION_ID}}`.
+//! Protocol notes: `docs/protocols/{{PROTOCOL_NOTES_FILE}}`.
+//!
+//! Safety: this scaffolded driver reports `unsupported` until all `// TODO(driver)` items are
+//! completed, reviewed, and verified against golden captures and real hardware.
+//! Never register this detector in `HID_DETECTORS` until the review checklist passes.
+
+pub mod device;
+#[cfg(test)]
+mod golden_tests;
+pub mod protocol;
+
+use orlum_core::{DeviceId, Error, Result};
+
+use super::{HidCandidate, HidInterface};
+use crate::{Candidate, Detector, Device};
+
+/// USB Vendor ID.
+pub const VID: u16 = 0x{{VID_UPPER}};
+/// USB Product ID.
+pub const PID: u16 = 0x{{PID_UPPER}};
+/// Stable driver name.
+pub const DRIVER: &str = "{{DRIVER_NAME}}";
+// CANDIDATE: primary vendor-defined HID usage page observed during enumeration.
+pub const VENDOR_USAGE_PAGE: u16 = 0x{{USAGE_PAGE_UPPER}};
+// CANDIDATE: primary vendor-defined HID usage observed during enumeration.
+pub const VENDOR_USAGE: u16 = 0x{{USAGE_UPPER}};
+
+/// Detector instance (register in `HID_DETECTORS` only after human review).
+pub static DETECTOR: {{STRUCT_PREFIX}}Detector = {{STRUCT_PREFIX}}Detector;
+
+/// Matches `{{VID_LOWER}}:{{PID_LOWER}}` candidates exposing the vendor HID collection.
+pub struct {{STRUCT_PREFIX}}Detector;
+
+fn hid(c: &Candidate) -> Option<&HidCandidate> {
+    #[allow(unreachable_patterns)]
+    match c {
+        Candidate::Hid(h) => Some(h),
+        _ => None,
+    }
+}
+
+/// Select the vendor HID collection on the target device.
+pub fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
+    h.interfaces
+        .iter()
+        .find(|i| i.usage_page == VENDOR_USAGE_PAGE && i.usage == VENDOR_USAGE)
+        .or_else(|| {
+            h.interfaces
+                .iter()
+                .find(|i| i.usage_page == VENDOR_USAGE_PAGE)
+        })
+}
+
+impl Detector for {{STRUCT_PREFIX}}Detector {
+    fn name(&self) -> &'static str {
+        DRIVER
+    }
+
+    fn matches(&self, c: &Candidate) -> bool {
+        hid(c).is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
+    }
+
+    fn identify(&self, c: &Candidate) -> Option<DeviceId> {
+        hid(c).map(|h| h.id.clone())
+    }
+
+    fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
+        let h = hid(c).ok_or_else(|| Error::internal("{{DRIVER_NAME}}: not a HID candidate"))?;
+        // TODO(driver): open the vendor interface, validate its report descriptor, and construct
+        // `device::{{STRUCT_PREFIX}}Device`. Until complete, report `unsupported` and write nothing.
+        Err(Error::unsupported(format!(
+            "{}: draft driver '{}' is not yet implemented",
+            h.id, DRIVER
+        ))
+        .with_reason("unsupported")
+        .with_hint("Complete the TODO(driver) items and verify with golden tests before enabling."))
+    }
+}

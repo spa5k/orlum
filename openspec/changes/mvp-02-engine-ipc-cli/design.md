@@ -2,12 +2,12 @@
 
 ## Context
 
-See proposal.md (Why). The repo is greenfield. This change builds on what mvp-01-foundation delivers in `lightsmith-core` and `lightsmith-drivers`:
+See proposal.md (Why). The repo is greenfield. This change builds on what mvp-01-foundation delivers in `orlum-core` and `orlum-drivers`:
 
 - the device model (`DeviceInfo`, `Zone`, `ModeInfo`, `Caps`, `min_frame_interval`, `keepalive_interval`, `DeviceStatus`)
 - the `Source` enum (serde-tagged by `kind`)
 - the color and selector parsers (grammar only) and the name-glob matcher
-- `lightsmith_core::Error`, with the stable codes and exit-code mapping
+- `orlum_core::Error`, with the stable codes and exit-code mapping
 - the `paths` module and the `logging` helper
 - the `Device` / `Detector` / `Bus` traits
 - the `virtual` driver, with a `[virtual]` config table, fault injection and frame recording
@@ -19,8 +19,8 @@ What this change relies on from mvp-01 (all specified there):
 - `virtual` fault injection can express all of these: an open delay, an open failure, per-write latency, "fail the next N writes", a device without Direct mode, and a keepalive interval.
 - `DeviceKind`, `DeviceStatus` and `Source` serialize as snake_case tagged values, and `Source::HardwareMode` has the fields `mode_name` and `params` (config contract).
 - `ErrorCode` includes `already_exists` (exit 9) and `rate_limited` (exit 10).
-- `paths` resolves a service root (`%ProgramData%\Lightsmith`) and a user root (`%LOCALAPPDATA%\Lightsmith`), both overridden by `LIGHTSMITH_HOME`.
-- Frame recording is readable in-process through mvp-01's `lightsmith_drivers::virt::recording(&DeviceId)`, even after the device has moved into a worker.
+- `paths` resolves a service root (`%ProgramData%\Orlum`) and a user root (`%LOCALAPPDATA%\Orlum`), both overridden by `ORLUM_HOME`.
+- Frame recording is readable in-process through mvp-01's `orlum_drivers::virt::recording(&DeviceId)`, even after the device has moved into a worker.
 
 ## Goals / Non-Goals
 
@@ -40,7 +40,7 @@ What this change relies on from mvp-01 (all specified there):
 ## Decisions
 
 ### D1. Threads in the engine, tokio only at the IPC edge
-`lightsmith-engine` uses plain `std::thread`s, one per device worker and one per in-flight device open, plus `crossbeam-channel`. `lightsmithd`, `lightsmith-client` and `lightsmith-cli` use tokio for pipe I/O, timeouts and signals. `Engine::handle` is synchronous and non-blocking apart from the bounded `wait` options. Async callers run it on the runtime directly, and run waiting calls (`wait: true`, `wait_scan`) through `spawn_blocking`.
+`orlum-engine` uses plain `std::thread`s, one per device worker and one per in-flight device open, plus `crossbeam-channel`. `orlumd`, `orlum-client` and `orlum-cli` use tokio for pipe I/O, timeouts and signals. `Engine::handle` is synchronous and non-blocking apart from the bounded `wait` options. Async callers run it on the runtime directly, and run waiting calls (`wait: true`, `wait_scan`) through `spawn_blocking`.
 
 - *Why:* driver I/O (hidapi, PawnIO later) is blocking. Per-device threads give natural isolation (§5, §18b.7) and precise pacing with `recv_deadline`. Keeping tokio out of the engine keeps standalone start-up cheap and lets the effect host (mvp-04) own its own tick thread.
 - *Alternatives:*
@@ -63,11 +63,11 @@ Commands are always drained before frames, so a mode change and the frame that f
 ### D3. Ownership mutex on a dedicated thread, with a service DACL and no fallback name
 Win32 mutex ownership is per-thread, and tokio threads are not stable owners. So an `OwnershipGuard` spawns a thread that:
 
-1. calls `CreateMutexW(Global\Lightsmith.HardwareOwner[-<instance>])` with a security descriptor: in service mode `D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x00100000;;;IU)` (Interactive Users get `SYNCHRONIZE` only); in run mode and standalone the token's default DACL
+1. calls `CreateMutexW(Global\Orlum.HardwareOwner[-<instance>])` with a security descriptor: in service mode `D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x00100000;;;IU)` (Interactive Users get `SYNCHRONIZE` only); in run mode and standalone the token's default DACL
 2. on `ERROR_ACCESS_DENIED` (the object exists with a stricter DACL, typically the service's), calls `OpenMutexW(SYNCHRONIZE)`
 3. calls `WaitForSingleObject(h, 0)`, treating `WAIT_ABANDONED` as acquired with a warning and `WAIT_TIMEOUT` as `ownership_conflict`
 
-The thread then parks until the guard is dropped and calls `ReleaseMutex`. The guard is created before any bus is scanned, in the service, run mode and standalone (§18b.17). On conflict the host asks the SCM whether the `Lightsmith` service is running, so the message can name the owner.
+The thread then parks until the guard is dropped and calls `ReleaseMutex`. The guard is created before any bus is scanned, in the service, run mode and standalone (§18b.17). On conflict the host asks the SCM whether the `Orlum` service is running, so the message can name the owner.
 
 - *Why no `Local\` fallback:* the earlier design fell back to `Local\` on access denied. With the service holding a restricted `Global\` mutex, a user process would always get access denied, fall back, and become a second hardware owner. Opening with `SYNCHRONIZE` keeps one name machine-wide. Creating a mutex in `Global\` needs no special privilege (unlike file mappings).
 - *Alternatives:*
@@ -110,9 +110,9 @@ Params structs do not use `deny_unknown_fields`, for forward compatibility. Noti
 - `daemon.hello`: version negotiation, client name and kind validation, gating.
 - `events.subscribe`: attaching a subscriber queue to a connection.
 
-These live in a small `Session` type in `lightsmith-proto`, reused by the daemon (one per pipe connection) and by the embedded backend (`lightsmith-client` feature `embedded`, which runs a `Session` in-process and passes typed values without serializing). After a successful hello the session calls `engine.register_client(name, kind) -> ClientGuard`. The guard carries the `ClientCtx` and unregisters on drop, which gives `daemon.status.clients`. `Engine::handle` records `last_change[device] = {client: "<kind>:<name>", method, at}` on every committed mutation and logs it, which gives `last_changes` (mvp-05 attribution, §18c "advisory").
+These live in a small `Session` type in `orlum-proto`, reused by the daemon (one per pipe connection) and by the embedded backend (`orlum-client` feature `embedded`, which runs a `Session` in-process and passes typed values without serializing). After a successful hello the session calls `engine.register_client(name, kind) -> ClientGuard`. The guard carries the `ClientCtx` and unregisters on drop, which gives `daemon.status.clients`. `Engine::handle` records `last_change[device] = {client: "<kind>:<name>", method, at}` on every committed mutation and logs it, which gives `last_changes` (mvp-05 attribution, §18c "advisory").
 
-`lightsmith-client` exposes `Client` over a `Backend` trait (`PipeBackend`, `EmbeddedBackend`), so `lightsmith-cli` and later `lightsmith-mcp` choose a backend once and share all command code. The embedded backend also round-trips through serde in debug builds, so wire-shape bugs are caught in standalone tests too.
+`orlum-client` exposes `Client` over a `Backend` trait (`PipeBackend`, `EmbeddedBackend`), so `orlum-cli` and later `orlum-mcp` choose a backend once and share all command code. The embedded backend also round-trips through serde in debug builds, so wire-shape bugs are caught in standalone tests too.
 
 - *Alternatives:*
   - Standalone spawns a private daemon on a temporary pipe. This adds a second process, a second security surface and slower start.
@@ -162,15 +162,15 @@ Loaded entries for devices not yet published are kept and applied on publish. `F
 ### D9. Configuration and paths
 `EngineConfig` is loaded from `config.toml` by a section registry: each section (`[buses]`, `[engine]`, `[daemon]`, `[on_exit]`, mvp-01's `[virtual]`, later `[hid]`, `[wled]` and `[effects]`) registers a typed struct plus a `validate()` that returns per-key warnings. Loading never fails: a bad value falls back to its default with `config_invalid`, unknown keys (via `serde_ignored`) give `config_unknown_key`, a parse error gives `config_parse_error` and all defaults, and `schema > 1` gives `config_unsupported_schema`. Warnings are logged and kept for `daemon.status`. The file is read once at start (§18c / config contract: changes take effect on service restart). The result is overlaid with host overrides: `--virtual`, `--log-level`, and the test instance.
 
-Paths come from `lightsmith_core::paths`: the service root `%ProgramData%\Lightsmith\` in service mode, the user root `%LOCALAPPDATA%\Lightsmith\` in run mode and standalone, and `LIGHTSMITH_HOME` overriding both. A test instance (`--instance` / `LIGHTSMITH_INSTANCE`, `[a-z0-9-]{1,32}`) suffixes the pipe and mutex names with `-<instance>` and force-disables every bus except `virtual`, so tests can run beside a developer's service and never touch hardware.
+Paths come from `orlum_core::paths`: the service root `%ProgramData%\Orlum\` in service mode, the user root `%LOCALAPPDATA%\Orlum\` in run mode and standalone, and `ORLUM_HOME` overriding both. A test instance (`--instance` / `ORLUM_INSTANCE`, `[a-z0-9-]{1,32}`) suffixes the pipe and mutex names with `-<instance>` and force-disables every bus except `virtual`, so tests can run beside a developer's service and never touch hardware.
 
-- *Why lenient validation:* the service starts at boot with no console. Refusing to start over a typo would leave the user with no lighting and only a log file to explain it. Defaults plus a `daemon.status` warning are visible from `lightsmith daemon status`.
+- *Why lenient validation:* the service starts at boot with no console. Refusing to start over a typo would leave the user with no lighting and only a log file to explain it. Defaults plus a `daemon.status` warning are visible from `orlum daemon status`.
 - *Alternatives:*
   - Fail on invalid config (the earlier design, exit 2). Acceptable for a foreground tool, not for a boot-time service.
   - A separate test-only binary instead of instances. It would diverge from what ships.
 
 ### D10. Service host and daemon lifecycle
-`lightsmithd` is one console-subsystem binary with subcommands: `service` (hidden; the registered command line), `run`, `install`, `uninstall`, `start`, `stop`. Both `service` and `run` call `Daemon::start(opts)`:
+`orlumd` is one console-subsystem binary with subcommands: `service` (hidden; the registered command line), `run`, `install`, `uninstall`, `start`, `stop`. Both `service` and `run` call `Daemon::start(opts)`:
 
 1. Load config and init `tracing` (file appender, daily, 7 files; plus stderr in run mode).
 2. Take the `OwnershipGuard` (D3). On conflict, name the holder and exit 7.
@@ -178,7 +178,7 @@ Paths come from `lightsmith_core::paths`: the service root `%ProgramData%\Lights
 4. Spawn the accept loop. In service mode, report `Running` here.
 5. Build the engine and start scan (and provider restore when present).
 
-**Service mode** uses `windows-service`: `define_windows_service!` + `service_dispatcher::start("Lightsmith", ..)`. If the dispatcher fails with `ERROR_FAILED_SERVICE_CONTROLLER_CONNECT`, the process was not started by the SCM: exit 2 with the `lightsmithd run` hint. The control handler accepts `STOP | SHUTDOWN | POWER_EVENT | SESSION_CHANGE` and forwards into one `HostEvent` channel. `SERVICE_CONTROL_SESSIONCHANGE` becomes `HostEvent::SessionChange { session_id, reason }`, which maps to `engine.session_changed(..)`: the engine republishes it to registered session listeners (mvp-03's console-user tracking for Dynamic Lighting detection) and does nothing else. In run mode no session events are delivered; listeners read the current user directly. After registering, the service calls `RegisterPowerSettingNotification(status_handle, GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_SERVICE_HANDLE)` for Modern Standby (§18b.12). Power events map as: `PBT_APMSUSPEND` → suspend; `PBT_APMRESUMEAUTOMATIC`/`PBT_APMRESUMESUSPEND` → resume; `PBT_POWERSETTINGCHANGE` display on → resume. Stop reports `StopPending` (wait hint 5 s) and then `Stopped` with exit code 0; a startup failure reports `ServiceSpecific(<contract exit code>)`.
+**Service mode** uses `windows-service`: `define_windows_service!` + `service_dispatcher::start("Orlum", ..)`. If the dispatcher fails with `ERROR_FAILED_SERVICE_CONTROLLER_CONNECT`, the process was not started by the SCM: exit 2 with the `orlumd run` hint. The control handler accepts `STOP | SHUTDOWN | POWER_EVENT | SESSION_CHANGE` and forwards into one `HostEvent` channel. `SERVICE_CONTROL_SESSIONCHANGE` becomes `HostEvent::SessionChange { session_id, reason }`, which maps to `engine.session_changed(..)`: the engine republishes it to registered session listeners (mvp-03's console-user tracking for Dynamic Lighting detection) and does nothing else. In run mode no session events are delivered; listeners read the current user directly. After registering, the service calls `RegisterPowerSettingNotification(status_handle, GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_SERVICE_HANDLE)` for Modern Standby (§18b.12). Power events map as: `PBT_APMSUSPEND` → suspend; `PBT_APMRESUMEAUTOMATIC`/`PBT_APMRESUMESUSPEND` → resume; `PBT_POWERSETTINGCHANGE` display on → resume. Stop reports `StopPending` (wait hint 5 s) and then `Stopped` with exit code 0; a startup failure reports `ServiceSpecific(<contract exit code>)`.
 
 **Run mode** uses `PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK)` (the callback form of `RegisterSuspendResumeNotification`) and `PowerSettingRegisterNotification(GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_CALLBACK)`, plus console control events through `tokio::signal::windows`. Both modes feed the same `HostEvent` channel, which maps to `engine.suspend()`, `engine.resume()` (forced reapply that bypasses unchanged-frame skipping) and `engine.shutdown(on_exit, 3s)`. Logoff and session end are not handled in run mode; it is a development tool and the service covers real shutdowns.
 
@@ -193,50 +193,50 @@ The CLI uses `clap` derive with global flags `--json`, `--standalone`, `--virtua
 1. parses and validates input locally (color and selector grammar)
 2. builds a typed `Request`
 3. calls `Client`
-4. renders through one `Output` type that writes either the `lightsmith.v1` envelope (with optional `warnings`) or human text, and maps `ErrorCode` to the exit code
+4. renders through one `Output` type that writes either the `orlum.v1` envelope (with optional `warnings`) or human text, and maps `ErrorCode` to the exit code
 
-The exit-code table lives in `lightsmith-core` (mvp-01). Clap errors are intercepted and turned into `usage` (exit 2). Mutations set `wait: true` unless `--no-wait` is given. The exit code of a mutation follows the config contract: 0 if any device is `applied` or `deferred`, otherwise the code of the first `failed` device. `skipped` outcomes become `device_skipped` warnings, and standalone keepalive devices add `keepalive_required`. `watch` writes NDJSON with a flush per line. On `daemon_unavailable` the client asks the SCM (query-only, no elevation) whether `Lightsmith` is installed and running, to pick the hint.
+The exit-code table lives in `orlum-core` (mvp-01). Clap errors are intercepted and turned into `usage` (exit 2). Mutations set `wait: true` unless `--no-wait` is given. The exit code of a mutation follows the config contract: 0 if any device is `applied` or `deferred`, otherwise the code of the first `failed` device. `skipped` outcomes become `device_skipped` warnings, and standalone keepalive devices add `keepalive_required`. `watch` writes NDJSON with a flush per line. On `daemon_unavailable` the client asks the SCM (query-only, no elevation) whether `Orlum` is installed and running, to pick the hint.
 
 ### D12. Test strategy
 All tiers are hardware-free and run in CI on windows-latest:
 
-1. **Engine tests** (`lightsmith-engine/tests`): the virtual bus, with frames read back through `virt::recording(&DeviceId)`; a manual-clock scheduler for pacing, skipping, keepalive and backoff; real-thread tests with tolerances for isolation, queue-full, reopen, selectors and skipping, transitions, atomic validation, attribution, and the effect and persistence hooks (test providers).
-2. **In-process daemon tests** (`lightsmithd/tests`): `lightsmithd::Daemon::start(opts)` on a unique instance with a temporary `LIGHTSMITH_HOME`, connected with `lightsmith-client` over the real pipe. These cover the handshake, framing limits (raw pipe writer), subscriptions and overflow, concurrent clients, squatting (pre-created pipe name), `daemon.status` clients/last_changes/warnings, and host events (`Stop`, `Shutdown`, `Suspend`, `Resume`, `DisplayOn`) injected into the `HostEvent` channel. The service-mode pipe and mutex DACLs are created in-process and read back with `GetSecurityInfo`.
-3. **Out-of-process end-to-end tests** (`lightsmith-cli/tests`, `assert_cmd`): spawn `lightsmithd run --virtual --instance it-<n>` with an isolated `LIGHTSMITH_HOME`, wait for the pipe, and drive the real `lightsmith` binary, asserting exit codes and envelopes (daemon not running 4, unknown selector 3, bad color 2, standalone conflict 7, single instance 7, graceful stop via `CTRL_BREAK_EVENT` to a `CREATE_NEW_PROCESS_GROUP` child).
-4. **Service test (CI only):** GitHub's windows runners are elevated, so one `#[ignore]`d test (enabled by `LIGHTSMITH_SERVICE_TEST=1` in CI) runs `lightsmithd install`, checks the SCM config, the data-directory ACLs and a client connection to the LocalSystem server, then `stop` and `uninstall`. It refuses to run if a `Lightsmith` service already exists. Elevation checks use an injected `ElevationProbe` in unit tests and a child started with a restricted (LUA) token in the CI test.
+1. **Engine tests** (`orlum-engine/tests`): the virtual bus, with frames read back through `virt::recording(&DeviceId)`; a manual-clock scheduler for pacing, skipping, keepalive and backoff; real-thread tests with tolerances for isolation, queue-full, reopen, selectors and skipping, transitions, atomic validation, attribution, and the effect and persistence hooks (test providers).
+2. **In-process daemon tests** (`orlumd/tests`): `orlumd::Daemon::start(opts)` on a unique instance with a temporary `ORLUM_HOME`, connected with `orlum-client` over the real pipe. These cover the handshake, framing limits (raw pipe writer), subscriptions and overflow, concurrent clients, squatting (pre-created pipe name), `daemon.status` clients/last_changes/warnings, and host events (`Stop`, `Shutdown`, `Suspend`, `Resume`, `DisplayOn`) injected into the `HostEvent` channel. The service-mode pipe and mutex DACLs are created in-process and read back with `GetSecurityInfo`.
+3. **Out-of-process end-to-end tests** (`orlum-cli/tests`, `assert_cmd`): spawn `orlumd run --virtual --instance it-<n>` with an isolated `ORLUM_HOME`, wait for the pipe, and drive the real `orlum` binary, asserting exit codes and envelopes (daemon not running 4, unknown selector 3, bad color 2, standalone conflict 7, single instance 7, graceful stop via `CTRL_BREAK_EVENT` to a `CREATE_NEW_PROCESS_GROUP` child).
+4. **Service test (CI only):** GitHub's windows runners are elevated, so one `#[ignore]`d test (enabled by `ORLUM_SERVICE_TEST=1` in CI) runs `orlumd install`, checks the SCM config, the data-directory ACLs and a client connection to the LocalSystem server, then `stop` and `uninstall`. It refuses to run if an `Orlum` service already exists. Elevation checks use an injected `ElevationProbe` in unit tests and a child started with a restricted (LUA) token in the CI test.
 
 A shared `test-support` module provides `TestDaemon` (spawn, wait-ready, stop, logs on failure).
 
 ### D13. Install: copied binaries, machine PATH, protected data directory, hooks, explicit elevation check
 `install|uninstall|start|stop` first check `TokenElevation` (and Administrators membership) and fail with `permission_denied`/`not_elevated` (exit 5) before touching anything. `install` then:
 
-1. Fails with `already_exists` (exit 9) if a `Lightsmith` service exists, unless `--force` is given (see below).
-2. Copies `lightsmithd.exe` and `lightsmith.exe` from the folder of the running executable to `%ProgramFiles%\Lightsmith\` (inheriting Program Files' admin-only ACL). A missing `lightsmith.exe` beside `lightsmithd.exe` fails with `not_found` before any change.
-3. Adds `%ProgramFiles%\Lightsmith` to the machine `Path` (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, `REG_EXPAND_SZ`, no duplicate entry) and broadcasts `WM_SETTINGCHANGE`, so new terminals find `lightsmith`.
-4. Creates `%ProgramData%\Lightsmith\{profiles,logs}`, sets owner Administrators and the protected DACL `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)`, and resets child ACLs to inherit, even if the directory existed.
-5. Runs the registered install hooks in order. Later changes register them in `lightsmithd` (mvp-03: the inbound "Lightsmith (mDNS)" firewall rule through `lightsmith_drivers::net::firewall::install`). A hook failure is fatal and rolls back steps 2–4.
-6. Creates the service (own process, auto start, LocalSystem, command line `"%ProgramFiles%\Lightsmith\lightsmithd.exe" service`, description) and sets failure actions (restart after 5 s, twice, reset after 1 day).
+1. Fails with `already_exists` (exit 9) if an `Orlum` service exists, unless `--force` is given (see below).
+2. Copies `orlumd.exe` and `orlum.exe` from the folder of the running executable to `%ProgramFiles%\Orlum\` (inheriting Program Files' admin-only ACL). A missing `orlum.exe` beside `orlumd.exe` fails with `not_found` before any change.
+3. Adds `%ProgramFiles%\Orlum` to the machine `Path` (`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, `REG_EXPAND_SZ`, no duplicate entry) and broadcasts `WM_SETTINGCHANGE`, so new terminals find `orlum`.
+4. Creates `%ProgramData%\Orlum\{profiles,logs}`, sets owner Administrators and the protected DACL `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)`, and resets child ACLs to inherit, even if the directory existed.
+5. Runs the registered install hooks in order. Later changes register them in `orlumd` (mvp-03: the inbound "Orlum (mDNS)" firewall rule through `orlum_drivers::net::firewall::install`). A hook failure is fatal and rolls back steps 2–4.
+6. Creates the service (own process, auto start, LocalSystem, command line `"%ProgramFiles%\Orlum\orlumd.exe" service`, description) and sets failure actions (restart after 5 s, twice, reset after 1 day).
 7. Starts it and polls for `Running` for up to 10 s.
 
 `install --force` on an existing service upgrades in place: stop the service (with on-exit behavior), replace both binaries, re-run steps 3–5 (all idempotent), update the service configuration, and start it again. Without an existing service, `--force` is a plain install.
 
-`uninstall` stops the service (waiting for on-exit), deletes the service, runs the uninstall hooks (mvp-03 removes the firewall rule), removes the `Path` entry, and deletes `%ProgramFiles%\Lightsmith\`. If it runs from the installed copy, its own executable and the folder are scheduled for deletion at reboot (`MoveFileExW(MOVEFILE_DELAY_UNTIL_REBOOT)`) and the output says so. It keeps `%ProgramData%\Lightsmith\` and prints its path, unless `--purge` is given, which deletes it too.
+`uninstall` stops the service (waiting for on-exit), deletes the service, runs the uninstall hooks (mvp-03 removes the firewall rule), removes the `Path` entry, and deletes `%ProgramFiles%\Orlum\`. If it runs from the installed copy, its own executable and the folder are scheduled for deletion at reboot (`MoveFileExW(MOVEFILE_DELAY_UNTIL_REBOOT)`) and the output says so. It keeps `%ProgramData%\Orlum\` and prints its path, unless `--purge` is given, which deletes it too.
 
-- *Why copy the binaries:* a LocalSystem service whose executable sits in a user-writable folder (for example Downloads, where a release zip is unpacked) lets any user replace it and run code as SYSTEM. Copying makes the unzip location irrelevant, and copying `lightsmith.exe` alongside gives users one PATH entry for the CLI.
-- *Why reset an existing data directory:* `%ProgramData%` lets users create subfolders, so a user could pre-create `Lightsmith\` with a writable `config.toml` before install.
-- *Why hooks:* the firewall rule belongs to mvp-03's network capability, but must be created by the elevated install. A hook list in `lightsmithd` keeps install one command without this change knowing about mDNS.
+- *Why copy the binaries:* a LocalSystem service whose executable sits in a user-writable folder (for example Downloads, where a release zip is unpacked) lets any user replace it and run code as SYSTEM. Copying makes the unzip location irrelevant, and copying `orlum.exe` alongside gives users one PATH entry for the CLI.
+- *Why reset an existing data directory:* `%ProgramData%` lets users create subfolders, so a user could pre-create `Orlum\` with a writable `config.toml` before install.
+- *Why hooks:* the firewall rule belongs to mvp-03's network capability, but must be created by the elevated install. A hook list in `orlumd` keeps install one command without this change knowing about mDNS.
 - *Alternatives:*
   - Register the service at the path it was run from and only warn about user-writable folders. Leaves the privilege-escalation footgun to documentation.
   - Refuse to install from a user-writable location. Correct, but checking every ancestor ACL is fragile, and users would have to move files by hand.
   - An MSI. Out of the MVP (§18c).
   - Idempotent `install` that silently re-registers. Hides mistakes; `--force` makes the upgrade explicit and still non-interactive.
-  - Per-user PATH. The service install is machine-wide and elevated, and every interactive user should find `lightsmith`.
+  - Per-user PATH. The service install is machine-wide and elevated, and every interactive user should find `orlum`.
 
-### D14. Client trust check: same user, LocalSystem token, or the SCM's Lightsmith service
+### D14. Client trust check: same user, LocalSystem token, or the SCM's Orlum service
 After connecting, `PipeBackend` calls `GetNamedPipeServerProcessId` and `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`, then:
 
 1. If `OpenProcessToken(TOKEN_QUERY)` succeeds, the token user must be the client's own SID or `S-1-5-18`.
-2. If the token cannot be opened (a standard user cannot query a SYSTEM process's token), the server pid must equal the pid of the running `Lightsmith` service from `QueryServiceStatusEx` (`SERVICE_QUERY_STATUS` is granted to interactive users by default), and `QueryServiceConfigW` must report the account `LocalSystem`. Only an administrator can register or change that service.
+2. If the token cannot be opened (a standard user cannot query a SYSTEM process's token), the server pid must equal the pid of the running `Orlum` service from `QueryServiceStatusEx` (`SERVICE_QUERY_STATUS` is granted to interactive users by default), and `QueryServiceConfigW` must report the account `LocalSystem`. Only an administrator can register or change that service.
 3. Anything else fails with `permission_denied`, reason `untrusted_server`, before any byte is written.
 
 For a test instance the service step is skipped (test daemons always run as the same user).
@@ -248,7 +248,7 @@ For a test instance the service step is skipped (test daemons always run as the 
 ### D15. Plan-then-commit with skip semantics for broad selectors
 The planner resolves the selector, then evaluates each target device to either an action or a rejection `{code, message}`. If any rejected device was matched by an exact id or `zone:` term, the whole request fails with that code and nothing is committed (atomic validation). Rejected devices matched only by `all`, `kind:` or `name:` become `skipped`. If nothing is left to commit, the request fails with the first rejection's code. Input errors (bad color, bad selector, unknown param names) always fail the request.
 
-- *Why:* `lightsmith color all red` is the most common command, and failing it because one DIMM has no Direct mode would make it useless on real machines. mvp-04's `state.set_effect` and `profiles.load` need the same per-device skip outcome.
+- *Why:* `orlum color all red` is the most common command, and failing it because one DIMM has no Direct mode would make it useless on real machines. mvp-04's `state.set_effect` and `profiles.load` need the same per-device skip outcome.
 - *Alternative:* fully atomic for every selector (the earlier design). Simple, but hostile on mixed hardware.
 
 ## Risks / Trade-offs
@@ -267,4 +267,4 @@ The planner resolves the selector, then evaluates each target device to either a
 
 ## Migration Plan
 
-There is nothing to migrate: this change is greenfield. `config.toml` carries an optional `schema = 1`, so later changes can migrate it. Rollback is `lightsmithd uninstall` from an elevated prompt (service, copied binaries, PATH entry and hook artifacts removed, `%ProgramData%\Lightsmith\` kept unless `--purge` is given) and reverting the change.
+There is nothing to migrate: this change is greenfield. `config.toml` carries an optional `schema = 1`, so later changes can migrate it. Rollback is `orlumd uninstall` from an elevated prompt (service, copied binaries, PATH entry and hook artifacts removed, `%ProgramData%\Orlum\` kept unless `--purge` is given) and reverting the change.

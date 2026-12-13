@@ -2,8 +2,8 @@
 
 ## Context
 
-- **Visual reference:** `ui/windows/Lightsmith.Design` (code-built WinUI 3 pages over the mock `State.cs`; `screenshots/01-home-*.png` … `12-settings-*.png`). Where it differs from this change — scenes on Home, editable light counts, art drawn in code, mock readings, automations, fan curves — **this change wins** (see its README).
-- **Existing app:** `ui/windows/Lightsmith.App` (WinUI 3, .NET 10, unpackaged, MVVM with CommunityToolkit, `ConnectionService`, `LightingStore`, `TrayService`, `ParamEditor`) and `Lightsmith.Client` (`add-windows-ui` design D3, D6).
+- **Visual reference:** `ui/windows/Orlum.Design` (code-built WinUI 3 pages over the mock `State.cs`; `screenshots/01-home-*.png` … `12-settings-*.png`). Where it differs from this change — scenes on Home, editable light counts, art drawn in code, mock readings, automations, fan curves — **this change wins** (see its README).
+- **Existing app:** `ui/windows/Orlum.App` (WinUI 3, .NET 10, unpackaged, MVVM with CommunityToolkit, `ConnectionService`, `LightingStore`, `TrayService`, `ParamEditor`) and `Orlum.Client` (`add-windows-ui` design D3, D6).
 - **Data sources:** MVP IPC (`openspec/config.yaml`), `profiles.set_meta` + previews (`add-scenes`), `properties.*` (`add-device-capabilities`), the catalog (`add-device-catalog-assets`), `devices.resize_zone` is CLI-only (`add-zone-resize-cli`).
 - Owner decisions: docs/PLAN.md §18d #1–#3.
 
@@ -16,8 +16,8 @@
 ## Decisions
 
 ### D1. Rebuild in place, keep the plumbing
-Same project, assembly (`Lightsmith.UI`), single-instance key, tray GUID derivation and `Run` value, so installs and autostart survive the upgrade. Kept: `Lightsmith.Client`, `ConnectionService`, `LightingStore`, `TrayService`, `ParamEditor`, the Disconnected page, the 50 ms latest-wins colour throttle. Replaced: every page and the shell. The sample's layout helpers (`Ui.cs`: cards, grouped rows, segmented control) are ported as proper XAML controls with styles and automation peers; its `Art.cs` is **not** ported (art comes from the catalog) and its `State.cs` is not used at all.
-*Alternative:* promote `Lightsmith.Design` to be the app. Rejected: it has no MVVM, no data layer, no accessibility, and is built around mock state.
+Same project, assembly (`Orlum.UI`), single-instance key, tray GUID derivation and `Run` value, so installs and autostart survive the upgrade. Kept: `Orlum.Client`, `ConnectionService`, `LightingStore`, `TrayService`, `ParamEditor`, the Disconnected page, the 50 ms latest-wins colour throttle. Replaced: every page and the shell. The sample's layout helpers (`Ui.cs`: cards, grouped rows, segmented control) are ported as proper XAML controls with styles and automation peers; its `Art.cs` is **not** ported (art comes from the catalog) and its `State.cs` is not used at all.
+*Alternative:* promote `Orlum.Design` to be the app. Rejected: it has no MVVM, no data layer, no accessibility, and is built around mock state.
 
 ### D2. Navigation is built from what is connected
 | Sidebar item | Shown when | Notes |
@@ -74,11 +74,11 @@ A full-width button above "Add a device":
 | | ~~Test my mic, noise reduction~~ | no data source | Not shown |
 | | Lighting | zones | Hidden |
 | **Graphics card** (06, 06b) | Temperature, load, fans | `temp.gpu`, `load.gpu`, `fan.<n>.*` | Hidden |
-| | Lighting | zones | Hidden ("Lightsmith can't control this card's lights yet") |
+| | Lighting | zones | Hidden ("Orlum can't control this card's lights yet") |
 | | ~~"Rest when cool" fan stop~~ | no data source | Not shown |
 | **Cooling & lights** (07, 07b, 07c) | Board picture with connectors | Catalog connectors bound to zones | Category board without connectors |
 | | Light strips: name, connector, live preview, **count as text**, on/off | zones (`led_count`), `state.*` per `zone:` selector; friendly names from the catalog or UI settings | — |
-| | "Wrong number of lights?" info link | static text + copy button for `lightsmith zone resize "<id>" "<zone>" <count>` | — |
+| | "Wrong number of lights?" info link | static text + copy button for `orlum zone resize "<id>" "<zone>" <count>` | — |
 | | Cooling tab: temperatures and fan readings | `temp.*`, `fan.<n>.rpm` on the board/system devices | **Tab hidden** when no such property exists (today's reality) |
 | | ~~Fan presets and curve editor~~ | no fan control | Not shown |
 | **System health** (08, 08b) | Temperatures, load, fans, 60 s charts | volatile `temp.*`, `load.*`, `fan.*` from `system` and `gpu` devices via `property.changed` | Each card appears only for a reading that exists; charts keep history in memory only |
@@ -87,12 +87,12 @@ A full-width button above "Add a device":
 | | All devices list | devices with zones + `state.get` | — |
 | | ~~"Temperature" effect~~ | no such effect id | Not shown |
 | **Scenes** (10) | Scene list: load, rename, icon, reorder, delete, save current | `profiles.*`, `profiles.set_meta`, previews | Without `scene_meta` capability: load/save/delete only |
-| | Starter scenes | same sequence as `lightsmith scene starter` | Offered only when the list is empty |
+| | Starter scenes | same sequence as `orlum scene starter` | Offered only when the list is empty |
 | | ~~Automations~~ | later change | Not shown |
 | **Add a device / Help** (11, 11b) | Look again | `devices.rescan` | — |
 | | Connected but not controllable | devices with status `unsupported`/`access_denied`/`busy` and their hints | — |
 | | Conflicts | `diagnostics.conflicts` | — |
-| | "My device isn't listed" | steps and copyable `lightsmith support …` commands; link to `docs/device-support/README.md` | Docs link only if the support kit is not installed |
+| | "My device isn't listed" | steps and copyable `orlum support …` commands; link to `docs/device-support/README.md` | Docs link only if the support kit is not installed |
 | **Settings** (12, 12b) | Theme, start with Windows, start minimised, close to tray | UI settings file; HKCU `Run` value | — |
 | | Notifications: low battery, device disconnected | `battery.level`, `device.removed` | A toggle appears only if some device can trigger it |
 | | Service & diagnostics | `daemon.status`, clients, last changes with attribution, warnings | — |
@@ -102,9 +102,9 @@ A full-width button above "Add a device":
 ### D5. The "can't control this yet" rule
 One shared decision function, unit-tested: for a device and a page, list the sections whose data exists. Then:
 - some sections → show them, nothing else;
-- none, device status `ok` → the page shows the picture, the name and a single card: "Lightsmith can see this device but can't control it yet." with "How to help add support" (Add a device / Help);
+- none, device status `ok` → the page shows the picture, the name and a single card: "Orlum can see this device but can't control it yet." with "How to help add support" (Add a device / Help);
 - device status not `ok` → the status and the daemon's hint.
-There is no demo mode in the shipped app. `lightsmithd run --virtual` is how to see every section filled.
+There is no demo mode in the shipped app. `orlumd run --virtual` is how to see every section filled.
 
 ### D6. Generic section renderers, tailored where the design asks
 Each property group has one section view (`BatterySection`, `PointerSection`, `ButtonsSection`, `AudioSection`, `MicrophoneSection`, `PowerSection`, `SensorsSection`, `FansSection`) that binds to `PropertySpec` + value: `bool` → `ToggleSwitch`, bounded `number` → `Slider` (or a segmented choice when `(max-min)/step ≤ 8`), `enum` → segmented control or `ComboBox`. Properties with unknown ids inside a known group render as generic rows; properties in an unknown group render in an "Other settings" section. Writes go through `properties.set` with the same latest-wins throttle as colour; rejected values snap back and show the daemon's hint. `persistence: device` rows carry the caption "Saved on the device".
@@ -123,7 +123,7 @@ The app names `property.changed` in `events.subscribe` only while the main windo
 The index is built from the pages and sections that currently exist (D2, D5), each with a title, plain-language synonyms ("DPI" → Pointer speed, "sidetone" → Hear my voice, "RGB" → Lighting) and a target (page + section to scroll to and focus). Scenes and device names are included. Typing filters (substring, case-insensitive, max 7 results); Enter opens the first; "Nothing found" is not selectable. `Ctrl+E` or `Ctrl+F` focuses the box.
 
 ### D10. Theme and visual tokens
-One resource dictionary with light, dark and high-contrast variants: accent `#2F6BD9` (light) / `#7AA7F2` (dark), neutral surfaces over Mica, card radius 8, page content centred with a 1000 px maximum width, type ramp from the sample. In high contrast every custom brush maps to a system colour and the accent is ignored. Theme setting: follow Windows (default), light, dark; applied without restart; stored in `%LOCALAPPDATA%\Lightsmith\ui\settings.json` with the other UI settings (close-to-tray, notifications, remembered lighting for the master switch, user zone names).
+One resource dictionary with light, dark and high-contrast variants: accent `#2F6BD9` (light) / `#7AA7F2` (dark), neutral surfaces over Mica, card radius 8, page content centred with a 1000 px maximum width, type ramp from the sample. In high contrast every custom brush maps to a system colour and the accent is ignored. Theme setting: follow Windows (default), light, dark; applied without restart; stored in `%LOCALAPPDATA%\Orlum\ui\settings.json` with the other UI settings (close-to-tray, notifications, remembered lighting for the master switch, user zone names).
 
 ### D11. Accessibility (the sample has none of this)
 - **Keyboard:** every action reachable without a mouse; logical tab order per page (title, tabs, sections top to bottom); arrow keys inside composite controls; visible focus rectangles on all custom controls; `F6` cycles sidebar / content; access keys on primary actions; no keyboard traps in flyouts.
@@ -136,7 +136,7 @@ One resource dictionary with light, dark and high-contrast variants: accent `#2F
 On connect the app reads `daemon.hello` capabilities: without `properties` all property sections are absent (pages fall to D5); without `scene_meta` scene editing is limited; without `zone_resize` the info link text drops the command. The app never calls a method the daemon did not announce.
 
 ### D13. Tests
-Owner deferred UI tests for `add-windows-ui`. This change adds a plain `Lightsmith.App.Tests` project for logic that is cheap to test and expensive to get wrong: catalog resolution (against the reference resolver's cases), the section decision function (D5), navigation building (D2), search, and DTO round-trips for the new wire shapes. No UI automation tests.
+Owner deferred UI tests for `add-windows-ui`. This change adds a plain `Orlum.App.Tests` project for logic that is cheap to test and expensive to get wrong: catalog resolution (against the reference resolver's cases), the section decision function (D5), navigation building (D2), search, and DTO round-trips for the new wire shapes. No UI automation tests.
 
 ## Migration
 

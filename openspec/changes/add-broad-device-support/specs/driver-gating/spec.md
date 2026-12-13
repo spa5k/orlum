@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets Lightsmith ship drivers nobody has tested on hardware without letting them touch a device
+Lets Orlum ship drivers nobody has tested on hardware without letting them touch a device
 until the user opts in.
 
 ## ADDED Requirements

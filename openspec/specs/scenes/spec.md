@@ -114,18 +114,18 @@ current. Switching scenes SHALL be a single `profiles.load` call, and devices re
 - **THEN** the result lists it as `absent` and the client reports the switch as successful
 
 ### Requirement: scene CLI commands
-The CLI SHALL provide `lightsmith scene list`, `scene load <name>`, `scene save <name>`,
+The CLI SHALL provide `orlum scene list`, `scene load <name>`, `scene save <name>`,
 `scene delete <name>` with the same arguments, exit codes and `--json` output as the
-corresponding `lightsmith profile` commands, which SHALL remain available. It SHALL add
+corresponding `orlum profile` commands, which SHALL remain available. It SHALL add
 `scene edit <name>` with `--display-name`, `--icon`, `--order` and `--clear <field>`
 calling `profiles.set_meta`, and `--display-name`, `--icon`, `--order` on `scene save`.
 
 #### Scenario: Same JSON as profile
-- **WHEN** `lightsmith --json scene list` and `lightsmith --json profile list` run against the same daemon
+- **WHEN** `orlum --json scene list` and `orlum --json profile list` run against the same daemon
 - **THEN** their stdout is identical
 
 #### Scenario: Edit
-- **WHEN** a user runs `lightsmith scene edit evening --display-name "Evening" --icon moon`
+- **WHEN** a user runs `orlum scene edit evening --display-name "Evening" --icon moon`
 - **THEN** the scene's metadata is updated and the command exits 0
 
 #### Scenario: Unknown icon
@@ -137,14 +137,14 @@ calling `profiles.set_meta`, and `--display-name`, `--icon`, `--order` on `scene
 - **THEN** it exits 8 with `unsupported`
 
 ### Requirement: Starter scenes are created only on request
-The CLI SHALL provide `lightsmith scene starter [--force]`, which creates the scenes
+The CLI SHALL provide `orlum scene starter [--force]`, which creates the scenes
 `lights-off`, `work`, `evening` and `gaming` with display names, icons and order for the
 currently connected lighting devices, and then restores the lighting that was active
 before the command ran. Existing scenes of those names SHALL be skipped unless `--force`
 is given. Neither the daemon nor any installer SHALL create scenes on its own.
 
 #### Scenario: First use
-- **WHEN** no scenes exist and the user runs `lightsmith scene starter`
+- **WHEN** no scenes exist and the user runs `orlum scene starter`
 - **THEN** four scenes exist afterwards and the devices show the same lighting as before
 
 #### Scenario: Existing scene kept

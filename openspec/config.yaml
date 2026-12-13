@@ -1,11 +1,11 @@
 schema: spec-driven
 
 context: |
-  Lightsmith: open-source Rust RGB lighting controller, licensed GPL-3.0-or-later.
+  Orlum: open-source Rust RGB lighting controller, licensed GPL-3.0-or-later.
   Background and rationale are in docs/PLAN.md. Its sections 18b/18c (review outcome
   and owner decisions) override older sections.
 
-  MVP = "headless Lightsmith for Windows 11", delivered as five ordered changes:
+  MVP = "headless Orlum for Windows 11", delivered as five ordered changes:
     mvp-01-foundation -> mvp-02-engine-ipc-cli -> mvp-03-hardware ->
     mvp-04-effects-profiles -> mvp-05-agent-mcp-release
   Out of the MVP:
@@ -25,35 +25,35 @@ context: |
   Shared contracts. Every change must use these names exactly.
 
   Crates:
-  - Cargo workspace: lightsmith-core, lightsmith-drivers, lightsmith-effects,
-    lightsmith-engine, lightsmith-proto, lightsmith-client, lightsmith-cli (binary
-    `lightsmith`), lightsmithd (binary `lightsmithd`), lightsmith-mcp (library, run as
-    `lightsmith mcp`).
-  - Wire types shared by proto and effects live in lightsmith-core: ParamSpec,
+  - Cargo workspace: orlum-core, orlum-drivers, orlum-effects,
+    orlum-engine, orlum-proto, orlum-client, orlum-cli (binary
+    `orlum`), orlumd (binary `orlumd`), orlum-mcp (library, run as
+    `orlum mcp`).
+  - Wire types shared by proto and effects live in orlum-core: ParamSpec,
     ParamValue, EffectInfo, LinearRgb, LedPos and DeviceStatus. The Effect trait and
-    the built-in effects live in lightsmith-effects.
+    the built-in effects live in orlum-effects.
 
   Process model:
-  - `lightsmithd` runs as a **Windows service** named "Lightsmith" (LocalSystem,
+  - `orlumd` runs as a **Windows service** named "Orlum" (LocalSystem,
     automatic start), using the windows-service crate.
     - It handles SERVICE_CONTROL_STOP/SHUTDOWN and SERVICE_CONTROL_POWEREVENT for
       suspend/resume reapply.
-    - `lightsmithd install|uninstall|start|stop` need an elevated prompt and fail
+    - `orlumd install|uninstall|start|stop` need an elevated prompt and fail
       with permission_denied (exit 5) otherwise. `install` creates the data
       directories with ACLs, registers the service and starts it.
-    - `lightsmithd run` runs the same engine in the foreground as the current user,
+    - `orlumd run` runs the same engine in the foreground as the current user,
       for development.
-    - `lightsmithd install` copies lightsmithd.exe and lightsmith.exe into
-      %ProgramFiles%\Lightsmith. The service never runs from a user-writable path.
+    - `orlumd install` copies orlumd.exe and orlum.exe into
+      %ProgramFiles%\Orlum. The service never runs from a user-writable path.
       It also:
       - adds that folder to the machine PATH
       - registers the service from there
-      - creates the inbound "Lightsmith (mDNS)" firewall rule
+      - creates the inbound "Orlum (mDNS)" firewall rule
       - starts the service
 
       If the service is already installed, it fails with already_exists (exit 9).
-      `lightsmithd install --force` upgrades in place: stop, replace binaries,
-      start. `uninstall` reverses all of it, but keeps %ProgramData%\Lightsmith
+      `orlumd install --force` upgrades in place: stop, replace binaries,
+      start. `uninstall` reverses all of it, but keeps %ProgramData%\Orlum
       unless `--purge` is given.
     - The service also handles SERVICE_CONTROL_SESSIONCHANGE, forwarded to the
       engine for the console-user tracking that Dynamic Lighting detection needs.
@@ -61,8 +61,8 @@ context: |
     via a user-session helper or tray app. Nothing in the MVP needs one.
 
   IPC:
-  - **Transport.** Windows named pipe `\\.\pipe\lightsmith`. Tests set
-    LIGHTSMITH_INSTANCE, giving `\\.\pipe\lightsmith-<instance>`. The pipe is created
+  - **Transport.** Windows named pipe `\\.\pipe\orlum`. Tests set
+    ORLUM_INSTANCE, giving `\\.\pipe\orlum-<instance>`. The pipe is created
     with FILE_FLAG_FIRST_PIPE_INSTANCE and PIPE_REJECT_REMOTE_CLIENTS.
   - **DACL.** SYSTEM and Administrators get full access, Interactive Users (S-1-5-4)
     get read/write. In `run` mode the DACL is owner-only.
@@ -143,16 +143,16 @@ context: |
     later state.* mutation (mvp-04).
   - **profiles.save {name, overwrite, selector?}** returns {name, overwritten}.
   - **effects.list** returns {effects:[EffectInfo]}.
-  - **Error type** is `lightsmith_core::Error` (with ErrorCode).
+  - **Error type** is `orlum_core::Error` (with ErrorCode).
 
   Device status (DeviceStatus, in core): ok | offline | busy | access_denied |
   unsupported | error. Each device record carries `status` and an optional `hint`.
 
   Device ownership:
-  - Exactly one Lightsmith process drives hardware. It holds the named mutex
-    `Global\Lightsmith.HardwareOwner`. The service grants Interactive Users
+  - Exactly one Orlum process drives hardware. It holds the named mutex
+    `Global\Orlum.HardwareOwner`. The service grants Interactive Users
     SYNCHRONIZE on it so user processes can detect it.
-  - `lightsmith --standalone` and `lightsmithd run` take the same mutex. They fail
+  - `orlum --standalone` and `orlumd run` take the same mutex. They fail
     with ownership_conflict if it is held.
 
   Desired-state model:
@@ -166,8 +166,8 @@ context: |
   - On-exit behavior and suspend/resume reapply are owned by mvp-02.
 
   Files:
-  - Service data dir: %ProgramData%\Lightsmith\. `lightsmithd run` and standalone use
-    %LOCALAPPDATA%\Lightsmith\. LIGHTSMITH_HOME overrides both.
+  - Service data dir: %ProgramData%\Orlum\. `orlumd run` and standalone use
+    %LOCALAPPDATA%\Orlum\. ORLUM_HOME overrides both.
   - Contents: config.toml (admin-writable only), state.toml, profiles\<name>.toml,
     logs\.
   - mvp-02 owns the config.toml loader and validation. Later changes add their own
@@ -195,26 +195,26 @@ context: |
 
   CLI:
   - Every command supports `--json`. Success prints
-    {"schema":"lightsmith.v1","ok":true,"data":...,"warnings":[...]?} to stdout.
-    Failure prints {"schema":"lightsmith.v1","ok":false,"error":{code,message,hint,reason?}}
+    {"schema":"orlum.v1","ok":true,"data":...,"warnings":[...]?} to stdout.
+    Failure prints {"schema":"orlum.v1","ok":false,"error":{code,message,hint,reason?}}
     to stderr.
   - The CLI never prompts. Destructive or consent-requiring actions take `--yes` or
     `--force`.
 
   Agents:
   - Agent policy (attribution, rate limits) is advisory, not a security boundary. If
-    someone points their agent at Lightsmith, what it does is up to them.
+    someone points their agent at Orlum, what it does is up to them.
   - Attribution is recorded as `mcp:<client name>` in daemon.status last_changes.
 
   Windows Dynamic Lighting "takeover":
   - MVP: detect it (diagnostics.conflicts).
-  - MVP: `lightsmith fix dynamic-lighting --yes` turns off Windows' Dynamic Lighting
+  - MVP: `orlum fix dynamic-lighting --yes` turns off Windows' Dynamic Lighting
     control for the current user, run in the user's context. The exact registry
     values must be verified by a spike first. If they can't be changed reliably, the
     command prints exact manual steps instead.
   - Post-MVP: the tray app registers as the Dynamic Lighting ambient/background
     controller (MSIX + com.microsoft.windows.lighting AppExtension) and proxies
-    LampArray devices to the service, so Windows hands control to Lightsmith
+    LampArray devices to the service, so Windows hands control to Orlum
     cleanly.
 
   Licensing:
@@ -235,7 +235,7 @@ context: |
   valid and is not renamed. The owner's hardware is now known: see
   docs/hardware-inventory.md.
 
-  Phase 2 = "Lightsmith as a device app", delivered as six changes:
+  Phase 2 = "Orlum as a device app", delivered as six changes:
     Track A (in order): add-zone-resize-cli -> add-scenes -> add-device-capabilities
       -> add-device-catalog-assets -> redesign-windows-ui
     Track B (any time, no dependency on track A): add-device-support-kit
@@ -243,12 +243,12 @@ context: |
   redesign modifies the `windows-ui` capability.
 
   Crates (phase 2):
-  - One new workspace member: lightsmith-support (library). It holds device
+  - One new workspace member: orlum-support (library). It holds device
     enumeration for support bundles, capture sessions, the pcap analyzer, redaction
-    and bundling. lightsmith-cli and lightsmith-mcp depend on it. Its portable parts
+    and bundling. orlum-cli and orlum-mcp depend on it. Its portable parts
     (analyzer, redaction, bundle) build on Linux; enumeration and capture control are
     cfg(windows).
-  - Wire types added to lightsmith-core: PropertySpec, PropertyAccess,
+  - Wire types added to orlum-core: PropertySpec, PropertyAccess,
     PropertyPersistence. Property values reuse ParamValue (bool, number, enum only).
 
   Device model (phase 2, all additive):
@@ -326,14 +326,14 @@ context: |
   daemon.hello capabilities (phase 2 strings, so clients can feature-detect):
   `zone_resize`, `scene_meta`, `properties`.
 
-  CLI (phase 2 commands; all follow the lightsmith.v1 envelope and never prompt):
-  - `lightsmith zone resize <device> <zone> <count> | --default`
-  - `lightsmith scene list|load|save|delete|edit|starter` (list/load/save/delete
+  CLI (phase 2 commands; all follow the orlum.v1 envelope and never prompt):
+  - `orlum zone resize <device> <zone> <count> | --default`
+  - `orlum scene list|load|save|delete|edit|starter` (list/load/save/delete
     give the same JSON as `profile ...`; `profile` stays)
-  - `lightsmith prop list|get|set`
-  - `lightsmith support enumerate | probe | session start|list|clean | capture
+  - `orlum prop list|get|set`
+  - `orlum support enumerate | probe | session start|list|clean | capture
     check|start|import | mark | analyze | bundle | review | report | replay`
-  - `lightsmith dev catalog check|index|resolve | dev new-driver | dev pcap2golden`
+  - `orlum dev catalog check|index|resolve | dev new-driver | dev pcap2golden`
     (hidden developer tools; they work on a repository checkout or an asset folder)
   - Consent flags: `--yes` as before. Device I/O in `support probe` needs
     `--read-reports --yes`. `support replay` needs `--confirm-device <vid4>:<pid4>`
@@ -353,18 +353,18 @@ context: |
   - config.toml sections: `[zones."<device-id>"]` (add-zone-resize-cli),
     `[sensors]` with enabled, nvml, interval_ms (add-device-capabilities).
   - Support sessions always live in the user's profile, never in the service data
-    dir: %LOCALAPPDATA%\Lightsmith\support\<session-id>\ with session.json,
+    dir: %LOCALAPPDATA%\Orlum\support\<session-id>\ with session.json,
     enumerate.json, marks.jsonl, capture.pcapng (raw, never shared), analysis.json,
     notes.md and bundle\ (the sanitized copy; REVIEW.md lists every file).
-    LIGHTSMITH_HOME overrides the root.
+    ORLUM_HOME overrides the root.
   - Device catalog: repository folder `assets/devices/` (`<vendor>/<model>/
     device.json` plus art, `categories/<kind>/device.json` fallbacks,
     `catalog.schema.json`, generated `catalog.index.json` and `ATTRIBUTION.md`).
-    Installed to %ProgramFiles%\Lightsmith\ui\assets\devices\. Optional packs:
-    %ProgramData%\Lightsmith\assets\packs\<pack>\ and
-    %LOCALAPPDATA%\Lightsmith\assets\packs\<pack>\. UI raster cache:
-    %LOCALAPPDATA%\Lightsmith\cache\assets\.
-  - UI settings: %LOCALAPPDATA%\Lightsmith\ui\settings.json.
+    Installed to %ProgramFiles%\Orlum\ui\assets\devices\. Optional packs:
+    %ProgramData%\Orlum\assets\packs\<pack>\ and
+    %LOCALAPPDATA%\Orlum\assets\packs\<pack>\. UI raster cache:
+    %LOCALAPPDATA%\Orlum\cache\assets\.
+  - UI settings: %LOCALAPPDATA%\Orlum\ui\settings.json.
   - Docs: docs/agents/device-support.md (agent playbook),
     docs/device-support/README.md (users), docs/device-support/maintainers.md,
     docs/protocols/<vendor>-<model>.md (accepted protocol notes), docs/assets.md.
@@ -420,11 +420,11 @@ context: |
 
   Protocol packs:
   - Repository folder `assets/protocols/<vendor>/<pack-id>.toml`, compiled into
-    lightsmith-drivers. Format: change add-broad-device-support, design D3.
+    orlum-drivers. Format: change add-broad-device-support, design D3.
   - The pack `id` is the driver name. User packs: `<data_root>\protocols\*.toml`,
     read only with `[drivers] user_packs = true`, always experimental.
   - Packs never contain save-to-flash, firmware or bootloader packets.
-  - CLI: `lightsmith dev pack check [path]` (hidden developer tool).
+  - CLI: `orlum dev pack check [path]` (hidden developer tool).
 
   Buses and config sections (broad device support):
   - New bus name `openrgb` (devices an OpenRGB SDK server exposes):
@@ -449,13 +449,13 @@ context: |
   add-smbus-gpu-hue-devices). Everything above stays valid. This is the "SMBus/PawnIO"
   post-MVP change named at the top, widened by the owner.
 
-  I2C and SMBus safety (binding for every driver that uses `lightsmith_drivers::i2c`):
+  I2C and SMBus safety (binding for every driver that uses `orlum_drivers::i2c`):
   - Detection is reads only, through `i2c::ReadOnly`, at allow-listed addresses. No
     quick-write, no SPD page select, no register-pointer write, no remap during a scan.
   - SMBus addresses 0x50-0x57 (SPD) and 0x30-0x37 (paging) are never written.
   - No save or commit-to-flash values. Writes happen only in `open()` and after, for a
     driver the user allowed, and only after the controller's signature was verified.
-  - Lightsmith never installs PawnIO, its modules, or any vendor driver.
+  - Orlum never installs PawnIO, its modules, or any vendor driver.
 
   Buses, sections and driver names (round 2):
   - New bus name `smbus`: `smbus:<vid4>:<pid4>:<disc>`, where vid/pid are the PCI ids of
@@ -495,17 +495,17 @@ context: |
     address.
   - hue.list {} returns {bridges:[...]}. hue.forget {bridge_id} returns {bridge_id,
     removed}.
-  - CLI: `lightsmith hue discover | pair [--host] [--bridge] [--wait <s>] | list |
+  - CLI: `orlum hue discover | pair [--host] [--bridge] [--wait <s>] | list |
     forget <bridge-id> --yes`. No MCP tools for pairing.
 
   SDK bridge contracts (added 2026-12-13; docs/PLAN.md §18i; change add-sdk-bridges).
   Everything above stays valid.
 
   Process model (bridges):
-  - Vendor SDKs (iCUE, Chroma, Logitech LED, GameSense, Aura, Mystic Light) are used only by the bridge host, `lightsmith bridge run`, a process in the signed-in
+  - Vendor SDKs (iCUE, Chroma, Logitech LED, GameSense, Aura, Mystic Light) are used only by the bridge host, `orlum bridge run`, a process in the signed-in
     user's session. It is a client of the daemon pipe with client kind `bridge`.
-    lightsmithd never loads a vendor SDK and never connects to a user process.
-  - `lightsmith bridge run` supervises a worker (`--worker`), which holds the daemon
+    orlumd never loads a vendor SDK and never connects to a user process.
+  - `orlum bridge run` supervises a worker (`--worker`), which holds the daemon
     connection and runs each bridge on its own thread. The supervisor terminates and
     restarts the worker when a vendor call takes longer than 10 s.
 
@@ -544,7 +544,7 @@ context: |
     A device of a detached host stays listed as `offline`.
   - Bridge names: icue, chroma, logitech, gamesense, aura, mysticlight (no Wooting
     bridge: Wooting keyboards get a native driver). Driver
-    names: `sdk_<bridge name>`, plus `sdk_loopback` under LIGHTSMITH_INSTANCE only. All
+    names: `sdk_<bridge name>`, plus `sdk_loopback` under ORLUM_INSTANCE only. All
     experimental, gated by `[drivers]`.
   - config.toml: `[bridges.<name>]` with `prefer` (native | bridge, default native),
     `skip` and `include` ([device-name glob]); `library` (absolute .dll path) for icue and
@@ -555,10 +555,10 @@ context: |
     are removed after the bridge was `ok` for 10 s and return 30 s after it was lost.
   - Vendor libraries are loaded by absolute path from the vendor's install after an
     Authenticode signer check; HTTP bridges talk to loopback only.
-  CLI (bridges): `lightsmith bridge run [--allow-elevated] | status | autostart
+  CLI (bridges): `orlum bridge run [--allow-elevated] | status | autostart
   enable|disable|status`. Autostart is one value under the current user's Run key
-  naming the window-less launcher `lightsmith-bridge.exe` (a second binary of the
-  lightsmith-cli package); no elevation.
+  naming the window-less launcher `orlum-bridge.exe` (a second binary of the
+  orlum-cli package); no elevation.
 
 rules:
   proposal:

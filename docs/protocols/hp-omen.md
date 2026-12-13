@@ -15,7 +15,7 @@ devices use which:
   public source used here and are left out rather than guessed.
 
 Recommended first target: the Omen 30L desktop (plain fixed-template HID), followed by the four-zone
-laptop WMI path (needs Lightsmith's WMI backend and the capability probe first).
+laptop WMI path (needs Orlum's WMI backend and the capability probe first).
 
 ## Sources
 
@@ -112,7 +112,7 @@ Sequence for one static colour:
 
 The four zones map to the physical keyboard columns (left/center-left/center-right/right). The colour
 state written by CommandType 3 is runtime state; HP's OMEN Gaming Hub persists profiles in software
-(per registry/files), not on the EC — no EC/flash save command is known. Lightsmith must also not
+(per registry/files), not on the EC — no EC/flash save command is known. Orlum must also not
 touch the other `hpqBIntM` commands (fan/thermal/graphics overclocking live on related HP WMI
 surfaces); only Commands `131080`/`131081` with the types above are lighting.
 
@@ -145,7 +145,7 @@ lighting surfaces.
 - **Omen 30L desktop** is an ideal protocol-pack device: seven zone templates with fixed offsets and
   one packet per zone; no checksum, no pacing, no save commands. Only the mode/type byte pairs need a
   value map.
-- **Four-zone laptop keyboard** needs real code: Lightsmith's WMI backend constructing the
+- **Four-zone laptop keyboard** needs real code: Orlum's WMI backend constructing the
   `hpqBDataIn` objects (embedded instance with `SECU` signature), the three-step probe → read → patch
   → write flow, and the mode bytes. Template packs cannot express WMI; a small dedicated driver is the
   right shape. The capability probe should gate the device entry.

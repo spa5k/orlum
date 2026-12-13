@@ -77,7 +77,7 @@ Transport: **SMBus**, ENE-style two-step addressing (word write to command `0x00
 - *(a) Static colour, whole module:* write 45 bytes (15 × same R,B,G triplet) to `0xE300` in 3-byte chunks, each chunk preceded by its register-address word write → mode `0x01` at `0xE021`, speed/direction → apply `0xE02F` = `0x01`.
 - *(b) Per-LED direct:* write 45 bytes (per-LED R,B,G, zig-zag order) to `0xE100` → `0xE020` = `0x01` → apply. Leaving direct: set mode registers, apply, then `0xE020` = `0x00` and apply.
 
-**Colour byte order: R,B,G.** **Checksum: none.** **Keep-alive: none.** **Save-to-flash: none in the OpenRGB driver** - the RGB wrapper has no save method, and its doc-block annotation claims save support that the code does not implement; TeamGroup's own "lighting effect update tool" (see Vendor software) persists lighting to the module, which proves an undocumented flash-write path exists in this controller generation: Lightsmith must not hunt for it or replicate it. Direction quirk vs ENE motherboards: OpenRGB maps UI direction LEFT to `XTREEM_DIRECTION_REVERSE` (`0x01`) - the mirror image of the Aura mapping.
+**Colour byte order: R,B,G.** **Checksum: none.** **Keep-alive: none.** **Save-to-flash: none in the OpenRGB driver** - the RGB wrapper has no save method, and its doc-block annotation claims save support that the code does not implement; TeamGroup's own "lighting effect update tool" (see Vendor software) persists lighting to the module, which proves an undocumented flash-write path exists in this controller generation: Orlum must not hunt for it or replicate it. Direction quirk vs ENE motherboards: OpenRGB maps UI direction LEFT to `XTREEM_DIRECTION_REVERSE` (`0x01`) - the mirror image of the Aura mapping.
 
 ### 3. DDR5 (Delta RGB DDR5 and friends) - unsupported, capture-first
 
@@ -101,7 +101,7 @@ Contents and findings:
 - `AacSetupAIO1.0.2.1_210309.exe` - an ASUS "Aac" (Aura HAL) installer component, evidently reused by TeamGroup/ENE as the driver-setup payload.
 - Tool EXE - native updater that pushes a lighting-effect configuration into the module's controller (the persistent-write path alluded to in the protocol section). Not unpacked further (small PE; no device database inside).
 - Device database: none - no JSON/INI/SQLite tables; the tool has no per-model list (it targets one product family).
-- **Loadable vendor components a third-party program could call:** `SB_SMBUS_SDK.dll` (clean function-level SMBus API; undocumented, ENE-signed, depends on the EneTechIo driver being installed by the ASUS Aac installer; no licence terms found - treat as unusable for Lightsmith). No TeamGroup-branded kernel driver exists in the package.
+- **Loadable vendor components a third-party program could call:** `SB_SMBUS_SDK.dll` (clean function-level SMBus API; undocumented, ENE-signed, depends on the EneTechIo driver being installed by the ASUS Aac installer; no licence terms found - treat as unusable for Orlum). No TeamGroup-branded kernel driver exists in the package.
 - Nothing on the current download center serves Delta RGB, Night Hawk or the retired "T-FORCE BLITZ" utility; TeamGroup DDR4 RGB strategy is motherboard-software-first, which also means the low-level drivers in play on a TeamGroup-equipped machine are whatever the motherboard app bundles (see [asus.md](asus.md), and the vendor-driver table in [smbus-dram.md](smbus-dram.md)).
 
 ## Confidence

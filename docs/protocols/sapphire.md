@@ -1,6 +1,6 @@
 # Sapphire protocol notes
 
-Research notes for Lightsmith (clean-room, written from open-source drivers only; nothing
+Research notes for Orlum (clean-room, written from open-source drivers only; nothing
 has been tested on hardware and no Sapphire software was downloaded). Sapphire's GPU RGB
 system ("Nitro Glow", PCI subsystem vendors `1da2` and legacy `174b`) exists in two
 documented generations, both on the **AMD GPU's I²C bus** (not NVIDIA/NVAPI): Nitro Glow
@@ -10,7 +10,7 @@ tiny single-LED register protocols — a handful of byte-wide registers for mode
 brightness, plus effect speed registers on V3 and a dedicated "external control" mode
 (`0xFF`) that releases the strip to per-colour control. On Linux OpenRGB uses the kernel
 AMD GPU I²C adapters; on Windows OpenRGB uses AMD ADL (`i2c_smbus_amdadl`, `ADL2_Display_WriteAndReadI2C`);
-Lightsmith uses ADLX (`docs/protocols/amd-adlx.md`). Best first implementation for Lightsmith: V3 (largest detection table,
+Orlum uses ADLX (`docs/protocols/amd-adlx.md`). Best first implementation for Orlum: V3 (largest detection table,
 per-colour mode), then V1; both are an afternoon of work once the AMD GPU I²C transport
 exists (transport notes: `docs/protocols/gpu-lighting.md` covers the NVIDIA/NVAPI analog).
 
@@ -77,7 +77,7 @@ vendor; `1da2` is the current one.
 ### 1. Sapphire Nitro Glow V1 (Polaris / Vega Nitro+) — I²C
 
 Transport: the AMD GPU's OEM I²C line (kernel i2c on Linux; AMD ADL on Windows in OpenRGB,
-ADLX in Lightsmith). The upstream detector only accepts buses whose name `i2c_amd_gpu.h`
+ADLX in Orlum). The upstream detector only accepts buses whose name `i2c_amd_gpu.h`
 recognises as the AMD GPU OEM bus: "AMD ADL" (Windows), "AMDGPU DM i2c OEM bus" and
 "AMDGPU i2c bit bus OEM 0x97" (Linux 6.15+). Device address
 `0x55`. Presence probe: a plain byte read at the address succeeding. All access is single
@@ -123,7 +123,7 @@ control off) and mode `0x06` to `0x10`; colours are then written as R, G, B to
 for V3. **Correction:** "external control" is *not* the per-colour mode. OpenRGB's
 "External Control" mode has no colours: it writes only `0x01` to `0x0F` (the LEDs follow an
 external source), and the mode value `0xFF` is declared in the header but never written.
-Lightsmith's Direct mode therefore uses the static mode: entry `0x0F ← 0x00`,
+Orlum's Direct mode therefore uses the static mode: entry `0x0F ← 0x00`,
 `0x10 ← 0x06`, then `0x1A/0x1B/0x1C ← R/G/B` per frame. Effect modes upstream write
 `0x0F ← 0x00`, the mode's speed register, then the mode; "Off" writes `0x0F ← 0x00`, the
 colour registers to zero, then `0x10 ← 0x07`.
@@ -146,11 +146,11 @@ DLLs were not examined.
 | V3 per-colour mode = static `0x06` with external control `0x00` | High | OpenRGB "Static" mode (the only mode with per-LED colour); "external control" (`0x0F = 1`) hands the LED to an external source and takes no colours |
 | Addresses `0x55` / `0x28` | High | OpenRGB detector constants |
 | Detection tables (PCI ids) | High | taken verbatim from OpenRGB `pci_ids.h` + detector |
-| AMD GPU I²C bus access on Windows | Medium | Lightsmith uses ADLX `IADLXI2C` on the OEM line (`docs/protocols/amd-adlx.md`); OpenRGB uses ADL `ADL2_Display_WriteAndReadI2C` on line 1; unverified on a Sapphire card |
+| AMD GPU I²C bus access on Windows | Medium | Orlum uses ADLX `IADLXI2C` on the OEM line (`docs/protocols/amd-adlx.md`); OpenRGB uses ADL `ADL2_Display_WriteAndReadI2C` on line 1; unverified on a Sapphire card |
 
-## Lightsmith implementation
+## Orlum implementation
 
-Experimental driver `sapphire_nitro_glow` (`crates/lightsmith-drivers/src/os/gpu_i2c/sapphire.rs`)
+Experimental driver `sapphire_nitro_glow` (`crates/orlum-drivers/src/os/gpu_i2c/sapphire.rs`)
 over the ADLX I2C bus (`docs/protocols/amd-adlx.md`). Matching is the PCI table above
 (vendor `1002`, device, subsystem vendor and device). Identification is one read of the mode
 register (`0x00` on V1, `0x10` on V3) through the read-only bus view; upstream instead does a

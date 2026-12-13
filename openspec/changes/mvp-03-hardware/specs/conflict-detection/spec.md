@@ -3,7 +3,7 @@
 ## Purpose
 
 Tells the user, and agents, when another RGB application or Windows Dynamic Lighting may
-be competing with Lightsmith for the same hardware. The daemon reports and explains
+be competing with Orlum for the same hardware. The daemon reports and explains
 these conflicts and never interferes with the other software. The one exception is a
 user-invoked, consent-gated command that turns off Windows Dynamic Lighting for the
 user's own account.
@@ -46,7 +46,7 @@ A service counts only while it is running.
 Conflict detection in the daemon SHALL only read process, service and registry
 information. It SHALL NOT terminate, suspend or reconfigure any process or service, or
 write any setting, including Dynamic Lighting settings. It SHALL work the same under the
-service and under `lightsmithd run` without requesting elevation.
+service and under `orlumd run` without requesting elevation.
 
 #### Scenario: Process owned by another user or SYSTEM
 - **WHEN** a matching process runs as another user or as SYSTEM and its details cannot be opened
@@ -60,7 +60,7 @@ service and under `lightsmithd run` without requesting elevation.
 The daemon SHALL report the Windows Dynamic Lighting state (`enabled`, `disabled`,
 `unknown` or `unavailable`) of the user signed in at the active console session. As the
 LocalSystem service it SHALL read that user's hive under `HKEY_USERS\<SID>`, never its
-own HKCU; in `lightsmithd run` and standalone mode, the current user's. With no console
+own HKCU; in `orlumd run` and standalone mode, the current user's. With no console
 user, or missing or unreadable keys, the state is `unknown`. Without Dynamic Lighting in
 the OS, it is `unavailable`.
 
@@ -105,8 +105,8 @@ present devices whose vendor ID is in its table row, or all of them if it has no
 - **WHEN** service enumeration fails but the process snapshot succeeds
 - **THEN** the result still contains the process-based findings, and `hint` notes that the service check was incomplete, rather than returning an error
 
-### Requirement: Warnings in lightsmith devices
-`lightsmith devices` SHALL show each detected conflict as a warning. In human output,
+### Requirement: Warnings in orlum devices
+`orlum devices` SHALL show each detected conflict as a warning. In human output,
 each warning is a line starting `warning:` on stderr, after the device list. In `--json`
 output, the warnings go in the envelope's top-level `warnings` array as
 `{code, message, hint}`, with codes `vendor_software_running`,
@@ -114,12 +114,12 @@ output, the warnings go in the envelope's top-level `warnings` array as
 exit code.
 
 #### Scenario: Human output with a conflict
-- **WHEN** iCUE is running and the user runs `lightsmith devices`
+- **WHEN** iCUE is running and the user runs `orlum devices`
 - **THEN** the device list prints on stdout, stderr has `warning: Corsair iCUE is running and may control the same devices` followed by its hint, and the exit code is 0
 
 #### Scenario: JSON output with Dynamic Lighting on
-- **WHEN** Dynamic Lighting is enabled and the user runs `lightsmith --json devices`
-- **THEN** stdout has the success envelope with `"warnings":[{"code":"dynamic_lighting_enabled",...}]`, the warning's hint names `lightsmith fix dynamic-lighting --yes`, and the exit code is 0
+- **WHEN** Dynamic Lighting is enabled and the user runs `orlum --json devices`
+- **THEN** stdout has the success envelope with `"warnings":[{"code":"dynamic_lighting_enabled",...}]`, the warning's hint names `orlum fix dynamic-lighting --yes`, and the exit code is 0
 
 #### Scenario: Conflict check unavailable
 - **WHEN** the daemon is reachable but `diagnostics.conflicts` fails
@@ -132,10 +132,10 @@ none matches.
 
 #### Scenario: Busy Corsair device with iCUE running
 - **WHEN** a Corsair (VID 0x1B1C) device fails to open with a sharing violation and iCUE is detected
-- **THEN** the device's hint reads "Corsair iCUE is running and holds this device; quit iCUE to let Lightsmith control it"
+- **THEN** the device's hint reads "Corsair iCUE is running and holds this device; quit iCUE to let Orlum control it"
 
 ### Requirement: Dynamic Lighting fix command
-The CLI SHALL provide `lightsmith fix dynamic-lighting --yes`. Running in the invoking
+The CLI SHALL provide `orlum fix dynamic-lighting --yes`. Running in the invoking
 user's own context, without elevation or the daemon, it SHALL turn off Windows Dynamic
 Lighting control for that user by writing the registry values the spike verified. It
 SHALL never prompt, and SHALL support `--json`. When the values cannot be changed
@@ -143,20 +143,20 @@ reliably, it SHALL leave them unchanged, print the exact manual steps, and exit 
 (`unsupported`).
 
 #### Scenario: Missing consent flag
-- **WHEN** `lightsmith fix dynamic-lighting` runs without `--yes`
+- **WHEN** `orlum fix dynamic-lighting` runs without `--yes`
 - **THEN** nothing is read or written, the command exits 2 with error code `usage`, and the hint says to re-run with `--yes`
 
 #### Scenario: Turned off
-- **WHEN** `lightsmith --json fix dynamic-lighting --yes` runs, the spike verified direct writes, and Dynamic Lighting is enabled for the current user
+- **WHEN** `orlum --json fix dynamic-lighting --yes` runs, the spike verified direct writes, and Dynamic Lighting is enabled for the current user
 - **THEN** the verified values are written to the current user's HKCU and read back, stdout has the success envelope with `data.changed` true, the previous values and `data.state` `"disabled"`, and the exit code is 0
 - **AND** a running daemon reports `dynamic_lighting.state = "disabled"` within about 2 seconds
 
 #### Scenario: Already off
-- **WHEN** `lightsmith fix dynamic-lighting --yes` runs and Dynamic Lighting is already disabled for the current user
+- **WHEN** `orlum fix dynamic-lighting --yes` runs and Dynamic Lighting is already disabled for the current user
 - **THEN** nothing is written, the output says it was already off with `data.changed` false, and the exit code is 0
 
 #### Scenario: Cannot be changed reliably
-- **WHEN** `lightsmith fix dynamic-lighting --yes` runs and the recorded spike outcome says direct registry writes do not take effect
+- **WHEN** `orlum fix dynamic-lighting --yes` runs and the recorded spike outcome says direct registry writes do not take effect
 - **THEN** nothing is written, the output lists the exact manual steps in Settings, and the command exits 8 with error code `unsupported`
 
 #### Scenario: Write does not stick
@@ -172,5 +172,5 @@ reliably, it SHALL leave them unchanged, print the exact manual steps, and exit 
 - **THEN** nothing is written, and it exits 8 with error code `unsupported` and a hint to run it from the user's own prompt
 
 #### Scenario: Works without the daemon
-- **WHEN** no daemon is running and `lightsmith fix dynamic-lighting --yes` runs
+- **WHEN** no daemon is running and `orlum fix dynamic-lighting --yes` runs
 - **THEN** the command behaves as when a daemon is running, and does not exit 4

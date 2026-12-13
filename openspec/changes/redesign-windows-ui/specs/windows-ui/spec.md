@@ -149,13 +149,13 @@ SHALL NOT be shown. The shipped app SHALL have no demo or mock-data mode.
 - **THEN** its page shows the battery and no pointer-speed, button or lighting sections
 
 #### Scenario: Full support on virtual devices
-- **WHEN** the app is connected to `lightsmithd run --virtual`
+- **WHEN** the app is connected to `orlumd run --virtual`
 - **THEN** the virtual mouse and headset pages show every section their properties describe
 
 ### Requirement: Unsupported and unavailable devices
 When a connected device with status `ok` provides no lighting zones and no properties
 for its page, the page SHALL show the device's picture and name with the message that
-Lightsmith cannot control this device yet and a link to Add a device / Help. When a
+Orlum cannot control this device yet and a link to Add a device / Help. When a
 device's status is not `ok`, its page SHALL show the status and the daemon's hint.
 
 #### Scenario: Headset without a driver for its settings
@@ -266,7 +266,7 @@ temperature properties exist for the board, and SHALL show readings only.
 ### Requirement: Light counts are read-only in the app
 The app SHALL show each zone's light count as read-only text and SHALL NOT offer any
 control that changes it. It SHALL offer an information link explaining that light counts
-are changed with `lightsmith zone resize` from an administrator terminal, with a
+are changed with `orlum zone resize` from an administrator terminal, with a
 command the user can copy, filled in with the device id and zone name.
 
 #### Scenario: Light counts are read-only
@@ -275,7 +275,7 @@ command the user can copy, filled in with the device id and zone name.
 
 #### Scenario: Copy the resize command
 - **WHEN** the user opens "Wrong number of lights?" and copies the command for `JARGB 1`
-- **THEN** the clipboard holds a `lightsmith zone resize` command containing the device id and `"JARGB 1"` with a placeholder for the count
+- **THEN** the clipboard holds an `orlum zone resize` command containing the device id and `"JARGB 1"` with a placeholder for the count
 
 #### Scenario: Count changed from the CLI
 - **WHEN** an administrator resizes a zone while the page is open
@@ -364,7 +364,7 @@ them and a link to the device-support guide otherwise.
 
 #### Scenario: Vendor app running
 - **WHEN** a vendor lighting app is detected
-- **THEN** the page names it and explains that it must be closed for Lightsmith to control those devices
+- **THEN** the page names it and explains that it must be closed for Orlum to control those devices
 
 #### Scenario: Device not listed
 - **WHEN** the user opens "My device isn't listed"
@@ -376,7 +376,7 @@ immediately; Start with Windows, which adds or removes only the app's own
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value pointing at the app with
 `--tray`; Keep running in the tray; and notification switches for low battery and device
 disconnected, each present only when a connected device can trigger it. App settings
-SHALL be stored in `%LOCALAPPDATA%\Lightsmith\ui\settings.json`.
+SHALL be stored in `%LOCALAPPDATA%\Orlum\ui\settings.json`.
 
 #### Scenario: Choose dark theme
 - **WHEN** the user picks Dark while Windows is in light mode
@@ -384,7 +384,7 @@ SHALL be stored in `%LOCALAPPDATA%\Lightsmith\ui\settings.json`.
 
 #### Scenario: Autostart toggle
 - **WHEN** the user turns "Start with Windows" on and later off
-- **THEN** the Run value `Lightsmith` is created pointing at the app with `--tray`, and then removed, and no other registry value is touched
+- **THEN** the Run value `Orlum` is created pointing at the app with `--tray`, and then removed, and no other registry value is touched
 
 #### Scenario: Corrupt settings file
 - **WHEN** `settings.json` cannot be parsed
@@ -454,7 +454,7 @@ animating while the window is hidden.
 - **THEN** no preview animation timer runs
 
 ### Requirement: Visual design
-The app SHALL follow the approved visual design in `ui/windows/Lightsmith.Design`:
+The app SHALL follow the approved visual design in `ui/windows/Orlum.Design`:
 neutral surfaces over Mica, a single ink-blue accent (`#2F6BD9` in light theme,
 `#7AA7F2` in dark theme), centred content in grouped lists and cards, monochrome device
 illustrations, and plain-language labels without technical terms where a plain word

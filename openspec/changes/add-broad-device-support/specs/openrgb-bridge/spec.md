@@ -2,16 +2,16 @@
 
 ## Purpose
 
-Lets Lightsmith drive any device OpenRGB already supports, by talking to an OpenRGB SDK server
-the user runs, until Lightsmith has its own driver for it.
+Lets Orlum drive any device OpenRGB already supports, by talking to an OpenRGB SDK server
+the user runs, until Orlum has its own driver for it.
 
 ## ADDED Requirements
 
 ### Requirement: OpenRGB client bus
-`lightsmith-drivers` SHALL provide a bus named `openrgb`, enabled only by `[openrgb] enabled =
+`orlum-drivers` SHALL provide a bus named `openrgb`, enabled only by `[openrgb] enabled =
 true` (default `false`) with `host` (default `127.0.0.1`) and `port` (default `6742`). It SHALL
 speak the OpenRGB SDK network protocol as a client, negotiate the protocol version (its own
-maximum against the server's) and set the client name `Lightsmith`.
+maximum against the server's) and set the client name `Orlum`.
 
 #### Scenario: Server not running
 - **WHEN** the bus is enabled and nothing listens on the port
@@ -37,7 +37,7 @@ send profile, save-mode or resize packets.
 - **THEN** one update-LEDs packet with 20 colours is sent
 
 ### Requirement: No double ownership
-The bridge SHALL skip controllers that correspond to a device Lightsmith drives itself: a
+The bridge SHALL skip controllers that correspond to a device Orlum drives itself: a
 controller SHALL be skipped when its name or location identifies the MSI Mystic Light
 controller while the `msi_mysticlight` driver is allowed. The conflict warning for a running
 OpenRGB SHALL say that the bridge is an alternative to quitting OpenRGB.

@@ -7,7 +7,7 @@
 | Bus | Driver | Devices matched | Direct | Hardware modes | RGBW | Properties | Verification |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `virtual` | `virtual` | Opt-in demo devices (disabled by default) | Yes | Yes | Strip optional | Mouse, headset, PC (synthetic) | Automated tests |
-| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | — | Smoke-tested on MAG X870E TOMAHAWK WIFI; 60 LEDs per header by default, change with `lightsmith zone resize` |
+| `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | — | Smoke-tested on MAG X870E TOMAHAWK WIFI; 60 LEDs per header by default, change with `orlum zone resize` |
 | `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | — | Compile & golden-tested only (no hardware test yet) |
 | `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | — | Unit & fake-controller tested (no ESP32 hardware test yet) |
 | `os` | `host` | This PC (Windows): processor and memory load | — | — | — | `load.cpu`, `load.memory` (read-only) | Verified as a user on the owner's PC |
@@ -41,7 +41,7 @@ when it was written from protocol notes only. Experimental drivers never open a 
 you switch them on. Until then, a device one of them recognises is listed with status
 `unsupported` and a hint that names the driver; nothing is sent to it.
 
-Switch drivers on in `config.toml` and restart Lightsmith:
+Switch drivers on in `config.toml` and restart Orlum:
 
 ```toml
 [drivers]
@@ -54,7 +54,7 @@ enable = ["razer_chroma_ext", "hyperx_cloud_alpha_wireless"]  # just these
 Things to know before you try one:
 
 - Try one driver at a time, with the vendor's own software closed.
-- Lightsmith never sends save-to-flash, firmware or profile-store commands, so a wrong lighting
+- Orlum never sends save-to-flash, firmware or profile-store commands, so a wrong lighting
   packet is normally ignored by the device or fixed by replugging it. This is still untested
   code talking to your hardware: you opt in at your own risk.
 - If it works, or does not, please report it (`docs/device-support/README.md`), so the driver
@@ -81,12 +81,12 @@ nvapi = true         # default; NVIDIA illumination also needs "nvapi_illum" ena
 ### SMBus lighting
 
 Memory modules and some motherboard lights sit on the chipset SMBus next to the SPD chips of
-the memory, where a wrong write can damage a module. Lightsmith therefore:
+the memory, where a wrong write can damage a module. Orlum therefore:
 
 - needs [PawnIO](https://pawnio.eu) installed by you, and the module files `SmbusPIIX4.bin`
   and `SmbusI801.bin` from PawnIO.Modules release 0.2.12 in `<data root>\pawnio\` (other
   builds are refused). Without them the bus reports `pawnio_missing` or
-  `pawnio_modules_missing` with a hint and does nothing. Lightsmith never installs PawnIO;
+  `pawnio_modules_missing` with a hint and does nothing. Orlum never installs PawnIO;
 - scans with reads only, at the addresses known for lighting controllers, and never writes
   to SPD or paging addresses, nor to DDR5 module ranges unless the machine is positively DDR4;
 - opens a controller only for a driver you list by name under `[drivers] enable`;
@@ -105,7 +105,7 @@ enabled = true          # also needs "hue" under [drivers] enable
 # host = "192.168.1.20"
 ```
 
-Pair a Hue bridge with `lightsmith hue pair` (press the link button when asked). The key is
+Pair a Hue bridge with `orlum hue pair` (press the link button when asked). The key is
 kept in `<data root>\hue\` and is never logged.
 
 How packs are written: [protocol-packs.md](protocol-packs.md). What is known about each brand,
@@ -113,10 +113,10 @@ including devices that have no driver yet: the brand notes in [protocols/](proto
 
 ## Vendor SDK bridges (`sdk` bus)
 
-A bridge drives devices through the vendor's own app. Use one when Lightsmith has no native
-driver for a device, or when the native driver does not work for you. The Lightsmith service
+A bridge drives devices through the vendor's own app. Use one when Orlum has no native
+driver for a device, or when the native driver does not work for you. The Orlum service
 cannot load vendor SDKs (they need a signed-in Windows session), so a small user program, the
-bridge host, does it: run `lightsmith bridge run`, or `lightsmith bridge autostart enable` once.
+bridge host, does it: run `orlum bridge run`, or `orlum bridge autostart enable` once.
 See [cli.md](cli.md#sdk-bridges) for the steps.
 
 **None of the bridges has been tested against the vendor software yet.** All are experimental
@@ -124,12 +124,12 @@ and off until their driver is listed under `[drivers] enable`.
 
 | Driver | Vendor app that must be running | Extra setup | Devices you get |
 | --- | --- | --- | --- |
-| `sdk_icue` | Corsair iCUE 4.31 or later, not as administrator, with its SDK switch on | `[bridges.icue] library` must name `iCUESDK.x64_2019.dll` from Corsair's SDK download (Lightsmith may not ship it) | One device per Corsair device iCUE lists, per-LED |
+| `sdk_icue` | Corsair iCUE 4.31 or later, not as administrator, with its SDK switch on | `[bridges.icue] library` must name `iCUESDK.x64_2019.dll` from Corsair's SDK download (Orlum may not ship it) | One device per Corsair device iCUE lists, per-LED |
 | `sdk_chroma` | Razer Synapse with Chroma apps allowed | — | One device per Chroma class: `keyboard` (6×22), `mouse` (9×7), `mousepad`, `headset`, `keypad`, `chromalink`. A class is listed even when no such hardware is connected |
 | `sdk_logitech` | Logitech G HUB with "allow programs to control lighting" on | — | `perkey-keyboard` (6×21) and zone devices for keyboard, mouse, mousemat, headset and speaker |
 | `sdk_gamesense` | SteelSeries GG (Engine) | — | One device per GameSense device type: per-key keyboard (6×22), `mouse`, `headset`, and `rgb-N-zone` types |
 | `sdk_aura` | ASUS Armoury Crate with the Aura lighting service | — | One device per Aura device, per-LED |
-| `sdk_mysticlight` | MSI Center with Mystic Light | `[bridges.mysticlight] library` must name `MysticLight_SDK_x64.dll`; the host must run as administrator with `lightsmith bridge run --allow-elevated` | One device per MSI device type, one colour per LED area |
+| `sdk_mysticlight` | MSI Center with Mystic Light | `[bridges.mysticlight] library` must name `MysticLight_SDK_x64.dll`; the host must run as administrator with `orlum bridge run --allow-elevated` | One device per MSI device type, one colour per LED area |
 
 Chroma, GameSense and Logitech address "the keyboard" or "the mouse", not one device. With two
 Razer keyboards, both show the same colours.
@@ -186,7 +186,7 @@ have no lights, take no lighting requests and never write anything.
   memory load (`GlobalMemoryStatusEx`). The name, vendor and BIOS version come from the
   registry's BIOS description.
 - `os:10de:<pid4>:gpu<n>` — one per **NVIDIA GPU** (kind `gpu`), read through the NVIDIA
-  driver's own `nvml.dll`, loaded at run time from `System32` only. Lightsmith ships no NVIDIA
+  driver's own `nvml.dll`, loaded at run time from `System32` only. Orlum ships no NVIDIA
   binary. Without the NVIDIA driver nothing is published and an info line is logged. Only the
   readings that work when the GPU is opened are published; fan readings are absent on GPUs
   without fans or without NVML fan support. Three failed reads in a row set the device status to
@@ -201,15 +201,15 @@ nvml = true      # false: no GPU devices
 interval_ms = 2000
 ```
 
-A `LIGHTSMITH_INSTANCE` test run scans the `os` bus only when `[sensors] enabled = true` is set
+A `ORLUM_INSTANCE` test run scans the `os` bus only when `[sensors] enabled = true` is set
 explicitly.
 
 ## Virtual devices (`virtual` bus)
 
 Virtual devices are **disabled by default** so production installs only show real hardware. Enable them for local development or testing in one of three ways:
 
-- Foreground daemon: `lightsmithd run --virtual`
-- Standalone CLI: `lightsmith --standalone --virtual devices`
+- Foreground daemon: `orlumd run --virtual`
+- Standalone CLI: `orlum --standalone --virtual devices`
 - `config.toml`:
   ```toml
   [virtual]
@@ -233,7 +233,7 @@ The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor co
 
 - **Variant:** chosen from the report descriptor. Only the 761 variant (feature `0x50` setup 290 bytes, `0x51` per-LED 727 bytes) is driven. Legacy 112/162/185-byte controllers (report `0x52`) and unknown layouts are published as `unsupported` with a hint; nothing is written.
 - **Board config:** from `HKLM\HARDWARE\DESCRIPTION\System\BIOS\BaseBoardProduct`, matched against the upstream 761 board table. Unknown boards, and boards with an IO Shield (JPIPE 1) zone, are published as `unsupported` with the board name in the hint.
-- **Zones:** `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`: linear, resizable `0..=240`, **60 LEDs each by default** (see [Default LED counts](#default-led-counts)). Set the real count with `lightsmith zone resize`.
+- **Zones:** `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3`: linear, resizable `0..=240`, **60 LEDs each by default** (see [Default LED counts](#default-led-counts)). Set the real count with `orlum zone resize`.
 - **Modes:** `Direct` only (per-LED). The 761 protocol has no hardware effects upstream.
 - **Safety:** opening is read-only. Writes are built from the setup report read at open (only the header rows' direct-mode bytes and LED counts change; the trailing presumed save byte is forced to 0), sent only when they differ, and every report's id and exact length are checked before sending. `save_to_flash` returns `unsupported`. Close restores nothing; a power cycle brings back the board's own lighting.
 - **Conflicts:** MSI Center, OpenRGB and SignalRGB drive the same controller; quit them first.
@@ -242,7 +242,7 @@ The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor co
 ## Default LED counts
 
 Addressable zones cannot report how many lights are attached, so each driver with resizable
-zones has a default. Change a count with `lightsmith zone resize <device> <zone> <count>` (see
+zones has a default. Change a count with `orlum zone resize <device> <zone> <count>` (see
 [cli.md](cli.md#zones)); it is saved as `[zones."<device-id>"]` in `config.toml`.
 
 | Driver | Zones | Default | Range |
@@ -263,18 +263,18 @@ costs nothing on the wire.
 
 The `lamparray` driver claims any HID device exposing a **HID Usage Page `0x59` (Lighting and Illumination), Usage `0x01` (LampArray)** top-level collection that is not claimed earlier by a vendor-specific detector.
 
-- Reads `LampArrayAttributes` and per-lamp attributes, excludes non-programmable lamps, maps `LampArrayKind` to Lightsmith's device kind, and exposes all programmable lamps as a `Lamps` zone with normalized 2D coordinates.
+- Reads `LampArrayAttributes` and per-lamp attributes, excludes non-programmable lamps, maps `LampArrayKind` to Orlum's device kind, and exposes all programmable lamps as a `Lamps` zone with normalized 2D coordinates.
 - Switches `AutonomousMode` off on acquire and back on when released (close, unplug, or daemon shutdown).
 - Writes frames using `LampMultiUpdate` (or `LampRangeUpdate` when all lamps share level counts and the frame is uniform).
 - **Current status:** Always driven when matched. **Compile-verified and golden-packet tested only — not yet tested on physical LampArray hardware** (no `0x59` device was attached to the development machine; see [docs/hardware-inventory.md](hardware-inventory.md)).
 
 ### Windows Dynamic Lighting interplay
 
-When Windows Dynamic Lighting is enabled for the active console user, Windows may compete with Lightsmith for LampArray devices:
+When Windows Dynamic Lighting is enabled for the active console user, Windows may compete with Orlum for LampArray devices:
 
-- `lightsmithd` reads the active console user's Dynamic Lighting state (`HKEY_USERS\<SID>\Software\Microsoft\Lighting`) and watches for changes without polling.
-- `lightsmith devices` adds a `dynamic_lighting_enabled` warning and `diagnostics.conflicts` reports `dynamic_lighting.state = "enabled"` with affected LampArray device ids.
-- `lightsmith fix dynamic-lighting --yes` is provided to turn off Dynamic Lighting for the current user account without elevation or the daemon. In the current build (pending the registry verification spike), it writes nothing, prints the exact manual steps (`Settings > Personalization > Dynamic Lighting > turn off 'Use Dynamic Lighting on my devices'`), and exits `8` (`unsupported`).
+- `orlumd` reads the active console user's Dynamic Lighting state (`HKEY_USERS\<SID>\Software\Microsoft\Lighting`) and watches for changes without polling.
+- `orlum devices` adds a `dynamic_lighting_enabled` warning and `diagnostics.conflicts` reports `dynamic_lighting.state = "enabled"` with affected LampArray device ids.
+- `orlum fix dynamic-lighting --yes` is provided to turn off Dynamic Lighting for the current user account without elevation or the daemon. In the current build (pending the registry verification spike), it writes nothing, prints the exact manual steps (`Settings > Personalization > Dynamic Lighting > turn off 'Use Dynamic Lighting on my devices'`), and exits `8` (`unsupported`).
 
 ## WLED network controllers (`net` bus)
 
@@ -289,8 +289,8 @@ The `wled` driver controls ESP8266/ESP32 devices running WLED over the local net
 
 - Enabled by default (`[buses] wled = true`, `[wled] discovery = true`). Browses `_wled._tcp.local.` in the background without blocking startup.
 - Discovered controllers receive stable MAC-based ids (`net:0000:0000:<mac12>`), so DHCP IP address changes do not change the device id.
-- **`Lightsmith (mDNS)` firewall rule:** `lightsmithd install` creates one inbound Windows Firewall rule named **`Lightsmith (mDNS)`** scoped to `%ProgramFiles%\Lightsmith\lightsmithd.exe`, UDP local port `5353`, remote scope `LocalSubnet`, on Private and Domain profiles. `lightsmithd uninstall` removes it.
-- **Fallback without the rule:** If the firewall rule is deleted or blocked, passive mDNS announcements from WLED devices may be dropped, but Lightsmith still finds controllers through active mDNS queries (and manually configured hosts are completely unaffected).
+- **`Orlum (mDNS)` firewall rule:** `orlumd install` creates one inbound Windows Firewall rule named **`Orlum (mDNS)`** scoped to `%ProgramFiles%\Orlum\orlumd.exe`, UDP local port `5353`, remote scope `LocalSubnet`, on Private and Domain profiles. `orlumd uninstall` removes it.
+- **Fallback without the rule:** If the firewall rule is deleted or blocked, passive mDNS announcements from WLED devices may be dropped, but Orlum still finds controllers through active mDNS queries (and manually configured hosts are completely unaffected).
 
 ### Manual WLED hosts
 
@@ -310,20 +310,20 @@ Manual entries receive deterministic ids (`net:0000:0000:h<hash>` derived from t
 
 ## Vendor-specific HID drivers
 
-No vendor-specific HID drivers are included yet. Vendor detectors sit ahead of the generic LampArray detector in `HID_DETECTORS` and are only shipped once they pass golden-packet tests, a physical hardware checklist, and Lightsmith's `GPL-2.0-or-later` provenance rule. See [docs/hardware-inventory.md](hardware-inventory.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
+No vendor-specific HID drivers are included yet. Vendor detectors sit ahead of the generic LampArray detector in `HID_DETECTORS` and are only shipped once they pass golden-packet tests, a physical hardware checklist, and Orlum's `GPL-2.0-or-later` provenance rule. See [docs/hardware-inventory.md](hardware-inventory.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Operational notes
 
 ### `busy` devices held by vendor software
 
-If another RGB application holds a HID lighting interface exclusively, Lightsmith still lists the device with status `busy` (or `access_denied` if Windows refuses access) and attaches a hint naming any detected conflicting software (Corsair iCUE, ASUS Armoury Crate, SignalRGB, OpenRGB, MSI Center / Mystic Light, Logitech G HUB, Razer Synapse, NZXT CAM, Lian Li L-Connect).
+If another RGB application holds a HID lighting interface exclusively, Orlum still lists the device with status `busy` (or `access_denied` if Windows refuses access) and attaches a hint naming any detected conflicting software (Corsair iCUE, ASUS Armoury Crate, SignalRGB, OpenRGB, MSI Center / Mystic Light, Logitech G HUB, Razer Synapse, NZXT CAM, Lian Li L-Connect).
 
-- Commands targeting a `busy` device record the desired state and return outcome `deferred` (exit `0`). Lightsmith retries opening with backoff and applies the desired state automatically once the competing software exits.
+- Commands targeting a `busy` device record the desired state and return outcome `deferred` (exit `0`). Orlum retries opening with backoff and applies the desired state automatically once the competing software exits.
 - Commands targeting an `access_denied` device report outcome `failed` with code `permission_denied`.
 
 ### Serial-less HID device IDs
 
-HID device ids use the format `hid:<vid4>:<pid4>:<discriminator>` (lowercase hex VID/PID). Lightsmith selects the discriminator from the first usable identifier in order:
+HID device ids use the format `hid:<vid4>:<pid4>:<discriminator>` (lowercase hex VID/PID). Orlum selects the discriminator from the first usable identifier in order:
 
 1. **USB serial number** (empty, whitespace-only, and all-zero serials are ignored; serials with unsafe characters are hashed to 12 hex digits).
 2. **Windows device Container ID** (ignored if it equals the shared "this computer" container used by internal motherboard devices).

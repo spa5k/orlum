@@ -12,7 +12,7 @@ and steps for the owner's agent.
 
 ### D1. One bus trait for SMBus hosts and GPU I2C masters, with a read-only view
 
-`lightsmith_drivers::i2c::I2cBus` has the SMBus byte, word and block calls and plain I2C
+`orlum_drivers::i2c::I2cBus` has the SMBus byte, word and block calls and plain I2C
 read/write. Backends implement what their hardware can do. Protocol drivers are written
 against `&mut dyn I2cBus`, so `gigabyte_gpu` runs unchanged over NVAPI and over ADLX.
 
@@ -35,7 +35,7 @@ With only the first switch on, devices appear as `unsupported` with the usual hi
 sends reads only, and only to an allow-list of addresses per family.
 
 The published OpenRGB procedure writes during detection (quick-write presence tests, SPD page
-selects, ENE register-pointer writes, slot remaps). Lightsmith moves every one of those out of
+selects, ENE register-pointer writes, slot remaps). Orlum moves every one of those out of
 the scan: the scan uses plain byte reads; anything that needs a write happens in `open()`,
 which only runs for a driver the user enabled. SPD addresses (`0x50`-`0x57`) and the page
 select addresses (`0x30`-`0x37`) are never written, enforced by a guard every driver goes
@@ -43,7 +43,7 @@ through. Save and commit-to-flash values are forbidden constants with a test tha
 packet a driver can produce.
 
 ENE slot remapping moves controllers to other addresses until power-off. It is off unless
-`[smbus] allow_remap = true`. Without it, Lightsmith drives what answers at the shared address
+`[smbus] allow_remap = true`. Without it, Orlum drives what answers at the shared address
 (all modules in step) and any controller already remapped by the firmware.
 
 Alternative considered: gate the scan itself behind `[drivers]` only. Rejected: a user who

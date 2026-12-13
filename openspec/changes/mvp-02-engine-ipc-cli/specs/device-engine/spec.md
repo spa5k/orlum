@@ -2,12 +2,12 @@
 
 ## Purpose
 
-The device engine (`lightsmith-engine`) owns live devices. It discovers and opens them, drives each one from its own worker, resolves selectors, keeps one desired `Source` per device in memory, and answers every request through one handler that the daemon and standalone mode share. Persisting the desired state is delegated to an optional provider (state-persistence, mvp-04).
+The device engine (`orlum-engine`) owns live devices. It discovers and opens them, drives each one from its own worker, resolves selectors, keeps one desired `Source` per device in memory, and answers every request through one handler that the daemon and standalone mode share. Persisting the desired state is delegated to an optional provider (state-persistence, mvp-04).
 
 ## ADDED Requirements
 
 ### Requirement: Configuration file location and defaults
-The engine SHALL read `config.toml` from the host's data directory (`%ProgramData%\Lightsmith\` for the service, `%LOCALAPPDATA%\Lightsmith\` for run mode and standalone, or `LIGHTSMITH_HOME`). A missing file or key SHALL use the defaults. The file is read once at start; changes SHALL take effect only after a restart.
+The engine SHALL read `config.toml` from the host's data directory (`%ProgramData%\Orlum\` for the service, `%LOCALAPPDATA%\Orlum\` for run mode and standalone, or `ORLUM_HOME`). A missing file or key SHALL use the defaults. The file is read once at start; changes SHALL take effect only after a restart.
 
 #### Scenario: No config file
 - **WHEN** the engine starts and `config.toml` does not exist
@@ -349,7 +349,7 @@ The engine SHALL expose one request handler that takes a typed protocol request 
 - **THEN** the handler returns code `unsupported`
 
 ### Requirement: Hardware ownership mutex
-Before opening any device, a process hosting the engine SHALL acquire the named mutex `Global\Lightsmith.HardwareOwner` (test instances append `-<instance>`), and hold it until on-exit handling ends. If the mutex exists but cannot be opened with full access, the process SHALL open it with `SYNCHRONIZE` only to test it, and SHALL NOT fall back to another name. A held mutex SHALL fail engine start with `ownership_conflict`, opening no device.
+Before opening any device, a process hosting the engine SHALL acquire the named mutex `Global\Orlum.HardwareOwner` (test instances append `-<instance>`), and hold it until on-exit handling ends. If the mutex exists but cannot be opened with full access, the process SHALL open it with `SYNCHRONIZE` only to test it, and SHALL NOT fall back to another name. A held mutex SHALL fail engine start with `ownership_conflict`, opening no device.
 
 #### Scenario: Second owner refused
 - **WHEN** one process holds the ownership mutex and a second process tries to start an engine
@@ -361,7 +361,7 @@ Before opening any device, a process hosting the engine SHALL acquire the named 
 
 #### Scenario: Test instance uses its own mutex
 - **WHEN** an engine starts as test instance `it-42` while the default daemon holds the ownership mutex
-- **THEN** the engine acquires `Global\Lightsmith.HardwareOwner-it-42` and starts
+- **THEN** the engine acquires `Global\Orlum.HardwareOwner-it-42` and starts
 
 #### Scenario: Abandoned mutex
 - **WHEN** the previous owner process crashed while holding the mutex

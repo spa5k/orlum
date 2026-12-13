@@ -339,7 +339,7 @@ driven with the BYCOMBO4/G5KB driver.
   mapping is available from the layout XMLs (15×6, F-row = row 0), and the screen models'
   frame format is 240×135/135×240/128×128 with a 256-byte header. Add `0c45:8030` (F98X) and
   `1a2c:6a80` (F87 wired) to the watch list only after descriptor checks.
-- **Verification on hardware first (read-only, in order):** (1) `lightsmith support enumerate`
+- **Verification on hardware first (read-only, in order):** (1) `orlum support enumerate`
   on `0c45:800a` and `38a6:2741` to confirm usage pages 0xFF48/0xFF01-class collections and
   32-byte reports; (2) one `GET_DEVICE_INFO` exchange and read-back of the vid/pid fields;
   (3) a passive USB capture of the vendor app's lighting pane to settle which `SET_*` commands

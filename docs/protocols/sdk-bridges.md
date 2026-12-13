@@ -43,7 +43,7 @@ Licence: the GitHub repository has no licence file (GitHub API reports none). He
 - "You may not transfer or assign all or any portion of the Software, or any rights granted in this Agreement, to any other person."
 - "You will not reverse engineer, decompile, translate, disassemble, or otherwise attempt to discover the source code of the Software."
 
-The EULA has no clause that grants redistribution of the DLL. The package nevertheless ships a `redist` folder ("redist contains both 32 and 64 bit .dll files"). Whether Lightsmith may ship the DLL is a question for the owner, not answered by the text.
+The EULA has no clause that grants redistribution of the DLL. The package nevertheless ships a `redist` folder ("redist contains both 32 and 64 bit .dll files"). Whether Orlum may ship the DLL is a question for the owner, not answered by the text.
 
 ### 1b. Finding it at run time
 
@@ -180,9 +180,9 @@ Details from the reference: `CorsairConnect` fails with `CE_InvalidArguments` if
 
 NOT FOUND as a direct statement. The only documented clean-up is `CorsairReleaseControl` (iCUE clears SDK colours and shows its own lighting). What iCUE does when the pipe closes without it must be observed.
 
-### 1g. Device types to Lightsmith kinds
+### 1g. Device types to Orlum kinds
 
-| `CorsairDeviceType` | Lightsmith kind |
+| `CorsairDeviceType` | Orlum kind |
 | --- | --- |
 | `CDT_Keyboard` | keyboard |
 | `CDT_Mouse` | mouse |
@@ -393,9 +393,9 @@ Open points:
 
 "The Chroma SDK RESTful server has a default time out of 15 secs for each connections. The client must maintain the connection ... if not the server will close the connection." What the devices show afterwards: NOT FOUND (expected: Razer's own lighting returns).
 
-### 2g. Device classes to Lightsmith kinds
+### 2g. Device classes to Orlum kinds
 
-| REST class | Lightsmith kind |
+| REST class | Orlum kind |
 | --- | --- |
 | `keyboard` | keyboard |
 | `mouse` | mouse |
@@ -408,7 +408,7 @@ Open points:
 
 ### 2h. Stable device key
 
-None from the SDK. Use the class name per bridge, for example `razer-chroma/keyboard`. One Lightsmith device per class, present whenever the session is up, whether or not hardware of that class is connected.
+None from the SDK. Use the class name per bridge, for example `razer-chroma/keyboard`. One Orlum device per class, present whenever the session is up, whether or not hardware of that class is connected.
 
 ### 2i. Razer microphones (Seiren V3 Mini and similar)
 
@@ -496,7 +496,7 @@ Per-zone static colour, fixed at bind time (composed from the documented schema)
 
 ```json
 {
-  "game": "LIGHTSMITH",
+  "game": "ORLUM",
   "event": "ZONE_ONE",
   "value_optional": true,
   "handlers": [
@@ -613,9 +613,9 @@ Zones:
 
 Engine deactivates the app after the timeout (15 s by default, 1 to 60 s if set) and "will return to default behavior". The registration (game, events, handlers) stays until `remove_game`.
 
-### 3g. Device types to Lightsmith kinds
+### 3g. Device types to Orlum kinds
 
-| GameSense type | Lightsmith kind |
+| GameSense type | Orlum kind |
 | --- | --- |
 | `keyboard`, `rgb-per-key-zones` | keyboard |
 | `mouse` | mouse |
@@ -657,7 +657,7 @@ Licence ("End-User License Agreement for Logitech Gaming LED SDK", in the PDF): 
 
 ### 4c. Call sequence
 
-1. `LogiLedInitWithName("Lightsmith")` (or `LogiLedInit()`). Returns false when "the connection with Logitech Gaming Software is broken, make sure that it is running". It "saves the current lighting for all connected and supported devices" and "will also stop any effect currently going on". The name "is set only once, the first time this function or LogiLedInit() is called".
+1. `LogiLedInitWithName("Orlum")` (or `LogiLedInit()`). Returns false when "the connection with Logitech Gaming Software is broken, make sure that it is running". It "saves the current lighting for all connected and supported devices" and "will also stop any effect currently going on". The name "is set only once, the first time this function or LogiLedInit() is called".
 2. Telling states apart: registry key missing or DLL load failure = not installed; DLL loads but init returns false = installed, not running (or integration refused). `LogiLedGetSdkVersion` returns false when "there is no SDK installed on the user system". "SDK disabled in the app's settings": NOT FOUND as a separate signal (expect init to fail or calls to return false).
 3. Wait: "Do not call this function immediately after LogiLedInit(). Instead leave a little bit of time after LogiLedInit()." The length of the wait is NOT FOUND.
 4. Enumerate devices: not possible. No function lists devices, models or LED counts. Addressing is by capability mask (`LogiLedSetTargetDevice`) and, for zones, by `LogiLed::DeviceType`.
@@ -760,9 +760,9 @@ Zone ids from the documentation (per model, not queryable):
 
 NOT FOUND. `LogiLedShutdown` is the documented way to restore lighting.
 
-### 4g. Device types to Lightsmith kinds
+### 4g. Device types to Orlum kinds
 
-| `LogiLed::DeviceType` | Lightsmith kind |
+| `LogiLed::DeviceType` | Orlum kind |
 | --- | --- |
 | `Keyboard` (0x0) | keyboard |
 | `Mouse` (0x3) | mouse |
@@ -870,9 +870,9 @@ Key codes (Appendix A, https://www.asus.com/microsite/aurareadydevportal/appendi
 
 "since version 1.02.01, the LED control will be released implicitly if the application is shut down properly". What happens after a crash (no proper shutdown): NOT FOUND.
 
-### 5g. Device types to Lightsmith kinds
+### 5g. Device types to Orlum kinds
 
-| Aura type id | Lightsmith kind |
+| Aura type id | Orlum kind |
 | --- | --- |
 | 0x00010000 Motherboards | motherboard |
 | 0x00011000 LED strips via motherboards | led_strip |
@@ -997,7 +997,7 @@ Open points (contradictions inside the SDK package):
 
 NOT FOUND. Styles set through the SDK are ordinary Mystic Light settings, so a direct style may simply stay selected.
 
-### 6g. Device types to Lightsmith kinds
+### 6g. Device types to Orlum kinds
 
 Only `MSI_MB` is attested in the SDK material: motherboard. The introduction says the SDK covers "MSI Motherboards, Graphics Cards, Desktops, Laptops, peripherals" (1.0.0.04: "Motherboard, VGA, Keyboard, Mouse, Headset"), but the type strings for those are NOT FOUND. Map by a table that is filled in as strings are observed, defaulting to other.
 
@@ -1009,7 +1009,7 @@ The device type string plus the device index used by `MLAPI_GetDeviceNameEx`, wi
 
 ## 7. Wooting RGB SDK
 
-Lightsmith has no Wooting bridge (decision of 2026-12-13, design D6 of `add-sdk-bridges`): the SDK below talks HID directly with no vendor application behind it, so Wooting keyboards get a native driver instead. The notes stay as reference for that driver.
+Orlum has no Wooting bridge (decision of 2026-12-13, design D6 of `add-sdk-bridges`): the SDK below talks HID directly with no vendor application behind it, so Wooting keyboards get a native driver instead. The notes stay as reference for that driver.
 
 ### 7a. Sources and licence
 
@@ -1138,7 +1138,7 @@ Source-level facts a caller relies on: `wooting_rgb_array_set_single` does not r
 ### 7e. Threading and session constraints
 
 - The SDK keeps global state (selected device, static buffers) and has no locking: use one thread.
-- No elevation and no vendor application. It needs an HID handle on the keyboard's vendor-defined interface; Lightsmith's own HID driver for the same keyboard and this SDK would compete for the same device, so only one of them should drive a Wooting keyboard.
+- No elevation and no vendor application. It needs an HID handle on the keyboard's vendor-defined interface; Orlum's own HID driver for the same keyboard and this SDK would compete for the same device, so only one of them should drive a Wooting keyboard.
 - No heartbeat and no documented rate limit. Each feature command waits up to 1000 ms for a response (`WOOTING_READ_RESPONSE_TIMEOUT`).
 - Interactive session: not required by anything in the source.
 
@@ -1146,9 +1146,9 @@ Source-level facts a caller relies on: `wooting_rgb_array_set_single` does not r
 
 There is no vendor application to take over. The source has no keep-alive and no time-out, and restoring the keyboard's own colours is an explicit command (32). So the last frame is expected to stay until a reset command or a power cycle; a statement of this from Wooting: NOT FOUND.
 
-### 7g. Device types to Lightsmith kinds
+### 7g. Device types to Orlum kinds
 
-| `WOOTING_DEVICE_TYPE` | Lightsmith kind |
+| `WOOTING_DEVICE_TYPE` | Orlum kind |
 | --- | --- |
 | `DEVICE_KEYBOARD_TKL`, `DEVICE_KEYBOARD`, `DEVICE_KEYBOARD_60`, `DEVICE_KEYBOARD_80` | keyboard |
 | `DEVICE_KEYPAD_3KEY` (Wooting UwU) | other |
@@ -1178,7 +1178,7 @@ Reading of the licence text on disk (not legal advice):
 
 - MPL-2.0 section 3.3: "If the Larger Work is a combination of Covered Software with a work governed by one or more Secondary Licenses, and the Covered Software is not Incompatible With Secondary Licenses, this License permits You to additionally distribute such Covered Software under the terms of such Secondary License(s)". Secondary Licenses in MPL-2.0 include the GNU GPL version 2.0 or later. The Wooting files carry the plain Exhibit A notice and no Exhibit B notice, so this route is open: Wooting code may be combined into and distributed with a GPL-3.0-or-later program.
 - A Rust translation of a Wooting file is a Modification of Covered Software. It stays available under MPL-2.0 as well (file-level copyleft), and section 3.4 forbids removing the licence notices. A ported file therefore needs the Wooting copyright line and the MPL notice next to the project header, in effect "MPL-2.0, additionally distributed under GPL-3.0-or-later".
-- This does not fit Lightsmith's current header rule as written (line 1 must be exactly `// SPDX-License-Identifier: GPL-3.0-or-later`, and the porting rule in `AGENTS.md` speaks only of OpenRGB). A port would need the owner to extend the rule.
+- This does not fit Orlum's current header rule as written (line 1 must be exactly `// SPDX-License-Identifier: GPL-3.0-or-later`, and the porting rule in `AGENTS.md` speaks only of OpenRGB). A port would need the owner to extend the rule.
 - Alternative that needs no rule change: write the driver from the protocol description (constants, report layouts and the CRC parameters are facts), which is what `docs/protocols/wooting.md` already supports, partly through OpenRGB files tagged GPL-2.0-or-later.
 - Loading the unmodified DLL from a GPL program is the plain "Larger Work" case and is allowed.
 

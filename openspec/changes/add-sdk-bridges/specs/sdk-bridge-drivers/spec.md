@@ -8,7 +8,7 @@ install at run time.
 ## ADDED Requirements
 
 ### Requirement: Six bridge drivers, experimental
-Lightsmith SHALL provide the bridge drivers `sdk_icue`, `sdk_chroma`, `sdk_logitech`,
+Orlum SHALL provide the bridge drivers `sdk_icue`, `sdk_chroma`, `sdk_logitech`,
 `sdk_gamesense`, `sdk_aura` and `sdk_mysticlight`. Each SHALL be `experimental` and SHALL be gated
 by `[drivers]` exactly like any other driver. There SHALL be no Wooting bridge.
 
@@ -28,7 +28,7 @@ by `[drivers]` exactly like any other driver. There SHALL be no Wooting bridge.
 A bridge SHALL load its vendor library only by absolute path, from the vendor's install location
 or, for `icue` and `mysticlight`, from `[bridges.<name>] library`, after verifying its Authenticode
 signature and signer as design D6 describes. An HTTP bridge SHALL
-talk only to a loopback address. Lightsmith SHALL NOT ship vendor libraries.
+talk only to a loopback address. Orlum SHALL NOT ship vendor libraries.
 
 #### Scenario: Library missing
 - **WHEN** the vendor library is not at the vendor's install location, or `[bridges.icue] library` is not set
@@ -43,7 +43,7 @@ talk only to a loopback address. Lightsmith SHALL NOT ship vendor libraries.
 - **THEN** the bridge reports `error` and sends nothing to that address
 
 ### Requirement: Devices map onto the device model
-Each bridge SHALL offer its devices with a Lightsmith kind, a name, the vendor and zones: a matrix
+Each bridge SHALL offer its devices with an Orlum kind, a name, the vendor and zones: a matrix
 zone where the SDK addresses a fixed grid, otherwise one linear zone with one LED per SDK light.
 SDK device types with no matching kind SHALL map to `other`.
 

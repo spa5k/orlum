@@ -205,7 +205,7 @@ SHALL replace that connection's event list, so a client can stop volatile update
 ### Requirement: Property persistence
 A property written with persistence `daemon` SHALL be recorded in `state.toml` under its
 device and reapplied after the device opens and after resume from sleep. Properties with
-persistence `device` or `none` SHALL NOT be stored by Lightsmith. Standalone mode SHALL
+persistence `device` or `none` SHALL NOT be stored by Orlum. Standalone mode SHALL
 NOT read or write `state.toml`.
 
 #### Scenario: Device forgets on power loss
@@ -240,21 +240,21 @@ synthetic temperature, load and fan-speed readings. Writes SHALL be held in memo
 readable back.
 
 #### Scenario: UI development without hardware
-- **WHEN** `lightsmithd run --virtual` is running
+- **WHEN** `orlumd run --virtual` is running
 - **THEN** `properties.get` returns values for every group in the property model
 
 ### Requirement: prop CLI commands
-The CLI SHALL provide `lightsmith prop list [<selector>]`, `prop get <selector>
+The CLI SHALL provide `orlum prop list [<selector>]`, `prop get <selector>
 [<id>...]` and `prop set <selector> <id>=<value>...`, with `--json` envelopes, no
 prompts and the shared exit codes. `prop set` SHALL parse values by the descriptor's
-type. `lightsmith watch --events property.changed` SHALL stream property changes.
+type. `orlum watch --events property.changed` SHALL stream property changes.
 
 #### Scenario: List
-- **WHEN** a user runs `lightsmith prop list kind:mouse`
+- **WHEN** a user runs `orlum prop list kind:mouse`
 - **THEN** each property is shown with its label, value, unit and whether it can be changed
 
 #### Scenario: Set
-- **WHEN** a user runs `lightsmith prop set kind:mouse pointer.dpi=1600`
+- **WHEN** a user runs `orlum prop set kind:mouse pointer.dpi=1600`
 - **THEN** the value is applied and the command exits 0
 
 #### Scenario: Malformed assignment

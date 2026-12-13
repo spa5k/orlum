@@ -2,7 +2,7 @@
 
 ## Context
 
-The device model (`crates/lightsmith-core/src/device.rs`) has zones, modes and lighting `caps`. Effects already describe their parameters with `ParamSpec`/`ParamValue` and the Windows app generates editors from them (`add-windows-ui` `ParamEditor`). Each device has one worker thread with an ordered command queue (docs/PLAN.md §18b #7). The owner's hardware is listed in `docs/hardware-inventory.md`. The design sample's mock data (`ui/windows/Lightsmith.Design/State.cs`) is the list of things the pages want to show. Contract names: `openspec/config.yaml` "Properties".
+The device model (`crates/orlum-core/src/device.rs`) has zones, modes and lighting `caps`. Effects already describe their parameters with `ParamSpec`/`ParamValue` and the Windows app generates editors from them (`add-windows-ui` `ParamEditor`). Each device has one worker thread with an ordered command queue (docs/PLAN.md §18b #7). The owner's hardware is listed in `docs/hardware-inventory.md`. The design sample's mock data (`ui/windows/Orlum.Design/State.cs`) is the list of things the pages want to show. Contract names: `openspec/config.yaml` "Properties".
 
 ## Goals / Non-Goals
 
@@ -55,13 +55,13 @@ All four run on the device's worker thread, queued through the same ordered comm
 ### D6. Writing and persistence
 `properties.set {selector, values}` uses the same selector resolution and the same per-device outcome shape as `state.*`. Per device it is all-or-nothing: if any value is invalid for that device the device gets `failed` with `invalid_params` and nothing is sent. Under a broad selector, devices lacking any of the named properties are `skipped`.
 `persistence` tells everyone where a value lives:
-- `device` — the device stores it (DPI, button map). Nothing is saved by Lightsmith; the UI can say "saved on the mouse".
+- `device` — the device stores it (DPI, button map). Nothing is saved by Orlum; the UI can say "saved on the mouse".
 - `daemon` — the device forgets on power loss; the engine records the value in `state.toml` under the device's `properties` table and reapplies it after open and after resume.
 - `none` — momentary (mic mute that follows a physical switch).
 Standalone mode never writes `state.toml`, as before.
 
 ### D7. CLI and MCP parity
-- `lightsmith prop list [<selector>]` (descriptors and current values), `prop get <selector> [<id>...]`, `prop set <selector> <id>=<value>...`. Values parse by the descriptor's type (`true/false/on/off`, numbers, enum values). `watch --events property.changed` streams readings.
+- `orlum prop list [<selector>]` (descriptors and current values), `prop get <selector> [<id>...]`, `prop set <selector> <id>=<value>...`. Values parse by the descriptor's type (`true/false/on/off`, numbers, enum values). `watch --events property.changed` streams readings.
 - MCP `get_properties {selector?, ids?}` (read-only hint) and `set_property {selector, property, value}` (one property per call; shares the existing 10 calls/s session bucket). Tool descriptions list the well-known ids. The mvp-05 statement "exactly six tools" is superseded: the tool list is now the mvp-05 six plus the tools named in `config.yaml` "MCP (phase 2)". `list_devices` gains a `properties` summary (ids only) per device.
 
 ### D8. Write safety rules
@@ -117,7 +117,7 @@ These are engine- or review-enforced, not agent policy; agent policy stays advis
 - **Licence:** GPL-3.0-or-later. The repository `license` file is the GPL v3 text, the README
   says "Released under GPL v3", and the program notice (`cli/main.cpp`) reads "either version 3
   of the License, or (at your option) any later version". The device file itself carries no
-  licence header, so the project notice applies. This is compatible with Lightsmith's
+  licence header, so the project notice applies. This is compatible with Orlum's
   GPL-3.0-or-later; it is **not** an OpenRGB file, so `AGENTS.md` has no porting rule for it
   yet. Porting needs the owner's approval and a matching rule (attribution line, commit).
 - **PID `098d`:** covered explicitly (`VENDOR_HP = 0x03f0`, `SUPPORTED_PRODUCT_IDS { 0x098d }`).
@@ -149,13 +149,13 @@ A bus like any other (`Bus::scan` yields candidates; a detector opens them), com
   declared from NVIDIA's public NVML API reference; no NVIDIA header or binary is copied or
   shipped. Why this is acceptable under GPL-3.0-or-later: `nvml.dll` is part of the installed
   NVIDIA display driver, a component of the system the program runs on, loaded at run time and
-  never distributed with Lightsmith; GPLv3 section 1 excludes such System Libraries from the
+  never distributed with Orlum; GPLv3 section 1 excludes such System Libraries from the
   Corresponding Source, and the owner's vendor-library rule in `config.yaml` allows using it.
   Optional entry points (fan count, fan rpm) may be missing in older drivers; the GPU device then
   publishes only the readings that work at open. Verified with
-  `cargo run -p lightsmith-drivers --example sensors-probe` (read-only) on the owner's machine:
+  `cargo run -p orlum-drivers --example sensors-probe` (read-only) on the owner's machine:
   GPU temperature, load, memory use and three fans were read.
-- These devices have no zones. `state.*` broad selectors and `profiles.save` skip zoneless devices silently (contract in `config.yaml`), so `lightsmith color all red` does not start reporting `skipped` for "This PC".
+- These devices have no zones. `state.*` broad selectors and `profiles.save` skip zoneless devices silently (contract in `config.yaml`), so `orlum color all red` does not start reporting `skipped` for "This PC".
 - When a lighting driver for the same physical GPU exists later, the two records must merge into one device. Out of scope; noted so ids are not relied on to be permanent for `os:` GPUs (documented in `docs/protocol.md`).
 *Alternative:* a separate `sensors.*` API. Rejected: a second model for the same idea; pages would need two code paths.
 *Alternative:* LibreHardwareMonitor. Rejected: .NET, MPL-2.0, and it brings its own kernel driver story.

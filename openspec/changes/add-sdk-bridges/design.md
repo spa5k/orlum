@@ -9,12 +9,12 @@ Opus 5.5 before any code was written; the review's blockers are folded in below 
 
 **Decision.** Vendor SDKs are loaded only by the bridge host, a process in the signed-in user's
 session at the user's integrity level. It is a client of the daemon on the existing pipe, through
-`lightsmith-client` (so it opens the pipe with identification-level impersonation and verifies
+`orlum-client` (so it opens the pipe with identification-level impersonation and verifies
 the server like every client). The daemon (session 0, LocalSystem) holds no vendor code and makes
 no call into a user process.
 
-The same path is used when the daemon is `lightsmithd run` in the user's session, so there is one
-code path to test. `lightsmith --standalone` has no pipe and does not support bridges.
+The same path is used when the daemon is `orlumd run` in the user's session, so there is one
+code path to test. `orlum --standalone` has no pipe and does not support bridges.
 
 **Why the host connects to the daemon and not the other way round.** A LocalSystem process that
 opens a pipe created by a user process can be impersonated by that process unless every open is
@@ -34,8 +34,8 @@ existing direction adds no new trust: any interactive user may already set every
   the request path that exists.
 
 **Processes.**
-- `lightsmith bridge run` is the **supervisor**. It holds no daemon connection and loads no SDK.
-  It starts `lightsmith bridge run --worker` in a job object with kill-on-close, with the
+- `orlum bridge run` is the **supervisor**. It holds no daemon connection and loads no SDK.
+  It starts `orlum bridge run --worker` in a job object with kill-on-close, with the
   worker's stdout as an anonymous pipe.
 - The **worker** holds the one daemon connection, used only for `bridge.*` calls (it never
   subscribes to events). Every bridge has its own thread; SDK calls are made only there. Each
@@ -70,7 +70,7 @@ existing direction adds no new trust: any interactive user may already set every
 ## D2. IPC
 
 All four methods need the `bridges` capability; a daemon without it answers `unsupported`. An
-older daemon rejects client kind `bridge` at hello; the host reports "the Lightsmith service is
+older daemon rejects client kind `bridge` at hello; the host reports "the Orlum service is
 older than this bridge host" and exits. `bridge.attach` and `bridge.poll` are accepted only from
 a client of kind `bridge` (review): an attach from another kind is `invalid_params`, reason
 `bridge_client_kind`; a poll from another kind is `bridge_not_attached`. The daemon reads the
@@ -140,12 +140,12 @@ bridge.status {}             -> {host: {attached, pid?, user?, version?, since?}
 
 ## D3. Daemon side: the `sdk` bus
 
-- `lightsmith-drivers::sdk` holds everything portable: the `SdkBackend` trait (D6), the wire
+- `orlum-drivers::sdk` holds everything portable: the `SdkBackend` trait (D6), the wire
   conversion to `DeviceInfo`, the proxy `Device` and the `SdkLink` trait the proxy writes to. A
   new `Candidate::Sdk` variant carries one offered device.
-- `lightsmith-engine::bridge` holds the hub: the host connection, pending frames, ownership (D4),
+- `orlum-engine::bridge` holds the hub: the host connection, pending frames, ownership (D4),
   status, and the `Bus` implementation named `sdk`, which the engine adds next to the buses from
-  `lightsmith_drivers::buses()` (also under a test instance). Its detector table has one static
+  `orlum_drivers::buses()` (also under a test instance). Its detector table has one static
   detector per bridge driver, all `Stability::Experimental`, so `[drivers]` gates them.
 - Device ids: `sdk:0000:0000:<bridge>-<hash12>`. `<bridge>` comes from the daemon's fixed list,
   the hash is over the bridge name and the device key; two keys with the same hash get `-2`,
@@ -186,7 +186,7 @@ bridge.status {}             -> {host: {attached, pid?, user?, version?, since?}
   waiting polls at shutdown.
 - With an `sdk_*` driver enabled and no host attached, `daemon.status` carries the warning
   `bridge_host_missing`. Its hint is "no user is signed in" when there is no console session, and
-  otherwise names `lightsmith bridge run` and `lightsmith bridge autostart enable`.
+  otherwise names `orlum bridge run` and `orlum bridge autostart enable`.
 
 ## D4. One writer per device
 
@@ -235,11 +235,11 @@ device (a new wire status for one case; `prefer = "bridge"` covers it).
 
 ## D5. What the user sees
 
-- `lightsmith bridge status` prints the host, each bridge's state with a hint, and each device
+- `orlum bridge status` prints the host, each bridge's state with a hint, and each device
   with `published`, `suppressed (native: <id>)` or `skipped`.
 - Hints, by state:
   - `disabled`: add `"sdk_<name>"` to `[drivers] enable`.
-  - `no_host`: run `lightsmith bridge run`, or `lightsmith bridge autostart enable` once.
+  - `no_host`: run `orlum bridge run`, or `orlum bridge autostart enable` once.
   - `app_missing`: names the vendor application to install.
   - `app_not_running`: names the application to start.
   - `sdk_disabled`: names the setting in the vendor application.
@@ -248,7 +248,7 @@ device (a new wire status for one case; `prefer = "bridge"` covers it).
 
 ## D6. Backends
 
-`SdkBackend` (in `lightsmith-drivers::sdk`): `name`, `connect` (errors carry the state as the
+`SdkBackend` (in `orlum-drivers::sdk`): `name`, `connect` (errors carry the state as the
 error reason and a hint), `devices`, `write(key, colours)`, `flush`, `tick` (heartbeat),
 `release(key)`, `disconnect`. Windows FFI is behind `cfg(windows)`; request builders, JSON bodies,
 struct layouts and device mapping are pure and tested on every OS. Device keys must be stable
@@ -285,15 +285,15 @@ Wooting keyboards will get a native driver (`docs/protocols/wooting.md`); the br
   resolve to `localhost`, `127.0.0.1` or `::1`, otherwise state `error`.
 
 A loopback backend `sdk_loopback` (keeps frames in memory and appends them to the file named by
-`LIGHTSMITH_BRIDGE_LOOPBACK`) exists for tests and for checking the path end to end on a machine
-with no vendor app. It exists only when `LIGHTSMITH_INSTANCE` is set, in the daemon and the host.
+`ORLUM_BRIDGE_LOOPBACK`) exists for tests and for checking the path end to end on a machine
+with no vendor app. It exists only when `ORLUM_INSTANCE` is set, in the daemon and the host.
 
 ## D7. Autostart
 
-`lightsmith bridge autostart enable` writes the per-user value `Lightsmith Bridge` under
+`orlum bridge autostart enable` writes the per-user value `Orlum Bridge` under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with the full path of
-`lightsmith-bridge.exe`, a small window-less launcher built from the `lightsmith-cli` package and
-installed next to `lightsmith.exe`. It starts `lightsmith.exe bridge run` with no console window
+`orlum-bridge.exe`, a small window-less launcher built from the `orlum-cli` package and
+installed next to `orlum.exe`. It starts `orlum.exe bridge run` with no console window
 and waits for it. (The first draft used `conhost.exe --headless`, which is undocumented.)
 `disable` deletes the value; `status` reports it, and reports `stale` when the named file no
 longer exists. Per-user, no elevation, nothing machine-wide. The host exits with code 0 when the

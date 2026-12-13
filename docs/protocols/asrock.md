@@ -1,10 +1,10 @@
 # ASRock protocol notes
 
-ASRock (USB vendor id `26ce`, PCI subsystem vendor `1849`) has three lighting protocol worlds, all motherboard/GPU-side (ASRock does not make keyboards or mice). (1) **Polychrome USB** (`26ce:01a2` on motherboards, `26ce:01a6` on the DeskMini LED strip): 65-byte HID output reports with a leading zero byte; commands `0x11` (read per-zone config), `0x14` (read header config tables: per-zone LED counts, RG-swap bits, availability mask), `0x15` (write those tables), `0x10` (set zone mode/colour or, with zone `0xFF` and chunk types `0xE3`/`0xE4`, stream per-LED colours in 18+19-LED chunks), and a commit command `0x12` which **saves the whole state to flash - Lightsmith must never send it**. (2) **Polychrome SMBus v1 / v2 / ASR LED** (`0x6A` on the motherboard SMBus; firmware major version 2/3/1 respectively selects the generation): a small register protocol where the mode register `0x30` doubles as the data register (write the mode id to `0x30`, then write the 3-4 colour bytes to register *address = mode id*), with a 6-byte zone-size table at `0x33` and an ARGB bitstream-reverse bit at `0x35`; ASR LED is the reduced 1.x predecessor. All of these need an SMBus backend. (3) **ASRock GPU SMBus** (`0x36` on the graphics card's own I2C bus, located by PCI subsystem ids): a 12-byte I2C block protocol with commands `0x14` (read channel bitmap and LED counts), `0x10` (per-channel mode/colour/speed/brightness) and `0x12` (**save to flash - avoid**). Best first implementations for Lightsmith: Polychrome USB (single PID, well-documented zone model, direct mode without keep-alives), then the ASRock GPU SMBus (simple block protocol), then Polychrome SMBus v1/v2 and ASR LED (needs SMBus and per-generation quirks).
+ASRock (USB vendor id `26ce`, PCI subsystem vendor `1849`) has three lighting protocol worlds, all motherboard/GPU-side (ASRock does not make keyboards or mice). (1) **Polychrome USB** (`26ce:01a2` on motherboards, `26ce:01a6` on the DeskMini LED strip): 65-byte HID output reports with a leading zero byte; commands `0x11` (read per-zone config), `0x14` (read header config tables: per-zone LED counts, RG-swap bits, availability mask), `0x15` (write those tables), `0x10` (set zone mode/colour or, with zone `0xFF` and chunk types `0xE3`/`0xE4`, stream per-LED colours in 18+19-LED chunks), and a commit command `0x12` which **saves the whole state to flash - Orlum must never send it**. (2) **Polychrome SMBus v1 / v2 / ASR LED** (`0x6A` on the motherboard SMBus; firmware major version 2/3/1 respectively selects the generation): a small register protocol where the mode register `0x30` doubles as the data register (write the mode id to `0x30`, then write the 3-4 colour bytes to register *address = mode id*), with a 6-byte zone-size table at `0x33` and an ARGB bitstream-reverse bit at `0x35`; ASR LED is the reduced 1.x predecessor. All of these need an SMBus backend. (3) **ASRock GPU SMBus** (`0x36` on the graphics card's own I2C bus, located by PCI subsystem ids): a 12-byte I2C block protocol with commands `0x14` (read channel bitmap and LED counts), `0x10` (per-channel mode/colour/speed/brightness) and `0x12` (**save to flash - avoid**). Best first implementations for Orlum: Polychrome USB (single PID, well-documented zone model, direct mode without keep-alives), then the ASRock GPU SMBus (simple block protocol), then Polychrome SMBus v1/v2 and ASR LED (needs SMBus and per-generation quirks).
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later`**, so Lightsmith may port from them:
+OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later`**, so Orlum may port from them:
 
 - `Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBController.h` / `.cpp` - `SPDX-License-Identifier: GPL-2.0-or-later` (all USB commands, zone ids, LED-count table, RG-swap, chunked direct mode, commit)
 - `Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBControllerDetect.cpp` - `GPL-2.0-or-later` (VID `26ce`, PIDs `01a2`/`01a6`)
@@ -24,7 +24,7 @@ Vendor software (static inspection only, never executed):
 
 ## Device table
 
-Kind values follow the Lightsmith device-kind table. ASRock's lighting controllers are all motherboard- or GPU-side; the USB controller PID covers entire board generations, not single models (boards are distinguished at run time by DMI board name; the vendor software's `Model\<hash>\Model.xml` files map model hashes to channel lists). SMBus rows have no USB VID:PID; they are located by I2C address and PCI ids, which are shown instead.
+Kind values follow the Orlum device-kind table. ASRock's lighting controllers are all motherboard- or GPU-side; the USB controller PID covers entire board generations, not single models (boards are distinguished at run time by DMI board name; the vendor software's `Model\<hash>\Model.xml` files map model hashes to channel lists). SMBus rows have no USB VID:PID; they are located by I2C address and PCI ids, which are shown instead.
 
 | Device | Kind | VID:PID | Transport | Protocol family | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ Commands:
 | `0x11` | Read zone config: current mode/colour/speed of one zone. Reply: `[0x03]=zone [0x04]=mode [0x05..0x07]=colour [0x08]=speed`; a mode of `0xE2` (Chroma) or `0xE3` (per-LED) or `>= 0x0F` is reported back as direct |
 | `0x14` | Read header config table: `[0x03]` = table id |
 | `0x15` | Write header config table: `[0x03]` = table id, data from `[0x04]` |
-| `0x12` | **Commit - saves all writes to the device, survives power-up. Lightsmith must never send it.** |
+| `0x12` | **Commit - saves all writes to the device, survives power-up. Orlum must never send it.** |
 
 **Header config tables** (read via `0x14`, written via `0x15`):
 
@@ -130,7 +130,7 @@ Continuation chunks (repeat as needed):
 
 The LED array is the concatenation of all present zones' LEDs in zone order, padded to `(max_led_count + 8) * 3` bytes. Colour byte order follows the RG-swap state (G,R,B when swap is off - the OpenRGB driver disables RG-swap on init because leaving it enabled causes a visible flash on every update). Each chunk write is followed by reading the 64-byte reply. No checksum. No keep-alive. Direct mode is volatile.
 
-**SAVE TO FLASH: command `0x12`** (commit) persists mode/colour/config writes across power cycles. The vendor app calls it; Lightsmith must never. Writing the LED-count table (`0x15` table `0x02`) is also a configuration write - avoid resizing zones unless the user explicitly asks.
+**SAVE TO FLASH: command `0x12`** (commit) persists mode/colour/config writes across power cycles. The vendor app calls it; Orlum must never. Writing the LED-count table (`0x15` table `0x02`) is also a configuration write - avoid resizing zones unless the user explicitly asks.
 
 Modes (Polychrome USB):
 
@@ -238,7 +238,7 @@ Transport: raw I2C (not SMBus byte/word commands) on the graphics card's I2C ada
 | `0x14` sub `0x01` | Read enabled channels; reply bytes 4-5 = 16-bit channel bitmap (sleep 20 ms between write and read) |
 | `0x14` sub `0x02` | Read per-channel LED counts; reply byte `4 + i` = LED count of channel i |
 | `0x10` sub = channel | Set channel config; 8 data bytes: `[mode, R, G, B, speed, brightness, 0x00, 0x1A]` |
-| `0x12` | **Commit configuration to flash - Lightsmith must never send it** |
+| `0x12` | **Commit configuration to flash - Orlum must never send it** |
 
 Channels: `0x03` = ARGB header on the card's backplate, `0x06` = top-side accent, `0x07` = fan hub (names from the vendor stack); other bitmap bits are board-specific.
 
@@ -255,7 +255,7 @@ Checksums: none. Keep-alive: none. SAVE TO FLASH: command `0x12` - avoid.
 
 ### 4. Firmware-update tooling (context, not a lighting interface)
 
-The Polychrome USB controller is a Nuvoton NuMicro MCU (`nu51_*` firmware images ship inside the vendor software). ASRock's `AsrISP.exe` updates it over the USB HID interface: invocations recorded as printable strings use `/ID 0x26CE01A2` and `/CMD` byte sequences that mirror the SMBus command space (`0x00 0x10 ...` writes, `0x00 0x12 ...` commit-style). A companion driver `AsrNfDrv` (INF hardware id `ADR_0X0036`, installed via devcon) exposes the Nuvoton I2C controller. This is firmware flashing - out of scope for Lightsmith and dangerous; documented here only so the USB traffic is recognisable if a user has the updater running.
+The Polychrome USB controller is a Nuvoton NuMicro MCU (`nu51_*` firmware images ship inside the vendor software). ASRock's `AsrISP.exe` updates it over the USB HID interface: invocations recorded as printable strings use `/ID 0x26CE01A2` and `/CMD` byte sequences that mirror the SMBus command space (`0x00 0x10 ...` writes, `0x00 0x12 ...` commit-style). A companion driver `AsrNfDrv` (INF hardware id `ADR_0X0036`, installed via devcon) exposes the Nuvoton I2C controller. This is firmware flashing - out of scope for Orlum and dangerous; documented here only so the USB traffic is recognisable if a user has the updater running.
 
 ## Vendor software
 
@@ -276,7 +276,7 @@ Contents of the unpacked `app\` folder (device-relevant data only):
 - `HAL\` - ASRock ships ASUS AAC compatibility HALs (`AacSetupAURA.exe`, `AacSetupAURA2.exe`, `AacSetupAURA42.exe`, `AacSetupAIO.exe`, `AacSetupM2.exe`, ...) plus third-party DRAM HALs (G.Skill, Geil, ADATA, Apacer, KingMax, Klevv, Team): Polychrome can drive Aura-compatible DRAM and devices through the same AAC stack ASUS uses.
 - `ChromaCore\` - optional Razer Chroma SDK installers (v2.12.2 / Broadcast SDK) for the Chroma sync feature (disabled by default in the Conf XML).
 
-Loadable vendor DLLs a third-party program could call at run time: `MsIo64.dll` (SMBus/port access; requires its kernel driver, elevation, undocumented), `LedCtrl.dll` (simple GPU LED functions; undocumented, no licence terms found), `Phison.dll`/`pcie_dll_x86.dll` (SSD vendor tooling, out of scope). No redistributable SDK with licence terms was found in the package - unlike ASUS, ASRock publishes no third-party SDK, so direct protocol implementations are the only clean path for Lightsmith.
+Loadable vendor DLLs a third-party program could call at run time: `MsIo64.dll` (SMBus/port access; requires its kernel driver, elevation, undocumented), `LedCtrl.dll` (simple GPU LED functions; undocumented, no licence terms found), `Phison.dll`/`pcie_dll_x86.dll` (SSD vendor tooling, out of scope). No redistributable SDK with licence terms was found in the package - unlike ASUS, ASRock publishes no third-party SDK, so direct protocol implementations are the only clean path for Orlum.
 
 ## Confidence
 
@@ -295,11 +295,11 @@ Loadable vendor DLLs a third-party program could call at run time: `MsIo64.dll` 
 | ASRock ships ASUS AAC HALs in Polychrome | high | Verified by direct inspection of the extracted installer |
 | Vendor firmware-update command semantics (`AsrISP /CMD` bytes) | low | Read from printable strings only; not a lighting interface |
 
-Nothing in this file has been tested on hardware by Lightsmith.
+Nothing in this file has been tested on hardware by Orlum.
 
 ## Implementation recommendation
 
-- **Generic data-driven HID pack:** Polychrome USB is a strong candidate for Lightsmith's template-driven driver: all commands are fixed 65-byte output reports with fields at fixed offsets, no checksum, no keep-alive. Templates needed: `0x10` zone set (zone/mode/G-R-B/speed), `0x11` zone read, `0x14`/`0x15` config tables, and the two-chunk direct stream (`0xE3` 18 LEDs from offset 9, `0xE4` 19 LEDs from offset 5, terminator `0x65` at 0x40). The per-board zone presence comes from the `0x14` reads, so one template covers every board generation and the DeskMini strip.
+- **Generic data-driven HID pack:** Polychrome USB is a strong candidate for Orlum's template-driven driver: all commands are fixed 65-byte output reports with fields at fixed offsets, no checksum, no keep-alive. Templates needed: `0x10` zone set (zone/mode/G-R-B/speed), `0x11` zone read, `0x14`/`0x15` config tables, and the two-chunk direct stream (`0xE3` 18 LEDs from offset 9, `0xE4` 19 LEDs from offset 5, terminator `0x65` at 0x40). The per-board zone presence comes from the `0x14` reads, so one template covers every board generation and the DeskMini strip.
 - **Real code needed:** the SMBus family (block transfers, the mode-as-register-address quirk, per-generation mode tables and speed ranges, ~1 ms inter-op delays), the GPU block protocol (raw I2C block writes with 20 ms turnaround, channel bitmap discovery), and Polychrome USB zone reconfiguration (only if explicitly requested - it touches potentially persistent config).
 - **Never implement / guard against:** USB commit `0x12` (flash), GPU commit `0x12` (flash), vendor firmware-update flows (`AsrISP`, `wICPFLASHADSBv2`, `nu51_*` images), and unsolicited zone-resize writes (`0x15` table `0x02` / SMBus `0x33`).
 

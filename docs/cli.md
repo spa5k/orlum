@@ -1,6 +1,6 @@
-# `lightsmith` CLI reference
+# `orlum` CLI reference
 
-`lightsmith` controls RGB lighting through the Lightsmith daemon (`lightsmithd`). It never
+`orlum` controls RGB lighting through the Orlum daemon (`orlumd`). It never
 prompts, never pages and never reads stdin, so it is safe in scripts and for agents.
 
 - Output goes to **stdout**; errors, hints and warnings go to **stderr**.
@@ -14,7 +14,7 @@ Every command accepts these flags (before or after the subcommand):
 
 | Flag | Meaning |
 | --- | --- |
-| `--json` | Print one `lightsmith.v1` JSON document instead of human-readable text |
+| `--json` | Print one `orlum.v1` JSON document instead of human-readable text |
 | `--standalone` | Run an in-process engine as the current user, without the daemon |
 | `--virtual` | Enable the virtual demo devices (only meaningful with `--standalone`) |
 | `--timeout <MS>` | Request timeout in milliseconds (default `5000`) |
@@ -44,7 +44,7 @@ Every command accepts these flags (before or after the subcommand):
 | `prop list\|get\|set ...` | Read or change device properties (see [Device properties](#device-properties)) |
 | `hue discover` | Look for Philips Hue bridges on the local network |
 | `hue pair [--host HOST] [--bridge ID] [--wait S]` | Pair with a Hue bridge (press its link button when asked) |
-| `hue list` | List the Hue bridges Lightsmith is paired with |
+| `hue list` | List the Hue bridges Orlum is paired with |
 | `hue forget <bridge-id> --yes` | Drop the stored pairing of a Hue bridge |
 | `bridge run [--allow-elevated]` | Run the SDK bridge host in this Windows session until stopped (see [SDK bridges](#sdk-bridges)) |
 | `bridge status` | The bridge host, and the state of every bridge and its devices |
@@ -56,20 +56,20 @@ Every command accepts these flags (before or after the subcommand):
 With `--json`, a successful command prints exactly one document on stdout:
 
 ```json
-{"schema":"lightsmith.v1","ok":true,"data":{...},"warnings":[{"code":"device_skipped","message":"...","hint":"..."}]}
+{"schema":"orlum.v1","ok":true,"data":{...},"warnings":[{"code":"device_skipped","message":"...","hint":"..."}]}
 ```
 
 `warnings` is omitted when empty. A failure prints nothing on stdout and one document on stderr:
 
 ```json
-{"schema":"lightsmith.v1","ok":false,"error":{"code":"not_found","message":"...","hint":"..."}}
+{"schema":"orlum.v1","ok":false,"error":{"code":"not_found","message":"...","hint":"..."}}
 ```
 
 Argument errors (unknown command, missing argument, `--param` without `=`) use the code `usage`.
 `watch` always prints NDJSON, one flushed line per event:
 
 ```json
-{"schema":"lightsmith.v1","event":"state.changed","data":{"id":"...","source":{...},"brightness":1.0}}
+{"schema":"orlum.v1","event":"state.changed","data":{"id":"...","source":{...},"brightness":1.0}}
 ```
 
 ## Exit codes
@@ -83,7 +83,7 @@ Argument errors (unknown command, missing argument, `--param` without `=`) use t
 | 4 | `daemon_unavailable` | Daemon not running, pipe busy, or a request timed out |
 | 5 | `permission_denied` | Access denied, the pipe server is not trusted (`untrusted_server`), or the Hue link button was not pressed |
 | 6 | `device_io` | A device write failed |
-| 7 | `ownership_conflict` | Another Lightsmith process owns the hardware |
+| 7 | `ownership_conflict` | Another Orlum process owns the hardware |
 | 8 | `unsupported` | The daemon, device or build does not support the operation |
 | 9 | `already_exists` | The profile exists (use `--force`) |
 | 10 | `rate_limited` | Too many requests |
@@ -116,7 +116,7 @@ CSS named colors (`red`, `hotpink`), Kelvin (`2700k`, range `1000k`-`40000k`) an
   applied in linear light by the daemon (white at `0.5` gives 188 on each 8-bit channel).
 - `mode` selects a hardware mode by name (case-insensitive). `--speed`, `--color` (repeat for
   several color slots) and `--direction` are the mode's own parameters, validated against the
-  mode's ranges shown by `lightsmith info`. `--mode-brightness` is the mode's own brightness
+  mode's ranges shown by `orlum info`. `--mode-brightness` is the mode's own brightness
   parameter, while `--brightness` is the stored desired-state brightness (not applied to
   hardware modes).
 - `off` writes black, or selects the device's `Off` mode.
@@ -138,7 +138,7 @@ Exit rule: `0` if any device is `applied` or `deferred`, otherwise the first fai
 
 ## Effects
 
-Effects are rendered by Lightsmith and need devices with Direct mode. `--param key=value` may be
+Effects are rendered by Orlum and need devices with Direct mode. `--param key=value` may be
 repeated; values are sent as numbers or booleans when they parse as one and as strings
 otherwise. A `--param` without `=` is a usage error. A daemon build without the effect host
 answers `unsupported` (exit 8).
@@ -161,8 +161,8 @@ A `color_list` is comma-separated (`--param colors=ff0000,00ff00,0000ff`). Omitt
 take their defaults; out-of-range values fail with `invalid_params` (exit 2).
 
 ```sh
-lightsmith effect apply breathing kind:keyboard --param color=ff0080 --param period_s=3
-lightsmith --standalone effect run rainbow-wave all
+orlum effect apply breathing kind:keyboard --param color=ff0080 --param period_s=3
+orlum --standalone effect run rainbow-wave all
 ```
 
 `effect run` needs `--standalone`, and `effect apply` needs the daemon; each rejects the other
@@ -184,8 +184,8 @@ answers `unsupported` (exit 8).
 
 ## Scenes
 
-A **scene** is a saved profile. `lightsmith scene ...` works on the same `profiles\<name>.toml`
-files as `lightsmith profile ...`, which stays available; only the help and human output say
+A **scene** is a saved profile. `orlum scene ...` works on the same `profiles\<name>.toml`
+files as `orlum profile ...`, which stays available; only the help and human output say
 "scene". `scene list|load|save|delete` take the same arguments, exit codes and `--json` output
 as the `profile` forms.
 
@@ -217,20 +217,20 @@ as the `profile` forms.
   icons and order 10-40. It applies each one to every device, saves it, and then puts the
   earlier lighting back (through a temporary `starter-restore-tmp` profile). Existing scenes of
   those names are skipped unless `--force`. With no lighting device connected it exits 3 and
-  creates nothing. Devices Lightsmith was not controlling before cannot be handed back, so they
+  creates nothing. Devices Orlum was not controlling before cannot be handed back, so they
   keep the last starter scene and a `device_not_restored` warning names them. `--json` data is
   `{created: [...], skipped: [...]}`.
 - `scene save` and `scene starter` exit 2 with `--standalone`, like `profile save`.
 
 ```sh
-lightsmith scene starter
+orlum scene starter
 # Created scene 'lights-off'. ... Created scene 'gaming'.
-lightsmith scene edit evening --display-name "Evening" --icon moon --order 30
+orlum scene edit evening --display-name "Evening" --icon moon --order 30
 # Scene 'evening' updated: display name Evening, icon moon, order 30.
-lightsmith scene list
+orlum scene list
 #   Lights off (lights-off)  lights off  [power]
 # * Evening (evening)  lights on  [moon]
-lightsmith scene edit evening --clear icon
+orlum scene edit evening --clear icon
 ```
 
 ## Zones
@@ -253,22 +253,22 @@ looks squashed, set the real count:
   kept.
 - **Elevation:** against the Windows service, run it from an elevated terminal (Run as
   administrator). Otherwise it exits 5 (`permission_denied`, reason `not_elevated`) and changes
-  nothing. With `lightsmithd run` and `--standalone` the current user may run it (standalone
+  nothing. With `orlumd run` and `--standalone` the current user may run it (standalone
   writes the user-scope `config.toml`).
 - A count outside the zone's range exits 2 (`invalid_params`, reason `out_of_range`; the hint
   gives the range). A zone with a fixed number of lights exits 8 (`unsupported`). An unknown
   device or zone exits 3. A count that is not a whole number exits 2 (`usage`).
 - If the device is offline, the count is still saved and applies when it opens again (a
   `device_offline` warning says so).
-- `lightsmith info <device>` shows each zone's current count and range.
+- `orlum info <device>` shows each zone's current count and range.
 
 ```sh
-lightsmith zone resize kind:motherboard "JARGB 1" 30
+orlum zone resize kind:motherboard "JARGB 1" 30
 # JARGB 1: 60 -> 30 lights (saved)
-lightsmith zone resize kind:motherboard "JARGB 1" --default
+orlum zone resize kind:motherboard "JARGB 1" --default
 # JARGB 1: 30 -> 60 lights (driver default)
-lightsmith --json zone resize kind:motherboard "JARGB 1" 30
-# {"schema":"lightsmith.v1","ok":true,"data":{"id":"...","zone":"JARGB 1","led_count":30,"previous":60,"source":"config"}}
+orlum --json zone resize kind:motherboard "JARGB 1" 30
+# {"schema":"orlum.v1","ok":true,"data":{"id":"...","zone":"JARGB 1","led_count":30,"previous":60,"source":"config"}}
 ```
 
 `source` is `config` when the count comes from `config.toml` and `default` when it is the
@@ -293,19 +293,19 @@ booleans, a number for numbers, an option value for choices. An argument without
 states what the property accepts. Read-only properties (sensor readings, battery) cannot be set.
 
 ```sh
-lightsmith prop list kind:mouse
-lightsmith prop set kind:mouse pointer.dpi=1600 pointer.polling_rate_hz=1000
-lightsmith prop get kind:system load.cpu temp.cpu
-lightsmith --json prop get kind:headset audio.sidetone
-lightsmith watch --events property.changed   # includes live sensor readings
+orlum prop list kind:mouse
+orlum prop set kind:mouse pointer.dpi=1600 pointer.polling_rate_hz=1000
+orlum prop get kind:system load.cpu temp.cpu
+orlum --json prop get kind:headset audio.sidetone
+orlum watch --events property.changed   # includes live sensor readings
 ```
 
-Plain `lightsmith watch` shows property changes too, but not the live readings of volatile
+Plain `orlum watch` shows property changes too, but not the live readings of volatile
 properties (sensors, battery); name `property.changed` in `--events` to get them.
 
 ## Philips Hue
 
-Lightsmith controls Hue lights through their bridge, never the bulbs directly. A bridge admits
+Orlum controls Hue lights through their bridge, never the bulbs directly. A bridge admits
 only paired applications, and pairing needs a press on the bridge itself, so it is a command of
 its own. The daemon holds the keys; the CLI never sees them.
 
@@ -313,7 +313,7 @@ its own. The daemon holds the keys; the CLI never sees them.
 | --- | --- |
 | `hue discover` | Look for bridges on the local network (up to 3 seconds) |
 | `hue pair [--host HOST] [--bridge ID] [--wait S]` | Pair with one bridge: one attempt, or one about every second for `S` seconds (default 30) |
-| `hue list` | The bridges Lightsmith is paired with |
+| `hue list` | The bridges Orlum is paired with |
 | `hue forget <bridge-id> --yes` | Remove the stored key of a paired bridge |
 
 `discover` and `list` print one row per bridge: its id, address, model, whether it is paired,
@@ -333,7 +333,7 @@ and the name it was given in the Hue app. `--json` prints the `hue.discover`/`hu
   pass. `--wait 0` is a single attempt and prints nothing extra. The command never prompts and
   never reads stdin; Ctrl+C stops it. With `--json`, stdout holds only the envelope.
 - **After pairing** the daemon rescans at once, so the bridge's lights show up in
-  `lightsmith devices` without a restart. Pairing works while `[hue]` is switched off; the
+  `orlum devices` without a restart. Pairing works while `[hue]` is switched off; the
   result then carries a `hue_disabled` warning that names the lines `config.toml` still needs
   before the lights are controlled:
 
@@ -345,7 +345,7 @@ and the name it was given in the Hue app. `--json` prints the `hue.discover`/`hu
   enable = ["hue"]   # the Hue driver is experimental until it is confirmed on real hardware
   ```
 
-  Restart Lightsmith after editing `config.toml`, or run the command again with
+  Restart Orlum after editing `config.toml`, or run the command again with
   `--standalone`. Bridges that discovery cannot see can be named by hand
   (`[[hue.bridge]]` with `host = "192.168.1.2"`).
 - **Errors.** Until the button is pressed the bridge refuses with `permission_denied` (exit
@@ -354,23 +354,23 @@ and the name it was given in the Hue app. `--json` prints the `hue.discover`/`hu
   cannot be reached) ends the command at once. `hue forget` without `--yes` exits 2
   (`invalid_params`, reason `consent_required`) and changes nothing; an unknown bridge id
   exits 3 (`not_found`, reason `no_bridge`).
-- **Which pairing counts.** Keys are stored per Lightsmith instance: the Windows service keeps
-  them in `%ProgramData%\Lightsmith\hue\`, `lightsmithd run` and `--standalone` in
-  `%LOCALAPPDATA%\Lightsmith\hue\` (or `%LIGHTSMITH_HOME%\hue\`). Pair against the daemon you
+- **Which pairing counts.** Keys are stored per Orlum instance: the Windows service keeps
+  them in `%ProgramData%\Orlum\hue\`, `orlumd run` and `--standalone` in
+  `%LOCALAPPDATA%\Orlum\hue\` (or `%ORLUM_HOME%\hue\`). Pair against the daemon you
   will use.
 - The `hue` commands wait up to 20 seconds for each answer (longer with a higher `--timeout`):
   a discovery alone takes up to 3 seconds, and pairing adds its own attempt and a rescan.
 
 ```sh
-lightsmith hue discover
+orlum hue discover
 # BRIDGE ID         HOST         MODEL   PAIRED  NAME
 # 001788fffe123456  192.168.1.2  BSB002  no      Hue Bridge 1
-lightsmith hue pair --host 192.168.1.2
+orlum hue pair --host 192.168.1.2
 # Press the round button on the Hue bridge now...
 # Paired with Hue bridge 'Hue Bridge 1' (001788fffe123456) at 192.168.1.2.
-lightsmith --json hue list
-# {"schema":"lightsmith.v1","ok":true,"data":{"bridges":[{"bridge_id":"001788fffe123456","host":"192.168.1.2","name":"Hue Bridge 1","model":"BSB002","paired":true}]}}
-lightsmith hue forget 001788fffe123456 --yes
+orlum --json hue list
+# {"schema":"orlum.v1","ok":true,"data":{"bridges":[{"bridge_id":"001788fffe123456","host":"192.168.1.2","name":"Hue Bridge 1","model":"BSB002","paired":true}]}}
+orlum hue forget 001788fffe123456 --yes
 # Forgot Hue bridge 001788fffe123456.
 ```
 
@@ -379,11 +379,11 @@ command.
 
 ## Standalone mode
 
-`lightsmith --standalone` runs the engine in the CLI's own process as the current user:
+`orlum --standalone` runs the engine in the CLI's own process as the current user:
 
 - It takes the machine-wide hardware ownership mutex first. If the daemon or the service already
   owns the hardware it exits 7 and asks you to drop `--standalone`.
-- It uses the user data directory (`%LOCALAPPDATA%\Lightsmith\`, or `LIGHTSMITH_HOME`) and reads
+- It uses the user data directory (`%LOCALAPPDATA%\Orlum\`, or `ORLUM_HOME`) and reads
   its `config.toml`.
 - It never reads or writes `state.toml`: only the requested change is applied, and on-exit
   behavior is skipped. Static colors and hardware modes stay on the devices after exit, but a
@@ -397,14 +397,14 @@ command.
 modules, a mouse, a headset and a PC with sensor readings), which is the easiest way to try commands without hardware:
 
 ```sh
-lightsmith --standalone --virtual devices
-lightsmith --standalone --virtual color all ff0080 --brightness 0.5
+orlum --standalone --virtual devices
+orlum --standalone --virtual color all ff0080 --brightness 0.5
 ```
 
 ## Windows Dynamic Lighting
 
-When Windows Dynamic Lighting is on, it can compete with Lightsmith for LampArray devices;
-`lightsmith devices` then adds a `dynamic_lighting_enabled` warning. The `fix dynamic-lighting`
+When Windows Dynamic Lighting is on, it can compete with Orlum for LampArray devices;
+`orlum devices` then adds a `dynamic_lighting_enabled` warning. The `fix dynamic-lighting`
 command turns the setting off for your account without elevation and without the daemon. It
 never prompts and requires `--yes`; without it nothing is read or written and the command
 exits 2. In the current build the setting cannot be changed automatically: with `--yes` nothing
@@ -416,7 +416,7 @@ Lighting > turn off 'Use Dynamic Lighting on my devices'`) and the command exits
 
 Some devices are only reachable through their vendor's SDK (iCUE, Razer Chroma, G HUB,
 SteelSeries GG, Armoury Crate, MSI Center). Those SDKs work only inside a signed-in Windows
-session, and the Lightsmith service runs outside one. The **bridge host** closes the gap: it is
+session, and the Orlum service runs outside one. The **bridge host** closes the gap: it is
 a normal user program that loads the SDKs, connects to the service, and carries colour frames
 from the service to the vendor app. Bridge devices show up on the `sdk` bus like any other
 device.
@@ -424,7 +424,7 @@ device.
 Every bridge is experimental and off by default. None has been confirmed against the vendor's
 software yet. To turn one on:
 
-1. Add its driver to `config.toml` and restart Lightsmith:
+1. Add its driver to `config.toml` and restart Orlum:
 
    ```toml
    [drivers]
@@ -436,9 +436,9 @@ software yet. To turn one on:
    ```
 
 2. Keep the vendor app running, with its "allow other programs to control lighting" switch on.
-3. Run `lightsmith bridge run` in your Windows session (or `lightsmith bridge autostart enable`
+3. Run `orlum bridge run` in your Windows session (or `orlum bridge autostart enable`
    once, then sign out and in).
-4. Check with `lightsmith bridge status`, then `lightsmith devices`.
+4. Check with `orlum bridge status`, then `orlum devices`.
 
 `bridge run` starts a supervisor and a worker process. The worker holds the vendor libraries;
 if one crashes or hangs, the supervisor restarts the worker, and leaves that bridge out after
@@ -470,11 +470,11 @@ offers.
 | `device_skipped` | mutation commands | A device matched by a broad selector does not support the change |
 | `keepalive_required` | standalone mutations | The device may revert when the command exits |
 | `vendor_software_running` | `devices` | Another RGB application (for example iCUE or SignalRGB) is running |
-| `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names `lightsmith fix dynamic-lighting --yes` |
+| `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names `orlum fix dynamic-lighting --yes` |
 | `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
 | `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is not allowed in `[drivers]`; the hint names the lines to add |
 | `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
-| `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled but no bridge host is attached; the hint names `lightsmith bridge run` |
+| `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled but no bridge host is attached; the hint names `orlum bridge run` |
 | `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
 
 Warnings never change the exit code. In human mode they are `warning:` lines (plus `hint:`) on
@@ -484,28 +484,28 @@ stderr.
 
 | Mode | Directory |
 | --- | --- |
-| Windows service | `%ProgramData%\Lightsmith\` |
-| `lightsmithd run` and `lightsmith --standalone` | `%LOCALAPPDATA%\Lightsmith\` |
-| Any mode with `LIGHTSMITH_HOME` set | `%LIGHTSMITH_HOME%\` |
+| Windows service | `%ProgramData%\Orlum\` |
+| `orlumd run` and `orlum --standalone` | `%LOCALAPPDATA%\Orlum\` |
+| Any mode with `ORLUM_HOME` set | `%ORLUM_HOME%\` |
 
 Layout: `config.toml` (admin-writable in service scope, read at start), `state.toml` (the
 daemon's saved desired state), `profiles\` and `logs\` (daily files, 7 kept). The daemon is
-installed with `lightsmithd install` from an elevated prompt, or run in the foreground for
-development with `lightsmithd run` (`--virtual` adds the demo devices).
+installed with `orlumd install` from an elevated prompt, or run in the foreground for
+development with `orlumd run` (`--virtual` adds the demo devices).
 
 ## Instances
 
-`LIGHTSMITH_INSTANCE=<name>` or `--instance <name>` (1-32 characters from `a-z`, `0-9`, `-`)
-selects an isolated test instance: the pipe `\\.\pipe\lightsmith-<name>` and the ownership mutex
-`Global\Lightsmith.HardwareOwner-<name>`. A test instance only sees virtual devices, so tests and
+`ORLUM_INSTANCE=<name>` or `--instance <name>` (1-32 characters from `a-z`, `0-9`, `-`)
+selects an isolated test instance: the pipe `\\.\pipe\orlum-<name>` and the ownership mutex
+`Global\Orlum.HardwareOwner-<name>`. A test instance only sees virtual devices, so tests and
 experiments never touch real hardware or a running service.
 
 ## Device support kit (`support` and `dev`)
 
 The `support` command group runs strictly in the invoking user's process, does not require the
-Lightsmith service, never makes network requests, and stores local session data under
-`%LOCALAPPDATA%\Lightsmith\support\<session-id>\` (or `%LIGHTSMITH_HOME%\support\`). Every command
-supports `--json`, never prompts, and uses the shared `lightsmith.v1` envelope and error codes.
+Orlum service, never makes network requests, and stores local session data under
+`%LOCALAPPDATA%\Orlum\support\<session-id>\` (or `%ORLUM_HOME%\support\`). Every command
+supports `--json`, never prompts, and uses the shared `orlum.v1` envelope and error codes.
 
 See [docs/device-support/README.md](device-support/README.md) for the user guide and
 [docs/agents/device-support.md](agents/device-support.md) for the AI agent playbook.
@@ -527,16 +527,16 @@ See [docs/device-support/README.md](device-support/README.md) for the user guide
 | `support bundle [<session>] [--include-pcap] [--include-standard-input]` | 0 Passive | Redact, run the fail-closed UTF-8/UTF-16LE leftover scan, stage `bundle\`, and build a deterministic `.zip` archive (clears prior approval) |
 | `support review [<session>] [--approve]` | 0 Passive | Print `REVIEW.md` (files, sizes, redaction counts, exclusions, warnings); `--approve` binds human approval to the bundle's exact SHA-256 |
 | `support report [<session>] [--template device-request\|capture-submission] [--repo O/R] [--open \| --gh] [--yes]` | 0 Passive | Render a GitHub issue draft; `--open --yes` or `--gh --yes` submits only after the bundle is approved and prints the archive path to attach manually |
-| `support replay <session> --mark "<label>" --confirm-device <vid4>:<pid4> --accept-risk --yes` | 2 Replay | Byte-identical, 20 ms-paced replay of ≤ 64 captured host-to-device HID reports for one `normal` mark (refuses `save`/`firmware`/DFU/bootloaders; holds `Global\Lightsmith.HardwareOwner`) |
+| `support replay <session> --mark "<label>" --confirm-device <vid4>:<pid4> --accept-risk --yes` | 2 Replay | Byte-identical, 20 ms-paced replay of ≤ 64 captured host-to-device HID reports for one `normal` mark (refuses `save`/`firmware`/DFU/bootloaders; holds `Global\Orlum.HardwareOwner`) |
 
 ### Hidden `dev` commands (contributors)
 
-`lightsmith dev` is hidden from top-level `--help` and operates on a repository checkout:
+`orlum dev` is hidden from top-level `--help` and operates on a repository checkout:
 
 | Command | Effect |
 | --- | --- |
-| `dev pcap2golden <session> --out <dir> [--force]` | Export one `lightsmith.golden.v1` file per `normal` mark (skips `save`/`firmware` marks with warnings; refuses traversal or overwrite without `--force`) |
-| `dev new-driver <name> --from <session> --repo <checkout> [--force]` | Scaffold a draft HID driver under `crates/lightsmith-drivers/src/hid/<name>/` and `docs/protocols/<vendor>-<model>.md` with SPDX headers, `// CANDIDATE:` markers, `unsupported` status, and `HID_DETECTORS` untouched |
+| `dev pcap2golden <session> --out <dir> [--force]` | Export one `orlum.golden.v1` file per `normal` mark (skips `save`/`firmware` marks with warnings; refuses traversal or overwrite without `--force`) |
+| `dev new-driver <name> --from <session> --repo <checkout> [--force]` | Scaffold a draft HID driver under `crates/orlum-drivers/src/hid/<name>/` and `docs/protocols/<vendor>-<model>.md` with SPDX headers, `// CANDIDATE:` markers, `unsupported` status, and `HID_DETECTORS` untouched |
 
 ### Consent flags and error reasons
 

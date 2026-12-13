@@ -2,11 +2,11 @@
 
 ## Why
 
-The owner's machine has exactly one RGB controller Lightsmith could drive today: the MSI Mystic Light motherboard controller (`hid:0db0:0076`, usage page `0xFF00`, see `docs/hardware-inventory.md`). The installed service currently finds 0 devices. This change adds the first vendor-specific HID driver (mvp-03 task group 8, "Driver A"), so Lightsmith controls real hardware.
+The owner's machine has exactly one RGB controller Orlum could drive today: the MSI Mystic Light motherboard controller (`hid:0db0:0076`, usage page `0xFF00`, see `docs/hardware-inventory.md`). The installed service currently finds 0 devices. This change adds the first vendor-specific HID driver (mvp-03 task group 8, "Driver A"), so Orlum controls real hardware.
 
 ## What Changes
 
-- **New driver `msi_mysticlight`** in `lightsmith-drivers` (`src/hid/msi_mysticlight/`), ported from OpenRGB `Controllers/MSIMotherboardController/` at pinned commit `efb0857028a05ed28ad186a5c0ca322935bc89e9`. Every file in that directory is tagged `GPL-2.0-or-later` there, so porting is allowed; ported files carry the attribution header required by `AGENTS.md`.
+- **New driver `msi_mysticlight`** in `orlum-drivers` (`src/hid/msi_mysticlight/`), ported from OpenRGB `Controllers/MSIMotherboardController/` at pinned commit `efb0857028a05ed28ad186a5c0ca322935bc89e9`. Every file in that directory is tagged `GPL-2.0-or-later` there, so porting is allowed; ported files carry the attribution header required by `AGENTS.md`.
 - **Detector** for VID `0x0DB0` / PID `0x0076` on the vendor interface (usage page `0xFF00`, usage `0x01`, or the legacy `0x0001`/`0x00` collection), registered in `HID_DETECTORS` ahead of LampArray. The protocol variant (112/162/185/761-byte feature report) is chosen by probing the feature report length, as upstream does.
 - **Device model:** kind `motherboard`; zones for the board's onboard LEDs, JRGB headers and JARGB headers (ARGB headers resizable where the protocol carries an LED count); a Direct mode (per-LED where the protocol supports it, per-zone otherwise) and the controller's hardware modes with speed/brightness/colour params.
 - **Safety rules for a real motherboard:**
@@ -34,6 +34,6 @@ The owner's machine has exactly one RGB controller Lightsmith could drive today:
 
 ## Impact
 
-- **`lightsmith-drivers`:** new module `hid/msi_mysticlight/`, one line in `HID_DETECTORS`, new example `mystic-probe`. No new dependencies.
+- **`orlum-drivers`:** new module `hid/msi_mysticlight/`, one line in `HID_DETECTORS`, new example `mystic-probe`. No new dependencies.
 - **Docs:** `docs/hardware-inventory.md`, `docs/supported-devices.md`.
-- **Users:** the owner's motherboard RGB shows up in `lightsmith devices` and can be driven. OpenRGB or MSI Center must not be running at the same time (already reported by conflict detection).
+- **Users:** the owner's motherboard RGB shows up in `orlum devices` and can be driven. OpenRGB or MSI Center must not be running at the same time (already reported by conflict detection).

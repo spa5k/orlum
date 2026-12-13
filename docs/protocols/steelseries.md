@@ -1,10 +1,10 @@
 # SteelSeries protocol notes
 
-SteelSeries (USB vendor id `1038`) spans five distinct protocol worlds: (1) the legacy "Rival" mouse protocol — 9-byte report-id-0 output reports on the default mouse interface (Rival 100/105/106/110, Rival 300 and its many editions, Rival 600/650, Rival 700/710) plus the 65-byte `0x5B`-command feature-report variant (Sensei/Rival 310/Sensei 310/Sensei TEN) — all with an explicit `0x09`/`0x59` SAVE-TO-EEPROM command that Lightsmith must never send; (2) the newer "software-mode" mouse protocol on a vendor HID interface (usage page `FFC0`) — Rival 3, Rival 3 Wireless, Aerox 3/5/9 wired and wireless, Rival 5 — plain `[00 cmd ...]` output reports (or 64-byte feature reports on Rival 5) with `0x21`-family colour commands, a `0x40` OR-flag for wireless-mode packets and save commands `0x11` (Aerox) / `0x09` (Rival 3) that write flash; (3) Apex keyboards in three generations: Gen1 direct-mode 643-byte feature reports with packet id `0x3A`, Gen2/Gen3 "2023" reports with packet ids `0x40`/`0x61` (plus `0x4B` init, `0x41` onboard), and the simpler Apex 3 / Apex 3 TKL / Apex M750 / Apex OG zone protocols; (4) headsets, where lighting is only part of the story — Arctis battery, sidetone, chatmix and auto-off are clean 31- or 64-byte vendor-HID request/response protocols known from HeadsetControl, and Siberia 350/Arctis 5/Arctis Nova 3 have their own lighting packet formats; and (5) the QcK Prism mousepads (525-byte feature report + 65-byte commit). Independent of all hardware, SteelSeries GameSense is an unauthenticated local HTTP JSON API exposed by SteelSeries GG (`coreProps.json` → `/bind_game_event` + `/game_event`) that a third-party program can use to drive RGB on GG-supported devices when GG is installed. Best first implementations for Lightsmith: the new-generation mouse family (simple, no keep-alive, many devices), Apex Gen2/Gen3 direct mode (single feature report, well documented), QcK Prism, and the HeadsetControl-style headset properties (battery/sidetone). Avoid all `save`/flash commands; use hardware-mode packets only for whole-device static colour.
+SteelSeries (USB vendor id `1038`) spans five distinct protocol worlds: (1) the legacy "Rival" mouse protocol — 9-byte report-id-0 output reports on the default mouse interface (Rival 100/105/106/110, Rival 300 and its many editions, Rival 600/650, Rival 700/710) plus the 65-byte `0x5B`-command feature-report variant (Sensei/Rival 310/Sensei 310/Sensei TEN) — all with an explicit `0x09`/`0x59` SAVE-TO-EEPROM command that Orlum must never send; (2) the newer "software-mode" mouse protocol on a vendor HID interface (usage page `FFC0`) — Rival 3, Rival 3 Wireless, Aerox 3/5/9 wired and wireless, Rival 5 — plain `[00 cmd ...]` output reports (or 64-byte feature reports on Rival 5) with `0x21`-family colour commands, a `0x40` OR-flag for wireless-mode packets and save commands `0x11` (Aerox) / `0x09` (Rival 3) that write flash; (3) Apex keyboards in three generations: Gen1 direct-mode 643-byte feature reports with packet id `0x3A`, Gen2/Gen3 "2023" reports with packet ids `0x40`/`0x61` (plus `0x4B` init, `0x41` onboard), and the simpler Apex 3 / Apex 3 TKL / Apex M750 / Apex OG zone protocols; (4) headsets, where lighting is only part of the story — Arctis battery, sidetone, chatmix and auto-off are clean 31- or 64-byte vendor-HID request/response protocols known from HeadsetControl, and Siberia 350/Arctis 5/Arctis Nova 3 have their own lighting packet formats; and (5) the QcK Prism mousepads (525-byte feature report + 65-byte commit). Independent of all hardware, SteelSeries GameSense is an unauthenticated local HTTP JSON API exposed by SteelSeries GG (`coreProps.json` → `/bind_game_event` + `/game_event`) that a third-party program can use to drive RGB on GG-supported devices when GG is installed. Best first implementations for Orlum: the new-generation mouse family (simple, no keep-alive, many devices), Apex Gen2/Gen3 direct mode (single feature report, well documented), QcK Prism, and the HeadsetControl-style headset properties (battery/sidetone). Avoid all `save`/flash commands; use hardware-mode packets only for whole-device static colour.
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**, so Lightsmith may port from any of them:
+OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**, so Orlum may port from any of them:
 
 - `Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later`
 - `Controllers/SteelSeriesController/SteelSeriesDevices.h` — `GPL-2.0-or-later` (VID 0x1038 and every PID quoted below)
@@ -58,7 +58,7 @@ libratbag — MIT (read-only clone at `D:\LightsmithRE\_src\libratbag`), used to
 
 ## Device table
 
-Kind values follow the Lightsmith device-kind table. All VID `1038` unless noted. PIDs are from the OpenRGB detector and `SteelSeriesDevices.h` quoted above; headset PIDs from HeadsetControl. Transports: the byte under "Transport" is the HID interface number (usage page `FFC0` = vendor page unless noted).
+Kind values follow the Orlum device-kind table. All VID `1038` unless noted. PIDs are from the OpenRGB detector and `SteelSeriesDevices.h` quoted above; headset PIDs from HeadsetControl. Transports: the byte under "Transport" is the HID interface number (usage page `FFC0` = vendor page unless noted).
 
 ### Mice — legacy Rival protocol (interface 0)
 
@@ -196,7 +196,7 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 - Firmware version: `00 10 00` then read 2 bytes (little-endian version number).
 - DPI (rivalcfg): preset 1 `00 03 01 code`, preset 2 `00 03 02 code`; codes `250→0x08, 500→0x07, 1000→0x06, 1250→0x05, 1500→0x04, 1750→0x03, 2000→0x02, 4000→0x01`.
 - Polling rate: `00 04 00 code` with `125→0x04, 250→0x03, 500→0x02, 1000→0x01`.
-- **SAVE TO FLASH: `00 09 00 00 00 00 00 00 00`** (rivalcfg `save_command`; OpenRGB "SaveMode"). Lightsmith must never send this.
+- **SAVE TO FLASH: `00 09 00 00 00 00 00 00 00`** (rivalcfg `save_command`; OpenRGB "SaveMode"). Orlum must never send this.
 - Rival 600 (per-LED, 6-LED strip): **7-byte output, no report-id prefix**: `1C 27 00 (1 << zone) R G B` — one packet per zone; no save command used by OpenRGB.
 - Rival 650: four 60-byte output reports (report id `00`): `03 ... 30 10 27 ... R G B at 0x1F-0x21 (and mirrored at 0x2E-0x30)`, then apply `03 30 2C`, then zone bind `05 (zone) FF ... 5C`, then commit `1C 55 46`. Zone ids `0x10`–`0x17` (8 LEDs).
 - Rival 700/710: **HID feature report, 578 bytes total, report id `0x00`**: `00 05 zone R G B 00 00 00 00 00 zone 01 ...` (zone colour at offsets 1–5, zone id repeated at 0x0B with `0x01` at 0x0C). Firmware: output `00 10 00`, read 2 bytes.
@@ -246,7 +246,7 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 - Brightness: `00 (0x23|0x40) b`, 10 steps (`brightness/10`).
 - Rainbow: `00 (0x22|0x40) FF`.
 - Firmware: feature `00 90 00` + read, as Aerox wired.
-- Save: **`0x11` save packet exists but OpenRGB refuses to send it to Rival 3 Wireless** (EEPROM ops disabled for that device). Lightsmith should not send save to any wireless member.
+- Save: **`0x11` save packet exists but OpenRGB refuses to send it to Rival 3 Wireless** (EEPROM ops disabled for that device). Orlum should not send save to any wireless member.
 - Keep-alive: none; but wireless writes must consume the echo read or the stream desynchronises.
 
 ### 6. Rival 5
@@ -326,7 +326,7 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 - (a/b) Static colour per earcup (zone 0 = left, 1 = right): effect `06 AA zone ... R G B @0x2D-0x2F, FF @0x30, fixed 98 3A @0x0D-0x0E, 55 @0x15, 96 @0x17, 01 @0x1D, 02 @0x25`; then `06 A5 (01=left / 02=right) 0A` (zone select, state `0x0A` = custom colour on) and apply `06 A3` (left) / `06 09` (right).
 - Breathing: same frame, mode byte `0x25 = 0x03`, colour at 0x29–0x2B plus mirrored stops at 0x31–0x34 with `0x7F` dwell bytes; speed bytes at 0x0D–0x0E (10 speed levels, e.g. `30 75` … `94 02`).
 - Off: select with state `0x00`, apply.
-- Apply (`0xA3`/`0x09`) doubles as the save-to-device command (OpenRGB calls it `Save()`); it writes the headset's active setting — Lightsmith can use direct frames without worrying about EEPROM wear, but should not re-apply per frame.
+- Apply (`0xA3`/`0x09`) doubles as the save-to-device command (OpenRGB calls it `Save()`); it writes the headset's active setting — Orlum can use direct frames without worrying about EEPROM wear, but should not re-apply per frame.
 - Battery/sidetone (HeadsetControl, Nova-class 64-byte protocol): see family 17.
 
 ### 16. Arctis legacy headsets — 31-byte protocol (Arctis 1/7/7X/7P/7+/Pro Wireless/GameBuds-class)
@@ -339,7 +339,7 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 - Inactive time (auto-off): `06 51 minutes` (Arctis 7, 0–90) or `06 53 minutes` (Arctis 1).
 - Lights on/off: `06 55 01 02` (on) / `06 55 01 00` (off).
 - Chatmix: request `06 24`, read 8 bytes; response[2] = game (191–255), response[3] = chat (191–255); 255 = neutral, 191 = max. Map to −64…+64 around 64.
-- **SAVE TO FLASH: `06 09`** — sent by HeadsetControl after *every* sidetone/inactive/lights change (the device persists these settings). Lightsmith must **not** follow this pattern for polling loops; only send settings when the user changes them (or not at all).
+- **SAVE TO FLASH: `06 09`** — sent by HeadsetControl after *every* sidetone/inactive/lights change (the device persists these settings). Orlum must **not** follow this pattern for polling loops; only send settings when the user changes them (or not at all).
 - Battery response arrives asynchronously; clients read with a short timeout and must drain stale reports.
 
 ### 17. Arctis 9 and Nova-class headsets — 64-byte protocol (Arctis 9, 7+, Nova 3/5/7/Pro)
@@ -357,10 +357,10 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 
 - Discovery: read `%PROGRAMDATA%\SteelSeries\SteelSeries Engine 3\coreProps.json` (the folder name "SteelSeries Engine 3" is still used by current GG builds); it contains `{"address": "127.0.0.1:<port>"}` with a random per-boot port.
 - **Yes — a third-party program can drive lighting through SteelSeries GG.** The API is plain HTTP POST on localhost, no authentication, no signing. Endpoints (all `POST`, `Content-Type: application/json`):
-  - `/game_metadata` — register the game: `{"game":"LIGHTSMITH","game_display_name":"Lightsmith","developer":"..."}`
-  - `/bind_game_event` — bind an event to handlers: `{"game":"LIGHTSMITH","event":"STATUS","min_value":0,"max_value":100,"icon_id":16,"handlers":[{"device-type":"keyboard","zone":"function-keys","mode":"percent","color":{"gradient":{"zero":{"red":255,"green":0,"blue":0},"hundred":{"red":0,"green":255,"blue":0}}}}]}`. `device-type` values include `rgb-1-zone`/`rgb-2-zone`/`rgb-3-zone` (mice), `rgb-zoned`, `rgb-per-key`, `screened` (OLED), `tactile`; `mode` values `percent`, `count`, `colors`, `screen`, `bitmap`; fixed colour via `"color":{"red":..,"green":..,"blue":..}`.
-  - `/game_event` — send values: `{"game":"LIGHTSMITH","event":"STATUS","data":{"value":75}}`; colour lists via `"data":{"colors":[{"red":..,"green":..,"blue":..}, ...]}`
-  - `/game_heartbeat` — `{"game":"LIGHTSMITH"}` every ~10 s or GG de-registers the game
+  - `/game_metadata` — register the game: `{"game":"ORLUM","game_display_name":"Orlum","developer":"..."}`
+  - `/bind_game_event` — bind an event to handlers: `{"game":"ORLUM","event":"STATUS","min_value":0,"max_value":100,"icon_id":16,"handlers":[{"device-type":"keyboard","zone":"function-keys","mode":"percent","color":{"gradient":{"zero":{"red":255,"green":0,"blue":0},"hundred":{"red":0,"green":255,"blue":0}}}}]}`. `device-type` values include `rgb-1-zone`/`rgb-2-zone`/`rgb-3-zone` (mice), `rgb-zoned`, `rgb-per-key`, `screened` (OLED), `tactile`; `mode` values `percent`, `count`, `colors`, `screen`, `bitmap`; fixed colour via `"color":{"red":..,"green":..,"blue":..}`.
+  - `/game_event` — send values: `{"game":"ORLUM","event":"STATUS","data":{"value":75}}`; colour lists via `"data":{"colors":[{"red":..,"green":..,"blue":..}, ...]}`
+  - `/game_heartbeat` — `{"game":"ORLUM"}` every ~10 s or GG de-registers the game
   - `/remove_game_event`, `/remove_game` — cleanup
 - Error responses are JSON `{"error":"..."}` with stable numbered messages (documented in writing-handlers-in-json.md).
 - This path controls any device supported by GG (including laptops' Engine-only devices), but it requires GG to be installed and running, gives per-zone/handler abstraction rather than per-LED direct control, and GG fights other software for device ownership. Treat it as a bridge, not a primary backend.
@@ -406,8 +406,8 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 
 - **Data-driven "protocol pack" (fixed templates, colour bytes at fixed offsets, no checksum) is enough for:** Rival 100/300 legacy colour packets; Rival 3; Aerox wired and wireless (`0x21`/`0x23`/`0x22` with the `0x40` flag and echo-read as a small per-transport rule); Rival 5; QcK Prism; Apex Gen1/Gen2/Gen3 direct reports (`0x3A`/`0x40`/`0x61` with the per-model report length); Apex 3/3 TKL zone packets; Apex OG zones; Siberia 350; Arctis 5; Arctis Nova 3; all HeadsetControl-style battery/sidetone/status queries. These are all single fixed-layout writes or simple request/response pairs.
 - **Needs real code:** Rival 650 (four-packet stateful sequence with mirrored fields), Rival 700 (578-byte feature with repeated zone field), Sensei family RGB-gradient builder (duration/percent encoding), Apex 111-key key-code mapping plus the Gen1→Gen3 firmware-version probe, Arctis Nova chatmix/stateful frame skipping (`0xB0` drain), and wireless read-back synchronisation. None of this is large; one driver module per family suffices.
-- **Never implement:** any save command (`0x09` legacy, `0x59` Sensei, `0x11` Aerox, `06 09`/`00 09` headsets, Apex 3 TZone `06 00 08`+`09`) — they write the device's onboard profiles/EEPROM; Lightsmith should drive volatile state only. The Rival 3 Wireless save must be skipped even if a future capture suggests it works.
-- **Bridge, not dependency:** GameSense HTTP is the right answer for "any SteelSeries device while GG runs", but Lightsmith's native drivers should claim devices directly; if both are active they will fight over the hardware.
+- **Never implement:** any save command (`0x09` legacy, `0x59` Sensei, `0x11` Aerox, `06 09`/`00 09` headsets, Apex 3 TZone `06 00 08`+`09`) — they write the device's onboard profiles/EEPROM; Orlum should drive volatile state only. The Rival 3 Wireless save must be skipped even if a future capture suggests it works.
+- **Bridge, not dependency:** GameSense HTTP is the right answer for "any SteelSeries device while GG runs", but Orlum's native drivers should claim devices directly; if both are active they will fight over the hardware.
 
 ## Corrections found while writing the packs
 

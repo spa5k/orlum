@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Software lighting effects rendered by Lightsmith itself. This covers the effect
+Software lighting effects rendered by Orlum itself. This covers the effect
 contract and its typed parameters, the built-in effects, the auto-generated spatial
 layout that lets one effect span several devices, the engine's render loop, and the
 IPC and CLI surface used to list and apply effects.
@@ -10,7 +10,7 @@ IPC and CLI surface used to list and apply effects.
 ## ADDED Requirements
 
 ### Requirement: Effect parameter specifications
-Every effect SHALL describe its parameters as a list of typed parameter specs (`ParamSpec`, defined in `lightsmith-core` together with `ParamValue` and `EffectInfo`). Each spec has a key, a label, a default, and one of these types: `color`, `color_list` (with min/max length), `number` (with min, max, step and an optional unit), `enum` (with options) or `bool`. Clients SHALL be able to build controls from these specs alone.
+Every effect SHALL describe its parameters as a list of typed parameter specs (`ParamSpec`, defined in `orlum-core` together with `ParamValue` and `EffectInfo`). Each spec has a key, a label, a default, and one of these types: `color`, `color_list` (with min/max length), `number` (with min, max, step and an optional unit), `enum` (with options) or `bool`. Clients SHALL be able to build controls from these specs alone.
 
 #### Scenario: Number parameter spec is fully described
 - **WHEN** a client reads the `rainbow-wave` effect's parameter specs
@@ -89,7 +89,7 @@ The engine SHALL ship these built-in effects with stable ids: `static` (one colo
 
 #### Scenario: Unknown effect id
 - **WHEN** a client calls `state.set_effect` with effect_id `plasma`
-- **THEN** the call fails with error code `not_found`, the hint suggests `lightsmith effect list`, and no device state changes
+- **THEN** the call fails with error code `not_found`, the hint suggests `orlum effect list`, and no device state changes
 
 #### Scenario: Selector matches nothing
 - **WHEN** a client calls `state.set_effect` with selector `name:"*Nonexistent*"`
@@ -100,7 +100,7 @@ Software effects SHALL only run on devices whose capabilities include Direct mod
 
 #### Scenario: Single device without Direct mode
 - **WHEN** a client applies `rainbow-wave` to the exact id of a device that only has hardware modes
-- **THEN** the call fails with error code `unsupported`, the message names the device, the hint suggests `lightsmith mode`, and `lightsmith effect apply` exits with code 8
+- **THEN** the call fails with error code `unsupported`, the message names the device, the hint suggests `orlum mode`, and `orlum effect apply` exits with code 8
 
 #### Scenario: Mixed selector
 - **WHEN** a client applies `spectrum-cycle` to `all`, and one of three devices lacks Direct mode
@@ -170,41 +170,41 @@ The effect host SHALL perform no periodic wakeups while no device has an `Effect
 - **THEN** exactly one frame per device is produced for that group
 
 ### Requirement: CLI effect list
-`lightsmith effect list` SHALL print every effect id, name and parameter summary. With `--json` it SHALL print the `effects.list` result in the standard `lightsmith.v1` success envelope.
+`orlum effect list` SHALL print every effect id, name and parameter summary. With `--json` it SHALL print the `effects.list` result in the standard `orlum.v1` success envelope.
 
 #### Scenario: JSON listing
-- **WHEN** a user runs `lightsmith --json effect list`
-- **THEN** stdout is `{"schema":"lightsmith.v1","ok":true,"data":{"effects":[...]}}`, `data.effects` contains the five built-in effects with their params, and the exit code is 0
+- **WHEN** a user runs `orlum --json effect list`
+- **THEN** stdout is `{"schema":"orlum.v1","ok":true,"data":{"effects":[...]}}`, `data.effects` contains the five built-in effects with their params, and the exit code is 0
 
 ### Requirement: CLI effect apply
-`lightsmith effect apply <effect> <selector> [--param k=v]... [--brightness B]` SHALL call `state.set_effect` with `<effect>` as `effect_id` and `--brightness` (0.0–1.0) as `brightness`. Each `--param` value SHALL be passed as a string and coerced by the engine according to the parameter type. A `--param` without `=` SHALL be a usage error (exit 2). Exit codes SHALL follow the standard mapping and the per-device result rule.
+`orlum effect apply <effect> <selector> [--param k=v]... [--brightness B]` SHALL call `state.set_effect` with `<effect>` as `effect_id` and `--brightness` (0.0–1.0) as `brightness`. Each `--param` value SHALL be passed as a string and coerced by the engine according to the parameter type. A `--param` without `=` SHALL be a usage error (exit 2). Exit codes SHALL follow the standard mapping and the per-device result rule.
 
 #### Scenario: Apply with params
-- **WHEN** a user runs `lightsmith effect apply breathing kind:keyboard --param color=ff0080 --param period_s=3`
+- **WHEN** a user runs `orlum effect apply breathing kind:keyboard --param color=ff0080 --param period_s=3`
 - **THEN** every keyboard's source becomes `breathing` with that color and period, and the exit code is 0
 
 #### Scenario: Out-of-range param exit code
-- **WHEN** a user runs `lightsmith effect apply rainbow-wave all --param period_s=0`
+- **WHEN** a user runs `orlum effect apply rainbow-wave all --param period_s=0`
 - **THEN** stderr carries an error envelope with code `invalid_params`, and the exit code is 2
 
 #### Scenario: Unknown effect exit code
-- **WHEN** a user runs `lightsmith effect apply plasma all`
+- **WHEN** a user runs `orlum effect apply plasma all`
 - **THEN** the error code is `not_found`, and the exit code is 3
 
 ### Requirement: Standalone effect run
-`lightsmith --standalone effect run <effect> <selector> [--param k=v]... [--brightness B]` SHALL apply the effect in-process and block, rendering frames, until it receives Ctrl+C. Then it SHALL stop rendering, release hardware ownership and exit 0. `effect run` without `--standalone`, and `effect apply` with `--standalone`, SHALL fail with a usage error (exit 2) whose hint names the right command.
+`orlum --standalone effect run <effect> <selector> [--param k=v]... [--brightness B]` SHALL apply the effect in-process and block, rendering frames, until it receives Ctrl+C. Then it SHALL stop rendering, release hardware ownership and exit 0. `effect run` without `--standalone`, and `effect apply` with `--standalone`, SHALL fail with a usage error (exit 2) whose hint names the right command.
 
 #### Scenario: Run until interrupted
-- **WHEN** a user runs `lightsmith --standalone effect run rainbow-wave all` with no daemon running and presses Ctrl+C after 5 seconds
+- **WHEN** a user runs `orlum --standalone effect run rainbow-wave all` with no daemon running and presses Ctrl+C after 5 seconds
 - **THEN** frames are rendered for those 5 seconds, the process exits with code 0, and the hardware-owner mutex is released
 
 #### Scenario: Daemon holds ownership
-- **WHEN** a user runs `lightsmith --standalone effect run rainbow-wave all` while the Lightsmith service (or `lightsmithd run`) holds the hardware-owner mutex
+- **WHEN** a user runs `orlum --standalone effect run rainbow-wave all` while the Orlum service (or `orlumd run`) holds the hardware-owner mutex
 - **THEN** the command fails with `ownership_conflict`, and the exit code is 7
 
 #### Scenario: Apply in standalone is rejected
-- **WHEN** a user runs `lightsmith --standalone effect apply rainbow-wave all`
-- **THEN** the command fails with exit code 2, and the hint suggests `lightsmith --standalone effect run`
+- **WHEN** a user runs `orlum --standalone effect apply rainbow-wave all`
+- **THEN** the command fails with exit code 2, and the hint suggests `orlum --standalone effect run`
 
 ### Requirement: Effect performance budget
 With about 500 LEDs across several devices running `rainbow-wave` at 60 fps, the effect host SHALL use less than 1% of total CPU on a typical 4+ core desktop. Rendering plus slicing one frame of 500 LEDs SHALL take at most 150 µs in the benchmark suite.
@@ -214,5 +214,5 @@ With about 500 LEDs across several devices running `rainbow-wave` at 60 fps, the
 - **THEN** the median full-tick time (render, brightness and slice handoff) for every built-in effect is at most 150 µs
 
 #### Scenario: Process CPU budget
-- **WHEN** `lightsmithd run --virtual` runs `rainbow-wave` at 60 fps on 500 virtual LEDs for 30 seconds on a 4+ core machine
+- **WHEN** `orlumd run --virtual` runs `rainbow-wave` at 60 fps on 500 virtual LEDs for 30 seconds on a 4+ core machine
 - **THEN** the daemon's process CPU time is below 1% of the available CPU time over that window

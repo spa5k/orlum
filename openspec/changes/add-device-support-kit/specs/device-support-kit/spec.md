@@ -10,14 +10,14 @@ ready to share on GitHub.
 ## ADDED Requirements
 
 ### Requirement: Support commands run locally as the user
-The CLI SHALL provide a `support` command group implemented in the `lightsmith-support`
+The CLI SHALL provide a `support` command group implemented in the `orlum-support`
 crate. Its commands SHALL run in the invoking user's process, SHALL NOT require the
-Lightsmith service, SHALL NOT perform network requests, and SHALL store session data
-only under `%LOCALAPPDATA%\Lightsmith\support\<session-id>\` (or `LIGHTSMITH_HOME`).
+Orlum service, SHALL NOT perform network requests, and SHALL store session data
+only under `%LOCALAPPDATA%\Orlum\support\<session-id>\` (or `ORLUM_HOME`).
 Every command SHALL support `--json`, never prompt, and use only the shared error codes.
 
 #### Scenario: Service not installed
-- **WHEN** `lightsmith support enumerate` runs on a machine without the Lightsmith service
+- **WHEN** `orlum support enumerate` runs on a machine without the Orlum service
 - **THEN** it succeeds
 
 #### Scenario: Service installed
@@ -29,19 +29,19 @@ Every command SHALL support `--json`, never prompt, and use only the shared erro
 - **THEN** stdout is empty and stderr carries one failure envelope with a code from the shared table
 
 ### Requirement: Passive enumeration
-`lightsmith support enumerate` SHALL describe a selected device (by `--vid`/`--pid` or a
-Lightsmith device id), or all USB HID devices in summary: USB identification,
+`orlum support enumerate` SHALL describe a selected device (by `--vid`/`--pid` or a
+Orlum device id), or all USB HID devices in summary: USB identification,
 interfaces, HID collections, the report descriptor, declared report ids and sizes,
-product strings, the serial in redacted form, the bound driver, and whether Lightsmith
+product strings, the serial in redacted form, the bound driver, and whether Orlum
 already supports it. It SHALL NOT send any report or control request to the device.
 
 #### Scenario: Unsupported mouse
-- **WHEN** a user runs `lightsmith --json support enumerate --vid 093a --pid 522c`
-- **THEN** the output lists each interface and collection with its report ids and sizes, the serial appears only as `redacted:<hex>`, and `lightsmith.known` is false
+- **WHEN** a user runs `orlum --json support enumerate --vid 093a --pid 522c`
+- **THEN** the output lists each interface and collection with its report ids and sizes, the serial appears only as `redacted:<hex>`, and `orlum.known` is false
 
 #### Scenario: Nothing is sent
 - **WHEN** enumeration runs
-- **THEN** no feature, output or input report request is issued to the device by Lightsmith
+- **THEN** no feature, output or input report request is issued to the device by Orlum
 
 #### Scenario: Summary list
 - **WHEN** it runs without a device argument
@@ -52,7 +52,7 @@ already supports it. It SHALL NOT send any report or control request to the devi
 - **THEN** it fails with `not_found`
 
 ### Requirement: Reading reports is an explicit opt-in
-`lightsmith support probe <device>` SHALL read feature and input reports only when both
+`orlum support probe <device>` SHALL read feature and input reports only when both
 `--read-reports` and `--yes` are given, only for report ids the report descriptor
 declares, each at most once per run, at no more than ten requests per second. It SHALL
 never send an output report or a feature SET. Without the flags it SHALL fail with
@@ -80,7 +80,7 @@ list` SHALL list sessions, and `support session clean` SHALL delete a session, o
 sessions with `--all --yes`.
 
 #### Scenario: Mark during a capture
-- **WHEN** the user changes the mouse to 800 DPI in the vendor app and runs `lightsmith support mark "DPI 800"`
+- **WHEN** the user changes the mouse to 800 DPI in the vendor app and runs `orlum support mark "DPI 800"`
 - **THEN** a mark with that label, kind `normal` and the current UTC time is appended to the latest session
 
 #### Scenario: No session
@@ -94,7 +94,7 @@ sessions with `--all --yes`.
 ### Requirement: Capture guidance and control
 `support capture check` SHALL report whether USBPcap and Wireshark or tshark are
 installed, whether the shell is elevated, which root hub the session's device is on,
-and the next step in plain words. Lightsmith SHALL NOT install capture software.
+and the next step in plain words. Orlum SHALL NOT install capture software.
 `support capture start <session>` SHALL record that root hub with USBPcap into the
 session until interrupted or until `--duration` elapses. `support capture import
 <session> <file>` SHALL accept a pcap or pcapng file recorded by hand.
@@ -269,7 +269,7 @@ the replay in the session's consent log.
 - **THEN** it fails with `invalid_params` and nothing is sent
 
 #### Scenario: Service is driving the device
-- **WHEN** the Lightsmith service holds the hardware-owner mutex
+- **WHEN** the Orlum service holds the hardware-owner mutex
 - **THEN** it fails with `ownership_conflict`
 
 ### Requirement: Replay sends only what was captured
@@ -342,7 +342,7 @@ argument, containing the device-support playbook for the running version.
 - **THEN** `device_support` is listed with a description
 
 ### Requirement: Golden files from captures
-The CLI SHALL provide `lightsmith dev pcap2golden <session> --out <dir>`, which writes
+The CLI SHALL provide `orlum dev pcap2golden <session> --out <dir>`, which writes
 one golden file per `normal` mark in the recording transport's format. It SHALL refuse
 to write outside `<dir>` and SHALL NOT overwrite existing files without `--force`.
 
@@ -355,7 +355,7 @@ to write outside `<dir>` and SHALL NOT overwrite existing files without `--force
 - **THEN** it fails with `not_found` and the hint names `support analyze`
 
 ### Requirement: Draft driver scaffolding
-The CLI SHALL provide `lightsmith dev new-driver <name> --from <session> --repo
+The CLI SHALL provide `orlum dev new-driver <name> --from <session> --repo
 <checkout>`, which creates a driver skeleton with SPDX headers, a detector for the
 session's device, protocol constants from the analysis marked as candidates, golden
 tests and a protocol notes file. The scaffolded device SHALL report status `unsupported`
@@ -363,8 +363,8 @@ until completed. The command SHALL NOT register the detector, write outside the
 checkout, or overwrite existing files without `--force`.
 
 #### Scenario: Scaffold
-- **WHEN** a contributor runs `lightsmith dev new-driver sc900_pro --from <session> --repo .` in a checkout
-- **THEN** a new module exists under `crates/lightsmith-drivers/src/hid/sc900_pro/`, it passes `pwsh tools/check-spdx.ps1`, the workspace builds, and `HID_DETECTORS` is unchanged
+- **WHEN** a contributor runs `orlum dev new-driver sc900_pro --from <session> --repo .` in a checkout
+- **THEN** a new module exists under `crates/orlum-drivers/src/hid/sc900_pro/`, it passes `pwsh tools/check-spdx.ps1`, the workspace builds, and `HID_DETECTORS` is unchanged
 
 #### Scenario: Existing module
 - **WHEN** the target module already exists and `--force` is not given

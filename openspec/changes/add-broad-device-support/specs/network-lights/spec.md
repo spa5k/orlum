@@ -15,7 +15,7 @@ the driver gate. Devices SHALL use ids `net:0000:0000:<mac12>` or `net:0000:0000
 
 #### Scenario: Nothing enabled
 - **WHEN** no network light section is present
-- **THEN** Lightsmith sends no discovery traffic for these vendors
+- **THEN** Orlum sends no discovery traffic for these vendors
 
 ### Requirement: Govee LAN
 The `govee` driver SHALL use the Govee LAN API (scan on UDP 4001, replies on 4002, control on

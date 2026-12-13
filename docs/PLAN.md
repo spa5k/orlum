@@ -1,12 +1,12 @@
-# Lightsmith — Project Plan
+# Orlum — Project Plan
 
-Lightsmith is an open-source (GPL-2.0-or-later), Rust-based RGB lighting controller.
+Orlum is an open-source (GPL-2.0-or-later), Rust-based RGB lighting controller.
 It has one shared core, a privileged background daemon that owns the hardware, and
 **native** UIs per OS that are thin clients of that daemon.
 
 Status: **MVP implemented and running** (service, CLI, MCP server, effects, profiles,
 the MSI Mystic Light driver and a first WinUI app). **Phase 2 is planned** (§15b, §18d):
-Lightsmith grows from a lighting controller into a device app. Primary dev platform:
+Orlum grows from a lighting controller into a device app. Primary dev platform:
 Windows 11. Sections 18b, 18c and 18d override older sections where they conflict.
 
 ---
@@ -39,7 +39,7 @@ Windows 11. Sections 18b, 18c and 18d override older sections where they conflic
 ## 2. Architecture
 
 ```
-┌─────────────────────────── lightsmithd (daemon / OS service) ──────────────────────────┐
+┌─────────────────────────── orlumd (daemon / OS service) ──────────────────────────┐
 │                                                                                        │
 │  ┌──────────────┐   ┌─────────────────┐   ┌──────────────┐   ┌───────────────────────┐ │
 │  │ Bus backends │──▶│ Device registry │◀──│ Effect engine│◀──│ Profile store (TOML)  │ │
@@ -49,20 +49,20 @@ Windows 11. Sections 18b, 18c and 18d override older sections where they conflic
 │                              │                                                         │
 │                     ┌────────┴──────────┐         ┌───────────────────────────┐        │
 │                     │  IPC server       │         │ OpenRGB SDK server :6742  │ (opt)  │
-│                     │ (Lightsmith proto)│         │ (compat for 3rd parties)  │        │
+│                     │ (Orlum proto)│         │ (compat for 3rd parties)  │        │
 │                     └────────▲──────────┘         └───────────────────────────┘        │
 └──────────────────────────────┼─────────────────────────────────────────────────────────┘
-          named pipe \\.\pipe\lightsmith  /  unix socket /run/lightsmith.sock
+          named pipe \\.\pipe\orlum  /  unix socket /run/orlum.sock
                                │
                  ┌─────────────┴─────────────────┐
-                 │ lightsmith-client (Rust lib)  │──── UniFFI ────┬──────────────┐
+                 │ orlum-client (Rust lib)  │──── UniFFI ────┬──────────────┐
                  └─────────────┬─────────────────┘                │              │
               ┌──────────┴──────────┐           WinUI 3 (C#)    SwiftUI     GTK4 (Rust, direct)
-        lightsmith (CLI)    lightsmith mcp ◀── AI agents (Claude Code, Claude Desktop, any MCP client)
+        orlum (CLI)    orlum mcp ◀── AI agents (Claude Code, Claude Desktop, any MCP client)
 ```
 
-`lightsmith-engine` holds the registry, device workers and effect engine as a
-library. `lightsmithd` wraps it in a service, and `lightsmith --standalone` embeds it
+`orlum-engine` holds the registry, device workers and effect engine as a
+library. `orlumd` wraps it in a service, and `orlum --standalone` embeds it
 directly without a daemon.
 
 **Why a daemon:**
@@ -77,21 +77,21 @@ directly without a daemon.
 ## 3. Repository layout (Cargo workspace + native UI folders)
 
 ```
-Lightsmith/
+Orlum/
 ├─ Cargo.toml                 # workspace
 ├─ LICENSE                    # GPL-2.0-or-later
 ├─ crates/
-│  ├─ lightsmith-core/           # device model, color types, layout/canvas, effect trait, errors
-│  ├─ lightsmith-drivers/        # bus backends + device drivers (feature-gated per bus)
+│  ├─ orlum-core/           # device model, color types, layout/canvas, effect trait, errors
+│  ├─ orlum-drivers/        # bus backends + device drivers (feature-gated per bus)
 │  │  └─ src/{hid,usb,smbus,net,virtual}/...
-│  ├─ lightsmith-effects/        # built-in effects (static, breathing, wave, rainbow, ...)
-│  ├─ lightsmith-proto/          # IPC message types + framing + version handshake
-│  ├─ lightsmith-openrgb/        # OpenRGB SDK protocol: server (compat) + client (import)
-│  ├─ lightsmith-engine/         # registry, per-device workers, effect host, profiles (embeddable)
-│  ├─ lightsmithd/               # daemon binary: service/console modes, IPC server around the engine
-│  ├─ lightsmith-client/         # async client lib; UniFFI exports for Swift/C#
-│  ├─ lightsmith-mcp/            # MCP server for AI agents (exposed as `lightsmith mcp`)
-│  └─ lightsmith-cli/            # `lightsmith` CLI (daemon client, or --standalone embedding the engine)
+│  ├─ orlum-effects/        # built-in effects (static, breathing, wave, rainbow, ...)
+│  ├─ orlum-proto/          # IPC message types + framing + version handshake
+│  ├─ orlum-openrgb/        # OpenRGB SDK protocol: server (compat) + client (import)
+│  ├─ orlum-engine/         # registry, per-device workers, effect host, profiles (embeddable)
+│  ├─ orlumd/               # daemon binary: service/console modes, IPC server around the engine
+│  ├─ orlum-client/         # async client lib; UniFFI exports for Swift/C#
+│  ├─ orlum-mcp/            # MCP server for AI agents (exposed as `orlum mcp`)
+│  └─ orlum-cli/            # `orlum` CLI (daemon client, or --standalone embedding the engine)
 ├─ ui/
 │  ├─ windows/                # WinUI 3, C#, .NET 10, Windows App SDK
 │  ├─ gtk/                    # gtk4-rs + libadwaita
@@ -106,7 +106,7 @@ Lightsmith/
 
 ---
 
-## 4. Core domain model (`lightsmith-core`)
+## 4. Core domain model (`orlum-core`)
 
 ```rust
 pub struct Rgb { pub r: u8, pub g: u8, pub b: u8 }
@@ -150,7 +150,7 @@ pub struct ModeInfo {                 // hardware effects (keep running with the
 
 ---
 
-## 5. Driver architecture (`lightsmith-drivers`)
+## 5. Driver architecture (`orlum-drivers`)
 
 ```rust
 /// One per bus type. Enumerates candidates and hands them to detectors.
@@ -189,7 +189,7 @@ pub trait Device: Send {
   | Raw USB | `nusb` | ✅ (WinUSB devices only) | ✅ | ✅ |
   | SMBus/I²C | PawnIO (`PawnIOLib.dll`) | ✅ admin/service | `/dev/i2c-*` (`i2cdev`) | ❌ |
   | Network | `tokio` UDP/TCP/HTTP | ✅ | ✅ | ✅ |
-  | OpenRGB import | `lightsmith-openrgb` client | ✅ | ✅ | ✅ |
+  | OpenRGB import | `orlum-openrgb` client | ✅ | ✅ | ✅ |
 - **The first universal drivers, before vendor-specific ones:**
   1. `virtual`: fake devices (strip, 104-key keyboard, 4×DIMM). Used for dev and CI
      without hardware.
@@ -212,7 +212,7 @@ pub trait Device: Send {
 
 ---
 
-## 6. Effects engine (`lightsmith-effects`)
+## 6. Effects engine (`orlum-effects`)
 
 ```rust
 pub trait Effect: Send {
@@ -236,8 +236,8 @@ pub trait Effect: Send {
 
 ## 7. Profiles and config
 
-- Config dir: `%ProgramData%\Lightsmith\` (service), `/etc/lightsmith` and `/var/lib/lightsmith` (Linux),
-  `/Library/Application Support/Lightsmith` (macOS).
+- Config dir: `%ProgramData%\Orlum\` (service), `/etc/orlum` and `/var/lib/orlum` (Linux),
+  `/Library/Application Support/Orlum` (macOS).
 - `config.toml` holds daemon settings: enabled buses, SMBus opt-in, OpenRGB compat
   on/off and port, frame rate.
 - `profiles/<name>.toml` holds the canvas layout, zone sizes, per-device mode or
@@ -248,10 +248,10 @@ pub trait Effect: Send {
 
 ---
 
-## 8. Lightsmith IPC protocol (`lightsmith-proto`)
+## 8. Orlum IPC protocol (`orlum-proto`)
 
-- **Transport:** a named pipe `\\.\pipe\lightsmith` (Windows) or unix socket
-  `/run/lightsmith.sock` (Linux/macOS), via the `interprocess` crate. Local only.
+- **Transport:** a named pipe `\\.\pipe\orlum` (Windows) or unix socket
+  `/run/orlum.sock` (Linux/macOS), via the `interprocess` crate. Local only.
 - **Framing:** `u32 LE length` + a CBOR payload (`ciborium`). CBOR is binary and
   compact, and it can add fields without breaking old clients.
 - **Handshake:** the client sends `Hello { proto_version, client_name }`. The
@@ -270,13 +270,13 @@ pub trait Effect: Send {
     only when a UI asks for live LED preview.
 - **Security:** the pipe/socket ACL allows local interactive users. Changing config
   (SMBus opt-in, compat server) needs the client to be in Administrators / the
-  `lightsmith` group.
+  `orlum` group.
 - The spec lives in `docs/protocol.md`. The Rust types are the source of truth, and
   the doc gets generated or checked against them.
 
 ---
 
-## 9. OpenRGB interoperability (`lightsmith-openrgb`)
+## 9. OpenRGB interoperability (`orlum-openrgb`)
 
 - **Compat server (opt-in):** a TCP listener on `127.0.0.1:6742` that implements the
   OpenRGB SDK protocol (`ORGB` header, protocol versions 4–5):
@@ -286,7 +286,7 @@ pub trait Effect: Send {
   - the profile packets
 
   It maps our `DeviceInfo` to OpenRGB `RGBController` data. Third-party apps then
-  see Lightsmith devices. When an external client is streaming, our engine yields that
+  see Orlum devices. When an external client is streaming, our engine yields that
   device to it ("external control" state shown in the UI).
 - **Import client (opt-in):** connects to a running OpenRGB server and exposes its
   devices as a `Bus`. This gives us immediate coverage of hardware we don't support
@@ -296,11 +296,11 @@ pub trait Effect: Send {
 
 ---
 
-## 10. Daemon (`lightsmithd`)
+## 10. Daemon (`orlumd`)
 
 - **Modes:**
-  - `lightsmithd run`: foreground console, for dev.
-  - `lightsmithd service`: launched by the SCM, via the `windows-service` crate.
+  - `orlumd run`: foreground console, for dev.
+  - `orlumd service`: launched by the SCM, via the `windows-service` crate.
   - `install` / `uninstall` subcommands.
 - **Linux:** a systemd unit. **macOS:** a launchd daemon plist.
 - **Logging:** `tracing` with a rolling file in the config dir, plus the Windows
@@ -319,32 +319,32 @@ pub trait Effect: Send {
 
 ## 11. Clients
 
-### 11.1 CLI (`lightsmith`), the first client and our main test tool
+### 11.1 CLI (`orlum`), the first client and our main test tool
 ```
-lightsmith devices                         # list
-lightsmith info <device>                   # zones, modes, caps
-lightsmith color <device|all> ff0080       # static color (also: "red", "warm white", hsl(...))
-lightsmith mode <device> "Rainbow" --speed 50
-lightsmith effect apply rainbow-wave --all
-lightsmith profile load gaming
-lightsmith watch                           # stream events
-lightsmith --json devices                  # machine-readable output (see §11.6)
-lightsmith --standalone color all red      # no daemon (see below)
+orlum devices                         # list
+orlum info <device>                   # zones, modes, caps
+orlum color <device|all> ff0080       # static color (also: "red", "warm white", hsl(...))
+orlum mode <device> "Rainbow" --speed 50
+orlum effect apply rainbow-wave --all
+orlum profile load gaming
+orlum watch                           # stream events
+orlum --json devices                  # machine-readable output (see §11.6)
+orlum --standalone color all red      # no daemon (see below)
 ```
 
-**Standalone mode (`--standalone`).** The CLI embeds `lightsmith-engine` (the same
+**Standalone mode (`--standalone`).** The CLI embeds `orlum-engine` (the same
 registry, drivers and effects the daemon uses) and talks to hardware directly. It's
 for quick scripts, debugging drivers, and machines where the service isn't installed.
 - If the daemon is running (its pipe/socket exists), standalone mode refuses and
   says so, because two processes must never write to the same device. `--force`
   is deliberately not offered.
 - Static colors and hardware modes persist after exit. Software effects only run
-  while the command runs (`lightsmith --standalone effect run rainbow-wave` blocks
+  while the command runs (`orlum --standalone effect run rainbow-wave` blocks
   until Ctrl+C).
 - SMBus devices need an elevated shell on Windows, or `/dev/i2c-*` access on Linux.
   Without that they're skipped with a notice, never with an error.
 
-### 11.2 `lightsmith-client` + UniFFI
+### 11.2 `orlum-client` + UniFFI
 - An async Rust client (tokio) with a high-level API and an event stream.
 - UniFFI exports: `Client`, `DeviceInfo`, `Effect`, plus a callback interface for
   events.
@@ -355,7 +355,7 @@ for quick scripts, debugging drivers, and machines where the service isn't insta
 
 ### 11.3 Windows UI (`ui/windows`), WinUI 3 / C# / .NET 10
 - Windows App SDK, **unpackaged first** (simpler dev loop). MSIX comes later.
-- MVVM with CommunityToolkit.Mvvm. `lightsmith_client.dll` (Rust cdylib) plus the
+- MVVM with CommunityToolkit.Mvvm. `orlum_client.dll` (Rust cdylib) plus the
   generated C# bindings.
 - **Pages:**
   - **Devices.** A grid of device cards with a live LED preview.
@@ -373,10 +373,10 @@ for quick scripts, debugging drivers, and machines where the service isn't insta
 #### 11.3b Redesigned Windows UI (phase 2, supersedes the page list above)
 
 The owner approved a new design, built as the mock-data sample
-`ui/windows/Lightsmith.Design` (screenshots in its `screenshots/` folder): a neutral
+`ui/windows/Orlum.Design` (screenshots in its `screenshots/` folder): a neutral
 Windows 11 / Apple-like device app with one ink-blue accent (`#2F6BD9` light, `#7AA7F2`
 dark), centred grouped lists, monochrome device illustrations and plain language. The
-change `redesign-windows-ui` rebuilds `Lightsmith.App` on it:
+change `redesign-windows-ui` rebuilds `Orlum.App` on it:
 
 - **Sidebar:** search; Home; a Devices group (Mouse, Keyboard, Headset, Microphone,
   Graphics card) showing only kinds that are connected; This PC (Cooling & lights,
@@ -388,10 +388,10 @@ change `redesign-windows-ui` rebuilds `Lightsmith.App` on it:
   images, button callouts, light positions and motherboard connector positions are
   data, so real product art can be dropped in without code changes (§18d #2).
 - **Light counts are read-only** in the UI; they are changed with
-  `lightsmith zone resize` from an administrator terminal (§18d #3,
+  `orlum zone resize` from an administrator terminal (§18d #3,
   `add-zone-resize-cli`).
 - **Only real data.** Pages are built from lighting state and from device *properties*
-  (`add-device-capabilities`). Sections without data are hidden; a device Lightsmith
+  (`add-device-capabilities`). Sections without data are hidden; a device Orlum
   cannot control yet says so and points to the device support kit. No mock data ships.
 - **Accessibility** (keyboard, Narrator, high contrast, reduced motion, text scaling)
   is part of the change, not a follow-up.
@@ -399,7 +399,7 @@ change `redesign-windows-ui` rebuilds `Lightsmith.App` on it:
 Where the sample differs from the OpenSpec changes (scenes on Home, editable light
 counts, art drawn in code, mock readings, automations, fan curves), the changes win.
 
-### 11.4 Linux UI (`ui/gtk`): gtk4-rs + libadwaita, the same pages, links `lightsmith-client` directly.
+### 11.4 Linux UI (`ui/gtk`): gtk4-rs + libadwaita, the same pages, links `orlum-client` directly.
 ### 11.5 macOS UI (`ui/macos`): SwiftUI and a menu-bar extra, with a UniFFI Swift package (XCFramework).
 
 ### 11.6 Agent control (AI agents are first-class clients)
@@ -410,12 +410,12 @@ reliably as a human using the UI. There are three layers, from simplest to riche
 
 **Layer 1: a machine-friendly CLI.** This is the contract everything else builds on.
 - `--json` on every command. Output is a stable, versioned envelope:
-  `{"schema":"lightsmith.v1","ok":true,"data":...}`. Errors go to stderr as
+  `{"schema":"orlum.v1","ok":true,"data":...}`. Errors go to stderr as
   `{"ok":false,"error":{"code":"device_not_found","message":"...","hint":"..."}}`.
 - Documented exit codes (0 ok, 2 usage, 3 not found, 4 daemon unavailable,
   5 permission, 6 device I/O). There are never interactive prompts, and `--yes` /
   `--dry-run` exist where they matter.
-- `lightsmith schema [command]` prints JSON Schemas for inputs and outputs, so agents
+- `orlum schema [command]` prints JSON Schemas for inputs and outputs, so agents
   can introspect them instead of guessing.
 - Forgiving inputs, strict outputs:
   - Colors accept `#ff0080`, `ff0080`, `rgb(...)`, `hsl(...)`, CSS names and
@@ -423,9 +423,9 @@ reliably as a human using the UI. There are three layers, from simplest to riche
   - Targets accept **selectors**: `all`, a device id, `kind:keyboard`,
     `name:"*Trident*"`, `zone:<device>/<zone>`.
 
-**Layer 2: an MCP server, `lightsmith mcp`.** A subcommand of the CLI, on stdio,
+**Layer 2: an MCP server, `orlum mcp`.** A subcommand of the CLI, on stdio,
 built with `rmcp` (the official Rust MCP SDK).
-- Setup is one line: `claude mcp add lightsmith -- lightsmith mcp`. It works against
+- Setup is one line: `claude mcp add orlum -- orlum mcp`. It works against
   the daemon, or with `--standalone`.
 - **Tools.** Each has JSON-Schema inputs and annotations. `readOnlyHint` is set on
   queries, and `destructiveHint` on overwrite/delete.
@@ -442,8 +442,8 @@ built with `rmcp` (the official Rust MCP SDK).
   | `list_profiles` / `load_profile` / `save_profile` / `delete_profile` | Profiles |
   | `undo` | Revert the last agent change (see below) |
   | `rescan` | Re-detect devices |
-- **Resources:** `lightsmith://devices`, `lightsmith://devices/{id}`,
-  `lightsmith://profiles/{name}`, `lightsmith://effects`. Change notifications come
+- **Resources:** `orlum://devices`, `orlum://devices/{id}`,
+  `orlum://profiles/{name}`, `orlum://effects`. Change notifications come
   from daemon events.
 - **Prompts** (optional): e.g. `theme_from_description` ("cozy sunset",
   "match my wallpaper colors").
@@ -452,8 +452,8 @@ built with `rmcp` (the official Rust MCP SDK).
 
 **Layer 3: docs for agents.**
 - `AGENTS.md` at the repo root (build, test, layout and conventions for coding agents
-  working *on* Lightsmith).
-- `docs/agents.md` (how agents *use* Lightsmith: CLI JSON contract, MCP setup,
+  working *on* Orlum).
+- `docs/agents.md` (how agents *use* Orlum: CLI JSON contract, MCP setup,
   selector grammar, examples).
 - An installable Claude Code skill that wraps the CLI (`packaging/agent-skill/`).
 
@@ -482,7 +482,7 @@ Most peripherals have no public protocol documentation, and maintainers cannot o
 every device. Owners can help, and most now have an AI agent. The kit gives them a
 prompt plus our CLI:
 
-- **`lightsmith support …`**, read-only by default, JSON output like every command:
+- **`orlum support …`**, read-only by default, JSON output like every command:
   - `enumerate`: USB/HID descriptors, interfaces, usage pages, report sizes, strings
     with serials redacted, driver binding. Sends nothing to the device.
   - `probe --read-reports --yes`: optional reads of declared reports. Never writes.
@@ -501,7 +501,7 @@ prompt plus our CLI:
 - **Agent side:** the playbook `docs/agents/device-support.md`, the MCP prompt
   `device_support`, and MCP tools for the read-only and local steps. Reading reports,
   replaying, approving and submitting are not exposed over MCP.
-- **Contributor side:** `lightsmith dev new-driver` and `dev pcap2golden` turn an
+- **Contributor side:** `orlum dev new-driver` and `dev pcap2golden` turn an
   analyzed session into a driver skeleton with golden-packet tests (the tests §5
   planned).
 - **GitHub side:** the device-request form extended, a capture-submission form with
@@ -521,7 +521,7 @@ prompt plus our CLI:
 | Concern | Plan |
 |---|---|
 | SMBus access | **PawnIO**, which is what OpenRGB uses. WinRing0 is now quarantined by Defender. The installer installs or detects the PawnIO driver, and we load its signed modules (`SmbusI801`, `SmbusPIIX4`, `LpcIO`...) through `PawnIOLib`. We wrap it in a small `pawnio-sys`/`pawnio` crate (could be its own published crate). |
-| Dynamic Lighting conflicts | Windows 11 grabs HID LampArray devices. Detect whether "Use Dynamic Lighting on my devices" is on, and guide the user to turn it off or set Lightsmith as the background controller. Optional later: register as an ambient lighting app (needs MSIX + `com.microsoft.windows.lighting` AppExtension). |
+| Dynamic Lighting conflicts | Windows 11 grabs HID LampArray devices. Detect whether "Use Dynamic Lighting on my devices" is on, and guide the user to turn it off or set Orlum as the background controller. Optional later: register as an ambient lighting app (needs MSIX + `com.microsoft.windows.lighting` AppExtension). |
 | Vendor software conflicts | Detect running iCUE, Armoury Crate, SignalRGB, OpenRGB, etc., and warn in the UI. Two apps writing the same SMBus device can corrupt it. |
 | Privileges | The service runs as LocalSystem, and the UI and CLI are unprivileged. |
 | Install | WiX MSI (`cargo-wix`). It installs the service, PawnIO (optional), the UI and the CLI on PATH. Code signing comes later (cheap option: SignPath for OSS). |
@@ -530,7 +530,7 @@ prompt plus our CLI:
 
 ## 13. Linux and macOS concerns (later phases)
 - **Linux:**
-  - `60-lightsmith.rules` udev rules, giving the `lightsmith` group or `uaccess` access to
+  - `60-orlum.rules` udev rules, giving the `orlum` group or `uaccess` access to
     hidraw/usb nodes of supported VID/PIDs.
   - `i2c-dev`, plus `i2c-piix4`/`i2c-i801` module loading. Document
     `acpi_enforce_resources=lax` for some boards.
@@ -557,9 +557,9 @@ prompt plus our CLI:
   Windows CI also builds the WinUI app.
 - **GitHub** (`spa5k/lightsmith`):
   - Branch protection on `main`, with PRs requiring green CI.
-  - Issue templates: bug, device request (asks for VID/PID + `lightsmith --json
+  - Issue templates: bug, device request (asks for VID/PID + `orlum --json
     devices` output + USB capture), driver contribution. Phase 2 extends the device
-    request with `lightsmith support enumerate` output and adds a capture-submission
+    request with `orlum support enumerate` output and adds a capture-submission
     form, labels and a maintainer guide (§11.7).
   - Releases via `cargo-dist` for CLI/daemon archives and installers. The MSI and
     WinUI app are attached to the same release.
@@ -567,7 +567,7 @@ prompt plus our CLI:
 - **Tests:**
   - Unit tests for model, effects and protocol round-trips.
   - Golden-packet tests per driver.
-  - Integration tests that spin up `lightsmithd` with only `virtual` devices and drive
+  - Integration tests that spin up `orlumd` with only `virtual` devices and drive
     it through the client and CLI.
   - OpenRGB compat conformance tests.
 - **Benchmarks** (`criterion`) for the effect render path and frame fan-out.
@@ -583,31 +583,31 @@ Each phase ends with something runnable.
 
 | Phase | Deliverable | Key work |
 |---|---|---|
-| **P0 Foundation** | Workspace builds, CI green on GitHub | Workspace + crates skeleton, LICENSE, `AGENTS.md`, `lightsmith-core` model, `virtual` driver, tracing, GitHub Actions CI, cargo-deny |
-| **P1 Engine + daemon + protocol + CLI** | `lightsmithd run` plus `lightsmith devices` / `color`, and the same via `--standalone`, all against virtual devices | `lightsmith-engine` (registry + worker threads), `lightsmith-proto` framing + handshake, IPC server (named pipe), `lightsmith-client`, `lightsmith-cli` with `--json` envelope, exit codes, selectors, color parsing, standalone mode + daemon-running guard, integration tests |
+| **P0 Foundation** | Workspace builds, CI green on GitHub | Workspace + crates skeleton, LICENSE, `AGENTS.md`, `orlum-core` model, `virtual` driver, tracing, GitHub Actions CI, cargo-deny |
+| **P1 Engine + daemon + protocol + CLI** | `orlumd run` plus `orlum devices` / `color`, and the same via `--standalone`, all against virtual devices | `orlum-engine` (registry + worker threads), `orlum-proto` framing + handshake, IPC server (named pipe), `orlum-client`, `orlum-cli` with `--json` envelope, exit codes, selectors, color parsing, standalone mode + daemon-running guard, integration tests |
 | **P2 First real hardware** | Your real devices light up from the CLI | HID bus + hotplug, HID LampArray generic driver, 1–3 vendor drivers for hardware you own (ported from OpenRGB), WLED/DDP, golden tests |
 | **P3 Effects + profiles** | Rainbow wave across all devices, and profiles persist | Effect engine, canvas, built-in effects, profile store, on-exit behavior, sleep/resume |
-| **P4 Agent interface** | `claude mcp add lightsmith -- lightsmith mcp`, then "make my keyboard a sunset gradient" works | `lightsmith mcp` (rmcp, stdio), tools/resources/prompts, `describe_layout`, `lightsmith schema`, change attribution + undo stack, agent rate limits and `[agents]` policy, `docs/agents.md`, Claude Code skill, MCP integration tests |
+| **P4 Agent interface** | `claude mcp add orlum -- orlum mcp`, then "make my keyboard a sunset gradient" works | `orlum mcp` (rmcp, stdio), tools/resources/prompts, `describe_layout`, `orlum schema`, change attribution + undo stack, agent rate limits and `[agents]` policy, `docs/agents.md`, Claude Code skill, MCP integration tests |
 | **P5 Windows UI** | A usable WinUI 3 app plus tray | UniFFI + `uniffi-bindgen-cs`, MVVM app, device and detail pages, color/mode UI, live preview, effects, profiles, settings, "changed by agent · undo" banner |
 | **P6 Windows service + installer + SMBus** | One MSI install: service, UI, CLI, motherboard/RAM via PawnIO | `windows-service`, WiX, PawnIO wrapper crate, first SMBus drivers (e.g. ENE/ASUS Aura DRAM + mobo), conflict detection |
-| **P7 OpenRGB interop** | Artemis / HA / openrgb-python can drive Lightsmith, and Lightsmith can import OpenRGB devices | SDK server v4–5 subset, import client, conformance tests |
+| **P7 OpenRGB interop** | Artemis / HA / openrgb-python can drive Orlum, and Orlum can import OpenRGB devices | SDK server v4–5 subset, import client, conformance tests |
 | **P8 Linux** | GTK4 app + systemd daemon + udev rules | gtk4-rs UI, i2c-dev backend, packaging |
 | **P9 macOS** | SwiftUI app + launchd daemon | XCFramework via UniFFI, menu-bar extra, notarization |
 | **Later** | Ecosystem | WASM effect plugins, audio-reactive, screen ambient, game integrations, Dynamic Lighting ambient provider, more drivers |
 
-### 15b. Phase 2 roadmap (2026-12-12): Lightsmith as a device app
+### 15b. Phase 2 roadmap (2026-12-12): Orlum as a device app
 
 The MVP (P0–P4), the first vendor driver (part of P2) and the first Windows app (P5)
 are implemented. Phase 2 comes before P6–P9 and is specified as six OpenSpec changes.
 
 | Order | Change | Deliverable | Depends on |
 |---|---|---|---|
-| A1 | `add-zone-resize-cli` | ARGB headers get driver default light counts (Mystic Light: 60). `lightsmith zone resize` changes them: admin-only in service scope, saved to `config.toml`, no restart, no UI or MCP path | — |
-| A2 | `add-scenes` | Profiles become "scenes" for users (wire names unchanged): display name, icon, order, colour previews, `lightsmith scene …`, starter scenes | — |
+| A1 | `add-zone-resize-cli` | ARGB headers get driver default light counts (Mystic Light: 60). `orlum zone resize` changes them: admin-only in service scope, saved to `config.toml`, no restart, no UI or MCP path | — |
+| A2 | `add-scenes` | Profiles become "scenes" for users (wire names unchanged): display name, icon, order, colour previews, `orlum scene …`, starter scenes | — |
 | A3 | `add-device-capabilities` | Device *properties* (battery, connection, pointer speed, buttons, audio, microphone, power, fans, sensors) with descriptors, `properties.get/set`, `property.changed`, CLI and MCP parity. Real data first for "This PC" load and NVIDIA GPU readings; virtual devices cover the rest | — |
 | A4 | `add-device-catalog-assets` | `assets/devices/` catalog: names, image sets, callout anchors, LED and connector positions, category fallbacks, licensing policy, validator and CI check, asset packs | A3 (new kinds) |
-| A5 | `redesign-windows-ui` | `Lightsmith.App` rebuilt on the approved design with real data, sidebar scene switcher, search, theme and accessibility | A1–A4; `add-windows-ui` archived |
-| B | `add-device-support-kit` | `lightsmith support …`, agent playbook, MCP prompt and tools, GitHub templates and guides, draft-driver scaffolding | — (any time) |
+| A5 | `redesign-windows-ui` | `Orlum.App` rebuilt on the approved design with real data, sidebar scene switcher, search, theme and accessibility | A1–A4; `add-windows-ui` archived |
+| B | `add-device-support-kit` | `orlum support …`, agent playbook, MCP prompt and tools, GitHub templates and guides, draft-driver scaffolding | — (any time) |
 
 Track B is independent and should start early: it is how the protocols for the owner's
 mouse, headset and microphone get discovered, and A5's pages for those devices stay in
@@ -671,14 +671,14 @@ All deps must pass `cargo deny` against GPL-2.0-or-later compatibility.
   by unprivileged IPC, rate limits, the undo stack, attribution in the UI, and the
   `[agents]` policy.
 - **Standalone and daemon fighting over a device.** Mitigated by the daemon-running
-  guard, and on Windows a named mutex `Global\Lightsmith.HardwareOwner` held by
+  guard, and on Windows a named mutex `Global\Orlum.HardwareOwner` held by
   whichever process owns hardware.
 
 ---
 
 ## 18. Decisions log
 - **2026-12-11:**
-  - Name: **Lightsmith**.
+  - Name: **Orlum**.
   - License: **GPL-2.0-or-later**, so OpenRGB controller code may be ported with
     attribution.
   - Hosting: **GitHub** (`spa5k/lightsmith`).
@@ -695,7 +695,7 @@ All deps must pass `cargo deny` against GPL-2.0-or-later compatibility.
 1. **Licensing.** Binaries ship as GPL-3.0-or-later (Apache-2.0 deps). The
    cargo-deny rule is inverted (see §14), and every ported OpenRGB file is checked
    for its SPDX tag.
-2. **Dynamic Lighting.** "Set Lightsmith as background controller" isn't possible
+2. **Dynamic Lighting.** "Set Orlum as background controller" isn't possible
    for a hidapi daemon. The only supported mode is "Dynamic Lighting off for the
    device". A spike measures contention before LampArray work begins.
 3. **The MVP daemon is per-user, not a LocalSystem service.** It autostarts at
@@ -744,7 +744,7 @@ All deps must pass `cargo deny` against GPL-2.0-or-later compatibility.
 17. **Standalone** is the same request handler called in-process. The named mutex is
     the only ownership check.
 
-**Deferred past MVP:** undo stack, MCP resources/prompts, `lightsmith schema`, agent
+**Deferred past MVP:** undo stack, MCP resources/prompts, `orlum schema`, agent
 skill, `[agents]` policy, WASM, layers/blend modes, canvas editor, OpenRGB interop,
 UniFFI, Event Log, MSI/cargo-dist, Linux/macOS.
 
@@ -757,15 +757,15 @@ These override 18b where they conflict.
   gets reimplemented from docs or captures.
 - **The daemon is a Windows service (LocalSystem) from the MVP onward**, reversing
   18b #3.
-  - Pipe `\\.\pipe\lightsmith`, with Interactive Users read/write and remote
+  - Pipe `\\.\pipe\orlum`, with Interactive Users read/write and remote
     clients rejected.
   - Clients verify the server is LocalSystem (or the same user in dev `run` mode).
-  - Data lives in `%ProgramData%\Lightsmith`.
-  - `lightsmithd install` runs from an elevated prompt. There's still no MSI in the
+  - Data lives in `%ProgramData%\Orlum`.
+  - `orlumd install` runs from an elevated prompt. There's still no MSI in the
     MVP.
   - Per-user features come later via a user-session helper or tray app.
 - **Dynamic Lighting: take it over.**
-  - MVP: detection, plus `lightsmith fix dynamic-lighting --yes` (registry values to
+  - MVP: detection, plus `orlum fix dynamic-lighting --yes` (registry values to
     be verified by a spike).
   - Post-MVP: the tray app registers as Windows' ambient lighting controller, so
     Windows hands LampArray devices to us properly.
@@ -784,7 +784,7 @@ These override §11.3 and anything else they conflict with. The plan is specifie
 `add-device-catalog-assets`, `redesign-windows-ui`, `add-device-support-kit`); shared
 contracts are in `openspec/config.yaml` under "Phase 2 contracts".
 
-The owner approved the UI design in `ui/windows/Lightsmith.Design` with three changes,
+The owner approved the UI design in `ui/windows/Orlum.Design` with three changes,
 and added one new idea:
 
 1. **Scenes leave Home.** Home shows no scene tiles. The scene switcher lives at the
@@ -802,7 +802,7 @@ and added one new idea:
    attribution file is generated and a validator runs in CI.
 3. **LED counts are not editable in the UI.** Cooling & lights shows each header's
    light count read-only. Drivers ship hard-coded defaults (Mystic Light ARGB headers:
-   60). Changing a count is CLI-only (`lightsmith zone resize <device> <zone> <count>`),
+   60). Changing a count is CLI-only (`orlum zone resize <device> <zone> <count>`),
    backed by `devices.resize_zone`, persisted to `config.toml`, admin-only in service
    scope, with **no MCP tool** (decided conservatively). The UI shows an info link
    naming the command.
@@ -818,9 +818,9 @@ Consequences recorded with these decisions:
   updated). Fan **control** and firmware flashing remain out.
 - `devices.resize_zone` is the first IPC method that needs elevation and the first that
   makes the daemon write `config.toml` (only the `[zones]` tables).
-- One new crate, `lightsmith-support`, and two new device kinds, `microphone` and
+- One new crate, `orlum-support`, and two new device kinds, `microphone` and
   `system`.
-- `ui/windows/Lightsmith.Design` stays in the repository as the visual reference only.
+- `ui/windows/Orlum.Design` stays in the repository as the visual reference only.
 
 ## 18e. Owner answers to the phase 2 questions (2026-12-12)
 - **Compx `3554:fa09`** is the owner's keyboard receiver. The Keyboard page has a real
@@ -854,7 +854,7 @@ Taken without the owner, who asked for no more questions. Each can be reversed.
 - **`--version`** prints `0.1.0 (<commit>[-dirty])`. `daemon.hello` `daemon_version`, the
   MCP server version and the support bundle's tool version stay plain semver, because
   clients compare them.
-- **UI tests:** `Lightsmith.App.Tests` holds only the DTO round-trip tests task 1.3 asks
+- **UI tests:** `Orlum.App.Tests` holds only the DTO round-trip tests task 1.3 asks
   for. The other UI tests stay deferred, as the owner decided.
 - **Accessibility:** the automated FastPass rules were run with the Axe.Windows CLI, and
   the Narrator walkthrough was replaced by a UI Automation and keyboard script. The ten
@@ -887,7 +887,7 @@ available for questions; these decisions were made by the manager of the change
   `assets/protocols/`), not Rust. Code drivers are kept for protocols that negotiate at run
   time (VIA keyboards, Logitech HID++), for vendor libraries (NVAPI) and for networks.
 - **OpenRGB as a bridge, not a dependency.** The `openrgb` bus is a client of an OpenRGB SDK
-  server the user runs. It is off by default and covers devices Lightsmith has no driver for
+  server the user runs. It is off by default and covers devices Orlum has no driver for
   yet. This brings forward the "consume" half of §9; the server half stays planned.
 - **Research method.** Public open-source projects first (OpenRGB with a licence check per
   file, liquidctl, libratbag, OpenRazer, HeadsetControl, QMK/VIA). Vendor installers were
@@ -913,7 +913,7 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
   no HID writes. Every driver is experimental. Each bus has a read-only probe example and
   steps for the owner in `docs/hardware-inventory.md`.
 - **One I2C trait, and detection cannot write.** SMBus hosts and GPU I2C masters share
-  `lightsmith_drivers::i2c::I2cBus`. Detection gets the bus only through a read-only view that
+  `orlum_drivers::i2c::I2cBus`. Detection gets the bus only through a read-only view that
   refuses writes before they are sent. The trait has no quick-write.
 - **SMBus has two switches.** `[smbus] enabled = true` allows the read-only scan; `[drivers]`
   allows each driver to write. The scan is stricter than OpenRGB's: no quick-write, no SPD
@@ -954,7 +954,7 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
 - **Patriot Viper and G.Skill beyond the ENE family are not implemented**; the notes do not
   give enough verified facts. PIIX4 port 1 is opt-in (`[smbus] piix4_aux_port`).
 - **The installer protects the Hue key folder.** The data folder is readable by Users, so
-  `lightsmithd install` creates `hue\` with an ACL for SYSTEM and Administrators only.
+  `orlumd install` creates `hue\` with an ACL for SYSTEM and Administrators only.
 - **There is an AMD integrated GPU on the owner's machine** (`1002:13c0`), so ADLX
   enumeration was seen working once; AMD I2C lighting stays unverified.
 - **The DTLS client's by-hand OpenSSL check is unconfirmed.** The helper that wrote it
@@ -987,7 +987,7 @@ gaps, with no further questions. These decisions were made by the manager of the
 
 - **The service never loads a vendor SDK.** The service runs as LocalSystem in session 0, where
   vendor SDKs do not work and where a vendor DLL would run with full rights. A bridge host runs
-  in the user's session (`lightsmith bridge run`), loads the SDKs there and connects to the
+  in the user's session (`orlum bridge run`), loads the SDKs there and connects to the
   service over the existing pipe. The service never connects to a user process.
 - **The host is one pipe connection.** There is no token. The service takes the caller's
   process, session and account from the pipe itself, accepts a host only from the active
@@ -1059,7 +1059,7 @@ gaps, with no further questions. These decisions were made by the manager of the
 
 ## 18j. New product name: Orlum (2026-12-13)
 
-The owner chose **Orlum** (or-LUM) as the new name for Lightsmith. It is short, invented, and
+The owner chose **Orlum** (or-LUM) as the new name for Orlum. It is short, invented, and
 reads as "orbit of light": all of a user's devices around one hub. It does not lock the app into
 lighting only.
 
@@ -1081,7 +1081,7 @@ Not done yet:
 
 - registering the domains and the GitHub organisation (owner);
 - a formal trademark search (USPTO, EUIPO);
-- the rename itself: repository, crates, the `lightsmith` command, the Windows service, the pipe,
+- the rename itself: repository, crates, the `orlum` command, the Windows service, the pipe,
   data folders, config paths, UI and docs. It will be planned as its own OpenSpec change.
 - the app icon (samples in progress).
 
@@ -1090,7 +1090,7 @@ Not done yet:
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
    scenes, art licensing~~ Answered: see §18e.
 3. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** not committed; delete locally
-   once no longer needed. (`Lightsmith.Design` stays as the reference.)
+   once no longer needed. (`Orlum.Design` stays as the reference.)
 4. **The repository slug** used by `support report` (`spa5k/lightsmith`): assumed correct.
 5. **GitHub Actions** is not starting jobs (billing or spending limit on the account).
    CI has not run on GitHub since at least 2026-12-12.

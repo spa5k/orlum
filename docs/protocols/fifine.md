@@ -19,7 +19,7 @@ picture has an important firmware-shaped hole:
 
 There is one more documented Fifine lighting protocol from a different product line: the HT6 wireless
 headset dongle (HeadsetControl project) — listed below because it contains a **save-to-flash**
-command Lightsmith must never send. Recommended action for Lightsmith: implement the `A5 5A FE`
+command Orlum must never send. Recommended action for Orlum: implement the `A5 5A FE`
 mic protocol for AM8 Pro and friends behind a strict PID + `bcdDevice` gate; do not attempt A6/A6V/A8
 until a real capture exists.
 
@@ -27,7 +27,7 @@ until a real capture exists.
 
 | Source | URL | Licence / SPDX |
 | --- | --- | --- |
-| Holorigg/fifine-lite (`src/profile.rs`, `src/protocol.rs`, `src/device.rs`) — mic HID protocol, per-model tables | https://github.com/Holorigg/fifine-lite | GPL-3.0-only (declared in `Cargo.toml`) — porting into Lightsmith's GPL-3.0-or-later is permitted |
+| Holorigg/fifine-lite (`src/profile.rs`, `src/protocol.rs`, `src/device.rs`) — mic HID protocol, per-model tables | https://github.com/Holorigg/fifine-lite | GPL-3.0-only (declared in `Cargo.toml`) — porting into Orlum's GPL-3.0-or-later is permitted |
 | Austrum-lab/fifine-am8 (`PROTOCOL.md`, `am8-cli.py`) — AM8 transport/ACP research, RGB-unreachable proof | https://github.com/Austrum-lab/fifine-am8 | MIT |
 | HeadsetControl (`lib/devices/fifine_ht6.hpp`, `tests/test_fifine.cpp`) — HT6 wireless headset lighting/battery | https://github.com/CodeWhite7479/HeadsetControl (upstream: https://github.com/CodeWhite7479/HeadsetControl) | GPL-3.0-or-later |
 | ZoutMax/FifineControlDeck — Fifine Stream Dock (not a microphone; identity cross-reference only) | https://github.com/ZoutMax/FifineControlDeck | MIT |
@@ -101,7 +101,7 @@ Lighting state and mute are readable; battery is not part of the mic protocol (t
   microphone's RAM"); no flash-save command is documented for the mic protocol.
 - The classic-AM8 firmware exposes a **feature report that arms the bootloader**: SET_REPORT(Feature)
   with first byte `0x55` or `0xAA` arms `pc_upgrade`, and `CTRL 0x11` with body `0x01` writes SPI
-  flash sectors. Lightsmith must never send feature reports to Fifine devices, and never send
+  flash sectors. Orlum must never send feature reports to Fifine devices, and never send
   control byte `0x11`. This is a firmware-flash surface, not lighting.
 - BM88 Pro arm frames use command byte `0x41` with a per-frame terminator — different from the mic
   frame command `0x0B`.
@@ -112,7 +112,7 @@ Verified findings (MIT project, black-box + SDK cross-check): the USB ACP dispat
 the LED/keystack logic (no GPIO handler in the firmware family), polling all blocks and nodes while
 cycling LED modes produces no change, and no flash-read exists over USB. The mute button's LED does
 not follow software mute either. Conclusion: on this revision the RGB ring is hardware-only. Newer
-AM8 hardware revisions (different `bcdDevice`) accept the modern command set — Lightsmith should key
+AM8 hardware revisions (different `bcdDevice`) accept the modern command set — Orlum should key
 on `bcdDevice`, not just PID.
 
 ### Fifine HT6 wireless headset dongle (`3142:00c3`) — documented but flash-saving
@@ -125,7 +125,7 @@ breathing/rhythm fades) → `55 05 00` (**save to flash**) → `55 01 00` (start
 static, `0x01` cycle, `0x02` breathing, `0x03` rhythm, `0x04` off, `0x05` local random. Battery and
 inactive-time queries share the channel (`55 65 01 00` state query).
 
-**SAVE TO FLASH:** `55 05 00` persists the lighting configuration in the headset. If Lightsmith ever
+**SAVE TO FLASH:** `55 05 00` persists the lighting configuration in the headset. If Orlum ever
 supports the HT6, it must omit that step and accept that colours revert on power cycle.
 
 ## Vendor software
@@ -150,15 +150,15 @@ map to the packet shapes documented above).
 
 ## Implementation recommendation
 
-The microphone family is a good fit for Lightsmith's data-driven HID packs with two caveats:
+The microphone family is a good fit for Orlum's data-driven HID packs with two caveats:
 
 - **Protocol pack**: the setting/frame packets are fixed templates — header `A5 5A FE`, per-model
   command codes, LED-count byte, RGB triples, `0x16` terminator, 256-byte padding. The pack must
   include the keep-alive rule (repeat last frame ≥ every 150 ms, 30 fps while animating) and must pin
   pattern selection to values the target model supports.
 - **Needs real code**: per-model profile gating on PID **and** `bcdDevice` (the AM8 trap), and the
-  state-report parser if Lightsmith exposes mute/gain status. Both are small.
+  state-report parser if Orlum exposes mute/gain status. Both are small.
 - **Hard exclusions**: never send HID feature reports to `3142:*` devices (bootloader arming), never
   send control byte `0x11` (flash write), and never implement the HT6 `55 05 00` save step.
 - **A6/A6V/A8**: stop here. No public source documents their RGB; implementing them would require a
-  Lightsmith capture submission from real hardware.
+  Orlum capture submission from real hardware.

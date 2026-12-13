@@ -2,7 +2,7 @@
 
 ## 1. Shared bus
 
-- [x] 1.1 Add `lightsmith_drivers::i2c` (`I2cBus`, `ReadOnly`, `FakeI2c`, reserved-address check). Verify with unit tests: reads pass, every write is refused before the bus, reserved addresses never reach the bus.
+- [x] 1.1 Add `orlum_drivers::i2c` (`I2cBus`, `ReadOnly`, `FakeI2c`, reserved-address check). Verify with unit tests: reads pass, every write is refused before the bus, reserved addresses never reach the bus.
 
 ## 2. SMBus through PawnIO
 
@@ -33,20 +33,20 @@
 - [ ] 5.2 Add the DTLS 1.2 PSK client. Verify with a PRF test vector, an in-process handshake test (cookie, wrong key, lost flight) and one manual interoperability run against `openssl s_server` on loopback. (PRF vector and in-process handshake tests pass. The OpenSSL run was reported by the implementer but could not be repeated: on the manager's machine `openssl s_server` answers no DTLS client, its own included. Open until repeated.)
 - [x] 5.3 Add the HueStream v2 builder, the entertainment device and the REST light device. Verify with golden bytes and the fake bridge.
 - [x] 5.4 Add `hue.discover`, `hue.pair`, `hue.list`, `hue.forget`, the `hue` capability, `[hue]` config and the client wrappers. Verify with proto round trips, config tests and handler tests on a fake backend.
-- [x] 5.5 Add `lightsmith hue discover|pair|list|forget`. Verify the argument parsing and the `--json` envelope; update `docs/cli.md` and `docs/protocol.md`.
+- [x] 5.5 Add `orlum hue discover|pair|list|forget`. Verify the argument parsing and the `--json` envelope; update `docs/cli.md` and `docs/protocol.md`.
 
 ## 6. Aula F75
 
 - [x] 6.1 Research the F75 protocol for the receiver layout the owner has; update `docs/protocols/aula.md` and `compx.md`. Verify that every frame rated high has two sources.
-- [x] 6.2 Fix the receiver battery pack for the 20-byte report layout. Verify with pack examples and `lightsmith dev pack check`.
+- [x] 6.2 Fix the receiver battery pack for the 20-byte report layout. Verify with pack examples and `orlum dev pack check`.
 - [x] 6.3 Add F75 lighting as far as the notes document it (pack or code driver, experimental). Verify with golden examples.
-- [x] 6.4 Update `docs/hardware-inventory.md` and the device catalog entry (model "Aula F75"). Verify with `lightsmith dev catalog check`.
+- [x] 6.4 Update `docs/hardware-inventory.md` and the device catalog entry (model "Aula F75"). Verify with `orlum dev catalog check`.
 
 ## 6b. OEM keyboard families (owner update, 2026-12-13)
 
 - [x] 6b.1 Download the official software of Aula and of the OEM-family brands (Epomaker, Royal Kludge, Ajazz, Weikav, MCHOSE, Akko/MonsGeek, Attack Shark, Redragon, Machenike) to a folder outside the repository and inspect it statically (never run, no decompiling). Verify that each group note lists every download with its SHA-256.
 - [x] 6b.2 Write `docs/protocols/oem-keyboards.md`: the protocol families, and brand and VID:PID coverage per family. Verify that every frame rated high has two sources.
-- [x] 6b.3 Implement each family whose frames are established as one experimental pack or driver with the VID:PIDs from the tables (lighting modes, per-key colour where present, battery, polling rate). Verify with pack examples and `lightsmith dev pack check`.
+- [x] 6b.3 Implement each family whose frames are established as one experimental pack or driver with the VID:PIDs from the tables (lighting modes, per-key colour where present, battery, polling rate). Verify with pack examples and `orlum dev pack check`.
 - [x] 6b.4 List the read-only checks for the owner's agent in `docs/hardware-inventory.md`.
 
 ## 7. Contracts, docs and merge

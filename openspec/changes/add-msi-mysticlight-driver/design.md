@@ -2,7 +2,7 @@
 
 ## Context
 
-mvp-03 left vendor HID drivers as a placeholder (task group 8) until the owner's hardware was known. `docs/hardware-inventory.md` now shows one candidate: MSI Mystic Light at `0db0:0076`, interface 0, usage page `0xFF00` usage `0x01`. The driver plugs into the existing `Detector`/`Device` traits (`crates/lightsmith-drivers/src/lib.rs`) and `HidTransport` (`src/hid/transport.rs`); `src/hid/lamparray.rs` is the model for structure. Porting rule: `AGENTS.md` and docs/PLAN.md §18c.
+mvp-03 left vendor HID drivers as a placeholder (task group 8) until the owner's hardware was known. `docs/hardware-inventory.md` now shows one candidate: MSI Mystic Light at `0db0:0076`, interface 0, usage page `0xFF00` usage `0x01`. The driver plugs into the existing `Detector`/`Device` traits (`crates/orlum-drivers/src/lib.rs`) and `HidTransport` (`src/hid/transport.rs`); `src/hid/lamparray.rs` is the model for structure. Porting rule: `AGENTS.md` and docs/PLAN.md §18c.
 
 ## Goals / Non-Goals
 
@@ -30,7 +30,7 @@ Upstream keys zone layouts on the DMI board name. The service runs as LocalSyste
 ### D4. Read-modify-write shadow report
 The driver keeps the last report read from the controller as a shadow buffer. Each operation edits only lighting fields in a copy, validates id and length, sends it, and adopts the copy as the new shadow on success. The save flag byte is forced to "do not save" on every write. This gives the "byte-for-byte" guarantee by construction.
 
-### D5. Mapping onto the Lightsmith model
+### D5. Mapping onto the Orlum model
 - Single-colour areas (onboard, JRGB) are 1-LED zones; ARGB headers are linear zones with their LED count, resizable if the report carries a count.
 - `write_frame` (Direct / static colours): per-LED data where the variant has a direct per-LED report; otherwise each zone is set to its hardware static mode with the frame's first colour for that zone, and `caps.per_led` is false.
 - `set_mode`: applies the hardware mode to all zones; params `speed`, `brightness`, `color`/`color2` as the mode supports.
@@ -40,7 +40,7 @@ The driver keeps the last report read from the controller as a shadow buffer. Ea
 *Implementation (761 variant):*
 - Zones `JAF`, `JARGB 1`, `JARGB 2`, `JARGB 3` (upstream order), each linear and resizable `0..=240` (the per-LED report carries an LED count). The initial length is the LED count read from the setup report (row byte 16); on the owner's board it is 0 for all four, as left by OpenRGB, so the owner must resize the zones to the connected LEDs.
 - Modes: `Direct` only, per-LED (`caps.per_led = true`). Upstream's 761 controller implements no hardware effects (`SetMode` is a no-op), so none are exposed; `hardware_modes = false`.
-- Writes: `set_mode(Direct)` and `write_frame` first send the `0x50` setup report **only if** the desired copy differs from the shadow. The desired copy is the shadow with, for the four header rows only, bytes 1–15 set to upstream's direct template (`09 ff 00 00 00 ff 00 00 00 ff ff ff ff 03 15`, identical to what the board reports now) and byte 16 set to the zone length; the trailing byte 289 (presumed save flag by analogy with the other variants; read as `00`) is forced to 0. Rows 4–17 are never changed (upstream zeroes rows 4–16 instead; Lightsmith keeps them as read). Then one `0x51` report (727 bytes: `51 09 hdr0 hdr1 00 00 count rgb×240`, `hdr0/hdr1` = `08/00` JAF, `04/00..02` JARGB 1-3) per non-empty zone whose content changed. `resize_zone` sends nothing itself; the new count goes out in the setup report before the next per-LED report.
+- Writes: `set_mode(Direct)` and `write_frame` first send the `0x50` setup report **only if** the desired copy differs from the shadow. The desired copy is the shadow with, for the four header rows only, bytes 1–15 set to upstream's direct template (`09 ff 00 00 00 ff 00 00 00 ff ff ff ff 03 15`, identical to what the board reports now) and byte 16 set to the zone length; the trailing byte 289 (presumed save flag by analogy with the other variants; read as `00`) is forced to 0. Rows 4–17 are never changed (upstream zeroes rows 4–16 instead; Orlum keeps them as read). Then one `0x51` report (727 bytes: `51 09 hdr0 hdr1 00 00 count rgb×240`, `hdr0/hdr1` = `08/00` JAF, `04/00..02` JARGB 1-3) per non-empty zone whose content changed. `resize_zone` sends nothing itself; the new count goes out in the setup report before the next per-LED report.
 - `min_frame_interval` is 50 ms.
 
 ## Risks / Trade-offs

@@ -2,19 +2,19 @@
 
 ## Why
 
-After mvp-02 and mvp-03, Lightsmith can set static colors and hardware modes on real
+After mvp-02 and mvp-03, Orlum can set static colors and hardware modes on real
 devices, but it cannot animate anything itself, and everything is forgotten when the
-daemon restarts. Phase P3 (docs/PLAN.md §15) makes Lightsmith useful day to day: a
+daemon restarts. Phase P3 (docs/PLAN.md §15) makes Orlum useful day to day: a
 rainbow wave runs across all devices, the lighting survives a reboot, and named
 profiles can be saved and loaded. mvp-05 (agent/MCP) builds its effect and profile
 tools on top of this, so it has to land first.
 
 ## What Changes
 
-- **Effect framework** in `lightsmith-effects`: an `Effect` trait (typed parameter
+- **Effect framework** in `orlum-effects`: an `Effect` trait (typed parameter
   specs, parameter setting, rendering into linear f32 RGB over LED positions) and five
   built-in effects: `static`, `breathing`, `spectrum-cycle`, `rainbow-wave`, `gradient`.
-- **Effect host** in `lightsmith-engine`: implements mvp-02's `EffectProvider` hook
+- **Effect host** in `orlum-engine`: implements mvp-02's `EffectProvider` hook
   and pushes frames through its `FrameSink` handles. A dedicated render thread ticks at a configurable rate (default 60 Hz)
   only while at least one device has an `Effect` source, and sleeps with no wakeups
   otherwise. Devices running the same effect with the same parameters share one
@@ -47,12 +47,12 @@ tools on top of this, so it has to land first.
   (defined by mvp-02): set by `profiles.load`, cleared by any later `state.*`
   mutation.
 - **Files written by the service**: under the service, `state.toml` and profiles are
-  written by the LocalSystem service into `%ProgramData%\Lightsmith\`, including
+  written by the LocalSystem service into `%ProgramData%\Orlum\`, including
   profiles saved by any interactive user over IPC. They inherit the data directory's
-  ACL, which `lightsmithd install` (mvp-02) sets.
-- **CLI**: `lightsmith effect list`, `lightsmith effect apply <effect> <selector>
-  [--param k=v]... [--brightness B]`, `lightsmith --standalone effect run ...` (blocks
-  until Ctrl+C), and `lightsmith profile list|load|save [--force]|delete`.
+  ACL, which `orlumd install` (mvp-02) sets.
+- **CLI**: `orlum effect list`, `orlum effect apply <effect> <selector>
+  [--param k=v]... [--brightness B]`, `orlum --standalone effect run ...` (blocks
+  until Ctrl+C), and `orlum profile list|load|save [--force]|delete`.
 - **Performance budget**: < 1% CPU at 60 fps with about 500 LEDs, guarded by
   `criterion` benchmarks.
 
@@ -80,11 +80,11 @@ tools on top of this, so it has to land first.
 ### New Capabilities
 - `effects`: the software effect framework, the built-in effects, the auto-generated
   layout, the engine's effect host and render tick, `state.set_effect` and
-  `effects.list`, the `lightsmith effect` CLI commands, and the
+  `effects.list`, the `orlum effect` CLI commands, and the
   effect performance budget.
 - `state-persistence`: `state.toml` autosave, restore and corruption handling, the
   `[effects]` config keys, named profiles (`profiles.*` IPC, `profile.changed`,
-  setting and clearing `active_profile`, the `lightsmith profile` CLI commands).
+  setting and clearing `active_profile`, the `orlum profile` CLI commands).
 
 ### Modified Capabilities
 <!-- None: the capabilities of mvp-01..03 are consumed, not changed. -->
@@ -92,24 +92,24 @@ tools on top of this, so it has to land first.
 ## Impact
 
 - **Crates:**
-  - `lightsmith-effects`: trait, param specs and built-ins.
-  - `lightsmith-engine`: effect host, layout, the persistence store and the profile
+  - `orlum-effects`: trait, param specs and built-ins.
+  - `orlum-engine`: effect host, layout, the persistence store and the profile
     store.
-  - `lightsmith-proto`: request and result types for `state.set_effect`,
+  - `orlum-proto`: request and result types for `state.set_effect`,
     `effects.list`, `profiles.*` and the `profile.changed` payload.
-  - `lightsmith-client`: typed calls for those methods.
-  - `lightsmith-cli`: the `effect` and `profile` commands.
-  - `lightsmith-core`: the shared wire types `ParamSpec`, `ParamValue`, `EffectInfo`,
+  - `orlum-client`: typed calls for those methods.
+  - `orlum-cli`: the `effect` and `profile` commands.
+  - `orlum-core`: the shared wire types `ParamSpec`, `ParamValue`, `EffectInfo`,
     `LinearRgb` and `LedPos` live here (config.yaml contract), defined by mvp-01. This
     change uses them as they are and defines none of them.
-  - `lightsmithd`: restores at start and flushes at shutdown, in both service and
+  - `orlumd`: restores at start and flushes at shutdown, in both service and
     `run` mode.
 - **Dependencies** (latest majors, edition 2024): `palette` (Oklab/HSV), `toml` and
   `serde` (already in the workspace), and dev-only `insta`, `criterion` and
   `tempfile`.
-- **Files** (in the data directory: `%ProgramData%\Lightsmith\` for the service,
-  `%LOCALAPPDATA%\Lightsmith\` for `lightsmithd run` and standalone,
-  `LIGHTSMITH_HOME` overrides both): `state.toml` and `profiles\<name>.toml`, written
+- **Files** (in the data directory: `%ProgramData%\Orlum\` for the service,
+  `%LOCALAPPDATA%\Orlum\` for `orlumd run` and standalone,
+  `ORLUM_HOME` overrides both): `state.toml` and `profiles\<name>.toml`, written
   by this change, plus timestamped `state.toml.*.bak` files after corruption.
   `config.toml` is only read (admin-writable, owned by mvp-02's loader).
 - **Relies on:**

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets Lightsmith drive the MSI Mystic Light motherboard RGB controller over USB HID
+Lets Orlum drive the MSI Mystic Light motherboard RGB controller over USB HID
 without ever damaging or permanently reconfiguring the board.
 
 ## ADDED Requirements
@@ -83,5 +83,5 @@ The driver SHALL never set the controller's save/persist flag in any report, and
 - **THEN** it fails with `unsupported` and no report is sent
 
 #### Scenario: Power cycle restores the board's own settings
-- **WHEN** the machine is power cycled after Lightsmith drove the controller
-- **THEN** the controller shows the lighting stored before Lightsmith ran
+- **WHEN** the machine is power cycled after Orlum drove the controller
+- **THEN** the controller shows the lighting stored before Orlum ran

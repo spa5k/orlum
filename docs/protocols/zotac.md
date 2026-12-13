@@ -1,6 +1,6 @@
 # Zotac protocol notes
 
-Research notes for Lightsmith (clean-room, written from open-source drivers only; nothing
+Research notes for Orlum (clean-room, written from open-source drivers only; nothing
 has been tested on hardware and no Zotac software was downloaded). Zotac GPU lighting
 ("Spectra", PCI subsystem vendor `19da`) exists in three controller generations, all driven
 over the card's I²C/SMBus with a single flat register address `0xA0` (Turing and V2) or a
@@ -12,7 +12,7 @@ The V2 protocol is the richest (two independent idle/active configs, up to 5 zon
 external LED-strip zone, 14 effect modes, a firmware-version string used as the device
 key) and covers the RTX 30 and RTX 40 detection tables; Turing is a tiny 8-byte protocol;
 Blackwell is newly reverse-engineered (2026) and only covers three RTX 50 boards. Best
-first implementation for Lightsmith: V2 (largest coverage, per-zone modes), then Turing
+first implementation for Orlum: V2 (largest coverage, per-zone modes), then Turing
 (trivial), then Blackwell (needs strict write pacing).
 
 ## Sources
@@ -244,7 +244,7 @@ from "Firestorm V5.0.0.012E reverse engineering" performed upstream.)
 | V2 version → zone map | High | explicit data table in OpenRGB; will need extending for new cards |
 | Blackwell register map, pacing, commit | Medium | very recent (2026) OpenRGB driver, single source, small detection table |
 | Detection tables (PCI ids) | High | taken verbatim from the OpenRGB `pci_ids.h` and detectors |
-| NVAPI I²C transport works for these cards on Windows | Medium | OpenRGB runs this path in production; Lightsmith's own NVAPI layer is unproven |
+| NVAPI I²C transport works for these cards on Windows | Medium | OpenRGB runs this path in production; Orlum's own NVAPI layer is unproven |
 
 ## Implementation recommendation
 

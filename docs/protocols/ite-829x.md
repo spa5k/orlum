@@ -9,7 +9,7 @@ all on ITE VID `048d`:
   commands plus 65-byte data writes. PIDs `0x6004`, `0x6006`, `0x600A`, `0x600B`, `0xCE00`; the board
   revision is distinguished by the USB `bcdDevice` (0x0002 = rev 0.02, 0x0003 = rev 0.03).
 - **ITE 829x** (rev 0.03): per-key 6×20 matrix driven by 6-byte feature reports with report id `0xCC`
-  (PID `0x8910`). A separate save-to-BIOS command exists — Lightsmith must never send it.
+  (PID `0x8910`). A separate save-to-BIOS command exists — Orlum must never send it.
 - **ITE 8297** lightbar / **Clevo lightbar** (`0x8297`, and the Clevo `0x7001` variant based on ITE
   8291 rev 0.03): single-LED strips above the keyboard.
 
@@ -68,7 +68,7 @@ same wire format with the permissive tag, so nothing of value is lost by not por
 
 Brands per PID are approximations: the same barebone board ships under many names (a TongFang `ce00`
 board can be an XMG, a TUXEDO, an Eluktronics or a Mechrevo depending on region). The PID plus
-`bcdDevice` is what Lightsmith should key on, never the marketing brand. No ITE-family MSI keyboard
+`bcdDevice` is what Orlum should key on, never the marketing brand. No ITE-family MSI keyboard
 appears in any source used here — MSI laptops in OpenRGB use SteelSeries/other silicon.
 
 ## Protocol families
@@ -119,7 +119,7 @@ spark/fireworks. Colour byte: `0x01`–`0x07` = palette slots (set via `0x14`), 
 by tooling). Brightness `0x00`–`0x32`; avell documents discrete steps `0x08/0x16/0x24/0x32` in its UI.
 
 **SAVE TO FLASH:** byte 7 of the `0x08` control packet is a save flag (`0x01` = persist the effect to
-the controller's flash, `0x00` = volatile). Lightsmith must always send `0x00` here. No other command
+the controller's flash, `0x00` = volatile). Orlum must always send `0x00` here. No other command
 in this family writes flash.
 
 Rev differences: the wire format above is identical for rev `0x02` and `0x03` in the sources used;
@@ -154,7 +154,7 @@ the user colour for breathing/blink. Direct per-key colour is simply a stream of
 140 keys per full keyboard refresh.
 
 **SAVE TO BIOS/EEPROM:** command `0x20` with `0x01` persists the current keyboard state into the EC/BIOS
-(cleared with `0x20 0x00`). Lightsmith must never send `0x20`. Everything else is volatile.
+(cleared with `0x20 0x00`). Orlum must never send `0x20`. Everything else is volatile.
 
 ### ITE 8297 lightbar (`048d:8297`)
 
@@ -202,7 +202,7 @@ via WMI** (Uniwill WMI EC interface). Known registers (TUXEDO `uniwill_interface
 GPL-2.0-or-later): `0x078C` keyboard status (bit `0x10` = apply/reset sub-command), `0x0767` RGB mode
 (bit `0x20` = apply colour, bit `0x80` = rainbow), `0x1801` max brightness, `0x1802`/`0x1803`/`0x1805`/
 `0x1808` white/red/green/blue immediate brightness, discrete-mode registers per model family. This is
-an EC/firmware surface, not HID; it requires Lightsmith's WMI backend and per-model caution, and the
+an EC/firmware surface, not HID; it requires Orlum's WMI backend and per-model caution, and the
 "apply" bits are effectively save-like state transitions (they persist until changed again, though not
 across firmware resets). Treat as a separate project phase.
 
@@ -231,7 +231,7 @@ device database or SDK DLL is reported for this note.
 
 ## Implementation recommendation
 
-Almost everything here fits Lightsmith's data-driven protocol-pack model:
+Almost everything here fits Orlum's data-driven protocol-pack model:
 
 - ITE 8291: two packet templates (8-byte control, 65-byte row data) plus a small "multi-write
   sequence" rule (control `0x16 <row>` then row data ×6) and a column-reorder (RGB→BGR split into three

@@ -36,7 +36,7 @@ Open-source code and protocol documents:
 - Linux kernel `drivers/hwmon/aquacomputer_d5next.c`
   (https://raw.githubusercontent.com/torvalds/linux/master/drivers/hwmon/aquacomputer_d5next.c)
   — reference only. Header: **`// SPDX-License-Identifier: GPL-2.0+`** (= GPL-2.0-or-later;
-  portable under Lightsmith's rule, but used here as a spec, not ported). Authoritative device
+  portable under Orlum's rule, but used here as a spec, not ported). Authoritative device
   table (all PIDs), sensor/ctrl offsets for every device incl. High Flow Next, Leakshield,
   Aquaero, CRC-16/USB comment ("Init and xorout value for CRC-16/USB is 0xffff"), save/secondary
   report bytes, 200 ms ctrl-report pacing, Leakshield dual-interface caveat.
@@ -57,7 +57,7 @@ Open-source code and protocol documents:
 - leoratte/aquacomputer_quadro-hwmon — https://github.com/leoratte/aquacomputer_quadro-hwmon
   (**GPL-2.0-only** per the repo licence file, despite being "based on aquacomputer_d5next";
   superseded by the in-kernel driver) — historical cross-check for Quadro sensor offsets. Under
-  Lightsmith's porting rule this specific repository must not be ported; used as a source of
+  Orlum's porting rule this specific repository must not be ported; used as a source of
   facts only.
 - OpenRGB (local clone `D:\LightsmithRE\_src\OpenRGB` @ `fbe93df`, 2026-12-12): grep for
   `aqua`/`Aqua` across `Controllers/` returns **no matches** — OpenRGB implements no Aqua
@@ -155,7 +155,7 @@ succession). Do not run concurrent feature-report operations on one handle: two 
 GET_FEATUREs made devices fail with EPIPE and stay wedged until a USB reset (aquapx, learned on
 hardware) — serialize whole read-modify-write cycles.
 
-**Persistence semantics (critical for Lightsmith):**
+**Persistence semantics (critical for Orlum):**
 
 - Writing config `0x03` alone = **volatile**: the change applies immediately but is not
   persisted across power loss (aquapx `NoSave` mode, used deliberately to avoid EEPROM wear;
@@ -212,7 +212,7 @@ Effect selector values decoded from the 21 captures:
   speculates direct/AMBIENTpx addressing would go through the vendor WinUSB interface. Do not
   attempt.
 - Keep-alive: none (config store holds state; status report arrives on its own every second).
-- SAVE TO FLASH: the `0x02` save report is the flash commit — Lightsmith must not send it in
+- SAVE TO FLASH: the `0x02` save report is the flash commit — Orlum must not send it in
   normal operation; write `0x03` only.
 - Non-lighting on the same family: coolant temp at `0x57`; pump/fan sensor blocks at `0x6C` /
   `0x5F`; 8 software temp sensors from `0x3F`; +12 V rail at `0x37`, +5 V at `0x39`; pump/fan
@@ -282,7 +282,7 @@ Sensor-only in every public source: pressure (adjusted/min/target/max around off
 volume/fill (311/313). **Two HID interfaces: one enumerates as a keyboard** (kernel explicitly
 skips it) — detection must select the sensor interface. A community forum report states the
 Leakshield has no addressable-lighting passthrough even in aquasuite; treat as a
-non-lighting device for Lightsmith.
+non-lighting device for Orlum.
 
 ### 7. Aquaero (0c70:f001) — lighting unmapped, special transport rules
 
@@ -291,7 +291,7 @@ Config report id **`0x0B`**, 2707 bytes, **no checksum**; a different secondary 
 min/max-power and source fields; presets at `0x55C`. Three HID collections are enumerated
 ("aquaero keyboard/mouse", "aquaero System Control", and the real "aquaero Device") — only the
 one whose second top-level collection is absent or of type 0 is the sensor device. Lighting
-output configuration is not publicly mapped. Listed for detection safety, not as a Lightsmith
+output configuration is not publicly mapped. Listed for detection safety, not as an Orlum
 target.
 
 ## Vendor software
@@ -344,7 +344,7 @@ Nothing in this file has been tested on hardware by the author.
   1. **D5 Next** (`0c70:f00e`) — feature-report driver: GET `0x03` (809 B) → mandatory CRC
      self-check → patch offsets 237/663/706/708 (+239 for on/off) → CRC recompute → SET `0x03`.
      Colour model is HSV, so the driver converts RGB→HSV internally. Map the 14 decoded effects
-     onto Lightsmith hardware modes; expose only the colour-less ones as effects. Never send
+     onto Orlum hardware modes; expose only the colour-less ones as effects. Never send
      `0x02` in normal operation; write ≤ once per user action, not per animation frame (the
      store is flash-backed even when volatile).
   2. **High Flow Next** (`0c70:f012`) — same driver shape with the 48-record block/record
@@ -358,7 +358,7 @@ Nothing in this file has been tested on hardware by the author.
   before every write (never write a cached config); serialize all feature-report access behind
   one mutex per device; keep ≥200 ms between config operations; patch only documented offsets;
   refuse to write if the read CRC fails (layout mismatch = refuse, as aquapx does); never write
-  fan-curve regions from Lightsmith's lighting path; never send the save report automatically.
+  fan-curve regions from Orlum's lighting path; never send the save report automatically.
 - **Do not implement**: per-LED writes anywhere (undocumented), Octo/Farbwerk/Farbwerk 360/
   Aquaero lighting (nothing to implement against), Leakshield lighting (none exists per public
   sources), and any write to the D5 Next's WinUSB vendor interface (undocumented).

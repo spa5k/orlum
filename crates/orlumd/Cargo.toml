@@ -1,0 +1,43 @@
+[package]
+name = "orlumd"
+description = "The Orlum daemon / Windows service."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+orlum-core = { workspace = true, features = ["logging"] }
+orlum-engine.workspace = true
+orlum-effects.workspace = true
+orlum-drivers.workspace = true
+orlum-proto = { workspace = true, features = ["tokio"] }
+orlum-client.workspace = true
+clap.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-service.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_System_Registry",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_SystemServices",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[[bin]]
+name = "orlumd"
+path = "src/main.rs"

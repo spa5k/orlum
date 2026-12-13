@@ -10,7 +10,7 @@ USB vendor control transfers addressed by a 16-bit "wIndex address space" instea
 small dedicated driver. The GA II Trinity AIO coolers (Nuvoton `0416:7373`/`7371`) use plain 64-byte
 HID mode packets. Fan PWM on the hubs is documented by liquidctl (GPL-3.0-or-later) with
 per-family speed-byte formulas; lighting is documented by OpenRGB (all files GPL-2.0-or-later
-except the Uni Hub SL driver, which is GPL-2.0-only — facts recorded here, but Lightsmith must not
+except the Uni Hub SL driver, which is GPL-2.0-only — facts recorded here, but Orlum must not
 port that file). Recommended priority: SL/AL V2 + SL Infinity hubs first, then Strimer L Connect,
 then Trinity, then the legacy control-transfer hubs.
 
@@ -62,7 +62,7 @@ Open-source code (read from local clones of the upstream repositories):
 
   **Licensing summary:** every OpenRGB Lian Li file used here is `GPL-2.0-or-later` **except** the
   four `LianLiUniHubSLController/` files (Uni Hub SL, PID `0cf2:a100` fw v1.8), which are
-  `GPL-2.0-only`. Lightsmith may port code from the GPL-2.0-or-later files; for the SL driver it may
+  `GPL-2.0-only`. Orlum may port code from the GPL-2.0-or-later files; for the SL driver it may
   only reuse the recorded facts (ids, offsets, values), not the code.
 
 - Upstream project referenced by the liquidctl driver: EightB1ts/uni-sync — https://github.com/EightB1ts/uni-sync (original finder of hub PIDs, PWM commands and speed-byte formulas).

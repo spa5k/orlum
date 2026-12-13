@@ -4,15 +4,15 @@ Ordered so that each group is useful on its own: groups 1–3 give enumerate →
 
 ## 1. Crate and enumeration
 
-- [x] 1.1 Add the `lightsmith-support` library crate to the workspace (edition 2024, GPL-3.0-or-later, SPDX headers, `#![forbid(unsafe_code)]` in its portable modules), update the crate map in `AGENTS.md` and the Linux build list in CI. Verify `cargo build --workspace` on Windows and `cargo build -p lightsmith-support` on Linux.
-- [x] 1.2 Define the `lightsmith.support.v1` data types for enumeration (design D3) with serde and stable field ordering. Verify with snapshot tests from fixture data built out of `docs/hardware-inventory.md`. (tests deferred per owner)
+- [x] 1.1 Add the `orlum-support` library crate to the workspace (edition 2024, GPL-3.0-or-later, SPDX headers, `#![forbid(unsafe_code)]` in its portable modules), update the crate map in `AGENTS.md` and the Linux build list in CI. Verify `cargo build --workspace` on Windows and `cargo build -p orlum-support` on Linux.
+- [x] 1.2 Define the `orlum.support.v1` data types for enumeration (design D3) with serde and stable field ordering. Verify with snapshot tests from fixture data built out of `docs/hardware-inventory.md`. (tests deferred per owner)
 - [x] 1.3 Implement Windows enumeration (SetupAPI/CfgMgr properties, hidapi collections and report descriptor, report ids and sizes, driver binding) without issuing any report request; move the reusable parts of the `hid-inventory` example here. Verify on the owner's machine that the output for the six inventoried devices matches the inventory, and by code review that no GET/SET report call is reachable from this path.
-- [x] 1.4 Add `lightsmith support enumerate` (selection by `--vid/--pid`, device id, or summary list; human table and `--json`; `not_found`). Verify with CLI tests using an injected fake enumerator. (tests deferred per owner)
+- [x] 1.4 Add `orlum support enumerate` (selection by `--vid/--pid`, device id, or summary list; human table and `--json`; `not_found`). Verify with CLI tests using an injected fake enumerator. (tests deferred per owner)
 
 ## 2. Redaction and sessions
 
 - [x] 2.1 Implement the redaction engine (per-session HMAC salt; serials, container ids, port chains, instance paths; user, machine, profile paths, SIDs, MAC, IP, e-mail) and the leftover scan over text and binary (UTF-8 and UTF-16LE). Verify with unit tests for each rule, cross-session unlinkability, and a planted leftover that makes the scan fail. (tests deferred per owner)
-- [x] 2.2 Implement sessions: folder layout, `session.json` (schema, device key, salt, consent log, versions), `support session start|list|clean` with `consent_required` on `--all` without `--yes`. Verify with tests under `LIGHTSMITH_HOME`. (tests deferred per owner)
+- [x] 2.2 Implement sessions: folder layout, `session.json` (schema, device key, salt, consent log, versions), `support session start|list|clean` with `consent_required` on `--all` without `--yes`. Verify with tests under `ORLUM_HOME`. (tests deferred per owner)
 - [x] 2.3 Implement `support mark` (latest-session default, kinds, UTC + monotonic timestamps, `not_found` without a session). Verify with tests. (tests deferred per owner)
 
 ## 3. Bundle, review, report
@@ -52,9 +52,9 @@ Ordered so that each group is useful on its own: groups 1–3 give enumerate →
 
 ## 8. Contributor scaffolding
 
-- [x] 8.1 Add the driver template under `crates/lightsmith-drivers/templates/hid_driver/` (module, protocol, device, golden test, protocol notes) following the structure of `hid/msi_mysticlight`. Verify that an instantiated template compiles and passes clippy and the SPDX check. (tests deferred per owner)
-- [x] 8.2 Implement `lightsmith dev pcap2golden` in the recording transport's format. Verify by round-tripping: golden files from a fixture session replay green against a tiny test driver. (tests deferred per owner)
-- [x] 8.3 Implement `lightsmith dev new-driver` (candidate-marked constants, `unsupported` status, no detector registration, path and overwrite guards). Verify in a scratch checkout: scaffold, `cargo build`, `cargo test`, `pwsh tools/check-spdx.ps1`, and that `HID_DETECTORS` is unchanged. (tests deferred per owner)
+- [x] 8.1 Add the driver template under `crates/orlum-drivers/templates/hid_driver/` (module, protocol, device, golden test, protocol notes) following the structure of `hid/msi_mysticlight`. Verify that an instantiated template compiles and passes clippy and the SPDX check. (tests deferred per owner)
+- [x] 8.2 Implement `orlum dev pcap2golden` in the recording transport's format. Verify by round-tripping: golden files from a fixture session replay green against a tiny test driver. (tests deferred per owner)
+- [x] 8.3 Implement `orlum dev new-driver` (candidate-marked constants, `unsupported` status, no detector registration, path and overwrite guards). Verify in a scratch checkout: scaffold, `cargo build`, `cargo test`, `pwsh tools/check-spdx.ps1`, and that `HID_DETECTORS` is unchanged. (tests deferred per owner)
 
 ## 9. GitHub side and wrap-up
 
@@ -62,4 +62,4 @@ Ordered so that each group is useful on its own: groups 1–3 give enumerate →
 - [ ] 9.2 Create the labels (documented `gh label create` commands in the maintainer guide; the owner runs them). Verify with `gh label list`. (commands documented in docs/device-support/maintainers.md; creating GitHub labels is owner step, not run)
 - [x] 9.3 Write `docs/device-support/maintainers.md` (triage, bundle verification, licence check and the OpenRGB rule, protocol notes, scaffolding, golden tests, hardware confirmation, write-path safety review, credit) and add `docs/protocols/README.md` describing the notes format. Verify by walking the guide with the SC900 Pro session as a dry run.
 - [x] 9.4 Update `docs/cli.md` (support and dev commands, consent flags, reasons) and `README.md` ("Help us support your device"). Verify the commands as written.
-- [x] 9.5 Run the CI commands from `AGENTS.md` and the Linux portable build including `lightsmith-support`. Verify all pass. (Windows CI gates passed; `cargo-deny` not installed locally — all new crate licences verified against `deny.toml`; Linux cross-target checked by cfg audit)
+- [x] 9.5 Run the CI commands from `AGENTS.md` and the Linux portable build including `orlum-support`. Verify all pass. (Windows CI gates passed; `cargo-deny` not installed locally — all new crate licences verified against `deny.toml`; Linux cross-target checked by cfg audit)

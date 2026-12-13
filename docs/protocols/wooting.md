@@ -135,7 +135,7 @@ Per-key direct: either one full frame per update (preferred; one report), or per
 ## Vendor software
 
 - **Wootility** (vendor configurator, wooting.io) — download page is JS-rendered; no static download URL could be extracted with curl (one attempt), so it was **not downloaded**. Wootility is Electron-based; its device database (if any) was therefore not inspected. Not required: the RGB SDK is open source and Wootility uses the same protocol.
-- **wooting-rgb-sdk** (the vendor's own SDK, MPL-2.0) — prebuilt `wooting-rgb-sdk.dll` ships in the repo's GitHub releases with exported C functions `wooting_rgb_...` / `wooting_usb_...` (see header list above; e.g. `wooting_usb_send_buffer_v1/v2/v3`, `wooting_usb_send_feature`, `wooting_usb_get_device_meta`, `wooting_rgb_direct_set_key`, `wooting_rgb_array_update_keyboard`, `wooting_rgb_reset_rgb`). Licence terms: MPL-2.0 (file-level copyleft; usable as a dynamic dependency). Lightsmith will not need it — the protocol above is complete — but it is the loadable-vendor-DLL fallback if ever required.
+- **wooting-rgb-sdk** (the vendor's own SDK, MPL-2.0) — prebuilt `wooting-rgb-sdk.dll` ships in the repo's GitHub releases with exported C functions `wooting_rgb_...` / `wooting_usb_...` (see header list above; e.g. `wooting_usb_send_buffer_v1/v2/v3`, `wooting_usb_send_feature`, `wooting_usb_get_device_meta`, `wooting_rgb_direct_set_key`, `wooting_rgb_array_update_keyboard`, `wooting_rgb_reset_rgb`). Licence terms: MPL-2.0 (file-level copyleft; usable as a dynamic dependency). Orlum will not need it — the protocol above is complete — but it is the loadable-vendor-DLL fallback if ever required.
 - **wooting-analog-sdk** (MPL/other, separate project) — for analog key values, not lighting.
 
 ## Confidence
@@ -155,7 +155,7 @@ Per-key direct: either one full frame per update (preferred; one report), or per
 
 ## Implementation recommendation
 
-- **Real code, not a plain template pack** — but small and self-contained. A single Wooting driver can cover all three generations: the differences are (a) transport wrapper (129 B + CRC + mem map + gamma vs 257 B RGB565 vs 2046 B numbered), (b) per-model matrix size, (c) the shared 8-byte command channel. No keep-alive, no flash writes, init-once/reset-on-close — a perfect fit for Lightsmith's safety model.
+- **Real code, not a plain template pack** — but small and self-contained. A single Wooting driver can cover all three generations: the differences are (a) transport wrapper (129 B + CRC + mem map + gamma vs 257 B RGB565 vs 2046 B numbered), (b) per-model matrix size, (c) the shared 8-byte command channel. No keep-alive, no flash writes, init-once/reset-on-close — a perfect fit for Orlum's safety model.
 - Per-key direct colours come free with the full-frame path (build the whole matrix each frame; 60 Hz is trivial at 257 bytes). The per-key feature commands are only useful for single-key touches.
 - VID `03eb` legacy support is optional (old firmware only); VID `31e3` with usage-page-driven generation choice is the main target. Skip the UwU non-RGB PID `1500`.
 - Read battery/polling etc. through the analog SDK domain if ever needed — the RGB protocol exposes only the layout byte (command 19).

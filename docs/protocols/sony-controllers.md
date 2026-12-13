@@ -157,7 +157,7 @@ The kernel driver switches on the HID bus type instead.
 No save-to-flash, EEPROM, or firmware-update command is documented in any of the sources. All lighting
 changes are volatile and revert when the pad is turned off, re-paired, or connected to a console. The
 DualSense "power save control" byte (offset `0x0A` in the common section, valid via flag 1 bit1) is not
-a save command; Lightsmith should leave it `0x00`.
+a save command; Orlum should leave it `0x00`.
 
 ## Vendor software
 

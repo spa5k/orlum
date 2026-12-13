@@ -17,22 +17,22 @@
 ## Decisions
 
 ### D1. Runs in the user's CLI process, in a new library crate
-`lightsmith-support` holds the logic; `lightsmith-cli` exposes it as `support …`, `lightsmith-mcp` as tools. No daemon, no IPC method: enumeration needs no hardware ownership, sessions are personal files, and nothing here should run as LocalSystem. Sessions live under the **user** root (`%LOCALAPPDATA%\Lightsmith\support\`, or `LIGHTSMITH_HOME`) even when the service is installed.
-*Alternative:* put it in `lightsmith-drivers`. Rejected: pcap parsing, zip and markdown rendering do not belong in the driver crate, and the MCP library needs it without the CLI binary.
+`orlum-support` holds the logic; `orlum-cli` exposes it as `support …`, `orlum-mcp` as tools. No daemon, no IPC method: enumeration needs no hardware ownership, sessions are personal files, and nothing here should run as LocalSystem. Sessions live under the **user** root (`%LOCALAPPDATA%\Orlum\support\`, or `ORLUM_HOME`) even when the service is installed.
+*Alternative:* put it in `orlum-drivers`. Rejected: pcap parsing, zip and markdown rendering do not belong in the driver crate, and the MCP library needs it without the CLI binary.
 
 ### D2. Three levels of contact with the device
 | Level | Command | What reaches the device | Consent |
 | --- | --- | --- | --- |
-| 0 Passive | `support enumerate`, everything in sessions/capture/analyze/bundle/report | Nothing from Lightsmith. Descriptors come from what Windows already cached at plug-in | none |
+| 0 Passive | `support enumerate`, everything in sessions/capture/analyze/bundle/report | Nothing from Orlum. Descriptors come from what Windows already cached at plug-in | none |
 | 1 Read | `support probe <device> --read-reports --yes` | GET_FEATURE / GET_INPUT for report ids the descriptor declares, at most 10 per second, each id once | flags |
 | 2 Replay | `support replay <session> --mark <label> --confirm-device <vid4>:<pid4> --accept-risk --yes` | Byte-identical copies of host-to-device reports captured from the vendor app under that mark | flags + D8 rules |
 
-There is no level that sends bytes invented by Lightsmith, the user or an agent. A missing consent flag is `invalid_params` with reason `consent_required` and a hint that states plainly what the flag allows. Level 0 never opens a HID handle for I/O; where a descriptor is only obtainable by opening the device, it opens with zero access rights (query only).
+There is no level that sends bytes invented by Orlum, the user or an agent. A missing consent flag is `invalid_params` with reason `consent_required` and a hint that states plainly what the flag allows. Level 0 never opens a HID handle for I/O; where a descriptor is only obtainable by opening the device, it opens with zero access rights (query only).
 
 ### D3. `support enumerate` output
 One JSON document (also saved as `enumerate.json` in a session):
 ```json
-{"tool":{"lightsmith":"0.x.y","schema":"lightsmith.support.v1"},
+{"tool":{"orlum":"0.x.y","schema":"orlum.support.v1"},
  "host":{"os":"Windows 11 26200","arch":"x64"},
  "device":{"bus":"hid","vid":"093a","pid":"522c","manufacturer":"Pixart","product":"SC900PRO",
            "serial":"redacted:7f3a91c2","usb":{"bcd_device":"0105","class":0,"speed":"full","port_chain":"redacted:1b44e0aa"},
@@ -41,16 +41,16 @@ One JSON document (also saved as `enumerate.json` in a session):
    "collections":[{"usage_page":"ff00","usage":"0001",
      "reports":{"input":[{"id":4,"bytes":64}],"output":[{"id":4,"bytes":64}],"feature":[{"id":5,"bytes":33}]}}],
    "report_descriptor_hex":"06 00 ff 09 01 a1 01 …"}],
- "lightsmith":{"known":false,"driver":null,"status":null},
+ "orlum":{"known":false,"driver":null,"status":null},
  "redactions":[{"field":"device.serial","rule":"serial"}]}
 ```
-Sources: SetupAPI/CfgMgr device properties, hidapi for collections and the (reconstructed) report descriptor, `HidP_GetCaps`/value caps for report sizes. Selection: `--vid/--pid`, a Lightsmith device id, or no argument to list every USB HID device in summary form (the same table as `docs/hardware-inventory.md`). Standard keyboards/mice with no vendor collection are listed but flagged `"vendor_interfaces": false`, because there is nothing to learn from them.
+Sources: SetupAPI/CfgMgr device properties, hidapi for collections and the (reconstructed) report descriptor, `HidP_GetCaps`/value caps for report sizes. Selection: `--vid/--pid`, an Orlum device id, or no argument to list every USB HID device in summary form (the same table as `docs/hardware-inventory.md`). Standard keyboards/mice with no vendor collection are listed but flagged `"vendor_interfaces": false`, because there is nothing to learn from them.
 
 ### D4. Sessions and marks
 `support session start <device> [--name <slug>]` creates `<root>\support\<yyyymmdd-hhmm>-<vid>-<pid>[-slug]\` with `session.json` (schema, device key, created, per-session redaction salt, consent log, tool versions) and `enumerate.json`, and prints the session id. `support mark [<session>] "<label>" [--kind normal|firmware|save]` appends `{t_utc, t_qpc, label, kind}` to `marks.jsonl`; without a session argument it uses the most recently started one. `kind` matters: `save` is for "Save to device/onboard memory" buttons and `firmware` for anything in an updater; both are analyzed but can never be replayed (D8) and `firmware` payloads never enter a bundle. Labels are free text the user or agent chooses ("DPI 800", "DPI 1600", "LED off"); the playbook teaches **one change per mark, two values per setting**. `support session list`, `support session clean <session>|--all [--yes]` (deletes; raw captures are large and sensitive).
 
 ### D5. Capture: guide first, automate where safe
-`support capture check` reports: USBPcap installed (service + `USBPcapCMD.exe`), Wireshark/tshark present, whether the shell is elevated, which root hub the target device hangs off, and the next step in words. Lightsmith does not install USBPcap.
+`support capture check` reports: USBPcap installed (service + `USBPcapCMD.exe`), Wireshark/tshark present, whether the shell is elevated, which root hub the target device hangs off, and the next step in words. Orlum does not install USBPcap.
 `support capture start <session> [--duration <s>]` runs `USBPcapCMD.exe` against that root hub, writing `capture.pcapng` in the session, in the foreground until Ctrl+C or the duration elapses; marks are made from a second terminal (or by the agent through MCP). It needs elevation: otherwise `permission_denied`/`not_elevated`. Not installed: `unsupported`/`usbpcap_not_installed` with the manual route in the hint.
 `support capture import <session> <file>` accepts a pcap/pcapng recorded by hand in Wireshark; marks are aligned by wall-clock time (both are UTC), with `--offset-ms` for clock corrections.
 *Alternative:* ship our own capture driver or use ETW USB tracing. Rejected: a kernel component is far beyond scope; ETW traces are harder to obtain and parse for end users. USBPcap is what OpenRGB contributors already use.
@@ -81,7 +81,7 @@ Output: `analysis.json` (machine-readable, stable ordering) and `notes.md` (a hu
 | SIDs, MAC addresses, IPv4/IPv6 addresses, e-mail addresses | `<sid>`, `<mac>`, `<ip>`, `<email>` |
 A final **leftover scan** searches every bundle file (including binary, as UTF-8 and UTF-16LE) for the current user name, machine name and the original serial strings; any hit fails the bundle (`internal`, with the file and offset) rather than shipping it.
 
-**Bundle.** `support bundle <session> [--include-pcap]` writes `bundle\`: `manifest.json`, `enumerate.json`, `analysis.json`, `notes.md`, `marks.json`, `probe.json` (if level 1 was used), `capture.filtered.pcapng` (optional), and `REVIEW.md`; then `lightsmith-support-<vid>-<pid>-<yyyymmdd>.zip` beside it. `manifest.json` has every file's size and SHA-256, tool version, consent log, and a statement of what was excluded.
+**Bundle.** `support bundle <session> [--include-pcap]` writes `bundle\`: `manifest.json`, `enumerate.json`, `analysis.json`, `notes.md`, `marks.json`, `probe.json` (if level 1 was used), `capture.filtered.pcapng` (optional), and `REVIEW.md`; then `orlum-support-<vid>-<pid>-<yyyymmdd>.zip` beside it. `manifest.json` has every file's size and SHA-256, tool version, consent log, and a statement of what was excluded.
 
 **Review.** `support review <session>` prints `REVIEW.md` content: the file list with sizes, every redaction with counts, what was left out (raw capture, other devices, standard input, firmware segments), any warnings, and the path to open the folder. `support review <session> --approve` records the bundle hash as approved in `session.json`. Rebuilding the bundle clears the approval. Approval is the human's act: it is not exposed over MCP, and the playbook forbids agents from passing the flag.
 
@@ -91,10 +91,10 @@ Purpose: confirm that "report X sets DPI to 1600" before a maintainer builds on 
 - Only from marks of kind `normal`. Segments flagged `possible_firmware` or `possible_save` are refused even if mis-labelled.
 - HID interfaces only; devices whose descriptors show a DFU interface or a bootloader VID/PID from the built-in list are refused.
 - At most one report per 20 ms and 64 reports per run; one mark per run.
-- `--confirm-device <vid4>:<pid4>` must match the connected device; `--accept-risk` and `--yes` are required; the command prints (stderr) a fixed warning that replaying vendor commands can change device settings and that Lightsmith cannot guarantee the device's reaction.
-- Takes the `Global\Lightsmith.HardwareOwner` mutex; if the service is driving this device the command fails with `ownership_conflict`.
+- `--confirm-device <vid4>:<pid4>` must match the connected device; `--accept-risk` and `--yes` are required; the command prints (stderr) a fixed warning that replaying vendor commands can change device settings and that Orlum cannot guarantee the device's reaction.
+- Takes the `Global\Orlum.HardwareOwner` mutex; if the service is driving this device the command fails with `ownership_conflict`.
 - Logged in the session's consent log and shown in the bundle.
-Lightsmith cannot know what an unknown device does with a report. The fence is therefore "only what the vendor's own software was seen doing in normal use", plus exclusion of the two kinds of action that are designed to be persistent.
+Orlum cannot know what an unknown device does with a report. The fence is therefore "only what the vendor's own software was seen doing in normal use", plus exclusion of the two kinds of action that are designed to be persistent.
 *Alternative:* allow hand-written or agent-written reports behind the same flags. Rejected by the safety rules: that is how devices get bricked.
 *Alternative:* no write path at all. Considered; kept because confirming a finding on the real device is what turns notes into a driver, and the fence is narrow.
 
@@ -122,8 +122,8 @@ These rules are advisory for an agent with a shell (it could ignore them), which
 The method is interoperability by observation: recording what the user's own device and lawfully used vendor app say to each other on the user's own machine, and describing the wire format. The kit and docs do not help circumvent protections, do not extract code, and the submission templates ask the contributor to confirm that. Laws differ by country and this is not legal advice; issues where a contributor reports having decompiled vendor software get the `legal-review` label and their findings are not used. Existing open-source knowledge is used under its licence: OpenRGB files tagged `GPL-2.0-or-later` may be ported with attribution; anything else is a reference for facts only if its licence allows, and otherwise is not read by the person writing the driver.
 
 ### D13. From session to draft driver (contributors)
-- `lightsmith dev pcap2golden <session> --out <dir>`: for each `normal` mark, writes a golden file of the host-to-device reports (and expected replies) in the recording `Transport`'s text format, named after the label.
-- `lightsmith dev new-driver <name> --from <session> --repo <checkout>`: copies the template in `crates/lightsmith-drivers/templates/hid_driver/` into `src/hid/<name>/` with the SPDX header, a detector for the session's VID/PID/usage page, a `protocol.rs` whose constants and report layouts are filled from `analysis.json` with every inferred field marked `// CANDIDATE:`, a device that reports status `unsupported` until `// TODO(driver)` items are done, golden tests wired to the `pcap2golden` output, and `docs/protocols/<vendor>-<model>.md` seeded from `notes.md`. It never registers the detector in `HID_DETECTORS`; a human does that in review.
+- `orlum dev pcap2golden <session> --out <dir>`: for each `normal` mark, writes a golden file of the host-to-device reports (and expected replies) in the recording `Transport`'s text format, named after the label.
+- `orlum dev new-driver <name> --from <session> --repo <checkout>`: copies the template in `crates/orlum-drivers/templates/hid_driver/` into `src/hid/<name>/` with the SPDX header, a detector for the session's VID/PID/usage page, a `protocol.rs` whose constants and report layouts are filled from `analysis.json` with every inferred field marked `// CANDIDATE:`, a device that reports status `unsupported` until `// TODO(driver)` items are done, golden tests wired to the `pcap2golden` output, and `docs/protocols/<vendor>-<model>.md` seeded from `notes.md`. It never registers the detector in `HID_DETECTORS`; a human does that in review.
 Both refuse to write outside `--repo` and never overwrite without `--force`.
 
 ### D14. GitHub side

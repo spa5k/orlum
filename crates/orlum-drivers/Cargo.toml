@@ -1,0 +1,90 @@
+[package]
+name = "orlum-drivers"
+description = "Driver contracts (Device, Detector, Bus, Transport) and the device drivers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+orlum-core.workspace = true
+serde.workspace = true
+tracing.workspace = true
+toml = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
+mdns-sd = { workspace = true, optional = true }
+aes-gcm = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+orlum-proto = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# hidapi is only built with its `windows-native` backend; other OSes get a stub HID bus.
+hidapi = { workspace = true, optional = true }
+windows = { workspace = true, optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Devices_Properties",
+    "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_Registry",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_System_JobObjects",
+] }
+
+[features]
+default = ["virtual", "hid", "net", "os-sensors", "smbus", "sdk"]
+virtual = []
+hid = ["dep:hidapi", "dep:windows", "dep:toml"]
+net = [
+    "dep:ureq",
+    "dep:serde_json",
+    "dep:mdns-sd",
+    "dep:windows",
+    "dep:toml",
+    "dep:aes-gcm",
+    "dep:hmac",
+    "dep:sha2",
+    "dep:getrandom",
+    "dep:zeroize",
+]
+# Read-only `os` bus: host load and NVIDIA (NVML) readings. Windows only.
+os-sensors = ["dep:windows"]
+# Experimental `smbus` bus (DIMM / motherboard lighting through PawnIO on Windows). Off
+# unless `[smbus] enabled = true`; the PawnIO backend is Windows only.
+smbus = ["dep:windows", "dep:sha2"]
+# SDK bridges (add-sdk-bridges): attach validation, the proxy device, the backend registry;
+# Windows-only parts (library loader, host helpers) behind cfg(windows).
+sdk = ["dep:orlum-proto", "dep:windows", "dep:ureq", "dep:serde_json"]
+
+# The probe examples use the `os` bus, so they are built only with `os-sensors`
+# (`--no-default-features --features virtual` on Linux skips them).
+[[example]]
+name = "sensors-probe"
+required-features = ["os-sensors"]
+
+[[example]]
+name = "nvapi-probe"
+required-features = ["os-sensors"]

@@ -7,7 +7,7 @@ More LAN lights on the `net` bus: LIFX, WiZ, Yeelight, TP-Link Kasa and Twinkly.
 ## ADDED Requirements
 
 ### Requirement: Five network light drivers, off by default
-Lightsmith SHALL provide the experimental drivers `lifx`, `wiz`, `yeelight`, `kasa` and `twinkly`,
+Orlum SHALL provide the experimental drivers `lifx`, `wiz`, `yeelight`, `kasa` and `twinkly`,
 each enabled only by its own `config.toml` section (`enabled`, `discovery`,
 `[[<name>.device]] host`) and by the driver gate. With a section disabled no socket SHALL be
 opened and no discovery packet SHALL be sent for that vendor.
@@ -37,7 +37,7 @@ delay other devices.
 - **THEN** the device is listed as `offline` and the daemon start is not delayed
 
 ### Requirement: Cloud-credential protocols are not used
-Lightsmith SHALL NOT ask for, store or send vendor cloud account credentials. TP-Link devices that
+Orlum SHALL NOT ask for, store or send vendor cloud account credentials. TP-Link devices that
 only speak KLAP or Tapo SHALL be reported as unsupported with a hint.
 
 #### Scenario: KLAP device

@@ -37,10 +37,10 @@ out and recorded in the notes.
 ### Requirement: Every pack has golden examples
 Every lighting pack SHALL carry `[[example]]` vectors written from the protocol source, covering
 the first frame with its init packets and each hardware mode it defines, and
-`lightsmith dev pack check` SHALL pass for the repository.
+`orlum dev pack check` SHALL pass for the repository.
 
 #### Scenario: Pack check
-- **WHEN** `lightsmith dev pack check` runs on the repository
+- **WHEN** `orlum dev pack check` runs on the repository
 - **THEN** it exits 0 and lists every pack
 
 ### Requirement: MSI legacy Mystic Light driver
@@ -61,5 +61,5 @@ driven zones and writing it back with the save byte set to 0. While it is switch
 The `sensors-probe` and `nvapi-probe` examples SHALL require the `os-sensors` feature.
 
 #### Scenario: Virtual-only test build
-- **WHEN** `cargo test -p lightsmith-drivers --no-default-features --features virtual` runs
+- **WHEN** `cargo test -p orlum-drivers --no-default-features --features virtual` runs
 - **THEN** it compiles and passes without building the probe examples

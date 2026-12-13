@@ -1,6 +1,6 @@
 # Accepted Protocol Notes
 
-This folder stores protocol documentation accepted from verified Lightsmith device support submissions and public specifications.
+This folder stores protocol documentation accepted from verified Orlum device support submissions and public specifications.
 
 ## File naming
 
@@ -16,7 +16,7 @@ Each protocol notes file MUST contain:
 2. **Source submissions:** links to the GitHub `capture-submission` (and `device-request`) issue(s) and contributor credit.
 3. **Confirmed vs. candidate table:** explicitly distinguish behavior confirmed on hardware from candidate observations not yet verified.
 4. **Observed reports and field layout:** report IDs, byte lengths, constant headers, field offsets, encodings, checksums/counters, and vendor replies.
-5. **Safety notes:** explicitly document which reports are volatile runtime commands versus persistent onboard-memory `save` commands (which Lightsmith does not send), and confirm no firmware/DFU commands are documented or used.
+5. **Safety notes:** explicitly document which reports are volatile runtime commands versus persistent onboard-memory `save` commands (which Orlum does not send), and confirm no firmware/DFU commands are documented or used.
 
 ## Strictly prohibited content
 

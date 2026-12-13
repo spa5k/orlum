@@ -2,7 +2,7 @@
 
 ## Why
 
-Lightsmith drives one real lighting controller (MSI Mystic Light), plus LampArray and WLED.
+Orlum drives one real lighting controller (MSI Mystic Light), plus LampArray and WLED.
 The owner asked (2026-12-13) for support of many more devices, using generic mechanisms, by
 studying the software and public protocol knowledge of the top 20 to 30 PC peripheral and
 component brands. Writing one Rust driver per device does not scale to that. Most RGB devices
@@ -26,8 +26,8 @@ six HID devices and one GPU. So every new driver must be off until a user opts i
   `user_packs = true`. Adding a device that speaks a known protocol needs a data change only.
 - **Generic HID drivers** (code, experimental): `qmk_via` for any keyboard that exposes the VIA
   raw HID interface, and `logitech_hidpp` for Logitech devices that speak HID++ 2.0.
-- **OpenRGB bridge** (`openrgb` bus, off by default): Lightsmith connects to an OpenRGB SDK
-  server as a client and publishes its controllers as Lightsmith devices.
+- **OpenRGB bridge** (`openrgb` bus, off by default): Orlum connects to an OpenRGB SDK
+  server as a client and publishes its controllers as Orlum devices.
 - **GPU lighting** (experimental): NVIDIA illumination zones through the driver's own
   `nvapi64.dll`, loaded at run time; board-partner I2C protocols where the notes allow.
 - **Network lights** (experimental, each off by default): Govee LAN, Elgato Key Light and
@@ -36,7 +36,7 @@ six HID devices and one GPU. So every new driver must be off until a user opts i
   transports, packet layouts, sources with licence tags, and confidence.
 - **Catalog entries** in `assets/devices/` for devices that gain a driver, and for the owner's
   devices.
-- **CLI:** hidden developer command `lightsmith dev pack check [path]` validates packs.
+- **CLI:** hidden developer command `orlum dev pack check [path]` validates packs.
 - **Docs:** `docs/supported-devices.md` lists every driver and pack with its stability;
   `docs/PLAN.md` records the decisions.
 
@@ -66,13 +66,13 @@ six HID devices and one GPU. So every new driver must be off until a user opts i
 
 ## Impact
 
-- **`lightsmith-drivers`:** `Detector::stability`, `DriverGate`, `Bus::gate`, gated detector
+- **`orlum-drivers`:** `Detector::stability`, `DriverGate`, `Bus::gate`, gated detector
   lookup; new modules `hid/pack/`, `hid/qmk_via.rs`, `hid/logitech_hidpp/`, `net/openrgb/`,
   `net/govee.rs`, `net/elgato.rs`, `net/nanoleaf.rs`, `os/nvapi.rs`; `build.rs` embeds packs.
   New dependency: `toml` (already in the workspace).
-- **`lightsmith-engine`:** `[drivers]`, `[openrgb]`, `[govee]`, `[elgato]`, `[nanoleaf]` config
+- **`orlum-engine`:** `[drivers]`, `[openrgb]`, `[govee]`, `[elgato]`, `[nanoleaf]` config
   sections; the open path uses the gated lookup.
-- **`lightsmith-cli`:** `dev pack check`.
+- **`orlum-cli`:** `dev pack check`.
 - **Shared contracts (`openspec/config.yaml`):** new bus name `openrgb`; new config sections;
   new error reason `experimental_disabled`. No IPC method or wire shape changes.
 - **Users:** more devices appear. Those with an experimental driver show as `unsupported` with

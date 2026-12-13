@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets Lightsmith drive lighting controllers on the local network, starting with WLED. It
+Lets Orlum drive lighting controllers on the local network, starting with WLED. It
 covers discovery, introspection, low-latency realtime streaming, and clean behavior when
 a device comes and goes, without permanently changing the controller's own settings.
 
@@ -32,19 +32,19 @@ Discovery SHALL NOT delay IPC startup or other buses.
 - **THEN** the controller is published within about 10 seconds, with no prompt shown to any user
 
 ### Requirement: mDNS firewall rule
-`lightsmithd install` SHALL add one inbound Windows Firewall rule named "Lightsmith
-(mDNS)" for the installed `%ProgramFiles%\Lightsmith\lightsmithd.exe`, limited to UDP
-local port 5353, remote scope local subnet, and the private and domain profiles. `lightsmithd uninstall` SHALL remove
+`orlumd install` SHALL add one inbound Windows Firewall rule named "Orlum
+(mDNS)" for the installed `%ProgramFiles%\Orlum\orlumd.exe`, limited to UDP
+local port 5353, remote scope local subnet, and the private and domain profiles. `orlumd uninstall` SHALL remove
 it. Without the rule, discovery SHALL still find controllers through active mDNS
 queries, and manual hosts SHALL work unchanged.
 
 #### Scenario: Install adds the rule
-- **WHEN** `lightsmithd install` runs from an elevated prompt
-- **THEN** exactly one firewall rule named "Lightsmith (mDNS)" exists afterwards with the scope above, even if a stale rule of that name was left behind earlier
+- **WHEN** `orlumd install` runs from an elevated prompt
+- **THEN** exactly one firewall rule named "Orlum (mDNS)" exists afterwards with the scope above, even if a stale rule of that name was left behind earlier
 
 #### Scenario: Uninstall removes the rule
-- **WHEN** `lightsmithd uninstall` runs from an elevated prompt
-- **THEN** the "Lightsmith (mDNS)" rule no longer exists
+- **WHEN** `orlumd uninstall` runs from an elevated prompt
+- **THEN** the "Orlum (mDNS)" rule no longer exists
 
 #### Scenario: Rule missing
 - **WHEN** the rule has been deleted and a WLED controller is on the LAN
@@ -116,7 +116,7 @@ keepalive interval of 1 s. This is shorter than WLED's default 2.5 s realtime ti
 so WLED does not fall back to its own effect even when the frame does not change.
 
 #### Scenario: Static color held for minutes
-- **WHEN** `lightsmith color <wled-id> red` is applied and nothing changes for 5 minutes
+- **WHEN** `orlum color <wled-id> red` is applied and nothing changes for 5 minutes
 - **THEN** the strip stays red the whole time, because the frame is resent about every second
 
 ### Requirement: WLED state restore on release
@@ -132,7 +132,7 @@ mode, and restore exactly the values it changed.
 #### Scenario: Daemon crashes
 - **WHEN** the daemon is killed while streaming
 - **THEN** WLED returns to its own effect by itself after its realtime timeout
-- **AND** any `on` or `bri` value Lightsmith changed stays changed, a documented limitation, until Lightsmith next acquires and releases the device
+- **AND** any `on` or `bri` value Orlum changed stays changed, a documented limitation, until Orlum next acquires and releases the device
 
 ### Requirement: WLED offline handling
 While streaming, the driver SHALL health-check a WLED device every 10 s with

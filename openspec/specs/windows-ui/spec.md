@@ -2,16 +2,16 @@
 
 ## Purpose
 
-A native Windows app that lets a user see and control Lightsmith lighting through the
+A native Windows app that lets a user see and control Orlum lighting through the
 service's existing local IPC, without a terminal.
 
 ## Requirements
 
 ### Requirement: Direct pipe client
-The app SHALL talk to the daemon over the named pipe `\\.\pipe\lightsmith`, or
-`\\.\pipe\lightsmith-<instance>` when `LIGHTSMITH_INSTANCE` is set, using u32
+The app SHALL talk to the daemon over the named pipe `\\.\pipe\orlum`, or
+`\\.\pipe\orlum-<instance>` when `ORLUM_INSTANCE` is set, using u32
 little-endian length-prefixed UTF-8 JSON-RPC 2.0 frames of at most 1 MiB. Its first call
-SHALL be `daemon.hello {protocol: 1, client: {name: "Lightsmith UI", kind: "ui"}}`,
+SHALL be `daemon.hello {protocol: 1, client: {name: "Orlum UI", kind: "ui"}}`,
 followed by `events.subscribe`. It SHALL ignore unknown fields and unknown notifications.
 
 #### Scenario: Connect and list
@@ -19,7 +19,7 @@ followed by `events.subscribe`. It SHALL ignore unknown fields and unknown notif
 - **THEN** it sends `daemon.hello` first, subscribes to events, and shows the devices from `devices.list`
 
 #### Scenario: Test instance
-- **WHEN** `LIGHTSMITH_INSTANCE=dev` is set and `lightsmithd run --virtual` serves `\\.\pipe\lightsmith-dev`
+- **WHEN** `ORLUM_INSTANCE=dev` is set and `orlumd run --virtual` serves `\\.\pipe\orlum-dev`
 - **THEN** the app connects to that pipe and shows the virtual devices
 
 #### Scenario: Unknown notification
@@ -29,16 +29,16 @@ followed by `events.subscribe`. It SHALL ignore unknown fields and unknown notif
 ### Requirement: Server trust check
 Before sending any data the app SHALL verify the pipe server process: it must run as
 LocalSystem, or as the current user, or (when its token cannot be read and no instance
-is set) be the running `Lightsmith` service whose configured account is LocalSystem.
+is set) be the running `Orlum` service whose configured account is LocalSystem.
 Otherwise the app SHALL close the pipe without sending anything and report
 `permission_denied` with reason `untrusted_server`.
 
 #### Scenario: Service as LocalSystem
-- **WHEN** the pipe is served by the installed `Lightsmith` service
+- **WHEN** the pipe is served by the installed `Orlum` service
 - **THEN** the check passes and the app connects
 
 #### Scenario: Dev daemon as same user
-- **WHEN** the pipe is served by `lightsmithd run` started by the same user
+- **WHEN** the pipe is served by `orlumd run` started by the same user
 - **THEN** the check passes
 
 #### Scenario: Impostor
@@ -47,7 +47,7 @@ Otherwise the app SHALL close the pipe without sending anything and report
 
 ### Requirement: Disconnected state and reconnect
 When the daemon is unavailable the app SHALL show a Disconnected page that tells the
-user to run `lightsmithd install` from an elevated prompt, offers Retry, and retries
+user to run `orlumd install` from an elevated prompt, offers Retry, and retries
 automatically with backoff. When the connection returns it SHALL reload its data.
 
 #### Scenario: Service not installed
@@ -132,7 +132,7 @@ other registry value.
 
 #### Scenario: Autostart toggle
 - **WHEN** the user turns "Start with Windows" on and later off
-- **THEN** the Run value `Lightsmith` is created pointing at the app with `--tray`, and then removed
+- **THEN** the Run value `Orlum` is created pointing at the app with `--tray`, and then removed
 
 ### Requirement: Tray icon
 The app SHALL show a tray icon with a menu offering Open, the list of profiles (loading

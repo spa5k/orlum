@@ -7,7 +7,7 @@ The repository holds only `docs/PLAN.md` and `openspec/`. No Rust code exists ye
 ## Goals / Non-Goals
 
 **Goals:**
-- Downstream changes add behavior without changing a `lightsmith-core` type signature.
+- Downstream changes add behavior without changing an `orlum-core` type signature.
 - Every pure function (color, id, selector, zone, source validation) is unit-tested with no I/O.
 - The `virtual` driver is good enough that mvp-02's engine and CLI integration tests need no other test double.
 - CI is green on the first commit, and its gates match the commands in `AGENTS.md`.
@@ -15,7 +15,7 @@ The repository holds only `docs/PLAN.md` and `openspec/`. No Rust code exists ye
 **Non-Goals:**
 - Loading the whole `config.toml`. This change only defines the `[virtual]` table type, which mvp-02 embeds.
 - Selector *resolution*, worker threads, pacing enforcement and keepalive scheduling (all mvp-02).
-- Any `lightsmith-proto` message types. The crate is an empty stub here.
+- Any `orlum-proto` message types. The crate is an empty stub here.
 - A stable public crates.io API. The crates are `publish = false` for the MVP.
 
 ## Decisions
@@ -29,7 +29,7 @@ The repository holds only `docs/PLAN.md` and `openspec/`. No Rust code exists ye
 
 Alternatives considered:
 - *Only `u8` RGB, as in PLAN §4.* Blending and fading in gamma space looks wrong (muddy midpoints), and §18b.16 rejects it.
-- *Store `palette::Srgb`/`LinSrgb` in the public types.* It ties the shared contract to a third-party crate's serde shape and version. `palette` can still be used inside `lightsmith-effects` and converted at the boundary.
+- *Store `palette::Srgb`/`LinSrgb` in the public types.* It ties the shared contract to a third-party crate's serde shape and version. `palette` can still be used inside `orlum-effects` and converted at the boundary.
 - *Linear `f32` everywhere, including static colors.* Floats round-trip badly through TOML and JSON (`0.21586050011389923`), and they invite precision diffs in `state.toml`.
 - *Driver-chosen generic pixel type.* It breaks object safety (see D3).
 
@@ -47,7 +47,7 @@ RGBW white extraction is the simple `w = min(r,g,b)` in linear space. Per-device
 
 Steps 5 and 6 delegate to `csscolorparser` (MIT/Apache-2.0). Then any alpha ≠ 1.0 is rejected, and any other function prefix is rejected *before* delegation, so `hwb()`, `lab()` and so on never slip through. Kelvin uses the Tanner Helland blackbody approximation, which is cheap, well known and monotonic. It is clamped to 1000–40000 K and tested by property (r ≥ g ≥ b below 6600 K), not exact values. Exact values would make the algorithm a contract.
 
-Decision on `off`: it parses to `#000000`, so parsing stays a pure value function. Turning a device off as a *state* is `Source::Off` and `state.off`, which mvp-02 owns. `lightsmith color all off` may map to either, but both darken the LEDs.
+Decision on `off`: it parses to `#000000`, so parsing stays a pure value function. Turning a device off as a *state* is `Source::Off` and `state.off`, which mvp-02 owns. `orlum color all off` may map to either, but both darken the LEDs.
 
 Alternatives considered:
 - *Fully hand-written CSS parser.* About 150 named colors and two functional syntaxes is error-prone busywork.
@@ -72,7 +72,7 @@ Alternatives considered:
 
 ### D4. Detector registration: explicit static tables per bus, plus a pure `detect` function
 
-Each bus module exposes `pub static DETECTORS: &[&dyn Detector]` (PLAN §5). `Bus::detectors()` returns that table, and `lightsmith_drivers::buses(&DriversConfig)` returns the enabled buses, each behind its cargo feature (`virtual` now, `hid`/`net` in mvp-03). `detect(&[&dyn Bus]) -> DetectReport { devices, failures }` gives each candidate to the first detector whose `matches` returns true. That is the order of precedence. It catches errors per candidate and per bus. The function is pure apart from calling the traits, so mvp-02's engine and its tests share it.
+Each bus module exposes `pub static DETECTORS: &[&dyn Detector]` (PLAN §5). `Bus::detectors()` returns that table, and `orlum_drivers::buses(&DriversConfig)` returns the enabled buses, each behind its cargo feature (`virtual` now, `hid`/`net` in mvp-03). `detect(&[&dyn Bus]) -> DetectReport { devices, failures }` gives each candidate to the first detector whose `matches` returns true. That is the order of precedence. It catches errors per candidate and per bus. The function is pure apart from calling the traits, so mvp-02's engine and its tests share it.
 
 `Candidate` is a `#[non_exhaustive]` enum. This change has `Candidate::Virtual(VirtualCandidate)`, and mvp-03 adds `Hid(..)`/`Net(..)` variants behind features (there is no `Usb` variant in the MVP; raw USB through `nusb` is post-MVP). Detectors match on their own variant only.
 
@@ -130,12 +130,12 @@ Alternatives considered:
 
 `Source` uses `#[serde(tag = "kind", rename_all = "snake_case")]`, which gives TOML-friendly tables. The variants and field names are the config contract's: `Off`, `Static { colors: Vec<Rgb> }`, `HardwareMode { mode_name: String, params: ModeSettings }`, `Effect { effect_id: String, params: BTreeMap<String, ParamValue> }` and `External`. `BTreeMap` gives deterministic output order in saved files. `External` exists for forward compatibility but fails validation with `unsupported`.
 
-config.yaml puts `ParamSpec`, `ParamValue`, `EffectInfo`, `LinearRgb` and `LedPos` in core, because `lightsmith-proto` must not depend on effect implementations. This change defines all of them, with the shapes mvp-04's design D5 expects:
+config.yaml puts `ParamSpec`, `ParamValue`, `EffectInfo`, `LinearRgb` and `LedPos` in core, because `orlum-proto` must not depend on effect implementations. This change defines all of them, with the shapes mvp-04's design D5 expects:
 - `ParamValue` is `#[non_exhaustive] { Bool(bool), Number(f64), Color(Rgb), ColorList(Vec<Rgb>), Enum(String) }` with untagged serde (the config contract's five variants). Deserializing is deterministic without a spec: a `#rrggbb` string is a color, any other string is an enum value, an array is a color list (every element must pass `parse_color`). That makes `Source` round-trip exactly through `state.toml`, because colors are always written as `#rrggbb`. A string that should be a color (`"warm white"`) or a number (`"3"`) arrives as `Enum` and is coerced by mvp-04's `validate`, which knows the spec.
 - `ParamSpec { key, label, description: Option, default: ParamValue, kind: ParamKind }`, with `kind` flattened and `ParamKind` tagged `#[serde(tag = "type", rename_all = "snake_case")]`: `Color`, `ColorList { min_len, max_len }`, `Number { min, max, step, unit: Option<String> }`, `Enum { options }`, `Bool`. `ParamSpec::check()` validates the spec itself (bounds, step, options, default), so a bad built-in spec fails a unit test rather than a client.
 - `EffectInfo { id, name, description, animated, params: Vec<ParamSpec> }` is the `effects.list` element.
 
-Checking a supplied value against a spec stays in `lightsmith-effects` (mvp-04), because it includes coercion and step snapping that are effect-engine policy.
+Checking a supplied value against a spec stays in `orlum-effects` (mvp-04), because it includes coercion and step snapping that are effect-engine policy.
 
 Alternatives considered:
 - *The engine owns `Source`.* The CLI, client and MCP crates would then depend on the engine just for a data type.
@@ -149,12 +149,12 @@ Alternatives considered:
 pub struct Error { code: ErrorCode, message: String, hint: Option<String>, reason: Option<String>, source: Option<Box<dyn std::error::Error + Send + Sync>> }
 ```
 
-It uses `thiserror` for `Display`/`source`, and constructors like `Error::invalid_params(msg).with_hint(h)` and `.with_reason("untrusted_server")`. `reason` carries the contract's optional `data.reason`, so IPC (mvp-02) maps it without a second error type. `ErrorCode` has the eleven contract codes, including `AlreadyExists` (exit 9, for example saving over an existing profile without `overwrite`) and `RateLimited` (exit 10, the MCP limiter in mvp-05). `ErrorCode::as_str()`, `FromStr` (unknown → `Internal`) and `exit_code()` implement the contract table. Every crate returns `lightsmith_core::Result<T>`. Binaries may use `anyhow` only at the outermost layer, and they map to `internal`.
+It uses `thiserror` for `Display`/`source`, and constructors like `Error::invalid_params(msg).with_hint(h)` and `.with_reason("untrusted_server")`. `reason` carries the contract's optional `data.reason`, so IPC (mvp-02) maps it without a second error type. `ErrorCode` has the eleven contract codes, including `AlreadyExists` (exit 9, for example saving over an existing profile without `overwrite`) and `RateLimited` (exit 10, the MCP limiter in mvp-05). `ErrorCode::as_str()`, `FromStr` (unknown → `Internal`) and `exit_code()` implement the contract table. Every crate returns `orlum_core::Result<T>`. Binaries may use `anyhow` only at the outermost layer, and they map to `internal`.
 
 Alternatives considered:
 - *A `thiserror` enum per crate, mapped at the edge.* The mapping is duplicated in the CLI, IPC and MCP, and codes drift.
 - *`anyhow` everywhere.* The code is lost.
-- *Per-consumer error types (`ProtoError`, an MCP error type).* Acceptable as thin wire envelopes, but each must convert losslessly from and to `lightsmith_core::Error` rather than define its own code list.
+- *Per-consumer error types (`ProtoError`, an MCP error type).* Acceptable as thin wire envelopes, but each must convert losslessly from and to `orlum_core::Error` rather than define its own code list.
 
 ### D10. Selector grammar: a hand-written single-pass parser producing `Vec<Selector>`
 
@@ -166,24 +166,24 @@ Alternatives considered:
 
 ### D11. Virtual driver module is `virt`; the bus name is `"virtual"`
 
-`virtual` is a reserved Rust keyword, so the module is `lightsmith_drivers::virt` (not `r#virtual`), behind cargo feature `virtual` (feature names may be keywords). `VirtualConfig` derives `Deserialize` with `deny_unknown_fields`, and has `validate()` for the cross-field rules. mvp-02 embeds it as the `virtual` field of its config struct. Recording uses `Arc<Mutex<VecDeque<RecordedEvent>>>` per device, held in a process-global `OnceLock<Mutex<HashMap<DeviceId, Recording>>>` registry. `virt::recording(&DeviceId)` lets tests reach a device that has moved into an engine worker. The ring is capped at 4096 events. Fault injection is a `VirtualFault` enum on the config entry (`OpenFails`, `WriteFails`, `WriteFailsAfter(n)`, `WriteFailsNext(n)`). Its write counters live in the same per-id registry entry, so an engine's close-and-reopen cycle does not reset them; that is what makes "fail the next 2 writes, then recover" testable. `open_delay_ms` and `write_latency_ms` are plain `thread::sleep`s, and `direct = false` builds the device without the direct cap or `Direct` mode. Together these cover the test doubles mvp-02's design asks for (open delay, open failure, write latency, transient failures, no Direct mode, keepalive). The keyboard's 104-key matrix comes from a fixed 6×22 ANSI layout table in the module.
+`virtual` is a reserved Rust keyword, so the module is `orlum_drivers::virt` (not `r#virtual`), behind cargo feature `virtual` (feature names may be keywords). `VirtualConfig` derives `Deserialize` with `deny_unknown_fields`, and has `validate()` for the cross-field rules. mvp-02 embeds it as the `virtual` field of its config struct. Recording uses `Arc<Mutex<VecDeque<RecordedEvent>>>` per device, held in a process-global `OnceLock<Mutex<HashMap<DeviceId, Recording>>>` registry. `virt::recording(&DeviceId)` lets tests reach a device that has moved into an engine worker. The ring is capped at 4096 events. Fault injection is a `VirtualFault` enum on the config entry (`OpenFails`, `WriteFails`, `WriteFailsAfter(n)`, `WriteFailsNext(n)`). Its write counters live in the same per-id registry entry, so an engine's close-and-reopen cycle does not reset them; that is what makes "fail the next 2 writes, then recover" testable. `open_delay_ms` and `write_latency_ms` are plain `thread::sleep`s, and `direct = false` builds the device without the direct cap or `Direct` mode. Together these cover the test doubles mvp-02's design asks for (open delay, open failure, write latency, transient failures, no Direct mode, keepalive). The keyboard's 104-key matrix comes from a fixed 6×22 ANSI layout table in the module.
 
 Alternatives considered:
 - *Returning the recorder from `open()`.* The `Detector::open` signature is shared by all drivers and can't carry test-only handles.
 - *Writing frames to a file.* Slow, and leaves debris in tests.
 - *Virtual enabled by default.* Real users would see 7 fake devices. mvp-02 tests and `AGENTS.md` dev instructions set `enabled = true` explicitly.
 
-### D12. Paths and logging live in `lightsmith-core` behind small modules
+### D12. Paths and logging live in `orlum-core` behind small modules
 
-`paths::Paths::resolve(Scope)` takes `Scope::Service` or `Scope::User`. It reads `LIGHTSMITH_HOME` first for either scope. Otherwise, on Windows (`cfg(windows)`), the service scope uses `%ProgramData%\Lightsmith` and the user scope `%LOCALAPPDATA%\Lightsmith` (§18c). Elsewhere it falls back to `directories::ProjectDirs` for the user scope and a fixed system path for the service scope, which keeps Linux and macOS open without designing them. The caller picks the scope: the service entry point of `lightsmithd` uses `Service`, while `lightsmithd run` and `lightsmith --standalone` use `User` (mvp-02). The library only creates directories; the service-root ACLs are set by `lightsmithd install` (mvp-02).
+`paths::Paths::resolve(Scope)` takes `Scope::Service` or `Scope::User`. It reads `ORLUM_HOME` first for either scope. Otherwise, on Windows (`cfg(windows)`), the service scope uses `%ProgramData%\Orlum` and the user scope `%LOCALAPPDATA%\Orlum` (§18c). Elsewhere it falls back to `directories::ProjectDirs` for the user scope and a fixed system path for the service scope, which keeps Linux and macOS open without designing them. The caller picks the scope: the service entry point of `orlumd` uses `Service`, while `orlumd run` and `orlum --standalone` use `User` (mvp-02). The library only creates directories; the service-root ACLs are set by `orlumd install` (mvp-02).
 
-Alternative considered: *detecting the scope automatically (for example "running as LocalSystem → service").* It hides a decision that the binaries already know, and it would make `LIGHTSMITH_HOME`-free tests depend on the test runner's account. The `logging` module is behind the core feature `logging` (so drivers don't pull in tracing-subscriber). It offers `init(LogOptions { app: &'static str, console: bool, file: bool })`, built on `tracing-subscriber` `EnvFilter` with `LIGHTSMITH_LOG` and a `tracing-appender` daily roller with `max_log_files(7)`. The console layer writes to `std::io::stderr` only. A test captures stdout to prove the "never stdout" rule. Library crates only emit `tracing` events; only binaries call `init`.
+Alternative considered: *detecting the scope automatically (for example "running as LocalSystem → service").* It hides a decision that the binaries already know, and it would make `ORLUM_HOME`-free tests depend on the test runner's account. The `logging` module is behind the core feature `logging` (so drivers don't pull in tracing-subscriber). It offers `init(LogOptions { app: &'static str, console: bool, file: bool })`, built on `tracing-subscriber` `EnvFilter` with `ORLUM_LOG` and a `tracing-appender` daily roller with `max_log_files(7)`. The console layer writes to `std::io::stderr` only. A test captures stdout to prove the "never stdout" rule. Library crates only emit `tracing` events; only binaries call `init`.
 
 ### D13. CI layout: one workflow, two jobs; the portable crate list is one env var
 
 `.github/workflows/ci.yml` has these jobs:
 - `windows` (fmt → clippy → test → deny → spdx)
-- `portable` on ubuntu, running `cargo build`/`test` with `-p` for each entry in `PORTABLE_CRATES`, and `lightsmith-drivers` with `--no-default-features --features virtual`
+- `portable` on ubuntu, running `cargo build`/`test` with `-p` for each entry in `PORTABLE_CRATES`, and `orlum-drivers` with `--no-default-features --features virtual`
 
 It uses `Swatinem/rust-cache` and `EmbarkStudios/cargo-deny-action`. The SPDX check is `tools/check-spdx.ps1`. PowerShell 7 exists on both runner images, and it is the dev shell on Windows. macOS is dropped from the MVP matrix (PLAN §14 listed it, and config.yaml puts macOS out of MVP).
 

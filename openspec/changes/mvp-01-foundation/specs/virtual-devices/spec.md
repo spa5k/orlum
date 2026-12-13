@@ -24,7 +24,7 @@ When enabled without a device list, the virtual bus SHALL provide:
 - 4 `dram` devices, each with one 8-LED linear zone
 - a `mouse` with one single-LED zone
 
-All use vendor `Lightsmith` and output format `rgb`.
+All use vendor `Orlum` and output format `rgb`.
 
 #### Scenario: Strip shape
 - **WHEN** the default strip's description is read

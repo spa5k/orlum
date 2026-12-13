@@ -1,0 +1,40 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.Client", "Orlum.Client\Orlum.Client.csproj", "{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B01}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App", "Orlum.App\Orlum.App.csproj", "{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.Design", "Orlum.Design\Orlum.Design.csproj", "{CC8C8E86-8308-4031-A083-9B2A2186551C}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App.Tests", "Orlum.App.Tests\Orlum.App.Tests.csproj", "{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B01}.Debug|x64.ActiveCfg = Debug|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B01}.Debug|x64.Build.0 = Debug|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B01}.Release|x64.ActiveCfg = Release|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B01}.Release|x64.Build.0 = Release|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Debug|x64.ActiveCfg = Debug|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Debug|x64.Build.0 = Debug|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Release|x64.ActiveCfg = Release|x64
+		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Release|x64.Build.0 = Release|x64
+		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Debug|x64.ActiveCfg = Debug|x64
+		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Debug|x64.Build.0 = Debug|x64
+		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Release|x64.ActiveCfg = Release|x64
+		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Release|x64.Build.0 = Release|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.ActiveCfg = Debug|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.Build.0 = Debug|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.ActiveCfg = Release|x64
+		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

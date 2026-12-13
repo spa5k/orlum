@@ -17,7 +17,7 @@ off, PawnIO SHALL NOT be loaded and no SMBus transaction SHALL be sent.
 
 ### Requirement: PawnIO is loaded at run time and never installed
 The bus SHALL load `PawnIOLib.dll` by absolute path from the PawnIO install folder and SMBus
-module files from `<exe dir>\pawnio\` or `<data_root>\pawnio\`. Lightsmith SHALL NOT install,
+module files from `<exe dir>\pawnio\` or `<data_root>\pawnio\`. Orlum SHALL NOT install,
 download or bundle PawnIO or its modules. When PawnIO, its modules or the needed privileges
 are missing, the scan SHALL fail with `unsupported`, a reason of `pawnio_missing` or
 `pawnio_modules_missing`, and a hint that says what to install and where, and SHALL send

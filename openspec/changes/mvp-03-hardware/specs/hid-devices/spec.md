@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets Lightsmith find, identify, open and drive USB HID lighting devices on Windows.
+Lets Orlum find, identify, open and drive USB HID lighting devices on Windows.
 Covers stable device identity, hotplug, failures that are reported rather than hidden,
 the generic HID LampArray driver, and the bar every vendor-specific HID driver must
 clear.
@@ -13,7 +13,7 @@ clear.
 The HID bus SHALL enumerate all present HID interfaces without opening them. It SHALL
 group interfaces that belong to the same physical USB device into one candidate. That
 candidate carries every interface's path, interface number, usage page and usage, so
-one physical device produces at most one Lightsmith device.
+one physical device produces at most one Orlum device.
 
 #### Scenario: Composite keyboard with several HID interfaces
 - **WHEN** a keyboard exposes a boot-keyboard interface, a consumer-control interface and a vendor-defined lighting interface (same VID/PID, same USB parent device)
@@ -30,7 +30,7 @@ Each HID device id SHALL be `hid:<vid4>:<pid4>:<discriminator>`. The core
 discriminator derivation SHALL produce the discriminator from the first available input:
 a usable USB serial, else the container ID (unless it is the shared "this computer"
 container), else the USB port chain. `#<n>` is appended only when siblings would
-otherwise collide. Ids SHALL be identical under the service and `lightsmithd run`.
+otherwise collide. Ids SHALL be identical under the service and `orlumd run`.
 
 #### Scenario: Device with a serial
 - **WHEN** a device with VID 0x1B1C, PID 0x1B2D and serial "ABC123" is detected
@@ -54,7 +54,7 @@ otherwise collide. Ids SHALL be identical under the service and `lightsmithd run
 - **THEN** the serial is treated as absent and the container-ID or port-chain rule applies
 
 #### Scenario: Same id under the service and in run mode
-- **WHEN** the same device is enumerated once by the `lightsmithd` service and once by `lightsmithd run`
+- **WHEN** the same device is enumerated once by the `orlumd` service and once by `orlumd run`
 - **THEN** both produce the same id
 
 ### Requirement: HID detector table
@@ -69,12 +69,12 @@ that no detector matches are not published as devices.
 
 #### Scenario: Unknown HID device
 - **WHEN** a HID mouse that matches no detector is connected
-- **THEN** no Lightsmith device is published for it and no handle to it is opened
+- **THEN** no Orlum device is published for it and no handle to it is opened
 
 ### Requirement: HID hotplug with debounced rescan
 On Windows, the daemon SHALL subscribe to HID device-interface arrival and removal
 notifications from the OS, using a mechanism that needs no window, so it works in the
-session-0 service and in `lightsmithd run` alike. It SHALL NOT poll. Notifications SHALL
+session-0 service and in `orlumd run` alike. It SHALL NOT poll. Notifications SHALL
 be coalesced so that one HID rescan runs about 500 ms after the last notification in a
 burst. The rescan emits `device.added` and `device.removed` for the differences.
 
@@ -86,7 +86,7 @@ burst. The rescan emits `device.added` and `device.removed` for the differences.
 
 #### Scenario: Hotplug while running as a service
 - **WHEN** the daemon runs as the LocalSystem service with no user signed in, and a supported device is plugged in
-- **THEN** the device is detected and published exactly as in `lightsmithd run`
+- **THEN** the device is detected and published exactly as in `orlumd run`
 
 #### Scenario: Device unplugged mid-frame
 - **WHEN** a device is unplugged while its worker is writing a frame
@@ -108,7 +108,7 @@ When opening a matched HID device fails, the device SHALL still be published. It
 Each status comes with a hint. Opening is retried on every rescan and with backoff.
 
 #### Scenario: Another app holds the device exclusively
-- **WHEN** a vendor application has opened the device's lighting interface with no sharing, and Lightsmith's open fails with a sharing violation
+- **WHEN** a vendor application has opened the device's lighting interface with no sharing, and Orlum's open fails with a sharing violation
 - **THEN** the device appears in `devices.list` with status `busy`
 - **AND** the hint names the conflicting software if conflict detection found any running, or otherwise says "another application has this device open"
 - **AND** `state.set_color` targeting it succeeds with that device's outcome `deferred`, and the color is written once the other app releases the device
@@ -129,7 +129,7 @@ Each status comes with a hint. Opening is retried on every rescan and with backo
 A `state.*` command for a `busy` HID device SHALL record the desired state and report outcome `deferred`; the state is written once the open succeeds. A command for an `access_denied` device SHALL report outcome `failed` with code `permission_denied`. `ownership_conflict` is reserved for the hardware-owner mutex and SHALL NOT be used for busy devices.
 
 #### Scenario: Busy device command is deferred
-- **WHEN** `lightsmith color <id> red` targets a HID device with status `busy`
+- **WHEN** `orlum color <id> red` targets a HID device with status `busy`
 - **THEN** the command exits 0 with that device's outcome `deferred`, and red is written after the device opens
 
 ### Requirement: Golden-packet driver tests
@@ -144,7 +144,7 @@ sequence against checked-in golden files in the core golden-file format.
 
 #### Scenario: Golden file from a USB capture
 - **WHEN** a developer converts a USBPcap capture of the vendor software with the capture conversion tool, filtering by device address
-- **THEN** it produces a golden file in the same text format the tests consume, so it can be compared with Lightsmith's output
+- **THEN** it produces a golden file in the same text format the tests consume, so it can be compared with Orlum's output
 
 ### Requirement: LampArray attribute discovery
 The LampArray driver SHALL claim devices that expose a usage page 0x59 LampArray
@@ -195,7 +195,7 @@ conflict detection reads for the interactive console user.
 
 #### Scenario: Dynamic Lighting on, spike failed
 - **WHEN** Dynamic Lighting is detected as enabled and the recorded spike outcome is "fail"
-- **THEN** the LampArray device is listed with status `unsupported` and hint "Windows Dynamic Lighting controls this device. Run `lightsmith fix dynamic-lighting --yes`, or turn off Settings > Personalization > Dynamic Lighting > 'Use Dynamic Lighting on my devices'; Lightsmith picks this up automatically"
+- **THEN** the LampArray device is listed with status `unsupported` and hint "Windows Dynamic Lighting controls this device. Run `orlum fix dynamic-lighting --yes`, or turn off Settings > Personalization > Dynamic Lighting > 'Use Dynamic Lighting on my devices'; Orlum picks this up automatically"
 - **AND** commands targeting it by exact id fail with error code `unsupported`, and broad selectors report it `skipped` with code `unsupported`
 
 #### Scenario: Dynamic Lighting off
@@ -207,7 +207,7 @@ conflict detection reads for the interactive console user.
 - **THEN** the device is driven, with status `ok` and a hint that Dynamic Lighting may interfere
 
 #### Scenario: Dynamic Lighting toggled while running
-- **WHEN** the user turns Dynamic Lighting off (in Settings or with `lightsmith fix dynamic-lighting --yes`) while the service runs
+- **WHEN** the user turns Dynamic Lighting off (in Settings or with `orlum fix dynamic-lighting --yes`) while the service runs
 - **THEN** within about 2 seconds (on the Dynamic Lighting state-change signal, or at the latest on the next rescan) the device's status changes from `unsupported` to `ok`, a `device.changed` notification is emitted, and its desired state is applied
 
 #### Scenario: Console user changes

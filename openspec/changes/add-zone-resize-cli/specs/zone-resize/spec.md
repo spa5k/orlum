@@ -68,10 +68,10 @@ new count to the device without a restart, persist it, emit `device.changed`, an
 - **THEN** the count is persisted, the result reports it, and it is applied when the device opens again
 
 ### Requirement: Resize needs elevation in service scope
-When `lightsmithd` runs as the Windows service, `devices.resize_zone` SHALL be accepted
+When `orlumd` runs as the Windows service, `devices.resize_zone` SHALL be accepted
 only from a client whose token is an elevated member of Administrators. Any other client
 SHALL receive `permission_denied` with reason `not_elevated`, and nothing SHALL be
-changed. In `lightsmithd run` and in `--standalone` mode the current user SHALL be
+changed. In `orlumd run` and in `--standalone` mode the current user SHALL be
 allowed. No other existing method's privilege changes.
 
 #### Scenario: Normal terminal against the service
@@ -83,7 +83,7 @@ allowed. No other existing method's privilege changes.
 - **THEN** it succeeds
 
 #### Scenario: Development daemon
-- **WHEN** the same user who started `lightsmithd run` calls it without elevation
+- **WHEN** the same user who started `orlumd run` calls it without elevation
 - **THEN** it succeeds and the user-scope `config.toml` is updated
 
 ### Requirement: Resize is persisted to config.toml
@@ -120,15 +120,15 @@ over the new LED positions. The device SHALL NOT be left showing stale or partia
 - **WHEN** a zone running `rainbow-wave` is resized from 30 to 60
 - **THEN** the effect spans all 60 lights without the client reapplying it
 
-### Requirement: lightsmith zone resize command
-The CLI SHALL provide `lightsmith zone resize <device> <zone> <count>` and
-`lightsmith zone resize <device> <zone> --default`, calling `devices.resize_zone`.
+### Requirement: orlum zone resize command
+The CLI SHALL provide `orlum zone resize <device> <zone> <count>` and
+`orlum zone resize <device> <zone> --default`, calling `devices.resize_zone`.
 `<device>` SHALL be an exact device id or a selector that matches exactly one device.
-The command SHALL support `--json` with the `lightsmith.v1` envelope, SHALL never
+The command SHALL support `--json` with the `orlum.v1` envelope, SHALL never
 prompt, and SHALL map errors to the shared exit codes.
 
 #### Scenario: Human output
-- **WHEN** an elevated user runs `lightsmith zone resize kind:motherboard "JARGB 1" 30`
+- **WHEN** an elevated user runs `orlum zone resize kind:motherboard "JARGB 1" 30`
 - **THEN** it prints the zone, the previous and new counts and that the value was saved, and exits 0
 
 #### Scenario: JSON output
@@ -154,4 +154,4 @@ SHALL present LED counts read-only. `list_devices` SHALL keep reporting each zon
 
 #### Scenario: Agent asked to fix a strip length
 - **WHEN** an MCP client lists the server's tools
-- **THEN** no tool can change an LED count, and `docs/agents.md` tells the agent to give the user the `lightsmith zone resize` command
+- **THEN** no tool can change an LED count, and `docs/agents.md` tells the agent to give the user the `orlum zone resize` command

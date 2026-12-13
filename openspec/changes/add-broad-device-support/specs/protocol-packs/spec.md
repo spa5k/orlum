@@ -12,10 +12,10 @@ A protocol pack SHALL be a TOML file with `schema = 1`, an `id` (lowercase lette
 underscores; it is the driver name), `name`, `vendor`, `status` (`experimental` or `verified`),
 a `notes` path, a device list, zones, and at least one of a `[direct]` section, `[[mode]]`
 entries or `[[property]]` entries, as laid out in design D3. Packs in the repository SHALL live
-under `assets/protocols/` and SHALL be compiled into `lightsmith-drivers`.
+under `assets/protocols/` and SHALL be compiled into `orlum-drivers`.
 
 #### Scenario: Repository packs are embedded
-- **WHEN** `lightsmith-drivers` is built
+- **WHEN** `orlum-drivers` is built
 - **THEN** every `assets/protocols/**/*.toml` file is available to the HID bus without reading the disk at run time
 
 ### Requirement: Packs are validated before use
@@ -29,7 +29,7 @@ rejected as a whole with an error naming the file and field, and SHALL NOT claim
 - **THEN** the pack is rejected with an `invalid_params` error naming the packet
 
 #### Scenario: Repository packs all load
-- **WHEN** `cargo test -p lightsmith-drivers` runs
+- **WHEN** `cargo test -p orlum-drivers` runs
 - **THEN** every embedded pack validates and every `[[example]]` in it renders the expected bytes
 
 ### Requirement: Pack and device ids are unique
@@ -97,11 +97,11 @@ unsupported.
 - **THEN** the call fails with `unsupported` and nothing is sent
 
 ### Requirement: Pack check command
-`lightsmith dev pack check [path]` SHALL validate one pack file or every pack under a folder
+`orlum dev pack check [path]` SHALL validate one pack file or every pack under a folder
 (default `assets/protocols`), run their examples, and report each problem with file and field.
-It SHALL exit `0` when all packs pass and `2` otherwise, and SHALL follow the `lightsmith.v1`
+It SHALL exit `0` when all packs pass and `2` otherwise, and SHALL follow the `orlum.v1`
 JSON envelope with `--json`.
 
 #### Scenario: Clean repository
-- **WHEN** `lightsmith dev pack check` runs in a checkout
+- **WHEN** `orlum dev pack check` runs in a checkout
 - **THEN** it lists every pack with its device count and exits `0`

@@ -14,10 +14,10 @@ carries the SPD EEPROM of every memory module, so safety comes first in this cha
 
 ## What Changes
 
-- **A shared I2C/SMBus bus trait** (`lightsmith_drivers::i2c`) with a read-only view used for
+- **A shared I2C/SMBus bus trait** (`orlum_drivers::i2c`) with a read-only view used for
   all detection, and a fake for tests.
 - **`smbus` bus through PawnIO** (off by default, `[smbus] enabled`). PawnIO is loaded at run
-  time if the user installed it; Lightsmith never installs it. Experimental drivers for ENE /
+  time if the user installed it; Orlum never installs it. Experimental drivers for ENE /
   ASUS Aura controllers (motherboards and DDR4 modules such as G.Skill Trident Z), Kingston
   FURY modules, and the other DRAM families the notes document well enough.
 - **Gigabyte graphics card lighting over NVAPI I2C** (`gigabyte_gpu`, experimental): the RGB
@@ -28,7 +28,7 @@ carries the SPD EEPROM of every memory module, so safety comes first in this cha
 - **Philips Hue** (`[hue]`, driver `hue`, experimental): bridge discovery, link-button
   pairing, CLIP v2 over HTTPS and Entertainment API v2 streaming over an in-tree DTLS 1.2 PSK
   client. New IPC methods `hue.discover`, `hue.pair`, `hue.list`, `hue.forget`, and the CLI
-  group `lightsmith hue`.
+  group `orlum hue`.
 - **Aula F75**: the inventory, catalog entry and protocol notes name the keyboard; lighting and
   battery for the receiver the owner has, as far as public sources document the protocol.
 - **OEM keyboard families** (owner update): the configurators of Aula and of the budget brands
@@ -63,9 +63,9 @@ carries the SPD EEPROM of every memory module, so safety comes first in this cha
 
 ## Impact
 
-- `lightsmith-drivers`: new modules `i2c`, `smbus`, `os/adlx`, `os/gpu_i2c`, `net/hue`; new
+- `orlum-drivers`: new modules `i2c`, `smbus`, `os/adlx`, `os/gpu_i2c`, `net/hue`; new
   cargo feature `smbus`; new crates for AES-GCM and HMAC.
-- `lightsmith-proto`, `lightsmith-engine`, `lightsmith-client`, `lightsmith-cli`: the `hue.*`
+- `orlum-proto`, `orlum-engine`, `orlum-client`, `orlum-cli`: the `hue.*`
   methods, `[smbus]` and `[hue]` config, `[sensors] adlx`.
 - `openspec/config.yaml`: a "Round 2 device contracts" section.
 - Docs: `docs/PLAN.md` §18h, `docs/supported-devices.md`, `docs/hardware-inventory.md`, the

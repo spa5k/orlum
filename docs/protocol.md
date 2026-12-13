@@ -1,13 +1,13 @@
-# Lightsmith IPC Protocol (v1)
+# Orlum IPC Protocol (v1)
 
-Wire contract between `lightsmithd` and all clients (CLI, MCP, native UIs).
+Wire contract between `orlumd` and all clients (CLI, MCP, native UIs).
 
 ## Transport & Security
 
-- **Windows named pipe:** `\\.\pipe\lightsmith` (or `\\.\pipe\lightsmith-<instance>` when `LIGHTSMITH_INSTANCE` is set).
+- **Windows named pipe:** `\\.\pipe\orlum` (or `\\.\pipe\orlum-<instance>` when `ORLUM_INSTANCE` is set).
 - Created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and `PIPE_REJECT_REMOTE_CLIENTS`.
 - **DACL:** Service mode grants `SYSTEM` and `Administrators` full access and `Interactive Users` (`S-1-5-4`) read/write (without `FILE_CREATE_PIPE_INSTANCE`). Foreground `run` mode is owner-only.
-- **Client trust check:** Before sending any bytes, clients verify via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Lightsmith` service PID) or the same user; otherwise they fail locally with `permission_denied` / `untrusted_server`.
+- **Client trust check:** Before sending any bytes, clients verify via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Orlum` service PID) or the same user; otherwise they fail locally with `permission_denied` / `untrusted_server`.
 
 ## Framing
 
@@ -37,7 +37,7 @@ Receivers validate `N` before allocating:
 The first request on every connection MUST be `daemon.hello` (within 5 s, else the server closes the connection):
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"daemon.hello","params":{"protocol":1,"client":{"name":"lightsmith-cli","kind":"cli"}}}
+{"jsonrpc":"2.0","id":1,"method":"daemon.hello","params":{"protocol":1,"client":{"name":"orlum-cli","kind":"cli"}}}
 ```
 
 - `client.name`: 1–64 characters, no control characters.
@@ -104,11 +104,11 @@ Calling a contract method whose capability is not advertised fails with `-32006`
   "started_at": "2026-01-01T00:00:00Z",
   "uptime_s": 42,
   "instance": null,
-  "data_dir": "C:\\ProgramData\\Lightsmith",
-  "log_dir": "C:\\ProgramData\\Lightsmith\\logs",
+  "data_dir": "C:\\ProgramData\\Orlum",
+  "log_dir": "C:\\ProgramData\\Orlum\\logs",
   "scan": "complete",
   "devices": {"total": 5, "by_status": {"ok": 4, "error": 1}},
-  "clients": [{"name": "lightsmith-cli", "kind": "cli", "connected_at": "2026-01-01T00:00:40Z"}],
+  "clients": [{"name": "orlum-cli", "kind": "cli", "connected_at": "2026-01-01T00:00:40Z"}],
   "last_changes": [{"device_id": "virtual:0000:0000:strip", "client": "mcp:claude-code", "method": "state.set_color", "at": "2026-01-01T00:00:41Z"}],
   "warnings": [{"code": "config_unknown_key", "message": "...", "hint": "..."}]
 }
@@ -137,7 +137,7 @@ Advertised as the `zone_resize` capability in `daemon.hello`.
 - **Privilege:** the first method that needs elevation. In service scope the daemon checks the
   pipe client's token (impersonate, open the thread token, revert) and accepts the call only
   from an elevated member of Administrators; anyone else gets `permission_denied` with reason
-  `not_elevated` and nothing changes. In `lightsmithd run` (owner-only pipe) and standalone mode
+  `not_elevated` and nothing changes. In `orlumd run` (owner-only pipe) and standalone mode
   the current user may call it. No other method's privilege changes.
 - **Persistence:** written to `config.toml` in the data directory as
   `[zones."<device-id>"]` `"<zone>" = <count>` (`default: true` removes the key, and the table
@@ -222,7 +222,7 @@ advertise the hello capability `properties`.
 | `type` | `bool`, `number` (`min`, `max`, `step?`, `unit?`), `enum` (`options: [{value, label}]`) |
 | `unit` | `percent`, `celsius`, `rpm`, `hz`, `dpi`, `db`, `minutes` |
 | `volatile` | `true` for readings that change on their own (sensors, battery) |
-| `persistence` | `device` (the device stores it), `daemon` (Lightsmith stores it in `state.toml` and writes it back after every open and resume), `none` |
+| `persistence` | `device` (the device stores it), `daemon` (Orlum stores it in `state.toml` and writes it back after every open and resume), `none` |
 | `hint` | optional help text |
 
 Values are the same untagged JSON as effect parameters: a boolean, a number, or an option
@@ -268,7 +268,7 @@ PCI subsystem id (see `docs/protocols/gpu-lighting.md`). Configure them in `conf
 
 ```toml
 [sensors]
-enabled = true      # default true; a LIGHTSMITH_INSTANCE test run needs it set explicitly
+enabled = true      # default true; a ORLUM_INSTANCE test run needs it set explicitly
 nvml = true         # look for NVIDIA GPUs
 nvapi = true        # GPU lighting and board partner through nvapi64.dll (needs nvapi_illum)
 interval_ms = 2000  # poll interval while someone watches; minimum 1000
@@ -326,7 +326,7 @@ reached at; `paired` is whether the daemon holds a key for it.
   lights leave the device list without a restart.
 - **`warnings`** is present only when it is not empty. `hue_disabled`: the bridge is paired but
   its lights are not driven, because `[hue] enabled` is `false` or the `hue` driver is not
-  allowed in `[drivers]`; the hint names the lines to add and whether to restart Lightsmith.
+  allowed in `[drivers]`; the hint names the lines to add and whether to restart Orlum.
 - **`config.toml`:** `[hue]` has `enabled` (default `false`: scan for and drive bridges) and
   `discovery` (default `true`: find bridges with mDNS); `[[hue.bridge]]` entries have `host`.
   A wrong type gives a `config_invalid` warning and the default, an unknown key
@@ -354,7 +354,7 @@ methods need the `bridges` capability.
   `BridgeOffer` is `{name, state, message?, hint?, devices: [BridgeDevice]}`; a `BridgeDevice`
   is `{key, name, vendor, kind, model?, usb?: {vid, pid}, serial?, min_frame_interval_ms?,
   zones}` and a zone is `{name, leds}` or `{name, rows, cols}` (row-major). The result says,
-  per device, its Lightsmith id (`sdk:0000:0000:<bridge>-<hash>`) and whether it was
+  per device, its Orlum id (`sdk:0000:0000:<bridge>-<hash>`) and whether it was
   `published`, `suppressed` (a native driver owns the hardware) or `skipped` (config).
 - **`bridge.poll`**: a long poll, at most 2000 ms (`wait_ms` is clamped). It returns commands
   for the host: `kind` is `frame` (with `colors`, lowercase hex, 6 characters per LED in zone

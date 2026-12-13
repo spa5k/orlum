@@ -1,6 +1,6 @@
 # Elgato protocol notes
 
-Elgato (USB vendor id `0FD9`, a Corsair subsidiary) splits into three clean worlds: (1) **LAN lighting** — Key Light, Key Light Air, Key Light Mini, Ring Light, Key Light Neo and the Light Strips speak an unauthenticated plain-HTTP/JSON API on TCP port **9123** (`GET/PUT /elgato/lights`, `/elgato/accessory-info`, `/elgato/lights/settings`, `POST /elgato/identify`), discovered via mDNS service **`_elg._tcp`**; this is by far the easiest lighting integration in the whole industry and should be implemented first. (2) **Stream Deck** — USB HID with an official public protocol spec (output report `0x02` for JPEG button images, feature reports `0x03/0x04/0x05/0x06/0x07/0x08/0x0A` for brightness/firmware/serial); interesting for Lightsmith mainly as a brightness/display surface, not an RGB device. (3) **Wave microphones** — USB Audio Class plus a vendor control interface (`FF/F0/01`) carrying a small config block (mute, headphone volume, dial mode, mute-ring RGB, LED brightness) via endpoint-0 control transfers. A 2026 caution: the **Key Light Air MK.2 and newer lights move to a mutual-TLS WebSocket/JSON-RPC transport** on the same port, so the plain HTTP path must not be assumed for future models. Nothing in any Elgato protocol writes to flash except the display-name / power-on settings PUTs, which are user-visible settings and easy to avoid.
+Elgato (USB vendor id `0FD9`, a Corsair subsidiary) splits into three clean worlds: (1) **LAN lighting** — Key Light, Key Light Air, Key Light Mini, Ring Light, Key Light Neo and the Light Strips speak an unauthenticated plain-HTTP/JSON API on TCP port **9123** (`GET/PUT /elgato/lights`, `/elgato/accessory-info`, `/elgato/lights/settings`, `POST /elgato/identify`), discovered via mDNS service **`_elg._tcp`**; this is by far the easiest lighting integration in the whole industry and should be implemented first. (2) **Stream Deck** — USB HID with an official public protocol spec (output report `0x02` for JPEG button images, feature reports `0x03/0x04/0x05/0x06/0x07/0x08/0x0A` for brightness/firmware/serial); interesting for Orlum mainly as a brightness/display surface, not an RGB device. (3) **Wave microphones** — USB Audio Class plus a vendor control interface (`FF/F0/01`) carrying a small config block (mute, headphone volume, dial mode, mute-ring RGB, LED brightness) via endpoint-0 control transfers. A 2026 caution: the **Key Light Air MK.2 and newer lights move to a mutual-TLS WebSocket/JSON-RPC transport** on the same port, so the plain HTTP path must not be assumed for future models. Nothing in any Elgato protocol writes to flash except the display-name / power-on settings PUTs, which are user-visible settings and easy to avoid.
 
 ## Sources
 
@@ -81,12 +81,12 @@ LAN lighting devices have no USB ids (Wi-Fi/Ethernet); their identity is the mDN
   - `GET /elgato/accessory-info` → `productName`, `hardwareBoardType`, `firmwareBuildNumber`, `firmwareVersion`, `serialNumber`, `displayName`, `features` (e.g. `["lights"]`), `macAddress`, `wifi-info` (on wireless models); `PUT` with `{"displayName": ...}` renames the light.
   - `GET/PUT /elgato/lights/settings` → `powerOnBehavior`, `powerOnBrightness`, `powerOnTemperature`, switch/color-change durations, battery settings (Mini).
   - `POST /elgato/identify` → light flashes for identification.
-  - `GET /elgato/battery-info` (Mini), `PUT /elgato/wifi-info` (provisioning, encrypted payload) — Lightsmith should not need either.
+  - `GET /elgato/battery-info` (Mini), `PUT /elgato/wifi-info` (provisioning, encrypted payload) — Orlum should not need either.
 - **State document:** `{"numberOfLights": 1, "lights": [ { "on": 1, "brightness": 12, "temperature": 200 } ]}`. A PUT may carry a subset of fields; unspecified fields keep their value. Partial updates return `200 OK`; malformed JSON returns `400 Bad Request`. `Content-Type` is optional.
 - **Field semantics:**
   - `on`: 0/1.
   - `brightness`: 0–100 (percent).
-  - `temperature`: **mireds** (micro-reciprocal kelvin), range **143–344**; 143 ≈ 7000 K (cold), 344 ≈ 2900 K (warm). Kelvin = 1e6 / mired. OpenRGB's HSV→K mapping is a crude 5-step table; Lightsmith should instead use the repository's own kelvin→mired conversion.
+  - `temperature`: **mireds** (micro-reciprocal kelvin), range **143–344**; 143 ≈ 7000 K (cold), 344 ≈ 2900 K (warm). Kelvin = 1e6 / mired. OpenRGB's HSV→K mapping is a crude 5-step table; Orlum should instead use the repository's own kelvin→mired conversion.
   - `hue` (0–360) and `saturation` (0–100): only on colour models (Light Strip family), replacing `temperature`.
   - `durationMs`: optional per-change transition time.
   - `scene`: Light Strip Pro scene array (multi-LED; Control Center drives the 120-LED strip through this).
@@ -110,7 +110,7 @@ Officially documented by Elgato (docs.elgato.com "Stream Deck HID API") — the 
 - **Image prep per model:** Classic/MK.2 72×72, XL 96×96, Plus 112×112 — all JPEG; classic-family rotates 180°, Plus/XL-new rotate 90° CCW. Original (V1) is BMP without rotation.
 - **(a) "Static colour":** feature `03 05 <RGB>` fills the whole LCD; `03 06` per key. This is the closest analogue to a lighting write.
 - **(b) Per-key content:** `02 07` JPEG chunks per button.
-- **Brightness:** feature `03 08` — this is what Lightsmith would expose (the OpenRGB MK.2 driver implements exactly `03 08` and nothing else).
+- **Brightness:** feature `03 08` — this is what Orlum would expose (the OpenRGB MK.2 driver implements exactly `03 08` and nothing else).
 - **Keep-alive:** none. **Flash:** none of these reports persist anything; `03 02` (show logo) is the safe reset on close.
 - **Non-lighting features worth exposing:** key/encoder/touch events arrive as HID input reports (documented officially); serial + firmware via getters — useful for a device list, not for lighting.
 
@@ -128,7 +128,7 @@ Officially documented by Elgato (docs.elgato.com "Stream Deck HID API") — the 
 - **(a) "Static colour":** the only lighting on a Wave mic is the mute ring — write the RGB bytes in the config block. That is the whole lighting surface.
 - **(b) Per-LED:** not applicable.
 - **Keep-alive:** none. **Flash:** config writes are runtime state; nothing persists user settings except via the app's own store — no flash-avoidance concerns.
-- **Other features worth exposing (Lightsmith property table):** mic mute (config byte 4 + UAC), headphone volume (UAC), clipguard, dial mode, input/playback meters (class control `wValue=0x0001`), device version block (serial at offsets 36–47 of the 52-byte version message).
+- **Other features worth exposing (Orlum property table):** mic mute (config byte 4 + UAC), headphone volume (UAC), clipguard, dial mode, input/playback meters (class control `wValue=0x0001`), device version block (serial at offsets 36–47 of the 52-byte version message).
 
 ### 4. Elgato vendor apps as protocol carriers
 
@@ -165,7 +165,7 @@ All downloads from official vendor hosts (elgato.com / edge.elgato.com / corsair
 
 ## Implementation recommendation
 
-- **Perfect fit for a tiny dedicated driver, not a protocol pack:** Elgato LAN lighting needs no HID templates at all — a small HTTP client + mDNS browse (`_elg._tcp`) + a kelvin↔mired conversion. Map `brightness` 0–100 to the Lightsmith brightness scale, expose `temperature` (mireds) as the colour input, `on` as power state, `identify` as a nice extra. Treat `PUT /elgato/lights/settings` and accessory-info PUTs as out of scope (persistent settings). Detect `tls` in the mDNS TXT record (MK.2) and report `unsupported` instead of hanging.
+- **Perfect fit for a tiny dedicated driver, not a protocol pack:** Elgato LAN lighting needs no HID templates at all — a small HTTP client + mDNS browse (`_elg._tcp`) + a kelvin↔mired conversion. Map `brightness` 0–100 to the Orlum brightness scale, expose `temperature` (mireds) as the colour input, `on` as power state, `identify` as a nice extra. Treat `PUT /elgato/lights/settings` and accessory-info PUTs as out of scope (persistent settings). Detect `tls` in the mDNS TXT record (MK.2) and report `unsupported` instead of hanging.
 - **Stream Deck:** worth supporting *only* as a brightness/display surface (feature `03 08` + optionally `03 05` colour fill) behind a data-driven entry for the JPEG-era models; the Original-2018 BMP path needs real code if anyone ever asks. Never write button images from a lighting daemon by default.
 - **Wave microphones:** a small vendor-control driver (endpoint-0 transfers, one 16/34-byte config block) would cover mute sync, headphone volume and the mute-ring colour. Needs real code (libusb/WinUSB with interface claiming quirks) and capture verification of the ring-LED bytes before shipping colour control.
 - **No Elgato vendor DLL/SDK is needed or appropriate** at run time: everything above is documented protocol, and Elgato's plugin SDKs (Stream Deck JS SDK) target their own app rather than device control.

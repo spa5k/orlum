@@ -21,7 +21,7 @@ state `schema`, `id`, `display_name`, `kind`, and a `license` block.
 
 #### Scenario: Invalid entry
 - **WHEN** a `device.json` lacks `display_name`
-- **THEN** `lightsmith dev catalog check` reports the file and the missing field and exits non-zero
+- **THEN** `orlum dev catalog check` reports the file and the missing field and exits non-zero
 
 ### Requirement: Matching devices to entries
 An entry SHALL declare one or more `match` keys of `{bus, vid, pid, model?}`. A device
@@ -177,22 +177,22 @@ Until the owner enables enforcement, licence problems SHALL only produce warning
 
 #### Scenario: Attribution is current
 - **WHEN** an entry's author changes and `ATTRIBUTION.md` is not regenerated
-- **THEN** `lightsmith dev catalog index --check` fails in CI
+- **THEN** `orlum dev catalog index --check` fails in CI
 
 #### Scenario: Removing an entry
 - **WHEN** an entry is deleted after a rights complaint
 - **THEN** the device falls back to its category art with no code change
 
 ### Requirement: Validation tool and CI check
-The CLI SHALL provide `lightsmith dev catalog check [<dir>]`, which validates every
-rule of this capability that can be checked from files, and `lightsmith dev catalog
+The CLI SHALL provide `orlum dev catalog check [<dir>]`, which validates every
+rule of this capability that can be checked from files, and `orlum dev catalog
 index [<dir>] [--check]`, which generates `catalog.index.json` and `ATTRIBUTION.md`.
 Both SHALL support `--json` and be run by CI, which SHALL fail on any problem or stale
-generated file. `lightsmith dev catalog resolve` SHALL print the entry chosen for a
+generated file. `orlum dev catalog resolve` SHALL print the entry chosen for a
 given bus, VID, PID, model and kind.
 
 #### Scenario: Clean catalog
-- **WHEN** `lightsmith dev catalog check` runs on a valid catalog
+- **WHEN** `orlum dev catalog check` runs on a valid catalog
 - **THEN** it exits 0
 
 #### Scenario: Missing image
@@ -201,16 +201,16 @@ given bus, VID, PID, model and kind.
 
 #### Scenario: JSON report
 - **WHEN** it runs with `--json` on a catalog with two problems
-- **THEN** stderr carries a `lightsmith.v1` failure envelope with code `invalid_params` whose `error.problems` lists both
+- **THEN** stderr carries an `orlum.v1` failure envelope with code `invalid_params` whose `error.problems` lists both
 
 #### Scenario: Resolve for a UI test
-- **WHEN** `lightsmith dev catalog resolve --bus hid --vid 0db0 --pid 0076 --kind motherboard` runs without a model
+- **WHEN** `orlum dev catalog resolve --bus hid --vid 0db0 --pid 0076 --kind motherboard` runs without a model
 - **THEN** it prints the motherboard category entry as the result
 
 ### Requirement: Asset lookup order and packs
 A UI SHALL look up entries in this order: per-user packs under
-`%LOCALAPPDATA%\Lightsmith\assets\packs\`, per-machine packs under
-`%ProgramData%\Lightsmith\assets\packs\`, then the built-in catalog installed with the
+`%LOCALAPPDATA%\Orlum\assets\packs\`, per-machine packs under
+`%ProgramData%\Orlum\assets\packs\`, then the built-in catalog installed with the
 app. A pack SHALL be a folder with a `pack.json`, an index and entries in the catalog
 layout. A UI SHALL never fetch assets from the network or execute pack content.
 
@@ -228,7 +228,7 @@ layout. A UI SHALL never fetch assets from the network or execute pack content.
 
 ### Requirement: Image selection, caching and fallback
 A UI SHALL choose an image variant by theme and display scale, SHALL cache rasterized
-images in memory and under `%LOCALAPPDATA%\Lightsmith\cache\assets\`, and SHALL fall
+images in memory and under `%LOCALAPPDATA%\Orlum\cache\assets\`, and SHALL fall
 back from the entry to its inherited entry, then the category, then `other`, when a
 file is missing or unreadable. The cache SHALL be safe to delete at any time.
 
@@ -241,7 +241,7 @@ file is missing or unreadable. The cache SHALL be safe to delete at any time.
 - **THEN** the page shows the inherited or category image instead of a broken picture
 
 ### Requirement: Catalog is installed with the app
-`lightsmithd install` and the release archive SHALL place the built-in catalog under
+`orlumd install` and the release archive SHALL place the built-in catalog under
 `ui\assets\devices\` next to the app, including `catalog.index.json` and
 `ATTRIBUTION.md`.
 

@@ -2,16 +2,16 @@
 
 ## Purpose
 
-`lightsmithd` owns the hardware. It normally runs as the Windows service "Lightsmith" (LocalSystem), and `lightsmithd run` runs the same engine in the foreground as the current user for development. In both modes it hosts the device engine behind a hardened named pipe, starts quickly, is the single hardware owner, and stops, suspends and resumes without leaving devices broken.
+`orlumd` owns the hardware. It normally runs as the Windows service "Orlum" (LocalSystem), and `orlumd run` runs the same engine in the foreground as the current user for development. In both modes it hosts the device engine behind a hardened named pipe, starts quickly, is the single hardware owner, and stops, suspends and resumes without leaving devices broken.
 
 ## ADDED Requirements
 
 ### Requirement: Windows service host
-`lightsmithd` SHALL run as a Windows service named `Lightsmith` in its own process, under the LocalSystem account, with automatic start. Under the Service Control Manager (SCM) it SHALL report `Running` once the pipe accepts connections, before the device scan completes. If startup fails, it SHALL report `Stopped` with a service-specific exit code equal to the contract exit code of the error.
+`orlumd` SHALL run as a Windows service named `Orlum` in its own process, under the LocalSystem account, with automatic start. Under the Service Control Manager (SCM) it SHALL report `Running` once the pipe accepts connections, before the device scan completes. If startup fails, it SHALL report `Stopped` with a service-specific exit code equal to the contract exit code of the error.
 
 #### Scenario: Service starts at boot
-- **WHEN** the machine boots with the `Lightsmith` service installed
-- **THEN** the SCM starts it as LocalSystem, the service reports `Running`, and `\\.\pipe\lightsmith` accepts connections
+- **WHEN** the machine boots with the `Orlum` service installed
+- **THEN** the SCM starts it as LocalSystem, the service reports `Running`, and `\\.\pipe\orlum` accepts connections
 
 #### Scenario: Running reported before scan completes
 - **WHEN** the service starts with a virtual device whose open takes 3 s
@@ -22,17 +22,17 @@
 - **THEN** it reports `Stopped` with service-specific exit code 7 and logs the conflict
 
 ### Requirement: Service entry point outside the SCM
-The service entry point SHALL be a hidden `lightsmithd service` subcommand, used only as the registered service command line. When it is run from a console rather than by the SCM, it SHALL exit 2 (`usage`) with a hint to use `lightsmithd run` or `lightsmithd start`.
+The service entry point SHALL be a hidden `orlumd service` subcommand, used only as the registered service command line. When it is run from a console rather than by the SCM, it SHALL exit 2 (`usage`) with a hint to use `orlumd run` or `orlumd start`.
 
 #### Scenario: Service entry run from a terminal
-- **WHEN** a user types `lightsmithd service` in a terminal
-- **THEN** it exits 2, opens no devices, and the hint names `lightsmithd run` and `lightsmithd start`
+- **WHEN** a user types `orlumd service` in a terminal
+- **THEN** it exits 2, opens no devices, and the hint names `orlumd run` and `orlumd start`
 
 ### Requirement: Service stop and system shutdown
 On `SERVICE_CONTROL_STOP` and `SERVICE_CONTROL_SHUTDOWN` the service SHALL report `StopPending` with a wait hint, perform the graceful shutdown, and then report `Stopped` with exit code 0.
 
 #### Scenario: Stop through the SCM
-- **WHEN** `sc stop Lightsmith` is run from an elevated prompt while a device shows static red
+- **WHEN** `sc stop Orlum` is run from an elevated prompt while a device shows static red
 - **THEN** the service applies on-exit behavior, reports `Stopped` with exit code 0, and the hardware ownership mutex no longer exists
 
 #### Scenario: System shutdown
@@ -40,124 +40,124 @@ On `SERVICE_CONTROL_STOP` and `SERVICE_CONTROL_SHUTDOWN` the service SHALL repor
 - **THEN** the service receives `SERVICE_CONTROL_SHUTDOWN` and completes on-exit behavior within 3 s
 
 ### Requirement: Elevation for service management
-`lightsmithd install`, `uninstall`, `start` and `stop` SHALL check that the calling process token is elevated before making any change. If it is not, the command SHALL make no change and exit 5 (`permission_denied`, reason `not_elevated`) with a hint to rerun from an elevated (Administrator) terminal. No other `lightsmithd` or `lightsmith` command SHALL require elevation.
+`orlumd install`, `uninstall`, `start` and `stop` SHALL check that the calling process token is elevated before making any change. If it is not, the command SHALL make no change and exit 5 (`permission_denied`, reason `not_elevated`) with a hint to rerun from an elevated (Administrator) terminal. No other `orlumd` or `orlum` command SHALL require elevation.
 
 #### Scenario: Not elevated
-- **WHEN** a standard user runs `lightsmithd install` from a non-elevated terminal
+- **WHEN** a standard user runs `orlumd install` from a non-elevated terminal
 - **THEN** it exits 5 with `permission_denied` and reason `not_elevated`, no service is registered, and no directory is created
 
 #### Scenario: Stop without elevation
-- **WHEN** `lightsmithd stop` runs non-elevated while the service runs
+- **WHEN** `orlumd stop` runs non-elevated while the service runs
 - **THEN** it exits 5, and the service keeps running
 
 ### Requirement: Service install
-`lightsmithd install` SHALL copy `lightsmithd.exe` and `lightsmith.exe` from the running executable's folder into `%ProgramFiles%\Lightsmith\`, add that folder to the machine `Path` once, create the service data directories, run the install hooks of later changes (mvp-03: the mDNS firewall rule), register the `Lightsmith` service (LocalSystem, automatic start, restart on failure) with the copied `lightsmithd.exe`, start it, wait up to 10 s for `Running`, and exit 0.
+`orlumd install` SHALL copy `orlumd.exe` and `orlum.exe` from the running executable's folder into `%ProgramFiles%\Orlum\`, add that folder to the machine `Path` once, create the service data directories, run the install hooks of later changes (mvp-03: the mDNS firewall rule), register the `Orlum` service (LocalSystem, automatic start, restart on failure) with the copied `orlumd.exe`, start it, wait up to 10 s for `Running`, and exit 0.
 
 #### Scenario: Fresh install from a download folder
-- **WHEN** an administrator unzips the release into `%USERPROFILE%\Downloads\lightsmith` and runs `lightsmithd install` there from an elevated prompt on a machine without the service
-- **THEN** both executables exist in `%ProgramFiles%\Lightsmith\`, the machine `Path` contains that folder once, the service is registered with start type automatic and account LocalSystem and a command line pointing at `%ProgramFiles%\Lightsmith\lightsmithd.exe`, it reaches `Running`, and the command exits 0
+- **WHEN** an administrator unzips the release into `%USERPROFILE%\Downloads\orlum` and runs `orlumd install` there from an elevated prompt on a machine without the service
+- **THEN** both executables exist in `%ProgramFiles%\Orlum\`, the machine `Path` contains that folder once, the service is registered with start type automatic and account LocalSystem and a command line pointing at `%ProgramFiles%\Orlum\orlumd.exe`, it reaches `Running`, and the command exits 0
 
 #### Scenario: CLI on PATH after install
 - **WHEN** a standard user opens a new terminal after the install
-- **THEN** `lightsmith devices` runs from `%ProgramFiles%\Lightsmith\lightsmith.exe` without a full path
+- **THEN** `orlum devices` runs from `%ProgramFiles%\Orlum\orlum.exe` without a full path
 
 #### Scenario: Already installed
-- **WHEN** `lightsmithd install` runs elevated without `--force` and a service named `Lightsmith` already exists
-- **THEN** it exits 9 (`already_exists`) without changing the service, its files, the PATH or the data directories, and the hint names `lightsmithd install --force` to upgrade and `lightsmithd start`
+- **WHEN** `orlumd install` runs elevated without `--force` and a service named `Orlum` already exists
+- **THEN** it exits 9 (`already_exists`) without changing the service, its files, the PATH or the data directories, and the hint names `orlumd install --force` to upgrade and `orlumd start`
 
 #### Scenario: Service fails to start after install
 - **WHEN** the newly installed service does not reach `Running` within 10 s
 - **THEN** the service stays registered, and the command exits 1 (`internal`) with a hint pointing at the service log directory
 
 ### Requirement: Install runs the service only from Program Files
-The service SHALL never be registered against an executable outside `%ProgramFiles%\Lightsmith\`, wherever the release zip was unpacked. If `lightsmith.exe` is missing beside `lightsmithd.exe`, or an install hook fails, `install` SHALL fail without registering the service and SHALL undo the copy and PATH steps.
+The service SHALL never be registered against an executable outside `%ProgramFiles%\Orlum\`, wherever the release zip was unpacked. If `orlum.exe` is missing beside `orlumd.exe`, or an install hook fails, `install` SHALL fail without registering the service and SHALL undo the copy and PATH steps.
 
 #### Scenario: Missing CLI binary
-- **WHEN** `lightsmithd install` runs elevated from a folder that holds only `lightsmithd.exe`
-- **THEN** it exits 3 (`not_found`) naming `lightsmith.exe`, and no file is copied, no PATH entry is added and no service is registered
+- **WHEN** `orlumd install` runs elevated from a folder that holds only `orlumd.exe`
+- **THEN** it exits 3 (`not_found`) naming `orlum.exe`, and no file is copied, no PATH entry is added and no service is registered
 
 #### Scenario: Hook failure rolls back
-- **WHEN** a registered install hook fails during `lightsmithd install`
-- **THEN** the command fails with the hook's error, no service is registered, and `%ProgramFiles%\Lightsmith\` and the PATH entry are removed again
+- **WHEN** a registered install hook fails during `orlumd install`
+- **THEN** the command fails with the hook's error, no service is registered, and `%ProgramFiles%\Orlum\` and the PATH entry are removed again
 
 ### Requirement: Service upgrade in place
-`lightsmithd install --force` on an existing `Lightsmith` service SHALL stop the service (with on-exit behavior), replace both executables in `%ProgramFiles%\Lightsmith\` with the ones beside the running `lightsmithd.exe`, re-apply the PATH, data-directory and hook steps idempotently, update the service registration, and start it again. It SHALL keep the data directory's content. Without an existing service, `--force` SHALL behave as a fresh install.
+`orlumd install --force` on an existing `Orlum` service SHALL stop the service (with on-exit behavior), replace both executables in `%ProgramFiles%\Orlum\` with the ones beside the running `orlumd.exe`, re-apply the PATH, data-directory and hook steps idempotently, update the service registration, and start it again. It SHALL keep the data directory's content. Without an existing service, `--force` SHALL behave as a fresh install.
 
 #### Scenario: Upgrade to a new release
-- **WHEN** the service from version 0.1.0 runs and an administrator runs `lightsmithd install --force` from the unpacked 0.2.0 zip
-- **THEN** the service is stopped, both executables in `%ProgramFiles%\Lightsmith\` are the 0.2.0 ones, the service runs again with `daemon_version` 0.2.0, the PATH has a single entry, and `state.toml` and the profiles are unchanged
+- **WHEN** the service from version 0.1.0 runs and an administrator runs `orlumd install --force` from the unpacked 0.2.0 zip
+- **THEN** the service is stopped, both executables in `%ProgramFiles%\Orlum\` are the 0.2.0 ones, the service runs again with `daemon_version` 0.2.0, the PATH has a single entry, and `state.toml` and the profiles are unchanged
 
 ### Requirement: Service data directory access control
-`install` SHALL create `%ProgramData%\Lightsmith\` with `profiles\` and `logs\`, owned by Administrators, with a protected DACL: SYSTEM and Administrators full control, Users read-only. It SHALL apply this DACL and reset child ACLs to inherit it even when the directory already exists. The service SHALL never create or write `config.toml`.
+`install` SHALL create `%ProgramData%\Orlum\` with `profiles\` and `logs\`, owned by Administrators, with a protected DACL: SYSTEM and Administrators full control, Users read-only. It SHALL apply this DACL and reset child ACLs to inherit it even when the directory already exists. The service SHALL never create or write `config.toml`.
 
 #### Scenario: Standard user cannot change the config
-- **WHEN** a standard user tries to write `%ProgramData%\Lightsmith\config.toml` after install
+- **WHEN** a standard user tries to write `%ProgramData%\Orlum\config.toml` after install
 - **THEN** the write fails with access denied, and the user can still read the file and the logs
 
 #### Scenario: Pre-created data directory
-- **WHEN** a standard user created `%ProgramData%\Lightsmith\` with a writable `config.toml` before an administrator runs `lightsmithd install`
+- **WHEN** a standard user created `%ProgramData%\Orlum\` with a writable `config.toml` before an administrator runs `orlumd install`
 - **THEN** after install the directory is owned by Administrators, the user's write access is gone, and the existing `config.toml` is no longer user-writable
 
 ### Requirement: Service uninstall
-`lightsmithd uninstall` SHALL stop the service if it is running (with on-exit behavior), delete its registration, run the uninstall hooks (mvp-03 removes the firewall rule), remove the machine `Path` entry and delete `%ProgramFiles%\Lightsmith\` (files in use are deleted at reboot). It SHALL keep `%ProgramData%\Lightsmith\` and print its path unless `--purge` is given, which deletes it too. With no `Lightsmith` service it SHALL exit 3 (`not_found`).
+`orlumd uninstall` SHALL stop the service if it is running (with on-exit behavior), delete its registration, run the uninstall hooks (mvp-03 removes the firewall rule), remove the machine `Path` entry and delete `%ProgramFiles%\Orlum\` (files in use are deleted at reboot). It SHALL keep `%ProgramData%\Orlum\` and print its path unless `--purge` is given, which deletes it too. With no `Orlum` service it SHALL exit 3 (`not_found`).
 
 #### Scenario: Uninstall a running service
-- **WHEN** `lightsmithd uninstall` runs elevated while the service runs
-- **THEN** the service stops, its registration is deleted, the PATH entry and `%ProgramFiles%\Lightsmith\` are gone (or scheduled for deletion at reboot), the data directory remains, and the command exits 0
+- **WHEN** `orlumd uninstall` runs elevated while the service runs
+- **THEN** the service stops, its registration is deleted, the PATH entry and `%ProgramFiles%\Orlum\` are gone (or scheduled for deletion at reboot), the data directory remains, and the command exits 0
 
 #### Scenario: Uninstall with purge
-- **WHEN** `lightsmithd uninstall --purge` runs elevated
-- **THEN** everything above is removed, and `%ProgramData%\Lightsmith\` (config, state, profiles, logs) is deleted as well
+- **WHEN** `orlumd uninstall --purge` runs elevated
+- **THEN** everything above is removed, and `%ProgramData%\Orlum\` (config, state, profiles, logs) is deleted as well
 
 #### Scenario: Nothing to uninstall
-- **WHEN** `lightsmithd uninstall` runs elevated and no `Lightsmith` service exists
+- **WHEN** `orlumd uninstall` runs elevated and no `Orlum` service exists
 - **THEN** it exits 3 with `not_found`
 
 ### Requirement: Service start and stop commands
-`lightsmithd start` SHALL start the installed service and wait up to 10 s for `Running`. `lightsmithd stop` SHALL stop it and wait up to 10 s for `Stopped`. Both SHALL exit 0 when the service is already in the requested state, and 3 (`not_found`) when the service is not installed.
+`orlumd start` SHALL start the installed service and wait up to 10 s for `Running`. `orlumd stop` SHALL stop it and wait up to 10 s for `Stopped`. Both SHALL exit 0 when the service is already in the requested state, and 3 (`not_found`) when the service is not installed.
 
 #### Scenario: Start an already running service
-- **WHEN** `lightsmithd start` runs elevated while the service runs
+- **WHEN** `orlumd start` runs elevated while the service runs
 - **THEN** it exits 0 and reports that the service is already running
 
 #### Scenario: Start when not installed
-- **WHEN** `lightsmithd start` runs elevated and no `Lightsmith` service exists
-- **THEN** it exits 3, and the hint names `lightsmithd install`
+- **WHEN** `orlumd start` runs elevated and no `Orlum` service exists
+- **THEN** it exits 3, and the hint names `orlumd install`
 
 ### Requirement: Foreground run mode
-`lightsmithd run` SHALL run the same engine in the foreground as the current user, for development. It SHALL use `%LOCALAPPDATA%\Lightsmith\` as its data directory, log to stderr and to that directory, and accept `--virtual`, `--log-level <level>` and a hidden `--instance <name>`. It SHALL exit 0 after a graceful shutdown, and with the contract exit code of the failing error otherwise.
+`orlumd run` SHALL run the same engine in the foreground as the current user, for development. It SHALL use `%LOCALAPPDATA%\Orlum\` as its data directory, log to stderr and to that directory, and accept `--virtual`, `--log-level <level>` and a hidden `--instance <name>`. It SHALL exit 0 after a graceful shutdown, and with the contract exit code of the failing error otherwise.
 
 #### Scenario: Start with virtual devices
-- **WHEN** `lightsmithd run --virtual` is started with no other Lightsmith process running
+- **WHEN** `orlumd run --virtual` is started with no other Orlum process running
 - **THEN** the pipe accepts connections, the default virtual devices become listable, and the process keeps running
 
 #### Scenario: Ctrl+C
-- **WHEN** Ctrl+C is pressed in the console running `lightsmithd run`
+- **WHEN** Ctrl+C is pressed in the console running `orlumd run`
 - **THEN** the daemon performs graceful shutdown and exits 0
 
 ### Requirement: Run mode refused while the service runs
-When `lightsmithd run` finds the hardware ownership mutex held and the `Lightsmith` service is running, it SHALL exit 7 (`ownership_conflict`) before creating a pipe. The message SHALL say that the Lightsmith service owns the hardware, and the hint SHALL name `lightsmithd stop` from an elevated prompt.
+When `orlumd run` finds the hardware ownership mutex held and the `Orlum` service is running, it SHALL exit 7 (`ownership_conflict`) before creating a pipe. The message SHALL say that the Orlum service owns the hardware, and the hint SHALL name `orlumd stop` from an elevated prompt.
 
 #### Scenario: Service already running when run starts
-- **WHEN** a developer runs `lightsmithd run --virtual` while the `Lightsmith` service is running
-- **THEN** it exits 7 with `ownership_conflict`, opens no devices, creates no pipe, and the hint says to stop the service with `lightsmithd stop` from an elevated prompt
+- **WHEN** a developer runs `orlumd run --virtual` while the `Orlum` service is running
+- **THEN** it exits 7 with `ownership_conflict`, opens no devices, creates no pipe, and the hint says to stop the service with `orlumd stop` from an elevated prompt
 
 ### Requirement: Pipe name
-The daemon SHALL serve IPC on `\\.\pipe\lightsmith` in both service and run mode. With a test instance (`--instance <name>` or `LIGHTSMITH_INSTANCE`), it SHALL use `\\.\pipe\lightsmith-<name>`. Clients SHALL derive the same name from the same inputs.
+The daemon SHALL serve IPC on `\\.\pipe\orlum` in both service and run mode. With a test instance (`--instance <name>` or `ORLUM_INSTANCE`), it SHALL use `\\.\pipe\orlum-<name>`. Clients SHALL derive the same name from the same inputs.
 
 #### Scenario: Default name
 - **WHEN** the service runs without an instance
-- **THEN** it listens on `\\.\pipe\lightsmith`
+- **THEN** it listens on `\\.\pipe\orlum`
 
 #### Scenario: Test instance name
-- **WHEN** `lightsmithd run --instance it-7` runs
-- **THEN** it listens on `\\.\pipe\lightsmith-it-7`
+- **WHEN** `orlumd run --instance it-7` runs
+- **THEN** it listens on `\\.\pipe\orlum-it-7`
 
 ### Requirement: Hardened pipe creation
 Every pipe instance SHALL be created with `PIPE_REJECT_REMOTE_CLIENTS`, and the first one also with `FILE_FLAG_FIRST_PIPE_INSTANCE`. If creating the first instance fails because the name exists, the daemon SHALL treat it as squatting: log an error, open no devices, release the ownership mutex, and exit 5 (`permission_denied`, reason `pipe_name_taken`).
 
 #### Scenario: Pipe squatting attempt
-- **WHEN** another process has already created a pipe named `\\.\pipe\lightsmith` before the daemon starts
+- **WHEN** another process has already created a pipe named `\\.\pipe\orlum` before the daemon starts
 - **THEN** the daemon logs that the pipe name is taken by another process, opens no devices, releases the ownership mutex, and exits 5
 
 #### Scenario: Remote access refused
@@ -168,11 +168,11 @@ Every pipe instance SHALL be created with `PIPE_REJECT_REMOTE_CLIENTS`, and the 
 In service mode the pipe DACL SHALL grant SYSTEM and Administrators full access and Interactive Users (S-1-5-4) read/write, with no right to create pipe instances and no other ACEs. In run mode the DACL SHALL grant access only to the daemon's own user SID.
 
 #### Scenario: Interactive user connects to the service
-- **WHEN** a standard user logged on interactively runs `lightsmith devices` while the service runs
+- **WHEN** a standard user logged on interactively runs `orlum devices` while the service runs
 - **THEN** the connection succeeds without elevation
 
 #### Scenario: Users cannot add pipe instances
-- **WHEN** a standard user process tries to create another instance of `\\.\pipe\lightsmith` while the service runs
+- **WHEN** a standard user process tries to create another instance of `\\.\pipe\orlum` while the service runs
 - **THEN** the creation fails with access denied
 
 #### Scenario: Non-interactive account refused
@@ -180,22 +180,22 @@ In service mode the pipe DACL SHALL grant SYSTEM and Administrators full access 
 - **THEN** the open fails with access denied
 
 #### Scenario: Run mode is owner-only
-- **WHEN** a process running as a different local user opens the pipe of a `lightsmithd run` daemon
+- **WHEN** a process running as a different local user opens the pipe of an `orlumd run` daemon
 - **THEN** the open fails with access denied
 
 ### Requirement: Client verification of server identity
 Before sending any data, a client SHALL open the pipe with an impersonation level of at most Identification, get the server process from the pipe, and verify that the server runs as LocalSystem or as the client's own user. If not, or if the check cannot be completed, the client SHALL close the pipe and fail with `permission_denied`, reason `untrusted_server`.
 
 #### Scenario: Service trusted by a standard user
-- **WHEN** a standard user's client connects to the pipe served by the `Lightsmith` service
+- **WHEN** a standard user's client connects to the pipe served by the `Orlum` service
 - **THEN** verification succeeds, and the handshake proceeds
 
 #### Scenario: Run-mode daemon trusted by its own user
-- **WHEN** a client connects to a `lightsmithd run` daemon started by the same user
+- **WHEN** a client connects to an `orlumd run` daemon started by the same user
 - **THEN** verification succeeds
 
 #### Scenario: Squatter running as another user
-- **WHEN** a process running as a different non-SYSTEM user serves `\\.\pipe\lightsmith` (for example while the service is stopped) and a client connects
+- **WHEN** a process running as a different non-SYSTEM user serves `\\.\pipe\orlum` (for example while the service is stopped) and a client connects
 - **THEN** the client sends nothing, fails with `permission_denied` and reason `untrusted_server`, and the CLI exits 5 with a hint naming the server's account when it is known
 
 ### Requirement: Startup order
@@ -210,21 +210,21 @@ The daemon SHALL start in this order: (1) load the configuration and initialize 
 - **THEN** the daemon starts with that key's default, and `daemon.status` lists a `config_invalid` warning
 
 ### Requirement: Single hardware owner
-At most one daemon per pipe name, and at most one hardware owner per machine, SHALL run. When the ownership mutex is held, the daemon SHALL exit 7 (`ownership_conflict`) without creating a pipe, and say which kind of owner holds it when it can tell (the service, a daemon reachable on the pipe with its pid, or another Lightsmith process).
+At most one daemon per pipe name, and at most one hardware owner per machine, SHALL run. When the ownership mutex is held, the daemon SHALL exit 7 (`ownership_conflict`) without creating a pipe, and say which kind of owner holds it when it can tell (the service, a daemon reachable on the pipe with its pid, or another Orlum process).
 
 #### Scenario: Second run-mode daemon
-- **WHEN** `lightsmithd run` is started while another `lightsmithd run` is running
+- **WHEN** `orlumd run` is started while another `orlumd run` is running
 - **THEN** the second process prints that a daemon is already running with its pid, and exits 7 without creating a pipe
 
 #### Scenario: Standalone holds ownership
-- **WHEN** `lightsmithd run` is started while `lightsmith --standalone watch` holds the ownership mutex
-- **THEN** the daemon exits 7 with a hint that another Lightsmith process owns the hardware
+- **WHEN** `orlumd run` is started while `orlum --standalone watch` holds the ownership mutex
+- **THEN** the daemon exits 7 with a hint that another Orlum process owns the hardware
 
 ### Requirement: Service ownership mutex access
 In service mode the daemon SHALL create the ownership mutex with a DACL granting SYSTEM and Administrators full access and Interactive Users only `SYNCHRONIZE`, so user processes can detect the owner but cannot take or alter the mutex.
 
 #### Scenario: Standalone detects the service
-- **WHEN** a standard user runs `lightsmith --standalone color all red` while the service runs
+- **WHEN** a standard user runs `orlum --standalone color all red` while the service runs
 - **THEN** it exits 7 with `ownership_conflict` and opens no device
 
 ### Requirement: Connection handling
@@ -288,21 +288,21 @@ The daemon SHALL receive suspend and resume notifications: in service mode throu
 - **THEN** every managed device's desired state is written again within 1 s
 
 ### Requirement: Logging
-The daemon SHALL write logs to `logs\lightsmithd.log` in its data directory, rotated daily, keeping the 7 newest files. The level SHALL come from `--log-level`, then `LIGHTSMITH_LOG`, then `[daemon] log_level`. Each line SHALL include a timestamp, level and target. Logs SHALL NOT contain per-LED frame data at `info` or above. The service SHALL NOT write to a console.
+The daemon SHALL write logs to `logs\orlumd.log` in its data directory, rotated daily, keeping the 7 newest files. The level SHALL come from `--log-level`, then `ORLUM_LOG`, then `[daemon] log_level`. Each line SHALL include a timestamp, level and target. Logs SHALL NOT contain per-LED frame data at `info` or above. The service SHALL NOT write to a console.
 
 #### Scenario: Log directory created
 - **WHEN** the daemon starts and `logs\` does not exist
 - **THEN** it creates the directory and writes a startup line with its version, pid, mode (`service` or `run`), pipe name and data directory
 
 #### Scenario: Service log location
-- **WHEN** the service starts without `LIGHTSMITH_HOME`
-- **THEN** it logs to `%ProgramData%\Lightsmith\logs\lightsmithd.log`
+- **WHEN** the service starts without `ORLUM_HOME`
+- **THEN** it logs to `%ProgramData%\Orlum\logs\orlumd.log`
 
 ### Requirement: Test instance isolation
-A daemon started with `--instance <name>` or `LIGHTSMITH_INSTANCE` SHALL use the instance-suffixed pipe and mutex names, and the data directory from `LIGHTSMITH_HOME` when set. Such an instance SHALL enable no bus other than `virtual`, so test instances never touch real hardware. Instance names SHALL match `[a-z0-9-]{1,32}`.
+A daemon started with `--instance <name>` or `ORLUM_INSTANCE` SHALL use the instance-suffixed pipe and mutex names, and the data directory from `ORLUM_HOME` when set. Such an instance SHALL enable no bus other than `virtual`, so test instances never touch real hardware. Instance names SHALL match `[a-z0-9-]{1,32}`.
 
 #### Scenario: Parallel test daemons
-- **WHEN** two test daemons are started with instances `a` and `b` and separate `LIGHTSMITH_HOME` directories
+- **WHEN** two test daemons are started with instances `a` and `b` and separate `ORLUM_HOME` directories
 - **THEN** both run at once, each with its own pipe, mutex, log and virtual devices
 
 #### Scenario: Real buses refused on test instance
@@ -310,5 +310,5 @@ A daemon started with `--instance <name>` or `LIGHTSMITH_INSTANCE` SHALL use the
 - **THEN** that bus is ignored, and a warning is logged
 
 #### Scenario: Invalid instance name
-- **WHEN** `lightsmithd run --instance "../x"` is started
+- **WHEN** `orlumd run --instance "../x"` is started
 - **THEN** it exits 2 with `usage`, and no pipe or mutex is created

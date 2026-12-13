@@ -9,7 +9,7 @@
   - `rust-toolchain.toml` pinning stable with rustfmt and clippy
 
   Verify that `cargo metadata` lists exactly the nine members, and that `cargo +<previous stable> check` refuses with the required version.
-- [x] 1.2 Stub the library crates (`lightsmith-core`, `-drivers`, `-effects`, `-engine`, `-proto`, `-client`, `-mcp`), each with a `lib.rs` doc comment naming its responsibility. Stub the binaries `lightsmith-cli` (bin `lightsmith`) and `lightsmithd` (bin `lightsmithd`):
+- [x] 1.2 Stub the library crates (`orlum-core`, `-drivers`, `-effects`, `-engine`, `-proto`, `-client`, `-mcp`), each with a `lib.rs` doc comment naming its responsibility. Stub the binaries `orlum-cli` (bin `orlum`) and `orlumd` (bin `orlumd`):
   - `--version` prints the version and exits 0
   - any other argument prints "not yet implemented" to stderr and exits 2
 
@@ -81,21 +81,21 @@
 ## 8. Paths and logging
 
 - [x] 8.1 Implement `paths::Paths::resolve(Scope)` (D12):
-  - `LIGHTSMITH_HOME` for both scopes; otherwise `%ProgramData%\Lightsmith` for `Scope::Service` and `%LOCALAPPDATA%\Lightsmith` for `Scope::User`; non-Windows fallbacks
+  - `ORLUM_HOME` for both scopes; otherwise `%ProgramData%\Orlum` for `Scope::Service` and `%LOCALAPPDATA%\Orlum` for `Scope::User`; non-Windows fallbacks
   - accessors for config, state, profiles, profile(name) and logs
   - create-on-demand (no ACLs)
   - profile-name validation (separators, `..`, reserved device names such as `CON`/`NUL`/`COM1`)
 
   Verify with tests that set env vars in a serialized test (`serial_test`): the service root, the user root, the override for both scopes, `..\evil`/`CON` rejected, and the missing-variables error for each scope.
 - [x] 8.2 Implement `logging::init` behind the core feature `logging`:
-  - `LIGHTSMITH_LOG` `EnvFilter`, with a fallback to `info` and a warning
+  - `ORLUM_LOG` `EnvFilter`, with a fallback to `info` and a warning
   - a stderr console layer and a daily rolling file layer that keeps 7 files, under the logs directory of the `Paths` passed in
 
-  Verify with an integration test that runs a child process, captures stdout (asserting it is empty) and asserts that the log file exists under `LIGHTSMITH_HOME\logs`.
+  Verify with an integration test that runs a child process, captures stdout (asserting it is empty) and asserts that the log file exists under `ORLUM_HOME\logs`.
 
 ## 9. Driver contracts
 
-- [x] 9.1 In `lightsmith-drivers`, define:
+- [x] 9.1 In `orlum-drivers`, define:
   - the `Frame<'_>` enum
   - the `Device` trait with `unsupported` defaults for resize and save
   - the `Detector` trait (with the default `identify` method, D15) and the `Bus` trait
@@ -127,7 +127,7 @@
   - `close`
 
   Verify with tests for every scenario in "Virtual hardware modes", "Virtual zone resize", "Fault injection" (write paths, including the transient failure across a reopen), "Virtual pacing hints" (slow writes) and "RGBW virtual output".
-- [x] 10.5 Implement `VirtualBus` and `virt::DETECTORS` (with `identify`), register them in `lightsmith_drivers::buses()` behind the `virtual` feature, and add `open_fails` and `open_delay_ms`. Verify with integration tests through `detect`: 7 default devices in order, disabled yields none, `open_fails` gives 1 failure (carrying the strip's id) plus 6 devices, and a 3 s open delay still yields the device. Check pacing values in the descriptions.
+- [x] 10.5 Implement `VirtualBus` and `virt::DETECTORS` (with `identify`), register them in `orlum_drivers::buses()` behind the `virtual` feature, and add `open_fails` and `open_delay_ms`. Verify with integration tests through `detect`: 7 default devices in order, disabled yields none, `open_fails` gives 1 failure (carrying the strip's id) plus 6 devices, and a 3 s open delay still yields the device. Check pacing values in the descriptions.
 
 ## 11. Dependency policy, CI and repo automation
 
@@ -139,7 +139,7 @@
 
   Verify by pushing a branch and seeing both jobs pass.
 - [x] 11.3 Add `.github/dependabot.yml` (cargo with grouped minor/patch updates and separate major-version PRs, and github-actions, weekly). Verify that GitHub's Dependabot tab shows both ecosystems after the push.
-- [x] 11.4 Add the issue forms `.github/ISSUE_TEMPLATE/bug.yml` and `device-request.yml` (VID and PID required, `lightsmith --json devices` output, OpenRGB support, an optional capture), and `config.yml` with blank issues disabled. Verify by opening the new-issue page on GitHub: only the two forms appear, and an empty VID cannot be submitted.
+- [x] 11.4 Add the issue forms `.github/ISSUE_TEMPLATE/bug.yml` and `device-request.yml` (VID and PID required, `orlum --json devices` output, OpenRGB support, an optional capture), and `config.yml` with blank issues disabled. Verify by opening the new-issue page on GitHub: only the two forms appear, and an empty VID cannot be submitted.
 
 ## 12. Contributor and agent docs
 
@@ -147,7 +147,7 @@
   - the CI commands in CI order
   - the crate map
   - "contracts come from `openspec/config.yaml`"
-  - error-code and logging conventions (no stdout, the field names), and the service vs user data roots with `LIGHTSMITH_HOME`
+  - error-code and logging conventions (no stdout, the field names), and the service vs user data roots with `ORLUM_HOME`
   - SPDX (`GPL-3.0-or-later`) and porting rules (upstream GPL-2.0-or-later only, translation included)
   - enabling virtual devices with `[virtual] enabled = true`
   - the OpenSpec workflow

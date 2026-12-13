@@ -1010,170 +1010,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lightsmith-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "lightsmith-client",
- "lightsmith-core",
- "lightsmith-drivers",
- "lightsmith-effects",
- "lightsmith-engine",
- "lightsmith-mcp",
- "lightsmith-proto",
- "lightsmith-support",
- "lightsmithd",
- "roxmltree",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "lightsmith-client"
-version = "0.1.0"
-dependencies = [
- "lightsmith-core",
- "lightsmith-proto",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "windows",
- "windows-service",
-]
-
-[[package]]
-name = "lightsmith-core"
-version = "0.1.0"
-dependencies = [
- "csscolorparser",
- "directories",
- "serde",
- "serde_json",
- "thiserror",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "lightsmith-drivers"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "getrandom 0.4.4",
- "hidapi",
- "hmac",
- "lightsmith-core",
- "lightsmith-proto",
- "mdns-sd",
- "serde",
- "serde_json",
- "sha2",
- "toml",
- "tracing",
- "ureq",
- "windows",
- "zeroize",
-]
-
-[[package]]
-name = "lightsmith-effects"
-version = "0.1.0"
-dependencies = [
- "crossbeam-channel",
- "lightsmith-core",
- "lightsmith-engine",
- "lightsmith-proto",
- "serde_json",
- "toml",
- "tracing",
-]
-
-[[package]]
-name = "lightsmith-engine"
-version = "0.1.0"
-dependencies = [
- "crossbeam-channel",
- "fastrand",
- "lightsmith-core",
- "lightsmith-drivers",
- "lightsmith-proto",
- "serde",
- "serde_json",
- "time",
- "toml",
- "toml_edit",
- "tracing",
- "windows",
-]
-
-[[package]]
-name = "lightsmith-mcp"
-version = "0.1.0"
-dependencies = [
- "lightsmith-client",
- "lightsmith-core",
- "lightsmith-effects",
- "lightsmith-proto",
- "lightsmith-support",
- "rmcp",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "lightsmith-proto"
-version = "0.1.0"
-dependencies = [
- "lightsmith-core",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "lightsmith-support"
-version = "0.1.0"
-dependencies = [
- "fastrand",
- "lightsmith-core",
- "lightsmith-drivers",
- "pcap-file",
- "schemars",
- "serde",
- "serde_json",
- "sha2",
- "time",
- "tracing",
- "windows",
- "zip",
-]
-
-[[package]]
-name = "lightsmithd"
-version = "0.1.0"
-dependencies = [
- "clap",
- "lightsmith-client",
- "lightsmith-core",
- "lightsmith-drivers",
- "lightsmith-effects",
- "lightsmith-engine",
- "lightsmith-proto",
- "tokio",
- "tracing",
- "windows",
- "windows-service",
-]
-
-[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1315,6 +1151,170 @@ name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+
+[[package]]
+name = "orlum-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "orlum-client",
+ "orlum-core",
+ "orlum-drivers",
+ "orlum-effects",
+ "orlum-engine",
+ "orlum-mcp",
+ "orlum-proto",
+ "orlum-support",
+ "orlumd",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "orlum-client"
+version = "0.1.0"
+dependencies = [
+ "orlum-core",
+ "orlum-proto",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "windows",
+ "windows-service",
+]
+
+[[package]]
+name = "orlum-core"
+version = "0.1.0"
+dependencies = [
+ "csscolorparser",
+ "directories",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orlum-drivers"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "getrandom 0.4.4",
+ "hidapi",
+ "hmac",
+ "mdns-sd",
+ "orlum-core",
+ "orlum-proto",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+ "tracing",
+ "ureq",
+ "windows",
+ "zeroize",
+]
+
+[[package]]
+name = "orlum-effects"
+version = "0.1.0"
+dependencies = [
+ "crossbeam-channel",
+ "orlum-core",
+ "orlum-engine",
+ "orlum-proto",
+ "serde_json",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "orlum-engine"
+version = "0.1.0"
+dependencies = [
+ "crossbeam-channel",
+ "fastrand",
+ "orlum-core",
+ "orlum-drivers",
+ "orlum-proto",
+ "serde",
+ "serde_json",
+ "time",
+ "toml",
+ "toml_edit",
+ "tracing",
+ "windows",
+]
+
+[[package]]
+name = "orlum-mcp"
+version = "0.1.0"
+dependencies = [
+ "orlum-client",
+ "orlum-core",
+ "orlum-effects",
+ "orlum-proto",
+ "orlum-support",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "orlum-proto"
+version = "0.1.0"
+dependencies = [
+ "orlum-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "orlum-support"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "orlum-core",
+ "orlum-drivers",
+ "pcap-file",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "time",
+ "tracing",
+ "windows",
+ "zip",
+]
+
+[[package]]
+name = "orlumd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "orlum-client",
+ "orlum-core",
+ "orlum-drivers",
+ "orlum-effects",
+ "orlum-engine",
+ "orlum-proto",
+ "tokio",
+ "tracing",
+ "windows",
+ "windows-service",
+]
 
 [[package]]
 name = "pastey"

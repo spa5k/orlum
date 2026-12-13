@@ -6,20 +6,20 @@ See proposal.md for the motivation. This design assumes what the earlier changes
 deliver, and the shared contract in `openspec/config.yaml`:
 
 - **mvp-01:**
-  - `lightsmith-core`: `DeviceInfo`, `DeviceId` (with the stable discriminator
+  - `orlum-core`: `DeviceInfo`, `DeviceId` (with the stable discriminator
     derivation: a valid serial verbatim, else a 12-hex-character hash), `DeviceKind`,
     `Zone`, `DeviceStatus` (`ok | offline | busy | access_denied | unsupported | error`,
     plus an optional `hint`) and the error codes.
-  - `lightsmith-drivers`: the `Bus`, `Detector`, `Device` and `Transport` traits
+  - `orlum-drivers`: the `Bus`, `Detector`, `Device` and `Transport` traits
     (docs/PLAN.md §5), the `#[non_exhaustive]` `Candidate` enum, the recording
     transport with its golden-file format, and the `virtual` driver.
 - **mvp-02:**
-  - `lightsmith-engine`: the registry and one worker thread per device, each with a
+  - `orlum-engine`: the registry and one worker thread per device, each with a
     latest-frame slot, a bounded command queue, `keepalive_interval`, unchanged-frame
     skipping, and backoff/reopen on failure (§18b item 7). Desired state is held in
     memory (state.toml arrives in mvp-04). On-exit behavior and suspend/resume reapply.
-  - `lightsmithd` as the Windows service "Lightsmith" (LocalSystem, session 0), its
-    control handler, `install|uninstall|start|stop`, and `lightsmithd run` for
+  - `orlumd` as the Windows service "Orlum" (LocalSystem, session 0), its
+    control handler, `install|uninstall|start|stop`, and `orlumd run` for
     development. The JSON-RPC IPC with `devices.*` and `diagnostics.conflicts`,
     `device.*` notifications, the config.toml loader, and the CLI with its `--json`
     envelope and `warnings` array.
@@ -41,7 +41,7 @@ The constraints that shape this design:
 - No polling in the steady state: hotplug, Dynamic Lighting and mDNS are all
   event-driven.
 - Every failure is visible: a device that cannot be driven is listed, with a reason.
-- Identical behavior under the service and under `lightsmithd run` (current user), apart
+- Identical behavior under the service and under `orlumd run` (current user), apart
   from where the Dynamic Lighting setting is read from.
 
 **Non-Goals:**
@@ -113,7 +113,7 @@ The constraints that shape this design:
   diffs it against the registry: new candidates go to detectors, and missing
   candidates' workers are told to close. `devices.rescan` bypasses the debounce.
 - **Rationale.** It needs no window or message pump, so it works in a session-0 service
-  as well as in `lightsmithd run`, and costs nothing when idle.
+  as well as in `orlumd run`, and costs nothing when idle.
 - **Alternatives:**
   - Polling `hid_enumerate` every 1–2 s: wastes CPU (enumeration opens SetupAPI each
     time), is slow to react, and goes against §1 "no polling storms".
@@ -129,7 +129,7 @@ The constraints that shape this design:
   get feature report, read with timeout). Drivers never see `hidapi` types.
 - **Test fake and format.** mvp-01's recording transport and golden-file format are
   used as is. This change adds no second format.
-- **USBPcap conversion.** `cargo run -p lightsmith-drivers --example pcap2golden -- <capture.pcapng> --bus <n> --device <addr>`
+- **USBPcap conversion.** `cargo run -p orlum-drivers --example pcap2golden -- <capture.pcapng> --bus <n> --device <addr>`
   reads USBPcap pcapng with `pcap-file`. It keeps interrupt-OUT and
   SET_REPORT/GET_REPORT control transfers and writes mvp-01's golden format. A tool
   under `tools/` was considered, but an example keeps the workspace crate list
@@ -146,7 +146,7 @@ hidapi errors keep the Win32 code. The mapping onto core `DeviceStatus`:
 | anything else | `error` | `deferred` (mvp-02: requests to a device in error still update its desired state) |
 
 `ownership_conflict` is not used for busy devices: it is reserved for the
-`Global\Lightsmith.HardwareOwner` mutex (config contract).
+`Global\Orlum.HardwareOwner` mutex (config contract).
 
 The device record is published either way. The engine's reopen backoff (mvp-02) plus
 every rescan retries the open. Hints come from conflict detection (D10). Running as
@@ -154,7 +154,7 @@ LocalSystem makes `access_denied` rarer than in a user process, but it still hap
 collections Windows opens exclusively, so the mapping stays.
 
 ### D6. Detector table
-`lightsmith-drivers/src/hid/mod.rs` has `pub static HID_DETECTORS: &[&dyn Detector]`.
+`orlum-drivers/src/hid/mod.rs` has `pub static HID_DETECTORS: &[&dyn Detector]`.
 Vendor detectors come first, in alphabetical order, and `lamparray::DETECTOR` comes
 last. A unit test asserts the ordering and that no two vendor detectors claim the same
 VID/PID/interface. `docs/supported-devices.md` is generated from the table (§14), by a
@@ -178,7 +178,7 @@ non-exhaustive enum behind the `hid` and `net` features.
   `level_count - 1`, and intensity is set to its maximum level. The update-complete flag
   goes on the last chunk only.
   `LampRangeUpdate` is used when every lamp in a frame has the same color, for example
-  for `lightsmith color`, which is one report.
+  for `orlum color`, which is one report.
 - **Release.** Send `AutonomousMode = 1`.
 - **Kind mapping:**
 
@@ -207,7 +207,7 @@ Dynamic-Lighting-certified keyboard) and a throwaway spike binary that uses hida
 binary runs in two contexts:
 - **interactive**: a normal process of the signed-in user;
 - **service**: registered as a temporary LocalSystem service (session 0), the same way
-  `lightsmithd install` registers the real one.
+  `orlumd install` registers the real one.
 
 **Contention criteria**, each measured in both contexts over 10 minutes at 30 fps with a
 solid color and then a moving pattern:
@@ -245,7 +245,7 @@ solid color and then a moving pattern:
 - S5c fails: detection falls back to `unknown` in service mode (LampArray devices are
   then driven with the "may interfere" hint), and D9 is revisited.
 - Interactive and service results differ: the service result decides, since that is how
-  Lightsmith runs. The difference is recorded.
+  Orlum runs. The difference is recorded.
 
 **Spike result:** _pending (tasks 5.2–5.5)._
 
@@ -256,7 +256,7 @@ LocalSystem's own hive, which says nothing about the person at the keyboard.
 - **Choice: the service reads the interactive user's hive.**
   1. Resolve the interactive user: `WTSGetActiveConsoleSessionId`, then
      `WTSQueryUserToken` (allowed for LocalSystem), then the token's user SID. In
-     `lightsmithd run` and standalone mode, use the current process token instead.
+     `orlumd run` and standalone mode, use the current process token instead.
   2. Read `HKEY_USERS\<SID>\<lighting key>` (the hive is loaded while that user is
      signed in). Never load an unloaded hive.
   3. Watch the key with `RegNotifyChangeKeyValue` (subtree, value-change filter) on a
@@ -300,7 +300,7 @@ LocalSystem's own hive, which says nothing about the person at the keyboard.
   is `enabled` or `unknown`.
 
 ### D10. Conflict detection
-- **Module.** `lightsmith-engine::diagnostics::conflicts`. The OS parts are under
+- **Module.** `orlum-engine::diagnostics::conflicts`. The OS parts are under
   `cfg(windows)`; other OSes return an empty report with state `unavailable`. Standalone
   mode gets the same report, since it is the same engine.
 - **Processes.** `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` gives image names for
@@ -333,10 +333,10 @@ LocalSystem's own hive, which says nothing about the person at the keyboard.
 - **Affected devices.** Each software entry lists `affected_devices`: present devices
   whose VID is in the entry's vids (all present devices for an entry without vids).
   mvp-05's `list_devices` uses this to attach warnings per device.
-- **Caching.** Results are cached for 5 s, so `lightsmith devices` and repeated agent
+- **Caching.** Results are cached for 5 s, so `orlum devices` and repeated agent
   calls stay cheap. It runs only on request, at startup, and when building hints, never
   on a timer.
-- **CLI.** `lightsmith devices` calls `devices.list` and then `diagnostics.conflicts`,
+- **CLI.** `orlum devices` calls `devices.list` and then `diagnostics.conflicts`,
   and puts one entry per conflict in the contract's top-level `warnings` array as
   `{code, message, hint}`. Warning codes: `vendor_software_running`,
   `dynamic_lighting_enabled`, `conflict_check_failed`.
@@ -364,7 +364,7 @@ LocalSystem's own hive, which says nothing about the person at the keyboard.
     on/bri control.
 - **HTTP.** `ureq` 3.x (blocking, with a 2 s timeout) runs on the device worker thread
   and a discovery thread. reqwest + tokio was rejected because workers are threads, and
-  pulling tokio into lightsmith-drivers is unnecessary.
+  pulling tokio into orlum-drivers is unnecessary.
 - **Verification.** WLED ignores DDP if "Receive UDP realtime" is disabled. The driver
   reads `/json/cfg` `if.live.en` (path to verify) when it acquires the device. If it is
   disabled, the device status is `error`, with hint "enable Sync Interfaces > Realtime >
@@ -402,11 +402,11 @@ LocalSystem's own hive, which says nothing about the person at the keyboard.
 
 ### D13. Vendor drivers (1–3, chosen later)
 Task group 8 is blocked on the owner's hardware list. To produce it,
-`cargo run -p lightsmith-drivers --example hid-inventory` prints every merged HID
+`cargo run -p orlum-drivers --example hid-inventory` prints every merged HID
 candidate as JSON: VID/PID, interfaces, usage pages, serial presence and the derived id.
 The owner runs it, and drivers are chosen by these rules:
 1. Ownership.
-2. A license-clean source. Lightsmith is GPL-3.0-or-later, so only an OpenRGB file whose
+2. A license-clean source. Orlum is GPL-3.0-or-later, so only an OpenRGB file whose
    upstream SPDX tag is `GPL-2.0-or-later` may be ported (GPL-2.0-only cannot be
    combined with GPL-3). Translating it to Rust is still a derivative work, so the rule
    applies to Rust rewrites too. Otherwise the driver is reimplemented from protocol
@@ -416,7 +416,7 @@ The owner runs it, and drivers are chosen by these rules:
 Each chosen driver follows the "Vendor HID driver acceptance criteria" spec and gets its
 own task block, copied from the template in tasks.md.
 
-### D14. `lightsmith fix dynamic-lighting`
+### D14. `orlum fix dynamic-lighting`
 - **Where it runs.** In the CLI process, in the invoking user's own context, writing
   that user's HKCU. It does not need the daemon (and does not call it), because the
   service has no business writing a user's settings, and the user's own token is the
@@ -449,15 +449,15 @@ own task block, copied from the template in tasks.md.
 
 ### D15. mDNS from a session-0 service and the Windows Firewall
 - **Problem.** A service gets no firewall prompt. Unsolicited inbound mDNS announcements
-  (UDP 5353 multicast) to `lightsmithd.exe` are dropped unless a rule allows them.
-- **Choice.** `lightsmithd install` (already elevated) adds one inbound rule through
-  `INetFwPolicy2`: program `%ProgramFiles%\Lightsmith\lightsmithd.exe` (the copy
+  (UDP 5353 multicast) to `orlumd.exe` are dropped unless a rule allows them.
+- **Choice.** `orlumd install` (already elevated) adds one inbound rule through
+  `INetFwPolicy2`: program `%ProgramFiles%\Orlum\orlumd.exe` (the copy
   install registers), UDP local port 5353, remote scope
-  `LocalSubnet`, private and domain profiles, named "Lightsmith (mDNS)". `uninstall`
-  removes it. mvp-03 provides `lightsmith_drivers::net::firewall::{install, uninstall}`
-  and registers them as install/uninstall hooks in mvp-02's `lightsmithd install`
+  `LocalSubnet`, private and domain profiles, named "Orlum (mDNS)". `uninstall`
+  removes it. mvp-03 provides `orlum_drivers::net::firewall::{install, uninstall}`
+  and registers them as install/uninstall hooks in mvp-02's `orlumd install`
   sequence (also re-run, idempotently, by `install --force`).
-- **Without the rule** (public network profile, `lightsmithd run`, or a removed rule):
+- **Without the rule** (public network profile, `orlumd run`, or a removed rule):
   active mDNS queries still work, because Windows allows unicast replies to our own
   multicast queries for a few seconds by default. Passive announcements and goodbyes
   are missed, so new controllers appear only at the next query. Manual hosts always
@@ -476,7 +476,7 @@ own task block, copied from the template in tasks.md.
 - **Dynamic Lighting**: per-user, read from the console user's hive (D9), changed only
   from the user's context (D14). The spike runs in both contexts (D8).
 - **Processes and services**: visible across all sessions (D10).
-- **`lightsmithd run`**: the same code, with the current user's token instead of the
+- **`orlumd run`**: the same code, with the current user's token instead of the
   console user's, and no firewall rule.
 
 ### Future work: proper Dynamic Lighting takeover (post-MVP)
@@ -484,7 +484,7 @@ Per §18c, the post-MVP tray app gets package identity (MSIX) and declares the
 `com.microsoft.windows.lighting` AppExtension, so Windows lists it as an
 ambient/background lighting controller. It opens LampArray devices through WinRT in the
 user's session and proxies them to the service (the `External` source is reserved for
-this). Windows then hands control to Lightsmith instead of being switched off, and the
+this). Windows then hands control to Orlum instead of being switched off, and the
 fix command becomes a fallback. Nothing in this change blocks it: the LampArray driver
 stays behind the detector table, and the gate in D8 is one constant.
 
@@ -505,7 +505,7 @@ stays behind the detector table, and the gate in D8 is one constant.
   crate. Tests use descriptor fixtures from real devices.
 - [Serial-less identical devices swap ids when their ports are swapped] → Documented.
   The ids are still stable for a given port layout.
-- [Vendor apps open devices exclusively] → The `busy` status names the app. Lightsmith
+- [Vendor apps open devices exclusively] → The `busy` status names the app. Orlum
   never kills processes, so the user decides.
 - [WLED's realtime timeout is shorter than our keepalive, or "Receive UDP realtime" is
   off] → Checked at acquire, with a hint. The keepalive interval can be configured per
@@ -529,7 +529,7 @@ Greenfield and additive: there are no data migrations.
   config.toml is admin-writable and read at service start, so changes need a service
   restart.
 - Existing installs from mvp-02 get the firewall rule by running
-  `lightsmithd install --force` from an elevated prompt (plain `install` refuses an
+  `orlumd install --force` from an elevated prompt (plain `install` refuses an
   existing service with `already_exists`); discovery still works without it (D15).
 - Rollback: disable a bus in config.toml, or revert the change.
 

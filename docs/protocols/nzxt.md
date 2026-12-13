@@ -11,7 +11,7 @@ status reads. The rest are outliers: HUE+ speaks a 125-byte frame protocol over 
 port, the Lift mouse speaks a `0x43`-prefixed 64-byte HID protocol, and the Kraken 2024 Plus moved
 to 512-byte HID reports with a `0x26` command family. All of the core families are fully documented
 by liquidctl (GPL-3.0-or-later) and OpenRGB (GPL-2.0-or-later files), so every family below can be
-implemented in Lightsmith without hardware access. Recommended priority: V2 generation first, then
+implemented in Orlum without hardware access. Recommended priority: V2 generation first, then
 Kraken X3/Z3/2023 (same family), then Kraken X2, V1 hardware, Lift, and finally the 512-byte 2024
 Plus variant.
 
@@ -57,7 +57,7 @@ Open-source code (read from local clones of the upstream repositories):
   - `Controllers/NZXTMouseController/RGBController_NZXTMouse.h` — GPL-2.0-or-later
 
   **Licensing summary:** every OpenRGB NZXT file used here is `GPL-2.0-or-later`; none are
-  `GPL-2.0-only` or untagged. Lightsmith may therefore port from any of them.
+  `GPL-2.0-only` or untagged. Orlum may therefore port from any of them.
 
 - Other repositories checked, no NZXT content found: libratbag (MIT), HeadsetControl (GPL-3.0), the VIA `keyboards` repo (no NZXT definitions). OpenRazer contains only the Razer-branded Lian Li case, not NZXT.
 - Web pages:
@@ -297,7 +297,7 @@ from liquidctl `kraken3.py` and its protocol doc:
   (2023 Elite), followed by the image bytes in chunks. 2023 fw 2.x uses RGB565 (two-byte pixel,
   `(r>>3)<<11 | (g>>2)<<5 | (b>>3)` big-endian split) and re-sends the frame twice.
 - Keep-alive: none documented beyond the `0x70` status interval. Flash/EEPROM: LCD buckets persist
-  in device storage until deleted (medium confidence) — Lightsmith should treat bucket create/delete
+  in device storage until deleted (medium confidence) — Orlum should treat bucket create/delete
   as "persistent" operations and only touch buckets it created.
 
 ### 6. Kraken 2024 Plus (1e71:3014) — 512-byte HID variant

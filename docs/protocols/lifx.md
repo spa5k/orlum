@@ -1,6 +1,6 @@
 # LIFX LAN protocol
 
-Driver: `lifx` (`crates/lightsmith-drivers/src/net/lights/lifx.rs`), experimental, off by
+Driver: `lifx` (`crates/orlum-drivers/src/net/lights/lifx.rs`), experimental, off by
 default. Enable with `[lifx] enabled = true` and the driver gate (`[drivers] enable =
 ["lifx"]`).
 
@@ -21,12 +21,12 @@ default. Enable with `[lifx] enabled = true` and the driver gate (`[drivers] ena
 - OpenRGB `Controllers/LIFXController` (`GPL-2.0-or-later`, commit
   `fbe93df29f3362c0b9b787700989ee6106deb1b6`): read to confirm header offsets and message
   numbers. Nothing was ported.
-- The LIFX `products.json` registry has no open-source licence, so Lightsmith does not ship
+- The LIFX `products.json` registry has no open-source licence, so Orlum does not ship
   it; capabilities are probed with messages instead (below).
 
 ## Confirmed vs. candidate
 
-Nothing below has been run against a real LIFX device by Lightsmith yet.
+Nothing below has been run against a real LIFX device by Orlum yet.
 
 | Fact | Confidence | Basis |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Nothing below has been run against a real LIFX device by Lightsmith yet.
 | `tagged` 1 with an all-zero target for broadcast, 0 with the MAC otherwise | high | official docs |
 | A unicast request to the IP with `tagged` 1 and target zero is answered | medium | the documented broadcast form; not stated for unicast |
 | Message numbers and payloads listed below | high | official docs |
-| Devices without a feature answer `StateUnhandled` (223) | medium | official docs; older firmware may stay silent (Lightsmith then times out) |
+| Devices without a feature answer `StateUnhandled` (223) | medium | official docs; older firmware may stay silent (Orlum then times out) |
 | At most 20 messages per second per device | medium | widely repeated LIFX guidance; not found on the current docs pages |
 
 ## Messages
@@ -42,7 +42,7 @@ Nothing below has been run against a real LIFX device by Lightsmith yet.
 Header (36 bytes): size u16; protocol (12 bits) / addressable (bit 12) / tagged (bit 13) /
 origin (bits 14-15) u16; source u32; target 8 bytes; 6 reserved; flags byte (bit 0
 `res_required`, bit 1 `ack_required`); sequence u8; 8 reserved; type u16; 2 reserved.
-Lightsmith uses source `0x4C530001`.
+Orlum uses source `0x4C530001`.
 
 | Message | Type | Payload |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ Lightsmith uses source `0x4C530001`.
 HSBK: hue and saturation scaled from HSV to 0-65535, brightness = largest RGB channel x 257,
 kelvin 3500.
 
-## What Lightsmith does
+## What Orlum does
 
 - Discovery (only while enabled, `discovery = true` and allowed by the gate): broadcasts
   `GetService` to `255.255.255.255:56700` every 60 s from an OS-assigned port and lists the

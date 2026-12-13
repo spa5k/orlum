@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Lets Lightsmith control devices through vendor SDKs that only work in the signed-in user's
+Lets Orlum control devices through vendor SDKs that only work in the signed-in user's
 session, while the daemon stays in session 0 and loads no vendor code.
 
 ## ADDED Requirements
 
 ### Requirement: Vendor SDKs run only in the bridge host
 Vendor SDK libraries, COM servers and local HTTP endpoints SHALL be used only by the worker
-process of `lightsmith bridge run`. `lightsmithd` SHALL NOT load a vendor SDK library or call a
+process of `orlum bridge run`. `orlumd` SHALL NOT load a vendor SDK library or call a
 vendor SDK endpoint in any mode.
 
 #### Scenario: Service with a bridge enabled
@@ -17,7 +17,7 @@ vendor SDK endpoint in any mode.
 - **THEN** the daemon starts normally, loads no vendor library and publishes no `sdk` device
 
 ### Requirement: The host connects to the daemon
-The bridge host SHALL connect to the daemon pipe through `lightsmith-client` with client kind
+The bridge host SHALL connect to the daemon pipe through `orlum-client` with client kind
 `bridge`. The daemon SHALL NOT open a connection to the host. The host SHALL obtain the list of
 enabled bridges with `bridge.config` and SHALL load only the SDKs of enabled bridges. The host's
 connection SHALL NOT subscribe to events.
@@ -32,7 +32,7 @@ connection SHALL NOT subscribe to events.
 
 #### Scenario: Daemon too old
 - **WHEN** the daemon rejects client kind `bridge` or does not advertise the capability `bridges`
-- **THEN** the host prints that the Lightsmith service is older than the bridge host and exits with code 8
+- **THEN** the host prints that the Orlum service is older than the bridge host and exits with code 8
 
 #### Scenario: Protocol mismatch
 - **WHEN** `bridge.config` or `bridge.attach` is called with a `protocol` other than 1
@@ -131,7 +131,7 @@ device's current frame again without a new request.
 
 #### Scenario: Host killed
 - **WHEN** the host process is killed while an `sdk` device shows a static colour
-- **THEN** within 5 seconds the device is `offline` with its zones still listed and a hint naming `lightsmith bridge run`, and no daemon request fails or blocks because of it
+- **THEN** within 5 seconds the device is `offline` with its zones still listed and a hint naming `orlum bridge run`, and no daemon request fails or blocks because of it
 
 #### Scenario: State set while the host is away
 - **WHEN** a colour is set on that device while it is `offline`
@@ -154,7 +154,7 @@ device's current frame again without a new request.
 - **THEN** the device is reopened with the new zones and receives its current state at the new length
 
 ### Requirement: Clear status when something is missing
-`bridge.status` and `lightsmith bridge status` SHALL report for every bridge one of the states
+`bridge.status` and `orlum bridge status` SHALL report for every bridge one of the states
 `disabled`, `no_host`, `ok`, `app_missing`, `app_not_running`, `sdk_disabled`, `error`, with a hint
 that names the next step. While an `sdk_*` driver is enabled and no host is attached,
 `daemon.status` SHALL carry a warning with code `bridge_host_missing`.
@@ -205,11 +205,11 @@ seconds, and before it exits for any other reason. After resume from sleep it SH
 - **THEN** within 10 seconds every connected bridge has released control, and the host keeps waiting for the daemon
 
 ### Requirement: The host does not run elevated by accident
-`lightsmith bridge run` SHALL refuse to start with an elevated token unless `--allow-elevated` is
+`orlum bridge run` SHALL refuse to start with an elevated token unless `--allow-elevated` is
 given.
 
 #### Scenario: Elevated prompt
-- **WHEN** `lightsmith bridge run` is started from an elevated prompt without the flag
+- **WHEN** `orlum bridge run` is started from an elevated prompt without the flag
 - **THEN** it exits with code 5 and a hint naming the flag, and loads no SDK
 
 #### Scenario: Mystic Light in a normal host
@@ -217,17 +217,17 @@ given.
 - **THEN** the `mysticlight` bridge reports `error` with a hint naming `--allow-elevated`, and its library is not loaded
 
 ### Requirement: Per-user autostart without elevation
-`lightsmith bridge autostart enable|disable|status` SHALL manage one value under the current
+`orlum bridge autostart enable|disable|status` SHALL manage one value under the current
 user's `Software\Microsoft\Windows\CurrentVersion\Run` key naming the window-less launcher
-`lightsmith-bridge.exe`, and SHALL need no elevation. It SHALL NOT change any machine-wide
+`orlum-bridge.exe`, and SHALL need no elevation. It SHALL NOT change any machine-wide
 setting.
 
 #### Scenario: Enable
-- **WHEN** `lightsmith bridge autostart enable` is run by a standard user
-- **THEN** the Run value holds the full path of `lightsmith-bridge.exe` next to the running `lightsmith.exe`, and the command exits 0
+- **WHEN** `orlum bridge autostart enable` is run by a standard user
+- **THEN** the Run value holds the full path of `orlum-bridge.exe` next to the running `orlum.exe`, and the command exits 0
 
 #### Scenario: Launcher missing
-- **WHEN** `lightsmith-bridge.exe` is not next to `lightsmith.exe`
+- **WHEN** `orlum-bridge.exe` is not next to `orlum.exe`
 - **THEN** `autostart enable` fails with `not_found` and writes nothing
 
 #### Scenario: Stale entry

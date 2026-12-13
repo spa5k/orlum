@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Orlum contributors -->
+<!--
+    Orlum theme (redesign design D10, task 3.1): neutral surfaces over Mica, one ink-blue accent
+    (#2F6BD9 light / #7AA7F2 dark), status colours, and the type ramp of the design sample (Orlum.Design/Ui.cs).
+    Every brush has a HighContrast entry that maps to a system colour; the accent is ignored there.
+
+    Contrast (WCAG 2.x, checked for task 3.1):
+      light  LsAccentBrush #2F6BD9 on white 4.97:1, on cards (#FBFBFB) 4.80:1; on the bare page (#F3F3F3) 4.48:1,
+             so text on the page uses LsAccentTextBrush #2459BC (5.9:1 on #F3F3F3).
+             LsOnAccentBrush white on #2F6BD9 4.97:1.
+             LsTextTertiaryBrush (#8F000000, renders ~#6B6B6B on #F3F3F3) 4.8:1.
+      dark   LsAccentBrush #7AA7F2 on #202020 6.7:1, on cards (#2B2B2B) 5.8:1.
+             LsOnAccentBrush #0B1B36 on #7AA7F2 7.1:1.
+             LsTextTertiaryBrush (#87FFFFFF, renders ~#969696 on #202020) 5.5:1.
+    Use: {ThemeResource LsAccentBrush}, {StaticResource LsPageTitleTextStyle}, ...
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <Color x:Key="LsAccentColor">#FF2F6BD9</Color>
+            <SolidColorBrush x:Key="LsAccentBrush" Color="#FF2F6BD9" />
+            <SolidColorBrush x:Key="LsAccentTextBrush" Color="#FF2459BC" />
+            <SolidColorBrush x:Key="LsAccentSoftBrush" Color="#1A2F6BD9" />
+            <SolidColorBrush x:Key="LsOnAccentBrush" Color="#FFFFFFFF" />
+
+            <SolidColorBrush x:Key="LsTextPrimaryBrush" Color="#E4000000" />
+            <SolidColorBrush x:Key="LsTextSecondaryBrush" Color="#9E000000" />
+            <SolidColorBrush x:Key="LsTextTertiaryBrush" Color="#8F000000" />
+
+            <SolidColorBrush x:Key="LsCardBrush" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="LsCardStrokeBrush" Color="#12000000" />
+            <SolidColorBrush x:Key="LsDividerBrush" Color="#0D000000" />
+            <SolidColorBrush x:Key="LsHoverBrush" Color="#08000000" />
+            <SolidColorBrush x:Key="LsInsetBrush" Color="#0C000000" />
+            <SolidColorBrush x:Key="LsRaisedBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="LsSolidBrush" Color="#FFFFFFFF" />
+
+            <SolidColorBrush x:Key="LsGoodBrush" Color="#FF0F7B0F" />
+            <SolidColorBrush x:Key="LsWarnBrush" Color="#FF9D5D00" />
+            <SolidColorBrush x:Key="LsBadBrush" Color="#FFC42B1C" />
+            <SolidColorBrush x:Key="LsNeutralBrush" Color="#8F000000" />
+
+            <!-- Light previews sit in a dark well in both themes, the way lights look inside a PC. -->
+            <SolidColorBrush x:Key="LsWellBrush" Color="#FF2D2F33" />
+            <Color x:Key="LsLedOffColor">#FF4C4F54</Color>
+            <SolidColorBrush x:Key="LsLedStrokeBrush" Color="#38000000" />
+            <!-- Leader lines from the device picture to its labels. -->
+            <SolidColorBrush x:Key="LsLeaderBrush" Color="#8F000000" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+            <Color x:Key="LsAccentColor">#FF7AA7F2</Color>
+            <SolidColorBrush x:Key="LsAccentBrush" Color="#FF7AA7F2" />
+            <SolidColorBrush x:Key="LsAccentTextBrush" Color="#FF7AA7F2" />
+            <SolidColorBrush x:Key="LsAccentSoftBrush" Color="#2E7AA7F2" />
+            <SolidColorBrush x:Key="LsOnAccentBrush" Color="#FF0B1B36" />
+
+            <SolidColorBrush x:Key="LsTextPrimaryBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="LsTextSecondaryBrush" Color="#C5FFFFFF" />
+            <SolidColorBrush x:Key="LsTextTertiaryBrush" Color="#87FFFFFF" />
+
+            <SolidColorBrush x:Key="LsCardBrush" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="LsCardStrokeBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="LsDividerBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="LsHoverBrush" Color="#0BFFFFFF" />
+            <SolidColorBrush x:Key="LsInsetBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="LsRaisedBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="LsSolidBrush" Color="#FF2B2B2B" />
+
+            <SolidColorBrush x:Key="LsGoodBrush" Color="#FF6CCB5F" />
+            <SolidColorBrush x:Key="LsWarnBrush" Color="#FFF2C661" />
+            <SolidColorBrush x:Key="LsBadBrush" Color="#FFFF99A4" />
+            <SolidColorBrush x:Key="LsNeutralBrush" Color="#87FFFFFF" />
+
+            <SolidColorBrush x:Key="LsWellBrush" Color="#47000000" />
+            <Color x:Key="LsLedOffColor">#FF3C3C3C</Color>
+            <SolidColorBrush x:Key="LsLedStrokeBrush" Color="#00000000" />
+            <SolidColorBrush x:Key="LsLeaderBrush" Color="#87FFFFFF" />
+        </ResourceDictionary>
+
+        <!-- High contrast: system colours only; no accent, no translucency. -->
+        <ResourceDictionary x:Key="HighContrast">
+            <StaticResource x:Key="LsAccentColor" ResourceKey="SystemColorHighlightColor" />
+            <SolidColorBrush x:Key="LsAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="LsAccentTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="LsAccentSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LsOnAccentBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+
+            <SolidColorBrush x:Key="LsTextPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsTextSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsTextTertiaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+
+            <SolidColorBrush x:Key="LsCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LsCardStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsHoverBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LsInsetBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LsRaisedBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="LsSolidBrush" Color="{ThemeResource SystemColorWindowColor}" />
+
+            <SolidColorBrush x:Key="LsGoodBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsWarnBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsBadBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsNeutralBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+
+            <SolidColorBrush x:Key="LsWellBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <StaticResource x:Key="LsLedOffColor" ResourceKey="SystemColorGrayTextColor" />
+            <SolidColorBrush x:Key="LsLedStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LsLeaderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- The one accent for switches, sliders and selection (system controls), as in the design sample. -->
+    <Color x:Key="SystemAccentColor">#FF2F6BD9</Color>
+    <Color x:Key="SystemAccentColorLight1">#FF4C84E6</Color>
+    <Color x:Key="SystemAccentColorLight2">#FF7AA7F2</Color>
+    <Color x:Key="SystemAccentColorLight3">#FFA6C5F8</Color>
+    <Color x:Key="SystemAccentColorDark1">#FF2459BC</Color>
+    <Color x:Key="SystemAccentColorDark2">#FF1B479B</Color>
+    <Color x:Key="SystemAccentColorDark3">#FF12357A</Color>
+
+    <!-- Layout -->
+    <CornerRadius x:Key="LsCardCornerRadius">8</CornerRadius>
+    <Thickness x:Key="LsCardPadding">20</Thickness>
+    <Thickness x:Key="LsPagePadding">36,24,36,36</Thickness>
+    <x:Double x:Key="LsPageContentMaxWidth">1000</x:Double>
+    <Thickness x:Key="LsSectionHeaderMargin">0,32,0,12</Thickness>
+
+    <!-- Type ramp (Segoe UI Variable; display cut for titles and big numbers) -->
+    <FontFamily x:Key="LsDisplayFontFamily">Segoe UI Variable Display</FontFamily>
+
+    <Style x:Key="LsPageTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LsDisplayFontFamily}" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+    </Style>
+
+    <Style x:Key="LsBigNumberTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource LsDisplayFontFamily}" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="LsSectionTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="LsBodyTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="LsBodyStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource LsBodyTextStyle}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Quiet label above a control, and the one-line explanation under a section title. -->
+    <Style x:Key="LsLabelTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Row descriptions. -->
+    <Style x:Key="LsCaptionTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Axis labels, "Slow"/"Fast" ends of sliders. -->
+    <Style x:Key="LsSmallTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource LsTextTertiaryBrush}" />
+    </Style>
+</ResourceDictionary>
