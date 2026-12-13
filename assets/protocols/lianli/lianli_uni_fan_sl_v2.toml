@@ -1,0 +1,124 @@
+# Lian Li UNI FAN SL V2 and AL V2 hubs (0cf2:a103, a105, a104): per-LED colours on four
+# channels of up to six fans (96 LEDs each).
+#
+# Protocol facts from OpenRGB (Controllers/LianLiController/LianLiControllerDetect.cpp,
+# LianLiUniHubSLV2Controller/LianLiUniHubSLV2Controller.cpp / .h and
+# RGBController_LianLiUniHubSLV2.cpp, all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 353-byte output reports with report id 0xe0 on
+# interface 1 (usage page 0xff72, usage 0xa1), zero-padded. Per channel: start
+# [0xe0, 0x10, 0x60, (channel << 4) + fans], then the colours [0xe0, 0x30 + channel, LEDs...]
+# in R, B, G order (16 LEDs per fan, at most 6 fans), then the commit
+# [0xe0, 0x10 + channel, mode, speed, direction, brightness]. OpenRGB's Custom mode sends
+# mode 0x01, speed 0x02, direction 0x00 and brightness 0x00 (100 %) and sleeps 5 ms after
+# every report; both are reproduced. `fans` is the fan count of the channel: the zone length
+# rounded up to whole fans, so resize a channel to 16 LEDs per fan (96 LEDs by default).
+# The detector routes AL V2 (0cf2:a104) to this controller. liquidctl (lianli_uni.py,
+# GPL-3.0-or-later) lists the same ids and reads fan speeds from the same report for SL V2
+# and AL V2; its speed packets are never sent here.
+# Left out on purpose: OpenRGB's "limiter to protect LEDs" (a colour whose channels add up to
+# more than 460 is scaled down before sending, i.e. white is capped at about 60 %) cannot be
+# expressed in a pack, so bright colours are sent unscaled; and where OpenRGB sends
+# uninitialised bytes for the LEDs between the zone length and the end of the last fan, this
+# pack sends zeros.
+# Nothing here writes to device memory and no fan-speed or pump packet is sent.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "lianli_uni_fan_sl_v2"
+name = "Lian Li UNI FAN SL V2 / AL V2"
+vendor = "Lian Li"
+status = "experimental"
+notes = "docs/protocols/lian-li.md"
+min_frame_interval_ms = 33
+
+[interface]
+number = 1
+usage_page = 0xff72
+usage = 0xa1
+
+[[zone]]
+name = "Channel 1"
+leds = 96
+resizable = [1, 96]
+params = { ch = 0, ch16 = 0x00 }
+
+[[zone]]
+name = "Channel 2"
+leds = 96
+resizable = [1, 96]
+params = { ch = 1, ch16 = 0x10 }
+
+[[zone]]
+name = "Channel 3"
+leds = 96
+resizable = [1, 96]
+params = { ch = 2, ch16 = 0x20 }
+
+[[zone]]
+name = "Channel 4"
+leds = 96
+resizable = [1, 96]
+params = { ch = 3, ch16 = 0x30 }
+
+[[device]]
+name = "Lian Li Uni Hub - SL V2"
+kind = "fan_hub"
+vid = 0x0cf2
+pid = 0xa103
+
+[[device]]
+name = "Lian Li Uni Hub - SL V2 v0.5"
+kind = "fan_hub"
+vid = 0x0cf2
+pid = 0xa105
+
+[[device]]
+name = "Lian Li Uni Hub - AL V2"
+kind = "fan_hub"
+vid = 0x0cf2
+pid = 0xa104
+
+[direct]
+order = "rbg"
+scope = "zone"
+commit_scope = "zone"
+
+# Start of a channel: fans = LEDs rounded up to whole fans of 16 (evaluated left to right:
+# ((count - 1) >> 4) + (channel << 4) + 1).
+[[direct.packet]]
+len = 353
+data = [0xe0, 0x10, 0x60, "count - 1 >> 4 + ch16 + 1"]
+delay_ms = 5
+
+# The channel's LEDs, R, B, G.
+[[direct.packet]]
+len = 353
+data = [0xe0, "0x30 + ch", "colors"]
+delay_ms = 5
+
+# Commit: static mode (full data array), slowest speed, left to right, 100 % brightness.
+[[direct.commit]]
+len = 353
+data = [0xe0, "0x10 + ch", 0x01, 0x02, 0x00, 0x00]
+delay_ms = 5
+
+# Four channels of 96 LEDs (6 fans each): start, colours and commit per channel.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+fill = "#0a0b0c"
+expect = [
+  "e0 10 60 06 ..",
+  "e0 30 ff 00 00 00 00 ff 00 ff 00 12 56 34 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 10 01 02 ..",
+  "e0 10 60 16 ..",
+  "e0 31 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 11 01 02 ..",
+  "e0 10 60 26 ..",
+  "e0 32 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 12 01 02 ..",
+  "e0 10 60 36 ..",
+  "e0 33 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b 0a 0c 0b ..",
+  "e0 13 01 02 .."
+]

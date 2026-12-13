@@ -167,3 +167,30 @@ Downloaded and statically inspected (nothing was executed):
 The TT RGB Plus family is an excellent fit for a generic data-driven HID protocol pack: one template with two parameters (report size 65 vs 193, PID base) covers Riing Plus, Trio, Quad, Lumi and the Pacific LED units — packet templates `FE 33` init, `32 52 <port> <mode|speed> <GRB×12>` colour frames, optional `33 51` RPM polling, and a Quad-only keepalive timer. Poseidon Z RGB needs real code (264-byte feature reports with a sparse key-offset table) but is a single device, low priority. Toughram requires an SMBus backend plus the Aura-DRAM code path — recommend deferring until SMBus support lands elsewhere, and then reusing the motherboard/vendor Aura driver rather than writing a Thermaltake-specific one. Floe AIO pump/fan telemetry has no open protocol and needs a capture campaign (device-support kit) before any code.
 
 Avoid: `32 53` (save-to-flash) on all TT RGB Plus devices; anything beyond the documented `FE 31`-family frames on DPS-G PSUs.
+
+## Corrections found while writing the packs (round 3)
+
+A second pass over OpenRGB while writing the Riing packs found these errors in the sections
+above. Where the two disagree, this section wins.
+
+- Riing (family 1): the "12 GRB triplets" are not a fixed packet size. An OpenRGB zone takes 0
+  to 20 LEDs per port (the 65-byte report's limit) and the report is the same whatever the
+  count; 12 is the LED count linux_thermaltake_riing gives for a Riing Plus fan and for the
+  Pacific and Lumi units.
+- Riing (family 1, fan read table): the response bytes are shifted by one. linux_thermaltake_riing
+  reads `[2]` = id, `[3]` = unknown, `[4]` = speed mode, `[5]` = rpm low, `[6]` = rpm high.
+- Riing (family 1, hardware effects): OpenRGB's Static mode is `0x19` ("full") and goes out with
+  the zone's LED colours. Ripple, Blink, Pulse and Wave also take the zone's LED colours, so
+  only Flow and Spectrum (no colour data) fit a pack's mode packets.
+- Riing Trio (family 3): OpenRGB always sends at least two chunks per port and at most three
+  for its 54-LED maximum (19 colours per chunk), not "2-4 chunks". For that reason a pack zone
+  cannot be shorter than 20 LEDs. The Trio and the Quad read replies with a 250 ms timeout,
+  not 100 ms.
+- linux_thermaltake_riing `protocol.txt`: its sample report has `0x73` in the last of its 64
+  bytes. It is not a simple XOR or sum of the rest, and OpenRGB's 65-byte zero-padded reports
+  have zero there; the packs follow OpenRGB.
+- OpenRGB names every first-generation unit "Thermaltake Riing" and every Trio unit
+  "Thermaltake Trio" (the Quad takes its name from the HID strings), and it registers the ids
+  without an interface or usage filter. It does not tell a Riing Plus fan from the Lumi and
+  Pacific units or the TT Sync hub, and no source gives an LED count for a Riing Trio or
+  Riing Quad fan.

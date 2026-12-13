@@ -343,3 +343,39 @@ A second pass over the sources while writing the protocol packs found these erro
 sections above. Where the two disagree, this section wins.
 
 - Strimer L Connect brightness: OpenRGB's Direct mode sends brightness byte 0x08, which the table above calls 0%. Unresolved; the pack keeps the bytes OpenRGB sends and is rated low confidence.
+
+A third pass (round 3, while writing the UNI FAN hub and GA II Trinity packs) found these.
+They win over the sections above as well.
+
+- Uni Hub SL (section 2): the brightness table is wrong. OpenRGB's SL driver has no `0x04 = 0 %`
+  code: `0x08` is "black (turned off)" and `0x03` to `0x00` are 25 % to 100 %, the same codes as
+  the other hubs. The colour report does carry 64 LED slots, but OpenRGB's SL zones count fans
+  (`leds_max` is 4) and copy one colour to each fan's 16 LEDs; the source never addresses LEDs
+  inside a fan one by one.
+- Uni Hub SL (section 2): a full update sends the fan count of all four channels, then the
+  unmerge report once, then colours and mode per channel. A zone-only update sends colours and
+  mode only.
+- Device table (firmware gates): OpenRGB drives `0cf2:a100` only when the HID product string
+  ends in `v1.8`, and `0cf2:a101` over HID only for `v1.7` (`v1.0` takes USB control transfers,
+  anything else is dropped). A protocol pack cannot read the product string, so
+  `lianli_uni_fan_sl` and `lianli_uni_fan_al` match those hubs whatever their firmware.
+- Uni Hub V2-style (section 3): the SL Infinity start report carries no real fan count;
+  OpenRGB hard-codes `0x04` (its source marks it TODO). The V2 start report's fan count is
+  derived from the channel's LED count (16 per fan), which the pack reproduces from the zone
+  length.
+- Uni Hub AL (section 4): one OpenRGB zone is a whole channel of 80 LEDs that interleaves 8
+  fan LEDs and 12 edge LEDs per fan (20 per fan). The fan subchannel holds 32 LEDs (96 bytes),
+  the edge subchannel 48 (144 bytes). This hub's limiter is not the 460 sum: a grey colour
+  (`R == G == B`) above 153 is clamped to 153.
+- Limiters (sections 3 and 4): the SL V2 and SL Infinity limiter (`R + G + B > 460`, i.e. white
+  capped near 60 %) and the AL limiter are host-side colour scaling that the pack format cannot
+  express, so the hub packs send bright colours unscaled.
+- GA II Trinity (section 6): OpenRGB's Direct mode is the static mode `0x03` and defaults to
+  hardware brightness `2` (50 %) without scaling colours on the host. liquidctl's GA II driver
+  (`driver/ga2_lcd.py`, GPL-3.0-or-later, for the GA II LCD `0416:7395`, an id OpenRGB does not
+  list) sends brightness `4` and builds the same `0x83` report. OpenRGB maps its "left" to
+  direction `1` and every other direction to `0`.
+- Fan speeds (section 7): liquidctl reads the speeds with `hid_get_input_report`, a
+  control-transfer read of input report `0xE0` (65 bytes), not an interrupt read and not a
+  feature report. The pack engine has no such read, so the hub packs expose no fan-speed
+  property.
