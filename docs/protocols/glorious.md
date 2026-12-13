@@ -184,3 +184,23 @@ VIA protocol summary (identical to [qmk-via.md](qmk-via.md)): usage page `0xFF60
 - **Real code, small:** `sinowealth_gmow` (three fixed 65-byte feature reports per frame, brightness scaling, black→1 clamp) — a compact driver, still template-friendly but with enough sequencing logic to prefer code.
 - **Reuse VIA driver:** GMMK 2 / Numpad after the user flashes QMK+VIA (VIA def `qmk_rgblight`); GMMK Pro once it has QMK (but expect no lighting menu — verify per unit). Nothing new to write beyond [qmk-via.md](qmk-via.md).
 - **Avoid:** stock GMMK keyboards (no protocol), DFU command `0x75`, macro command `0x30`, and never write a blob that was not fully read from the device first (the zero-blob incident class).
+
+## Corrections found while writing the packs (round 3)
+
+Checked against OpenRGB `fbe93df29f3362c0b9b787700989ee6106deb1b6` and libratbag
+`f77322f9c8fa3d6ef27685628a5bed8080954ac9` while looking for Glorious protocol packs. Where
+this section and the text above disagree, this section wins. No Glorious device got a pack.
+
+- Model O / O- Wireless and Model D / D- Wireless (`SinowealthGMOWController`): every mode of
+  OpenRGB's controller carries `MODE_FLAG_AUTOMATIC_SAVE` and the device table says
+  `@save :white_check_mark:`, so the three 65-byte feature reports (mode, wired brightness,
+  wireless brightness) are saved by the mouse. That contradicts "treat as volatile" above; the
+  family has no known volatile colour path. The reports would fit fixed templates otherwise.
+- The detector does not use "interface 1" or "usage page 0x0000" for the wireless mice: the
+  dongle ids `2022` / `2023` are matched by usage 1 on any usage page, the cable ids `2011` /
+  `2012` by usage 0.
+- Wired Model O / O-, Model D / D- (`SinowealthController`): `SetMode` copies the 167
+  configuration bytes read earlier, patches the lighting fields and writes the whole report
+  with the write flag `0x7B` (a read-modify-write that also carries DPI, polling rate and
+  lift-off distance); the detector needs three collections with usage page `0xFF00` and opens
+  two of them. `258a:0029` (Everest GT-100) shares the driver but is not a Glorious device.
