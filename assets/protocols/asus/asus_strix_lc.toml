@@ -1,0 +1,163 @@
+# ASUS ROG Strix LC coolers (120, 240 and 360): the pump's four LEDs as one zone.
+#
+# Protocol facts from OpenRGB (Controllers/AsusAuraUSBController/AsusROGStrixLCController/
+# AsusROGStrixLCController.cpp / .h, AsusROGStrixLCControllerDetect.cpp,
+# RGBController_AsusROGStrixLC.cpp and the base class AsusAuraUSBController/
+# AsusAuraUSBController.cpp, all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports with report id 0xEC on
+# the collection with usage page 0x00FF usage 0x0001. A direct frame is one report,
+# [0xEC, 0x40, 0x00, 0xFF, 4, R G B x 4, 0x77, 0x10, 0xF3] (the last three bytes follow the
+# colours; OpenRGB calls them possible timing bytes). Effect report:
+# [0xEC, 0x3B, 0x00, mode, R, G, B, direction, speed] (no program id byte, unlike the Ryuo)
+# with mode 0xFF = direct, 1 static, 2 breathing, 3 flashing, 4 spectrum cycle, 5 rainbow,
+# 0x0A flash and dash; direction 0 left, 1 right (rainbow and flash and dash only); speed
+# 0 = fastest .. 4 = slowest, sent as the controller's own number (OpenRGB's default is 2).
+# OpenRGB reads the firmware string (0x82) and the configuration table (0xB0) when it opens the
+# cooler and drops the device when the table read fails; no lighting packet uses either answer,
+# so the pack sends neither read. OpenRGB marks this cooler as having no save; nothing is
+# written to device memory. The ROG Strix LC III (0b05:1b29) speaks the Aura motherboard
+# protocol and is not listed here.
+# Golden vectors were computed independently from the packet builders above.
+
+schema = 1
+id = "asus_strix_lc"
+name = "ASUS ROG Strix LC coolers"
+vendor = "ASUS"
+status = "experimental"
+notes = "docs/protocols/asus.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "ASUS ROG Strix LC 120 / 240 / 360"
+kind = "cooler"
+vid = 0x0b05
+pid = 0x879e
+model = "ROG Strix LC"
+interface = { usage_page = 0x00ff, usage = 0x01 }
+zones = [{ name = "Pump", leds = 4 }]
+
+[direct]
+order = "rgb"
+
+# Effect report with mode 0xFF: direct control.
+[[direct.init]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00]
+
+# The four LEDs, then the trailing bytes.
+[[direct.packet]]
+len = 65
+data = [0xec, 0x40, 0x00, 0xff, "count", "colors", 0x77, 0x10, 0xf3]
+
+[[mode]]
+name = "Static"
+colors = 1
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x01, "c0.r", "c0.g", "c0.b", 0x00, 0x00]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0, 4]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x02, "c0.r", "c0.g", "c0.b", 0x00, "speed"]
+
+[[mode]]
+name = "Flashing"
+colors = 1
+speed = [0, 4]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x03, "c0.r", "c0.g", "c0.b", 0x00, "speed"]
+
+[[mode]]
+name = "Spectrum"
+speed = [0, 4]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, "speed"]
+
+[[mode]]
+name = "Rainbow"
+speed = [0, 4]
+directions = ["left", "right"]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x05, 0x00, 0x00, 0x00, "direction", "speed"]
+
+[[mode]]
+name = "Flash and Dash"
+speed = [0, 4]
+directions = ["left", "right"]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x0a, 0x00, 0x00, 0x00, "direction", "speed"]
+
+# Direct control, then the four pump LEDs and the trailing bytes.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#ffffff"
+expect = [
+  "ec 3b 00 ff 00 00 00 00 00 ..",
+  "ec 40 00 ff 04 ff 00 00 00 ff 00 00 00 ff ff ff ff 77 10 f3 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "ec 3b 00 01 ff 80 00 00 00 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff80"]
+speed = 3
+expect = [
+  "ec 3b 00 02 00 ff 80 00 03 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Flashing"
+colors = ["#123456"]
+speed = 1
+expect = [
+  "ec 3b 00 03 12 34 56 00 01 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Spectrum"
+speed = 2
+expect = [
+  "ec 3b 00 04 00 00 00 00 02 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Rainbow"
+speed = 1
+direction = "right"
+expect = [
+  "ec 3b 00 05 00 00 00 01 01 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Flash and Dash"
+speed = 4
+expect = [
+  "ec 3b 00 0a 00 00 00 00 04 ..",
+]

@@ -1,0 +1,397 @@
+# ASUS Aura USB keyboards (ROG Strix Scope, Flare, Falchion, Azoth, TUF Gaming K1/K3/K5/K7):
+# whole-keyboard volatile colour and hardware effects via command 0x51 0x2C.
+#
+# Protocol facts from OpenRGB (Controllers/AsusAuraUSBController/AsusAuraKeyboardController/
+# AsusAuraKeyboardController.cpp / .h, AsusAuraKeyboardControllerDetect.cpp and
+# RGBController_AsusAuraKeyboard.cpp / .h, all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report id 0x00) on
+# interface 1 usage page 0xFF00 (per-key models) or interface 2 usage page 0xFF00 (5-zone TUF
+# K1 and K5), each followed by a short input reply (20 ms timeout). Effect report (0x51 0x2C):
+# - Per-key models (26 PIDs): [0x00, 0x51, 0x2C, mode, 0x00, speed, brightness * 25,
+#   color_mode, direction, 0x02, R, G, B].
+# - Zone models (TUF K1 / K5): [0x00, 0x51, 0x2C, mode, 0x00, speed, brightness * 25,
+#   color_mode, direction, R, G, B] (no 0x02 byte at offset 9).
+# Modes: 0x00 static, 0x01 breathing, 0x02 spectrum cycle. Brightness runs 0..4 (wire 0..100 in
+# steps of 25). Speed ranges in OpenRGB: 15 (slowest) .. 0 (fastest) on Flare / K3 / K3 Gen II
+# / K7 / Scope NX TKL Moonlight White; 255 (slowest) .. 0 (fastest) on Azoth / Falchion /
+# Flare II / other Scope models / TUF K5 (mapped here from 0..15 via (15 - speed) * 17);
+# 0 (slowest) .. 2 (fastest, non-inverted) on TUF K1 (mapped from 0..15 via (speed + 2) >> 3).
+# Safety: command 0x50 0x55 (SaveMode, writes onboard flash) is NEVER sent; all 0x51 0x2C
+# writes on these 28 models are volatile (OpenRGB marks them MODE_FLAG_MANUAL_SAVE).
+# Omitted: ASUS ROG Claymore (0b05:184d) uses a different 0x51 0x2C packet layout and
+# auto-saves hardware modes to flash via 0x50 0x55. Per-key / 5-zone direct frames (0xC0 0x81)
+# require 4-byte [key_id, R, G, B] entries and sparse per-model / per-layout key-index remap
+# tables (queried via 0x12 0x12), which schema-1 packs cannot express; this pack provides
+# whole-keyboard volatile colour and hardware effects until the engine supports 4-byte indexed
+# colour tables.
+# Golden vectors were computed independently from UpdateDevice() above.
+
+schema = 1
+id = "asus_aura_keyboard"
+name = "ASUS Aura USB keyboards"
+vendor = "ASUS"
+status = "experimental"
+notes = "docs/protocols/asus.md"
+min_frame_interval_ms = 50
+
+[interface]
+number = 1
+usage_page = 0xff00
+
+[params]
+per_led = 1
+zone_kbd = 0
+is_k1 = 0
+is_k5 = 0
+speed_scale = 17
+
+[[zone]]
+name = "Keyboard"
+leds = 1
+
+[[device]]
+name = "ASUS ROG Strix Scope TKL"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x190c
+
+[[device]]
+name = "ASUS ROG Strix Scope TKL PNK LTD"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1954
+
+[[device]]
+name = "ASUS ROG Strix Scope RX TKL Wireless Deluxe"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1a05
+
+[[device]]
+name = "ASUS ROG Azoth (USB)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1a83
+
+[[device]]
+name = "ASUS ROG Azoth (2.4 GHz)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1a85
+
+[[device]]
+name = "ASUS ROG Falchion (Wired)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x193c
+
+[[device]]
+name = "ASUS ROG Falchion (Wireless)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x193e
+
+[[device]]
+name = "ASUS ROG Strix Flare II Animate"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x19fc
+
+[[device]]
+name = "ASUS ROG Strix Flare II"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x19fe
+
+[[device]]
+name = "ASUS ROG Strix Scope"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x18f8
+
+[[device]]
+name = "ASUS ROG Strix Scope RX"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1951
+
+[[device]]
+name = "ASUS ROG Strix Scope RX EVA-02 Edition"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1b12
+
+[[device]]
+name = "ASUS ROG Strix Scope NX Wireless Deluxe (USB)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x19f6
+
+[[device]]
+name = "ASUS ROG Strix Scope NX Wireless Deluxe (2.4 GHz)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x19f8
+
+[[device]]
+name = "ASUS ROG Strix Scope II"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1ab3
+
+[[device]]
+name = "ASUS ROG Strix Scope II RX"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1ab5
+
+[[device]]
+name = "ASUS ROG Strix Scope II 96 Wireless (USB)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1aae
+
+[[device]]
+name = "ASUS ROG Strix Scope II 96 RX Wireless (USB)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1b78
+
+[[device]]
+name = "ASUS ROG Strix Scope NX TKL Moonlight White"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x19d0
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS ROG Strix Flare"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1875
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS ROG Strix Flare PNK LTD"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x18cf
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS ROG Strix Flare CoD Black Ops 4 Edition"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x18af
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS TUF Gaming K3"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x194b
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS TUF Gaming K3 Gen II"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1b30
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS TUF Gaming K3 Gen II Miku Edition"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1c5e
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS TUF Gaming K7"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x18aa
+params = { speed_scale = 1 }
+
+[[device]]
+name = "ASUS TUF Gaming K1"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1945
+interface = { number = 2, usage_page = 0xff00 }
+params = { per_led = 0, zone_kbd = 1, is_k1 = 1 }
+
+[[device]]
+name = "ASUS TUF Gaming K5"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x1899
+interface = { number = 2, usage_page = 0xff00 }
+params = { per_led = 0, zone_kbd = 1, is_k5 = 1 }
+
+[direct]
+order = "rgb"
+
+# Whole-keyboard volatile Static mode (brightness 4 -> 100 = 0x64).
+[[direct.packet]]
+when = "per_led"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, 0x02, "r", "g", "b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[direct.packet]]
+when = "zone_kbd"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, "r", "g", "b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode]]
+name = "Static"
+colors = 1
+brightness = [0, 4]
+
+[[mode.packets]]
+when = "per_led"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x00, "brightness * 25", 0x00, 0x00, 0x02, "c0.r", "c0.g", "c0.b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode.packets]]
+when = "zone_kbd"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x00, 0x00, 0x00, "brightness * 25", 0x00, 0x00, "c0.r", "c0.g", "c0.b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0, 15]
+brightness = [0, 4]
+
+[[mode.packets]]
+when = "per_led"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x01, 0x00, "15 - speed * speed_scale", "brightness * 25", 0x00, 0x00, 0x02, "c0.r", "c0.g", "c0.b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode.packets]]
+when = "is_k5"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x01, 0x00, "15 - speed * 17", "brightness * 25", 0x00, 0x00, "c0.r", "c0.g", "c0.b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode.packets]]
+when = "is_k1"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x01, 0x00, "speed + 2 >> 3", "brightness * 25", 0x00, 0x00, "c0.r", "c0.g", "c0.b"]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode]]
+name = "Spectrum Cycle"
+speed = [0, 15]
+brightness = [0, 4]
+
+[[mode.packets]]
+when = "per_led"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x02, 0x00, "15 - speed * speed_scale", "brightness * 25", 0x00, 0x00, 0x02]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode.packets]]
+when = "is_k5"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x02, 0x00, "15 - speed * 17", "brightness * 25", 0x00, 0x00]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+[[mode.packets]]
+when = "is_k1"
+len = 65
+data = [0x00, 0x51, 0x2c, 0x02, 0x00, "speed + 2 >> 3", "brightness * 25", 0x00, 0x00]
+reply = { read = "input", len = 65, timeout_ms = 20 }
+
+# Scope TKL (per-key layout, byte 9 = 0x02): direct whole-keyboard colour.
+[[example]]
+device = 0
+what = "frame"
+fill = "#ff8000"
+expect = [
+  "00 51 2c 00 00 00 64 00 00 02 ff 80 00 ..",
+]
+
+# TUF K1 (zone layout, colour at byte 9): direct whole-keyboard colour.
+[[example]]
+device = 26
+what = "frame"
+fill = "#0080ff"
+expect = [
+  "00 51 2c 00 00 00 64 00 00 00 80 ff ..",
+]
+
+# Scope TKL: Static at brightness 3 (3 * 25 = 75 = 0x4b).
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#123456"]
+brightness = 3
+expect = [
+  "00 51 2c 00 00 00 4b 00 00 02 12 34 56 ..",
+]
+
+# Scope TKL (speed_scale 17): Breathing at speed 13 -> (15 - 13) * 17 = 34 = 0x22.
+[[example]]
+device = 0
+what = "mode"
+mode = "Breathing"
+colors = ["#ff0080"]
+speed = 13
+brightness = 4
+expect = [
+  "00 51 2c 01 00 22 64 00 00 02 ff 00 80 ..",
+]
+
+# Strix Flare (speed_scale 1): Breathing at speed 7 -> (15 - 7) * 1 = 8.
+[[example]]
+device = 19
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff40"]
+speed = 7
+brightness = 4
+expect = [
+  "00 51 2c 01 00 08 64 00 00 02 00 ff 40 ..",
+]
+
+# TUF K1: Breathing at speed 8 -> (8 + 2) >> 3 = 1 (normal speed).
+[[example]]
+device = 26
+what = "mode"
+mode = "Breathing"
+colors = ["#ff4000"]
+speed = 8
+brightness = 4
+expect = [
+  "00 51 2c 01 00 01 64 00 00 ff 40 00 ..",
+]
+
+# Scope TKL: Spectrum Cycle at speed 0 (wire 255 = 0xff), brightness 2 (50 = 0x32).
+[[example]]
+device = 0
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 0
+brightness = 2
+expect = [
+  "00 51 2c 02 00 ff 32 00 00 02 ..",
+]
+
+# TUF K5: Spectrum Cycle at speed 15 (wire 0), brightness 4 (100 = 0x64).
+[[example]]
+device = 27
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 15
+brightness = 4
+expect = [
+  "00 51 2c 02 00 00 64 ..",
+]

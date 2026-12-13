@@ -1,0 +1,104 @@
+# ASUS Aura Core per-key laptop keyboards (report 0x5D, command 0xBC): the key index space as
+# one linear zone, the lightbar and lid values as a second one.
+#
+# Protocol facts from OpenRGB (Controllers/AsusAuraCoreController/AsusAuraCoreLaptopController/
+# AsusAuraCoreLaptopController.cpp / .h, AsusAuraCoreLaptopControllerDetect.cpp and
+# RGBController_AsusAuraCoreLaptop.cpp, all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 64-byte feature reports with report id 0x5D on
+# the collection with usage page 0xFF31 usage 0x0079. Entering direct mode sends the brightness
+# [0x5D, 0xBA, 0xC5, 0xC4, level] (level 3 = the source's default) and
+# [0x5D, 0xBC, 0x00] (zone byte 0, multi-zone keyboards). A frame is [0x5D, 0xBC, 0x00, 0x01,
+# 0x01, 0x01, start, count, 0x00, R G B per value] in slices of 16 values for indices 0..166,
+# then one report [0x5D, 0xBC, 0x00, 0x01, 0x04, 0x00, 0x00, 0x00, 0x00, R G B ...] for the
+# values from 167 on (lid logo, lightbar, keystone, lid edges).
+# Hardware modes (0xB3 + 0xB4) are omitted because 0xB4 is the commit/save command across the
+# related ASUS ROG Ally and TUF laptop firmware families; direct streaming via 0xBC is purely
+# volatile and never sends 0xB4 or 0xBD (persistent power-state flags).
+# PID selection: AsusAuraCoreLaptopControllerDetect.cpp registers 0b05:19b6 (SCAR 15 / 2021+
+# laptops) and 0b05:1866 (SCAR 17). 0b05:1866 is shared with the older 17-byte 4-zone Aura Core
+# controller (AsusAuraCoreControllerDetect.cpp: 1854, 1866, 1869) and is omitted to avoid
+# sending 64-byte per-key frames to a 4-zone controller.
+# OpenRGB picks zones and key-to-index tables by DMI board name (AsusAuraCoreLaptopDevices.cpp
+# is untagged: facts only, nothing ported); a pack cannot, so the zone here is the wire index
+# space itself (167 values, as for every per-key model in the table) and the lightbar/lid zone
+# has the 11 values of the largest model (G533ZW, G733QR). Single-zone models on 0b05:19b6
+# (GU603VV: one value, zone byte 0x01) are not covered. Key positions are not invented here.
+# Golden vectors were computed independently from the packet builders above.
+
+schema = 1
+id = "asus_aura_core_laptop"
+name = "ASUS Aura Core laptop keyboards"
+vendor = "ASUS"
+status = "experimental"
+notes = "docs/protocols/asus.md"
+min_frame_interval_ms = 33
+
+[params]
+keys = 0
+bar = 0
+
+[[device]]
+name = "ASUS ROG Strix laptop keyboard (Aura Core)"
+kind = "keyboard"
+vid = 0x0b05
+pid = 0x19b6
+model = "Aura Core per-key"
+interface = { usage_page = 0xff31, usage = 0x0079 }
+zones = [
+  { name = "Keys", leds = 167, params = { keys = 1 } },
+  { name = "Lightbar and Lid", leds = 11, params = { bar = 1 } },
+]
+
+[direct]
+order = "rgb"
+scope = "zone"
+chunk = 16
+skip_unchanged = false
+
+# Brightness level 3, as the source's direct mode.
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0x5d, 0xba, 0xc5, 0xc4, 0x03]
+
+# Reset for direct control.
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0x5d, 0xbc, 0x00]
+
+# Key values 0..166: 16 per report, start index and count.
+[[direct.packet]]
+when = "keys"
+write = "feature"
+len = 64
+data = [0x5d, 0xbc, 0x00, 0x01, 0x01, 0x01, "start", "count", 0x00, "colors"]
+
+# The last report of every frame: the values from 167 on.
+[[direct.packet]]
+when = "bar"
+write = "feature"
+len = 64
+data = [0x5d, 0xbc, 0x00, 0x01, 0x04, 0x00, 0x00, 0x00, 0x00, "colors"]
+
+# Brightness 3 and the direct reset, then 11 key reports (16 ... 7 values) and the lightbar report.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456"]
+fill = "#010203"
+expect = [
+  "5d ba c5 c4 03 ..",
+  "5d bc ..",
+  "5d bc 00 01 01 01 00 10 00 ff 00 00 00 ff 00 00 00 ff ff ff ff 12 34 56 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 10 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 20 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 30 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 40 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 50 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 60 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 70 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 80 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 90 10 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 01 01 a0 07 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+  "5d bc 00 01 04 00 00 00 00 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+]

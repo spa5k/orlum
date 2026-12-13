@@ -1,0 +1,194 @@
+# ASUS ROG Ryuo and ROG Ryujin (first generation) coolers: the pump lighting as one zone.
+#
+# Protocol facts from OpenRGB (Controllers/AsusAuraUSBController/AsusAuraRyuoAIOController/
+# AsusAuraRyuoAIOController.cpp / .h, AsusAuraRyuoAIOControllerDetect.cpp,
+# RGBController_AsusAuraRyuoAIO.cpp and the base class AsusAuraUSBController/
+# AsusAuraUSBController.cpp, all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports with report id 0xEC on
+# the collection with usage page 0xFF72 usage 0x00A1. A direct frame is one report,
+# [0xEC, 0x40, 0x80, 0x00, LED count, R G B per LED]: 12 LEDs on the Ryuo, 5 on the Ryujin
+# (OpenRGB picks the count from the detector name). Effect report:
+# [0xEC, 0x3B, 0x00, 0x22, mode, R, G, B, direction, speed] with mode 0xFF = direct, 1 static,
+# 2 breathing, 3 flashing, 4 spectrum cycle, 5 rainbow, 0x0A flash and dash; direction 0 left,
+# 1 right (rainbow and flash and dash only); speed 0 = fastest .. 4 = slowest, sent here as the
+# controller's own number (OpenRGB's default is 2).
+# OpenRGB reads the firmware string (0x82) and the configuration table (0xB0) when it opens the
+# cooler and drops the device when the table read fails; no lighting packet uses either answer,
+# so the pack sends neither read. OpenRGB has no save for these coolers; nothing is written to
+# device memory. The Ryujin II and Ryujin III (0b05:1988, 1aa2, 1ada, 1ade, 1bcb) have no
+# lighting packet in OpenRGB or liquidctl and are not listed. liquidctl's asus_ryuo.py
+# (GPL-3.0-or-later @ 292dc561361cfbc0cdee155c26662131fe160989) only sets the fan speed of
+# 0b05:1887 and sends no lighting packet.
+# Golden vectors were computed independently from the packet builders above.
+
+schema = 1
+id = "asus_ryuo_ryujin"
+name = "ASUS ROG Ryuo and Ryujin coolers"
+vendor = "ASUS"
+status = "experimental"
+notes = "docs/protocols/asus.md"
+min_frame_interval_ms = 33
+
+[interface]
+usage_page = 0xff72
+usage = 0x00a1
+
+[[device]]
+name = "ASUS ROG Ryuo 120 / 240"
+kind = "cooler"
+vid = 0x0b05
+pid = 0x1887
+model = "Ryuo"
+zones = [{ name = "Pump", leds = 12 }]
+
+[[device]]
+name = "ASUS ROG Ryujin 360"
+kind = "cooler"
+vid = 0x0b05
+pid = 0x18ae
+model = "Ryujin"
+zones = [{ name = "Pump", leds = 5 }]
+
+[direct]
+order = "rgb"
+
+# Effect report with mode 0xFF: direct control.
+[[direct.init]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00]
+
+# The whole zone in one report.
+[[direct.packet]]
+len = 65
+data = [0xec, 0x40, 0x80, 0x00, "count", "colors"]
+
+[[mode]]
+name = "Static"
+colors = 1
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0x01, "c0.r", "c0.g", "c0.b", 0x00, 0x00]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0, 4]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0x02, "c0.r", "c0.g", "c0.b", 0x00, "speed"]
+
+[[mode]]
+name = "Flashing"
+colors = 1
+speed = [0, 4]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0x03, "c0.r", "c0.g", "c0.b", 0x00, "speed"]
+
+[[mode]]
+name = "Spectrum"
+speed = [0, 4]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0x04, 0x00, 0x00, 0x00, 0x00, "speed"]
+
+[[mode]]
+name = "Rainbow"
+speed = [0, 4]
+directions = ["left", "right"]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0x05, 0x00, 0x00, 0x00, "direction", "speed"]
+
+[[mode]]
+name = "Flash and Dash"
+speed = [0, 4]
+directions = ["left", "right"]
+
+[[mode.packets]]
+len = 65
+data = [0xec, 0x3b, 0x00, 0x22, 0x0a, 0x00, 0x00, 0x00, "direction", "speed"]
+
+# Ryuo: direct control, then its 12 LEDs in one report.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#010203"
+expect = [
+  "ec 3b 00 22 ff 00 00 00 00 00 ..",
+  "ec 40 80 00 0c ff 00 00 00 ff 00 00 00 ff 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 01 02 03 ..",
+]
+
+# Ryujin: direct control, then its 5 LEDs.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ffffff"]
+fill = "#102030"
+expect = [
+  "ec 3b 00 22 ff 00 00 00 00 00 ..",
+  "ec 40 80 00 05 ff ff ff 10 20 30 10 20 30 10 20 30 10 20 30 ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+expect = [
+  "ec 3b 00 22 01 ff 80 00 00 00 ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff80"]
+speed = 3
+expect = [
+  "ec 3b 00 22 02 00 ff 80 00 03 ..",
+]
+
+[[example]]
+device = 1
+what = "mode"
+mode = "Flashing"
+colors = ["#123456"]
+speed = 1
+expect = [
+  "ec 3b 00 22 03 12 34 56 00 01 ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Spectrum"
+speed = 2
+expect = [
+  "ec 3b 00 22 04 00 00 00 00 02 ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Rainbow"
+speed = 1
+direction = "right"
+expect = [
+  "ec 3b 00 22 05 00 00 00 01 01 ..",
+]
+
+[[example]]
+device = 0
+what = "mode"
+mode = "Flash and Dash"
+speed = 4
+expect = [
+  "ec 3b 00 22 0a 00 00 00 00 04 ..",
+]

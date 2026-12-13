@@ -1,0 +1,493 @@
+# Gigabyte RGB Fusion 2 USB: ITE IT8297 / IT5702 / IT5711 / IT8950 motherboard controllers and
+# the GC-USB dongle. Per-LED colours on the addressable (D_LED) headers, one colour per onboard
+# zone, and whole-board volatile static mode.
+#
+# Protocol facts from OpenRGB (Controllers/GigabyteRGBFusion2USBController/
+# GigabyteRGBFusion2USBController.cpp / .h, RGBController_GigabyteRGBFusion2USB.cpp / .h and
+# GigabyteRGBFusion2USBControllerDetect.cpp, all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 64-byte feature reports, report id 0xCC in byte
+# 0, usage page 0xFF89 usage 0xCC. Direct mode on a strip sends 19 LEDs per report:
+# [0xCC, header, byte offset (u16 LE), byte count, colours]. An onboard zone shows a static
+# effect: [0xCC, 0x20 + zone, zone mask (u32 LE), 0 (u32 LE), 0, effect 1, brightness 255, 0,
+# colour (u32 LE: B, G, R on the wire)], applied with [0xCC, 0x28, 0xFF, 0x00] (0x07 as the last
+# byte on IT5711). OpenRGB initializes by reading hardware info ([0xCC, 0x60, 0x00] + feature
+# read), resetting the zone effects ([0xCC, 0x20..0x27, 0, 0] plus 0x90..0x92 on IT5711 + fast
+# apply), disabling audio beat mode ([0xCC, 0x31, 0]), setting the strip length classes (0x34),
+# and turning built-in strip effects off ([0xCC, 0x32, mask], 50 ms pause). The info read,
+# effect colour order (B, G, R at offsets 14..16), and fast apply also match liquidctl
+# (liquidctl/driver/rgb_fusion2.py, GPL-3.0-or-later
+# @ 292dc561361cfbc0cdee155c26662131fe160989), which drives 0x20..0x27 on 8297 and 5702.
+# Zone sets are the generic layouts OpenRGB uses for unknown boards (its
+# GigabyteFusion2USB_Devices.cpp / .h are GPL-2.0-only in the clone: facts only, nothing
+# ported): IT8297: D_LED1, D_LED2 (1024 LEDs), LED 1-5, LED 8; IT5702: same zones capped at
+# 256 LEDs per RGBFUSION2_57XX_LEDS_MAX; IT8950: ARGB_V2_1 and ARGB_V2_2 (256 LEDs); IT5711:
+# ARGB_V2_1 to ARGB_V2_4 (256 LEDs), LED 1-5, LED 9-11 (headers 0x90..0x92); GC-USB: one D_LED
+# (1024 LEDs). Named boards have other zone sets that a pack cannot look up by DMI name.
+# Strip colours go out as G, R, B: the default WS2812B channel calibration ("GRB") that
+# OpenRGB's release_0.8 driver lists for both D_LED headers (file untagged at that revision:
+# facts only). The real calibration is device-reported (info report 0x60/0x61) and cannot feed
+# a template; a board calibrated to another order will show swapped channels. Left out of the
+# source's sequence: the LampArray switch [0xCC, 0x48, 0x00] (only for controllers whose 0x60
+# report sets bit 1), the second controller of two-controller boards, the firmware-keyed LED 10
+# / LED 11 counts of IT5711 boards, and everything that writes to flash or persistent state
+# (0x33 calibration, 0x47 persistent lighting, 0x5E save to flash).
+# Length classes: OpenRGB sizes each 0x34 nibble to the zone's current count (0=32, 1=64,
+# 2=256, 3=512, 4=1024), which a template cannot compute dynamically, so every addressable slot
+# gets its controller's largest class (4 = 1024 on IT8297 / GC-USB, 2 = 256 on IT5702 / IT8950
+# / IT5711) so strips keep working after `lightsmith zone resize`.
+# Golden vectors were computed independently from the packet builders above.
+
+schema = 1
+id = "gigabyte_rgb_fusion2_usb"
+name = "Gigabyte RGB Fusion 2 USB"
+vendor = "Gigabyte"
+status = "experimental"
+notes = "docs/protocols/gigabyte.md"
+min_frame_interval_ms = 33
+
+[interface]
+usage_page = 0xff89
+usage = 0xcc
+
+# reg: strip register of the zone being sent (0 for onboard zones); fixed: 1 for an onboard
+# zone; led and header: effect zone index and register of an onboard zone; fast2: last byte of
+# the fast apply / high byte of all-zone mask; it57: IT5711; strip_mask: headers whose built-in
+# effect is switched off; len0 / len1: the two class bytes of the length report (0x34).
+[params]
+reg = 0
+fixed = 0
+led = 0
+header = 0x20
+fast2 = 0
+it57 = 0
+strip_mask = 0x03
+len0 = 0
+len1 = 0
+
+# IT8297 controller, generic layout.
+[[zone]]
+name = "D_LED1"
+leds = 60
+resizable = [1, 1024]
+params = { reg = 0x58 }
+
+[[zone]]
+name = "D_LED2"
+leds = 60
+resizable = [1, 1024]
+params = { reg = 0x59 }
+
+[[zone]]
+name = "LED 1"
+leds = 1
+params = { fixed = 1, led = 0, header = 0x20 }
+
+[[zone]]
+name = "LED 2"
+leds = 1
+params = { fixed = 1, led = 1, header = 0x21 }
+
+[[zone]]
+name = "LED 3"
+leds = 1
+params = { fixed = 1, led = 2, header = 0x22 }
+
+[[zone]]
+name = "LED 4"
+leds = 1
+params = { fixed = 1, led = 3, header = 0x23 }
+
+[[zone]]
+name = "LED 5"
+leds = 1
+params = { fixed = 1, led = 4, header = 0x24 }
+
+[[zone]]
+name = "LED 8"
+leds = 1
+params = { fixed = 1, led = 7, header = 0x27 }
+
+[[device]]
+name = "Gigabyte RGB Fusion 2.0 motherboard (IT8297)"
+kind = "motherboard"
+vid = 0x048d
+pid = 0x8297
+model = "IT8297"
+params = { len0 = 0x44 }
+
+[[device]]
+name = "Gigabyte RGB Fusion 2.0 motherboard (IT8950)"
+kind = "motherboard"
+vid = 0x048d
+pid = 0x8950
+model = "IT8950"
+params = { len0 = 0x22 }
+zones = [
+  { name = "ARGB_V2_1", leds = 60, resizable = [1, 256], params = { reg = 0x58 } },
+  { name = "ARGB_V2_2", leds = 60, resizable = [1, 256], params = { reg = 0x59 } },
+]
+
+[[device]]
+name = "Gigabyte RGB Fusion 2.0 motherboard (IT5702)"
+kind = "motherboard"
+vid = 0x048d
+pid = 0x5702
+model = "IT5702"
+params = { len0 = 0x22 }
+zones = [
+  { name = "D_LED1", leds = 60, resizable = [1, 256], params = { reg = 0x58 } },
+  { name = "D_LED2", leds = 60, resizable = [1, 256], params = { reg = 0x59 } },
+  { name = "LED 1", leds = 1, params = { fixed = 1, led = 0, header = 0x20 } },
+  { name = "LED 2", leds = 1, params = { fixed = 1, led = 1, header = 0x21 } },
+  { name = "LED 3", leds = 1, params = { fixed = 1, led = 2, header = 0x22 } },
+  { name = "LED 4", leds = 1, params = { fixed = 1, led = 3, header = 0x23 } },
+  { name = "LED 5", leds = 1, params = { fixed = 1, led = 4, header = 0x24 } },
+  { name = "LED 8", leds = 1, params = { fixed = 1, led = 7, header = 0x27 } },
+]
+
+[[device]]
+name = "Gigabyte RGB Fusion 2.0 motherboard (IT5711)"
+kind = "motherboard"
+vid = 0x048d
+pid = 0x5711
+model = "IT5711"
+params = { fast2 = 0x07, it57 = 1, strip_mask = 0x7b, len0 = 0x22, len1 = 0x22 }
+zones = [
+  { name = "ARGB_V2_1", leds = 60, resizable = [1, 256], params = { reg = 0x58 } },
+  { name = "ARGB_V2_2", leds = 60, resizable = [1, 256], params = { reg = 0x59 } },
+  { name = "ARGB_V2_3", leds = 60, resizable = [1, 256], params = { reg = 0x62 } },
+  { name = "ARGB_V2_4", leds = 60, resizable = [1, 256], params = { reg = 0x63 } },
+  { name = "LED 1", leds = 1, params = { fixed = 1, led = 0, header = 0x20 } },
+  { name = "LED 2", leds = 1, params = { fixed = 1, led = 1, header = 0x21 } },
+  { name = "LED 3", leds = 1, params = { fixed = 1, led = 2, header = 0x22 } },
+  { name = "LED 4", leds = 1, params = { fixed = 1, led = 3, header = 0x23 } },
+  { name = "LED 5", leds = 1, params = { fixed = 1, led = 4, header = 0x24 } },
+  { name = "LED 9", leds = 1, params = { fixed = 1, led = 8, header = 0x90 } },
+  { name = "LED 10", leds = 1, params = { fixed = 1, led = 9, header = 0x91 } },
+  { name = "LED 11", leds = 1, params = { fixed = 1, led = 10, header = 0x92 } },
+]
+
+[[device]]
+name = "Gigabyte GC-USB"
+kind = "led_strip"
+vid = 0x0414
+pid = 0xa100
+model = "GC-USB"
+params = { strip_mask = 0x01, len0 = 0x04 }
+zones = [{ name = "D_LED", leds = 60, resizable = [1, 1024], params = { reg = 0x58 } }]
+
+[direct]
+order = "grb"
+scope = "zone"
+chunk = 19
+commit_scope = "zone"
+
+# Initialize the controller (OpenRGB RefreshHardwareInfo / liquidctl initialize).
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x60, 0x00]
+reply = { read = "feature", len = 64 }
+
+# Take control (OpenRGB ResetController): clear the eight zone effects, then the three extra
+# IT5711 zones, then the fast apply.
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x20, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x21, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x22, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x23, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x24, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x25, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x26, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x27, 0x00, 0x00]
+
+[[direct.init]]
+when = "it57"
+write = "feature"
+len = 64
+data = [0xcc, 0x90, 0x00, 0x00]
+
+[[direct.init]]
+when = "it57"
+write = "feature"
+len = 64
+data = [0xcc, 0x91, 0x00, 0x00]
+
+[[direct.init]]
+when = "it57"
+write = "feature"
+len = 64
+data = [0xcc, 0x92, 0x00, 0x00]
+
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x28, 0xff, "fast2"]
+
+# Audio beat mode off.
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x31, 0x00]
+
+# Strip length classes (largest class per addressable slot).
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x34, "len0", "len1", 0x00]
+
+# Built-in strip effects off.
+[[direct.init]]
+write = "feature"
+len = 64
+data = [0xcc, 0x32, "strip_mask"]
+delay_ms = 50
+
+# Addressable header: 19 LEDs, byte offset and count from the start of the zone.
+[[direct.packet]]
+when = "reg"
+write = "feature"
+len = 64
+data = [0xcc, "reg", "u16le(start * 3)", "count * 3", "colors:19"]
+
+# Onboard zone: a static effect in the zone's colour (B, G, R on the wire).
+[[direct.packet]]
+when = "fixed"
+write = "feature"
+len = 64
+data = [0xcc, "header", "u16le(1 << led)", "u16le(1 << led >> 16)", 0, 0, 0, 0, 0, 0x01, 0xff, 0x00, "b", "g", "r", 0x00]
+
+# Apply the onboard zone's effect (strip data needs no apply).
+[[direct.commit]]
+when = "fixed"
+write = "feature"
+len = 64
+data = [0xcc, 0x28, 0xff, "fast2"]
+
+# Whole-board volatile static colour across all zones and headers.
+[[mode]]
+name = "Static"
+colors = 1
+brightness = [0, 255]
+
+[[mode.packets]]
+write = "feature"
+len = 64
+data = [0xcc, 0x32, 0x00]
+delay_ms = 50
+
+[[mode.packets]]
+write = "feature"
+len = 64
+data = [0xcc, 0x20, 0xff, "fast2", 0, 0, 0, 0, 0, 0, 0, 0x01, "brightness", 0x00, "c0.b", "c0.g", "c0.r", 0x00]
+
+[[mode.packets]]
+write = "feature"
+len = 64
+data = [0xcc, 0x28, 0xff, "fast2"]
+
+# IT8297: info read, take control, D_LED1 (60 LEDs: 19+19+19+3), D_LED2, then the six onboard zones.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456"]
+fill = "#010203"
+expect = [
+  "cc 60 ..",
+  "cc 20 ..",
+  "cc 21 ..",
+  "cc 22 ..",
+  "cc 23 ..",
+  "cc 24 ..",
+  "cc 25 ..",
+  "cc 26 ..",
+  "cc 27 ..",
+  "cc 28 ff ..",
+  "cc 31 ..",
+  "cc 34 44 ..",
+  "cc 32 03 ..",
+  "cc 58 00 00 39 00 ff 00 ff 00 00 00 00 ff ff ff ff 34 12 56 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 00 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 20 01 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff ..",
+  "cc 21 02 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff ..",
+  "cc 22 04 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff ..",
+  "cc 23 08 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff ..",
+  "cc 24 10 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff ..",
+  "cc 27 80 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff ..",
+]
+# IT8950: two ARGB_V2 headers of 60 LEDs (class 256), no onboard zones.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456"]
+fill = "#010203"
+expect = [
+  "cc 60 ..",
+  "cc 20 ..",
+  "cc 21 ..",
+  "cc 22 ..",
+  "cc 23 ..",
+  "cc 24 ..",
+  "cc 25 ..",
+  "cc 26 ..",
+  "cc 27 ..",
+  "cc 28 ff ..",
+  "cc 31 ..",
+  "cc 34 22 ..",
+  "cc 32 03 ..",
+  "cc 58 00 00 39 00 ff 00 ff 00 00 00 00 ff ff ff ff 34 12 56 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 00 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+]
+# IT5711: three extra zone registers, fast apply 0x28 FF 07, four headers, LED 1-5 and LED 9-11.
+[[example]]
+device = 3
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456"]
+fill = "#010203"
+expect = [
+  "cc 60 ..",
+  "cc 20 ..",
+  "cc 21 ..",
+  "cc 22 ..",
+  "cc 23 ..",
+  "cc 24 ..",
+  "cc 25 ..",
+  "cc 26 ..",
+  "cc 27 ..",
+  "cc 90 ..",
+  "cc 91 ..",
+  "cc 92 ..",
+  "cc 28 ff 07 ..",
+  "cc 31 ..",
+  "cc 34 22 22 ..",
+  "cc 32 7b ..",
+  "cc 58 00 00 39 00 ff 00 ff 00 00 00 00 ff ff ff ff 34 12 56 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 00 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 59 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 62 00 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 62 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 62 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 62 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 63 00 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 63 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 63 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 63 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+  "cc 20 01 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 21 02 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 22 04 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 23 08 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 24 10 00 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 90 00 01 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 91 00 02 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+  "cc 92 00 04 00 00 00 00 00 00 00 01 ff 00 03 02 01 ..",
+  "cc 28 ff 07 ..",
+]
+# GC-USB: one D_LED header of 60 LEDs.
+[[example]]
+device = 4
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456"]
+fill = "#010203"
+expect = [
+  "cc 60 ..",
+  "cc 20 ..",
+  "cc 21 ..",
+  "cc 22 ..",
+  "cc 23 ..",
+  "cc 24 ..",
+  "cc 25 ..",
+  "cc 26 ..",
+  "cc 27 ..",
+  "cc 28 ff ..",
+  "cc 31 ..",
+  "cc 34 04 ..",
+  "cc 32 01 ..",
+  "cc 58 00 00 39 00 ff 00 ff 00 00 00 00 ff ff ff ff 34 12 56 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 39 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 72 00 39 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 02 01 03 ..",
+  "cc 58 ab 00 09 02 01 03 02 01 03 02 01 03 ..",
+]
+# IT5702: whole-board Static mode (#ff8000, brightness 200).
+[[example]]
+device = 2
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+brightness = 200
+expect = [
+  "cc 32 ..",
+  "cc 20 ff 00 00 00 00 00 00 00 00 01 c8 00 00 80 ff ..",
+  "cc 28 ff ..",
+]
+# IT5711: whole-board Static mode (#123456, full brightness, zone mask 0x07FF).
+[[example]]
+device = 3
+what = "mode"
+mode = "Static"
+colors = ["#123456"]
+brightness = 255
+expect = [
+  "cc 32 ..",
+  "cc 20 ff 07 00 00 00 00 00 00 00 01 ff 00 56 34 12 ..",
+  "cc 28 ff 07 ..",
+]
