@@ -25,6 +25,20 @@ and covered by a unit test. The list is filled in as the packs land (see tasks 2
 - `direct.max_sum` (1 to 764): a per-LED limiter. A colour whose channels add up to more than
   the limit is scaled down to it before packets are built. Needed by the Lian Li UNI FAN hubs,
   whose LEDs must not run at full white (460 for SL V2 and SL Infinity, 459 for AL).
+- RGB565 colour tokens `rgb565le[:N]` / `rgb565be[:N]`: two bytes per LED,
+  `(R & 0xF8) << 8 | (G & 0xFC) << 3 | (B & 0xF8) >> 3`. Needed by Wooting V2/V3 frames.
+- Per-LED entries: `direct.entry` (the tokens of one entry, with the entry variables `index`,
+  `wire` and `slot`), `direct.entry_pad` and the `entries[:N]` token. Needed by `<id, R, G, B>`
+  paint reports (Ducky One Series) and `R G B pad` style slots (Roccat Kone Aimo, Kone XP,
+  Burst Pro Air).
+- Zone `wire` tables (an LED index remap, integers and `a..=b` ranges): the `wire` id of an
+  entry, or, without entries, the slot of each LED in a wire frame whose unlisted slots are
+  sent black. Needed by Wooting keyboards, whose firmware addresses a 6 x 21 cell grid.
+- `direct.first_chunk` and `direct.first_packet`: a first chunk of a different size with its
+  own templates, for frames whose first report has a longer header.
+- The `color_bytes:OFF:LEN` token: a byte window of the colour stream, for frames cut at byte
+  offsets that are not LED boundaries (Ducky One 2 RGB / Shine 7: 40 colour bytes in the first
+  report, 60 in the others).
 
 ## D3. Corsair code drivers
 

@@ -109,6 +109,9 @@ pub struct ZoneDef {
     pub resizable: Option<[usize; 2]>,
     #[serde(default)]
     pub params: BTreeMap<String, i64>,
+    /// Wire ids of the zone's LEDs, in LED order: integers or `"a..=b"` ranges.
+    #[serde(default)]
+    pub wire: Option<Vec<TokenDef>>,
 }
 
 /// Report type a packet is sent as.
@@ -253,8 +256,20 @@ pub struct DirectDef {
     /// Per-LED limit on `r + g + b`; brighter colours are scaled down to it.
     #[serde(default)]
     pub max_sum: Option<u16>,
+    /// LEDs in the first chunk of each scope (the others take `chunk`).
+    #[serde(default)]
+    pub first_chunk: Option<usize>,
+    /// Layout of one `entries` entry: tokens rendered once per LED.
+    #[serde(default)]
+    pub entry: Vec<TokenDef>,
+    /// Fill byte of unused entry slots.
+    #[serde(default)]
+    pub entry_pad: u8,
     #[serde(default)]
     pub init: Vec<PacketDef>,
+    /// Templates for the first chunk of each scope instead of `packet`.
+    #[serde(default)]
+    pub first_packet: Vec<PacketDef>,
     #[serde(default)]
     pub packet: Vec<PacketDef>,
     #[serde(default)]

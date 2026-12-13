@@ -12,13 +12,14 @@ use lightsmith_core::{
 };
 
 use super::expr::{Checksum, Expr, Token};
-use super::render::{CHUNK_VARS, Layout, MODE_VARS, color_var, plan};
+use super::render::{CHUNK_VARS, ENTRY_VARS, Layout, MODE_VARS, color_var, plan};
 use super::schema::{
-    ChecksumAlgo, ExampleWhat, InterfaceDef, PackFile, PacketDef, PropKind, ScopeKind, ZoneDef,
+    ChecksumAlgo, ExampleWhat, InterfaceDef, PackFile, PacketDef, PropKind, ScopeKind, TokenDef,
+    ZoneDef,
 };
 use super::{
-    Decode, Direct, Drain, Example, ExampleKind, Expected, Mode, Pack, PackDevice, PackProblem,
-    PropReply, PropertyRead, Template, ValueDecode, ZoneShapeSpec, ZoneSpec,
+    Decode, Direct, Drain, Entry, Example, ExampleKind, Expected, Mode, Pack, PackDevice,
+    PackProblem, PropReply, PropertyRead, Template, ValueDecode, ZoneShapeSpec, ZoneSpec,
 };
 
 /// Largest zone, in LEDs.
@@ -31,6 +32,8 @@ pub const MAX_DELAY_MS: u64 = 100;
 pub const MAX_TIMEOUT_MS: u64 = 1000;
 /// Largest `skip`.
 pub const MAX_SKIP: usize = 16;
+/// Largest wire id in a zone's `wire` table.
+pub const MAX_WIRE_ID: usize = 4095;
 
 type Problem = (String, String);
 
@@ -85,7 +88,10 @@ fn check_params(field: &str, params: &BTreeMap<String, i64>) -> Result<(), Probl
                 "parameter names use lowercase letters, digits and '_' and start with a letter",
             );
         }
-        if CHUNK_VARS.contains(&name.as_str()) || MODE_VARS.contains(&name.as_str()) {
+        if CHUNK_VARS.contains(&name.as_str())
+            || MODE_VARS.contains(&name.as_str())
+            || ENTRY_VARS.contains(&name.as_str())
+        {
             return bad(
                 format!("{field}.{name}"),
                 format!("'{name}' is a built-in variable and cannot be a parameter"),
@@ -166,11 +172,74 @@ fn compile_zone(
             return bad(field, "a zone has either `leds` or both `rows` and `cols`");
         }
     };
+    let wire = match &z.wire {
+        None => None,
+        Some(list) => {
+            let f = format!("{field}.wire");
+            if z.resizable.is_some() {
+                return bad(&f, "a resizable zone cannot have a wire table");
+            }
+            let ids = wire_table(&f, list)?;
+            let leds = match shape {
+                ZoneShapeSpec::Linear { leds, .. } => leds,
+                ZoneShapeSpec::Matrix { rows, cols } => rows * cols,
+            };
+            if ids.len() != leds {
+                return bad(
+                    &f,
+                    format!("lists {} wire ids for a zone of {leds} LEDs", ids.len()),
+                );
+            }
+            Some(ids)
+        }
+    };
     Ok(ZoneSpec {
         name: z.name.clone(),
         shape,
         params: merged(device_params, &z.params),
+        wire,
     })
+}
+
+/// Expand a `wire` table: integers and `"a..=b"` ranges (ascending), each id at most
+/// [`MAX_WIRE_ID`] and used once.
+fn wire_table(field: &str, list: &[TokenDef]) -> Result<Vec<usize>, Problem> {
+    let mut ids = Vec::new();
+    for (i, item) in list.iter().enumerate() {
+        let f = format!("{field}[{i}]");
+        let id = |v: i64| -> Result<usize, Problem> {
+            usize::try_from(v)
+                .ok()
+                .filter(|v| *v <= MAX_WIRE_ID)
+                .ok_or_else(|| {
+                    (
+                        f.clone(),
+                        format!("wire id {v} is outside 0..={MAX_WIRE_ID}"),
+                    )
+                })
+        };
+        match item {
+            TokenDef::Int(v) => ids.push(id(*v)?),
+            TokenDef::Text(t) => {
+                let range = t
+                    .split_once("..=")
+                    .and_then(|(a, b)| Some((parse_int(a)?, parse_int(b)?)));
+                let Some((a, b)) = range else {
+                    return bad(&f, format!("'{t}' is not an integer or an \"a..=b\" range"));
+                };
+                let (a, b) = (id(a)?, id(b)?);
+                if a > b {
+                    return bad(&f, format!("'{t}': the range runs backwards"));
+                }
+                ids.extend(a..=b);
+            }
+        }
+    }
+    let mut seen = BTreeSet::new();
+    if let Some(dup) = ids.iter().find(|id| !seen.insert(**id)) {
+        return bad(field, format!("wire id {dup} is used twice"));
+    }
+    Ok(ids)
 }
 
 /// Compile a template's static parts. `allow_colors`: colour tokens are allowed (only in
@@ -294,23 +363,29 @@ fn compile_template(field: &str, p: &PacketDef, allow_colors: bool) -> Result<Te
         when,
     };
     // Templates without colour tokens have a fixed width; check it now.
-    check_fit(field, &t, 0)?;
+    check_fit(field, &t, 0, 0)?;
     Ok(t)
 }
 
-/// Every token fits the packet when a chunk has at most `max_chunk` LEDs.
-fn check_fit(field: &str, t: &Template, max_chunk: usize) -> Result<(), Problem> {
+/// Every token fits the packet when a chunk has at most `max_chunk` LEDs and an entry is
+/// `entry_width` bytes.
+fn check_fit(
+    field: &str,
+    t: &Template,
+    max_chunk: usize,
+    entry_width: usize,
+) -> Result<(), Problem> {
     let mut pos = 0;
     for (i, token) in t.tokens.iter().enumerate() {
-        if let Token::Colors(Some(n)) | Token::Channel(_, n) = token
-            && max_chunk > *n
+        if let Some(n) = token.capacity()
+            && max_chunk > n
         {
             return bad(
                 format!("{field}.data[{i}]"),
                 format!("a chunk can hold {max_chunk} LEDs but the token holds only {n}"),
             );
         }
-        pos += token.width(max_chunk);
+        pos += token.width_in(max_chunk, entry_width);
         if pos > t.len {
             return bad(
                 format!("{field}.data[{i}]"),
@@ -364,10 +439,22 @@ fn check_list(
     known: &dyn Fn(&str) -> bool,
     max_chunk: usize,
 ) -> Result<(), Problem> {
+    check_list_entries(field, ctx, list, known, max_chunk, 0)
+}
+
+/// [`check_list`] for direct packets whose `entries` tokens are `entry_width` bytes each.
+fn check_list_entries(
+    field: &str,
+    ctx: &str,
+    list: &[Template],
+    known: &dyn Fn(&str) -> bool,
+    max_chunk: usize,
+    entry_width: usize,
+) -> Result<(), Problem> {
     for (i, t) in list.iter().enumerate() {
         let f = format!("{field}[{i}]");
         check_vars(&f, t, known)
-            .and_then(|()| check_fit(&f, t, max_chunk))
+            .and_then(|()| check_fit(&f, t, max_chunk, entry_width))
             .map_err(|(f, m)| (format!("{f} ({ctx})"), m))?;
     }
     Ok(())
@@ -715,6 +802,65 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                     "[direct] needs at least one packet template",
                 );
             }
+            if let Some(c) = d.first_chunk
+                && !(1..=MAX_ZONE_LEDS).contains(&c)
+            {
+                return bad("direct.first_chunk", format!("must be 1..={MAX_ZONE_LEDS}"));
+            }
+            if d.by_row && (d.first_chunk.is_some() || !d.first_packet.is_empty()) {
+                return bad(
+                    "direct.first_chunk",
+                    "first_chunk and first_packet do not combine with by_row",
+                );
+            }
+            let entry = if d.entry.is_empty() {
+                None
+            } else {
+                let mut tokens = Vec::with_capacity(d.entry.len());
+                for (i, t) in d.entry.iter().enumerate() {
+                    let f = format!("direct.entry[{i}]");
+                    let token = Token::parse(t).or_else(|m| bad(&f, m))?;
+                    if !token.fits_entry() {
+                        return bad(
+                            &f,
+                            "an entry takes bytes, expressions, u16le/u16be and the LED's own \
+                             colours (colors, rgb565le, rgb565be)",
+                        );
+                    }
+                    tokens.push(token);
+                }
+                let width = tokens.iter().map(|t| t.width(1)).sum();
+                Some(Entry {
+                    tokens,
+                    width,
+                    pad: d.entry_pad,
+                })
+            };
+            let packet = compile_list("direct.packet", &d.packet, true)?;
+            let first_packet = compile_list("direct.first_packet", &d.first_packet, true)?;
+            let uses_entries = packet
+                .iter()
+                .chain(&first_packet)
+                .flat_map(|t| &t.tokens)
+                .any(|t| matches!(t, Token::Entries(_)));
+            match (&entry, uses_entries) {
+                (None, true) => {
+                    return bad(
+                        "direct.entry",
+                        "an entries token needs direct.entry (the layout of one entry)",
+                    );
+                }
+                (Some(_), false) => {
+                    return bad(
+                        "direct.entry",
+                        "direct.entry is set but no packet has an entries token",
+                    );
+                }
+                _ => {}
+            }
+            if entry.is_none() && d.entry_pad != 0 {
+                return bad("direct.entry_pad", "needs direct.entry");
+            }
             Some(Direct {
                 order,
                 scope: d.scope,
@@ -723,8 +869,11 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 skip_unchanged: d.skip_unchanged,
                 commit_scope: d.commit_scope,
                 max_sum: d.max_sum,
+                first_chunk: d.first_chunk,
+                entry,
                 init: compile_list("direct.init", &d.init, false)?,
-                packet: compile_list("direct.packet", &d.packet, true)?,
+                first_packet,
+                packet,
                 commit: compile_list("direct.commit", &d.commit, false)?,
                 release: compile_list("direct.release", &d.release, false)?,
             })
@@ -788,14 +937,50 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
     // Per-device checks: variables in scope and token widths at the largest chunk.
     for (di, dev) in devices.iter().enumerate() {
         let dev_known = |n: &str| dev.params.contains_key(n);
+        let has_wire = dev.zones.iter().any(|z| z.wire.is_some());
+        if has_wire && direct.is_none() {
+            return bad(
+                format!("device[{di}].zones"),
+                "a zone `wire` table needs a [direct] section",
+            );
+        }
         if let Some(direct) = &direct {
-            let max_chunk = plan(direct, &Layout::max_for(dev))
-                .iter()
-                .flat_map(|s| s.chunks.iter().map(|c| c.count))
-                .max()
-                .unwrap_or(0);
+            check_wire(di, dev, direct)?;
+            let plans = plan(direct, &Layout::max_for(dev));
+            let largest = |first: Option<bool>| {
+                plans
+                    .iter()
+                    .flat_map(|s| s.chunks.iter().enumerate())
+                    .filter(|(ci, _)| first.is_none_or(|f| (*ci == 0) == f))
+                    .map(|(_, c)| c.count)
+                    .max()
+                    .unwrap_or(0)
+            };
+            let max_chunk = largest(None);
+            // With first_packet, `packet` sends only the chunks after the first.
+            let (first_max, packet_max) = if direct.first_packet.is_empty() {
+                (0, max_chunk)
+            } else {
+                (largest(Some(true)), largest(Some(false)))
+            };
+            let entry_width = direct.entry.as_ref().map_or(0, |e| e.width);
             let chunk_known = |n: &str| CHUNK_VARS.contains(&n) || dev_known(n);
             let ctx = format!("device[{di}]");
+            if let Some(entry) = &direct.entry {
+                let entry_known = |n: &str| ENTRY_VARS.contains(&n) || chunk_known(n);
+                for (i, token) in entry.tokens.iter().enumerate() {
+                    for v in token.vars() {
+                        let zone_param = direct.scope == ScopeKind::Zone
+                            && dev.zones.iter().all(|z| z.params.contains_key(v));
+                        if !entry_known(v) && !zone_param {
+                            return bad(
+                                format!("direct.entry[{i}] ({ctx})"),
+                                format!("unknown variable '{v}'"),
+                            );
+                        }
+                    }
+                }
+            }
             check_list("direct.init", &ctx, &direct.init, &chunk_known, max_chunk)?;
             check_list(
                 "direct.release",
@@ -810,12 +995,21 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 for (zi, z) in dev.zones.iter().enumerate() {
                     let zone_known = |n: &str| CHUNK_VARS.contains(&n) || z.params.contains_key(n);
                     let zctx = format!("device[{di}] zone {zi}");
-                    check_list(
+                    check_list_entries(
+                        "direct.first_packet",
+                        &zctx,
+                        &direct.first_packet,
+                        &zone_known,
+                        first_max,
+                        entry_width,
+                    )?;
+                    check_list_entries(
                         "direct.packet",
                         &zctx,
                         &direct.packet,
                         &zone_known,
-                        max_chunk,
+                        packet_max,
+                        entry_width,
                     )?;
                     if zone_commit {
                         check_list(
@@ -828,12 +1022,21 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                     }
                 }
             } else {
-                check_list(
+                check_list_entries(
+                    "direct.first_packet",
+                    &ctx,
+                    &direct.first_packet,
+                    &chunk_known,
+                    first_max,
+                    entry_width,
+                )?;
+                check_list_entries(
                     "direct.packet",
                     &ctx,
                     &direct.packet,
                     &chunk_known,
-                    max_chunk,
+                    packet_max,
+                    entry_width,
                 )?;
             }
             if !zone_commit {
@@ -982,6 +1185,44 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
         properties,
         examples,
     })
+}
+
+/// Rules for zone `wire` tables in a pack with `[direct]`: without `direct.entry` the tables
+/// place LEDs in a wire frame, so `by_row` is out and, with `scope = "device"`, every zone
+/// needs a table; wire ids are unique within each scope.
+fn check_wire(di: usize, dev: &PackDevice, direct: &Direct) -> Result<(), Problem> {
+    if !dev.zones.iter().any(|z| z.wire.is_some()) {
+        return Ok(());
+    }
+    let field = format!("device[{di}].zones");
+    if direct.entry.is_none() {
+        if direct.by_row {
+            return bad(
+                &field,
+                "zone `wire` tables do not combine with direct.by_row",
+            );
+        }
+        if direct.scope == ScopeKind::Device && dev.zones.iter().any(|z| z.wire.is_none()) {
+            return bad(
+                &field,
+                "with scope = \"device\", every zone needs a `wire` table when one has it",
+            );
+        }
+    }
+    if direct.scope == ScopeKind::Device {
+        let mut seen = BTreeSet::new();
+        for (zi, z) in dev.zones.iter().enumerate() {
+            for id in z.wire.iter().flatten() {
+                if !seen.insert(*id) {
+                    return bad(
+                        format!("{field}[{zi}].wire"),
+                        format!("wire id {id} is used by another zone of the device"),
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The engine-facing parameter schema of a pack mode.

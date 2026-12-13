@@ -13,7 +13,7 @@
 - [ ] 2.4 Wooting, Glorious, Ducky and Cooler Master keyboards and mice. Verify with `lightsmith dev pack check`.
 - [ ] 2.5 SteelSeries Apex, Roccat, HyperX Alloy and QuadCast. Verify with `lightsmith dev pack check`.
 - [ ] 2.6 Laptop keyboards (Alienware, Legion, ITE 829x) and Sony controller light bars over USB. Verify with `lightsmith dev pack check`.
-- [ ] 2.7 Pack format additions the packs above needed (design D2), each with a validator rule, a unit test and a section in `docs/protocol-packs.md`. Verify with `cargo test -p lightsmith-drivers pack`.
+- [x] 2.7 Pack format additions the packs above needed (design D2), each with a validator rule, a unit test and a section in `docs/protocol-packs.md`. Verify with `cargo test -p lightsmith-drivers pack`. Outcome: `max_sum`, RGB565 tokens, per-LED entries, zone `wire` tables, `first_chunk`/`first_packet` and `color_bytes` windows. Not added: CRC-16 checksums, scattered planar memory maps and gamma tables (Wooting V1), and packets split mid-colour across fixed-size writes (Wooting ARM small packets).
 
 ## 3. Code drivers
 

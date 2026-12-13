@@ -10,7 +10,7 @@ use lightsmith_core::{Error, ModeSettings, Result, Rgb};
 
 use super::expr::{Channel, Expr, Token};
 use super::schema::{CommitScope, ScopeKind, WriteKind};
-use super::{Direct, Drain, Example, ExampleKind, Mode, Pack, PackDevice, Template};
+use super::{Direct, Drain, Entry, Example, ExampleKind, Mode, Pack, PackDevice, Template};
 
 /// Built-in variables of direct packets (`init`, `packet`, `commit`, `release`).
 pub const CHUNK_VARS: &[&str] = &[
@@ -28,6 +28,10 @@ pub const CHUNK_VARS: &[&str] = &[
     "g",
     "b",
 ];
+
+/// Built-in variables of `direct.entry` tokens, besides the chunk variables (where `r`, `g`
+/// and `b` are the entry's own LED).
+pub const ENTRY_VARS: &[&str] = &["index", "wire", "slot"];
 
 /// Built-in variables of mode packets, besides `c<N>.r`, `c<N>.g`, `c<N>.b`.
 pub const MODE_VARS: &[&str] = &["speed", "brightness", "direction"];
@@ -68,6 +72,8 @@ pub struct ZoneLayout<'a> {
     /// Matrix width, for matrix zones.
     pub cols: Option<usize>,
     pub params: &'a BTreeMap<String, i64>,
+    /// Wire id of each LED, when the zone has a `wire` table.
+    pub wire: Option<&'a [usize]>,
 }
 
 /// A device's zones at their current lengths.
@@ -90,6 +96,7 @@ impl<'a> Layout<'a> {
                     len: *len,
                     cols: z.cols(),
                     params: &z.params,
+                    wire: z.wire.as_deref(),
                 })
                 .collect(),
         }
@@ -145,13 +152,20 @@ pub struct ScopePlan {
     pub zone: Option<usize>,
     /// Index of the scope's first LED within the frame.
     pub first: usize,
+    /// LEDs in the scope, or wire slots for a wire scope.
     pub len: usize,
     pub chunks: Vec<Chunk>,
+    /// The zones of the scope.
+    pub zones: std::ops::Range<usize>,
+    /// A wire scope: its LEDs are placed in a frame of `len` wire slots by the zones' `wire`
+    /// tables and the chunks cut that frame (`Chunk::start` and `Chunk::first` are slots).
+    pub wire: bool,
 }
 
 fn flush_run(
     run: &mut Option<(usize, usize)>,
     size: Option<usize>,
+    first_size: Option<usize>,
     scope_first: usize,
     zone_of: &dyn Fn(usize) -> usize,
     chunks: &mut Vec<Chunk>,
@@ -162,6 +176,10 @@ fn flush_run(
     let size = size.unwrap_or(len).max(1);
     let mut k = 0;
     while k < len {
+        let size = match first_size {
+            Some(f) if chunks.is_empty() => f.max(1),
+            _ => size,
+        };
         let count = size.min(len - k);
         let at = first + k;
         chunks.push(Chunk {
@@ -175,18 +193,57 @@ fn flush_run(
     }
 }
 
+/// The zone that holds frame LED `global`.
+fn zone_at(offsets: &[usize], layout: &Layout<'_>, global: usize) -> usize {
+    offsets
+        .iter()
+        .zip(&layout.zones)
+        .rposition(|(o, z)| *o <= global && global < o + z.len)
+        .unwrap_or(0)
+}
+
 /// Split the layout into scopes and chunks as `[direct]` says.
 pub fn plan(direct: &Direct, layout: &Layout<'_>) -> Vec<ScopePlan> {
     let offsets = layout.offsets();
-    let zone_of = |global: usize| -> usize {
-        offsets
-            .iter()
-            .zip(&layout.zones)
-            .rposition(|(o, z)| *o <= global && global < o + z.len)
-            .unwrap_or(0)
-    };
+    let zone_of = |global: usize| -> usize { zone_at(&offsets, layout, global) };
     let scope = |zones: std::ops::Range<usize>| -> ScopePlan {
         let first = offsets.get(zones.start).copied().unwrap_or(0);
+        // Without entries, `wire` tables place the LEDs in a wire frame that is chunked
+        // instead of the LEDs.
+        let wire_scope =
+            direct.entry.is_none() && layout.zones[zones.clone()].iter().any(|z| z.wire.is_some());
+        if wire_scope {
+            let len = zones
+                .clone()
+                .map(|zi| {
+                    let z = &layout.zones[zi];
+                    match z.wire {
+                        Some(t) => t.iter().map(|w| w + 1).max().unwrap_or(0),
+                        None => offsets[zi] - first + z.len,
+                    }
+                })
+                .max()
+                .unwrap_or(0);
+            let mut chunks = Vec::new();
+            let mut run = (len > 0).then_some((0, len));
+            let zone = zones.start;
+            flush_run(
+                &mut run,
+                direct.chunk,
+                direct.first_chunk,
+                0,
+                &|_| zone,
+                &mut chunks,
+            );
+            return ScopePlan {
+                zone: None,
+                first,
+                len,
+                chunks,
+                zones,
+                wire: true,
+            };
+        }
         let mut chunks = Vec::new();
         let mut run: Option<(usize, usize)> = None;
         let mut len = 0;
@@ -198,7 +255,14 @@ pub fn plan(direct: &Direct, layout: &Layout<'_>) -> Vec<ScopePlan> {
             }
             match z.cols {
                 Some(cols) if direct.by_row && cols > 0 => {
-                    flush_run(&mut run, direct.chunk, first, &zone_of, &mut chunks);
+                    flush_run(
+                        &mut run,
+                        direct.chunk,
+                        direct.first_chunk,
+                        first,
+                        &zone_of,
+                        &mut chunks,
+                    );
                     for r in 0..z.len.div_ceil(cols) {
                         let at = offsets[zi] + r * cols;
                         chunks.push(Chunk {
@@ -218,12 +282,21 @@ pub fn plan(direct: &Direct, layout: &Layout<'_>) -> Vec<ScopePlan> {
                 }
             }
         }
-        flush_run(&mut run, direct.chunk, first, &zone_of, &mut chunks);
+        flush_run(
+            &mut run,
+            direct.chunk,
+            direct.first_chunk,
+            first,
+            &zone_of,
+            &mut chunks,
+        );
         ScopePlan {
             zone: None,
             first,
             len,
             chunks,
+            zones,
+            wire: false,
         }
     };
     match direct.scope {
@@ -315,27 +388,51 @@ impl Writer {
     }
 }
 
-/// Render one template. `None` when its `when` expression is zero.
-pub fn render_template(
-    t: &Template,
+/// The colours a template renders and what `entries` tokens need.
+#[derive(Debug, Clone, Copy)]
+pub struct ChunkData<'a> {
+    pub colors: &'a [Rgb],
+    /// Source channel of each colour byte (`direct.order`).
+    pub order: [usize; 3],
+    /// Per LED of `colors`: its index in the scope and its wire id (for `entries`).
+    pub ids: &'a [(usize, usize)],
+    pub entry: Option<&'a Entry>,
+}
+
+impl ChunkData<'static> {
+    /// No colours (init, commit, modes, property requests).
+    pub const NONE: Self = Self {
+        colors: &[],
+        order: [0, 1, 2],
+        ids: &[],
+        entry: None,
+    };
+}
+
+/// RGB565: `(R & 0xF8) << 8 | (G & 0xFC) << 3 | (B & 0xF8) >> 3`.
+pub fn rgb565(c: Rgb) -> u16 {
+    (u16::from(c.r & 0xf8) << 8) | (u16::from(c.g & 0xfc) << 3) | u16::from(c.b >> 3)
+}
+
+fn too_many(count: usize, n: usize, what: &str) -> Error {
+    Error::invalid_params(format!(
+        "a chunk of {count} LEDs does not fit a {what} token of {n}"
+    ))
+}
+
+fn put_tokens(
+    w: &mut Writer,
+    tokens: &[Token],
     lookup: &dyn Fn(&str) -> Option<i64>,
-    colors: &[Rgb],
-    order: [usize; 3],
-) -> Result<Option<Packet>> {
+    data: &ChunkData<'_>,
+) -> Result<()> {
     let ev = |e: &Expr| {
         e.eval(lookup)
             .map_err(|m| Error::invalid_params(format!("pack template: {m}")))
     };
-    if let Some(w) = &t.when
-        && ev(w)? == 0
-    {
-        return Ok(None);
-    }
-    let mut w = Writer {
-        buf: vec![t.pad; t.len],
-        pos: 0,
-    };
-    for token in &t.tokens {
+    let colors = data.colors;
+    let order = data.order;
+    for token in tokens {
         match token {
             Token::Byte(b) => w.put(&[*b])?,
             Token::Expr(e) => w.put(&[ev(e)? as u8])?,
@@ -382,8 +479,92 @@ pub fn render_template(
                 w.put(&bytes)?;
                 w.zeros(n - colors.len())?;
             }
+            Token::Rgb565 { n, big_endian } => {
+                if let Some(n) = n
+                    && colors.len() > *n
+                {
+                    return Err(too_many(colors.len(), *n, "rgb565"));
+                }
+                for c in colors {
+                    let v = rgb565(*c);
+                    w.put(&if *big_endian {
+                        v.to_be_bytes()
+                    } else {
+                        v.to_le_bytes()
+                    })?;
+                }
+                if let Some(n) = n {
+                    w.zeros(2 * (n - colors.len()))?;
+                }
+            }
+            Token::Entries(n) => {
+                let entry = data
+                    .entry
+                    .ok_or_else(|| Error::invalid_params("an entries token needs direct.entry"))?;
+                if let Some(n) = n
+                    && colors.len() > *n
+                {
+                    return Err(too_many(colors.len(), *n, "entries"));
+                }
+                for (slot, c) in colors.iter().enumerate() {
+                    let (index, wire) = data.ids.get(slot).copied().unwrap_or((slot, slot));
+                    let entry_lookup = |name: &str| -> Option<i64> {
+                        match name {
+                            "r" => Some(i64::from(c.r)),
+                            "g" => Some(i64::from(c.g)),
+                            "b" => Some(i64::from(c.b)),
+                            "index" => i64::try_from(index).ok(),
+                            "wire" => i64::try_from(wire).ok(),
+                            "slot" => i64::try_from(slot).ok(),
+                            _ => lookup(name),
+                        }
+                    };
+                    let one = ChunkData {
+                        colors: std::slice::from_ref(c),
+                        order,
+                        ids: &[],
+                        entry: None,
+                    };
+                    put_tokens(w, &entry.tokens, &entry_lookup, &one)?;
+                }
+                if let Some(n) = n {
+                    w.put(&vec![entry.pad; entry.width * (n - colors.len())])?;
+                }
+            }
+            Token::ColorBytes { offset, len } => {
+                let bytes: Vec<u8> = (*offset..offset + len)
+                    .map(|at| {
+                        colors.get(at / 3).map_or(0, |c| {
+                            let ch = [c.r, c.g, c.b];
+                            ch[order[at % 3]]
+                        })
+                    })
+                    .collect();
+                w.put(&bytes)?;
+            }
         }
     }
+    Ok(())
+}
+
+/// Render one template. `None` when its `when` expression is zero.
+pub fn render_template(
+    t: &Template,
+    lookup: &dyn Fn(&str) -> Option<i64>,
+    data: &ChunkData<'_>,
+) -> Result<Option<Packet>> {
+    if let Some(w) = &t.when
+        && w.eval(lookup)
+            .map_err(|m| Error::invalid_params(format!("pack template: {m}")))?
+            == 0
+    {
+        return Ok(None);
+    }
+    let mut w = Writer {
+        buf: vec![t.pad; t.len],
+        pos: 0,
+    };
+    put_tokens(&mut w, &t.tokens, lookup, data)?;
     let mut bytes = w.buf;
     if let Some(c) = &t.checksum {
         c.apply(&mut bytes);
@@ -400,12 +581,11 @@ pub fn render_template(
 fn render_all(
     templates: &[Template],
     lookup: &dyn Fn(&str) -> Option<i64>,
-    colors: &[Rgb],
-    order: [usize; 3],
+    data: &ChunkData<'_>,
     out: &mut Vec<Packet>,
 ) -> Result<()> {
     for t in templates {
-        if let Some(p) = render_template(t, lookup, colors, order)? {
+        if let Some(p) = render_template(t, lookup, data)? {
             out.push(p);
         }
     }
@@ -419,8 +599,12 @@ fn render_device_templates(
 ) -> Result<Vec<Packet>> {
     let vars = ChunkVars::device(layout, 0, Rgb::BLACK);
     let lookup = |n: &str| vars.get(n).or_else(|| layout.params.get(n).copied());
+    let data = ChunkData {
+        order: direct.order,
+        ..ChunkData::NONE
+    };
     let mut out = Vec::new();
-    render_all(templates, &lookup, &[], direct.order, &mut out)?;
+    render_all(templates, &lookup, &data, &mut out)?;
     Ok(out)
 }
 
@@ -483,6 +667,11 @@ pub fn render_frame(
     let total_chunks: usize = scopes.iter().map(|s| s.chunks.len()).sum();
     let per_zone_commit =
         direct.scope == ScopeKind::Zone && direct.commit_scope == CommitScope::Zone;
+    let offsets = layout.offsets();
+    let no_data = ChunkData {
+        order: direct.order,
+        ..ChunkData::NONE
+    };
     let mut out = Vec::new();
     let mut sent = 0;
     for (si, s) in scopes.iter().enumerate() {
@@ -490,9 +679,38 @@ pub fn render_frame(
             Some(z) => layout.zones[z].params,
             None => layout.params,
         };
+        let wire_frame: Vec<Rgb>;
+        let source = if s.wire {
+            wire_frame = place_on_wire(layout, &offsets, s, colors);
+            wire_frame.as_slice()
+        } else {
+            colors
+        };
         for (ci, ch) in s.chunks.iter().enumerate() {
             sent += 1;
-            let slice = &colors[ch.first..ch.first + ch.count];
+            let slice = &source[ch.first..ch.first + ch.count];
+            // Index in the scope and wire id of each LED, for `entries`.
+            let ids: Vec<(usize, usize)> = match &direct.entry {
+                Some(_) if !s.wire => (0..ch.count)
+                    .map(|j| {
+                        let at = ch.first + j;
+                        let index = ch.start + j;
+                        let zi = zone_at(&offsets, layout, at);
+                        let wire = layout.zones[zi]
+                            .wire
+                            .and_then(|t| t.get(at - offsets[zi]).copied())
+                            .unwrap_or(index);
+                        (index, wire)
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            let data = ChunkData {
+                colors: slice,
+                order: direct.order,
+                ids: &ids,
+                entry: direct.entry.as_ref(),
+            };
             let vars = ChunkVars {
                 start: ch.start,
                 count: ch.count,
@@ -506,7 +724,12 @@ pub fn render_frame(
                 color: slice.first().copied().unwrap_or_default(),
             };
             let lookup = |n: &str| vars.get(n).or_else(|| params.get(n).copied());
-            render_all(&direct.packet, &lookup, slice, direct.order, &mut out)?;
+            let templates = if ci == 0 && !direct.first_packet.is_empty() {
+                &direct.first_packet
+            } else {
+                &direct.packet
+            };
+            render_all(templates, &lookup, &data, &mut out)?;
         }
         if per_zone_commit && !s.chunks.is_empty() {
             let vars = ChunkVars {
@@ -522,7 +745,7 @@ pub fn render_frame(
                 color: colors.get(s.first).copied().unwrap_or_default(),
             };
             let lookup = |n: &str| vars.get(n).or_else(|| params.get(n).copied());
-            render_all(&direct.commit, &lookup, &[], direct.order, &mut out)?;
+            render_all(&direct.commit, &lookup, &no_data, &mut out)?;
         }
     }
     if total_chunks > 0 && !per_zone_commit {
@@ -532,9 +755,36 @@ pub fn render_frame(
             colors.first().copied().unwrap_or_default(),
         );
         let lookup = |n: &str| vars.get(n).or_else(|| layout.params.get(n).copied());
-        render_all(&direct.commit, &lookup, &[], direct.order, &mut out)?;
+        render_all(&direct.commit, &lookup, &no_data, &mut out)?;
     }
     Ok(out)
+}
+
+/// The colours of a wire scope placed in its wire frame: each LED at the slot its zone's
+/// `wire` table gives (zones without one keep their place in the scope); other slots black.
+fn place_on_wire(
+    layout: &Layout<'_>,
+    offsets: &[usize],
+    s: &ScopePlan,
+    colors: &[Rgb],
+) -> Vec<Rgb> {
+    let mut frame = vec![Rgb::BLACK; s.len];
+    for zi in s.zones.clone() {
+        let z = &layout.zones[zi];
+        let base = offsets[zi];
+        for j in 0..z.len {
+            let slot = match z.wire {
+                Some(t) => t.get(j).copied(),
+                None => Some(base - s.first + j),
+            };
+            if let (Some(slot), Some(c)) = (slot, colors.get(base + j))
+                && let Some(dst) = frame.get_mut(slot)
+            {
+                *dst = *c;
+            }
+        }
+    }
+    frame
 }
 
 /// The packets of a hardware mode. Unset speed defaults to the lowest value, unset
@@ -569,13 +819,13 @@ pub fn render_mode(
         }
     };
     let mut out = Vec::new();
-    render_all(&mode.packets, &lookup, &[], [0, 1, 2], &mut out)?;
+    render_all(&mode.packets, &lookup, &ChunkData::NONE, &mut out)?;
     Ok(out)
 }
 
 /// A property request packet (parameters only).
 pub fn render_request(t: &Template, params: &BTreeMap<String, i64>) -> Result<Option<Packet>> {
-    render_template(t, &|n| params.get(n).copied(), &[], [0, 1, 2])
+    render_template(t, &|n| params.get(n).copied(), &ChunkData::NONE)
 }
 
 /// The packets an `[[example]]` describes: `init` then the frame, or the mode packets.

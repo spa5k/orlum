@@ -665,6 +665,350 @@ fn direct_max_sum_scales_bright_colours() {
     let _ = reject(&bad);
 }
 
+/// A pack with one device whose zones are `zones`, and `direct` after it.
+fn one_device(zones: &str, direct: &str) -> String {
+    format!(
+        r#"{HEAD}
+[[device]]
+name = "D"
+kind = "keyboard"
+vid = 0x1234
+pid = 0x0010
+zones = {zones}
+{direct}
+"#
+    )
+}
+
+fn frame_bytes(p: &Pack, colors: &[Rgb]) -> Vec<Vec<u8>> {
+    let direct = p.direct.as_ref().expect("direct");
+    let layout = Layout::default_for(&p.devices[0]);
+    render::render_frame(direct, &layout, colors, None)
+        .expect("frame")
+        .into_iter()
+        .map(|p| p.bytes)
+        .collect()
+}
+
+#[test]
+fn rgb565_tokens() {
+    // (R & 0xF8) << 8 | (G & 0xFC) << 3 | (B & 0xF8) >> 3, by hand:
+    // ff 80 00 -> f800 | 0400 | 0000 = fc00; 12 34 56 -> 1000 | 01a0 | 000a = 11aa.
+    assert_eq!(render::rgb565(Rgb::new(0xff, 0x80, 0x00)), 0xfc00);
+    assert_eq!(render::rgb565(Rgb::new(0x12, 0x34, 0x56)), 0x11aa);
+    let p = load(&one_device(
+        r#"[{ name = "K", leds = 2 }]"#,
+        r#"
+[direct]
+[[direct.packet]]
+len = 12
+pad = 0xee
+data = [0x05, "rgb565le:3", "rgb565be"]
+"#,
+    ));
+    let frame = [Rgb::new(0xff, 0x80, 0x00), Rgb::new(0x12, 0x34, 0x56)];
+    assert_eq!(
+        frame_bytes(&p, &frame),
+        [vec![
+            0x05, 0x00, 0xfc, 0xaa, 0x11, 0x00, 0x00, 0xfc, 0x00, 0x11, 0xaa, 0xee
+        ]]
+    );
+    // A chunk larger than the token, a zero count, colour tokens outside direct.packet.
+    let e = reject(&one_device(
+        r#"[{ name = "K", leds = 4 }]"#,
+        "[direct]\n[[direct.packet]]\nlen = 12\ndata = [0x05, \"rgb565le:3\"]\n",
+    ));
+    assert_eq!(
+        e.field.as_deref(),
+        Some("direct.packet[0].data[1] (device[0])")
+    );
+    let _ = reject(&one_device(
+        r#"[{ name = "K", leds = 4 }]"#,
+        "[direct]\n[[direct.packet]]\nlen = 12\ndata = [0x05, \"rgb565be:0\"]\n",
+    ));
+    let e = reject(&one_device(
+        r#"[{ name = "K", leds = 4 }]"#,
+        "[direct]\n[[direct.init]]\nlen = 12\ndata = [\"rgb565le\"]\n[[direct.packet]]\nlen = 12\ndata = [0x05, \"rgb565le\"]\n",
+    ));
+    assert_eq!(e.field.as_deref(), Some("direct.init[0].data[0]"));
+}
+
+const ENTRY_DIRECT: &str = r#"
+[direct]
+chunk = 3
+entry = ["wire", "r", "g", "b", "slot << 4 | index"]
+entry_pad = 0xff
+
+[[direct.packet]]
+len = 20
+data = [0x01, "count", "entries:3"]
+"#;
+
+#[test]
+fn entries_with_wire_ids_and_pad() {
+    // Zone A has a wire table, zone B uses its LED index (scope "device": 2, 3).
+    let p = load(&one_device(
+        r#"[{ name = "A", leds = 2, wire = [7, 5] }, { name = "B", leds = 2 }]"#,
+        ENTRY_DIRECT,
+    ));
+    let frame: Vec<Rgb> = (0..4).map(|i| Rgb::new(0x10 * i, 0x11, 0x12)).collect();
+    assert_eq!(
+        frame_bytes(&p, &frame),
+        [
+            vec![
+                0x01, 3, //
+                7, 0x00, 0x11, 0x12, 0x00, //
+                5, 0x10, 0x11, 0x12, 0x11, //
+                2, 0x20, 0x11, 0x12, 0x22, //
+                0, 0, 0,
+            ],
+            vec![
+                0x01, 1, //
+                3, 0x30, 0x11, 0x12, 0x03, //
+                0xff, 0xff, 0xff, 0xff, 0xff, //
+                0xff, 0xff, 0xff, 0xff, 0xff, //
+                0, 0, 0,
+            ],
+        ]
+    );
+    // An entry may carry the LED's own colours in direct.order, or RGB565.
+    let p = load(&one_device(
+        r#"[{ name = "A", leds = 1 }]"#,
+        "[direct]\norder = \"bgr\"\nentry = [\"colors\", \"rgb565be\", 0xaa]\n[[direct.packet]]\nlen = 8\ndata = [\"entries\"]\n",
+    ));
+    assert_eq!(
+        frame_bytes(&p, &[Rgb::new(0xff, 0x80, 0x00)]),
+        [vec![0x00, 0x80, 0xff, 0xfc, 0x00, 0xaa, 0, 0]]
+    );
+    // Rules.
+    let no_entry = ENTRY_DIRECT.replace(
+        "entry = [\"wire\", \"r\", \"g\", \"b\", \"slot << 4 | index\"]\nentry_pad = 0xff\n",
+        "",
+    );
+    let e = reject(&one_device(r#"[{ name = "A", leds = 2 }]"#, &no_entry));
+    assert_eq!(e.field.as_deref(), Some("direct.entry"));
+    let unused = ENTRY_DIRECT.replace("\"entries:3\"", "\"colors:3\"");
+    let e = reject(&one_device(r#"[{ name = "A", leds = 2 }]"#, &unused));
+    assert_eq!(e.field.as_deref(), Some("direct.entry"));
+    let bad_token = ENTRY_DIRECT.replace("\"wire\", \"r\"", "\"colors:2\", \"r\"");
+    let e = reject(&one_device(r#"[{ name = "A", leds = 2 }]"#, &bad_token));
+    assert_eq!(e.field.as_deref(), Some("direct.entry[0]"));
+    let unknown = ENTRY_DIRECT.replace("\"wire\", \"r\"", "\"nope\", \"r\"");
+    let e = reject(&one_device(r#"[{ name = "A", leds = 2 }]"#, &unknown));
+    assert_eq!(e.field.as_deref(), Some("direct.entry[0] (device[0])"));
+    let too_small = ENTRY_DIRECT.replace("chunk = 3", "chunk = 4");
+    let e = reject(&one_device(r#"[{ name = "A", leds = 4 }]"#, &too_small));
+    assert_eq!(
+        e.field.as_deref(),
+        Some("direct.packet[0].data[2] (device[0])")
+    );
+    let too_long = ENTRY_DIRECT.replace("len = 20", "len = 16");
+    let e = reject(&one_device(r#"[{ name = "A", leds = 2 }]"#, &too_long));
+    assert_eq!(
+        e.field.as_deref(),
+        Some("direct.packet[0].data[2] (device[0])")
+    );
+    let e = reject(&format!(
+        "{HEAD}\n[params]\nslot = 1\n{}",
+        one_device(r#"[{ name = "A", leds = 2 }]"#, ENTRY_DIRECT).replace(HEAD, "")
+    ));
+    assert_eq!(e.field.as_deref(), Some("params.slot"));
+}
+
+#[test]
+fn wire_tables_place_leds_in_a_wire_frame() {
+    // 2 x 3 matrix on a 2 x 5 wire grid: row r, column c at r * 5 + c; slots 3, 4 and 8
+    // stay black. The chunks cut the 9-slot wire frame (slot 8 is the last one listed).
+    let p = load(&one_device(
+        r#"[{ name = "M", rows = 2, cols = 3, wire = ["0..=2", 5, 6, 7] }]"#,
+        "[direct]\nchunk = 5\n[[direct.packet]]\nlen = 18\ndata = [0x02, \"start\", \"count\", \"colors:5\"]\n",
+    ));
+    let frame: Vec<Rgb> = (1..=6).map(|i| Rgb::new(i, i, i)).collect();
+    let packets = frame_bytes(&p, &frame);
+    assert_eq!(
+        packets,
+        [
+            vec![0x02, 0, 5, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0, 0, 0, 0, 0, 0],
+            vec![0x02, 5, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 0, 0, 0, 0, 0, 0],
+        ]
+    );
+    // Rules: length, duplicates, ranges, resizable zones, by_row, device scope coverage,
+    // a pack without [direct].
+    let direct = "[direct]\n[[direct.packet]]\nlen = 40\ndata = [0x02, \"colors\"]\n";
+    let cases = [
+        (
+            r#"[{ name = "A", leds = 3, wire = [0, 1] }]"#,
+            "device[0].zones[0].wire",
+        ),
+        (
+            r#"[{ name = "A", leds = 3, wire = [0, 1, 1] }]"#,
+            "device[0].zones[0].wire",
+        ),
+        (
+            r#"[{ name = "A", leds = 3, wire = ["2..=0", 4, 5] }]"#,
+            "device[0].zones[0].wire[0]",
+        ),
+        (
+            r#"[{ name = "A", leds = 3, wire = ["0..2", 4] }]"#,
+            "device[0].zones[0].wire[0]",
+        ),
+        (
+            r#"[{ name = "A", leds = 1, wire = [4096] }]"#,
+            "device[0].zones[0].wire[0]",
+        ),
+        (
+            r#"[{ name = "A", leds = 3, resizable = [1, 3], wire = [0, 1, 2] }]"#,
+            "device[0].zones[0].wire",
+        ),
+        (
+            r#"[{ name = "A", leds = 1, wire = [4] }, { name = "B", leds = 1 }]"#,
+            "device[0].zones",
+        ),
+        (
+            r#"[{ name = "A", leds = 1, wire = [4] }, { name = "B", leds = 1, wire = [4] }]"#,
+            "device[0].zones[1].wire",
+        ),
+    ];
+    for (zones, field) in cases {
+        let e = reject(&one_device(zones, direct));
+        assert_eq!(e.field.as_deref(), Some(field), "{zones}");
+    }
+    let e = reject(&one_device(
+        r#"[{ name = "M", rows = 1, cols = 2, wire = [0, 3] }]"#,
+        &direct.replace("[direct]\n", "[direct]\nby_row = true\n"),
+    ));
+    assert_eq!(e.field.as_deref(), Some("device[0].zones"));
+    let e = reject(&one_device(
+        r#"[{ name = "A", leds = 2, wire = [0, 3] }]"#,
+        "[[mode]]\nname = \"On\"\npackets = [{ len = 2, data = [1] }]\n",
+    ));
+    assert_eq!(e.field.as_deref(), Some("device[0].zones"));
+    // Zone scope: each zone has its own wire frame.
+    let p = load(&one_device(
+        r#"[{ name = "A", leds = 1, wire = [2] }, { name = "B", leds = 2 }]"#,
+        "[direct]\nscope = \"zone\"\n[[direct.packet]]\nlen = 12\ndata = [0x03, \"zone\", \"count\", \"colors:3\"]\n",
+    ));
+    let frame = [Rgb::new(9, 9, 9), Rgb::new(1, 2, 3), Rgb::new(4, 5, 6)];
+    assert_eq!(
+        frame_bytes(&p, &frame),
+        [
+            vec![0x03, 0, 3, 0, 0, 0, 0, 0, 0, 9, 9, 9],
+            vec![0x03, 1, 2, 1, 2, 3, 4, 5, 6, 0, 0, 0],
+        ]
+    );
+}
+
+const FIRST_DIRECT: &str = r#"
+[direct]
+chunk = 10
+first_chunk = 4
+
+[[direct.first_packet]]
+len = 16
+data = [0x10, "start", "count", "chunk", "colors:4"]
+
+[[direct.packet]]
+len = 34
+data = [0x11, "start", "count", "chunk", "colors:10"]
+"#;
+
+#[test]
+fn first_chunk_and_first_packet() {
+    let p = load(&one_device(r#"[{ name = "A", leds = 25 }]"#, FIRST_DIRECT));
+    let packets = frame_bytes(&p, &frame_of(25));
+    let heads: Vec<&[u8]> = packets.iter().map(|b| &b[..4]).collect();
+    assert_eq!(
+        heads,
+        [
+            &[0x10, 0, 4, 0][..],
+            &[0x11, 4, 10, 1][..],
+            &[0x11, 14, 10, 2][..],
+            &[0x11, 24, 1, 3][..]
+        ]
+    );
+    assert_eq!(packets[0].len(), 16);
+    assert_eq!(packets[0][4..7], [0, 1, 2]);
+    assert_eq!(packets[1][4..7], [4, 5, 6]);
+    // Without first_packet, `packet` sends every chunk and must hold the larger size.
+    let p = load(&one_device(
+        r#"[{ name = "A", leds = 12 }]"#,
+        "[direct]\nchunk = 5\nfirst_chunk = 2\n[[direct.packet]]\nlen = 20\ndata = [0x12, \"count\", \"colors:5\"]\n",
+    ));
+    let counts: Vec<u8> = frame_bytes(&p, &frame_of(12))
+        .iter()
+        .map(|b| b[1])
+        .collect();
+    assert_eq!(counts, [2, 5, 5]);
+    // first_packet is checked against the first chunk, packet against the rest.
+    let e = reject(&one_device(
+        r#"[{ name = "A", leds = 25 }]"#,
+        &FIRST_DIRECT.replace("first_chunk = 4", "first_chunk = 5"),
+    ));
+    assert_eq!(
+        e.field.as_deref(),
+        Some("direct.first_packet[0].data[4] (device[0])")
+    );
+    let e = reject(&one_device(
+        r#"[{ name = "A", leds = 25 }]"#,
+        &FIRST_DIRECT.replace("chunk = 10\n", "chunk = 11\n"),
+    ));
+    assert_eq!(
+        e.field.as_deref(),
+        Some("direct.packet[0].data[4] (device[0])")
+    );
+    for (from, to) in [
+        ("first_chunk = 4", "first_chunk = 0"),
+        ("first_chunk = 4", "first_chunk = 4\nby_row = true"),
+    ] {
+        let e = reject(&one_device(
+            r#"[{ name = "A", leds = 25 }]"#,
+            &FIRST_DIRECT.replace(from, to),
+        ));
+        assert_eq!(e.field.as_deref(), Some("direct.first_chunk"), "{to}");
+    }
+}
+
+#[test]
+fn color_bytes_windows() {
+    // Seven LEDs = 21 colour bytes in grb order, split 4 + 10 + the rest (zero-padded).
+    let p = load(&one_device(
+        r#"[{ name = "A", leds = 7 }]"#,
+        r#"
+[direct]
+order = "grb"
+[[direct.packet]]
+len = 5
+data = [0x20, "color_bytes:0:4"]
+[[direct.packet]]
+len = 11
+data = [0x21, "color_bytes:4:10"]
+[[direct.packet]]
+len = 11
+data = [0x22, "color_bytes:14:10"]
+"#,
+    ));
+    let packets = frame_bytes(&p, &frame_of(7));
+    // LED i is (i, i + 1, i + 2), sent as g r b: 1 0 2 | 2 1 3 | 3 2 4 | ...
+    assert_eq!(
+        packets,
+        [
+            vec![0x20, 1, 0, 2, 2],
+            vec![0x21, 1, 3, 3, 2, 4, 4, 3, 5, 5, 4],
+            vec![0x22, 6, 6, 5, 7, 7, 6, 8, 0, 0, 0],
+        ]
+    );
+    let t = |s: &str| expr::Token::parse(&schema::TokenDef::Text(s.to_owned()));
+    for bad in [
+        "color_bytes:1",
+        "color_bytes:0:0",
+        "color_bytes:65536:1",
+        "color_bytes:0:4097",
+    ] {
+        assert!(t(bad).is_err(), "{bad}");
+    }
+    assert_eq!(t("color_bytes:3:60").map(|t| t.width(0)), Ok(60));
+}
+
 #[test]
 fn every_embedded_pack_validates_and_its_examples_match() {
     assert!(

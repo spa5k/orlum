@@ -96,10 +96,25 @@ pub struct Direct {
     pub commit_scope: CommitScope,
     /// Per-LED limit on `r + g + b` (1..=764); `None` sends colours as given.
     pub max_sum: Option<u16>,
+    /// LEDs in the first chunk of each scope; `None`: the same as the others.
+    pub first_chunk: Option<usize>,
+    /// The per-LED layout of `entries` tokens.
+    pub entry: Option<Entry>,
     pub init: Vec<Template>,
+    /// Templates for the first chunk of each scope; empty: `packet` for every chunk.
+    pub first_packet: Vec<Template>,
     pub packet: Vec<Template>,
     pub commit: Vec<Template>,
     pub release: Vec<Template>,
+}
+
+/// `direct.entry`, compiled: the tokens of one entry and the fill byte of unused slots.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub tokens: Vec<Token>,
+    /// Bytes per entry.
+    pub width: usize,
+    pub pad: u8,
 }
 
 /// A hardware mode.
@@ -178,6 +193,8 @@ pub struct ZoneSpec {
     pub shape: ZoneShapeSpec,
     /// Device parameters merged with the zone's own.
     pub params: BTreeMap<String, i64>,
+    /// Wire id of each LED (`wire` table), when the zone has one.
+    pub wire: Option<Vec<usize>>,
 }
 
 impl ZoneSpec {
