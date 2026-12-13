@@ -11,7 +11,7 @@ schema = 1
 id = "hyperx_cloud_alpha_wireless"
 name = "HyperX Cloud Alpha Wireless"
 vendor = "HyperX"
-status = "experimental"
+status = "verified"
 notes = "docs/protocols/hyperx.md"
 
 [interface]

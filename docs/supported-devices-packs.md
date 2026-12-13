@@ -26,7 +26,7 @@ driver name to `[drivers] enable = ["<driver>"]` in `config.toml` (see
 | `hyperx_cloud_2_wireless` | HyperX | experimental | 2 | readings: `battery.charging`, `battery.level` | `docs/protocols/hyperx.md` |
 | `hyperx_cloud_3s_wireless` | HyperX | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
 | `hyperx_cloud_alpha_2_wireless` | HyperX | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
-| `hyperx_cloud_alpha_wireless` | HyperX | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
+| `hyperx_cloud_alpha_wireless` | HyperX | verified | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
 | `hyperx_origins2_65` | HyperX | experimental | 1 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_pulsefire` | HyperX | experimental | 4 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_pulsefire_dart` | HyperX | experimental | 4 | per-LED colours | `docs/protocols/hyperx.md` |
@@ -197,7 +197,7 @@ driver name to `[drivers] enable = ["<driver>"]` in `config.toml` (see
 | --- | --- | --- |
 | HyperX Cloud Alpha 2 Wireless (base station) | headset | `03f0:08be` |
 
-### HyperX Cloud Alpha Wireless (`hyperx_cloud_alpha_wireless`, experimental)
+### HyperX Cloud Alpha Wireless (`hyperx_cloud_alpha_wireless`, verified)
 
 | Device | Kind | VID:PID |
 | --- | --- | --- |

@@ -219,5 +219,5 @@ Run one step at a time, with vendor lighting software closed. Each step says wha
 
 - `by_relay_keyboard` on the Aula F75 (`3554:fa09`): the keyboard answered the model query (`0xcd`, F75), battery read 100 %, and `lightsmith color kind:keyboard red` turned the whole board red. Promoted to **verified** (on by default). A keyboard asleep at start-up comes online about a minute after a key press.
 - `aula_sc900` (SC900 Pro): battery and 1000 Hz polling rate read correctly; still marked experimental.
-- `hyperx_cloud_alpha_wireless`: the dongle answers no query; unresolved (see `docs/protocols/hyperx.md`).
+- `hyperx_cloud_alpha_wireless`: after unplugging and replugging the dongle it read battery 88 %, not charging, link connected. Before the replug the dongle answered no query at all, even with the headset on: the dongle can get stuck, and a replug fixes it. Promoted to **verified**.
 - `gigabyte_gpu` probe: NVAPI rejects both the read and the handshake at `0x75` with status -1. The owner's card is a Gigabyte RTX 5070 Ti **WINDFORCE SFF OC**, which has no RGB lighting, so there is no lighting controller to answer. Debugging stopped; the driver stays experimental until someone tests it on a Gigabyte card with RGB (AORUS / GAMING / EAGLE).
