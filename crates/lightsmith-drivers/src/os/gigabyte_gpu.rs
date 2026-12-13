@@ -262,7 +262,7 @@ mod tests {
     use super::*;
     use crate::gpu_i2c::gigabyte::Layout;
 
-    const OWNER: PciIdentity = PciIdentity::from_words(0x2c05_10de, 0x4183_1458);
+    const OWNER: PciIdentity = PciIdentity::from_words(0x2c05_10de, 0x41fe_1458);
 
     fn id() -> DeviceId {
         DeviceId::new("os", 0x10de, 0x2c05, "gpu0").unwrap()
@@ -276,7 +276,7 @@ mod tests {
         let hint = a.hint.expect("hint");
         assert!(hint.contains("enable = [\"gigabyte_gpu\"]"), "{hint}");
         assert!(
-            hint.contains("[drivers]") && hint.contains("1458:4183"),
+            hint.contains("[drivers]") && hint.contains("1458:41fe"),
             "{hint}"
         );
         // Not Gigabyte: no hint, nothing.
@@ -330,7 +330,7 @@ mod tests {
         let card = gigabyte::match_card(OWNER, &LayoutOverrides::new()).unwrap();
         let h = layout_hint(&card).unwrap();
         assert!(
-            h.contains("[gigabyte_gpu.layout]") && h.contains("\"1458:4183\" = \"gaming\""),
+            h.contains("[gigabyte_gpu.layout]") && h.contains("\"1458:41fe\" = \"gaming\""),
             "{h}"
         );
         let known = CardMatch {

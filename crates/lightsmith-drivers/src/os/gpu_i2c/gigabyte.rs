@@ -22,8 +22,8 @@
 //! ([`detect`]) is one plain 4-byte read through [`ReadOnly`]: no write of any kind.
 //!
 //! Upstream OpenRGB matches cards by (PCI device, PCI subsystem) and maps each to a zone
-//! layout ([`CARDS`]). Cards of the same generation that are not in the table (such as the
-//! project owner's RTX 5070 Ti `1458:4183`) get [`Layout::AllZones`]: one Lightsmith zone
+//! layout ([`CARDS`]). Cards of the same generation that are not in the table get
+//! [`Layout::AllZones`]: one Lightsmith zone
 //! whose colour goes to all six hardware zones, as the vendor software writes six zone packets
 //! even to cards with fewer zones. `[gigabyte_gpu.layout]` in config.toml overrides the
 //! layout of any card by subsystem id ([`LayoutOverrides`]).
@@ -532,8 +532,21 @@ pub struct CardMatch {
 /// Whether `gigabyte_gpu` claims the card, from its PCI identity alone (no bus access). Order:
 /// a Gigabyte subsystem vendor is required; a config entry wins (`none` drops the card); then
 /// the card table; then any other board of this GPU generation gets [`Layout::AllZones`].
+/// Gigabyte cards known to have no RGB lighting at all (`(device, subsystem)`): never claimed,
+/// never hinted. Overrides in `[gigabyte_gpu.layout]` still win.
+const NO_LIGHTING: &[(u16, u16)] = &[
+    // GeForce RTX 5070 Ti WINDFORCE SFF OC 16G (owner's card, confirmed 2026-12-13).
+    (0x2c05, 0x4183),
+];
+
 pub fn match_card(pci: PciIdentity, overrides: &LayoutOverrides) -> Option<CardMatch> {
     if pci.subsystem_vendor != GIGABYTE_VENDOR {
+        return None;
+    }
+    let no_lighting = pci.vendor == 0x10de
+        && NO_LIGHTING.contains(&(pci.device, pci.subsystem_device))
+        && !overrides.contains_key(&(pci.subsystem_vendor, pci.subsystem_device));
+    if no_lighting {
         return None;
     }
     let row = CARDS.iter().find(|c| {
@@ -994,7 +1007,7 @@ mod tests {
         }
     }
 
-    const OWNER: PciIdentity = PciIdentity::from_words(0x2c05_10de, 0x4183_1458);
+    const OWNER: PciIdentity = PciIdentity::from_words(0x2c05_10de, 0x41fe_1458);
 
     fn card_with(layout: Layout) -> CardMatch {
         CardMatch {
@@ -1356,12 +1369,14 @@ mod tests {
         assert_eq!(eagle.layout, Layout::Single);
         // Not Gigabyte, or another generation (legacy protocol): not claimed.
         assert!(match_card(pci(0x10de, 0x2c05, 0x1043, 0x4183), &none).is_none());
+        // A Gigabyte card known to have no lighting (WINDFORCE SFF): not claimed, no hint.
+        assert!(match_card(pci(0x10de, 0x2c05, 0x1458, 0x4183), &none).is_none());
         assert!(match_card(pci(0x10de, 0x2782, 0x1458, 0x40df), &none).is_none());
         assert!(match_card(pci(0x10de, 0x2b87, 0x1458, 0x4188), &none).is_none());
         // Config wins over the table and the default, `none` drops the card, and it can
         // claim a card outside the generation list.
         let mut o = LayoutOverrides::new();
-        o.insert((0x1458, 0x4183), LayoutChoice::Layout(Layout::Gaming));
+        o.insert((0x1458, 0x41fe), LayoutChoice::Layout(Layout::Gaming));
         o.insert((0x1458, 0x4181), LayoutChoice::Disabled);
         o.insert((0x1458, 0x4188), LayoutChoice::Layout(Layout::Single));
         let m = match_card(OWNER, &o).unwrap();
