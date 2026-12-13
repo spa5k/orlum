@@ -1,0 +1,80 @@
+# Corsair ST100 RGB headset stand (legacy Corsair peripheral protocol).
+#
+# Protocol facts from OpenRGB Controllers/CorsairPeripheralController/
+# CorsairPeripheralController.cpp / .h, RGBController_CorsairPeripheral.cpp and
+# CorsairPeripheralControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports (report id 0) on the
+# vendor collection, usage page 0xffc2 (ST100 has a single HID interface, interface 0, also
+# confirmed as protocol facts from ckb-next, GPL-2.0-only).
+# Init (sent once before the first frame):
+#   1. Special function software control: [0x00, 0x07 write, 0x04 special function, 0x02 software].
+#   2. Software lighting control: [0x00, 0x07 write, 0x05 lighting control, 0x02 software,
+#      0x00, 0x03 (headset stand)].
+# Direct colours (mousemat format):
+#   [0x00, 0x07 write, 0x22 submit colours, 0x09 (LED count), 0x00, 9 x R G B].
+# Release (sent on close):
+#   [0x00, 0x07 write, 0x04 special function, 0x01 hardware] to hand lighting back to firmware.
+# Wire order: OpenRGB's st100[] remap {0, 1, 2, 3, 5, 6, 7, 8, 4} places the Corsair logo at
+# wire index 4 between base LEDs 0..3 and 5..8. The pack exposes all 9 LEDs in wire order as
+# three zones (Base LED Strip 1, Logo, Base LED Strip 2) so whole-device frames match wire
+# order and the Logo zone addresses wire LED 4 directly. OpenRGB reads firmware info only to
+# learn the device type; no reply is needed for lighting. Nothing writes to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "corsair_st100"
+name = "Corsair ST100 RGB"
+vendor = "Corsair"
+status = "experimental"
+notes = "docs/protocols/corsair.md"
+min_frame_interval_ms = 33
+
+[[device]]
+name = "Corsair ST100 RGB"
+kind = "other"
+vid = 0x1b1c
+pid = 0x0a34
+interface = { usage_page = 0xffc2 }
+zones = [
+  { name = "Base LED Strip 1", leds = 4 },
+  { name = "Logo", leds = 1 },
+  { name = "Base LED Strip 2", leds = 4 },
+]
+
+[direct]
+order = "rgb"
+
+[[direct.init]]
+len = 65
+data = [0x00, 0x07, 0x04, 0x02]
+
+[[direct.init]]
+len = 65
+data = [0x00, 0x07, 0x05, 0x02, 0x00, 0x03]
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x07, 0x22, "count", 0x00, "colors"]
+
+[[direct.release]]
+len = 65
+data = [0x00, 0x07, 0x04, 0x01]
+
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#112233", "#ffffff"]
+fill = "#102030"
+expect = [
+  "00 07 04 02 ..",
+  "00 07 05 02 00 03 ..",
+  "00 07 22 09 00 ff 00 00 00 ff 00 00 00 ff 11 22 33 ff ff ff 10 20 30 10 20 30 10 20 30 10 20 30 ..",
+]
+
+[[example]]
+what = "frame"
+colors = ["#010203", "#040506", "#070809", "#0a0b0c", "#ff8000", "#0d0e0f", "#101112", "#131415", "#161718"]
+expect = [
+  "00 07 04 02 ..",
+  "00 07 05 02 00 03 ..",
+  "00 07 22 09 00 01 02 03 04 05 06 07 08 09 0a 0b 0c ff 80 00 0d 0e 0f 10 11 12 13 14 15 16 17 18 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
