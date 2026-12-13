@@ -1,0 +1,54 @@
+# HyperX Eve 1800 (HP): ten lighting zones.
+#
+# Protocol facts from OpenRGB Controllers/HyperXKeyboardController/HyperXEve1800Controller/
+# HyperXEve1800Controller.cpp / .h, RGBController_HyperXEve1800.cpp and
+# HyperXEve1800ControllerDetect.cpp (all GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6: 65-byte output reports with report id 0x44 on
+# USB interface 2. Every update sends the direct init [0x44, 0x01, 0x04, 0x00] and then one
+# colour report [0x44, 0x02, 0x00, 0x00, 10 x R G B]. The ten zones are numbered 0..9 in
+# protocol order (OpenRGB names them "Zone 1".."Zone 10" and maps none of them to keys).
+# OpenRGB re-sends the frame whenever 50 ms pass without an update, so keepalive_ms is 50.
+# The brightness report [0x40, 0x01, 0x00, 0x00, brightness] is not sent, and nothing is
+# written to device memory.
+# Golden vectors were computed independently from the byte layout above.
+
+schema = 1
+id = "hyperx_eve1800"
+name = "HyperX Eve 1800"
+vendor = "HyperX"
+status = "experimental"
+notes = "docs/protocols/hyperx.md"
+min_frame_interval_ms = 33
+keepalive_ms = 50
+
+[[device]]
+name = "HyperX Eve 1800 (HP)"
+kind = "keyboard"
+vid = 0x03f0
+pid = 0x08c2
+interface = { number = 2 }
+zones = [{ name = "Keyboard", leds = 10 }]
+
+[direct]
+order = "rgb"
+
+# Direct init before the colour report of every frame ("1 >> chunk" is 1 for the only chunk).
+[[direct.packet]]
+len = 65
+data = [0x44, 0x01, 0x04, 0x00]
+when = "1 >> chunk"
+
+# One report carries all ten zones.
+[[direct.packet]]
+len = 65
+data = [0x44, 0x02, 0x00, 0x00, "colors"]
+
+# Zone 1 red, zone 2 green, the rest blue.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00"]
+fill = "#0000ff"
+expect = [
+  "44 01 04 ..",
+  "44 02 00 00 ff 00 00 00 ff 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff ..",
+]
