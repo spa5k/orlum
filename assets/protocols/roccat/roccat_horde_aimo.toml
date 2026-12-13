@@ -1,0 +1,54 @@
+# Roccat Horde Aimo keyboard: six lighting zones.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatHordeAimoController/
+# RoccatHordeAimoController.cpp and .h, RGBController_RoccatHordeAimo.cpp and
+# RoccatControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# HID feature reports on interface 1 (usage page 0x0B, usage 0). OpenRGB sends `13 08 01` (8
+# bytes) once when it opens the keyboard, then one 24-byte report per frame: `18 18 FF FF <R G B>
+# x6` followed by the 16-bit sum of the first 22 bytes, low byte first, and reads the 3-byte
+# feature report 0x13 afterwards. OpenRGB lists the device as "save: no": nothing is stored and
+# it has no effects. The wire order of the six zones is the report order; OpenRGB names them
+# "LED 1" to "LED 6".
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_horde_aimo"
+name = "Roccat Horde Aimo"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[[device]]
+name = "Roccat Horde Aimo"
+kind = "keyboard"
+vid = 0x1e7d
+pid = 0x303e
+interface = { number = 1, usage_page = 0x000b, usage = 0x0000 }
+zones = [{ name = "Keyboard", leds = 6 }]
+
+[direct]
+order = "rgb"
+
+# InitialPacket(): feature report 0x13.
+[[direct.init]]
+write = "feature"
+len = 8
+data = [0x13, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]
+
+# SetColors(): report 0x18, six zones, 16-bit sum of bytes 0..21 in bytes 22 and 23.
+[[direct.packet]]
+write = "feature"
+len = 24
+data = [0x18, 0x18, 0xff, 0xff, "colors:6"]
+checksum = { algo = "sum16_le", from = 0, to = 21, at = 22 }
+reply = { read = "feature", len = 3, report_id = 0x13 }
+
+# Six zones. The sum of the first 22 bytes is 2250 = 0x08CA.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#123456", "#010203"]
+expect = [
+  "13 08 01 00 00 00 00 00",
+  "18 18 ff ff ff 00 00 00 ff 00 00 00 ff ff ff ff 12 34 56 01 02 03 ca 08",
+]

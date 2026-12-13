@@ -1,0 +1,51 @@
+# Roccat Kone XTD mouse: live colours for its four LEDs.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatKoneXTDController/
+# RoccatKoneXTDController.cpp and .h, RGBController_RoccatKoneXTD.cpp and
+# RoccatControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# The driver uses feature reports on interface 0 (usage page 0x0B, usage 0). The "talk" report
+# 0x10 carries live colours, 16 bytes: `10 10 02 01 <R G B> x4`, one colour per LED. OpenRGB
+# comments it "Live colors (report 0x10), not saved" and sends `10 10 00 FF ...` to hand the LEDs
+# back to the active profile's lighting, which is this pack's release. The profile settings
+# report 0x06 ("This is stored on the mouse") and its read-modify-write are not used. No init
+# packet is needed: OpenRGB only reads the info report when it opens the mouse.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_kone_xtd"
+name = "Roccat Kone XTD"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[[device]]
+name = "Roccat Kone XTD"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2e22
+interface = { number = 0, usage_page = 0x000b, usage = 0x0000 }
+zones = [{ name = "Mouse", leds = 4 }]
+
+[direct]
+order = "rgb"
+
+# SendDirectColors(): talk report 0x10, four LEDs.
+[[direct.packet]]
+write = "feature"
+len = 16
+data = [0x10, 0x10, 0x02, 0x01, "colors:4"]
+
+# ReleaseDirect(): hand the LEDs back to the profile lighting.
+[[direct.release]]
+write = "feature"
+len = 16
+data = [0x10, 0x10, 0x00, 0xff]
+
+# Four LEDs: red, green, blue, white.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"]
+expect = [
+  "10 10 02 01 ff 00 00 00 ff 00 00 00 ff ff ff ff",
+]

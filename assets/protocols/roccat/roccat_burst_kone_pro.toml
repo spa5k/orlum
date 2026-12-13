@@ -1,0 +1,98 @@
+# Roccat Burst Core / Burst Pro / Kone Pro mice: scroll wheel, logo or button colours.
+#
+# Protocol facts from OpenRGB Controllers/RoccatController/RoccatBurstController/
+# RoccatBurstController.cpp and .h, RoccatKoneProController/RoccatKoneProController.cpp and .h,
+# RGBController_RoccatBurst.cpp, RGBController_RoccatKonePro.cpp and RoccatControllerDetect.cpp
+# (all SPDX GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# Both drivers share one interface (interface 3, usage page 0xFF01, usage 1) and two HID feature
+# reports: the control mode `0E 06 01 <01 direct | 00 built-in> 00 FF` (6 bytes) and, once per
+# frame, `0D 0B <R G B> <R G B>` (11 bytes, zero-filled). OpenRGB switches to direct mode when it
+# opens the mouse and writes one colour report per frame; the Burst Core has one LED (scroll
+# wheel), the Burst Pro two (scroll wheel, logo) and the Kone Pro two (left and right button), so
+# the second LED of the Burst Core stays zero. Nothing is stored: the colour report is a live
+# overlay, and OpenRGB's effects, which read, patch and write the profile report 0x06 ("Send to
+# flash"), are not part of this pack. `release` sends OpenRGB's switch back to the built-in mode.
+# Expected bytes were computed by hand from the C++ packet-building code.
+
+schema = 1
+id = "roccat_burst_kone_pro"
+name = "Roccat Burst Core / Burst Pro / Kone Pro"
+vendor = "Roccat"
+status = "experimental"
+notes = "docs/protocols/roccat.md"
+
+[interface]
+number = 3
+usage_page = 0xff01
+usage = 0x01
+
+[[device]]
+name = "Roccat Burst Core"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2de6
+zones = [{ name = "Scroll Wheel", leds = 1 }]
+
+[[device]]
+name = "Roccat Burst Pro"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2de1
+zones = [{ name = "Scroll Wheel", leds = 1 }, { name = "Logo", leds = 1 }]
+
+[[device]]
+name = "Roccat Kone Pro"
+kind = "mouse"
+vid = 0x1e7d
+pid = 0x2c88
+zones = [{ name = "Left Button", leds = 1 }, { name = "Right Button", leds = 1 }]
+
+[direct]
+order = "rgb"
+
+# SwitchControl(true): direct mode.
+[[direct.init]]
+write = "feature"
+len = 6
+data = [0x0e, 0x06, 0x01, 0x01, 0x00, 0xff]
+
+# SendDirect(): report 0x0D, up to two LEDs, zero-filled.
+[[direct.packet]]
+write = "feature"
+len = 11
+data = [0x0d, 0x0b, "colors:2"]
+
+# SwitchControl(false): back to the built-in mode.
+[[direct.release]]
+write = "feature"
+len = 6
+data = [0x0e, 0x06, 0x01, 0x00, 0x00, 0xff]
+
+# Burst Core: direct mode, then one LED; the second LED stays zero.
+[[example]]
+what = "frame"
+colors = ["#ff8000"]
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 0b ff 80 00 00 00 00 00 00 00",
+]
+
+# Burst Pro: direct mode, then scroll wheel and logo.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff8000", "#102030"]
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 0b ff 80 00 10 20 30 00 00 00",
+]
+
+# Kone Pro: direct mode, then left and right button.
+[[example]]
+device = 2
+what = "frame"
+colors = ["#abcdef", "#123456"]
+expect = [
+  "0e 06 01 01 00 ff",
+  "0d 0b ab cd ef 12 34 56 00 00 00",
+]
