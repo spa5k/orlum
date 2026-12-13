@@ -27,7 +27,7 @@ mod chroma;
 // --- logitech ---
 // mod logitech;
 // --- gamesense ---
-// mod gamesense;
+mod gamesense;
 // --- aura ---
 // mod aura;
 // --- mysticlight ---
@@ -83,7 +83,7 @@ pub static BACKENDS: &[BackendEntry] = &[
     // --- logitech ---
     BackendEntry::stub("logitech"),
     // --- gamesense ---
-    BackendEntry::stub("gamesense"),
+    BackendEntry::new("gamesense", gamesense::make),
     // --- aura ---
     BackendEntry::stub("aura"),
     // --- mysticlight ---
