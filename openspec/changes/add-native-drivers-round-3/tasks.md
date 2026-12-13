@@ -21,6 +21,8 @@
 - [x] 3.2 `corsair_commander_core`: device table, port LED detection, frame, close. Verify with golden tests on `RecordingTransport`.
 - [x] 3.3 `corsair_icue_link`: child enumeration, endpoint sessions, chunked colour writes, close. Verify with golden tests on `RecordingTransport`.
 - [ ] 3.4 `msi_mysticlight_legacy` for the 162, 185 and 112 byte variants, leaving the 761 path unchanged. Verify with golden tests and that the existing `msi_mysticlight` tests pass unmodified.
+- [x] 3.5 `corsair_legacy`: legacy peripheral keyboards and mice plus the K55 RGB PRO XT; firmware info, software mode, colour planes, mouse tuples, hardware mode on close. Verify with golden tests on `RecordingTransport`.
+- [x] 3.6 `corsair_hydro_platinum`: lighting only, rolling sequence number and CRC-8, set-up tables on open, hardware tables on close, no cooling command. Verify with golden tests on `RecordingTransport`.
 
 ## 4. Network lights
 

@@ -28,8 +28,12 @@ and covered by a unit test. The list is filled in as the packs land (see tasks 2
 
 ## D3. Corsair code drivers
 
-- `corsair_bragi`, `corsair_commander_core` and `corsair_icue_link` are code detectors in
-  `hid/corsair/`, registered in `CODE_DETECTORS` ahead of the packs, all experimental.
+- `corsair_bragi`, `corsair_commander_core`, `corsair_icue_link`, `corsair_legacy` and
+  `corsair_hydro_platinum` are code detectors in `hid/corsair/`, registered in
+  `CODE_DETECTORS` ahead of the packs, all experimental. The legacy peripherals and Hydro
+  Platinum coolers became code rather than packs (plane-outer streams with `07 28` commits,
+  reply-dependent set-up, stride-4 mouse tuples, a rolling sequence counter with CRC-8); the
+  Hydro driver sends lighting reports only, never the cooling command.
 - Device tables (VID:PID, frame size, write command, lighting endpoint, payload style, LED count
   or layout) are static tables in Rust, one row per device, taken from the notes and checked
   against the primary sources.

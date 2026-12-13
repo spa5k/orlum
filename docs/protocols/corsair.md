@@ -594,3 +594,67 @@ liquidctl (`292dc561361cfbc0cdee155c26662131fe160989`, `GPL-3.0-or-later`) and c
   rolling `1..31` sequence counter on every packet (liquidctl persists it across runs because
   constant sequence numbers can hang the cooler), and OpenRGB serializes HID I/O with Windows
   mutex `Global\CorsairLinkReadWriteGuardMutex`.
+
+## Corrections found while writing the legacy and Hydro Platinum code drivers (round 3)
+
+Found while writing `corsair_legacy` and `corsair_hydro_platinum` against OpenRGB
+(`fbe93df29f3362c0b9b787700989ee6106deb1b6`, files tagged `GPL-2.0-or-later`) and liquidctl
+(`292dc561361cfbc0cdee155c26662131fe160989`, `GPL-3.0-or-later`). Where this section and the
+sections above disagree, this section wins. Nothing here was checked on hardware.
+
+Legacy peripherals (family 1):
+
+- Only the K55, K68 RGB (`1b4f`), the K70 MK.2 group and the K95 Platinum get special
+  function `07 04 02` and the `07 05 08 00 01` + key-input set-up. Every other keyboard gets
+  lighting control `07 05 02 00 03` alone. Mice get `07 04 02` (sent from inside the firmware
+  read) and then `07 05 02 00 01`.
+- Upstream's K70 MK.2 group is `1b38` (K70 RGB RAPIDFIRE), `1b49`, `1b6b`, `1b55` and `1b48`
+  (Strafe MK.2). The K70 LUX RGB (`1b33`) has its own type, which only changes upstream's LED
+  index table. The K95 RGB (`1b11`) 48-byte last stream packet is marked "untested" upstream.
+- Because the keyboard branch reads the reply PID big-endian (see the section above), upstream
+  ends up with the plain keyboard type on the input-report path. Lightsmith picks the type from
+  the enumerated PID, and takes the K95 RGB PLATINUM SE (`1b82`, missing from upstream's
+  switch) as a K95 Platinum (unverified).
+- Key-input routing: four `07 40 1E` reports of 30 `(id, 0xC0)` pairs, ids counting up from 0.
+  ANSI (and every non-ISO layout) skips `31 3F 41 42 51 53 55 6F 7E 7F 80 81`; ISO skips
+  `3F 41 42 50 53 55 6F 78 7E 7F 80 81`; ISO K70 MK.2 skips
+  `3F 41 42 50 53 55 6F 78 79 7A 7B 7C 7D 7E 7F 80 81`.
+- K95 Platinum light bar: 19 LEDs at plane slots `144 145 146 158 160 147 148 149 150 151 152
+  153 154 155 159 162 161 156 157` (Light Bar 1 to 19).
+- Mice: upstream always sends 15 tuples, ids 0..14, `[4] = 0`. Its LED names: M65 RGB Elite and
+  Ironclaw RGB id 2 Logo, 3 DPI, 4 Scroll Wheel; Sabre RGB id 1 Underglow, 2 Logo, 3 DPI,
+  4 Scroll Wheel; Harpoon RGB PRO id 3 Logo. Lightsmith publishes those as zones, sends the
+  other ids black, and gives the other mice one 15-LED zone.
+- Firmware info: when no input report arrives, upstream re-sends the query as a feature report
+  and reads the answer as a feature report (every reply byte then sits one later). There is
+  no pause between attempts, so a keyboard that answers zeros at once uses up all ten attempts
+  quickly; Lightsmith waits 200 ms between attempts.
+
+K55 RGB PRO XT (`1b1c:1ba1`, family 3):
+
+- START `08 0D 00 01` is sent once at open and never stopped; frames are a bare block write.
+- The first block-write report is `08 06 00 9B 01` (byte 3 = `0x00`, not `0x01`), bytes 8 to 11
+  zero, colour data from byte 12; the six continuation reports are `08 07 00` with data from
+  byte 4. Upstream copies 8 bytes past its 411-byte colour bank into the last report;
+  Lightsmith sends zeros there.
+- Upstream reads no reply at all on this keyboard.
+- Upstream's "back to hardware" report is `00 01 03 00 01` (byte 1 = `0x00`, not the write
+  command `0x08`), which looks like a slip. Lightsmith sends `08 01 03 00 01`, the render-mode
+  SET every other Bragi device gets.
+
+Hydro Platinum / Pro XT / Elite (family 7):
+
+- liquidctl reads the low 3 bits of byte 2 as a feature and byte 3 as its sub-command for
+  cooling: feature 0 sub-command `0x14` sets pump mode, fan modes, duties and curves; feature
+  3 sub-command `0x14` carries the third fan; feature 0 sub-command `0xFF` reads status. The
+  lighting set-up tables use commands 1, 2 and 3 with data from byte 3; table 3 shares
+  feature 3 but starts with `0x28`, and none of the lighting tables starts with `0x14`. The
+  lighting path never needs the cooling report.
+- The fourth hardware table sent on close (command 4) is a BGR colour report (a 12-colour
+  palette), not a configuration table.
+- OpenRGB reads a reply only after the set-up and hardware tables, not after colour reports.
+  liquidctl reads after every report and warns when the reply's CRC (bytes 1..64 of the 64-byte
+  reply) is not 0. liquidctl sends the set-up tables once after each `initialize`.
+- OpenRGB sends only as many colour reports as the LED count needs (one up to 20 LEDs, two up
+  to 40, three up to 48). Its sequence counter is an uninitialised `std::atomic` member.
+- Upstream matches the coolers on VID:PID only (no interface or usage page).
