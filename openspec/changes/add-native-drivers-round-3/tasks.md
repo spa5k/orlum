@@ -1,0 +1,40 @@
+# Tasks
+
+## 1. CI and research
+
+- [x] 1.1 Give the `sensors-probe` and `nvapi-probe` examples `required-features = ["os-sensors"]`. Verify with `cargo test -p lightsmith-drivers --no-default-features --features virtual`.
+- [ ] 1.2 Research notes for brands without one (Alienware, Lenovo Legion, HP Omen, ITE 829x, Sony controllers, LIFX, WiZ, Yeelight, TP-Link Kasa, Twinkly, EK, Aqua Computer) and the SDK note; add them to the index in `docs/protocols/README.md`. Verify that each has the sections the README requires.
+
+## 2. Packs
+
+- [ ] 2.1 Corsair legacy peripherals and Hydro Platinum coolers. Verify with `lightsmith dev pack check`.
+- [ ] 2.2 Lian Li UNI FAN hubs and GA II Trinity; Thermaltake, Deepcool and Cooler Master ARGB controllers. Verify with `lightsmith dev pack check`.
+- [ ] 2.3 Gigabyte RGB Fusion 2 USB, ASRock Polychrome USB, ASUS Aura USB keyboards and AIO coolers. Verify with `lightsmith dev pack check`.
+- [ ] 2.4 Wooting, Glorious, Ducky and Cooler Master keyboards and mice. Verify with `lightsmith dev pack check`.
+- [ ] 2.5 SteelSeries Apex, Roccat, HyperX Alloy and QuadCast. Verify with `lightsmith dev pack check`.
+- [ ] 2.6 Laptop keyboards (Alienware, Legion, ITE 829x) and Sony controller light bars over USB. Verify with `lightsmith dev pack check`.
+- [ ] 2.7 Pack format additions the packs above needed (design D2), each with a validator rule, a unit test and a section in `docs/protocol-packs.md`. Verify with `cargo test -p lightsmith-drivers pack`.
+
+## 3. Code drivers
+
+- [ ] 3.1 `corsair_bragi`: device table, open (software mode, endpoints), frame, close. Verify with golden tests on `RecordingTransport`.
+- [ ] 3.2 `corsair_commander_core`: device table, port LED detection, frame, close. Verify with golden tests on `RecordingTransport`.
+- [ ] 3.3 `corsair_icue_link`: child enumeration, endpoint sessions, chunked colour writes, close. Verify with golden tests on `RecordingTransport`.
+- [ ] 3.4 `msi_mysticlight_legacy` for the 162, 185 and 112 byte variants, leaving the 761 path unchanged. Verify with golden tests and that the existing `msi_mysticlight` tests pass unmodified.
+
+## 4. Network lights
+
+- [ ] 4.1 `lifx`. Verify with golden datagrams and a loopback UDP fake.
+- [ ] 4.2 `wiz`. Verify with golden JSON and a loopback UDP fake.
+- [ ] 4.3 `yeelight`. Verify with golden JSON lines and a loopback TCP fake.
+- [ ] 4.4 `kasa`. Verify the cipher and golden JSON, and a loopback TCP fake.
+- [ ] 4.5 `twinkly`. Verify golden frames and a fake HTTP and UDP server.
+
+## 5. Docs and merge
+
+- [ ] 5.1 Regenerate `docs/supported-devices-packs.md`; update `docs/supported-devices.md`, `README.md` and `docs/PLAN.md` §18h (decisions, what is deferred and why).
+- [ ] 5.2 Run the full CI list from `AGENTS.md` and the Linux portable builds. Verify all pass before each merge to main.
+
+## 6. Owner verification (needs the owner)
+
+- [ ] 6.1 Owner enables one experimental driver at a time for a device they own and reports the result.

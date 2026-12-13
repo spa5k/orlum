@@ -1,0 +1,75 @@
+# Design
+
+Background: docs/PLAN.md §18g (mechanisms and rules of round 1) and §18h (this round). The
+decisions of `add-broad-device-support/design.md` (D1 gating, D3 pack format, D9 network lights)
+apply unchanged.
+
+## D1. Data first, again
+
+A family gets a protocol pack when its lighting is "fixed packets, colours at fixed offsets,
+optional checksum, replies that can be ignored". It gets Rust only when later packets depend on
+what the device answered (Corsair Bragi endpoint handles and LED counts, Commander Core port
+detection, iCUE LINK child enumeration), when the bus is not HID (LAN lights), or when the pack
+format would need a feature used by one device only.
+
+**Alternative considered:** grow the pack format until it can express handshakes. Rejected: a
+format with reply-dependent control flow is a programming language, and the validator could no
+longer prove a pack only writes what its examples show.
+
+## D2. Pack format additions
+
+Additions are made only when a helper's pack was blocked by a missing feature that several
+devices share. Each is additive to schema 1, validated, documented in `docs/protocol-packs.md`
+and covered by a unit test. The list is filled in as the packs land (see tasks 2.x).
+
+## D3. Corsair code drivers
+
+- `corsair_bragi`, `corsair_commander_core` and `corsair_icue_link` are code detectors in
+  `hid/corsair/`, registered in `CODE_DETECTORS` ahead of the packs, all experimental.
+- Device tables (VID:PID, frame size, write command, lighting endpoint, payload style, LED count
+  or layout) are static tables in Rust, one row per device, taken from the notes and checked
+  against the primary sources.
+- Every driver puts the device into software mode on open and back into hardware mode on close,
+  because a Bragi device left in software mode stops handling its own keys' lighting and, on
+  some keyboards, the volume wheel (notes, "Avoid").
+- A process-wide mutex serialises Corsair HID traffic (the notes' `CorsairDeviceGuard` point):
+  several Corsair devices misbehave under concurrent writes.
+- No profile, onboard-memory, fan, pump or firmware command is implemented.
+- Sources: OpenRGB files tagged `GPL-2.0-or-later` and liquidctl (`GPL-3.0-or-later`) may be
+  ported with attribution. OpenLinkHub (GPL-3.0-only) and ckb-next (GPL-2.0-only unless its
+  headers say otherwise) are used for protocol facts only.
+
+## D4. MSI legacy variants
+
+The verified 761 path is not touched. A second detector, `msi_mysticlight_legacy`
+(experimental), claims the `0x52` feature-report controllers (162, 185 and 112 byte variants) that
+the verified detector publishes as `unsupported` today. It reads the current report, changes only
+the zone colour and mode bytes for a direct/static colour, forces the save byte to 0 and writes
+the report back. With the legacy driver switched off the behaviour is exactly as before.
+
+## D5. Network lights
+
+Same structure as round 1 (design D9): one module per vendor under `net/lights/`, one config
+section each (`[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]`: `enabled`, `discovery`,
+`[[<name>.device]] host`), driver names equal to the section names, all experimental. No socket is
+opened and no discovery packet is sent unless the section is enabled and the driver is allowed.
+
+- `lifx`: UDP 56700. One colour per bulb; extended multizone and matrix products get one LED per
+  zone. Frames at most 20 per second.
+- `wiz`: UDP 38899 JSON `setPilot`. One colour per bulb, 10 frames per second.
+- `yeelight`: TCP 55443. Music mode is used for streaming when the bulb accepts it (no quota);
+  otherwise frames are limited to one per second to stay inside the 60 commands per minute quota.
+- `kasa`: the legacy port 9999 protocol only. KLAP and Tapo need account credentials and are out.
+- `twinkly`: HTTP login, then real-time UDP 7777 frames, one LED per light.
+
+## D6. What is deferred and why
+
+Recorded in `docs/PLAN.md` §18h with the reason per family, so the next round can pick them up:
+no transport (USB control or bulk, serial, WMI), needs round 2's I2C and SMBus layers, or no
+public protocol source with a usable licence.
+
+## D7. Verification
+
+Golden bytes only: `[[example]]` vectors for packs, `RecordingTransport` for code drivers, and
+in-process fake servers on 127.0.0.1 for network lights. Nothing was run against hardware; every
+new driver is experimental until someone confirms it.
