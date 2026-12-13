@@ -62,7 +62,7 @@ public sealed partial class LightingPage : ShellPage
     private readonly SettingsGroup _editor = new();
     private readonly ParamEditor _params = new();
     private readonly Slider _brightness = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Width = 240 };
-    private readonly ComboBox _modes = new() { MinWidth = 200, PlaceholderText = "Choose a built-in effect" };
+    private readonly ComboBox _modes = new() { MinWidth = 0, Width = 180, PlaceholderText = "Choose an effect" };
     private readonly SectionHeader _styleHeader = new() { Title = "Style" };
     private readonly SectionHeader _devicesHeader = new() { Title = "Devices" };
     private readonly SettingsGroup _deviceList = new();
@@ -71,6 +71,18 @@ public sealed partial class LightingPage : ShellPage
     private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, Text = "No device with lights is connected. Open Add a device to look again." };
 
     private readonly SettingsGroup _targetGroup = new() { Margin = new Thickness(0, 0, 0, 12) };
+
+    // Two columns (design sample 2): style and devices on the left, the chosen style's settings beside them with a
+    // live preview of the look. Below SideBySideWidth the settings move under the style tiles.
+    private const double SideWidth = 340;
+    private const double SideBySideWidth = 860;
+    private readonly Grid _layout = new() { ColumnSpacing = 24, RowSpacing = 8 };
+    private readonly StackPanel _left = new();
+    private readonly StackPanel _side = new() { Spacing = 12 };
+    private readonly LedStripPreview _bigPreview = new() { IsSmooth = true, Height = 14, Margin = new Thickness(24, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _sideTitle = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _sideCaption = new() { TextWrapping = TextWrapping.Wrap };
+    private static readonly NormalizedPoint[] BigLayout = EffectPreview.BuildLinearLayout(40);
     private SettingsRow? _targetRow, _colorRow, _paramsRow, _offRow, _brightnessRow, _modesRow;
     private PreviewTimer? _preview;
     private string? _tile;
@@ -183,24 +195,32 @@ public sealed partial class LightingPage : ShellPage
         {
             _built = true;
             BuildStyleSection();
+            BuildSide();
             _devicesSection.Children.Add(_devicesHeader);
             _devicesSection.Children.Add(_deviceList);
             _devicesSection.Margin = new Thickness(0, 8, 0, 0);
+            _left.Children.Add(_styleSection);
+            _left.Children.Add(_devicesSection);
+            _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SideWidth) });
+            _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _layout.Children.Add(_left);
+            _layout.Children.Add(_side);
+            _layout.SizeChanged += (_, e) => ArrangeColumns(e.NewSize.Width);
             Sections.Children.Add(_empty);
-            Sections.Children.Add(_styleSection);
-            Sections.Children.Add(_devicesSection);
+            Sections.Children.Add(_layout);
             PageLayout.RegisterSection("effects", "Style", _styleSection);
             PageLayout.RegisterSection("devices", "Devices", _devicesSection);
         }
 
         var any = devices.Count > 0;
         _empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
-        _styleSection.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        _devicesSection.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        _layout.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
 
         _updating = true;
-        SyncSwitch.IsOn = s_sync;
-        SyncSwitch.IsEnabled = devices.Count > 1 || !s_sync;
+        ScopeChoice.SelectedIndex = s_sync ? 0 : 1;
+        ScopeChoice.IsEnabled = devices.Count > 1 || !s_sync;
         _updating = false;
 
         BuildGallery();
@@ -272,13 +292,49 @@ public sealed partial class LightingPage : ShellPage
         modesPanel.Children.Add(use);
         _modesRow = new SettingsRow { Header = "Built-in effects", Glyph = "\uE945", Content = modesPanel };
 
-        _editor.Margin = new Thickness(0, 4, 0, 0);
-        _editor.Items.Add(_colorRow);
-        _editor.Items.Add(_paramsRow);
-        _editor.Items.Add(_offRow);
-        _editor.Items.Add(_brightnessRow);
-        _editor.Items.Add(_modesRow);
-        _styleSection.Children.Add(_editor);
+        foreach (var row in new[] { _colorRow, _paramsRow, _offRow, _brightnessRow, _modesRow })
+        {
+            row.StackBelowWidth = 10000; // The settings column is narrow: controls always sit under their labels.
+            _editor.Items.Add(row);
+        }
+        _brightness.Width = 250;
+        _paramsRow.Description = null;
+    }
+
+    /// <summary>The settings column: a live preview of the look, its name, the style's settings and "Save as scene".</summary>
+    private void BuildSide()
+    {
+        var well = new Grid { Height = 112, CornerRadius = new CornerRadius(8) };
+        ThemeBrushes.Bind(well, Panel.BackgroundProperty, "LsWellBrush");
+        var label = new TextBlock { Text = "Preview", Margin = new Thickness(12, 8, 0, 0), Style = (Style)Application.Current.Resources["LsSmallTextStyle"] };
+        well.Children.Add(label);
+        well.Children.Add(_bigPreview);
+        AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
+        _side.Children.Add(well);
+
+        _sideTitle.Style = (Style)Application.Current.Resources["LsSectionTitleTextStyle"];
+        AutomationProperties.SetHeadingLevel(_sideTitle, AutomationHeadingLevel.Level2);
+        _sideCaption.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
+        var titles = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4, 0, 0) };
+        titles.Children.Add(_sideTitle);
+        titles.Children.Add(_sideCaption);
+        _side.Children.Add(titles);
+        _side.Children.Add(_editor);
+
+        var save = new Button { Content = "Save as scene", HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetHelpText(save, "Save how every device looks now as a scene you can switch back to.");
+        save.Click += (_, _) => App.Shell.SaveCurrentAsScene();
+        _side.Children.Add(save);
+    }
+
+    private void ArrangeColumns(double width)
+    {
+        var sideBySide = width >= SideBySideWidth;
+        _layout.ColumnDefinitions[1].Width = sideBySide ? new GridLength(SideWidth) : new GridLength(0);
+        _layout.ColumnSpacing = sideBySide ? 24 : 0;
+        Grid.SetColumn(_side, sideBySide ? 1 : 0);
+        Grid.SetRow(_side, sideBySide ? 0 : 1);
+        _side.Margin = sideBySide ? new Thickness(0, 50, 0, 0) : new Thickness(0, 16, 0, 0);
     }
 
     private sealed record Tile(string Id, string Name, string Description, EffectInfo? Effect);
@@ -306,7 +362,7 @@ public sealed partial class LightingPage : ShellPage
         _tilePreviews.Clear();
         foreach (var tile in tiles)
         {
-            var preview = new LedStripPreview { Height = 18, Width = 120 };
+            var preview = new LedStripPreview { Height = 48, Width = 196, IsSmooth = true };
             AutomationProperties.SetAccessibilityView(preview, AccessibilityView.Raw);
             _tilePreviews.Add((preview, TileSource(tile)));
             var label = new TextBlock
@@ -315,10 +371,11 @@ public sealed partial class LightingPage : ShellPage
                 Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 120,
+                MaxWidth = 196,
             };
             AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
-            var content = new StackPanel { Spacing = 8, Padding = new Thickness(8, 10, 8, 10), Width = 136 };
+            var content = new StackPanel { Spacing = 10, Padding = new Thickness(10, 10, 10, 12), Width = 216 };
+            label.HorizontalAlignment = HorizontalAlignment.Left;
             content.Children.Add(preview);
             content.Children.Add(label);
             var item = new GridViewItem { Content = content, Tag = tile };
@@ -368,9 +425,8 @@ public sealed partial class LightingPage : ShellPage
         public required SettingsGroupItem Container { get; init; }
         public required ToggleSwitch Power { get; init; }
         public required TextBlock Note { get; init; }
-        public required LedStripPreview Preview { get; init; }
+        public required TextBlock Look { get; init; }
         public required Button Choose { get; init; }
-        public required TextBlock Synced { get; init; }
         public required DeviceItem Device { get; init; }
     }
 
@@ -423,36 +479,51 @@ public sealed partial class LightingPage : ShellPage
         texts.Children.Add(note);
         AutomationProperties.SetAccessibilityView(kind, AccessibilityView.Raw);
 
-        var preview = new LedStripPreview { Width = 140, VerticalAlignment = VerticalAlignment.Center };
-        var synced = new TextBlock
+        // What the device shows right now, in words ("Rainbow Wave", "Solid colour"): a row of per-light boxes read
+        // as a count of lights, not as the look.
+        var look = new TextBlock
         {
-            Text = "Synced",
             Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
             VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 200,
         };
+        AutomationProperties.SetAccessibilityView(look, AccessibilityView.Raw);
         var choose = new Button { Content = "Change", VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(choose, $"Change the look of {d.Name}");
         choose.Click += (_, _) => ChooseTarget(d.Id, focusGallery: true);
 
-        var grid = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 12, 16, 12) };
+        var icon = new Border
+        {
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new FontIcon { Glyph = NavigationModel.KindGlyph(d.Kind), FontSize = 16 },
+        };
+        ThemeBrushes.Bind(icon, Border.BackgroundProperty, "LsInsetBrush");
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+
+        // Icon, name and kind; the current look; Change (per-device mode only); the device's lights switch on the right.
+        var grid = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 10, 16, 10) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-        grid.Children.Add(power);
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(icon);
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
-        Grid.SetColumn(preview, 2);
-        grid.Children.Add(preview);
-        var right = new Grid { HorizontalAlignment = HorizontalAlignment.Right };
-        right.Children.Add(synced);
-        right.Children.Add(choose);
-        Grid.SetColumn(right, 3);
-        grid.Children.Add(right);
+        Grid.SetColumn(look, 2);
+        grid.Children.Add(look);
+        Grid.SetColumn(choose, 3);
+        grid.Children.Add(choose);
+        Grid.SetColumn(power, 4);
+        grid.Children.Add(power);
 
         var container = new SettingsGroupItem { Content = grid, Tag = d.Id };
         AutomationProperties.SetName(container, d.Name);
-        return new DeviceRow { Container = container, Power = power, Note = note, Preview = preview, Choose = choose, Synced = synced, Device = d };
+        return new DeviceRow { Container = container, Power = power, Note = note, Look = look, Choose = choose, Device = d };
     }
 
     private void UpdateRow(DeviceItem d)
@@ -478,15 +549,13 @@ public sealed partial class LightingPage : ShellPage
         row.Note.Text = string.Join(" ", notes);
         row.Note.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        var count = d.Zones.Sum(z => Math.Max(0, z.LedCount));
-        row.Preview.Description = DevicePreview.PreviewText(count, d.Source, App.Store.Effects);
-        row.Synced.Visibility = s_sync ? Visibility.Visible : Visibility.Collapsed;
         row.Choose.Visibility = s_sync ? Visibility.Collapsed : Visibility.Visible;
         var isTarget = !s_sync && d.Id == s_targetId;
         row.Choose.Content = isTarget ? "Changing" : "Change";
         row.Choose.Style = isTarget ? (Style)Application.Current.Resources["AccentButtonStyle"] : null;
 
         var look = DevicePreview.Describe(d.Source, App.Store.Effects);
+        row.Look.Text = look;
         AutomationProperties.SetName(row.Container,
             $"{d.Name}, {look}{(s_sync ? ", synced" : "")}{(notes.Count > 0 ? ". " + string.Join(" ", notes) : "")}");
     }
@@ -615,8 +684,12 @@ public sealed partial class LightingPage : ShellPage
         _brightnessRow!.Visibility = _tile is null or OffTile ? Visibility.Collapsed : Visibility.Visible;
         if (tile?.Effect is { } e)
         {
-            _paramsRow.Header = $"{e.Name} settings";
+            _paramsRow.Header = "Settings";
         }
+        _sideTitle.Text = tile?.Name ?? "Mixed looks";
+        _sideCaption.Text = tile is null
+            ? "Devices show different looks. Pick a style to set them all."
+            : s_sync ? "Shown on every device." : Target is { } who ? $"For {who.Name} only." : "";
 
         var modes = Target?.Modes.Where(m => !string.Equals(m, "Direct", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
         var currentModes = _modes.Items.OfType<ComboBoxItem>().Select(i => (string)i.Tag).ToList();
@@ -647,7 +720,7 @@ public sealed partial class LightingPage : ShellPage
             ? "Pick a look. Every device shows it together."
             : target is null ? "Choose a device below." : $"Pick a look for {target.Name}.";
         _devicesHeader.Caption = s_sync
-            ? "All synced. Turn off \"Sync all devices\" above to give a device its own look."
+            ? "All devices show the same look. Choose \"Each device\" above to give one its own."
             : "Choose Change on a device to give it its own look.";
         foreach (var d in LightingDevices)
         {
@@ -672,8 +745,7 @@ public sealed partial class LightingPage : ShellPage
         {
             return;
         }
-        _preview.IsAnimated = _tilePreviews.Any(t => EffectPreview.IsSourceAnimated(t.Source))
-            || LightingDevices.Any(d => EffectPreview.IsSourceAnimated(d.Source));
+        _preview.IsAnimated = _tilePreviews.Any(t => EffectPreview.IsSourceAnimated(t.Source));
         _preview.Invalidate();
     }
 
@@ -693,28 +765,32 @@ public sealed partial class LightingPage : ShellPage
 
     private void RenderFrame(double t)
     {
+        // The big preview shows what the chosen devices show now (the first one when several).
+        if (TargetDevices.FirstOrDefault(d => d.Source is not null) is { } shown)
+        {
+            var big = EffectPreview.RenderSource(shown.Source!, Math.Max(0.15f, shown.Brightness), BigLayout, t);
+            _bigPreview.SetColors(big.Select(c => Color.FromArgb(255, c.R, c.G, c.B)).ToList());
+        }
+        else
+        {
+            _bigPreview.SetColors([]);
+        }
         foreach (var (preview, source) in _tilePreviews)
         {
             var frame = EffectPreview.RenderSource(source, 1f, TileLayout, t);
             preview.SetColors(frame.Select(c => Color.FromArgb(255, c.R, c.G, c.B)).ToList());
         }
-        foreach (var row in _rows.Values)
-        {
-            var d = row.Device;
-            var zones = DevicePreview.ZoneColors(d.Zones, d.Source, d.Brightness, t);
-            row.Preview.SetColors(d.Zones.SelectMany(z => zones.TryGetValue(z.Name, out var c) ? c : []).ToList());
-        }
     }
 
     // ------------------------------------------------------------------ user actions
 
-    private void OnSyncToggled(object sender, RoutedEventArgs e)
+    private void OnScopeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updating)
+        if (_updating || ScopeChoice.SelectedIndex < 0)
         {
             return;
         }
-        s_sync = SyncSwitch.IsOn;
+        s_sync = ScopeChoice.SelectedIndex != 1;
         if (!s_sync && LightingDevices.All(d => d.Id != s_targetId))
         {
             s_targetId = LightingDevices.FirstOrDefault()?.Id;
@@ -724,8 +800,8 @@ public sealed partial class LightingPage : ShellPage
         SyncFromState(force: true);
         UpdateTexts();
         App.Shell.Announce(s_sync
-            ? "Sync all devices on. Changes go to every device."
-            : $"Sync all devices off. Changes go to {Target?.Name ?? "the chosen device"} only.");
+            ? "All devices. Changes go to every device."
+            : $"Each device. Changes go to {Target?.Name ?? "the chosen device"} only.");
     }
 
     private void OnTargetChanged(object sender, SelectionChangedEventArgs e)

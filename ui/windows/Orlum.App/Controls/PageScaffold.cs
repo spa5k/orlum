@@ -73,10 +73,9 @@ public sealed partial class PageScaffold : UserControl
         Grid.SetColumn(_header, 1);
         head.Children.Add(_header);
 
-        var maxWidth = (double)Application.Current.Resources["LsPageContentMaxWidth"];
+        _maxWidth = (double)Application.Current.Resources["LsPageContentMaxWidth"];
         var column = new StackPanel
         {
-            MaxWidth = maxWidth,
             Padding = (Thickness)Application.Current.Resources["LsPagePadding"],
             HorizontalAlignment = HorizontalAlignment.Center,
         };
@@ -94,11 +93,26 @@ public sealed partial class PageScaffold : UserControl
         };
         // An explicit width: a Stretch column capped by MaxWidth was centred by its (smaller) desired width but drawn
         // at MaxWidth, so on viewports wider than 1000 px pages with narrow content slid right and were clipped.
-        _scroll.SizeChanged += (_, e) => column.Width = Math.Max(0, Math.Min(e.NewSize.Width, maxWidth));
+        _scroll.SizeChanged += (_, e) => column.Width = Math.Max(0, Math.Min(e.NewSize.Width, _maxWidth));
+        _column = column;
         Content = _scroll;
     }
 
     /// <summary>The page title (plain words, a level-1 heading).</summary>
+    private readonly StackPanel _column;
+    private double _maxWidth;
+
+    /// <summary>Widest the page content grows (default <c>LsPageContentMaxWidth</c>); wide two-column pages raise it.</summary>
+    public double ContentMaxWidth
+    {
+        get => _maxWidth;
+        set
+        {
+            _maxWidth = value;
+            _column.Width = Math.Max(0, Math.Min(_scroll.ActualWidth, value));
+        }
+    }
+
     public string Title { get => (string)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
 
     /// <summary>Optional one-line text under the title (a status line, the device name).</summary>

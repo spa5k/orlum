@@ -102,6 +102,9 @@ public sealed partial class MainWindow : Window
     /// <summary>Badge text when running against a test instance (ORLUM_INSTANCE), else null.</summary>
     public string? InstanceText => App.Connection.Instance is { } i ? $"instance: {i}" : null;
 
+    /// <summary>Ask for a name and save the current lighting as a scene.</summary>
+    public void SaveCurrentAsScene() => SceneSwitcher.SaveCurrentAsScene();
+
     /// <summary>The page currently shown (null before the first navigation).</summary>
     public Page? CurrentPage => ContentFrame.Content as Page;
 

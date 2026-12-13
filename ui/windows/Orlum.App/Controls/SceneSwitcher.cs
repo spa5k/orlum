@@ -411,6 +411,9 @@ public sealed partial class SceneSwitcher : Button
         }
     }
 
+    /// <summary>Ask for a name and save the current lighting as a scene (also used by the Lighting page).</summary>
+    public void SaveCurrentAsScene() => OnSaveCurrent();
+
     private async void OnSaveCurrent()
     {
         _flyout.Hide();
