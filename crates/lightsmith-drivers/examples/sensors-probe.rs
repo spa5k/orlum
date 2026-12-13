@@ -7,7 +7,7 @@
 //! cargo run -p lightsmith-drivers --example sensors-probe
 //! ```
 
-#[cfg(windows)]
+#[cfg(all(windows, feature = "os-sensors"))]
 fn main() {
     use lightsmith_drivers::os::{OsBus, OsConfig};
     use lightsmith_drivers::{Bus, detect};
@@ -39,7 +39,7 @@ fn main() {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(all(windows, feature = "os-sensors")))]
 fn main() {
     eprintln!("the os bus is Windows-only");
 }
