@@ -14,20 +14,21 @@
 # the generation); this pack reads one input report of up to 2046 bytes and drops it.
 # OpenRGB waits 50 ms after the init command; so does this pack.
 #
-# There is no [direct] section on purpose. The per-frame colour report cannot be expressed in
-# the pack format: V2/V3 firmware take 6 x 21 RGB565 values (little-endian, (R & 0xF8) << 8 |
-# (G & 0xFC) << 3 | (B & 0xF8) >> 3) in one 257-byte output report (split into four 65-byte
-# writes on ARM boards) or in report id 5 of 2047 bytes; V1 firmware takes five 129-byte output
-# reports with a planar, gamma-mapped LED memory layout and a CRC-16/CCITT-FALSE (poly 0x1021,
-# init 0) over the first 127 bytes. Both need engine support (RGB565 colour token; CRC-16).
+# This pack covers the boards whose colour frame does not fit the pack format; the others
+# (every V3 board and the V2 boards that take one 257-byte report) have per-key Direct frames
+# in wooting_rgb_frame. Left here: V2 firmware on the ARM boards (Two HE (ARM), 60HE (ARM),
+# 60HE+, UwU RGB), which split the 256-byte RGB565 buffer into four 65-byte writes at byte, not
+# cell, boundaries, and the legacy V1 boards on 03eb, which take five 129-byte output reports
+# with a planar, gamma-mapped LED memory layout and a CRC-16/CCITT-FALSE (poly 0x1021, init 0)
+# over the first 127 bytes.
 #
 # What fits is the single-colour command, so:
 # - "Static" sends the init command and then command 30 once per key. The SDK documents
 #   command 30 for single keys and recommends the full-frame report for whole-keyboard
-#   changes, but that report does not fit the pack format (above). On V2/V3 firmware
-#   param0 is the matrix id row << 5 | column for every cell of the model's rows x columns
-#   (the SDK's max_rows and max_columns; cells without a switch are included, as the full
-#   frame includes them). On V1 firmware param0 is the physical LED index; the pack sends every
+#   changes, but that report does not fit the pack format for these boards (above). On V2
+#   firmware param0 is the matrix id row << 5 | column for every cell of the model's rows x
+#   columns (the SDK's max_rows and max_columns; cells without a switch are included, as the
+#   full frame includes them). On V1 firmware param0 is the physical LED index; the pack sends every
 #   index of the SDK's rgb_led_index table up to the model's led_index_max, which covers both
 #   the ANSI and the ISO left-shift and enter LEDs the SDK writes in pairs.
 # - "Profile lighting" sends command 32 (reset all), the command the SDK sends when an
@@ -37,24 +38,22 @@
 # select "Profile lighting" to clear it. Colours are 8-bit RGB on this path (the SDK applies
 # no gamma here).
 #
-# The firmware generation is chosen by the usage page, as both sources do, so every 31e3 id is
-# listed twice: once for usage page 0x1337 (params rid 0, magic 0xD0) and once for 0xFF55
-# (rid 1, magic 0xD1). On V3 the two sources disagree: OpenRGB keeps report id 0 and magic
-# D0 for feature commands and writes its frame to report id 4 (2046 bytes), while the SDK
-# uses report id 1 / magic D1 and report id 5 (2047 bytes, its comment says report 4 is one
-# byte too short). The vendor SDK is followed. The three product ids per model differ only in
+# The firmware generation is chosen by the usage page, as both sources do. The ARM ids are
+# listed for usage page 0x1337 (params rid 0, magic 0xD0); on usage page 0xFF55 (V3) they are
+# in wooting_rgb_frame. The rid / magic parameters stay so the templates read like the SDK's
+# framing (V3 uses report id 1, magic D1). The three product ids per model differ only in
 # the gamepad-emulation mode (low nibble 0 XInput, 1 DirectInput, 2 none).
 # The V1 firmware zone is one linear zone "Keys" with the number of LED indices the SDK
-# addresses; V2/V3 models get a row-major matrix zone (rows x columns of the SDK's meta).
+# addresses; V2 models get a row-major matrix zone (rows x columns of the SDK's meta).
 # `when` uses the pack's arithmetic: "k - n >> 63" is -1 (send) while k < n, else 0 (skip);
-# V1 devices have mcols = 0 and V2/V3 devices leds = 0, so each block fits its devices only.
+# V1 devices have mcols = 0 and V2 devices leds = 0, so each block fits its devices only.
 # The UwU RGB has five rows, so the first seven cells of row 5 are sent only when the model
 # has more than 13 columns.
 # Expected bytes were computed independently from the SDK's packet-building functions.
 
 schema = 1
 id = "wooting_rgb"
-name = "Wooting keyboards"
+name = "Wooting keyboards (command channel)"
 vendor = "Wooting"
 status = "experimental"
 notes = "docs/protocols/wooting.md"
@@ -67,115 +66,7 @@ magic = 0xd0
 leds = 0
 mcols = 0
 
-# V2 firmware: usage page 0x1337.
-[[device]]
-name = "Wooting One"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1100
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting One (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1101
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting One (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1102
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting Two"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1200
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1201
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1202
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two Lekker Edition"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1210
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two Lekker Edition (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1211
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two Lekker Edition (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1212
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1220
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1221
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1222
-interface = { usage_page = 0x1337 }
-params = { mcols = 21 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
+# V2 firmware on the ARM boards: usage page 0x1337.
 [[device]]
 name = "Wooting Two HE (ARM)"
 kind = "keyboard"
@@ -202,33 +93,6 @@ pid = 0x1232
 interface = { usage_page = 0x1337 }
 params = { mcols = 21 }
 zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting 60HE"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1300
-interface = { usage_page = 0x1337 }
-params = { mcols = 14 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1301
-interface = { usage_page = 0x1337 }
-params = { mcols = 14 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1302
-interface = { usage_page = 0x1337 }
-params = { mcols = 14 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
 
 [[device]]
 name = "Wooting 60HE (ARM)"
@@ -285,87 +149,6 @@ params = { mcols = 14 }
 zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
 
 [[device]]
-name = "Wooting 60HE V2"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1340
-interface = { usage_page = 0x1337 }
-params = { mcols = 14 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE V2 (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1341
-interface = { usage_page = 0x1337 }
-params = { mcols = 14 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE V2 (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1342
-interface = { usage_page = 0x1337 }
-params = { mcols = 14 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 80HE"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1400
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1401
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1402
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE+"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1410
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE+ (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1411
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE+ (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1412
-interface = { usage_page = 0x1337 }
-params = { mcols = 17 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
 name = "Wooting UwU RGB"
 kind = "keyboard"
 vid = 0x31e3
@@ -392,330 +175,6 @@ interface = { usage_page = 0x1337 }
 params = { mcols = 7 }
 zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
 
-# V3 (multi-report) firmware: usage page 0xFF55, report id 1, magic 0xD1.
-[[device]]
-name = "Wooting One"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1100
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting One (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1101
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting One (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1102
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting Two"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1200
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1201
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1202
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two Lekker Edition"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1210
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two Lekker Edition (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1211
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two Lekker Edition (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1212
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1220
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1221
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1222
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (ARM)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1230
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (ARM) (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1231
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting Two HE (ARM) (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1232
-interface = { usage_page = 0xff55 }
-params = { mcols = 21, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 21 }]
-
-[[device]]
-name = "Wooting 60HE"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1300
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1301
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1302
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (ARM)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1310
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (ARM) (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1311
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE (ARM) (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1312
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE+"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1320
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE+ (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1321
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE+ (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1322
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE V2"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1340
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE V2 (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1341
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 60HE V2 (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1342
-interface = { usage_page = 0xff55 }
-params = { mcols = 14, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 14 }]
-
-[[device]]
-name = "Wooting 80HE"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1400
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1401
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1402
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE+"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1410
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE+ (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1411
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting 80HE+ (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1412
-interface = { usage_page = 0xff55 }
-params = { mcols = 17, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
-
-[[device]]
-name = "Wooting UwU RGB"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1510
-interface = { usage_page = 0xff55 }
-params = { mcols = 7, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
-
-[[device]]
-name = "Wooting UwU RGB (DirectInput)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1511
-interface = { usage_page = 0xff55 }
-params = { mcols = 7, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
-
-[[device]]
-name = "Wooting UwU RGB (no gamepad emulation)"
-kind = "keyboard"
-vid = 0x31e3
-pid = 0x1512
-interface = { usage_page = 0xff55 }
-params = { mcols = 7, rid = 0x01, magic = 0xd1 }
-zones = [{ name = "Keyboard", rows = 5, cols = 7 }]
 
 # Legacy V1 firmware on the Atmel vendor id.
 [[device]]
@@ -994,9 +453,9 @@ packets = [
   { write = "feature", len = 8, data = ["rid", "magic", 0xda, 0x20, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 2046, timeout_ms = 20 } },
 ]
 
-# 60HE on V2 firmware (usage page 0x1337): init, then 6 x 14 = 84 matrix ids.
+# 60HE (ARM) on V2 firmware (usage page 0x1337): init, then 6 x 14 = 84 matrix ids.
 [[example]]
-device = 15
+device = 3
 what = "mode"
 mode = "Static"
 colors = ["#ff8000"]
@@ -1088,9 +547,9 @@ expect = [
   "00 d0 da 1e 00 80 ff ad",
 ]
 
-# Two on V2 firmware: all 126 cells of the 6 x 21 block.
+# Two HE (ARM) on V2 firmware: all 126 cells of the 6 x 21 block.
 [[example]]
-device = 3
+device = 0
 what = "mode"
 mode = "Static"
 colors = ["#123456"]
@@ -1224,54 +683,9 @@ expect = [
   "00 d0 da 1e 56 34 12 b4",
 ]
 
-# UwU RGB on V3 firmware (usage page 0xFF55): report id 1, magic D1, 5 x 7 = 35 ids.
-[[example]]
-device = 69
-what = "mode"
-mode = "Static"
-colors = ["#00ff80"]
-expect = [
-  "01 d1 da 21 00 00 00 00",
-  "01 d1 da 1e 80 ff 00 00",
-  "01 d1 da 1e 80 ff 00 01",
-  "01 d1 da 1e 80 ff 00 02",
-  "01 d1 da 1e 80 ff 00 03",
-  "01 d1 da 1e 80 ff 00 04",
-  "01 d1 da 1e 80 ff 00 05",
-  "01 d1 da 1e 80 ff 00 06",
-  "01 d1 da 1e 80 ff 00 20",
-  "01 d1 da 1e 80 ff 00 21",
-  "01 d1 da 1e 80 ff 00 22",
-  "01 d1 da 1e 80 ff 00 23",
-  "01 d1 da 1e 80 ff 00 24",
-  "01 d1 da 1e 80 ff 00 25",
-  "01 d1 da 1e 80 ff 00 26",
-  "01 d1 da 1e 80 ff 00 40",
-  "01 d1 da 1e 80 ff 00 41",
-  "01 d1 da 1e 80 ff 00 42",
-  "01 d1 da 1e 80 ff 00 43",
-  "01 d1 da 1e 80 ff 00 44",
-  "01 d1 da 1e 80 ff 00 45",
-  "01 d1 da 1e 80 ff 00 46",
-  "01 d1 da 1e 80 ff 00 60",
-  "01 d1 da 1e 80 ff 00 61",
-  "01 d1 da 1e 80 ff 00 62",
-  "01 d1 da 1e 80 ff 00 63",
-  "01 d1 da 1e 80 ff 00 64",
-  "01 d1 da 1e 80 ff 00 65",
-  "01 d1 da 1e 80 ff 00 66",
-  "01 d1 da 1e 80 ff 00 80",
-  "01 d1 da 1e 80 ff 00 81",
-  "01 d1 da 1e 80 ff 00 82",
-  "01 d1 da 1e 80 ff 00 83",
-  "01 d1 da 1e 80 ff 00 84",
-  "01 d1 da 1e 80 ff 00 85",
-  "01 d1 da 1e 80 ff 00 86",
-]
-
 # Legacy One (V1 firmware): init, then every LED index up to 95 in the SDK's table.
 [[example]]
-device = 72
+device = 12
 what = "mode"
 mode = "Static"
 colors = ["#abcdef"]
@@ -1372,7 +786,7 @@ expect = [
 
 # Legacy Two (V1 firmware): init, then every LED index up to 116 in the SDK's table.
 [[example]]
-device = 73
+device = 13
 what = "mode"
 mode = "Static"
 colors = ["#010203"]
@@ -1492,18 +906,9 @@ expect = [
   "00 d0 da 1e 03 02 01 74",
 ]
 
-# Profile lighting on V3 firmware: reset all.
-[[example]]
-device = 66
-what = "mode"
-mode = "Profile lighting"
-expect = [
-  "01 d1 da 20 00 00 00 00",
-]
-
 # Profile lighting on V2 firmware: reset all.
 [[example]]
-device = 12
+device = 0
 what = "mode"
 mode = "Profile lighting"
 expect = [
