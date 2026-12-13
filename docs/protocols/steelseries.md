@@ -441,8 +441,13 @@ errors in the sections above. Where the two disagree, this section wins.
   entries (the comment in SteelSeriesApexRegions.h says 111); each wire entry is
   `key code, R, G, B`, so the wire order is not row-major. Apex Pro TKL (1614) and the Apex 9
   models switch to the Gen 3 protocol by firmware version (1.19.7 or newer), not by PID.
-- Apex M750: the 30 unpopulated matrix positions are written as `FF 32 00`; the wire layout
-  is 6 rows x 22 columns from the bottom row up, 102 key positions in all.
+  Apex Pro 3 (1640) is not listed in `protocol_map`, so OpenRGB drives it with the Gen 1
+  protocol (0x3A direct, 0x3B onboard, no 0x4B init).
+- Apex M750: the 28 unpopulated matrix positions in `keys_m[]` are written as `FF 32 00`; the
+  wire layout is 6 rows x 22 columns from the bottom row up, 104 key positions in all. In
+  `EnableLEDControl()`, the third 513-byte feature report keeps byte 7 = 0xFF from the second
+  report (`00 00 00 00 01 00 85 FF ...`) because OpenRGB reuses the buffer without clearing it.
 - Apex OG / Apex 350: each zone is an RGBA quad whose fourth byte is the active mode value
-  (0x08 in OpenRGB's Direct mode).
+  (0x08 in OpenRGB's Direct mode); `send_usb_msg(dev, usb_buf, 32)` prefixes report id 0x00
+  and writes 33 bytes (not 32).
 - Rival 300 Black Ops uses the same PID as the Rival 300 (0x1710 in SteelSeriesDevices.h).

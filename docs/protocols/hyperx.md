@@ -425,11 +425,20 @@ sections above. Where the two disagree, this section wins.
   after 1000 ms without an update.
 - Eve 1800: the colour report is `44 02 00 00` plus ten triplets (byte 2 is zero, not a
   sequence number); interface 2; OpenRGB re-sends the frame after 50 ms without an update.
-- Alloy Origins 60 / 65: the init report carries 0x05 in byte 9 and a frame is five reports.
-- Alloy Origins pads a frame with reports whose first entry is `81 00 00 00`; Alloy Elite 2
-  pads with all-zero reports and writes the 0x81 marker at every slot, skipped ones included.
+- Alloy Origins 60 / 65: the init report carries 0x05 in byte 9 and a frame is five reports;
+  Windows matches interface 3 with 71 (60%) or 77 (65%) wire LED slots and a 50 ms keepalive.
+- Alloy Origins has 107 keys (not 124) plus 19 skipped positions = 126 slots (seven 16-slot
+  reports, one 14-slot report, and a ninth padding report whose first entry is `81 00 00 00`);
+  Windows matches interface 3 on 0951:16e5 and interface 3 / 0xFF90 on 03f0:0591, with a 50 ms
+  keepalive. Alloy Elite 2 has 128 LEDs plus 16 skipped positions = 144 slots (nine full
+  16-slot reports, no extra all-zero padding report) and a 1000 ms keepalive.
 - Alloy Origins Core: interface 2; the 380-byte frame goes out in reports
   `01 A2 <sequence> 00 <length> <payload>` of up to 60 payload bytes; brightness is
   `01 A7 00 00 01 <brightness>`.
+- Fury Ultra / Pulsefire Mat (`03f0:0f8d`, 15 + 5 LEDs) / Pulsefire Mat RGB XL (`0951:1741`,
+  2 LEDs): two 16-entry `81 R G B` reports after `04 F2 ... 02` and a 50 ms keepalive.
 - QuadCast S / DuoCast: the apply report is `00 04 F2 00 00 00 00 00 00 01`, sent 15 ms
-  after the colour report; interface 0.
+  after the colour report; interface 0, 50 ms keepalive.
+- Pulsefire Surge, Alloy Elite RGB and Alloy FPS RGB: OpenRGB runs a 50 ms keepalive thread
+  in Direct mode on all three. On Alloy Elite RGB, Static / Wave / Breathing (`0x02` / `0x06`)
+  carry `MODE_FLAG_AUTOMATIC_SAVE` (Profile 1); only Direct (`0x16`) is volatile.
