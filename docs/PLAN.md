@@ -973,8 +973,9 @@ I2C, and lighting for the owner's keyboard, now confirmed to be an **Aula F75**.
   only, because per-key writes land in the keyboard's stored profile). The cable protocol of
   the BY boards (`258a:010c`) and the other families are documented but not driven: their
   setting writes are flash-backed or their frames are not established. The research helpers
-  for two brand groups failed repeatedly on the provider's rate limit; the manager read the
-  device tables of those groups directly.
+  for two brand groups failed twice each on the provider's rate limit and finished on a
+  third, narrowed run; some download URLs were not recorded by the failed runs, so those
+  notes name the vendor's download page and the file hashes.
 
 ## 19. Open questions
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.

@@ -26,8 +26,9 @@ own receiver. Only the rows marked **hardware** were checked on a real device.
 | --- | --- | --- | --- | --- | --- |
 | **by-relay** (20-byte report `0x13`) | SinoWealth "BY" firmware behind a Compx 2.4 GHz receiver | `ff02:0002`, output and input report id `0x13`, 20 bytes, sum8 checksum | Aula, MCHOSE, Redragon, LEOBOG, Kreo and other BYCOMBO4 boards on the dongle | driver `by_relay_keyboard` (lighting, experimental); pack `compx_keyboard_battery` (battery, **hardware**: owner's F75) | [`aula.md`](aula.md), [`compx.md`](compx.md) |
 | **g5kb** (BYCOMBO4 cable protocol) | SinoWealth SH68F9x, vendor program `OemDrv.exe` (`Appdir=BYCOMBO4`, `Fw=24`) | `258a:010c`, `ff00:0001`, 520-byte feature reports, id 6 | Aula F-series, MCHOSE G75 Pro / GX87 / K87, Redragon K673 Pro class, Machenike | not implemented: the wired id is shared by many boards and every setting write is flash-backed | [`aula.md`](aula.md), [`oem-keyboards-redragon-machenike-compx.md`](oem-keyboards-redragon-machenike-compx.md) |
-| **by-fw26** (newer BYCOMBO generation) | SinoWealth, `OemDrv.exe` with `Fw=26` | cable `258a:019d`, dongle `258a:0150` | Weikav WK68 / WK75 (model ids `0038`, `003a`) | not implemented: frames not read yet | this note |
-| **rk** | SinoWealth, RK's `DeviceDriver.exe` with one `Dev\<pid>\KB.ini` per model | VID `258a`, about 200 product ids (`002a` to `024a`) | Royal Kludge | not implemented | [`oem-chipsets.md`](oem-chipsets.md) section 11 |
+| **by-fw26** (newer BYCOMBO generation) | SinoWealth, `OemDrv.exe` with `Fw=26` | cable `258a:019d`, dongle `258a:0150` | Weikav WK68 / WK75 (model ids `0038`, `003a`) | not implemented: same data schema as the `Fw=24` boards, frames not established | [`oem-keyboards-epomaker-rk-ajazz-weikav.md`](oem-keyboards-epomaker-rk-ajazz-weikav.md) |
+| **rk** | SinoWealth, RK's program with one `Dev\<pid>\KB.ini` per model | VID `258a`, 195 product ids (`002a` to `024a`), three firmware generations | Royal Kludge (model names per id in the group note) | not implemented: the data files hold no frame bytes; a capture is needed | [`oem-keyboards-epomaker-rk-ajazz-weikav.md`](oem-keyboards-epomaker-rk-ajazz-weikav.md), [`oem-chipsets.md`](oem-chipsets.md) section 11 |
+| **weikav-strike** | Electron program of the Weikav Sugar65 | `05ac:024f`, feature reports on `ff01:0001` / `ff00:0001` | Weikav Sugar65 | not implemented: Apple's id, profile writes only | same note |
 | **k916** | SinoWealth, vendor program `KeyboardDrv` ("K916 RGB") | `258a:0049`, direct stream plus 21 onboard effects | Redragon K629 / K556 Pro / K618, Machenike K500 | not implemented (see the group note for the capture that is still needed) | [`oem-keyboards-redragon-machenike-compx.md`](oem-keyboards-redragon-machenike-compx.md) |
 | **byk901** | SinoWealth, older BYK901 engine | `258a:013b` | Machenike K500B-B87 | not implemented | same note |
 | **sonix04** (HFD / Huafenda `DeviceDriver.exe`) | Sonix SN32F24x | `0c45:800a`, `0c45:8030`, `05ac:024f` | Aula F75 Max / F108 Pro / S75 Pro / FNB98 / F98X, Aula F87 wired (`1a2c:6a80`, protocol not read), Ajazz AK820 Pro (`0c45:8009`), Machenike KT68, Attack Shark X85 (Sonix revision) | not implemented | [`aula.md`](aula.md), [`oem-chipsets.md`](oem-chipsets.md) |
@@ -92,6 +93,7 @@ application on Windows):
 | `3151:5026`, `3151:502f` | MonsGeek FUN60 Pro / Ultra / Max; Attack Shark X65 Pro, X85 Pro (pan1086 build) |
 | `3151:502d` | Attack Shark X65 HE, X85 (Rongyuan revision); MonsGeek FUN60 class |
 | `3151:5030` | MonsGeek M1 V5 HE, FUN60 class |
+| `3151:4018` | Epomaker x Aula F75 (in the shared table below; named in the Epomaker driver's model list) |
 | 118 further ids under `3151`, `342d`, `374a`, `3794`, `347a`, `25aa`, `25a7`, `046a`, `2717`, `331a` | Not named per id: read from the device table of Epomaker's official driver, which is the same program. Listed in `SHARED_TABLE_IDS` of the driver |
 
 ## Never sent by any driver in this note
