@@ -50,6 +50,14 @@ SDK device types with no matching kind SHALL map to `other`.
 - **WHEN** the Chroma REST session is open
 - **THEN** the bridge offers one device per Chroma REST class (keyboard, mouse, mousepad, headset, keypad, chromalink), keyed by the class name, with the class's documented grid, whether or not hardware of that class is connected
 
+#### Scenario: GameSense device types
+- **WHEN** SteelSeries Engine answers at the address in `coreProps.json`
+- **THEN** the GameSense bridge offers one device per driven device type, keyed by the type string: `rgb-per-key-zones` as a 6 x 22 bitmap matrix, `mouse`, `headset` and `rgb-N-zone` with one LED per zone
+
+#### Scenario: GameSense not running
+- **WHEN** `coreProps.json` is missing, or the address it names does not answer
+- **THEN** the GameSense bridge reports `app_not_running` (`app_missing` when the Engine folder does not exist) with a hint naming SteelSeries GG
+
 #### Scenario: Chroma service not answering
 - **WHEN** nothing answers on `localhost:54235`
 - **THEN** the Chroma bridge reports `app_not_running` within a few seconds with a hint naming Razer Synapse
