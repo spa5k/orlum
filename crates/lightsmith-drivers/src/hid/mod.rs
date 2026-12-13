@@ -5,6 +5,7 @@
 //! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
 
 pub mod by_relay;
+pub mod corsair;
 pub mod descriptor;
 #[cfg(windows)]
 mod devnode;
@@ -145,6 +146,9 @@ impl HidCandidate {
 /// one line each; they are matched before the protocol packs.
 pub static CODE_DETECTORS: &[&dyn Detector] = &[
     &by_relay::DETECTOR,
+    &corsair::bragi::DETECTOR,
+    &corsair::commander_core::DETECTOR,
+    &corsair::icue_link::DETECTOR,
     &msi_mysticlight::DETECTOR,
     &rongyuan::DETECTOR,
 ];

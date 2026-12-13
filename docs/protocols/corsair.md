@@ -475,3 +475,77 @@ sections above. Where the two disagree, this section wins.
 - HeadsetControl's upstream is `Sapd/HeadsetControl`.
 - Void V2 receivers: HeadsetControl opens interface 4 with no usage, not usage page FF42.
 - Virtuoso SE receiver: interface 3.
+
+## Corrections found while writing the code drivers (round 3)
+
+Found while writing `corsair_bragi`, `corsair_commander_core` and `corsair_icue_link`
+against OpenRGB @ `fbe93df29f3362c0b9b787700989ee6106deb1b6`, liquidctl and (facts only)
+OpenLinkHub, whose source files say "GPL-3.0 or later". Where this section and the sections
+above disagree, this section wins.
+
+Bragi (family 2):
+
+- Every Bragi PID, the K95 RGB Platinum XT included, is matched on USB interface 1, usage
+  page `FF42`. The K95 Platinum XT row above ("iface 0") is wrong.
+- The endpoint probe tries `0x22` first: START (`0D`, `[3]=0x00`, `[4]=0x22`). A non-zero
+  reply status, or no reply at all, falls back to `0x01`, then STOP. It does not try
+  endpoint 1 first. The K57 (wired) has no probe: it always uses endpoint 1, write command
+  `0x80`, and no reply is ever read.
+- Continuation packets keep `[3]=0x01`: `[1]=cmd`, `[2]=0x07`, `[3]=0x01`, data from `[4]`.
+- The payload style comes from the controller class the detector registers, not from the
+  endpoint. "Software" devices always get colour planes. "Hardware" devices get planes on
+  endpoint `0x01`, and `0x0012` LE plus RGB triplets on endpoint `0x22`. This applies to
+  every hardware device that answers on `0x22`, not only the pinned ones. Receivers have
+  their own class: `1ba6` and `1bdc` are hardware, `1b65`, `1b66` and `2b00` software.
+- `1bf1` is the M75 Wireless plugged in by cable (wired command `0x08`). Its receiver is
+  `1bdc`. `1bba` is the "Katar Pro V2", not "Katar Pro Wireless". `1b62` (K57 wireless) is
+  defined upstream but no detector registers it.
+- The keyboard key tables give each key a wire slot (its HID usage). The frame is
+  `highest slot + 1` LEDs long, and unused slots are sent black: 123 for the full-size, TKL
+  and 60 % tables, 137 for the K57, 142 for the K70 RGB PRO family, 129 for the K70 RGB TKL,
+  156 for the K95 Platinum XT and 193 for the K100. The K100's underglow, wheel and logo
+  LEDs are slots in the same table, not separate zones.
+- Upstream sends the receiver's PID query (GET `0x12`, command `0x09`) with its
+  1025-byte default buffer, before it knows the paired device. Lightsmith sends it as a
+  65-byte report (unverified).
+- The open sequence also reads the keyboard layout (GET `0x41`). Only upstream's matrix
+  layout needs it, so Lightsmith does not send it.
+
+Commander Core / ST / Core XT (family 5):
+
+- The 34-LED slots exist only because OpenRGB writes endpoint `1E` (data type `0D 00`) at
+  open. That forces every port into "QL fan" mode, one `01 06` pair per port. It is the port
+  configuration iCUE writes, not a lighting command. OpenRGB never pads the pump channel.
+  OpenLinkHub instead packs each port's colours back to back by the count the device
+  reports. Lightsmith does the same and never writes `1E`.
+- The LED count reply (open `0D 00 20 00`, read `08 00`, close `05 01`) is laid out as:
+  data type `0F 00` at bytes 3–4, channel count at 5, then per channel a mode word
+  (`2` connected, `3` disconnected) and an LED count word, both LE. Channel 0 is the
+  pump on the Core and ST, and the external RGB header on the XT. OpenRGB ignores the mode
+  word. liquidctl reads with `08 00 01` and marks its own driver "broken".
+- Firmware 1.x with 1025-byte reports applies to PID `0c1c` only. The other Core revisions
+  use 97 bytes.
+
+iCUE LINK (family 6):
+
+- Enumeration reply: channel count at byte 6, records from byte 7. Each channel has an
+  8-byte record (type at 2, model at 3, id length at 7), followed by an id string of that
+  length. An empty channel is the 8-byte record with id length 0.
+- A read closes the endpoint first: `05 01 01 <ep>`, `0D 01 <ep>`, `08 01`, re-reading up
+  to 5 times until reply byte 4 is the data type, then `05 01 01 <ep>`. Colour writes use
+  `0D 00 22` to open.
+- OpenRGB does keep the hub alive: its controller re-sends the colours after 5 s without
+  an update.
+- Colours of all children go back to back. Children with 0 LEDs (adapter, RX, RX MAX, VRM
+  module, ORIGIN OA) and the "internal" XD5 ELITE LCD add nothing. The pump LCD (type
+  `0x06`, 24 LEDs) is placed right after the AIO (type `0x07` or `0x11`), wherever its
+  channel is. The case nodes are `0x05/0x01` 9000D (22 LEDs) and `0x05/0x02` 5000T
+  (160 LEDs). The XG3 HYBRID count is unresolved: OpenRGB says 0, OpenLinkHub says 22.
+- OpenLinkHub also lists the XC7 ELITE model 1 (24), the Commander DUO `0x1B` (0) and the
+  HX1000i/1200i/1500i PSUs `0x0B/0..2` (0). Its `0x1A` "v2" children take their LED count
+  from a model reply.
+
+General:
+
+- OpenRGB's `CorsairDeviceGuard` is a named Windows mutex, shared across processes. The
+  Lightsmith drivers use a lock inside the Lightsmith process only.
