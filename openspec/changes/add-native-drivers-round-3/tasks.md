@@ -8,8 +8,8 @@
 ## 2. Packs
 
 - [x] 2.1 Corsair legacy peripherals and Hydro Platinum coolers. Verify with `lightsmith dev pack check`. Outcome: only the ST100 fits a pack; the keyboards, mice and coolers are the code drivers of tasks 3.5 and 3.6.
-- [ ] 2.2 Lian Li UNI FAN hubs and GA II Trinity; Thermaltake, Deepcool and Cooler Master ARGB controllers. Verify with `lightsmith dev pack check`.
-- [ ] 2.3 Gigabyte RGB Fusion 2 USB, ASRock Polychrome USB, ASUS Aura USB keyboards and AIO coolers. Verify with `lightsmith dev pack check`.
+- [x] 2.2 Lian Li UNI FAN hubs and GA II Trinity; Thermaltake, Deepcool and Cooler Master ARGB controllers. Verify with `lightsmith dev pack check`.
+- [x] 2.3 Gigabyte RGB Fusion 2 USB, ASRock Polychrome USB, ASUS Aura USB keyboards and AIO coolers. Verify with `lightsmith dev pack check`.
 - [x] 2.4 Wooting, Glorious, Ducky and Cooler Master keyboards and mice. Verify with `lightsmith dev pack check`. Outcome: `wooting_rgb_frame` (per-key Direct, V2 and V3 boards), `wooting_rgb` (command channel), `ducky_one_series` (paint path, per-key Direct), `ducky_one2_rgb` and five Cooler Master packs. Left out: Wooting V1 (`03eb`) and V2 ARM per-key frames (CRC-16 planar frames, small split packets), every Glorious device (modes saved by the device, configuration read-modify-write), Ducky hardware effects (edit the active profile) and the One 3 (no public protocol), Cooler Master CK/SK/MK V2 and V3 keyboards (need engine support).
 - [x] 2.5 SteelSeries Apex, Roccat, HyperX Alloy and QuadCast. Verify with `lightsmith dev pack check`. Outcome: seven Roccat packs (Burst Core / Pro / Kone Pro, Kone Pro Air, Kone XTD, Horde Aimo, Kone Aimo, Kone XP, Burst Pro Air). Left out: Roccat Sense Aimo (direct report needs the stored mode set by a profile write), Kova (profile write only), Vulcan (two HID interfaces); Roccat Elo headsets, SteelSeries Apex beyond the existing Apex 3 / Apex 3 TKL packs, HyperX Alloy keyboards and QuadCast microphones were not attempted in round 3.
 - [ ] 2.6 Laptop keyboards (Alienware, Legion, ITE 829x) and Sony controller light bars over USB. Verify with `lightsmith dev pack check`.
