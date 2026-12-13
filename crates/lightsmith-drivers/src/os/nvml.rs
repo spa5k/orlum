@@ -3,7 +3,9 @@
 //! NVIDIA GPU readings through the NVIDIA Management Library (add-device-capabilities D10).
 //! When the experimental `nvapi_illum` driver is enabled, the same device also carries the
 //! board partner (`model`) and the GPU's illumination zones from NVAPI (`nvapi.rs`,
-//! add-broad-device-support D8).
+//! add-broad-device-support D8). On Gigabyte boards with the experimental `gigabyte_gpu`
+//! driver enabled, it carries the RGB Fusion 2 zones driven over NVAPI I2C instead
+//! (`gigabyte_gpu.rs`); NVAPI illumination zones win when the card reports any.
 //!
 //! `nvml.dll` ships with the NVIDIA display driver in System32. It is loaded at run time with
 //! `LOAD_LIBRARY_SEARCH_SYSTEM32` (never from the working or program directory); nothing
@@ -27,7 +29,9 @@ use windows::Win32::System::LibraryLoader::{
 };
 use windows::core::{PCSTR, PCWSTR, w};
 
-use super::nvapi;
+use super::{GpuPolicy, gigabyte_gpu, nvapi};
+use crate::gpu_i2c::PciIdentity;
+use crate::gpu_i2c::gigabyte::{self, Controller};
 use crate::{Device, Frame, check_frame_len};
 
 type NvmlReturn = c_int;
@@ -61,6 +65,14 @@ struct PciInfo {
     pci_device_id: c_uint,
     pci_sub_system_id: c_uint,
     bus_id: [c_char; 32],
+}
+
+impl PciInfo {
+    /// Vendor, device and subsystem ids (`pciDeviceId` and `pciSubSystemId` both hold the
+    /// device id in the high 16 bits and the vendor id in the low 16 bits).
+    fn identity(&self) -> PciIdentity {
+        PciIdentity::from_words(self.pci_device_id, self.pci_sub_system_id)
+    }
 }
 
 #[repr(C)]
@@ -197,8 +209,8 @@ impl Nvml {
         Ok(dev)
     }
 
-    /// `(index, PCI device id)` for every GPU.
-    pub(super) fn gpus(&self) -> Result<Vec<(u32, u16)>> {
+    /// `(index, PCI identity)` for every GPU.
+    pub(super) fn gpus(&self) -> Result<Vec<(u32, PciIdentity)>> {
         let mut n: c_uint = 0;
         // SAFETY: `n` is a valid out pointer.
         let rc = unsafe { (self.count)(&mut n) };
@@ -209,7 +221,7 @@ impl Nvml {
         for i in 0..n {
             let dev = self.device(i)?;
             let pci = self.pci_info(dev)?;
-            out.push((i, (pci.pci_device_id >> 16) as u16));
+            out.push((i, pci.identity()));
         }
         Ok(out)
     }
@@ -340,14 +352,35 @@ pub(super) fn c_buf(buf: &[c_char]) -> String {
     String::from_utf8_lossy(&bytes).trim().to_owned()
 }
 
-/// One NVIDIA GPU: read-only, volatile sensor properties, plus NVAPI illumination zones when
-/// the `nvapi_illum` driver is enabled and the card reports any.
+/// Who drives a GPU's lights.
+enum GpuLighting {
+    /// Sensors only.
+    None,
+    /// NVAPI illumination zones (`nvapi_illum`).
+    Illumination(nvapi::Illumination),
+    /// Gigabyte RGB Fusion 2 over NVAPI I2C (`gigabyte_gpu`).
+    Gigabyte(Box<Controller>),
+}
+
+impl GpuLighting {
+    fn driver(&self) -> &'static str {
+        match self {
+            Self::Gigabyte(_) => gigabyte::DRIVER,
+            _ => nvapi::DRIVER,
+        }
+    }
+}
+
+/// One NVIDIA GPU: read-only, volatile sensor properties, plus lighting zones from NVAPI
+/// illumination (`nvapi_illum`) or Gigabyte RGB Fusion 2 (`gigabyte_gpu`) when enabled.
 pub(super) struct GpuDevice {
     lib: Arc<Nvml>,
     dev: NvmlDevice,
     info: DeviceInfo,
     interval: Duration,
-    illumination: Option<nvapi::Illumination>,
+    lighting: GpuLighting,
+    /// Status hint (a switched-off lighting driver, an unknown layout, a failed handshake).
+    hint: Option<String>,
 }
 
 // SAFETY: `dev` is an opaque NVML handle that NVML allows to be used from any thread; the
@@ -361,6 +394,7 @@ impl GpuDevice {
         index: u32,
         interval: Duration,
         nvapi: Option<Arc<nvapi::NvApi>>,
+        policy: &GpuPolicy,
     ) -> Result<Self> {
         let dev = lib.device(index)?;
         let name = lib
@@ -371,17 +405,46 @@ impl GpuDevice {
             .as_ref()
             .map(|p| format!("PCI {}", c_buf(&p.bus_id)))
             .unwrap_or_else(|| id.to_string());
-        // NVAPI is only passed in when `nvapi_illum` is enabled; it is matched by PCI bus.
-        let board = match (&nvapi, &pci) {
-            (Some(api), Some(p)) => nvapi::probe_board(api, p.bus, &id),
+        // NVAPI is only passed in when `nvapi_illum` or `gigabyte_gpu` may use it; it is
+        // matched by PCI bus. Illumination zones are queried only for `nvapi_illum`.
+        let mut board = match (&nvapi, &pci) {
+            (Some(api), Some(p)) => nvapi::probe_board(api, p.bus, &id, policy.illum),
             _ => nvapi::Board::default(),
         };
-        let lighting = nvapi::lighting(
-            board
-                .illumination
-                .as_ref()
-                .map_or(&[][..], nvapi::Illumination::zones),
-        )?;
+        // Precedence: NVAPI illumination zones when the card reports any (only queried with
+        // `nvapi_illum` allowed); otherwise `gigabyte_gpu` on Gigabyte boards.
+        let (gpu_lighting, hint) = match board.illumination.take() {
+            Some(illum) => (GpuLighting::Illumination(illum), None),
+            None => {
+                let nvapi_gpu = nvapi
+                    .as_ref()
+                    .zip(board.gpu)
+                    .map(|(api, (gpu, index))| (api, gpu, index));
+                let a = gigabyte_gpu::attach(
+                    &policy.gigabyte,
+                    pci.as_ref().map(PciInfo::identity),
+                    nvapi_gpu,
+                    &id,
+                );
+                match a.controller {
+                    Some(c) => (GpuLighting::Gigabyte(Box::new(c)), a.hint),
+                    None => (GpuLighting::None, a.hint),
+                }
+            }
+        };
+        let lighting = match &gpu_lighting {
+            GpuLighting::Gigabyte(c) => {
+                let d = c.description();
+                nvapi::Lighting {
+                    zones: d.zones.clone(),
+                    modes: d.modes.clone(),
+                    caps: d.caps,
+                    min_frame_interval: d.min_frame_interval,
+                }
+            }
+            GpuLighting::Illumination(i) => nvapi::lighting(i.zones())?,
+            GpuLighting::None => nvapi::lighting(&[])?,
+        };
 
         // Publish only the readings this card answers (system-sensors spec).
         let mut properties = Vec::new();
@@ -478,7 +541,8 @@ impl GpuDevice {
             dev,
             info,
             interval,
-            illumination: board.illumination,
+            lighting: gpu_lighting,
+            hint,
         })
     }
 
@@ -511,36 +575,59 @@ impl Device for GpuDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        if self.illumination.is_none() {
-            return Err(super::read_only(&self.info.id));
-        }
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
                 self.info.id
             ))
-        })?;
-        // Only "Direct": frames are written as manual zone colours.
-        mode.params.validate(settings)
+        });
+        let driver = self.lighting.driver();
+        match &mut self.lighting {
+            GpuLighting::None => Err(super::read_only(&self.info.id)),
+            // Only "Direct": frames are written as manual zone colours.
+            GpuLighting::Illumination(_) => mode?.params.validate(settings),
+            GpuLighting::Gigabyte(c) => {
+                mode?;
+                c.set_mode(index, settings).inspect_err(|e| {
+                    tracing::debug!(
+                        device_id = %self.info.id,
+                        bus = "os",
+                        driver,
+                        error = %e,
+                        "GPU lighting mode write failed"
+                    )
+                })
+            }
+        }
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        let Some(illum) = self.illumination.as_mut() else {
+        if matches!(self.lighting, GpuLighting::None) {
             return Err(super::read_only(&self.info.id));
-        };
+        }
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
-            return Err(Error::invalid_params("GPU illumination takes RGB frames"));
+            return Err(Error::invalid_params("GPU lighting takes RGB frames"));
         };
-        illum.write(colors).inspect_err(|e| {
+        let driver = self.lighting.driver();
+        let result = match &mut self.lighting {
+            GpuLighting::None => Ok(()),
+            GpuLighting::Illumination(illum) => illum.write(colors),
+            GpuLighting::Gigabyte(c) => c.write_frame(colors),
+        };
+        result.inspect_err(|e| {
             tracing::debug!(
                 device_id = %self.info.id,
                 bus = "os",
-                driver = nvapi::DRIVER,
+                driver,
                 error = %e,
-                "GPU illumination write failed"
+                "GPU lighting write failed"
             )
         })
+    }
+
+    fn status_hint(&self) -> Option<String> {
+        self.hint.clone()
     }
 
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {

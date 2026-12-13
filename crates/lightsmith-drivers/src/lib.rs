@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Driver contracts (`Device`, `Detector`, `Bus`, `Transport`) and device drivers.
 
+// Portable GPU I2C lighting protocols. The files live under `os/` next to their bus backends,
+// but the module is mounted here so it builds and tests on every OS.
+#[path = "os/gpu_i2c/mod.rs"]
+pub mod gpu_i2c;
 #[cfg(feature = "hid")]
 pub mod hid;
 pub mod i2c;
@@ -107,6 +111,12 @@ pub trait Device: Send {
     /// How often volatile properties are polled while a client watches `property.changed`
     /// (the engine applies a 1 s floor). `None`: the device has no volatile properties.
     fn property_poll_interval(&self) -> Option<Duration> {
+        None
+    }
+
+    /// A hint published with the device's `ok` status, e.g. that its lights need a driver
+    /// that is switched off. Defaults to none.
+    fn status_hint(&self) -> Option<String> {
         None
     }
 

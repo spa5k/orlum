@@ -186,6 +186,7 @@ impl Engine {
                 nvml: opts.config.sensors.nvml,
                 nvapi: opts.config.sensors.nvapi,
                 interval: Duration::from_millis(opts.config.sensors.interval_ms),
+                gigabyte_layouts: opts.config.gigabyte_gpu.layouts.clone(),
             });
         }
         let buses = lightsmith_drivers::buses(&drivers_cfg);
@@ -782,7 +783,7 @@ impl Engine {
                 }
                 tracing::info!(device_id = %info.id, bus, driver, name = %info.name, "device opened");
                 let (shared, cmd_rx, wake_rx) =
-                    WorkerShared::new(info, StatusInfo::ok(), true, bus, driver);
+                    WorkerShared::new(info, worker::ok_status(dev.as_ref()), true, bus, driver);
                 shared.set_poll_interval(dev.property_poll_interval());
                 ((shared, cmd_rx, wake_rx), Some(dev))
             }

@@ -74,7 +74,7 @@ GPU rows are `(PCI vendor, PCI device, subsystem vendor 1458, subsystem device)`
 
 | Device | Kind | VID:PID | Transport | Protocol family | Source |
 | --- | --- | --- | --- | --- | --- |
-| Gigabyte GeForce RTX 5060 Ti Gaming OC 16G (sub 1458:4191) | gpu | 10de:2d04 | I2C 0x75 | Fusion2 Blackwell (Gaming layout) | OpenRGB Blackwell Detect |
+| Gigabyte GeForce RTX 5060 Ti Gaming OC 16G (sub 1458:4191) | gpu | 10de:2d04 | I2C 0x75 | Fusion2 Blackwell (single zone: the upstream detector registers it with the single-zone function despite the name) | OpenRGB Blackwell Detect |
 | Gigabyte GeForce RTX 5060 Ti Aero OC 16G (sub 1458:4192) | gpu | 10de:2d04 | I2C 0x75 | Fusion2 Blackwell (single zone) | OpenRGB Blackwell Detect |
 | Gigabyte GeForce RTX 5070 Aero OC 12G (10de:2f04, sub 1458:4184) | gpu | 10de:2f04 | I2C 0x75 | Fusion2 Blackwell (single zone) | OpenRGB Blackwell Detect |
 | Gigabyte GeForce RTX 5070 Eagle OC 12G (10de:2f04, sub 1458:417d) | gpu | 10de:2f04 | I2C 0x75 | Fusion2 Blackwell (single zone) | OpenRGB Blackwell Detect |
@@ -188,22 +188,24 @@ Transport: SMBus/I²C behind the GPU. On Windows the bus is reached through `nva
 | `NvAPI_I2CWriteEx` | `0x283AC65A` |
 | `NvAPI_I2CReadEx` | `0x4D7B0709` |
 
-`NvAPI_I2CWriteEx(NV_PHYSICAL_GPU_HANDLE gpu, NV_I2C_INFO_V3 *info, NV_U32 *unknown)` takes the versioned struct (fields, x64 layout, 56 bytes total, version field = `(3 << 16) | 56` = `0x00030038`):
+`NvAPI_I2CWriteEx(NV_PHYSICAL_GPU_HANDLE gpu, NV_I2C_INFO_V3 *info, NV_U32 *unknown)` takes the versioned struct. On x64 (natural alignment, no `#pragma pack` in OpenRGB's header; NVIDIA's SDK uses pack 8, same result) it is **64 bytes** and the version word is `NV_STRUCT_VERSION(NV_I2C_INFO_V3, 3)` = `(3 << 16) | 64` = **`0x00030040`**. (An earlier revision of this note said 56 bytes / `0x00030038`; that omitted the padding before the two pointers and at the end. OpenRGB computes the word with `sizeof`, so it sends `0x00030040` on x64.) Offsets are asserted at compile time in `crates/lightsmith-drivers/src/os/nvapi/i2c.rs`.
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `version` | u32 | `0x00030038` |
-| `display_mask` | u32 | 0 |
-| `is_ddc_port` | u8 | **0** — the RGB controller is not on the DDC port |
-| `i2c_dev_address` | u8 | target chip address **shifted left by 1** (`addr << 1`) |
-| `i2c_reg_address` | u8* | pointer to the register byte (NULL for raw block writes) |
-| `reg_addr_size` | u32 | 1 with a register, 0 for raw block |
-| `data` | u8* | payload |
-| `size` | u32 | payload length |
-| `i2c_speed` | u32 | `0xFFFF` (use default) |
-| `i2c_speed_khz` | u32 | 0 (`NVAPI_I2C_SPEED_DEFAULT`) |
-| `port_id` | u8 | **1** — GPU port 1 is where RGB controllers hang |
-| `is_port_id_set` | u32 | 1 |
+| Offset | Field | Type | Meaning |
+| --- | --- | --- | --- |
+| 0 | `version` | u32 | `0x00030040` |
+| 4 | `display_mask` | u32 | 0 |
+| 8 | `is_ddc_port` | u8 | **0** — the RGB controller is not on the DDC port |
+| 9 | `i2c_dev_address` | u8 | target chip address **shifted left by 1** (`addr << 1`) |
+| 16 | `i2c_reg_address` | u8* | pointer to the register byte (NULL for raw block writes) |
+| 24 | `reg_addr_size` | u32 | 1 with a register, 0 for raw block |
+| 32 | `data` | u8* | payload |
+| 40 | `size` | u32 | payload length |
+| 44 | `i2c_speed` | u32 | `0xFFFF` (use default) |
+| 48 | `i2c_speed_khz` | u32 | 0 (`NVAPI_I2C_SPEED_DEFAULT`) |
+| 52 | `port_id` | u8 | **1** — GPU port 1 is where RGB controllers hang |
+| 56 | `is_port_id_set` | u32 | 1 |
+
+Padding: bytes 10–15, 28–31, 53–55 and 60–63.
 
 A "write block" is therefore: `i2c_reg_address = NULL`, `reg_addr_size = 0`, `data` = the full 64-byte packet whose **first byte is the register/command code**, `size` = 64. Reads (`NvAPI_I2CReadEx`) return up to 64 bytes the same way. On Radeon cards OpenRGB instead uses the AMD GPU i²c bus drivers (kernel i2c on Linux; on Windows it filters non-GPU buses out). No checksum exists anywhere in this protocol; there is no keep-alive; writes to register `0x12` are rate-limited by the firmware to ~9/second (use `0x16` for fast/direct updates).
 
@@ -242,6 +244,23 @@ Colour byte order: RGB. Modes (`byte[2]`): `0x00` direct/off, `0x01` static, `0x
 **Save to flash**: write 64 bytes `{0x13, 0x01, 0x00…}`. This is the only flash command; Lightsmith must never call it automatically (OpenRGB exposes it as a manual "Save" action).
 
 The owner's card (`1458:4183`) is absent from the table. Its probe answer (expected `01 01 01 00`) and layout can be established with one capture: probe first, then send a Gaming-layout static packet to zones 0–3 and a single-zone packet and compare which lights move. Known 5070 Ti subsystems for reference: `4180` Eagle OC, `417f` Aero OC, `4181` Gaming OC, `4182` Eagle OC ICE (TechPowerUp BIOS collection).
+
+Upstream details the tables above leave implicit (OpenRGB controller and RGBController code): direct-mode packets carry speed `0x00` and brightness `0x0A`; the per-LED triple list (byte 10 = count) is used only when a zone's LEDs differ (only the AORUS MASTER 5080 fans have more than one LED); the AORUS 5090D V2 MASTER ICE layout turns "direct" into static mode `0x01`, so its frames go to the rate-limited register `0x12`; packets per update are 1 (single zone), 6 (Gaming: hardware zones 4 and 5 repeat the side colour), 3 (Waterforce: zone 2 repeats the backplate), 4 (AORUS Waterforce: hardware zones 1–4) and 6 (both AORUS MASTER layouts: zone 5 repeats zone 4). OpenRGB never sends register `0x12` with mode `0x00`; its "off" is a black colour.
+
+#### What Lightsmith does (experimental driver `gigabyte_gpu`, unverified on hardware)
+
+- **Where**: the protocol is `crates/lightsmith-drivers/src/os/gpu_i2c/gigabyte.rs` (portable, written against the shared `I2cBus` trait so an AMD bus can reuse it); the NVAPI transport is `os/nvapi/i2c.rs`; the Windows glue is `os/gigabyte_gpu.rs`. The lighting zones are merged into the NVML GPU device `os:10de:<pid4>:gpu<n>`; no second device is created.
+- **Gating**: I2C is touched only when `[drivers]` allows `gigabyte_gpu` (`enable = ["gigabyte_gpu"]` or `experimental = true`, and not in `disable`), `[sensors] nvapi = true`, and the card is claimed (below). Otherwise no NVAPI I2C function is called, not even a read. A claimed Gigabyte card whose driver is switched off gets a status hint naming the driver and the `[drivers]` line that enables it.
+- **Which cards**: PCI subsystem vendor `1458` and either a row of the upstream Blackwell table (22 NVIDIA and 10 AMD rows; ids from `pci_ids.h`), or another board of the same generation (PCI device `2b85`, `2b87`, `2b8c`, `2c02`, `2c05`, `2d04`, `2d05`, `2f04`, `7550`, `7590`). `1458:4188` (AORUS 5090 D MASTER, listed only by the legacy detector) is excluded. The subsystem id comes from NVML (`nvmlPciInfo_t.pciSubSystemId`, vendor in the low 16 bits), so the decision needs no NVAPI call.
+- **Unknown cards** (such as `1458:4183`) get the layout `all_zones`: one Lightsmith zone "All zones" whose colour is written to hardware zones 0–5 (six packets, as the vendor software writes six zone packets even to four-zone cards). Writing a zone a card lacks is what the vendor tool already does on Gaming cards, so this is the most conservative layout that still lights every zone. Only the modes every layout supports are offered (no wave). The device carries a hint saying so.
+- **Config override**: `[gigabyte_gpu.layout]` maps a subsystem id to a layout: `"1458:4183" = "gaming"`. Values: `all_zones`, `single`, `gaming`, `waterforce`, `aorus_waterforce`, `aorus_master_5080`, `aorus_master_5090d_v2_ice`, or `none` (driver off for that card). An entry wins over the table and also claims a card outside the generation list.
+- **Precedence**: if `nvapi_illum` is allowed and NVAPI reports at least one controllable illumination zone, those zones are used and `gigabyte_gpu` sends nothing. Otherwise `gigabyte_gpu` is tried.
+- **Detection** (read-only): the PCI match above, then one plain 4-byte read at `0x75` on GPU port 1 through the read-only bus view, to see that something acknowledges. No acknowledgement: no lighting zones, a log line, a hint, nothing written.
+- **Open**: the handshake: one 64-byte write `10 01 00…` and one 4-byte read. Accepted replies: `01 01 01 xx` and `01 02 01 xx`. Anything else: no lighting zones, a warning log line with the bytes, a hint; nothing further is sent.
+- **Frames** (mode "Direct"): one 64-byte packet per hardware zone of the layout, `16 01 00 00 0a R G B 00 <zone> 00 …` (per-LED triples only for the AORUS MASTER 5080 fans). Minimum frame interval 100 ms. Black is "off". The AORUS 5090D V2 MASTER ICE layout writes `12 01 01 00 0a R G B 00 <zone> 00 …` instead, paced (720 ms frame interval).
+- **Hardware modes**: Static (`0x01`, brightness 1–10, one colour), Breathing (`0x02`, speed 1–6, brightness forced `0x0A`, one colour), Flashing (`0x03`), Double flashing (`0x04`) (speed, brightness, one colour), Spectrum cycle (`0x05`) and, on multi-zone layouts, Wave (`0x06`) (speed, brightness, no colour). One `0x12` packet per hardware zone; writes to `0x12` are spaced at least 120 ms apart (under 9 per second). Gradient, colour shift, tricolour, dazzle and claws are not offered.
+- **Never sent**: save to flash (`13 01 …`), `0x12` with mode `0x00`, any other register. `save_to_flash` is unsupported. Nothing is written at close.
+- **Probe**: `cargo run -p lightsmith-drivers --example gigabyte-gpu-probe` lists the GPUs and does one plain 4-byte read at `0x75` on each Gigabyte GPU (no write); `-- --handshake` adds the handshake write and read. It prints every transfer it made.
 
 ### 2. RGB Fusion 2 GPU legacy (Turing → early Blackwell) — I²C, 8-byte blocks
 
@@ -406,6 +425,7 @@ Downloaded (from Gigabyte's own download CDN, linked from https://www.gigabyte.c
 | Probe answer signature `01 01/02 01 xx` at `0x75` | high | in-code comments list five observed cards; consistent guard condition |
 | `1458:4183` not covered by any published detection row; layout unknown | high (absence) / low (model identity) | `pci_ids.h` and both detectors checked; TechPowerUp confirms 4180/4181/4182 for other 5070 Ti models; nothing documents 4183 |
 | NvAPI I²C transport facts (port 1, `is_ddc_port=0`, addr<<1, interface ids `0x283AC65A`/`0x4D7B0709`) | high | read from `i2c_smbus_nvapi.cpp` and the bundled NVFC header; matches the NVAPI illumination notes already in `docs/protocols/gpu-lighting.md` |
+| `NV_I2C_INFO_V3` is 64 bytes on x64, version `0x00030040` | high | field list from the bundled NVFC header, natural alignment; OpenRGB derives the version with `sizeof`; asserted in Lightsmith's tests. Not checked against a live driver |
 | Legacy Fusion2 GPU (8-byte `0x88`/`0xB0`/`0xB1`/`0x40` protocol, `0xAA` save) | high | driver + detector read in full; long-standing driver |
 | Gen-1 Fusion GPU (`0x40`/`0x88`/`0xAA` byte writes, `0x62` padding) | high | driver read in full |
 | Fusion2 USB register map (`0x20..0x27`, `0x90..0x92`, `0x28`, `0x31`, `0x32`, `0x33`, `0x34`, `0x38..0x3F`, `0x47`, `0x48`, `0x5E`, `0x60`, `0x61`, strips `0x58`/`0x59`/`0x62..0x65`) | high | current OpenRGB master (Sept 2026 rewrite) read in full; corroborated by liquidctl for `0x60`/`0x28`/channels and by the rc2-era source for `0x47`/`0x5E` |
@@ -424,4 +444,4 @@ Downloaded (from Gigabyte's own download CDN, linked from https://www.gigabyte.c
 
 - **Generic data-driven HID "protocol pack" material**: ATC800, Aorus C300 case, Aorus M2 mouse, Aorus laptop keyboard hardware/direct modes (all are small fixed 8/9-byte feature reports with colour bytes at fixed offsets; the laptop one additionally needs the `0xFF - sum` checksum hook). Also the Fusion2 USB effect/apply packets fit a template model (fixed 64-byte feature frame, colour at offsets 15–18 of the effect packet, apply `0x28`), provided the board-layout table (zone names per DMI board) is data, not code.
 - **Needs real code**: everything I²C (NvAPI loading, `NV_I2C_INFO_V3` marshalling, probe/retry logic, the 64-byte Blackwell packet builder with its per-layout colour offset and the 6-packets-per-update quirk); the Fusion2 USB strip path (chunking at 19 LEDs/57 bytes, channel-order permutation, `0x32` disable, Gen2 scan with its 700 ms sleeps); the Fusion2 SMBus 32-byte slot writer and DRAM direct-mode truncation hack.
-- **Priority order for Lightsmith**: (1) Blackwell GPU over NvAPI — highest value, one code path covers the owner's RTX 5070 Ti and every RTX 50/RX 9000 Gigabyte card; treat `1458:4183` as "Gaming OC layout" candidate pending capture; (2) Fusion2 USB (single driver covers hundreds of Gigabyte boards via IT8297/IT5702/IT5711/IT8950); (3) Fusion2 GPU legacy and SMBus families; (4) AORUS USB peripherals via protocol pack; (5) SuperIO — only if a kernel I/O helper exists anyway. Never wire flash-save (`0x13`, `0xAA`, `0x5E`, `0x47` on, calibration `0x33`) into automatic flows.
+- **Priority order for Lightsmith**: (1) Blackwell GPU over NvAPI — highest value, one code path covers the owner's RTX 5070 Ti and every RTX 50/RX 9000 Gigabyte card (now the experimental `gigabyte_gpu` driver, see §1 "What Lightsmith does"; `1458:4183` defaults to the `all_zones` layout until a capture or the owner's config assigns one); (2) Fusion2 USB (single driver covers hundreds of Gigabyte boards via IT8297/IT5702/IT5711/IT8950); (3) Fusion2 GPU legacy and SMBus families; (4) AORUS USB peripherals via protocol pack; (5) SuperIO — only if a kernel I/O helper exists anyway. Never wire flash-save (`0x13`, `0xAA`, `0x5E`, `0x47` on, calibration `0x33`) into automatic flows.

@@ -247,15 +247,61 @@ Left out: Inno3D. The suggested `1acc` is "Point of View BV" in pci.ids, and no 
 source tied an Inno3D id to its cards. Note that some Palit/Gainward/PNY boards report the
 NVIDIA subsystem vendor `10de`, so `model` names the subsystem vendor, not always the seller.
 
-## Partner cards and I2C (future work)
+## Partner cards and I2C
 
 Most partner cards (Gigabyte, ASUS, MSI, EVGA, Zotac and others) do not expose their LEDs as
 NVAPI illumination zones: their lighting MCU sits on the GPU's I2C bus and vendor tools drive
-it with `NvAPI_I2CWriteEx` / `NvAPI_I2CReadEx`. That path is per-partner protocol work and is
-not implemented; it will live under experimental names `nvapi_i2c_<partner>` (design D8).
-The owner's card is a Gigabyte board (subsystem vendor `1458`); expect it to stay sensors-only
-with only the `model` added until that work lands. Run
-`cargo run -p lightsmith-drivers --example nvapi-probe` (read-only) to see what a card reports.
+it with `NvAPI_I2CWriteEx` / `NvAPI_I2CReadEx`. That path is per-partner protocol work.
+
+### NVAPI I2C transport
+
+- Functions: `NvAPI_I2CWriteEx` (`0x283ac65a`) and `NvAPI_I2CReadEx` (`0x4d7b0709`), both
+  `NvAPI_Status (NvPhysicalGpuHandle, NV_I2C_INFO_V3 *, NvU32 *unknown)`. They are resolved by
+  id with the rest of NVAPI and are optional: a driver without them means "no I2C", and the GPU
+  stays as it is.
+- `NV_I2C_INFO_V3` is 64 bytes on x64 and its version word is `0x00030040`; field offsets are
+  in docs/protocols/gigabyte.md §1 and asserted in `os/nvapi/i2c.rs`.
+- Every transfer is a raw block on GPU port 1: `is_ddc_port = 0`, `port_id = 1`,
+  `is_port_id_set = 1`, no register address (`NULL`, size 0), 8-bit address `addr << 1`,
+  default speed (`i2c_speed = 0xFFFF`, `i2c_speed_khz = 0`). Reads must return the full length
+  asked for. Calls go through the same mutex as every other NVAPI call.
+- The bus is exposed as the shared `I2cBus` trait (plain write and read only), so partner
+  protocols are written once against that trait and can later run over an AMD card's bus.
+
+### Gigabyte (`gigabyte_gpu`, experimental)
+
+Gigabyte RTX 50 / RX 9000 boards (RGB Fusion 2 "Blackwell", I2C `0x75`) are driven by the
+experimental driver `gigabyte_gpu`; full details in docs/protocols/gigabyte.md §1 "What
+Lightsmith does". In short:
+
+```toml
+[sensors]
+nvapi = true                  # default true
+
+[drivers]
+enable = ["gigabyte_gpu"]     # or experimental = true
+
+[gigabyte_gpu.layout]         # optional: correct or set a card's layout
+"1458:4183" = "gaming"
+```
+
+- With the driver switched off, no NVAPI I2C function is called; a Gigabyte board of the
+  supported generation gets a status hint naming the driver and the `[drivers]` line. The
+  board's subsystem id comes from NVML, so this needs no NVAPI call.
+- With it on: one plain 4-byte read at `0x75` (read-only detection), then the handshake (one
+  64-byte write, one 4-byte read). Any failure leaves the GPU without lighting zones, with a log
+  line and a hint.
+- Precedence: NVAPI illumination zones win when `nvapi_illum` is allowed and the card reports
+  at least one; otherwise `gigabyte_gpu` is tried.
+- `nvapi64.dll` is loaded when `nvapi_illum` is allowed (any NVIDIA GPU) or when `gigabyte_gpu`
+  is allowed and a claimed Gigabyte board is present.
+- The `model` of the GPU device (`Gigabyte 1458:4183`) is filled whenever NVAPI is loaded.
+
+Run `cargo run -p lightsmith-drivers --example nvapi-probe` (read-only) to see what a card
+reports through illumination, and `cargo run -p lightsmith-drivers --example gigabyte-gpu-probe`
+(one 4-byte I2C read per Gigabyte GPU; `-- --handshake` adds the handshake) for the I2C side.
+
+Other partners (`nvapi_i2c_<partner>` names in design D8) are not implemented.
 
 ## Sources and licences
 
@@ -264,6 +310,8 @@ with only the `model` added until that work lands. Run
 | NVIDIA NVAPI SDK, <https://github.com/NVIDIA/nvapi> @ `51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e`: `nvapi.h`, `nvapi_lite_common.h`, `nvapi_interface.h` | MIT (SPDX header in each file; `License.txt`) | ids, prototypes, struct layouts, enums. The `#[repr(C)]` declarations in `nvapi.rs` are a translation and carry the MIT notice. The headers are not committed. |
 | PCI ID database, <https://github.com/pciutils/pciids> | GPL-2.0-or-later / BSD-3-Clause (dual) | subsystem vendor names |
 | OpenRGB `Controllers/NVIDIAIlluminationController/*`, `pci_ids/pci_ids.h` @ `fbe93df29f3362c0b9b787700989ee6106deb1b6` | GPL-2.0-or-later | cross-check only: zone-control version 72012, subsystem word split, RGBW-white behaviour, which cards report zones. No code ported. |
+| OpenRGB `i2c_smbus/Windows/i2c_smbus_nvapi.cpp` / `.h` @ `fbe93df29f3362c0b9b787700989ee6106deb1b6` | GPL-2.0-or-later (tag in each file) | the NVAPI I2C transport, ported into `os/nvapi/i2c.rs` (port header there) |
+| OpenRGB `dependencies/NVFC/nvapi.h` @ same commit | no licence tag | facts only: `NV_I2C_INFO_V3` field order and types, function ids. No code ported. |
 
 ## Confidence
 
