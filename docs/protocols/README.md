@@ -81,6 +81,7 @@ brand note is `experimental` until someone confirms it on real hardware; see
 - [Redragon protocol notes](redragon.md)
 - [Roccat / Turtle Beach protocol notes](roccat.md)
 - [Sapphire protocol notes](sapphire.md)
+- [SDK bridges: vendor SDK interface notes](sdk-bridges.md)
 - [SMBus DRAM RGB - generic notes](smbus-dram.md)
 - [SteelSeries protocol notes](steelseries.md)
 - [TeamGroup protocol notes](teamgroup.md)
