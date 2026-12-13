@@ -156,6 +156,7 @@ may appear only once in a pack.
 | `rows`, `cols` | int | A matrix zone (instead of `leds`), at most 2048 LEDs in all. |
 | `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`lightsmith zone resize`). |
 | `params` | table | Zone variables, visible to templates when `direct.scope = "zone"`. |
+| `wire` | array | Optional wire id of each LED, in LED order (see [Wire tables](#wire-tables)). Integers and `"a..=b"` ranges, ids 0..=4095, each used once; as many ids as the zone has LEDs; not on resizable zones. |
 
 Every device of a pack with `[direct]` or `[[mode]]` needs at least one zone. A pack with only
 `[[property]]` entries may have none: its devices have no lights and show readings only. LEDs are numbered from 0 across the zones of a device,
@@ -193,10 +194,18 @@ in `[[property]]` are templates: one HID report each.
 | `"colors"` | 3 × count | The chunk's LED colours, 3 bytes each in `direct.order`. |
 | `"colors:N"` | 3 × N | The same, padded with zeros to N LEDs (N is 1..=1365). |
 | `"reds:N"`, `"greens:N"`, `"blues:N"` | N | One channel of each LED of the chunk, padded with zeros to N. |
+| `"rgb565le"`, `"rgb565be"` | 2 × count | The chunk's LED colours as 16-bit RGB565 (below), little or big endian. |
+| `"rgb565le:N"`, `"rgb565be:N"` | 2 × N | The same, padded with zeros to N LEDs (N is 1..=2048). |
+| `"entries"` | entry × count | One `direct.entry` per LED of the chunk (see [Entries](#entries)). |
+| `"entries:N"` | entry × N | The same, with N slots; unused slots are filled with `direct.entry_pad`. |
+| `"color_bytes:OFF:LEN"` | LEN | LEN bytes of the chunk's colour bytes (3 per LED in `direct.order`, as `"colors"` writes them) from byte OFF; bytes past the chunk's colours are zero (see [Colour byte windows](#colour-byte-windows)). |
 
-Colour tokens are allowed only in `direct.packet`. A chunk must fit its colour tokens and the
-whole report must fit `len`; the validator checks this for the largest chunk of every
-device.
+Colour tokens are allowed only in `direct.packet` and `direct.first_packet`. A chunk must fit
+its colour tokens and the whole report must fit `len`; the validator checks this for the
+largest chunk of every device.
+
+RGB565 packs a colour into 16 bits, `(R & 0xF8) << 8 | (G & 0xFC) << 3 | (B & 0xF8) >> 3`
+(5 bits red, 6 green, 5 blue); `direct.order` does not apply to it.
 
 ### Expressions
 
@@ -221,7 +230,10 @@ right with no precedence and no parentheses**: `"0x10 + chunk"`, `"count * 3 + 4
 | `zone` | direct | Zone index. |
 | `zone_leds` | direct | LEDs in the zone (with `scope = "zone"`) or in the device. |
 | `total` | direct | LEDs in the device. |
-| `r`, `g`, `b` | direct | The chunk's first LED colour. |
+| `r`, `g`, `b` | direct | The chunk's first LED colour; in `direct.entry`, the entry's own LED. |
+| `index` | `direct.entry` | The entry's LED index in the scope. |
+| `wire` | `direct.entry` | The entry's wire id: its zone's `wire` table value, else `index`. |
+| `slot` | `direct.entry` | The entry's slot in the token, from 0. |
 | `speed`, `brightness` | mode | The chosen values (unset speed = range minimum, unset brightness = range maximum, 0 when the mode has no range). |
 | `direction` | mode | Index of the chosen direction in the mode's `directions` (0 when unset). |
 | `c0.r`, `c0.g`, `c0.b`, `c1.r` … | mode | The mode's colours, from 0. Missing colours are black. |
@@ -255,7 +267,11 @@ by_row = false           # split matrix zones into one chunk per row (row variab
 skip_unchanged = true    # default: do not resend a frame (or zone) that did not change
 commit_scope = "zone"    # "frame" (default): commit once per frame; "zone": after each zone
 max_sum = 460            # optional LED limiter: see below
+first_chunk = 13         # optional: LEDs in the first chunk of each scope (see below)
+entry = ["wire", "r", "g", "b"]  # optional: layout of one `entries` entry (see below)
+entry_pad = 0x00         # fill byte of unused entry slots (default 0)
 init = [ ... ]           # sent before the first frame, and again after a hardware mode
+first_packet = [ ... ]   # optional: sent for the first chunk of each scope instead of packet
 packet = [ ... ]         # sent for every chunk
 commit = [ ... ]         # sent after the chunks
 release = [ ... ]        # sent when the device closes, if anything was sent before
@@ -271,6 +287,78 @@ and sees that zone's variables (`last` is 1 for the last zone sent in the frame)
 `max_sum` (1 to 764) is a limiter for hardware whose LEDs must not run at full white. A colour
 whose `r + g + b` is above it has all three channels scaled by `max_sum / (r + g + b)`, rounded
 down, before the packets are built, so the hue is kept. Examples show the bytes after scaling.
+
+### First chunk
+
+For a frame whose first packet has a longer header and so holds fewer LEDs, `first_chunk`
+(1..=2048) sets the LED count of the first chunk of every scope; the following chunks take
+`chunk` (or the rest of the scope when `chunk` is not set). `first_packet` lists the templates
+sent for that first chunk instead of `packet`; without it, `packet` is sent for every chunk
+(the `chunk` variable is 0 for the first). The validator checks `first_packet` against the
+largest first chunk and `packet` against the largest other chunk. Neither combines with
+`by_row`.
+
+```toml
+[direct]
+chunk = 20
+first_chunk = 13
+first_packet = [{ len = 65, data = [0x00, 0x56, 0x83, "chunk", 0x00, "colors:13"] }]
+packet = [{ len = 65, data = [0x00, 0x56, 0x83, "chunk", 0x00, "colors:20"] }]
+```
+
+### Entries
+
+Some devices want each LED as a fixed-size entry with extra bytes: `<id, R, G, B>`,
+`<R, G, B, 0xFF>`, `<R, G, B, pad>` and so on. `entry` is the layout of one entry, a list of
+tokens rendered once per LED of the chunk: literal bytes, expressions, `"u16le(...)"` /
+`"u16be(...)"`, and the LED's own colour as `"colors"` (3 bytes in `direct.order`),
+`"rgb565le"` or `"rgb565be"`. In an entry, `r`, `g` and `b` are the entry's LED, and `index`,
+`wire` and `slot` are set (see [Variables](#variables)); the chunk variables and parameters
+are visible too. The packet template places the entries with `"entries:N"` (N slots, the
+unused ones filled with `entry_pad`) or `"entries"` (one per LED). An entries token needs
+`entry`, and `entry` needs an entries token.
+
+```toml
+[direct]
+chunk = 15
+entry = ["wire", "r", "g", "b"]
+packet = [{ len = 65, data = [0x00, 0xc0, 0x01, "count", 0x00, "entries:15"] }]
+```
+
+### Wire tables
+
+A zone's `wire` table gives each LED a wire id (an LED index remap). With `direct.entry` the
+id is only the `wire` variable of the LED's entry. Without it, the table places the LEDs in a
+wire frame: LED *i* of the zone is sent at slot `wire[i]` of the scope's frame, and slots no
+LED is listed at are sent black. The frame is as long as the highest slot plus one, and the
+chunks cut that frame instead of the LEDs: `start`, `count` and `chunks` count slots. This is
+how a keyboard whose firmware addresses a fixed grid (for example 6 × 21 cells) is described
+with a zone of its real size. With `scope = "device"`, either every zone of the device has a
+table or none has; ids are unique within a scope; `by_row` is not allowed with wire frames.
+
+```toml
+# 6 x 17 keys in the firmware's 6 x 21 cell grid (row r, column c at r * 21 + c).
+zones = [{ name = "Keyboard", rows = 6, cols = 17,
+           wire = ["0..=16", "21..=37", "42..=58", "63..=79", "84..=100", "105..=121"] }]
+```
+
+### Colour byte windows
+
+A few devices cut the colour byte stream at fixed byte offsets that are not LED boundaries
+(for example 40 colour bytes in the first report and 60 in each of the others).
+`"color_bytes:OFF:LEN"` writes bytes OFF to OFF + LEN - 1 of the chunk's colour bytes (3 per
+LED, in `direct.order`), zeros past the end. Without `chunk` the whole device is one chunk,
+so one template per report can take its own window:
+
+```toml
+packet = [
+  { len = 65, data = [0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                      0x00, "color_bytes:0:40"] },
+  { len = 65, data = [0x00, 0x11, 0x01, 0x00, 0x00, "color_bytes:40:60"] },
+  { len = 65, data = [0x00, 0x11, 0x02, 0x00, 0x00, "color_bytes:100:60"] },
+]
+```
 
 ## `[[mode]]`: hardware modes
 
@@ -364,5 +452,13 @@ The format follows the add-broad-device-support design (D3), with these addition
 - `direct.commit_scope` (`frame` or `zone`) and `direct.by_row`.
 - `pad` on templates.
 - `direct.max_sum` (add-native-drivers-round-3, design D2).
-- Colour tokens are allowed only in `direct.packet`, a checksum may not cover its own byte,
-  and params may not shadow built-in variables.
+- RGB565 colour tokens `rgb565le[:N]` and `rgb565be[:N]` (add-native-drivers-round-3, D2).
+- Per-LED entries: `direct.entry`, `direct.entry_pad` and the `entries[:N]` token, with the
+  entry variables `index`, `wire` and `slot` (add-native-drivers-round-3, D2).
+- Zone `wire` tables (an LED index remap): entry ids, or a wire frame for dense colour tokens
+  (add-native-drivers-round-3, D2).
+- `direct.first_chunk` and `direct.first_packet` (add-native-drivers-round-3, D2).
+- The `color_bytes:OFF:LEN` token (add-native-drivers-round-3, D2).
+- Colour tokens are allowed only in `direct.packet` (and `direct.first_packet`), a checksum
+  may not cover its own byte, and params may not shadow built-in variables (`index`, `wire`
+  and `slot` included).

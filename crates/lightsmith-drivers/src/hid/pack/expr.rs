@@ -185,17 +185,43 @@ pub enum Token {
     Colors(Option<usize>),
     /// One channel of the chunk's colours, padded to `N` bytes.
     Channel(Channel, usize),
+    /// The chunk's colours as RGB565, 2 bytes per LED; padded to `N` LEDs if given.
+    Rgb565 { n: Option<usize>, big_endian: bool },
+    /// One `direct.entry` per LED of the chunk; `N` slots if given, unused ones filled with
+    /// `direct.entry_pad`.
+    Entries(Option<usize>),
+    /// `len` bytes of the chunk's colour bytes (3 per LED in `direct.order`) from byte
+    /// `offset`; bytes past the chunk's colours are zero.
+    ColorBytes { offset: usize, len: usize },
 }
 
-fn count_suffix(text: &str, prefix: &str) -> Option<Result<usize, String>> {
+/// Largest `color_bytes` offset.
+pub const MAX_COLOR_BYTES_OFFSET: usize = 65535;
+
+fn count_suffix(text: &str, prefix: &str, max: usize) -> Option<Result<usize, String>> {
     let rest = text.strip_prefix(prefix)?;
     Some(
         rest.trim()
             .parse::<usize>()
             .ok()
-            .filter(|n| (1..=1365).contains(n))
-            .ok_or_else(|| format!("'{text}': the count after ':' must be 1 to 1365")),
+            .filter(|n| (1..=max).contains(n))
+            .ok_or_else(|| format!("'{text}': the count after ':' must be 1 to {max}")),
     )
+}
+
+fn color_bytes(text: &str) -> Option<Result<Token, String>> {
+    let rest = text.strip_prefix("color_bytes:")?;
+    let parsed = rest.split_once(':').and_then(|(o, l)| {
+        let offset = o.trim().parse::<usize>().ok()?;
+        let len = l.trim().parse::<usize>().ok()?;
+        (offset <= MAX_COLOR_BYTES_OFFSET && (1..=4096).contains(&len))
+            .then_some(Token::ColorBytes { offset, len })
+    });
+    Some(parsed.ok_or_else(|| {
+        format!(
+            "'{text}': expected color_bytes:OFFSET:LEN with OFFSET 0 to {MAX_COLOR_BYTES_OFFSET} and LEN 1 to 4096"
+        )
+    }))
 }
 
 impl Token {
@@ -212,7 +238,7 @@ impl Token {
         if text == "colors" {
             return Ok(Token::Colors(None));
         }
-        if let Some(n) = count_suffix(text, "colors:") {
+        if let Some(n) = count_suffix(text, "colors:", 1365) {
             return n.map(|n| Token::Colors(Some(n)));
         }
         for (prefix, ch) in [
@@ -220,9 +246,32 @@ impl Token {
             ("greens:", Channel::Green),
             ("blues:", Channel::Blue),
         ] {
-            if let Some(n) = count_suffix(text, prefix) {
+            if let Some(n) = count_suffix(text, prefix, 1365) {
                 return n.map(|n| Token::Channel(ch, n));
             }
+        }
+        for (name, big_endian) in [("rgb565le", false), ("rgb565be", true)] {
+            if text == name {
+                return Ok(Token::Rgb565 {
+                    n: None,
+                    big_endian,
+                });
+            }
+            if let Some(n) = count_suffix(text, &format!("{name}:"), 2048) {
+                return n.map(|n| Token::Rgb565 {
+                    n: Some(n),
+                    big_endian,
+                });
+            }
+        }
+        if text == "entries" {
+            return Ok(Token::Entries(None));
+        }
+        if let Some(n) = count_suffix(text, "entries:", 4096) {
+            return n.map(|n| Token::Entries(Some(n)));
+        }
+        if let Some(t) = color_bytes(text) {
+            return t;
         }
         for (prefix, big_endian) in [("u16le(", false), ("u16be(", true)] {
             if let Some(inner) = text.strip_prefix(prefix) {
@@ -238,20 +287,63 @@ impl Token {
         Expr::parse(text).map(Token::Expr)
     }
 
-    /// Bytes this token occupies when a chunk has at most `max_chunk` LEDs.
+    /// Bytes this token occupies when a chunk has at most `max_chunk` LEDs (entries of 0
+    /// bytes; see [`Token::width_in`]).
     pub fn width(&self, max_chunk: usize) -> usize {
+        self.width_in(max_chunk, 0)
+    }
+
+    /// Bytes this token occupies when a chunk has at most `max_chunk` LEDs and one
+    /// `direct.entry` is `entry_width` bytes.
+    pub fn width_in(&self, max_chunk: usize, entry_width: usize) -> usize {
         match self {
             Token::Byte(_) | Token::Expr(_) => 1,
             Token::U16 { .. } => 2,
             Token::Colors(Some(n)) => 3 * n,
             Token::Colors(None) => 3 * max_chunk,
             Token::Channel(_, n) => *n,
+            Token::Rgb565 { n: Some(n), .. } => 2 * n,
+            Token::Rgb565 { n: None, .. } => 2 * max_chunk,
+            Token::Entries(Some(n)) => entry_width * n,
+            Token::Entries(None) => entry_width * max_chunk,
+            Token::ColorBytes { len, .. } => *len,
+        }
+    }
+
+    /// LEDs the token holds at most (`None`: as many as the chunk has, or no limit).
+    pub fn capacity(&self) -> Option<usize> {
+        match self {
+            Token::Colors(Some(n))
+            | Token::Channel(_, n)
+            | Token::Rgb565 { n: Some(n), .. }
+            | Token::Entries(Some(n)) => Some(*n),
+            _ => None,
         }
     }
 
     /// Whether the token uses the chunk's colours.
     pub fn is_color(&self) -> bool {
-        matches!(self, Token::Colors(_) | Token::Channel(..))
+        matches!(
+            self,
+            Token::Colors(_)
+                | Token::Channel(..)
+                | Token::Rgb565 { .. }
+                | Token::Entries(_)
+                | Token::ColorBytes { .. }
+        )
+    }
+
+    /// Whether the token may appear in `direct.entry` (one LED: bytes, expressions, and the
+    /// LED's own colour as `colors`, `rgb565le` or `rgb565be`).
+    pub fn fits_entry(&self) -> bool {
+        matches!(
+            self,
+            Token::Byte(_)
+                | Token::Expr(_)
+                | Token::U16 { .. }
+                | Token::Colors(None)
+                | Token::Rgb565 { n: None, .. }
+        )
     }
 
     /// Variables this token reads.
