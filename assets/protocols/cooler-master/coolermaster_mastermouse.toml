@@ -1,0 +1,241 @@
+# Cooler Master MM530 / MM720 / MM730 mice: two or three lighting zones and firmware effects.
+#
+# Protocol facts from OpenRGB Controllers/CoolerMasterController (SPDX
+# GPL-2.0-or-later) @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+# CMMMController/CMMMController.cpp, CMMMController.h, RGBController_CMMMController.cpp and
+# .h, CoolerMasterControllerDetect.cpp (interface 1, usage page 0xFF00, usage 1). Every
+# command is a 65-byte output report (byte 0 = report id) answered by a 65-byte input report.
+# Config packets are `51 <command> 00 00 <mode> <speed> <nfi1> FF FF <brightness> <R G B>
+# <sky R G B>` with 0xFF from byte 17 on; the command byte is 0x2C on the MM530 and 0x2B on the
+# MM720 / MM730 (param cmd). Speed is the raw byte OpenRGB passes through (its five steps run
+# from 0x3C to 0x26), brightness 0..255 (0..127 on Spectrum Cycle).
+# Direct (OpenRGB's "Direct" mode, 0xB0): `51 30 00 00 00`, the config packet with speed 0,
+# black and full brightness, `51 28 00 00 B0`, then one `51 A8 00 00` packet per frame whose
+# bytes 5..13 are, on the MM530, buttons, logo and scroll wheel, on the MM720 / MM730 scroll
+# wheel and logo (bytes 11..13 stay zero). The zones are listed in that wire order. OpenRGB
+# scales the colours by the mode brightness first; Lightsmith applies brightness itself.
+# Effects: `41 80`, `51 28 00 00 <mode>`, then the config packet (nfi1 is 0x00 for Static and
+# Spectrum Cycle, 0x20 otherwise; Static keeps OpenRGB's fixed speed 0x31, Indicator sends
+# speed 0 and brightness 0). Stars is the one mode OpenRGB writes with a second colour and
+# without the `41 80` packet. Nothing is stored: the save packet `50 55` is not sent.
+# Expected bytes were computed independently from the C++ packet-building code.
+
+schema = 1
+id = "coolermaster_mastermouse"
+name = "Cooler Master MM530 / MM720 / MM730"
+vendor = "Cooler Master"
+status = "experimental"
+notes = "docs/protocols/cooler-master.md"
+
+[params]
+cmd = 0x2b
+
+# Wire order of the zone colours: buttons, logo, scroll wheel (command byte 0x2C).
+[[device]]
+name = "Cooler Master MM530"
+kind = "mouse"
+vid = 0x2516
+pid = 0x0065
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+params = { cmd = 0x2c }
+zones = [{ name = "Buttons", leds = 1 }, { name = "Logo", leds = 1 }, { name = "Scroll Wheel", leds = 1 }]
+
+# Wire order of the zone colours: scroll wheel, logo (command byte 0x2B).
+[[device]]
+name = "Cooler Master MM720"
+kind = "mouse"
+vid = 0x2516
+pid = 0x0141
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Scroll Wheel", leds = 1 }, { name = "Logo", leds = 1 }]
+
+# Wire order of the zone colours: scroll wheel, logo (command byte 0x2B).
+[[device]]
+name = "Cooler Master MM730"
+kind = "mouse"
+vid = 0x2516
+pid = 0x0165
+interface = { number = 1, usage_page = 0xff00, usage = 0x01 }
+zones = [{ name = "Scroll Wheel", leds = 1 }, { name = "Logo", leds = 1 }]
+
+[direct]
+order = "rgb"
+
+# OpenRGB's "Direct" mode: zone packet, config (speed 0, black, full brightness), apply.
+[[direct.init]]
+len = 65
+data = [0x00, 0x51, 0x30, 0x00, 0x00, 0x00]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+[[direct.init]]
+len = 65
+pad = 0xff
+data = [0x00, 0x51, "cmd", 0x00, 0x00, 0xb0, 0x00, 0x20, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+[[direct.init]]
+len = 65
+data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xb0]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+# Zone colours: bytes 5..13; a third LED that the mouse lacks stays zero.
+[[direct.packet]]
+len = 65
+data = [0x00, 0x51, 0xa8, 0x00, 0x00, "colors:3"]
+reply = { read = "input", len = 65, timeout_ms = 50 }
+
+[[mode]]
+name = "Static"
+colors = 1
+brightness = [0, 255]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x80], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, pad = 0xff, data = [0x00, 0x51, "cmd", 0x00, 0x00, 0x00, 0x31, 0x00, 0xff, 0xff, "brightness", "c0.r", "c0.g", "c0.b", 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0x26, 0x3c]
+brightness = [0, 255]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x80], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x01], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, pad = 0xff, data = [0x00, 0x51, "cmd", 0x00, 0x00, 0x01, "speed", 0x20, 0xff, 0xff, "brightness", "c0.r", "c0.g", "c0.b", 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Spectrum Cycle"
+speed = [0x26, 0x3c]
+brightness = [0, 127]
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x80], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x02], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, pad = 0xff, data = [0x00, 0x51, "cmd", 0x00, 0x00, 0x02, "speed", 0x00, 0xff, 0xff, "brightness", 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Stars"
+colors = 2
+speed = [0x26, 0x3c]
+brightness = [0, 255]
+packets = [
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x03], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, pad = 0xff, data = [0x00, 0x51, "cmd", 0x00, 0x00, 0x03, "speed", 0x00, 0x21, 0xff, "brightness", "c0.r", "c0.g", "c0.b", "c1.r", "c1.g", "c1.b"], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Indicator"
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x80], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0x04], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, pad = 0xff, data = [0x00, 0x51, "cmd", 0x00, 0x00, 0x04, 0x00, 0x20, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+[[mode]]
+name = "Turn Off"
+packets = [
+  { len = 65, data = [0x00, 0x41, 0x80], reply = { read = "input", len = 65, timeout_ms = 50 } },
+  { len = 65, data = [0x00, 0x51, 0x28, 0x00, 0x00, 0xfe], reply = { read = "input", len = 65, timeout_ms = 50 } },
+]
+
+# MM530: Direct entry (command 0x2C), then buttons, logo, scroll wheel.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff"]
+fill = "#010203"
+expect = [
+  "00 51 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 b0 00 20 ff ff ff 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+  "00 51 28 00 00 b0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 a8 00 00 ff 00 00 00 ff 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# MM720: Direct entry (command 0x2B), then scroll wheel and logo; bytes 11..13 stay zero.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#ff8000", "#102030"]
+fill = "#010203"
+expect = [
+  "00 51 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2b 00 00 b0 00 20 ff ff ff 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+  "00 51 28 00 00 b0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 a8 00 00 ff 80 00 10 20 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
+
+# MM720, Static, orange, brightness 0x80.
+[[example]]
+device = 1
+what = "mode"
+mode = "Static"
+colors = ["#ff8000"]
+brightness = 0x80
+expect = [
+  "00 41 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2b 00 00 00 31 00 ff ff 80 ff 80 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# MM530, Breathing, command 0x2C, speed 0x37.
+[[example]]
+device = 0
+what = "mode"
+mode = "Breathing"
+colors = ["#00ff80"]
+speed = 0x37
+brightness = 0xff
+expect = [
+  "00 41 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2c 00 00 01 37 20 ff ff ff 00 ff 80 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# MM720, Spectrum Cycle, speed 0x26, brightness 0x7F.
+[[example]]
+device = 1
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 0x26
+brightness = 0x7f
+expect = [
+  "00 41 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2b 00 00 02 26 00 ff ff 7f 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# MM720, Stars, two colours, speed 0x31, brightness 0x40.
+[[example]]
+device = 1
+what = "mode"
+mode = "Stars"
+colors = ["#abcdef", "#123456"]
+speed = 0x31
+brightness = 0x40
+expect = [
+  "00 51 28 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2b 00 00 03 31 00 21 ff 40 ab cd ef 12 34 56 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# MM720, Indicator.
+[[example]]
+device = 1
+what = "mode"
+mode = "Indicator"
+expect = [
+  "00 41 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 2b 00 00 04 00 20 ff ff 00 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff",
+]
+
+# MM720, Turn Off.
+[[example]]
+device = 1
+what = "mode"
+mode = "Turn Off"
+expect = [
+  "00 41 80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 51 28 00 00 fe 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+]
