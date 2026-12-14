@@ -13,12 +13,13 @@ Selector grammar (the `selector` argument):
 - an exact device id `<bus>:<vid4>:<pid4>:<discriminator>` as returned by list_devices. Example: `hid:1b1c:1b2d:a1b2c3d4`
 - `kind:<kind>`: every device of a kind (motherboard, dram, gpu, keyboard, mouse, mousepad, headset, cooler, fan_hub, led_strip, light, speaker, microphone, system, other). Example: `kind:keyboard`
 - `name:<glob>`: devices whose name matches a case-insensitive glob (`*` and `?`); quote values containing commas. Example: `name:*Strix*`
-- `zone:<device-id>/<zone-name>`: one zone of one device (the finest target; there is no per-LED control). Example: `zone:hid:1b1c:1b2d:a1b2c3d4/Logo`
+- `zone:<device-id>/<zone-name>`: one zone of one device. Example: `zone:hid:1b1c:1b2d:a1b2c3d4/Logo`
+- `led:<device-id>/<zone-name>/<led-name>`: one light, such as one key, for set_color only. Quote names that contain `/`, `,` or quotes. Example: `led:hid:1b1c:1b2d:a1b2c3d4/Keys/W`
 - a comma-separated union of the above. Example: `kind:keyboard, kind:mouse`
 A bare kind word such as `keyboard` is not valid; write `kind:keyboard`.";
 
 /// Short selector summary used in error hints.
-pub const SELECTOR_HINT: &str = "Selectors: `all`, a device id from list_devices, `kind:<kind>` (e.g. `kind:keyboard`), `name:<glob>` (e.g. `name:*Strix*`), `zone:<device-id>/<zone-name>`, or a comma-separated union.";
+pub const SELECTOR_HINT: &str = "Selectors: `all`, a device id from list_devices, `kind:<kind>` (e.g. `kind:keyboard`), `name:<glob>` (e.g. `name:*Strix*`), `zone:<device-id>/<zone-name>`, `led:<device-id>/<zone-name>/<led-name>`, or a comma-separated union.";
 
 /// Color input forms, with an example of each.
 pub const COLOR_GRAMMAR: &str = "\

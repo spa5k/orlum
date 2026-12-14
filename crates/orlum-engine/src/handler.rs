@@ -299,6 +299,11 @@ impl Engine {
                         let range = info.zone_range(z)?;
                         base[range].fill(color);
                     }
+                    for &i in &target.leds {
+                        if let Some(c) = base.get_mut(i) {
+                            *c = color;
+                        }
+                    }
                     base
                 }
             };
@@ -328,7 +333,7 @@ impl Engine {
         let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         if targets.values().any(Target::has_zones) {
             return Err(Error::invalid_params(
-                "hardware modes apply to whole devices; zone selectors are not allowed",
+                "hardware modes apply to whole devices; zone and light selectors are not allowed",
             )
             .with_hint("Target the device id instead of a zone."));
         }
@@ -382,7 +387,7 @@ impl Engine {
         let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         if targets.values().any(Target::has_zones) {
             return Err(Error::invalid_params(
-                "off applies to whole devices; zone selectors are not allowed",
+                "off applies to whole devices; zone and light selectors are not allowed",
             )
             .with_hint("Use `orlum color zone:<id>/<zone> off` to blank one zone."));
         }
@@ -425,7 +430,7 @@ impl Engine {
         let targets = crate::props::lighting_only(resolve(&p.selector, &devices)?, &devices)?;
         if targets.values().any(Target::has_zones) {
             return Err(Error::unsupported(
-                "effects apply to whole devices; zone selectors are not supported",
+                "effects apply to whole devices; zone and light selectors are not supported",
             )
             .with_hint("Target the device id instead of a zone."));
         }

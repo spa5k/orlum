@@ -61,6 +61,7 @@ public sealed partial class DevicePage
 
     private void DisposeMouse()
     {
+        DisposeKeyboard();
         _partBindings.Dispose();
         _partBindings = new SectionBindings();
         _sideThrottle?.Dispose();
@@ -76,14 +77,24 @@ public sealed partial class DevicePage
         _partBody = null;
     }
 
-    /// <summary>Header and hero for the mouse: name in the subtitle, status in the header, a hint under the picture.</summary>
-    private void ApplyMouseChrome()
+    /// <summary>The mouse and drawn-keyboard layouts put the status in the header and the name in the subtitle.</summary>
+    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null);
+
+    /// <summary>Header and hero: name in the subtitle, status in the header, a hint under the mouse picture.</summary>
+    private void ApplyDeviceChrome()
     {
-        var mouse = IsMouse && _device is not null;
-        DeviceName.Visibility = mouse ? Visibility.Collapsed : Visibility.Visible;
-        Pills.Visibility = mouse ? Visibility.Collapsed : Visibility.Visible;
-        HeaderPills.Visibility = mouse ? Visibility.Visible : Visibility.Collapsed;
-        ArtHint.Visibility = mouse && Art.ShowCallouts ? Visibility.Visible : Visibility.Collapsed;
+        var header = UsesHeaderChrome;
+        var keyboard = _keyboard is not null;
+        DeviceName.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
+        Pills.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
+        HeaderPills.Visibility = header ? Visibility.Visible : Visibility.Collapsed;
+        ArtHint.Visibility = IsMouse && _device is not null && Art.ShowCallouts ? Visibility.Visible : Visibility.Collapsed;
+        Art.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
+        KeyboardHost.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
+        if (!keyboard)
+        {
+            KeyboardHost.Content = null;
+        }
         Art.ArtHeight = 300;
     }
 
@@ -126,7 +137,16 @@ public sealed partial class DevicePage
             PageLayout.RegisterSection(lightingAtEnd.Key, lightingAtEnd.Title, lightingAtEnd.Element);
         }
 
-        var side = BuildMouseSide(device);
+        var side = BuildDeviceSide(device, () => PageLayout.BringSectionIntoView("lighting"));
+        Sections.Children.Add(SideBySide(left, side));
+
+        SelectPart(_part is not null && parts.Any(p => p.Binds == _part) ? _part : parts.FirstOrDefault().Binds);
+        UpdateSidePanel();
+    }
+
+    /// <summary>Main column and side panel side by side on wide windows; stacked (main first) on narrow ones.</summary>
+    private static Grid SideBySide(FrameworkElement left, FrameworkElement side)
+    {
         var layout = new Grid { ColumnSpacing = 20, Margin = new Thickness(0, 16, 0, 0) };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MouseSideWidth) });
@@ -149,10 +169,7 @@ public sealed partial class DevicePage
         }
         layout.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
         Arrange(1000);
-        Sections.Children.Add(layout);
-
-        SelectPart(_part is not null && parts.Any(p => p.Binds == _part) ? _part : parts.FirstOrDefault().Binds);
-        UpdateMouseSide();
+        return layout;
     }
 
     private const string SideGridCallout = "side-grid";
@@ -445,8 +462,11 @@ public sealed partial class DevicePage
 
     // ------------------------------------------------------------------ side panel
 
-    private Border BuildMouseSide(DeviceItem device)
+    /// <summary>Battery, lights (switch, quick colours, brightness, more options) and what the device is.</summary>
+    private Border BuildDeviceSide(DeviceItem device, Action moreLighting)
     {
+        var noun = NavigationModel.KindNoun(_kind);
+        var Noun = char.ToUpperInvariant(noun[0]) + noun[1..];
         var panel = new StackPanel();
         var blocks = new List<FrameworkElement>();
 
@@ -484,7 +504,7 @@ public sealed partial class DevicePage
         if (device.Zones.Count > 0)
         {
             _sideLights = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, Margin = new Thickness(0, -6, -12, -6) };
-            AutomationProperties.SetName(_sideLights, "Mouse lights");
+            AutomationProperties.SetName(_sideLights, $"{Noun} lights");
             _sideLights.Toggled += async (_, _) =>
             {
                 if (_sideUpdating || _device is null)
@@ -517,7 +537,7 @@ public sealed partial class DevicePage
                 _sideSwatches.Children.Add(b);
             }
             _sideBrightness = new Slider { Minimum = 1, Maximum = 100, StepFrequency = 1, VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(_sideBrightness, "Mouse brightness");
+            AutomationProperties.SetName(_sideBrightness, $"{Noun} brightness");
             _sideBrightness.ValueChanged += OnSideBrightness;
             _sideBrightnessText = new TextBlock { Style = S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center, Width = 36, TextAlignment = TextAlignment.Right };
             var bLabel = new TextBlock { Text = "Brightness", Style = S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
@@ -531,10 +551,10 @@ public sealed partial class DevicePage
             Grid.SetColumn(_sideBrightnessText, 2);
             bRow.Children.Add(_sideBrightnessText);
             var more = new Button { Content = "More lighting options", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
-            more.Click += (_, _) => PageLayout.BringSectionIntoView("lighting");
+            more.Click += (_, _) => moreLighting();
 
             _sideThrottle = new LatestWinsThrottle<Func<CancellationToken, Task>>(TimeSpan.FromMilliseconds(50), (work, ct) => work(ct),
-                ex => DispatcherQueue.TryEnqueue(() => App.Shell.ShowMessage(InfoBarSeverity.Warning, "Couldn't change the mouse lights", ex.Message)));
+                ex => DispatcherQueue.TryEnqueue(() => App.Shell.ShowMessage(InfoBarSeverity.Warning, $"Couldn't change the {noun} lights", ex.Message)));
 
             var block = new StackPanel();
             block.Children.Add(Heading("LIGHTS", _sideLights));
@@ -542,7 +562,7 @@ public sealed partial class DevicePage
             block.Children.Add(_sideSwatches);
             block.Children.Add(bRow);
             block.Children.Add(more);
-            AutomationProperties.SetName(block, "Mouse lights");
+            AutomationProperties.SetName(block, $"{Noun} lights");
             blocks.Add(block);
         }
 
@@ -565,7 +585,7 @@ public sealed partial class DevicePage
             about.Children.Add(t);
         }
         about.Children[1].SetValue(FrameworkElement.MarginProperty, new Thickness(0, 8, 0, 0));
-        AutomationProperties.SetName(about, "About this mouse");
+        AutomationProperties.SetName(about, $"About this {noun}");
         blocks.Add(about);
 
         for (var i = 0; i < blocks.Count; i++)
@@ -618,8 +638,9 @@ public sealed partial class DevicePage
     }
 
     /// <summary>Lights switch, words, chosen colour and brightness from the device's current look.</summary>
-    private void UpdateMouseSide()
+    private void UpdateSidePanel()
     {
+        UpdateKeyboardPanel();
         if (_device is null || _sideLights is null || _sideLook is null || _sideBrightness is null || _sideSwatches is null)
         {
             return;
@@ -666,7 +687,7 @@ public sealed partial class DevicePage
             var r = await App.Connection.RequireClient().SetColorAsync(id, hex, brightness, wait: false, ct: ct);
             App.Shell.ReportMutation(r, "Colour");
         });
-        App.Shell.Announce($"Mouse lights {name.ToLowerInvariant()}");
+        App.Shell.Announce($"{char.ToUpperInvariant(NavigationModel.KindNoun(_kind)[0])}{NavigationModel.KindNoun(_kind)[1..]} lights {name.ToLowerInvariant()}");
     }
 
     private void OnSideBrightness(object sender, RangeBaseValueChangedEventArgs e)

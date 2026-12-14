@@ -14,8 +14,8 @@ use orlum_core::{DeviceId, Error, Result};
 use crate::{Bus, Candidate, Detector, Device};
 
 pub use config::{
-    DEFAULT_MIN_FRAME_INTERVAL_MS, STRIP_DEFAULT_LEDS, STRIP_MAX_LEDS, STRIP_MIN_LEDS,
-    VirtualConfig, VirtualDeviceSpec, VirtualFault, VirtualKind,
+    DEFAULT_MIN_FRAME_INTERVAL_MS, KeyboardLayout, STRIP_DEFAULT_LEDS, STRIP_MAX_LEDS,
+    STRIP_MIN_LEDS, VirtualConfig, VirtualDeviceSpec, VirtualFault, VirtualKind,
 };
 pub use device::VirtualDevice;
 pub use recording::{

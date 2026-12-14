@@ -99,6 +99,8 @@ pub enum Selector {
     Name(NameGlob),
     Device(DeviceId),
     Zone(DeviceId, String),
+    /// One light: device, zone name, light name (`led:<device-id>/<zone>/<led-name>`).
+    Led(DeviceId, String, String),
 }
 
 impl fmt::Display for Selector {
@@ -114,6 +116,12 @@ impl fmt::Display for Selector {
             Self::Zone(id, zone) => {
                 write!(f, "zone:{id}/")?;
                 format_value(f, zone)
+            }
+            Self::Led(id, zone, led) => {
+                write!(f, "led:{id}/")?;
+                format_value_quoting(f, zone, zone.contains('/'))?;
+                f.write_char('/')?;
+                format_value(f, led)
             }
         }
     }
@@ -163,7 +171,7 @@ pub fn format_selectors(selectors: &[Selector]) -> String {
 pub fn parse_selectors(input: &str) -> Result<Vec<Selector>> {
     if input.trim().is_empty() {
         return Err(Error::invalid_params("selector list cannot be empty").with_hint(
-            "Use 'all', 'kind:<kind>', 'name:<glob>', 'zone:<device-id>/<zone>', or a device id.",
+            "Use 'all', 'kind:<kind>', 'name:<glob>', 'zone:<device-id>/<zone>', 'led:<device-id>/<zone>/<led>', or a device id.",
         ));
     }
 
@@ -281,6 +289,10 @@ fn parse_single_element(elem: &str, elem_index: usize, offset: usize) -> Result<
         return Ok(Selector::Zone(device_id, zone_name));
     }
 
+    if let Some(rest) = elem.strip_prefix("led:") {
+        return parse_led(rest, elem, elem_index, offset);
+    }
+
     if let Ok(device_id) = elem.parse::<DeviceId>() {
         return Ok(Selector::Device(device_id));
     }
@@ -297,8 +309,59 @@ fn parse_single_element(elem: &str, elem_index: usize, offset: usize) -> Result<
         "selector element {elem_index} at offset {offset}: unrecognized selector '{elem}'"
     ))
     .with_hint(
-        "Expected 'all', 'kind:<kind>', 'name:<glob>', 'zone:<device-id>/<zone>', or a device id '<bus>:<vid4>:<pid4>:<discriminator>'.",
+        "Expected 'all', 'kind:<kind>', 'name:<glob>', 'zone:<device-id>/<zone>', 'led:<device-id>/<zone>/<led>', or a device id '<bus>:<vid4>:<pid4>:<discriminator>'.",
     ))
+}
+
+/// `led:<device-id>/<zone>/<led-name>`; `rest` is the text after `led:`.
+fn parse_led(rest: &str, elem: &str, elem_index: usize, offset: usize) -> Result<Selector> {
+    let shape_err = || {
+        Error::invalid_params(format!(
+            "selector element {elem_index} at offset {offset}: light selector '{elem}' must be 'led:<device-id>/<zone>/<led-name>'"
+        ))
+        .with_hint("Quote a zone or light name that contains '/', ',' or quotes, e.g. led:<id>/Keys/\"Numpad /\".")
+    };
+    let Some((device_str, after_device)) = rest.split_once('/') else {
+        return Err(shape_err());
+    };
+    let device_id = device_str.parse::<DeviceId>().map_err(|err| {
+        Error::invalid_params(format!(
+            "selector element {elem_index} at offset {offset}: {}",
+            err.message()
+        ))
+    })?;
+    let zone_offset = offset + 4 + device_str.chars().count() + 1;
+    // The zone runs to the next '/' outside quotes.
+    let split = if after_device.starts_with('"') {
+        let mut escaped = false;
+        let mut close = None;
+        for (i, ch) in after_device.char_indices().skip(1) {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                close = Some(i);
+                break;
+            }
+        }
+        close.and_then(|c| after_device[c + 1..].starts_with('/').then_some(c + 1))
+    } else {
+        after_device.find('/')
+    };
+    let Some(slash) = split else {
+        return Err(shape_err());
+    };
+    let zone = parse_value(&after_device[..slash], elem_index, zone_offset)?;
+    let led_raw = &after_device[slash + 1..];
+    let led_offset = zone_offset + after_device[..slash].chars().count() + 1;
+    let led = parse_value(led_raw, elem_index, led_offset)?;
+    if zone.is_empty() || led.is_empty() {
+        return Err(Error::invalid_params(format!(
+            "selector element {elem_index} at offset {offset}: zone and light names cannot be empty in '{elem}'"
+        )));
+    }
+    Ok(Selector::Led(device_id, zone, led))
 }
 
 fn parse_value(raw: &str, elem_index: usize, offset: usize) -> Result<String> {
@@ -365,7 +428,11 @@ fn needs_quoting(s: &str) -> bool {
 }
 
 fn format_value(f: &mut fmt::Formatter<'_>, s: &str) -> fmt::Result {
-    if needs_quoting(s) {
+    format_value_quoting(f, s, false)
+}
+
+fn format_value_quoting(f: &mut fmt::Formatter<'_>, s: &str, force: bool) -> fmt::Result {
+    if force || needs_quoting(s) {
         f.write_char('"')?;
         for ch in s.chars() {
             match ch {
@@ -377,5 +444,61 @@ fn format_value(f: &mut fmt::Formatter<'_>, s: &str) -> fmt::Result {
         f.write_char('"')
     } else {
         f.write_str(s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ID: &str = "virtual:0000:0001:kbd0";
+
+    fn led(zone: &str, name: &str) -> Selector {
+        Selector::Led(ID.parse().unwrap(), zone.to_owned(), name.to_owned())
+    }
+
+    #[test]
+    fn led_plain_and_quoted() {
+        let got = parse_selectors(&format!(
+            "led:{ID}/Keys/W, led:{ID}/Keys/\"Numpad /\", led:{ID}/Keys/\",\""
+        ))
+        .unwrap();
+        assert_eq!(
+            got,
+            vec![led("Keys", "W"), led("Keys", "Numpad /"), led("Keys", ",")]
+        );
+    }
+
+    #[test]
+    fn led_quoted_zone_with_slash() {
+        let got: Selector = format!("led:{ID}/\"Front/Back\"/Logo").parse().unwrap();
+        assert_eq!(got, led("Front/Back", "Logo"));
+    }
+
+    #[test]
+    fn led_round_trips() {
+        for sel in [
+            led("Keys", "W"),
+            led("Keys", "Numpad /"),
+            led("Keys", ","),
+            led("Keys", "\\"),
+            led("A/B", "x"),
+        ] {
+            let text = sel.to_string();
+            assert_eq!(text.parse::<Selector>().unwrap(), sel, "{text}");
+        }
+    }
+
+    #[test]
+    fn led_malformed() {
+        for bad in [
+            format!("led:{ID}"),
+            format!("led:{ID}/Keys"),
+            format!("led:{ID}/Keys/"),
+            format!("led:{ID}//W"),
+            "led:not-an-id/Keys/W".to_owned(),
+        ] {
+            assert!(parse_selectors(&bad).is_err(), "{bad}");
+        }
     }
 }

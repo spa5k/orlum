@@ -195,7 +195,7 @@ Failure writes nothing to stdout and one JSON document to **stderr**:
 
 ### Selectors and colors
 
-- **Selectors** (comma-separated union, resolved by the engine): `all`, an exact device id (`<bus>:<vid4>:<pid4>:<discriminator>`), `kind:<kind>` (`keyboard`, `mouse`, `mousepad`, `headset`, `led_strip`, `dram`, `gpu`, `motherboard`, `cooler`, `fan_hub`, `light`, `speaker`, `other`), `name:<glob>` (case-insensitive `*`/`?` glob; quote values containing commas), and `zone:<device-id>/<zone-name>` (supported by `color`).
+- **Selectors** (comma-separated union, resolved by the engine): `all`, an exact device id (`<bus>:<vid4>:<pid4>:<discriminator>`), `kind:<kind>` (`keyboard`, `mouse`, `mousepad`, `headset`, `led_strip`, `dram`, `gpu`, `motherboard`, `cooler`, `fan_hub`, `light`, `speaker`, `other`), `name:<glob>` (case-insensitive `*`/`?` glob; quote values containing commas), `zone:<device-id>/<zone-name>` and `led:<device-id>/<zone-name>/<led-name>` (one light, e.g. one key; quote names with `/`, `,` or quotes; both supported by `color`).
 - **Colors:** `#rgb`, `#rrggbb`, bare `rrggbb`, `rgb(...)`, `hsl(...)`, CSS named colors (`red`, `hotpink`), `off`, and Kelvin white temperatures (`1000k`–`40000k`, e.g. `2700k`).
 
 ### Standalone mode and local development
