@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Lightsmith contributors -->
+<Page
+    x:Class="Lightsmith.Samples.Pages.HeadsetPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The page is a single centred column, built in code from grouped lists. -->
+    <ScrollViewer x:Name="Scroller">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="10000*" MaxWidth="904" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel x:Name="Root" Grid.Column="1" Style="{StaticResource PageHost}" />
+        </Grid>
+    </ScrollViewer>
+</Page>
