@@ -7,7 +7,8 @@
     section per data group the device has, or the shared "can't control this yet" / status notice. The Mouse uses the
     "Mouse B+C" layout (DevicePage.Mouse.cs): the part chosen on the picture and the settings beside battery and lights. A keyboard
     whose lights are named after its keys is drawn and painted key by key (DevicePage.Keyboard.cs). The Headset shows
-    its battery, sound and microphone beside the picture, then its settings in tabs (DevicePage.Headset.cs).
+    its battery, sound and microphone beside the picture, then its settings in tabs (DevicePage.Headset.cs). A light
+    strip is drawn light by light with its effects as tiles (DevicePage.Strip.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.DevicePage"
