@@ -2,9 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Cooling & lights (task 4.5, design D4): the board's catalog picture with its connectors, the light strips with
-    read-only light counts and an on/off switch each, the "Wrong number of lights?" explanation with the command to
-    copy, and a Cooling view only when the board reports fan or temperature readings.
+    Cooling & lights (task 4.5, design D4; layout "Cooling & lights B"): a picture of the board with how many strips are
+    on, how many lights it has and what they play in big words; each light strip drawn light by light with its count and
+    an on/off switch; effect tiles that play at once; colour and brightness beside. A Cooling view
+    only when the board reports fan or temperature readings. Built mostly in code (CoolingLightsPage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.CoolingLightsPage"
@@ -21,20 +22,18 @@
                 <x:String>Lights</x:String>
                 <x:String>Cooling</x:String>
             </controls:SegmentedControl>
-            <StackPanel x:Name="LightsView">
-                <controls:Card x:Name="BoardCard" AutomationProperties.Name="Board picture">
-                    <controls:DeviceArt x:Name="Art" ArtHeight="280" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
+            <StackPanel x:Name="LightsView" Spacing="12">
+                <controls:Card x:Name="BoardCard" AutomationProperties.Name="Board">
+                    <Grid x:Name="HeroGrid" ColumnSpacing="40">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:DeviceArt x:Name="Art" ArtHeight="190" ShowCallouts="False" VerticalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
+                        <Grid x:Name="Facts" Grid.Column="1" ColumnSpacing="40" VerticalAlignment="Center" />
+                    </Grid>
                 </controls:Card>
-                <StackPanel x:Name="StripsSection">
-                    <controls:SectionHeader x:Name="StripsHeader" Title="Light strips" Caption="Turn each strip on or off. Colours and effects are on the Lighting page." />
-                    <controls:SettingsGroup x:Name="StripRows" AutomationProperties.Name="Light strips" />
-                    <HyperlinkButton x:Name="WrongCountLink" Content="Wrong number of lights?" Margin="0,8,0,0" Click="OnWrongCountClicked" />
-                </StackPanel>
-                <controls:SettingsGroup Margin="0,24,0,0" AutomationProperties.Name="Colours and effects">
-                    <controls:SettingsRow x:Name="ColoursRow" Header="Colours and effects" Glyph="&#xE790;">
-                        <Button Content="Open Lighting" Click="OnOpenLighting" />
-                    </controls:SettingsRow>
-                </controls:SettingsGroup>
+                <ContentControl x:Name="BodyHost" HorizontalContentAlignment="Stretch" IsTabStop="False" />
             </StackPanel>
             <StackPanel x:Name="CoolingView" Visibility="Collapsed" />
             <StackPanel x:Name="NoticeHost" />

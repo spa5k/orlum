@@ -28,7 +28,7 @@ public sealed partial class DevicePage
     private const double MouseSideBySideWidth = 760;
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(600);
 
-    private static readonly (string Name, string Hex)[] MouseColours =
+    internal static readonly (string Name, string Hex)[] MouseColours =
     [
         ("Warm white", "#fff1dc"),
         ("Red", "#ff0000"),
@@ -57,7 +57,7 @@ public sealed partial class DevicePage
     private bool _sideUpdating;
     private long _lastSideBrightness;
 
-    private static Style S(string key) => (Style)Application.Current.Resources[key];
+    internal static Style S(string key) => (Style)Application.Current.Resources[key];
 
     private void DisposeMouse()
     {
@@ -150,7 +150,7 @@ public sealed partial class DevicePage
     }
 
     /// <summary>Main column and side panel side by side on wide windows; stacked (main first) on narrow ones.</summary>
-    private static Grid SideBySide(FrameworkElement left, FrameworkElement side)
+    internal static Grid SideBySide(FrameworkElement left, FrameworkElement side)
     {
         var layout = new Grid { ColumnSpacing = 20, Margin = new Thickness(0, 16, 0, 0) };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -634,7 +634,7 @@ public sealed partial class DevicePage
         return g;
     }
 
-    private static Border Surface(UIElement child, Thickness padding)
+    internal static Border Surface(UIElement child, Thickness padding)
     {
         var b = new Border
         {

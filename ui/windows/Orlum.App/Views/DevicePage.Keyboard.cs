@@ -294,7 +294,7 @@ public sealed partial class DevicePage
         return stage;
     }
 
-    private Button Swatch(string name, string hex, Action onClick)
+    internal static Button Swatch(string name, string hex, Action onClick)
     {
         var dot = new Ellipse { Width = 24, Height = 24, Fill = new SolidColorBrush(Hex(hex)), StrokeThickness = 1 };
         ThemeBrushes.Bind(dot, Shape.StrokeProperty, "LsCardStrokeBrush");

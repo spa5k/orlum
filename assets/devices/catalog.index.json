@@ -339,6 +339,14 @@
       "match": []
     },
     {
+      "id": "shapes/motherboard-atx",
+      "path": "shapes/motherboard-atx/device.json",
+      "kind": "motherboard",
+      "display_name": "Motherboard",
+      "short_name": "Motherboard",
+      "match": []
+    },
+    {
       "id": "shapes/mouse-basic",
       "path": "shapes/mouse-basic/device.json",
       "kind": "mouse",

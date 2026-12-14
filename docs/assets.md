@@ -49,7 +49,8 @@ the device (its art inherited from the category) still gets the shape's picture,
 and zones, and keeps its own name and facts. A headset uses `shapes/headset-gaming` (a 3/4
 view with a boom microphone and a light ring on the ear cup). A graphics card uses
 `shapes/gpu-3fan` when it has three or more fans (from its entry's `fans`, else the fans
-it reports), otherwise `shapes/gpu-2fan`. Mice choose by how many `buttons.<n>.action`
+it reports), otherwise `shapes/gpu-2fan`. The Cooling & lights page shows a motherboard as
+`shapes/motherboard-atx`, a picture only: its strips are drawn under it. Mice choose by how many `buttons.<n>.action`
 properties the mouse reports:
 
 | Buttons | Shape |
@@ -62,8 +63,9 @@ A shape's art either follows the theme (`tint: theme`) or is a full-colour rende
 both a `light` and a `dark` variant. The mouse shapes are PNG renders of a 3D model
 (`tint: none`), made with `tools/art/mouse_render.py` and `install_mouse_render.py`; the
 headset shape comes from `tools/art/headset_render.py` and `install_headset_render.py`
-the same way, and the graphics card shapes from `tools/art/gpu_render.py` and
-`install_gpu_render.py`. To use a photo for a real product, add a `<vendor>/<model>` entry with
+the same way, the graphics card shapes from `tools/art/gpu_render.py` and
+`install_gpu_render.py`, and the motherboard from `tools/art/board_render.py` and
+`install_board_render.py`. To use a photo for a real product, add a `<vendor>/<model>` entry with
 its own PNGs and callout anchors.
 
 `model` is an optional field on device records. A driver sets it when the VID and PID
