@@ -20,20 +20,22 @@ namespace Orlum.App.Views;
 /// <summary>
 /// Home (task 4.1; layout from design sample "Home A+C"):
 /// <list type="bullet">
-/// <item>Greeting with a one-line status (devices connected, problems) and the master lights switch.</item>
-/// <item>Now showing: the active scene (or "Your own look"), what the lights show in words, its colours as solid
-/// swatches, Change look (Lighting), Save as scene, and a brightness slider for every lit device.</item>
-/// <item>Needs attention: devices that are not working, other lighting apps in the way, daemon warnings.</item>
-/// <item>Status tiles with a 60-second trend (<see cref="SensorHistory"/>): processor and graphics temperature, fans,
-/// lowest battery. Only the readings that exist are shown.</item>
-/// <item>Devices (a card each, opening the device's page, with its colours and its own lights switch) beside
-/// Scenes (switch with one click, save the current lighting).</item>
+/// <item>Greeting with a one-line status (devices connected, problems).</item>
+/// <item>Now showing: the lights switch for every device, the active scene (or "Your own look"), what the lights
+/// show in words, its colours as solid swatches, Change look (Lighting), Save as scene, and a brightness slider for
+/// every lit device.</item>
+/// <item>Needs attention, only when something does: devices that are not working, low batteries, other lighting
+/// apps in the way, daemon warnings.</item>
+/// <item>Devices (a card each, opening the device's page, with one useful fact, its colours and its own lights
+/// switch) beside Scenes (switch with one click, save the current lighting).</item>
 /// </list>
+/// Each fact is shown once: batteries and temperatures on their device's card, on/off on the switches.
 /// Colours are shown as solid swatches and dots, never as gradients.
 /// </summary>
 public sealed partial class HomePage : ShellPage
 {
     private const double SideBySideWidth = 820;
+    private const double LowBattery = 15;
     private static readonly TimeSpan BrightnessThrottle = TimeSpan.FromMilliseconds(120);
 
     private readonly HashSet<DeviceItem> _watched = [];
@@ -42,12 +44,11 @@ public sealed partial class HomePage : ShellPage
     private IReadOnlyList<string> _conflicts = [];
     private bool _updating;
     private bool _switchBusy;
-    private DispatcherQueueTimer? _trendTimer;
 
     // Now showing
     private readonly TextBlock _sceneName = new();
     private readonly TextBlock _lookText = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _palette = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 16, 0, 16) };
+    private readonly StackPanel _palette = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 14, 0, 0) };
     private readonly Slider _brightness = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Width = 160, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _brightnessText = new() { Width = 36, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _brightnessRow = new() { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
@@ -59,11 +60,14 @@ public sealed partial class HomePage : ShellPage
     // Layout
     private readonly Grid _top = new() { ColumnSpacing = 16, RowSpacing = 16 };
     private readonly Grid _bottom = new() { ColumnSpacing = 16, RowSpacing = 16 };
-    private readonly Grid _tiles = new() { ColumnSpacing = 12 };
     private readonly Grid _deviceGrid = new() { ColumnSpacing = 10, RowSpacing = 10 };
     private readonly StackPanel _sceneRows = new();
-    private readonly SectionHeader _devicesHeader = new() { Title = "Devices", Caption = "Select one for its settings." };
-    private readonly SectionHeader _scenesHeader = new() { Title = "Scenes", Caption = "Switch with one click (Ctrl+Shift+S)." };
+    // The page already spaces its rows; the headers only add a little more.
+    private readonly SectionHeader _devicesHeader = new() { Title = "Devices", Margin = new Thickness(0, 12, 0, 12) };
+    private readonly SectionHeader _scenesHeader = new() { Title = "Scenes", Margin = new Thickness(0, 12, 0, 12) };
+    private readonly ToggleSwitch _master = new() { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+    private Button? _saveScene;
+    private Border? _attention;
     private readonly TextBlock _noDevices = new()
     {
         TextWrapping = TextWrapping.Wrap,
@@ -71,7 +75,6 @@ public sealed partial class HomePage : ShellPage
         Visibility = Visibility.Collapsed,
     };
 
-    private readonly List<Trend> _trends = [];
     private readonly Dictionary<string, DeviceCard> _cards = new(StringComparer.Ordinal);
 
     public HomePage()
@@ -90,11 +93,6 @@ public sealed partial class HomePage : ShellPage
         App.Store.PropertyChanged += OnStorePropertyChanged;
         App.Properties.ValuesChanged += OnValuesChanged;
         App.Properties.DescriptorsChanged += OnDescriptorsChanged;
-        _ = SensorHistory.Shared; // start keeping readings for the trends
-        _trendTimer = DispatcherQueue.CreateTimer();
-        _trendTimer.Interval = TimeSpan.FromSeconds(1);
-        _trendTimer.Tick += (_, _) => RedrawTrends();
-        _trendTimer.Start();
         RebuildAll();
         _ = LoadProblemsAsync();
     }
@@ -112,8 +110,6 @@ public sealed partial class HomePage : ShellPage
             d.PropertyChanged -= OnDeviceChanged;
         }
         _watched.Clear();
-        _trendTimer?.Stop();
-        _trendTimer = null;
         _brightnessThrottle.Dispose();
     }
 
@@ -135,15 +131,12 @@ public sealed partial class HomePage : ShellPage
         _top.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _top.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var now = BuildNowShowing();
-        var attention = BuildAttention();
+        var attention = _attention = BuildAttention();
         _top.Children.Add(now);
         _top.Children.Add(attention);
         Body.Children.Add(_top);
 
-        // Row 2: status tiles
-        Body.Children.Add(_tiles);
-
-        // Row 3: Devices | Scenes
+        // Row 2: Devices | Scenes
         _bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.55, GridUnitType.Star) });
         _bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _bottom.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -173,10 +166,14 @@ public sealed partial class HomePage : ShellPage
     private void Arrange(double width)
     {
         var wide = width >= SideBySideWidth;
+        _lastWidth = width;
         foreach (var grid in new[] { _top, _bottom })
         {
-            grid.ColumnDefinitions[1].Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-            grid.ColumnSpacing = wide ? 16 : 0;
+            // Without anything that needs attention, "Now showing" takes the whole row.
+            var side = grid == _bottom || _attention?.Visibility == Visibility.Visible;
+            grid.ColumnDefinitions[1].Width = wide && side ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            grid.ColumnSpacing = wide && side ? 16 : 0;
+            grid.RowSpacing = wide || !side ? 0 : 16; // no gap for an empty second row
             var right = grid.Children[1];
             Grid.SetColumn((FrameworkElement)right, wide ? 1 : 0);
             Grid.SetRow((FrameworkElement)right, wide ? 0 : 1);
@@ -184,6 +181,8 @@ public sealed partial class HomePage : ShellPage
         _deviceGrid.ColumnDefinitions[1].Width = width >= 560 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         LayoutDeviceCards();
     }
+
+    private double _lastWidth = SideBySideWidth;
 
     private static Border Surface(UIElement child, Thickness padding)
     {
@@ -231,7 +230,7 @@ public sealed partial class HomePage : ShellPage
 
         var change = new Button { Content = "Change look", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         change.Click += (_, _) => App.Shell.NavigateTo(new NavRequest(NavKeys.Lighting));
-        var save = new Button { Content = "Save as scene" };
+        var save = _saveScene = new Button { Content = "Save as scene" };
         AutomationProperties.SetHelpText(save, "Save how every device looks now as a scene you can switch back to.");
         save.Click += (_, _) => App.Shell.SaveCurrentAsScene();
 
@@ -253,7 +252,7 @@ public sealed partial class HomePage : ShellPage
         _brightnessRow.Children.Add(_brightness);
         _brightnessRow.Children.Add(_brightnessText);
 
-        var actions = new Grid { ColumnSpacing = 8 };
+        var actions = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 18, 0, 0) };
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -264,13 +263,25 @@ public sealed partial class HomePage : ShellPage
         Grid.SetColumn(_brightnessRow, 2);
         actions.Children.Add(_brightnessRow);
 
+        // The one lights switch for every device, beside what they show.
+        AutomationProperties.SetName(_master, "All lights");
+        _master.Toggled += OnMasterToggled;
+        var head = new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        label.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(label);
+        _master.Margin = new Thickness(0, -6, -12, -6);
+        Grid.SetColumn(_master, 1);
+        head.Children.Add(_master);
+
         var panel = new StackPanel();
-        panel.Children.Add(label);
+        panel.Children.Add(head);
         panel.Children.Add(_sceneName);
         panel.Children.Add(_lookText);
         panel.Children.Add(_palette);
         panel.Children.Add(actions);
-        var card = Surface(panel, new Thickness(22, 18, 22, 18));
+        var card = Surface(panel, new Thickness(22, 18, 22, 20));
         AutomationProperties.SetName(card, "Now showing");
         return card;
     }
@@ -289,7 +300,7 @@ public sealed partial class HomePage : ShellPage
         else if (shown.Count == 0)
         {
             _sceneName.Text = "Lights off";
-            _lookText.Text = "Turn the lights on to bring back the last look.";
+            _lookText.Text = "";
         }
         else
         {
@@ -301,6 +312,9 @@ public sealed partial class HomePage : ShellPage
                 ? $"{what} · scene saved {saved.LocalDateTime:d MMM}"
                 : what;
         }
+
+        _lookText.Visibility = _lookText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _lookText.Margin = new Thickness(0, 2, 0, 0);
 
         // Colours: the scene's own preview, else what the first lit device shows, as solid swatches.
         var colours = shown.SelectMany(d => LookColors.Sample(d.Source, 1f)).ToList();
@@ -319,6 +333,10 @@ public sealed partial class HomePage : ShellPage
 
         _updating = true;
         _brightnessRow.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_saveScene is not null)
+        {
+            _saveScene.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed; // nothing to save while off
+        }
         if (shown.Count > 0)
         {
             _brightness.Value = Math.Round(shown.Average(d => d.Brightness) * 100);
@@ -433,6 +451,15 @@ public sealed partial class HomePage : ShellPage
                 "It can change your lights behind Orlum's back.", "Fix",
                 () => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice, Section: "conflicts"))));
         }
+        foreach (var d in devices.Where(d => d.Status == DeviceStatus.Ok))
+        {
+            if (App.Properties.GetEntry(d.Id, PropertyIds.BatteryLevel) is { HasValue: true, NumberValue: < LowBattery } level
+                && App.Properties.GetEntry(d.Id, PropertyIds.BatteryCharging)?.BoolValue != true)
+            {
+                var device = d;
+                items.Add(("LsWarnBrush", $"{d.Name}: battery {level.DisplayValue}", "Charge it soon.", "Open", () => App.Shell.OpenDevice(device)));
+            }
+        }
         foreach (var w in _warnings)
         {
             items.Add(("LsAccentBrush", "Orlum has a warning", w, "Look",
@@ -440,22 +467,6 @@ public sealed partial class HomePage : ShellPage
         }
 
         _attentionRows.Children.Clear();
-        if (items.Count == 0)
-        {
-            var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(16, 4, 16, 16) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var ok = new FontIcon { Glyph = Glyphs.Check, FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
-            ThemeBrushes.Bind(ok, IconElement.ForegroundProperty, "LsGoodBrush");
-            AutomationProperties.SetAccessibilityView(ok, AccessibilityView.Raw);
-            var texts = new StackPanel { Spacing = 2 };
-            texts.Children.Add(Text("LsBodyTextStyle", "Nothing needs attention"));
-            texts.Children.Add(Text("LsCaptionTextStyle", "Every device is working and nothing is in the way of your lights."));
-            row.Children.Add(ok);
-            Grid.SetColumn(texts, 1);
-            row.Children.Add(texts);
-            _attentionRows.Children.Add(row);
-        }
         foreach (var (severity, title, detail, action, go) in items.Take(4))
         {
             _attentionRows.Children.Add(Divider());
@@ -479,6 +490,11 @@ public sealed partial class HomePage : ShellPage
             _attentionRows.Children.Add(row);
         }
         _attentionCount.Text = items.Count > 0 ? items.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
+        if (_attention is not null && (_attention.Visibility == Visibility.Visible) != (items.Count > 0))
+        {
+            _attention.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Arrange(_lastWidth);
+        }
 
         var connected = devices.Count(d => d.Status == DeviceStatus.Ok);
         var count = connected == 1 ? "1 device connected" : $"{connected} devices connected";
@@ -488,164 +504,7 @@ public sealed partial class HomePage : ShellPage
         UpdateSwitch();
     }
 
-    // ------------------------------------------------------------------ status tiles with trends
 
-    /// <summary>One status tile: its reading, value text and trend line.</summary>
-    private sealed class Trend
-    {
-        public required string DeviceId { get; init; }
-        public required string PropertyId { get; init; }
-        public required TextBlock Value { get; init; }
-        public required TextBlock Unit { get; init; }
-        public required Polyline Line { get; init; }
-        public required Func<double, string> Format { get; init; }
-    }
-
-    private void RebuildTiles()
-    {
-        _tiles.Children.Clear();
-        _tiles.ColumnDefinitions.Clear();
-        _trends.Clear();
-        var devices = App.Store.Devices.Where(d => d.Status == DeviceStatus.Ok).ToList();
-
-        (string DeviceId, string PropertyId)? Find(string id) =>
-            devices.Select(d => (d.Id, Entry: App.Properties.GetEntry(d.Id, id))).Where(x => x.Entry is { HasValue: true })
-                .Select(x => ((string, string)?)(x.Id, id)).FirstOrDefault();
-
-        var tiles = new List<FrameworkElement>();
-        if (Find("temp.cpu") is { } cpu)
-        {
-            tiles.Add(TrendTile("Processor", "\uE950", cpu.DeviceId, cpu.PropertyId, " °C", v => $"{v:0}"));
-        }
-        if (Find("temp.gpu") is { } gpu)
-        {
-            tiles.Add(TrendTile("Graphics card", "\uE7F4", gpu.DeviceId, gpu.PropertyId, " °C", v => $"{v:0}"));
-        }
-        var fan = devices.SelectMany(d => App.Properties.GetSpecs(d.Id).Where(s => SensorHistory.IsFanRpm(s.Id))
-                .Select(s => (d.Id, s.Id, Entry: App.Properties.GetEntry(d.Id, s.Id))))
-            .FirstOrDefault(x => x.Entry is { NumberValue: > 0 });
-        if (fan.Entry is not null)
-        {
-            tiles.Add(TrendTile("Fans", "\uE895", fan.Item1, fan.Item2, " rpm", v => $"{v:N0}"));
-        }
-        var batteries = devices.Select(d => (Device: d, Entry: App.Properties.GetEntry(d.Id, PropertyIds.BatteryLevel)))
-            .Where(x => x.Entry is { NumberValue: not null })
-            .OrderBy(x => x.Entry!.NumberValue)
-            .ToList();
-        if (batteries.Count > 0)
-        {
-            tiles.Add(BatteryTile(batteries.Select(b => (b.Device, b.Entry!.NumberValue!.Value)).ToList()));
-        }
-
-        for (var i = 0; i < tiles.Count; i++)
-        {
-            _tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(tiles[i], i);
-            _tiles.Children.Add(tiles[i]);
-        }
-        _tiles.Visibility = tiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RedrawTrends();
-    }
-
-    private static StackPanel TileHead(string glyph, string label)
-    {
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var icon = new FontIcon { Glyph = glyph, FontSize = 14 };
-        ThemeBrushes.Bind(icon, IconElement.ForegroundProperty, "LsTextSecondaryBrush");
-        head.Children.Add(icon);
-        head.Children.Add(Text("LsCaptionTextStyle", label));
-        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
-        return head;
-    }
-
-    private Border TrendTile(string label, string glyph, string deviceId, string propertyId, string unit, Func<double, string> format)
-    {
-        var value = Text("LsBigNumberTextStyle");
-        value.FontSize = 24;
-        var unitText = Text("LsCaptionTextStyle", unit.Trim(), "LsTextTertiaryBrush");
-        unitText.VerticalAlignment = VerticalAlignment.Bottom;
-        unitText.Margin = new Thickness(4, 0, 0, 4);
-        var number = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        number.Children.Add(value);
-        number.Children.Add(unitText);
-
-        // The trend: 60 seconds drawn in a fixed 200 × 24 box that the Viewbox stretches to the tile's width.
-        var line = new Polyline { StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round };
-        ThemeBrushes.Bind(line, Shape.StrokeProperty, "LsAccentBrush");
-        var box = new Grid { Width = 200, Height = 24 };
-        box.Children.Add(line);
-        var view = new Viewbox { Child = box, Stretch = Stretch.Fill, Height = 24, Margin = new Thickness(0, 8, 0, 0) };
-        AutomationProperties.SetAccessibilityView(view, AccessibilityView.Raw);
-
-        var panel = new StackPanel();
-        panel.Children.Add(TileHead(glyph, label));
-        panel.Children.Add(number);
-        panel.Children.Add(view);
-        var tile = Surface(panel, new Thickness(16, 14, 16, 14));
-        AutomationProperties.SetName(tile, label);
-        _trends.Add(new Trend { DeviceId = deviceId, PropertyId = propertyId, Value = value, Unit = unitText, Line = line, Format = format });
-        return tile;
-    }
-
-    private static Border BatteryTile(List<(DeviceItem Device, double Percent)> batteries)
-    {
-        var (lowest, pct) = batteries[0];
-        var value = Text("LsBigNumberTextStyle", $"{pct:0}");
-        value.FontSize = 24;
-        var unit = Text("LsCaptionTextStyle", $"% · {lowest.Name}", "LsTextTertiaryBrush");
-        unit.VerticalAlignment = VerticalAlignment.Bottom;
-        unit.Margin = new Thickness(4, 0, 0, 4);
-        unit.TextTrimming = TextTrimming.CharacterEllipsis;
-        var number = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        number.Children.Add(value);
-        number.Children.Add(unit);
-        var others = Text("LsCaptionTextStyle",
-            batteries.Count > 1 ? string.Join(" · ", batteries.Skip(1).Take(2).Select(b => $"{b.Device.Name} {b.Percent:0}%")) : "The only device with a battery");
-        others.Margin = new Thickness(0, 9, 0, 0);
-        others.TextTrimming = TextTrimming.CharacterEllipsis;
-        others.TextWrapping = TextWrapping.NoWrap;
-        var panel = new StackPanel();
-        panel.Children.Add(TileHead(Glyphs.Battery, "Lowest battery"));
-        panel.Children.Add(number);
-        panel.Children.Add(others);
-        var tile = Surface(panel, new Thickness(16, 14, 16, 14));
-        AutomationProperties.SetName(tile, $"Lowest battery: {lowest.Name} {pct:0}%");
-        if (pct < 15)
-        {
-            ThemeBrushes.Bind(value, TextBlock.ForegroundProperty, "LsWarnBrush");
-        }
-        return tile;
-    }
-
-    private void RedrawTrends()
-    {
-        foreach (var t in _trends)
-        {
-            var live = App.Properties.GetEntry(t.DeviceId, t.PropertyId)?.NumberValue;
-            var window = SensorHistory.Shared.GetWindow(t.DeviceId, t.PropertyId, liveValue: live);
-            var current = live ?? window.Current;
-            t.Value.Text = current is { } v ? t.Format(v) : "–";
-            var points = new PointCollection();
-            if (window.Points.Count > 0 && window.Min is { } min && window.Max is { } max)
-            {
-                // Keep small wobbles small: at least a 10-unit (or 10 %) range.
-                var span = Math.Max(max - min, Math.Max(10, Math.Abs(max) * 0.1));
-                var mid = (max + min) / 2;
-                foreach (var p in window.Points)
-                {
-                    var x = p.OffsetSeconds / SensorHistory.WindowSeconds * 200;
-                    var y = 12 - (p.Value - mid) / span * 20;
-                    points.Add(new Windows.Foundation.Point(x, Math.Clamp(y, 1, 23)));
-                }
-                if (points.Count == 1)
-                {
-                    points.Add(new Windows.Foundation.Point(200, points[0].Y));
-                }
-            }
-            t.Line.Points = points;
-            AutomationProperties.SetName(t.Line, current is { } c ? $"{t.Format(c)}{t.Unit.Text}" : "No reading");
-        }
-    }
 
     // ------------------------------------------------------------------ devices
 
@@ -685,7 +544,6 @@ public sealed partial class HomePage : ShellPage
             UpdateCard(d);
         }
         _noDevices.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _devicesHeader.Caption = devices.Count == 0 ? null : "Select one for its settings.";
     }
 
     private void LayoutDeviceCards()
@@ -785,6 +643,19 @@ public sealed partial class HomePage : ShellPage
         return new DeviceCard { Root = root, Open = open, Detail = detail, Dots = dots, Power = power, Device = d };
     }
 
+    /// <summary>The device's own temperature ("36 °C"): the graphics card's or, for this PC, the processor's.</summary>
+    private static string? Temperature(DeviceItem d)
+    {
+        foreach (var id in new[] { "temp.gpu", "temp.cpu" })
+        {
+            if (App.Properties.GetEntry(d.Id, id) is { HasValue: true, NumberValue: { } v })
+            {
+                return string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{v:0} °C");
+            }
+        }
+        return null;
+    }
+
     private void UpdateCard(DeviceItem d)
     {
         if (!_cards.TryGetValue(d.Id, out var card))
@@ -804,15 +675,23 @@ public sealed partial class HomePage : ShellPage
         {
             detail = $"Battery {reading}";
         }
+        else if (Temperature(d) is { } temp)
+        {
+            detail = temp;
+        }
         else if (d.Zones.Count > 0)
         {
-            detail = DevicePreview.Describe(d.Source, App.Store.Effects);
+            // The switch already says the lights are off.
+            detail = d.Source is OffSource ? "" : DevicePreview.Describe(d.Source, App.Store.Effects);
         }
         else
         {
-            detail = d.Name;
+            // The model when it says more than the card's title ("NVIDIA GeForce RTX 5070 Ti", not "This PC (MS-7E59)").
+            var title = d.Kind == DeviceKinds.System ? "This PC" : NavigationModel.KindTitle(d.Kind);
+            detail = d.Name.Contains(title, StringComparison.OrdinalIgnoreCase) ? "" : d.Name;
         }
         card.Detail.Text = detail;
+        card.Detail.Visibility = detail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         card.Dots.Children.Clear();
         foreach (var c in LookColors.Distinct(LookColors.Sample(d.Source, 1f)).Take(3))
@@ -827,7 +706,7 @@ public sealed partial class HomePage : ShellPage
         _updating = false;
 
         var look = d.Zones.Count > 0 ? $", lights: {DevicePreview.Describe(d.Source, App.Store.Effects)}" : "";
-        AutomationProperties.SetName(card.Open, $"{NavigationModel.KindTitle(d.Kind)}, {d.Name}, {detail}{look}");
+        AutomationProperties.SetName(card.Open, string.Join(", ", new[] { NavigationModel.KindTitle(d.Kind), d.Name, detail }.Where(w => w.Length > 0)) + look);
     }
 
     // ------------------------------------------------------------------ scenes
@@ -923,10 +802,10 @@ public sealed partial class HomePage : ShellPage
     private void UpdateSwitch()
     {
         _updating = true;
-        MasterSwitch.IsEnabled = MasterLights.IsAvailable && !_switchBusy;
-        MasterSwitch.IsOn = MasterLights.IsOn;
+        _master.IsEnabled = MasterLights.IsAvailable && !_switchBusy;
+        _master.IsOn = MasterLights.IsOn;
         _updating = false;
-        ToolTipService.SetToolTip(MasterSwitch, MasterLights.IsAvailable ? null : "No device with lights is connected");
+        ToolTipService.SetToolTip(_master, MasterLights.IsAvailable ? null : "No device with lights is connected");
     }
 
     private async void OnMasterToggled(object sender, RoutedEventArgs e)
@@ -936,8 +815,8 @@ public sealed partial class HomePage : ShellPage
             return;
         }
         _switchBusy = true;
-        MasterSwitch.IsEnabled = false;
-        var on = MasterSwitch.IsOn;
+        _master.IsEnabled = false;
+        var on = _master.IsOn;
         if (on)
         {
             await MasterLights.TurnOnAsync();
@@ -956,7 +835,6 @@ public sealed partial class HomePage : ShellPage
     private void RebuildAll()
     {
         RebuildDevices();
-        RebuildTiles();
         RebuildScenes();
         UpdateNowShowing();
         UpdateStatus();
@@ -985,13 +863,19 @@ public sealed partial class HomePage : ShellPage
         {
             UpdateCard(d);
         }
-        if (_trends.Count == 0 || e.PropertyIds.Contains(PropertyIds.BatteryLevel))
+        if (e.PropertyIds.Contains(PropertyIds.BatteryLevel) || e.PropertyIds.Contains(PropertyIds.BatteryCharging))
         {
-            RebuildTiles();
+            UpdateStatus(); // a low battery needs attention
         }
     }
 
-    private void OnDescriptorsChanged(object? sender, string id) => RebuildTiles();
+    private void OnDescriptorsChanged(object? sender, string id)
+    {
+        if (App.Store.FindDevice(id) is { } d)
+        {
+            UpdateCard(d);
+        }
+    }
 
     private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e)
     {
