@@ -219,7 +219,7 @@ public sealed partial class DevicePage
             void Update()
             {
                 var isCharging = charging?.BoolValue == true;
-                value.Text = level.NumberValue is null ? "Unknown" : level.DisplayValue;
+                value.Text = level.Reading ?? "Unknown";
                 note.Text = isCharging ? "Charging" : level.NumberValue is < 15 ? "Low. Charge it soon." : charging is not null ? "Not charging" : "";
                 AutomationProperties.SetName(block, $"Battery {value.Text}{(note.Text.Length > 0 ? $", {note.Text.ToLowerInvariant()}" : "")}");
             }

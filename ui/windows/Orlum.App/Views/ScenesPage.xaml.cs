@@ -618,7 +618,7 @@ public sealed partial class ScenesPage : ShellPage
     private static Grid DeviceRow(DeviceItem d)
     {
         var lit = d.Source is not null and not OffSource;
-        var look = d.Status != DeviceStatus.Ok ? DeviceNotice.StatusWords(d.Status)
+        var look = d.Status != DeviceStatus.Ok ? DeviceNotice.StatusWords(d.Status, d.Kind, d.Id)
             : lit ? DevicePreview.Describe(d.Source, App.Store.Effects) : "Off";
 
         var iconBox = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(6) };
