@@ -63,6 +63,7 @@ public sealed partial class DevicePage
     {
         DisposeKeyboard();
         DisposeHeadset();
+        DisposeStrip();
         _partBindings.Dispose();
         _partBindings = new SectionBindings();
         _sideThrottle?.Dispose();
@@ -79,18 +80,19 @@ public sealed partial class DevicePage
     }
 
     /// <summary>The mouse, drawn-keyboard and headset layouts put the status in the header and the name in the subtitle.</summary>
-    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null || _headsetBuilt);
+    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null || _headsetBuilt || _stripView is not null);
 
     /// <summary>Header and hero: name in the subtitle, status in the header, a hint under the mouse picture.</summary>
     private void ApplyDeviceChrome()
     {
         var header = UsesHeaderChrome;
-        var keyboard = _keyboard is not null;
+        var keyboard = _keyboard is not null || _stripView is not null; // drawn instead of the catalog picture
         DeviceName.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
         Pills.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
         HeaderPills.Visibility = header ? Visibility.Visible : Visibility.Collapsed;
         ArtHint.Visibility = IsMouse && _device is not null && Art.ShowCallouts ? Visibility.Visible : Visibility.Collapsed;
         Art.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
+        HeroRow.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
         KeyboardHost.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
         if (!keyboard)
         {
@@ -468,7 +470,7 @@ public sealed partial class DevicePage
     /// Battery, lights (switch, quick colours, brightness, more options) and what the device is. Without the battery
     /// when the page already shows it beside the picture.
     /// </summary>
-    private Border BuildDeviceSide(DeviceItem device, Action moreLighting, bool battery = true)
+    private Border BuildDeviceSide(DeviceItem device, Action? moreLighting, bool battery = true)
     {
         var noun = NavigationModel.KindNoun(_kind);
         var Noun = char.ToUpperInvariant(noun[0]) + noun[1..];
@@ -556,7 +558,7 @@ public sealed partial class DevicePage
             Grid.SetColumn(_sideBrightnessText, 2);
             bRow.Children.Add(_sideBrightnessText);
             var more = new Button { Content = "More lighting options", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0) };
-            more.Click += (_, _) => moreLighting();
+            more.Click += (_, _) => moreLighting?.Invoke();
 
             _sideThrottle = new LatestWinsThrottle<Func<CancellationToken, Task>>(TimeSpan.FromMilliseconds(50), (work, ct) => work(ct),
                 ex => DispatcherQueue.TryEnqueue(() => App.Shell.ShowMessage(InfoBarSeverity.Warning, $"Couldn't change the {noun} lights", ex.Message)));
@@ -566,7 +568,10 @@ public sealed partial class DevicePage
             block.Children.Add(_sideLook);
             block.Children.Add(_sideSwatches);
             block.Children.Add(bRow);
-            block.Children.Add(more);
+            if (moreLighting is not null)
+            {
+                block.Children.Add(more);
+            }
             AutomationProperties.SetName(block, $"{Noun} lights");
             blocks.Add(block);
         }
@@ -646,6 +651,7 @@ public sealed partial class DevicePage
     private void UpdateSidePanel()
     {
         UpdateKeyboardPanel();
+        UpdateStripPanel();
         if (_device is null || _sideLights is null || _sideLook is null || _sideBrightness is null || _sideSwatches is null)
         {
             return;

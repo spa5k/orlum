@@ -313,8 +313,8 @@ public sealed partial class DevicePage
         return b;
     }
 
-    /// <summary>"+": any colour from a picker, painted when the user presses Paint.</summary>
-    private Button CustomColourButton()
+    /// <summary>"+": any colour from a picker, used when the user presses the button under it (Paint by default).</summary>
+    private Button CustomColourButton(Action<string, string>? use = null, string action = "Paint")
     {
         var picker = new ColorPicker
         {
@@ -327,13 +327,21 @@ public sealed partial class DevicePage
             IsHexInputVisible = true,
         };
         var flyout = new Flyout();
-        var paint = new Button { Content = "Paint", Style = S("AccentButtonStyle"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var paint = new Button { Content = action, Style = S("AccentButtonStyle"), HorizontalAlignment = HorizontalAlignment.Stretch };
         paint.Click += (_, _) =>
         {
             var c = picker.Color;
             flyout.Hide();
             var hex = ColorUtil.ToHex(c.R, c.G, c.B);
-            PaintKeys(hex, ColorNames.Describe(hex).ToLowerInvariant());
+            var name = ColorNames.Describe(hex).ToLowerInvariant();
+            if (use is not null)
+            {
+                use(hex, name);
+            }
+            else
+            {
+                PaintKeys(hex, name);
+            }
         };
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(picker);

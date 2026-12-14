@@ -277,6 +277,10 @@ public sealed partial class DevicePage : ShellPage
         {
             BuildHeadset(plan);
         }
+        else if (IsStrip)
+        {
+            BuildStrip(plan);
+        }
         else
         {
             Art.ShowCallouts = true;
@@ -381,6 +385,10 @@ public sealed partial class DevicePage : ShellPage
                 Kind = battery.NumberValue is < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
             });
         }
+        if (_stripView is not null && _device.Zones.Sum(z => z.LedCount) is var lights and > 0)
+        {
+            pills.Children.Add(new StatusPill { Text = lights == 1 ? "1 light" : $"{lights} lights", Kind = StatusKind.Neutral, ShowDot = false });
+        }
         if (_device.Zones.Count > 0 && !UsesHeaderChrome)
         {
             Pills.Children.Add(new StatusPill { Text = DevicePreview.Describe(_device.Source, App.Store.Effects), Kind = StatusKind.Accent, ShowDot = false });
@@ -469,6 +477,7 @@ public sealed partial class DevicePage : ShellPage
         }
         Art.ZoneColors = DevicePreview.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
         RenderKeyboardPreview(t);
+        RenderStripPreview(t);
         var lights = _device.Zones.Sum(z => z.LedCount);
         var text = DevicePreview.PreviewText(lights, _device.Source, App.Store.Effects);
         if (Art.PreviewDescription != text)
