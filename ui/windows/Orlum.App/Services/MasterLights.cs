@@ -81,13 +81,25 @@ public static class MasterLights
 
     private static async Task RestoreAsync(OrlumClient client, DeviceItem device, RememberedDeviceLighting look)
     {
+        if (await ApplyLookAsync(client, device, look.Source, look.Brightness) is { } r)
+        {
+            App.Shell.ReportMutation(r, "Lights on");
+        }
+    }
+
+    /// <summary>
+    /// Show <paramref name="source"/> on <paramref name="device"/> at <paramref name="brightness"/> (a colour, an effect
+    /// with its settings, or a built-in effect). Null when there is nothing to apply.
+    /// </summary>
+    public static async Task<MutationResult?> ApplyLookAsync(OrlumClient client, DeviceItem device, Source? source, float brightness)
+    {
         MutationResult? r = null;
-        switch (look.Source)
+        switch (source)
         {
             case StaticSource s when s.Colors.Count > 0:
                 if (s.Colors.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
                 {
-                    r = await client.SetColorAsync(device.Id, s.Colors[0], look.Brightness);
+                    r = await client.SetColorAsync(device.Id, s.Colors[0], brightness);
                 }
                 else
                 {
@@ -96,22 +108,55 @@ public static class MasterLights
                     {
                         if (DevicePreview.StaticZoneColors(device.Zones, s, z.Name) is { Count: > 0 } zc)
                         {
-                            r = await client.SetColorAsync($"zone:{device.Id}/{z.Name}", zc[0], look.Brightness);
+                            r = await client.SetColorAsync($"zone:{device.Id}/{z.Name}", zc[0], brightness);
                         }
                     }
                 }
                 break;
             case EffectSource e:
                 r = await client.SetEffectAsync(device.Id, e.EffectId,
-                    e.Params.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.Ordinal), look.Brightness);
+                    e.Params.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.Ordinal), brightness);
                 break;
             case HardwareModeSource h:
                 r = await client.SetModeAsync(device.Id, h.ModeName, h.Params);
                 break;
         }
-        if (r is not null)
+        return r;
+    }
+
+    // Each device's look before its own switch turned it off (Home), for this app session.
+    private static readonly Dictionary<string, (Source Source, float Brightness)> s_deviceBeforeOff = new(StringComparer.Ordinal);
+
+    /// <summary>Turn one device's lights off (remembering its look) or back on (that look, else warm white).</summary>
+    public static async Task SetDeviceOnAsync(DeviceItem device, bool on)
+    {
+        try
         {
-            App.Shell.ReportMutation(r, "Lights on");
+            var client = App.Connection.RequireClient();
+            MutationResult? r;
+            if (!on)
+            {
+                if (device.Source is { } src and not OffSource)
+                {
+                    s_deviceBeforeOff[device.Id] = (src, device.Brightness);
+                }
+                r = await client.OffAsync(device.Id);
+            }
+            else if (s_deviceBeforeOff.Remove(device.Id, out var before))
+            {
+                r = await ApplyLookAsync(client, device, before.Source, before.Brightness)
+                    ?? await client.SetColorAsync(device.Id, DefaultColor, DefaultBrightness);
+            }
+            else
+            {
+                r = await client.SetColorAsync(device.Id, DefaultColor, DefaultBrightness);
+            }
+            App.Shell.ReportMutation(r, on ? $"{device.Name} on" : $"{device.Name} off");
+            App.Shell.Announce(on ? $"{device.Name} lights on" : $"{device.Name} lights off");
+        }
+        catch (OrlumException ex)
+        {
+            App.Shell.ShowError(on ? $"Couldn't turn on {device.Name}" : $"Couldn't turn off {device.Name}", ex);
         }
     }
 }
