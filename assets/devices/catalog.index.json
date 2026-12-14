@@ -313,6 +313,30 @@
           "pid": "056a"
         }
       ]
+    },
+    {
+      "id": "shapes/mouse-basic",
+      "path": "shapes/mouse-basic/device.json",
+      "kind": "mouse",
+      "display_name": "Mouse",
+      "short_name": "Mouse",
+      "match": []
+    },
+    {
+      "id": "shapes/mouse-gaming",
+      "path": "shapes/mouse-gaming/device.json",
+      "kind": "mouse",
+      "display_name": "Mouse",
+      "short_name": "Mouse",
+      "match": []
+    },
+    {
+      "id": "shapes/mouse-mmo",
+      "path": "shapes/mouse-mmo/device.json",
+      "kind": "mouse",
+      "display_name": "Mouse",
+      "short_name": "Mouse",
+      "match": []
     }
   ]
 }

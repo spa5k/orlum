@@ -7,7 +7,7 @@
   "kind": "mouse",
   "images": {
     "hero": {
-      "aspect": 0.6,
+      "aspect": 1.1364,
       "tint": "theme",
       "light": {
         "svg": "hero.svg"
@@ -28,47 +28,27 @@
         "type": "path",
         "points": [
           [
-            0.5,
-            0.02
+            0.5882,
+            0.6247
           ],
           [
-            0.7778,
-            0.0467
+            0.6327,
+            0.5468
           ],
           [
-            0.9111,
-            0.32
+            0.6875,
+            0.4952
           ],
           [
-            0.9111,
-            0.6667
+            0.7525,
+            0.4646
           ],
           [
-            0.7778,
-            0.92
-          ],
-          [
-            0.5,
-            0.98
-          ],
-          [
-            0.2222,
-            0.92
-          ],
-          [
-            0.0889,
-            0.6667
-          ],
-          [
-            0.0889,
-            0.32
-          ],
-          [
-            0.2222,
-            0.0467
+            0.8278,
+            0.4603
           ]
         ],
-        "closed": true
+        "closed": false
       }
     }
   ],
@@ -77,8 +57,8 @@
       "id": "left",
       "label": "Left button",
       "anchor": [
-        0.2778,
-        0.2667
+        0.1629,
+        0.207
       ],
       "side": "left",
       "binds": "buttons.1"
@@ -87,8 +67,8 @@
       "id": "right",
       "label": "Right button",
       "anchor": [
-        0.7222,
-        0.2667
+        0.3792,
+        0.0767
       ],
       "side": "right",
       "binds": "buttons.2"
@@ -97,8 +77,8 @@
       "id": "wheel",
       "label": "Wheel button",
       "anchor": [
-        0.5,
-        0.2333
+        0.2379,
+        0.097
       ],
       "side": "top",
       "binds": "buttons.3"
@@ -107,8 +87,8 @@
       "id": "back",
       "label": "Back button",
       "anchor": [
-        0.0833,
-        0.6067
+        0.2329,
+        0.6597
       ],
       "side": "left",
       "binds": "buttons.4"
@@ -117,8 +97,8 @@
       "id": "forward",
       "label": "Forward button",
       "anchor": [
-        0.0833,
-        0.46
+        0.1336,
+        0.5412
       ],
       "side": "left",
       "binds": "buttons.5"
@@ -127,8 +107,8 @@
       "id": "dpi",
       "label": "Sensitivity (DPI)",
       "anchor": [
-        0.5,
-        0.41
+        0.3444,
+        0.1756
       ],
       "side": "right",
       "binds": "pointer.dpi"
@@ -138,6 +118,6 @@
     "spdx": "CC0-1.0",
     "author": "Orlum contributors",
     "source": "original, drawn for Orlum",
-    "notes": "Generic category illustration in theme token colours; no vendor art."
+    "notes": "Generic category illustration in theme token colours (3/4 view of a five-button mouse); no vendor art."
   }
 }

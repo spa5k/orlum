@@ -74,7 +74,14 @@ fn button_options() -> Vec<PropertyOption> {
 }
 
 /// Descriptors and initial values for a virtual device kind.
-pub(crate) fn specs_for(kind: VirtualKind) -> (Vec<PropertySpec>, BTreeMap<String, ParamValue>) {
+///
+/// `buttons` is how many buttons a mouse reports (ignored for other kinds): the first five are
+/// left, right, wheel, back and forward; with more than five, buttons 4 and up are a side grid
+/// ("Side button 1", "Side button 2", ...).
+pub(crate) fn specs_for(
+    kind: VirtualKind,
+    buttons: u32,
+) -> (Vec<PropertySpec>, BTreeMap<String, ParamValue>) {
     let mut specs = Vec::new();
     let mut values = BTreeMap::new();
     let mut set = |id: &str, v: ParamValue| {
@@ -104,14 +111,19 @@ pub(crate) fn specs_for(kind: VirtualKind) -> (Vec<PropertySpec>, BTreeMap<Strin
                 .with_unit(U::Hz)
                 .writable(P::Device),
             );
-            for (i, label) in BUTTON_LABELS.iter().enumerate() {
-                let n = u32::try_from(i + 1).unwrap_or(1);
+            for n in 1..=buttons {
+                let i = (n - 1) as usize;
+                let (label, default) = if buttons <= 5 || n <= 3 {
+                    (BUTTON_LABELS[i].to_owned(), BUTTON_DEFAULTS[i])
+                } else {
+                    (format!("Side button {}", n - 3), "none")
+                };
                 let id = ids::button_action(n);
                 specs.push(
-                    PropertySpec::enumeration(&id, G::Buttons, label, button_options())
+                    PropertySpec::enumeration(&id, G::Buttons, &label, button_options())
                         .writable(P::Device),
                 );
-                set(&id, ParamValue::Enum(BUTTON_DEFAULTS[i].to_owned()));
+                set(&id, ParamValue::Enum(default.to_owned()));
             }
             specs.push(
                 PropertySpec::number(

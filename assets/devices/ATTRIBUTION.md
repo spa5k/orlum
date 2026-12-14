@@ -16,7 +16,7 @@ Every entry in this catalog records where its art and metadata come from and und
 | `categories/light` | Light | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/microphone` | Microphone | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/motherboard` | Motherboard | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
-| `categories/mouse` | Mouse | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
+| `categories/mouse` | Mouse | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours (3/4 view of a five-button mouse); no vendor art. |
 | `categories/mousepad` | Mouse pad | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/other` | Device | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
 | `categories/speaker` | Speaker | own art | CC0-1.0 | Orlum contributors | original, drawn for Orlum | Generic category illustration in theme token colours; no vendor art. |
@@ -27,3 +27,6 @@ Every entry in this catalog records where its art and metadata come from and und
 | `nvidia/geforce-rtx-5070-ti` | NVIDIA GeForce RTX 5070 Ti | art from `categories/gpu` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. |
 | `pixart/sc900-pro` | SC900 Pro | art from `categories/mouse` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. |
 | `razer/seiren-v3-mini` | Razer Seiren V3 Mini | art from `categories/microphone` | CC0-1.0 | Orlum contributors | original metadata; art inherited from the category | Product name as plain text only; no vendor art. |
+| `shapes/mouse-basic` | Mouse | own art | CC0-1.0 | Orlum contributors | original, rendered for Orlum from a procedural 3D model | Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors. |
+| `shapes/mouse-gaming` | Mouse | own art | CC0-1.0 | Orlum contributors | original, rendered for Orlum from a procedural 3D model | Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors. |
+| `shapes/mouse-mmo` | Mouse | own art | CC0-1.0 | Orlum contributors | original, rendered for Orlum from a procedural 3D model | Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors. |

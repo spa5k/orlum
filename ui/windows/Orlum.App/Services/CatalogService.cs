@@ -286,6 +286,29 @@ public sealed class CatalogService : IDisposable
     public CatalogDevice ResolveDevice(string deviceId, string? model, string? kind) =>
         Resolve(CatalogQuery.FromDeviceId(deviceId, model, kind));
 
+    /// <summary>
+    /// Put a generic shape entry (<c>shapes/&lt;kind&gt;-&lt;shape&gt;</c>, e.g. <c>shapes/mouse-mmo</c>) in front of a device
+    /// that only matched its category, so it gets art for its type (chosen by the app from what the device reports).
+    /// A device matched to its own entry keeps it; an unknown shape id changes nothing.
+    /// </summary>
+    public CatalogDevice WithShape(CatalogDevice resolved, string? shapeId)
+    {
+        if (shapeId is null || resolved.MatchedBy != CatalogMatchKind.Kind || resolved.Chain.Any(s => s.Entry.Id == shapeId))
+        {
+            return resolved;
+        }
+        var roots = _roots;
+        for (var i = 0; i < roots.Count; i++)
+        {
+            if (roots[i].Get(shapeId) is { } e)
+            {
+                var step = new CatalogChainStep(e, roots[i].EntryDir(shapeId), roots[i].Dir, "shape");
+                return new CatalogDevice(CatalogMatchKind.Kind, [step, .. resolved.Chain]);
+            }
+        }
+        return resolved;
+    }
+
     /// <summary>The category entry for a kind (for kind pages and the dev page), falling back to <c>other</c>.</summary>
     public CatalogDevice ResolveKind(string kind) => Resolve(new CatalogQuery("", "", "", null, kind));
 

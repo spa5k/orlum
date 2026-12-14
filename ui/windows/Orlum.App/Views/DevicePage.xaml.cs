@@ -53,6 +53,7 @@ public sealed partial class DevicePage : ShellPage
         App.Properties.ValuesChanged += OnValuesChanged;
         App.Properties.PropertyRejected += OnPropertyRejected;
         App.Capabilities.Changed += OnCapabilitiesChanged;
+        App.Store.PropertyChanged += OnStoreChanged;
         SelectDevice(Request.DeviceId);
     }
 
@@ -64,6 +65,7 @@ public sealed partial class DevicePage : ShellPage
         App.Properties.ValuesChanged -= OnValuesChanged;
         App.Properties.PropertyRejected -= OnPropertyRejected;
         App.Capabilities.Changed -= OnCapabilitiesChanged;
+        App.Store.PropertyChanged -= OnStoreChanged;
         Detach();
         _preview?.Dispose();
         _bindings.Dispose();
@@ -112,15 +114,21 @@ public sealed partial class DevicePage : ShellPage
         _lighting?.Dispose();
         _lighting = null;
         _sectionBindings.Dispose();
+        DisposeMouse();
     }
 
     private void UpdatePicker(List<DeviceItem> devices)
     {
         _pickerUpdating = true;
-        DevicePicker.Items.Clear();
-        foreach (var d in devices)
+        // Only refill when the devices changed: clearing the items of an open or just-used ComboBox crashes XAML.
+        var ids = DevicePicker.Items.OfType<ComboBoxItem>().Select(i => (string?)i.Tag).ToList();
+        if (!ids.SequenceEqual(devices.Select(d => (string?)d.Id)))
         {
-            DevicePicker.Items.Add(new ComboBoxItem { Content = d.Name, Tag = d.Id });
+            DevicePicker.Items.Clear();
+            foreach (var d in devices)
+            {
+                DevicePicker.Items.Add(new ComboBoxItem { Content = d.Name, Tag = d.Id });
+            }
         }
         DevicePicker.SelectedIndex = devices.FindIndex(d => ReferenceEquals(d, _device));
         DevicePicker.Visibility = devices.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -132,7 +140,8 @@ public sealed partial class DevicePage : ShellPage
     {
         if (!_pickerUpdating && DevicePicker.SelectedItem is ComboBoxItem { Tag: string id })
         {
-            SelectDevice(id);
+            // Rebuild after the ComboBox has finished its own selection change.
+            DispatcherQueue.TryEnqueue(() => SelectDevice(id));
         }
     }
 
@@ -152,6 +161,7 @@ public sealed partial class DevicePage : ShellPage
                     _preview.Invalidate();
                 }
                 UpdatePills();
+                UpdateMouseSide();
                 break;
         }
     }
@@ -165,6 +175,15 @@ public sealed partial class DevicePage : ShellPage
     }
 
     private void OnCapabilitiesChanged(object? sender, EventArgs e) => Rebuild(force: true);
+
+    /// <summary>The mouse's lights panel names the scene that is on.</summary>
+    private void OnStoreChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LightingStore.ActiveProfile))
+        {
+            UpdateMouseSide();
+        }
+    }
 
     private void OnValuesChanged(object? sender, PropertyValuesChangedEventArgs e)
     {
@@ -219,11 +238,16 @@ public sealed partial class DevicePage : ShellPage
         _lighting = null;
         _sectionBindings.Dispose();
         _sectionBindings = new SectionBindings();
+        DisposeMouse();
         Sections.Children.Clear();
         PageLayout.ClearSections();
         HeroCard.Visibility = Visibility.Visible;
 
         var catalog = App.Catalog.ResolveDevice(d.Id, d.Model, d.Kind);
+        if (IsMouse)
+        {
+            catalog = App.Catalog.WithShape(catalog, MouseShape());
+        }
         Art.Device = catalog;
         Art.ZoneNames = ZoneNames(catalog);
         AutomationProperties.SetName(Art, $"{NavigationModel.KindTitle(_kind)} picture");
@@ -235,6 +259,11 @@ public sealed partial class DevicePage : ShellPage
         {
             Art.ShowCallouts = false;
             Sections.Children.Add(Spaced(DeviceNotice.Create(plan.EmptyOrStatusState!, plan.Mode, d.Status)));
+        }
+        else if (IsMouse)
+        {
+            Art.ShowCallouts = true;
+            BuildMouse(plan);
         }
         else
         {
@@ -254,6 +283,7 @@ public sealed partial class DevicePage : ShellPage
             }
         }
 
+        ApplyMouseChrome();
         UpdateCallouts();
         if (_preview is not null)
         {
@@ -279,6 +309,7 @@ public sealed partial class DevicePage : ShellPage
         Detach();
         _signature = null;
         HeroCard.Visibility = Visibility.Collapsed;
+        HeaderPills.Visibility = Visibility.Collapsed;
         Sections.Children.Clear();
         PageLayout.ClearSections();
         PageLayout.Subtitle = null;
@@ -296,7 +327,10 @@ public sealed partial class DevicePage : ShellPage
         }
         var catalogName = Art.Device?.MatchedBy is CatalogMatchKind.Model or CatalogMatchKind.VidPid ? Art.Device.DisplayName : null;
         DeviceName.Text = catalogName ?? _device.Name;
-        PageLayout.Subtitle = DevicePicker.Visibility == Visibility.Visible ? null : _device.Vendor is { Length: > 0 } v && !DeviceName.Text.Contains(v, StringComparison.OrdinalIgnoreCase) ? v : null;
+        var vendor = _device.Vendor is { Length: > 0 } v && !DeviceName.Text.Contains(v, StringComparison.OrdinalIgnoreCase) ? v : null;
+        PageLayout.Subtitle = IsMouse
+            ? string.Join(" · ", new[] { DeviceName.Text, vendor }.Where(s => !string.IsNullOrEmpty(s)))
+            : DevicePicker.Visibility == Visibility.Visible ? null : vendor;
         UpdatePills();
     }
 
@@ -307,7 +341,9 @@ public sealed partial class DevicePage : ShellPage
         {
             return;
         }
+        var pills = IsMouse ? HeaderPills : Pills;
         Pills.Children.Clear();
+        HeaderPills.Children.Clear();
         var id = _device.Id;
         var status = _device.Status;
         var connection = App.Properties.GetEntry(id, PropertyIds.ConnectionType);
@@ -322,17 +358,17 @@ public sealed partial class DevicePage : ShellPage
         {
             statusText = $"Connected · {connection.DisplayValue}";
         }
-        Pills.Children.Add(new StatusPill { Text = statusText, Kind = statusKind });
+        pills.Children.Add(new StatusPill { Text = statusText, Kind = statusKind });
         if (App.Properties.GetEntry(id, PropertyIds.BatteryLevel) is { Reading: { } reading } battery)
         {
             var charging = App.Properties.GetEntry(id, PropertyIds.BatteryCharging)?.BoolValue == true;
-            Pills.Children.Add(new StatusPill
+            pills.Children.Add(new StatusPill
             {
                 Text = $"Battery {reading}{(charging ? ", charging" : "")}",
                 Kind = battery.NumberValue is < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
             });
         }
-        if (_device.Zones.Count > 0)
+        if (_device.Zones.Count > 0 && !IsMouse)
         {
             Pills.Children.Add(new StatusPill { Text = DevicePreview.Describe(_device.Source, App.Store.Effects), Kind = StatusKind.Accent, ShowDot = false });
         }
@@ -387,6 +423,10 @@ public sealed partial class DevicePage : ShellPage
                     : entry.DisplayValue;
             }
         }
+        if (IsMouse)
+        {
+            MouseCalloutValues(values);
+        }
         Art.CalloutValues = values;
     }
 
@@ -429,6 +469,11 @@ public sealed partial class DevicePage : ShellPage
         Art.SelectedItemId = e.Id;
         if (e.Binds is not { } binds)
         {
+            return;
+        }
+        if (IsMouse && !binds.StartsWith("zone:", StringComparison.Ordinal) && _partBody is not null)
+        {
+            SelectPart(binds); // the card is right under the picture: no scrolling away from it
             return;
         }
         if (binds.StartsWith("zone:", StringComparison.Ordinal))

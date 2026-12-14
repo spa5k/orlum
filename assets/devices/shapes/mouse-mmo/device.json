@@ -1,0 +1,117 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "shapes/mouse-mmo",
+  "display_name": "Mouse",
+  "short_name": "Mouse",
+  "kind": "mouse",
+  "images": {
+    "hero": {
+      "aspect": 1.1595,
+      "tint": "none",
+      "light": {
+        "png": {
+          "1x": "hero-light-1x.png",
+          "2x": "hero-light-2x.png",
+          "4x": "hero-light-4x.png"
+        }
+      },
+      "dark": {
+        "png": {
+          "1x": "hero-dark-1x.png",
+          "2x": "hero-dark-2x.png",
+          "4x": "hero-dark-4x.png"
+        }
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.5585,
+            0.5716
+          ],
+          [
+            0.5919,
+            0.518
+          ],
+          [
+            0.6331,
+            0.4798
+          ],
+          [
+            0.6819,
+            0.455
+          ],
+          [
+            0.7384,
+            0.4457
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "left",
+      "label": "Left button",
+      "anchor": [
+        0.2369,
+        0.2432
+      ],
+      "side": "left",
+      "binds": "buttons.1"
+    },
+    {
+      "id": "right",
+      "label": "Right button",
+      "anchor": [
+        0.4014,
+        0.1452
+      ],
+      "side": "right",
+      "binds": "buttons.2"
+    },
+    {
+      "id": "wheel",
+      "label": "Wheel button",
+      "anchor": [
+        0.2901,
+        0.1645
+      ],
+      "side": "top",
+      "binds": "buttons.3"
+    },
+    {
+      "id": "side-grid",
+      "label": "Side buttons",
+      "anchor": [
+        0.2746,
+        0.552
+      ],
+      "side": "left",
+      "binds": "buttons.4"
+    },
+    {
+      "id": "dpi",
+      "label": "Sensitivity (DPI)",
+      "anchor": [
+        0.3751,
+        0.2283
+      ],
+      "side": "right",
+      "binds": "pointer.dpi"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Orlum contributors",
+    "source": "original, rendered for Orlum from a procedural 3D model",
+    "notes": "Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors."
+  }
+}

@@ -261,7 +261,7 @@ pub(crate) fn build_device_info(
         keepalive_interval: spec.keepalive_ms.map(Duration::from_millis),
         model: None,
         firmware_version: super::props::firmware_for(spec.kind),
-        properties: super::props::specs_for(spec.kind).0,
+        properties: super::props::specs_for(spec.kind, spec.button_count()).0,
     };
 
     info.validate()?;

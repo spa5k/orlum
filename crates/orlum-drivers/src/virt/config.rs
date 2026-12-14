@@ -14,6 +14,10 @@ pub const STRIP_MIN_LEDS: usize = 1;
 pub const STRIP_MAX_LEDS: usize = 300;
 /// Default LED count for a virtual strip.
 pub const STRIP_DEFAULT_LEDS: usize = 60;
+/// Default number of buttons on a virtual mouse (left, right, wheel, back, forward).
+pub const MOUSE_DEFAULT_BUTTONS: u32 = 5;
+/// Most buttons a virtual mouse can have (an MMO mouse: three on top and a 12-key side grid).
+pub const MOUSE_MAX_BUTTONS: u32 = 16;
 /// Default minimum frame interval in milliseconds for virtual devices.
 pub const DEFAULT_MIN_FRAME_INTERVAL_MS: u64 = 16;
 
@@ -154,6 +158,9 @@ pub struct VirtualDeviceSpec {
     pub leds: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<OutputFormat>,
+    /// Mouse only: how many buttons it reports (1-16, default 5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buttons: Option<u32>,
     #[serde(default = "default_true")]
     pub direct: bool,
     #[serde(default = "default_min_frame_interval_ms")]
@@ -169,6 +176,14 @@ pub struct VirtualDeviceSpec {
 }
 
 impl VirtualDeviceSpec {
+    /// Buttons this device reports: the configured count for a mouse, none for other kinds.
+    pub fn button_count(&self) -> u32 {
+        match self.kind {
+            VirtualKind::Mouse => self.buttons.unwrap_or(MOUSE_DEFAULT_BUTTONS),
+            _ => 0,
+        }
+    }
+
     /// Construct a virtual device spec with default settings for `kind`.
     pub fn new(kind: VirtualKind) -> Self {
         Self {
@@ -177,6 +192,7 @@ impl VirtualDeviceSpec {
             name: None,
             leds: None,
             format: None,
+            buttons: None,
             direct: true,
             min_frame_interval_ms: DEFAULT_MIN_FRAME_INTERVAL_MS,
             keepalive_ms: None,
@@ -229,6 +245,21 @@ impl VirtualConfig {
 
         for (idx, spec) in specs.iter().enumerate() {
             let ordinal = kind_ordinals.next(spec.kind);
+
+            if let Some(buttons) = spec.buttons {
+                if spec.kind != VirtualKind::Mouse {
+                    return Err(Error::invalid_params(format!(
+                        "virtual device entry {idx} (kind '{}'): 'buttons' is only valid for kind 'mouse'",
+                        spec.kind
+                    )));
+                }
+                if !(1..=MOUSE_MAX_BUTTONS).contains(&buttons) {
+                    return Err(Error::invalid_params(format!(
+                        "virtual mouse entry {idx}: buttons {buttons} is out of range (1-{MOUSE_MAX_BUTTONS})"
+                    ))
+                    .with_hint(format!("A virtual mouse has 1 to {MOUSE_MAX_BUTTONS} buttons.")));
+                }
+            }
 
             if spec.kind != VirtualKind::Strip {
                 if spec.leds.is_some() {
