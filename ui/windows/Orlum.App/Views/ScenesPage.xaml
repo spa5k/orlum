@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Scenes (task 4.8, design D4): every scene with icon, name and preview, the current one marked; switch, save,
-    update with confirmation, rename, icon, reorder (drag, Alt+Up/Down) and delete with confirmation. Starter scenes
-    when the list is empty. No automations. Built in code (ScenesPage.xaml.cs).
+    Scenes (task 4.8, design D4; layout from design sample "Scenes B"): the scene list beside the selected scene's
+    details; switch, save, update with confirmation, rename, icon, reorder (drag, Alt+Up/Down) and delete with
+    confirmation. Starter scenes when the list is empty. No automations. Built in code (ScenesPage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.ScenesPage"
@@ -12,15 +12,19 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
-    <controls:PageScaffold x:Name="PageLayout" Title="Scenes" Subtitle="One click sets all your lights.">
+    <controls:PageScaffold x:Name="PageLayout" Title="Scenes" Subtitle="Save how your lights look and switch back to it any time." ContentMaxWidth="1180">
         <controls:PageScaffold.HeaderContent>
-            <Button x:Name="NewSceneButton" Style="{StaticResource AccentButtonStyle}" Click="OnNewSceneClicked"
-                    AutomationProperties.Name="New scene" AutomationProperties.HelpText="Save how all your lights look right now as a scene">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE710;" FontSize="14" />
-                    <TextBlock Text="New scene" />
-                </StackPanel>
-            </Button>
+            <StackPanel Orientation="Horizontal" Spacing="20">
+                <ToggleSwitch x:Name="MasterSwitch" OnContent="Lights on" OffContent="Lights off" MinWidth="0" VerticalAlignment="Center"
+                              AutomationProperties.Name="All lights" Toggled="OnMasterToggled" />
+                <Button x:Name="NewSceneButton" Style="{StaticResource AccentButtonStyle}" Click="OnNewSceneClicked"
+                        AutomationProperties.Name="New scene" AutomationProperties.HelpText="Save how all your lights look right now as a scene">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock Text="New scene" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </controls:PageScaffold.HeaderContent>
         <StackPanel x:Name="Sections" />
     </controls:PageScaffold>

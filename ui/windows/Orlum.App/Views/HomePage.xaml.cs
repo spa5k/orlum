@@ -35,7 +35,6 @@ public sealed partial class HomePage : ShellPage
 {
     private const double SideBySideWidth = 820;
     private static readonly TimeSpan BrightnessThrottle = TimeSpan.FromMilliseconds(120);
-    private static readonly NormalizedPoint[] SampleLayout = EffectPreview.BuildLinearLayout(5);
 
     private readonly HashSet<DeviceItem> _watched = [];
     private readonly LatestWinsThrottle<float> _brightnessThrottle;
@@ -304,13 +303,13 @@ public sealed partial class HomePage : ShellPage
         }
 
         // Colours: the scene's own preview, else what the first lit device shows, as solid swatches.
-        var colours = shown.SelectMany(d => SampleColors(d.Source, 1f)).ToList();
+        var colours = shown.SelectMany(d => LookColors.Sample(d.Source, 1f)).ToList();
         if (colours.Count == 0 && scene is not null)
         {
             colours = SceneService.PreviewColors(scene, 8).ToList();
         }
         _palette.Children.Clear();
-        foreach (var c in Distinct(colours).Take(5))
+        foreach (var c in LookColors.Distinct(colours).Take(5))
         {
             var sw = new Border { Width = 44, Height = 28, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(c), BorderThickness = new Thickness(1) };
             ThemeBrushes.Bind(sw, Border.BorderBrushProperty, "LsCardStrokeBrush");
@@ -357,59 +356,6 @@ public sealed partial class HomePage : ShellPage
             tcs.SetResult(work());
         }
         return tcs.Task;
-    }
-
-    /// <summary>
-    /// The colours a look shows, at full strength: sampled over a few seconds (so a breathing effect is not caught at
-    /// its dimmest) keeping the brightest moment of each light.
-    /// </summary>
-    private static List<Color> SampleColors(Source? source, float brightness)
-    {
-        if (source is null or OffSource)
-        {
-            return [];
-        }
-        var best = new Color[SampleLayout.Length];
-        for (var t = 0.0; t < 4.0; t += 0.25)
-        {
-            var frame = EffectPreview.RenderSource(source, brightness, SampleLayout, t);
-            for (var i = 0; i < frame.Length && i < best.Length; i++)
-            {
-                var c = frame[i];
-                if (Math.Max(c.R, Math.Max(c.G, c.B)) > Math.Max(best[i].R, Math.Max(best[i].G, best[i].B)))
-                {
-                    best[i] = Color.FromArgb(255, c.R, c.G, c.B);
-                }
-            }
-        }
-        return best.ToList();
-    }
-
-    /// <summary>Scale a colour up so its strongest channel is full: the hue people chose, not how bright it is now.</summary>
-    private static Color Full(Color c)
-    {
-        var max = Math.Max(c.R, Math.Max(c.G, c.B));
-        if (max is 0 or 255)
-        {
-            return c;
-        }
-        var k = 255.0 / max;
-        return Color.FromArgb(255, (byte)Math.Min(255, c.R * k), (byte)Math.Min(255, c.G * k), (byte)Math.Min(255, c.B * k));
-    }
-
-    /// <summary>Drop near-duplicate and black colours, keeping the order; the rest at full strength.</summary>
-    private static List<Color> Distinct(IEnumerable<Color> colours)
-    {
-        var kept = new List<Color>();
-        foreach (var c in colours.Where(c => c.R + c.G + c.B >= 24).Select(Full))
-        {
-            if (c.R + c.G + c.B < 24 || kept.Any(k => Math.Abs(k.R - c.R) + Math.Abs(k.G - c.G) + Math.Abs(k.B - c.B) < 60))
-            {
-                continue;
-            }
-            kept.Add(c);
-        }
-        return kept;
     }
 
     // ------------------------------------------------------------------ needs attention
@@ -869,7 +815,7 @@ public sealed partial class HomePage : ShellPage
         card.Detail.Text = detail;
 
         card.Dots.Children.Clear();
-        foreach (var c in Distinct(SampleColors(d.Source, 1f)).Take(3))
+        foreach (var c in LookColors.Distinct(LookColors.Sample(d.Source, 1f)).Take(3))
         {
             var dot = new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(c) };
             card.Dots.Children.Add(dot);
@@ -898,7 +844,7 @@ public sealed partial class HomePage : ShellPage
             }
             var active = scene.Name == App.Store.ActiveProfile;
             var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Width = 44 };
-            foreach (var c in Distinct(SceneService.PreviewColors(scene, 8)).Take(3))
+            foreach (var c in LookColors.Distinct(SceneService.PreviewColors(scene, 8)).Take(3))
             {
                 dots.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(c) });
             }
