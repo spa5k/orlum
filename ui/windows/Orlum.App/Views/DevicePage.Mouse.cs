@@ -62,6 +62,7 @@ public sealed partial class DevicePage
     private void DisposeMouse()
     {
         DisposeKeyboard();
+        DisposeHeadset();
         _partBindings.Dispose();
         _partBindings = new SectionBindings();
         _sideThrottle?.Dispose();
@@ -77,8 +78,8 @@ public sealed partial class DevicePage
         _partBody = null;
     }
 
-    /// <summary>The mouse and drawn-keyboard layouts put the status in the header and the name in the subtitle.</summary>
-    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null);
+    /// <summary>The mouse, drawn-keyboard and headset layouts put the status in the header and the name in the subtitle.</summary>
+    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null || _headsetBuilt);
 
     /// <summary>Header and hero: name in the subtitle, status in the header, a hint under the mouse picture.</summary>
     private void ApplyDeviceChrome()
@@ -95,7 +96,8 @@ public sealed partial class DevicePage
         {
             KeyboardHost.Content = null;
         }
-        Art.ArtHeight = 300;
+        Art.ArtHeight = _headsetBuilt ? 230 : 300;
+        ApplyHeroLayout();
     }
 
     // ------------------------------------------------------------------ layout
@@ -462,15 +464,18 @@ public sealed partial class DevicePage
 
     // ------------------------------------------------------------------ side panel
 
-    /// <summary>Battery, lights (switch, quick colours, brightness, more options) and what the device is.</summary>
-    private Border BuildDeviceSide(DeviceItem device, Action moreLighting)
+    /// <summary>
+    /// Battery, lights (switch, quick colours, brightness, more options) and what the device is. Without the battery
+    /// when the page already shows it beside the picture.
+    /// </summary>
+    private Border BuildDeviceSide(DeviceItem device, Action moreLighting, bool battery = true)
     {
         var noun = NavigationModel.KindNoun(_kind);
         var Noun = char.ToUpperInvariant(noun[0]) + noun[1..];
         var panel = new StackPanel();
         var blocks = new List<FrameworkElement>();
 
-        if (App.Properties.GetEntry(device.Id, PropertyIds.BatteryLevel) is { } level)
+        if (battery && App.Properties.GetEntry(device.Id, PropertyIds.BatteryLevel) is { } level)
         {
             var charging = App.Properties.GetEntry(device.Id, PropertyIds.BatteryCharging);
             var value = new TextBlock { Style = S("LsBodyStrongTextStyle") };
@@ -599,7 +604,7 @@ public sealed partial class DevicePage
             panel.Children.Add(blocks[i]);
         }
         var card = Surface(panel, new Thickness(20, 18, 20, 20));
-        AutomationProperties.SetName(card, "Battery and lights");
+        AutomationProperties.SetName(card, battery ? "Battery and lights" : "Lights");
         return card;
     }
 

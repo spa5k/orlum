@@ -248,6 +248,10 @@ public sealed partial class DevicePage : ShellPage
         {
             catalog = App.Catalog.WithShape(catalog, MouseShape());
         }
+        else if (IsHeadset)
+        {
+            catalog = App.Catalog.WithShape(catalog, HeadsetShape);
+        }
         Art.Device = catalog;
         Art.ZoneNames = ZoneNames(catalog);
         AutomationProperties.SetName(Art, $"{NavigationModel.KindTitle(_kind)} picture");
@@ -268,6 +272,10 @@ public sealed partial class DevicePage : ShellPage
         else if (KeyboardKeys() is { } keys)
         {
             BuildKeyboard(plan, keys);
+        }
+        else if (IsHeadset)
+        {
+            BuildHeadset(plan);
         }
         else
         {
