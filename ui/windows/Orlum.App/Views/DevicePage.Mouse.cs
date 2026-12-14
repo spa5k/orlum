@@ -493,7 +493,7 @@ public sealed partial class DevicePage
             {
                 var pct = level.NumberValue;
                 var isCharging = charging?.BoolValue == true;
-                value.Text = pct is null ? "Unknown" : level.DisplayValue;
+                value.Text = level.Reading ?? "Unknown";
                 bar.Value = pct ?? 0;
                 note.Text = isCharging ? "Charging" : pct is < 15 ? "Low battery. Charge it soon." : charging is not null ? "Not charging" : "";
                 note.Visibility = note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
