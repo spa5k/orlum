@@ -315,6 +315,14 @@
       ]
     },
     {
+      "id": "shapes/headset-gaming",
+      "path": "shapes/headset-gaming/device.json",
+      "kind": "headset",
+      "display_name": "Headset",
+      "short_name": "Headset",
+      "match": []
+    },
+    {
       "id": "shapes/mouse-basic",
       "path": "shapes/mouse-basic/device.json",
       "kind": "mouse",

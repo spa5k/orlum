@@ -6,7 +6,8 @@
     other kind. Built from data (design D5, D6): the catalog picture with callouts and a light preview, then one
     section per data group the device has, or the shared "can't control this yet" / status notice. The Mouse uses the
     "Mouse B+C" layout (DevicePage.Mouse.cs): the part chosen on the picture and the settings beside battery and lights. A keyboard
-    whose lights are named after its keys is drawn and painted key by key (DevicePage.Keyboard.cs).
+    whose lights are named after its keys is drawn and painted key by key (DevicePage.Keyboard.cs). The Headset shows
+    its battery, sound and microphone beside the picture, then its settings in tabs (DevicePage.Headset.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.DevicePage"
@@ -24,7 +25,16 @@
         <StackPanel>
             <controls:Card x:Name="HeroCard">
                 <StackPanel Spacing="12">
-                    <controls:DeviceArt x:Name="Art" ArtHeight="260" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
+                    <!-- The headset puts what it is doing (battery, sound, microphone) beside a smaller picture. -->
+                    <Grid x:Name="HeroRow" ColumnSpacing="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <controls:DeviceArt x:Name="Art" ArtHeight="260" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
+                        <ContentControl x:Name="HeroSide" Grid.Column="1" Visibility="Collapsed" IsTabStop="False"
+                                        VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
+                    </Grid>
                     <ContentControl x:Name="KeyboardHost" Visibility="Collapsed" IsTabStop="False"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
                     <TextBlock x:Name="DeviceName" Style="{StaticResource LsSectionTitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />

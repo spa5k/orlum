@@ -44,8 +44,9 @@ A live device is resolved in this order. The first hit wins.
 5. `categories/other`.
 
 Shapes give a device without its own entry art that matches what it has. They take no
-`match` keys and cannot inherit. The UI chooses the shape. Today only mice have shapes,
-chosen by how many `buttons.<n>.action` properties the mouse reports:
+`match` keys and cannot inherit. The UI chooses the shape. A headset uses
+`shapes/headset-gaming` (a 3/4 view with a boom microphone and a light ring on the ear
+cup). Mice choose by how many `buttons.<n>.action` properties the mouse reports:
 
 | Buttons | Shape |
 | --- | --- |
@@ -56,7 +57,9 @@ chosen by how many `buttons.<n>.action` properties the mouse reports:
 
 A shape's art either follows the theme (`tint: theme`) or is a full-colour render with
 both a `light` and a `dark` variant. The mouse shapes are PNG renders of a 3D model
-(`tint: none`). To use a photo for a real product, add a `<vendor>/<model>` entry with
+(`tint: none`), made with `tools/art/mouse_render.py` and `install_mouse_render.py`; the
+headset shape comes from `tools/art/headset_render.py` and `install_headset_render.py`
+the same way. To use a photo for a real product, add a `<vendor>/<model>` entry with
 its own PNGs and callout anchors.
 
 `model` is an optional field on device records. A driver sets it when the VID and PID

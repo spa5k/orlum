@@ -1,0 +1,179 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "shapes/headset-gaming",
+  "display_name": "Headset",
+  "short_name": "Headset",
+  "kind": "headset",
+  "images": {
+    "hero": {
+      "aspect": 0.81,
+      "tint": "none",
+      "light": {
+        "png": {
+          "1x": "hero-light-1x.png",
+          "2x": "hero-light-2x.png",
+          "4x": "hero-light-4x.png"
+        }
+      },
+      "dark": {
+        "png": {
+          "1x": "hero-dark-1x.png",
+          "2x": "hero-dark-2x.png",
+          "4x": "hero-dark-4x.png"
+        }
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.1083,
+            0.7349
+          ],
+          [
+            0.1106,
+            0.7067
+          ],
+          [
+            0.1172,
+            0.681
+          ],
+          [
+            0.1279,
+            0.6592
+          ],
+          [
+            0.1421,
+            0.6424
+          ],
+          [
+            0.1592,
+            0.6313
+          ],
+          [
+            0.1782,
+            0.6266
+          ],
+          [
+            0.1982,
+            0.6285
+          ],
+          [
+            0.2182,
+            0.6368
+          ],
+          [
+            0.2372,
+            0.6513
+          ],
+          [
+            0.2542,
+            0.671
+          ],
+          [
+            0.2684,
+            0.6952
+          ],
+          [
+            0.2791,
+            0.7225
+          ],
+          [
+            0.2858,
+            0.7515
+          ],
+          [
+            0.288,
+            0.7809
+          ],
+          [
+            0.2858,
+            0.8091
+          ],
+          [
+            0.2791,
+            0.8348
+          ],
+          [
+            0.2684,
+            0.8566
+          ],
+          [
+            0.2542,
+            0.8734
+          ],
+          [
+            0.2372,
+            0.8845
+          ],
+          [
+            0.2182,
+            0.8892
+          ],
+          [
+            0.1982,
+            0.8873
+          ],
+          [
+            0.1782,
+            0.879
+          ],
+          [
+            0.1592,
+            0.8645
+          ],
+          [
+            0.1421,
+            0.8448
+          ],
+          [
+            0.1279,
+            0.8206
+          ],
+          [
+            0.1172,
+            0.7934
+          ],
+          [
+            0.1106,
+            0.7643
+          ]
+        ],
+        "closed": true
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "battery",
+      "label": "Battery",
+      "anchor": [
+        0.1851,
+        0.8548
+      ],
+      "side": "left",
+      "binds": "battery.level"
+    },
+    {
+      "id": "mic",
+      "label": "Microphone",
+      "anchor": [
+        0.6016,
+        0.9356
+      ],
+      "side": "bottom",
+      "binds": "mic.mute"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Orlum contributors",
+    "source": "original, rendered for Orlum from a procedural 3D model",
+    "notes": "Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors."
+  }
+}
