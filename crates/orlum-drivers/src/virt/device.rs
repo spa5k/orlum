@@ -34,7 +34,12 @@ impl VirtualDevice {
         fault: Option<VirtualFault>,
         recorder: DeviceRecorder,
     ) -> Self {
-        let (_, values) = props::specs_for(kind);
+        let buttons = info
+            .properties
+            .iter()
+            .filter(|p| orlum_core::property::ids::is_button_action(&p.id))
+            .count();
+        let (_, values) = props::specs_for(kind, u32::try_from(buttons).unwrap_or(0));
         let salt = fnv1a_64(info.id.to_string().as_bytes());
         Self {
             info,

@@ -24,9 +24,18 @@ pub fn kind_names() -> Vec<&'static str> {
     DeviceKind::ALL.iter().map(|k| k.as_str()).collect()
 }
 
+/// Folder of generic shape entries (`shapes/<kind>-<shape>`): art for a type of device
+/// (a basic mouse, an MMO mouse), chosen by the app from what the device reports.
+pub const SHAPES: &str = "shapes";
+
 /// Whether `id` names a category entry, and its kind.
 pub fn category_kind(id: &str) -> Option<&str> {
     id.strip_prefix(CATEGORIES)?.strip_prefix('/')
+}
+
+/// Whether `id` names a shape entry, and its folder name (`mouse-basic`).
+pub fn shape_name(id: &str) -> Option<&str> {
+    id.strip_prefix(SHAPES)?.strip_prefix('/')
 }
 
 /// Run every rule over a loaded catalog.
@@ -296,6 +305,62 @@ fn check_id_layout(id: &str, kinds: &[&str], report: &mut Report) {
     }
 }
 
+/// A shape is generic art like a category: no match keys, no inheritance, a theme-tinted
+/// hero image, and a folder named `<kind>-<shape>`.
+fn check_shape(id: &str, shape: &str, e: &Entry, report: &mut Report) {
+    let f = Some(DEVICE_JSON);
+    if !shape
+        .strip_prefix(e.kind.as_str())
+        .is_some_and(|rest| rest.starts_with('-') && rest.len() > 1)
+    {
+        report.problem(
+            id,
+            f,
+            Some("kind"),
+            "kind",
+            format!(
+                "a shape's folder is '<kind>-<shape>' (e.g. '{}-basic')",
+                e.kind
+            ),
+        );
+    }
+    if !e.matches.is_empty() {
+        report.problem(
+            id,
+            f,
+            Some("match"),
+            "match",
+            "shape entries are chosen by the app from the device's features and take no match keys",
+        );
+    }
+    if e.inherits.is_some() {
+        report.problem(
+            id,
+            f,
+            Some("inherits"),
+            "inherits",
+            "shape entries cannot inherit",
+        );
+    }
+    match &e.images.hero {
+        None => report.problem(
+            id,
+            f,
+            Some("images.hero"),
+            "category_image",
+            "a shape needs a hero image",
+        ),
+        Some(s) if s.tint != Tint::Theme && s.dark.is_none() => report.problem(
+            id,
+            f,
+            Some("images.hero.dark"),
+            "category_image",
+            "shape art either follows the theme (tint 'theme') or has both a light and a dark variant",
+        ),
+        Some(_) => {}
+    }
+}
+
 fn check_entry(
     catalog: &Catalog,
     id: &str,
@@ -393,6 +458,8 @@ fn check_entry(
                 "a category needs a generic zone layout (`\"zone\": \"*\"`)",
             );
         }
+    } else if let Some(shape) = shape_name(id) {
+        check_shape(id, shape, e, report);
     } else if e.matches.is_empty() {
         report.problem(
             id,

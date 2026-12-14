@@ -1,0 +1,97 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "shapes/mouse-basic",
+  "display_name": "Mouse",
+  "short_name": "Mouse",
+  "kind": "mouse",
+  "images": {
+    "hero": {
+      "aspect": 1.194,
+      "tint": "none",
+      "light": {
+        "png": {
+          "1x": "hero-light-1x.png",
+          "2x": "hero-light-2x.png",
+          "4x": "hero-light-4x.png"
+        }
+      },
+      "dark": {
+        "png": {
+          "1x": "hero-dark-1x.png",
+          "2x": "hero-dark-2x.png",
+          "4x": "hero-dark-4x.png"
+        }
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.5598,
+            0.58
+          ],
+          [
+            0.596,
+            0.5146
+          ],
+          [
+            0.6404,
+            0.4706
+          ],
+          [
+            0.6933,
+            0.4445
+          ],
+          [
+            0.7544,
+            0.4398
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "left",
+      "label": "Left button",
+      "anchor": [
+        0.2457,
+        0.2478
+      ],
+      "side": "left",
+      "binds": "buttons.1"
+    },
+    {
+      "id": "right",
+      "label": "Right button",
+      "anchor": [
+        0.4224,
+        0.1375
+      ],
+      "side": "right",
+      "binds": "buttons.2"
+    },
+    {
+      "id": "wheel",
+      "label": "Wheel button",
+      "anchor": [
+        0.3049,
+        0.1604
+      ],
+      "side": "top",
+      "binds": "buttons.3"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Orlum contributors",
+    "source": "original, rendered for Orlum from a procedural 3D model",
+    "notes": "Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors."
+  }
+}
