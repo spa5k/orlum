@@ -64,6 +64,7 @@ public sealed partial class DevicePage
         DisposeKeyboard();
         DisposeHeadset();
         DisposeStrip();
+        DisposeGpu();
         _partBindings.Dispose();
         _partBindings = new SectionBindings();
         _sideThrottle?.Dispose();
@@ -80,7 +81,7 @@ public sealed partial class DevicePage
     }
 
     /// <summary>The mouse, drawn-keyboard and headset layouts put the status in the header and the name in the subtitle.</summary>
-    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null || _headsetBuilt || _stripView is not null);
+    private bool UsesHeaderChrome => _device is not null && (IsMouse || _keyboard is not null || _headsetBuilt || _gpuBuilt || _stripView is not null);
 
     /// <summary>Header and hero: name in the subtitle, status in the header, a hint under the mouse picture.</summary>
     private void ApplyDeviceChrome()
@@ -90,7 +91,7 @@ public sealed partial class DevicePage
         DeviceName.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
         Pills.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
         HeaderPills.Visibility = header ? Visibility.Visible : Visibility.Collapsed;
-        ArtHint.Visibility = IsMouse && _device is not null && Art.ShowCallouts ? Visibility.Visible : Visibility.Collapsed;
+        ArtHint.Visibility = IsMouse && _device is not null && Art.ShowCallouts && MouseParts().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Art.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
         HeroRow.Visibility = keyboard ? Visibility.Collapsed : Visibility.Visible;
         KeyboardHost.Visibility = keyboard ? Visibility.Visible : Visibility.Collapsed;
@@ -98,7 +99,7 @@ public sealed partial class DevicePage
         {
             KeyboardHost.Content = null;
         }
-        Art.ArtHeight = _headsetBuilt ? 230 : 300;
+        Art.ArtHeight = _gpuBuilt ? 200 : _headsetBuilt ? 230 : 300;
         ApplyHeroLayout();
     }
 
@@ -186,12 +187,12 @@ public sealed partial class DevicePage
 
     /// <summary>
     /// Art for the type of mouse, from the buttons it reports: up to 3 is a basic mouse, 9 or more an MMO mouse with
-    /// a side grid, anything between a gaming mouse with thumb buttons. A mouse that reports no buttons gets the
-    /// category's art; a mouse with its own catalog entry keeps it.
+    /// a side grid, anything between (or a mouse that doesn't say) a gaming mouse with thumb buttons. A mouse with its
+    /// own picture in the catalog keeps it.
     /// </summary>
     private string? MouseShape() => MouseButtonCount() switch
     {
-        0 => null,
+        0 => "shapes/mouse-gaming",
         <= 3 => "shapes/mouse-basic",
         >= 9 => "shapes/mouse-mmo",
         _ => "shapes/mouse-gaming",

@@ -43,23 +43,27 @@ A live device is resolved in this order. The first hit wins.
 4. `categories/<kind>`, using the kind the daemon reports.
 5. `categories/other`.
 
-Shapes give a device without its own entry art that matches what it has. They take no
-`match` keys and cannot inherit. The UI chooses the shape. A headset uses
-`shapes/headset-gaming` (a 3/4 view with a boom microphone and a light ring on the ear
-cup). Mice choose by how many `buttons.<n>.action` properties the mouse reports:
+Shapes give a device without its own art a picture that matches what it has. They take no
+`match` keys and cannot inherit. The UI chooses the shape. A product entry that only names
+the device (its art inherited from the category) still gets the shape's picture, callouts
+and zones, and keeps its own name and facts. A headset uses `shapes/headset-gaming` (a 3/4
+view with a boom microphone and a light ring on the ear cup). A graphics card uses
+`shapes/gpu-3fan` when it has three or more fans (from its entry's `fans`, else the fans
+it reports), otherwise `shapes/gpu-2fan`. Mice choose by how many `buttons.<n>.action`
+properties the mouse reports:
 
 | Buttons | Shape |
 | --- | --- |
-| none | `categories/mouse` |
 | 1 to 3 | `shapes/mouse-basic` (left, right, wheel) |
-| 4 to 8 | `shapes/mouse-gaming` (adds back, forward and a DPI button) |
+| none, or 4 to 8 | `shapes/mouse-gaming` (adds back, forward and a DPI button) |
 | 9 or more | `shapes/mouse-mmo` (one "Side buttons" callout for the thumb grid) |
 
 A shape's art either follows the theme (`tint: theme`) or is a full-colour render with
 both a `light` and a `dark` variant. The mouse shapes are PNG renders of a 3D model
 (`tint: none`), made with `tools/art/mouse_render.py` and `install_mouse_render.py`; the
 headset shape comes from `tools/art/headset_render.py` and `install_headset_render.py`
-the same way. To use a photo for a real product, add a `<vendor>/<model>` entry with
+the same way, and the graphics card shapes from `tools/art/gpu_render.py` and
+`install_gpu_render.py`. To use a photo for a real product, add a `<vendor>/<model>` entry with
 its own PNGs and callout anchors.
 
 `model` is an optional field on device records. A driver sets it when the VID and PID

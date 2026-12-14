@@ -39,8 +39,10 @@ public sealed class CatalogDevice
         MatchedBy = matchedBy;
         Chain = chain;
         var first = chain.Count > 0 ? chain[0].Entry : new CatalogEntry { Id = "", DisplayName = "Device", Kind = "other" };
-        // Fields the chosen entry leaves out come from the entry it inherits (one level, docs/assets.md).
-        var inherited = chain.Count > 1 && chain[1].Reason == "inherits" ? chain[1].Entry : null;
+        // Fields the chosen entry leaves out come from the shape the app put in for its picture, else from the entry it
+        // inherits (one level, docs/assets.md).
+        var inherited = chain.Skip(1).FirstOrDefault(s => s.Reason == "shape")?.Entry
+            ?? (chain.Count > 1 && chain[1].Reason == "inherits" ? chain[1].Entry : null);
         Entry = first;
         Callouts = first.Callouts ?? inherited?.Callouts ?? [];
         Connectors = first.Connectors ?? inherited?.Connectors ?? [];
