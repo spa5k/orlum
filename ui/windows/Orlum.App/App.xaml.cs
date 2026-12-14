@@ -92,6 +92,7 @@ public partial class App : Application
         Settings = new SettingsService();
         Capabilities = new CapabilityService(Connection);
         Properties = new PropertyStore(Connection, Store, Capabilities);
+        _ = SensorHistory.Shared; // keep recent temperatures, loads and fan speeds for the charts from the start
 
         MainWindow = new MainWindow();
         try

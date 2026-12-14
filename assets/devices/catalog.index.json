@@ -315,6 +315,22 @@
       ]
     },
     {
+      "id": "shapes/gpu-2fan",
+      "path": "shapes/gpu-2fan/device.json",
+      "kind": "gpu",
+      "display_name": "Graphics card",
+      "short_name": "Graphics card",
+      "match": []
+    },
+    {
+      "id": "shapes/gpu-3fan",
+      "path": "shapes/gpu-3fan/device.json",
+      "kind": "gpu",
+      "display_name": "Graphics card",
+      "short_name": "Graphics card",
+      "match": []
+    },
+    {
       "id": "shapes/headset-gaming",
       "path": "shapes/headset-gaming/device.json",
       "kind": "headset",

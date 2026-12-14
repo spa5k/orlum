@@ -237,6 +237,13 @@ fn default_device_name(kind: VirtualKind, ordinal: usize) -> String {
                 format!("Virtual PC {}", ordinal + 1)
             }
         }
+        VirtualKind::Gpu => {
+            if ordinal == 0 {
+                "Virtual Graphics Card".to_owned()
+            } else {
+                format!("Virtual Graphics Card {}", ordinal + 1)
+            }
+        }
     }
 }
 
@@ -262,6 +269,7 @@ pub(crate) fn build_device_info(
         VirtualKind::Headset => vec![Zone::linear("Ear cups", 2, None)?],
         // A sensor device has no lights (not a lighting target).
         VirtualKind::System => Vec::new(),
+        VirtualKind::Gpu => vec![Zone::single("Logo")?],
     };
     let lit = spec.kind != VirtualKind::System;
     let direct = spec.direct && lit;

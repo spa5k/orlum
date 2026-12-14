@@ -267,6 +267,48 @@ pub(crate) fn specs_for(
                 );
             }
         }
+        VirtualKind::Gpu => {
+            specs.push(
+                PropertySpec::number(
+                    &ids::temp("gpu"),
+                    G::Sensors,
+                    "Graphics temperature",
+                    0.0,
+                    120.0,
+                )
+                .with_unit(U::Celsius)
+                .volatile(),
+            );
+            for (name, label) in [
+                ("gpu", "Graphics load"),
+                ("gpu_memory", "Graphics memory load"),
+            ] {
+                specs.push(
+                    PropertySpec::number(&ids::load(name), G::Sensors, label, 0.0, 100.0)
+                        .with_unit(U::Percent)
+                        .volatile(),
+                );
+            }
+            for n in 1..=3 {
+                let label = format!("Fan {n}");
+                specs.push(
+                    PropertySpec::number(&ids::fan_rpm(n), G::Fans, &label, 0.0, 5000.0)
+                        .with_unit(U::Rpm)
+                        .volatile(),
+                );
+                specs.push(
+                    PropertySpec::number(
+                        &ids::fan_duty(n),
+                        G::Fans,
+                        &format!("{label} duty"),
+                        0.0,
+                        100.0,
+                    )
+                    .with_unit(U::Percent)
+                    .volatile(),
+                );
+            }
+        }
         VirtualKind::Strip | VirtualKind::Keyboard | VirtualKind::Dram => {}
     }
     (specs, values)
@@ -285,16 +327,24 @@ pub(crate) fn firmware_for(kind: VirtualKind) -> Option<String> {
 pub(crate) fn poll_interval_for(kind: VirtualKind) -> Option<Duration> {
     match kind {
         VirtualKind::Mouse | VirtualKind::Headset => Some(Duration::from_secs(5)),
-        VirtualKind::System => Some(Duration::from_secs(2)),
+        VirtualKind::System | VirtualKind::Gpu => Some(Duration::from_secs(2)),
         _ => None,
     }
 }
 
 /// Synthetic reading for a volatile property, `t` after the device opened.
-pub(crate) fn synthetic(id: &str, opened: Instant, salt: u64) -> Option<ParamValue> {
+pub(crate) fn synthetic(
+    kind: VirtualKind,
+    id: &str,
+    opened: Instant,
+    salt: u64,
+) -> Option<ParamValue> {
     let t = opened.elapsed().as_secs_f64();
     let phase = (salt % 97) as f64;
     let wave = |period: f64| ((t + phase) / period * std::f64::consts::TAU).sin();
+    if kind == VirtualKind::Gpu {
+        return gpu_synthetic(id, wave);
+    }
     let v = match id {
         // Drains one percent every two minutes, from 78 down to 5.
         ids::BATTERY_LEVEL => {
@@ -311,6 +361,31 @@ pub(crate) fn synthetic(id: &str, opened: Instant, salt: u64) -> Option<ParamVal
         "fan.2.rpm" => ParamValue::Number((850.0 + 120.0 * wave(150.0)).round()),
         "fan.1.duty" => ParamValue::Number((40.0 + 10.0 * wave(90.0)).round()),
         "fan.2.duty" => ParamValue::Number((30.0 + 5.0 * wave(150.0)).round()),
+        _ => return None,
+    };
+    Some(v)
+}
+
+/// A graphics card that is mostly idle: a short burst of load every few minutes warms it past
+/// 55 °C, which starts its fans; below that they stop (like real zero-rpm cards).
+fn gpu_synthetic(id: &str, wave: impl Fn(f64) -> f64) -> Option<ParamValue> {
+    let busy = wave(240.0).max(0.0);
+    let temp = (38.0 + 24.0 * busy).round();
+    let spinning = temp >= 55.0;
+    let v = match id {
+        "temp.gpu" => ParamValue::Number(temp),
+        "load.gpu" => ParamValue::Number((3.0 + 80.0 * busy).round()),
+        "load.gpu_memory" => ParamValue::Number((6.0 + 30.0 * busy).round()),
+        "fan.1.rpm" | "fan.2.rpm" | "fan.3.rpm" => ParamValue::Number(if spinning {
+            (900.0 + 900.0 * busy).round()
+        } else {
+            0.0
+        }),
+        "fan.1.duty" | "fan.2.duty" | "fan.3.duty" => ParamValue::Number(if spinning {
+            (30.0 + 30.0 * busy).round()
+        } else {
+            0.0
+        }),
         _ => return None,
     };
     Some(v)

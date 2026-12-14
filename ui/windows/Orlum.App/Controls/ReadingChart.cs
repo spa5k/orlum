@@ -52,6 +52,9 @@ public sealed partial class ReadingChart : UserControl
         Loaded += (_, _) => Redraw();
     }
 
+    /// <summary>Length of the plotted window in seconds (60 unless set; the window passed to <see cref="Update"/> must match).</summary>
+    public double WindowSeconds { get; set; } = SensorHistory.WindowSeconds;
+
     /// <summary>Accessible name of the chart (e.g. "Processor load chart").</summary>
     public string AccessibleName
     {
@@ -123,7 +126,8 @@ public sealed partial class ReadingChart : UserControl
             MakeAxisText(FormatAxis(yMid), smallStyle),
             MakeAxisText(FormatAxis(yMin), smallStyle),
         };
-        var agoLabel = MakeAxisText("1 minute ago", smallStyle);
+        var minutes = (int)Math.Round(WindowSeconds / 60.0);
+        var agoLabel = MakeAxisText(minutes <= 1 ? "1 minute ago" : $"{minutes} minutes ago", smallStyle);
         var nowLabel = MakeAxisText("Now", smallStyle);
 
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
@@ -159,7 +163,7 @@ public sealed partial class ReadingChart : UserControl
         }
 
         double X(double offsetSeconds) =>
-            left + plotW * Math.Clamp(offsetSeconds / SensorHistory.WindowSeconds, 0.0, 1.0);
+            left + plotW * Math.Clamp(offsetSeconds / WindowSeconds, 0.0, 1.0);
 
         // Horizontal grid lines and Y-axis labels (top = max, middle = mid, bottom = min).
         var gridValues = new[] { yMax, yMid, yMin };

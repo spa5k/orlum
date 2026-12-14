@@ -287,15 +287,23 @@ public sealed class CatalogService : IDisposable
         Resolve(CatalogQuery.FromDeviceId(deviceId, model, kind));
 
     /// <summary>
-    /// Put a generic shape entry (<c>shapes/&lt;kind&gt;-&lt;shape&gt;</c>, e.g. <c>shapes/mouse-mmo</c>) in front of a device
-    /// that only matched its category, so it gets art for its type (chosen by the app from what the device reports).
-    /// A device matched to its own entry keeps it; an unknown shape id changes nothing.
+    /// Put a generic shape entry (<c>shapes/&lt;kind&gt;-&lt;shape&gt;</c>, e.g. <c>shapes/mouse-mmo</c>) in front of the
+    /// category art of a device whose picture would otherwise come from its category, so it gets art for its type
+    /// (chosen by the app from what the device reports). A product entry without a picture of its own (name only) keeps
+    /// its name and facts and gets the shape's picture, callouts and zones; a device with its own picture keeps it; an
+    /// unknown shape id changes nothing.
     /// </summary>
     public CatalogDevice WithShape(CatalogDevice resolved, string? shapeId)
     {
-        if (shapeId is null || resolved.MatchedBy != CatalogMatchKind.Kind || resolved.Chain.Any(s => s.Entry.Id == shapeId))
+        if (shapeId is null || resolved.Chain.Any(s => s.Entry.Id == shapeId))
         {
             return resolved;
+        }
+        var art = resolved.ImageSet(CatalogImageRole.Hero)?.Step;
+        var at = art is null ? resolved.Chain.Count : resolved.Chain.ToList().IndexOf(art);
+        if (art is not null && art.Reason is not ("category" or "other") && !art.Entry.Id.StartsWith("categories/", StringComparison.Ordinal))
+        {
+            return resolved; // the device's own picture
         }
         var roots = _roots;
         for (var i = 0; i < roots.Count; i++)
@@ -303,7 +311,9 @@ public sealed class CatalogService : IDisposable
             if (roots[i].Get(shapeId) is { } e)
             {
                 var step = new CatalogChainStep(e, roots[i].EntryDir(shapeId), roots[i].Dir, "shape");
-                return new CatalogDevice(CatalogMatchKind.Kind, [step, .. resolved.Chain]);
+                var chain = resolved.Chain.ToList();
+                chain.Insert(at, step);
+                return new CatalogDevice(resolved.MatchedBy, chain);
             }
         }
         return resolved;

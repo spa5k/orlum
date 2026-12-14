@@ -252,6 +252,10 @@ public sealed partial class DevicePage : ShellPage
         {
             catalog = App.Catalog.WithShape(catalog, HeadsetShape);
         }
+        else if (IsGpu)
+        {
+            catalog = App.Catalog.WithShape(catalog, GpuShape(catalog, d.Id));
+        }
         Art.Device = catalog;
         Art.ZoneNames = ZoneNames(catalog);
         AutomationProperties.SetName(Art, $"{NavigationModel.KindTitle(_kind)} picture");
@@ -280,6 +284,10 @@ public sealed partial class DevicePage : ShellPage
         else if (IsStrip)
         {
             BuildStrip(plan);
+        }
+        else if (IsGpu)
+        {
+            BuildGpu(plan);
         }
         else
         {

@@ -182,7 +182,7 @@ public sealed partial class DevicePage
     /// <summary>Picture and facts side by side on wide windows; the facts under the picture on narrow ones.</summary>
     private void ApplyHeroLayout()
     {
-        var headset = _headsetBuilt;
+        var headset = _headsetBuilt || _gpuBuilt; // pages with facts beside the picture
         HeroSide.Visibility = headset ? Visibility.Visible : Visibility.Collapsed;
         if (!_heroLayoutHooked)
         {

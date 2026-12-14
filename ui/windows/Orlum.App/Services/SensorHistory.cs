@@ -6,10 +6,10 @@ using Orlum.Client;
 
 namespace Orlum.App.Services;
 
-/// <summary>One timestamped point inside the 60-second chart window (<see cref="OffsetSeconds"/> is 0 at 1 minute ago and 60 at Now).</summary>
+/// <summary>One timestamped point inside a chart window (<see cref="OffsetSeconds"/> is 0 at the window's start and the window's length at Now).</summary>
 public readonly record struct SensorPoint(double OffsetSeconds, double Value);
 
-/// <summary>Snapshot of one sensor's last 60 seconds, ready to plot and summarize in plain words.</summary>
+/// <summary>Snapshot of one sensor's recent readings (60 seconds by default), ready to plot and summarize in plain words.</summary>
 public sealed record SensorWindow(
     IReadOnlyList<SensorPoint> Points,
     double? Current,
@@ -17,7 +17,7 @@ public sealed record SensorWindow(
     double? Max);
 
 /// <summary>
-/// In-memory 60-second history of numeric sensor and fan readings from <c>system</c> and <c>gpu</c> devices
+/// In-memory history (the last <see cref="RetentionSeconds"/>) of numeric sensor and fan readings from <c>system</c> and <c>gpu</c> devices
 /// (design D4, task 4.6). Keeps nothing on disk; drops stale history when the connection drops, a device is
 /// removed, or the window hides to the tray (when volatile polling stops, design D8). UI thread only.
 /// </summary>
@@ -25,6 +25,9 @@ public sealed class SensorHistory
 {
     /// <summary>Rolling window duration shown on System health charts.</summary>
     public const double WindowSeconds = 60.0;
+
+    /// <summary>How long readings are kept: the longest window a page shows (the graphics card's 10 minutes).</summary>
+    public const double RetentionSeconds = 600.0;
 
     private const double MinSampleSpacingSeconds = 0.1;
 
@@ -99,14 +102,16 @@ public sealed class SensorHistory
     }
 
     /// <summary>
-    /// Return the last 60 seconds of samples for (<paramref name="deviceId"/>, <paramref name="propertyId"/>),
+    /// Return the last <paramref name="windowSeconds"/> (default 60) of samples for (<paramref name="deviceId"/>, <paramref name="propertyId"/>),
     /// extending steady readings horizontally up to <c>Now</c> (because the daemon only emits
     /// <c>property.changed</c> when a value changes).
     /// </summary>
-    public SensorWindow GetWindow(string deviceId, string propertyId, double? nowSeconds = null, double? liveValue = null)
+    public SensorWindow GetWindow(string deviceId, string propertyId, double? nowSeconds = null, double? liveValue = null,
+        double windowSeconds = WindowSeconds)
     {
         var now = nowSeconds ?? NowSeconds;
-        var start = now - WindowSeconds;
+        windowSeconds = Math.Clamp(windowSeconds, 1.0, RetentionSeconds);
+        var start = now - windowSeconds;
         var key = new SeriesKey(deviceId, propertyId);
         var points = new List<SensorPoint>();
         double? current = null;
@@ -114,14 +119,27 @@ public sealed class SensorHistory
         if (_series.TryGetValue(key, out var s))
         {
             Prune(s, now);
-            if (s.CarryOver is { } carry)
+            // The last reading before the window starts holds until the first one inside it.
+            var carry = s.CarryOver;
+            foreach (var sample in s.Samples)
             {
-                points.Add(new SensorPoint(0.0, carry.Value));
-                current = carry.Value;
+                if (sample.Time < start)
+                {
+                    carry = sample;
+                }
+            }
+            if (carry is { } c)
+            {
+                points.Add(new SensorPoint(0.0, c.Value));
+                current = c.Value;
             }
             foreach (var (t, v) in s.Samples)
             {
-                var offset = Math.Clamp(t - start, 0.0, WindowSeconds);
+                if (t < start)
+                {
+                    continue;
+                }
+                var offset = Math.Clamp(t - start, 0.0, windowSeconds);
                 if (points.Count > 0 && Math.Abs(points[^1].OffsetSeconds - offset) < 0.01)
                 {
                     points[^1] = new SensorPoint(offset, v);
@@ -143,11 +161,11 @@ public sealed class SensorHistory
         {
             if (points.Count == 0)
             {
-                points.Add(new SensorPoint(WindowSeconds, cur));
+                points.Add(new SensorPoint(windowSeconds, cur));
             }
-            else if (points[^1].OffsetSeconds < WindowSeconds - 0.05)
+            else if (points[^1].OffsetSeconds < windowSeconds - 0.05)
             {
-                points.Add(new SensorPoint(WindowSeconds, cur));
+                points.Add(new SensorPoint(windowSeconds, cur));
             }
         }
 
@@ -215,7 +233,7 @@ public sealed class SensorHistory
 
     private static void Prune(Series s, double now)
     {
-        var cutoff = now - WindowSeconds;
+        var cutoff = now - RetentionSeconds;
         var drop = 0;
         while (drop < s.Samples.Count && s.Samples[drop].Time < cutoff)
         {

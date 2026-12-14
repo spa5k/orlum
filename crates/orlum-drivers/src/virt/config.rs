@@ -22,7 +22,7 @@ pub const MOUSE_MAX_BUTTONS: u32 = 16;
 pub const DEFAULT_MIN_FRAME_INTERVAL_MS: u64 = 16;
 
 const VALID_VIRTUAL_KINDS_HINT: &str =
-    "Valid virtual device kinds: strip, keyboard, dram, mouse, headset, system.";
+    "Valid virtual device kinds: strip, keyboard, dram, mouse, headset, system, gpu.";
 
 /// Device archetype supported by the virtual driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -36,6 +36,8 @@ pub enum VirtualKind {
     Headset,
     /// "This PC"-style sensor device: no zones, synthetic readings.
     System,
+    /// Graphics card: temperature, load, memory and three fans that stop while it is cool.
+    Gpu,
 }
 
 impl VirtualKind {
@@ -47,6 +49,7 @@ impl VirtualKind {
         Self::Mouse,
         Self::Headset,
         Self::System,
+        Self::Gpu,
     ];
 
     /// Snake_case name used in `[virtual]` configuration.
@@ -58,6 +61,7 @@ impl VirtualKind {
             Self::Mouse => "mouse",
             Self::Headset => "headset",
             Self::System => "system",
+            Self::Gpu => "gpu",
         }
     }
 
@@ -70,6 +74,7 @@ impl VirtualKind {
             Self::Mouse => 0x0004,
             Self::Headset => 0x0005,
             Self::System => 0x0006,
+            Self::Gpu => 0x0007,
         }
     }
 
@@ -82,6 +87,7 @@ impl VirtualKind {
             Self::Mouse => "mouse",
             Self::Headset => "headset",
             Self::System => "system",
+            Self::Gpu => "gpu",
         }
     }
 
@@ -94,6 +100,7 @@ impl VirtualKind {
             Self::Mouse => DeviceKind::Mouse,
             Self::Headset => DeviceKind::Headset,
             Self::System => DeviceKind::System,
+            Self::Gpu => DeviceKind::Gpu,
         }
     }
 }
@@ -115,6 +122,7 @@ impl FromStr for VirtualKind {
             "mouse" => Ok(Self::Mouse),
             "headset" => Ok(Self::Headset),
             "system" => Ok(Self::System),
+            "gpu" => Ok(Self::Gpu),
             _ => Err(
                 Error::invalid_params(format!("unknown virtual device kind '{s}'"))
                     .with_hint(VALID_VIRTUAL_KINDS_HINT),
@@ -362,6 +370,7 @@ pub(crate) struct KindOrdinals {
     mouse: usize,
     headset: usize,
     system: usize,
+    gpu: usize,
 }
 
 impl KindOrdinals {
@@ -373,6 +382,7 @@ impl KindOrdinals {
             VirtualKind::Mouse => &mut self.mouse,
             VirtualKind::Headset => &mut self.headset,
             VirtualKind::System => &mut self.system,
+            VirtualKind::Gpu => &mut self.gpu,
         };
         let current = *counter;
         *counter += 1;

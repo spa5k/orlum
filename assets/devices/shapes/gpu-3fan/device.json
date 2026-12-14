@@ -1,0 +1,124 @@
+{
+  "$schema": "../../catalog.schema.json",
+  "schema": 1,
+  "id": "shapes/gpu-3fan",
+  "display_name": "Graphics card",
+  "short_name": "Graphics card",
+  "kind": "gpu",
+  "fans": 3,
+  "images": {
+    "hero": {
+      "aspect": 1.6232,
+      "tint": "none",
+      "light": {
+        "png": {
+          "1x": "hero-light-1x.png",
+          "2x": "hero-light-2x.png",
+          "4x": "hero-light-4x.png"
+        }
+      },
+      "dark": {
+        "png": {
+          "1x": "hero-dark-1x.png",
+          "2x": "hero-dark-2x.png",
+          "4x": "hero-dark-4x.png"
+        }
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": "*",
+      "layout": {
+        "type": "path",
+        "points": [
+          [
+            0.1903,
+            0.3811
+          ],
+          [
+            0.2458,
+            0.3674
+          ],
+          [
+            0.3013,
+            0.3537
+          ],
+          [
+            0.3568,
+            0.34
+          ],
+          [
+            0.4122,
+            0.3264
+          ],
+          [
+            0.4677,
+            0.3127
+          ],
+          [
+            0.5232,
+            0.299
+          ],
+          [
+            0.5787,
+            0.2853
+          ],
+          [
+            0.6342,
+            0.2717
+          ],
+          [
+            0.6897,
+            0.258
+          ],
+          [
+            0.7452,
+            0.2443
+          ],
+          [
+            0.8006,
+            0.2307
+          ],
+          [
+            0.8561,
+            0.217
+          ],
+          [
+            0.9116,
+            0.2033
+          ]
+        ],
+        "closed": false
+      }
+    }
+  ],
+  "callouts": [
+    {
+      "id": "fans",
+      "label": "Fans",
+      "anchor": [
+        0.8271,
+        0.4634
+      ],
+      "side": "bottom",
+      "binds": "fan"
+    },
+    {
+      "id": "temperature",
+      "label": "Temperature",
+      "anchor": [
+        0.2718,
+        0.6003
+      ],
+      "side": "left",
+      "binds": "temp.gpu"
+    }
+  ],
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "Orlum contributors",
+    "source": "original, rendered for Orlum from a procedural 3D model",
+    "notes": "Generic 3/4-view render with light and dark variants; no vendor art. A product entry can replace it with a photo and its own callout anchors."
+  }
+}

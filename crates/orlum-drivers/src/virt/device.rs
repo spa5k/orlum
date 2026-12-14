@@ -215,7 +215,7 @@ impl Device for VirtualDevice {
                 .values
                 .get(id)
                 .cloned()
-                .or_else(|| props::synthetic(id, self.opened, self.salt));
+                .or_else(|| props::synthetic(self.kind, id, self.opened, self.salt));
             if let Some(v) = value {
                 out.push((id.to_owned(), v));
             }
