@@ -318,7 +318,7 @@ public sealed partial class DevicePage
         return panel;
     }
 
-    private static (StackPanel Block, TextBlock Value, TextBlock Note) Fact(string label)
+    internal static (StackPanel Block, TextBlock Value, TextBlock Note) Fact(string label)
     {
         var l = new TextBlock { Text = label, Style = S("LsSmallTextStyle"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         ThemeBrushes.Bind(l, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");

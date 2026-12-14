@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Orlum.App.Views;
 
@@ -42,28 +43,31 @@ public sealed partial class SystemHealthPage : ShellPage
         ReadingKind Kind,
         PropertySpec PrimarySpec);
 
-    private sealed class ReadingCardState
+    private sealed class HealthRow
     {
         public required ReadingDescriptor Descriptor { get; init; }
-        public required Card Root { get; init; }
-        public required TextBlock ValueText { get; init; }
-        public required TextBlock UnitText { get; init; }
-        public required StatusPill StatusPill { get; init; }
-        public required StatusPill? SecondaryPill { get; init; }
-        public required ReadingChart Chart { get; init; }
-        public required TextBlock RangeText { get; init; }
+        public required Button Root { get; init; }
+        public required TextBlock Value { get; init; }
+        public required Polyline Line { get; init; }
     }
 
+    private const double ChartSeconds = SensorHistory.RetentionSeconds;
+    private const double SparkWidth = 70;
+    private const double SparkHeight = 22;
+
     private readonly DispatcherQueueTimer _tickTimer;
-    private readonly List<ReadingCardState> _cards = [];
+    private readonly List<HealthRow> _rows = [];
+    private readonly List<Action> _factUpdates = [];
+    private string? _selected;
+    private ReadingChart? _chart;
+    private TextBlock? _chartTitle;
+    private TextBlock? _chartNote;
     private readonly HashSet<DeviceItem> _watchedDevices = [];
     private IDisposable? _liveLease;
     private string? _signature;
 
-    // Summary card references (rebuilt only when readings appear/disappear).
-    private Border? _summaryBadge;
-    private FontIcon? _summaryIcon;
-    private TextBlock? _summaryTitle;
+    // The sentence under the big numbers (rebuilt only when readings appear or disappear).
+    private Ellipse? _summaryDot;
     private TextBlock? _summaryText;
 
     public SystemHealthPage()
@@ -75,11 +79,10 @@ public sealed partial class SystemHealthPage : ShellPage
         _tickTimer.Tick += (_, _) => UpdateReadings();
         ActualThemeChanged += (_, _) =>
         {
-            if (_summaryBadge is not null)
+            if (_selected is not null)
             {
-                _summaryBadge.Background = ThemeBrushes.Resolve(this, "LsInsetBrush");
+                Select(_selected);
             }
-            UpdateReadings();
         };
     }
 
@@ -414,11 +417,11 @@ public sealed partial class SystemHealthPage : ShellPage
 
         Sections.Children.Clear();
         PageLayout.ClearSections();
-        _cards.Clear();
-        _summaryBadge = null;
-        _summaryIcon = null;
-        _summaryTitle = null;
+        _rows.Clear();
+        _factUpdates.Clear();
+        _summaryDot = null;
         _summaryText = null;
+        _chart = null;
 
         if (!App.Capabilities.HasProperties)
         {
@@ -452,102 +455,211 @@ public sealed partial class SystemHealthPage : ShellPage
             return;
         }
 
-        // Top summary card.
-        Sections.Children.Add(BuildSummaryCard());
-
-        // Temperatures section (only when at least one temperature exists).
-        var temps = readings.Where(r => r.Kind == ReadingKind.Temperature).ToList();
-        if (temps.Count > 0)
+        // The main numbers in big words and one sentence, then one 10-minute chart of the reading chosen in the list
+        // beside it (every reading, with a small trend line and its value now).
+        Sections.Children.Add(BuildFacts(readings));
+        var chart = BuildChartCard();
+        var list = BuildList(readings);
+        var layout = DevicePage.SideBySide(chart, list);
+        Sections.Children.Add(layout);
+        PageLayout.RegisterSection("readings", "Last 10 minutes", chart);
+        PageLayout.RegisterSection("temperatures", "Temperatures", list);
+        PageLayout.RegisterSection("load", "How busy it is", list);
+        PageLayout.RegisterSection("fans", "Fans", list);
+        if (_selected is null || !_rows.Any(r => Key(r.Descriptor) == _selected))
         {
-            AddSection("temperatures", "Temperatures", "Under 80 °C is comfortable for everyday use.", temps);
+            _selected = Key(readings[0]);
         }
-
-        // Load section (only when at least one load reading exists).
-        var loads = readings.Where(r => r.Kind == ReadingKind.Load).ToList();
-        if (loads.Count > 0)
-        {
-            AddSection("load", "How busy it is", "Higher means your PC is working harder.", loads);
-        }
-
-        // Fans section (only when at least one fan reading exists).
-        var fans = readings.Where(r => r.Kind is ReadingKind.FanRpm or ReadingKind.FanDuty).ToList();
-        if (fans.Count > 0)
-        {
-            AddSection("fans", "Fans", "Live speed readings from your fans.", fans);
-        }
+        Select(_selected);
     }
 
-    private Card BuildSummaryCard()
+    private static string Key(ReadingDescriptor d) => $"{d.DeviceId}|{d.PrimaryPropertyId}";
+
+    private ReadingDescriptor? Find(IEnumerable<ReadingDescriptor> readings, string propertyId, string? preferKind = null) =>
+        readings.Where(r => r.PrimaryPropertyId == propertyId).OrderBy(r => r.DeviceKind == preferKind ? 0 : 1).FirstOrDefault();
+
+    private static double? Value(ReadingDescriptor? d) => d is null ? null : App.Properties.GetEntry(d.DeviceId, d.PrimaryPropertyId)?.NumberValue;
+
+    /// <summary>Processor, graphics, memory and fans in big words (each only when the PC reports it), then one sentence.</summary>
+    private FrameworkElement BuildFacts(List<ReadingDescriptor> readings)
     {
-        var res = Application.Current.Resources;
-        _summaryIcon = new FontIcon
+        _factUpdates.Clear();
+        var facts = new List<FrameworkElement>();
+        var cpuTemp = Find(readings, "temp.cpu", DeviceKinds.System);
+        var cpuLoad = Find(readings, "load.cpu", DeviceKinds.System);
+        var gpuTemp = Find(readings, "temp.gpu", DeviceKinds.Gpu);
+        var gpuLoad = Find(readings, "load.gpu", DeviceKinds.Gpu);
+        var memory = Find(readings, "load.memory", DeviceKinds.System);
+        var fans = readings.Where(r => r.Kind is ReadingKind.FanRpm or ReadingKind.FanDuty).ToList();
+
+        void Add(string label, Func<(string Value, string Note)> read)
         {
-            Glyph = Glyphs.Check,
-            FontSize = 20,
-            Foreground = ThemeBrushes.Resolve(this, "LsGoodBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        AutomationProperties.SetAccessibilityView(_summaryIcon, AccessibilityView.Raw);
-
-        _summaryBadge = new Border
+            var (block, value, note) = DevicePage.Fact(label);
+            _factUpdates.Add(() =>
+            {
+                (value.Text, note.Text) = read();
+                AutomationProperties.SetName(block, $"{label.ToLowerInvariant()} {value.Text}, {note.Text.ToLowerInvariant()}");
+            });
+            facts.Add(block);
+        }
+        static string Pct(double? v) => v is { } x ? $"{Math.Round(x):0}%" : "–";
+        static string Deg(double? v) => v is { } x ? $"{Math.Round(x):0}°C" : "–";
+        if (cpuTemp is not null || cpuLoad is not null)
         {
-            Width = 44,
-            Height = 44,
-            CornerRadius = new CornerRadius(22),
-            Background = ThemeBrushes.Resolve(this, "LsInsetBrush"),
-            Child = _summaryIcon,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        _summaryTitle = new TextBlock
+            Add("PROCESSOR", () => cpuTemp is not null
+                ? (Deg(Value(cpuTemp)), Value(cpuLoad) is { } l ? $"{Math.Round(l):0}% busy" : TempWord(Value(cpuTemp)))
+                : (Pct(Value(cpuLoad)), LoadWord(Value(cpuLoad))));
+        }
+        if (gpuTemp is not null || gpuLoad is not null)
         {
-            Text = "Everything is normal",
-            Style = (Style)res["LsSectionTitleTextStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        };
-        _summaryText = new TextBlock
+            Add("GRAPHICS", () => gpuTemp is not null
+                ? (Deg(Value(gpuTemp)), gpuLoad is not null ? LoadWord(Value(gpuLoad)) : TempWord(Value(gpuTemp)))
+                : (Pct(Value(gpuLoad)), LoadWord(Value(gpuLoad))));
+        }
+        if (memory is not null)
         {
-            Text = "",
-            Style = (Style)res["LsCaptionTextStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        };
-        var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(_summaryTitle);
-        words.Children.Add(_summaryText);
-
-        var cadence = new TextBlock
+            Add("MEMORY", () => (Pct(Value(memory)), "In use"));
+        }
+        if (fans.Count > 0)
         {
-            Text = "Updated every few seconds",
-            Style = (Style)res["LsSmallTextStyle"],
-            VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-        };
+            Add("FANS", () =>
+            {
+                var spinning = fans.Count(f => Value(f) is > 0.5);
+                return spinning == 0
+                    ? ("Resting", fans.Count == 1 ? "The fan" : $"All {fans.Count} fans")
+                    : spinning == fans.Count ? (fans.Count == 1 ? "Spinning" : $"All {fans.Count}", "Spinning") : ($"{spinning} of {fans.Count}", "Spinning");
+            });
+        }
 
-        var layout = new Grid { ColumnSpacing = 16, RowSpacing = 8 };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        layout.Children.Add(_summaryBadge);
-        Grid.SetColumn(words, 1);
-        layout.Children.Add(words);
-        Grid.SetColumn(cadence, 2);
-        layout.Children.Add(cadence);
-
-        layout.SizeChanged += (_, e) =>
+        var grid = new Grid { ColumnSpacing = 40 };
+        for (var i = 0; i < facts.Count; i++)
         {
-            var stack = e.NewSize.Width < 560;
-            Grid.SetRow(cadence, stack ? 1 : 0);
-            Grid.SetColumn(cadence, stack ? 1 : 2);
-            cadence.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(facts[i], i);
+            grid.Children.Add(facts[i]);
+        }
+        _summaryDot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(_summaryDot, AccessibilityView.Raw);
+        _summaryText = new TextBlock { Style = DevicePage.S("LsBodyTextStyle"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(_summaryText, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        line.Children.Add(_summaryDot);
+        line.Children.Add(_summaryText);
 
-        var card = new Card { Content = layout };
+        var panel = new StackPanel { Spacing = 18 };
+        panel.Children.Add(new ScrollViewer
+        {
+            Content = grid,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Auto,
+            VerticalScrollMode = ScrollMode.Disabled,
+        });
+        panel.Children.Add(line);
+        var card = DevicePage.Surface(panel, new Thickness(28, 22, 28, 22));
         AutomationProperties.SetName(card, "System health summary");
         return card;
+    }
+
+    private static string TempWord(double? c) => c switch { null => "", < 50 => "Cool", < 75 => "Warm", < 88 => "Hot", _ => "Very hot" };
+
+    private static string LoadWord(double? pct) => pct switch { null => "", < 10 => "Nearly idle", < 50 => "Light work", < 85 => "Busy", _ => "Working flat out" };
+
+    private Border BuildChartCard()
+    {
+        _chartTitle = new TextBlock { Style = DevicePage.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
+        AutomationProperties.SetHeadingLevel(_chartTitle, AutomationHeadingLevel.Level2);
+        var span = new TextBlock { Text = "Last 10 minutes", Style = DevicePage.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(span, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        var head = new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(_chartTitle);
+        Grid.SetColumn(span, 1);
+        head.Children.Add(span);
+        _chart = new ReadingChart { WindowSeconds = ChartSeconds, Margin = new Thickness(0, 12, 0, 0) };
+        _chartNote = new TextBlock { Style = DevicePage.S("LsCaptionTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        ThemeBrushes.Bind(_chartNote, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        AutomationProperties.SetAccessibilityView(_chartNote, AccessibilityView.Raw);
+        var panel = new StackPanel();
+        panel.Children.Add(head);
+        panel.Children.Add(_chart);
+        panel.Children.Add(_chartNote);
+        var card = DevicePage.Surface(panel, new Thickness(20, 16, 20, 16));
+        AutomationProperties.SetName(card, "Last 10 minutes");
+        return card;
+    }
+
+    /// <summary>Every reading: its name, a small trend line and its value now. Choosing one shows it in the chart.</summary>
+    private Border BuildList(List<ReadingDescriptor> readings)
+    {
+        _rows.Clear();
+        var list = new StackPanel { Spacing = 2 };
+        foreach (var desc in readings)
+        {
+            var name = new TextBlock
+            {
+                Text = ShortTitle(desc),
+                Style = DevicePage.S("LsCaptionTextStyle"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var line = new Polyline { StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round, Width = SparkWidth, Height = SparkHeight, VerticalAlignment = VerticalAlignment.Center };
+            ThemeBrushes.Bind(line, Shape.StrokeProperty, "LsAccentTextBrush");
+            AutomationProperties.SetAccessibilityView(line, AccessibilityView.Raw);
+            var value = new TextBlock { Style = DevicePage.S("LsBodyStrongTextStyle"), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var grid = new Grid { ColumnSpacing = 10 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(name);
+            Grid.SetColumn(line, 1);
+            grid.Children.Add(line);
+            Grid.SetColumn(value, 2);
+            grid.Children.Add(value);
+            var button = new Button
+            {
+                Content = grid,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(12, 9, 12, 9),
+                BorderThickness = new Thickness(0),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                CornerRadius = new CornerRadius(6),
+            };
+            var key = Key(desc);
+            button.Click += (_, _) => Select(key);
+            AutomationProperties.SetName(button, ShortTitle(desc));
+            list.Children.Add(button);
+            _rows.Add(new HealthRow { Descriptor = desc, Root = button, Value = value, Line = line });
+        }
+        var card = DevicePage.Surface(list, new Thickness(6));
+        AutomationProperties.SetName(card, "All readings");
+        return card;
+    }
+
+    /// <summary>The reading's name in a few words: a graphics card's "Fan 1" is "Graphics fan 1", not its full product name.</summary>
+    private static string ShortTitle(ReadingDescriptor d) =>
+        string.IsNullOrWhiteSpace(d.Subtitle) ? d.Title
+        : d.DeviceKind == DeviceKinds.Gpu && d.Title.StartsWith("Fan", StringComparison.Ordinal) ? $"Graphics f{d.Title[1..]}"
+        : $"{d.Title} ({d.Subtitle})";
+
+    private void Select(string key)
+    {
+        _selected = key;
+        foreach (var row in _rows)
+        {
+            var on = Key(row.Descriptor) == key;
+            row.Root.Background = on ? ThemeBrushes.Resolve(this, "LsInsetBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            AutomationProperties.SetItemStatus(row.Root, on ? "Shown in the chart" : "");
+        }
+        if (_rows.FirstOrDefault(r => Key(r.Descriptor) == key) is { } chosen && _chart is not null && _chartTitle is not null)
+        {
+            _chartTitle.Text = ShortTitle(chosen.Descriptor);
+            _chart.AccessibleName = $"{ShortTitle(chosen.Descriptor)} over the last 10 minutes";
+            ConfigureChartAxis(_chart, chosen.Descriptor);
+        }
+        UpdateReadings();
     }
 
     private Card BuildExplanationCard(string title, string message)
@@ -590,171 +702,6 @@ public sealed partial class SystemHealthPage : ShellPage
         return card;
     }
 
-    private void AddSection(string key, string title, string caption, List<ReadingDescriptor> items)
-    {
-        var section = new StackPanel();
-        section.Children.Add(new SectionHeader { Title = title, Caption = caption });
-
-        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
-        var cards = new List<Card>(items.Count);
-        foreach (var desc in items)
-        {
-            var state = BuildReadingCard(desc);
-            _cards.Add(state);
-            cards.Add(state.Root);
-            grid.Children.Add(state.Root);
-        }
-
-        var currentCols = -1;
-        void LayoutCards(double width)
-        {
-            var cols = cards.Count <= 1 || width < TwoColumnBreakWidth ? 1 : 2;
-            if (cols == currentCols)
-            {
-                return;
-            }
-            currentCols = cols;
-            grid.ColumnDefinitions.Clear();
-            grid.RowDefinitions.Clear();
-            for (var c = 0; c < cols; c++)
-            {
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            }
-            var rows = (int)Math.Ceiling(cards.Count / (double)cols);
-            for (var r = 0; r < rows; r++)
-            {
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-            for (var i = 0; i < cards.Count; i++)
-            {
-                Grid.SetRow(cards[i], i / cols);
-                Grid.SetColumn(cards[i], i % cols);
-            }
-        }
-
-        LayoutCards(TwoColumnBreakWidth);
-        grid.SizeChanged += (_, e) => LayoutCards(e.NewSize.Width);
-
-        section.Children.Add(grid);
-        Sections.Children.Add(section);
-        PageLayout.RegisterSection(key, title, section);
-    }
-
-    private static ReadingCardState BuildReadingCard(ReadingDescriptor desc)
-    {
-        var res = Application.Current.Resources;
-
-        var titleText = new TextBlock
-        {
-            Text = desc.Title,
-            Style = (Style)res["LsLabelTextStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        };
-        var titleBlock = new StackPanel { Spacing = 2 };
-        titleBlock.Children.Add(titleText);
-        if (!string.IsNullOrWhiteSpace(desc.Subtitle))
-        {
-            titleBlock.Children.Add(new TextBlock
-            {
-                Text = desc.Subtitle,
-                Style = (Style)res["LsSmallTextStyle"],
-                TextWrapping = TextWrapping.Wrap,
-            });
-        }
-
-        var valueText = new TextBlock
-        {
-            Text = "—",
-            Style = (Style)res["LsBigNumberTextStyle"],
-            VerticalAlignment = VerticalAlignment.Bottom,
-        };
-        var unitText = new TextBlock
-        {
-            Text = ShortUnit(desc.Kind),
-            Style = (Style)res["LsLabelTextStyle"],
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, 5),
-        };
-        var numberRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        numberRow.Children.Add(valueText);
-        numberRow.Children.Add(unitText);
-        titleBlock.Children.Add(numberRow);
-
-        var statusPill = new StatusPill { Text = "Waiting", Kind = StatusKind.Neutral, VerticalAlignment = VerticalAlignment.Top };
-        StatusPill? secondaryPill = null;
-        var pills = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
-        pills.Children.Add(statusPill);
-        if (desc.SecondaryPropertyId is not null)
-        {
-            secondaryPill = new StatusPill
-            {
-                Text = "",
-                Kind = StatusKind.Neutral,
-                ShowDot = false,
-                Visibility = Visibility.Collapsed,
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
-            pills.Children.Add(secondaryPill);
-        }
-
-        var head = new Grid { ColumnSpacing = 12, RowSpacing = 6 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        head.Children.Add(titleBlock);
-        Grid.SetColumn(pills, 1);
-        head.Children.Add(pills);
-        head.SizeChanged += (_, e) =>
-        {
-            var narrow = e.NewSize.Width < 300;
-            Grid.SetRow(pills, narrow ? 1 : 0);
-            Grid.SetColumn(pills, narrow ? 0 : 1);
-            pills.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        };
-
-        var chart = new ReadingChart
-        {
-            AccessibleName = string.IsNullOrWhiteSpace(desc.Subtitle)
-                ? $"{desc.Title} chart"
-                : $"{desc.Title} ({desc.Subtitle}) chart",
-        };
-        ConfigureChartAxis(chart, desc);
-
-        var rangeText = new TextBlock
-        {
-            Text = "Waiting for reading…",
-            Style = (Style)res["LsSmallTextStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        };
-        // Screen readers already get the full reading and range from ReadingChart's Value pattern.
-        AutomationProperties.SetAccessibilityView(rangeText, AccessibilityView.Raw);
-
-        var body = new StackPanel { Spacing = 8 };
-        body.Children.Add(head);
-        body.Children.Add(chart);
-        body.Children.Add(rangeText);
-
-        var card = new Card
-        {
-            Content = body,
-            Padding = new Thickness(16),
-        };
-        AutomationProperties.SetName(card, string.IsNullOrWhiteSpace(desc.Subtitle) ? desc.Title : $"{desc.Title}, {desc.Subtitle}");
-
-        return new ReadingCardState
-        {
-            Descriptor = desc,
-            Root = card,
-            ValueText = valueText,
-            UnitText = unitText,
-            StatusPill = statusPill,
-            SecondaryPill = secondaryPill,
-            Chart = chart,
-            RangeText = rangeText,
-        };
-    }
-
     private static void ConfigureChartAxis(ReadingChart chart, ReadingDescriptor desc)
     {
         switch (desc.Kind)
@@ -793,162 +740,97 @@ public sealed partial class SystemHealthPage : ShellPage
 
     private void UpdateReadings()
     {
-        if (_cards.Count == 0)
+        if (_rows.Count == 0)
         {
             return;
         }
         var now = SensorHistory.NowSeconds;
-        var warmTemps = new List<(string Name, double Temp)>();
-        int tempCount = 0, loadCount = 0, fanCount = 0, restingFans = 0;
-
-        foreach (var card in _cards)
+        foreach (var u in _factUpdates)
         {
-            var desc = card.Descriptor;
-            var primary = App.Properties.GetEntry(desc.DeviceId, desc.PrimaryPropertyId);
-            var secondary = desc.SecondaryPropertyId is { } secId
-                ? App.Properties.GetEntry(desc.DeviceId, secId)
-                : null;
-
-            var window = SensorHistory.Shared.GetWindow(desc.DeviceId, desc.PrimaryPropertyId, now, primary?.NumberValue);
-            var secondaryDuty = secondary?.NumberValue;
-
-            if (window.Current is { } cur)
+            u();
+        }
+        foreach (var row in _rows)
+        {
+            var desc = row.Descriptor;
+            var live = App.Properties.GetEntry(desc.DeviceId, desc.PrimaryPropertyId)?.NumberValue;
+            var window = SensorHistory.Shared.GetWindow(desc.DeviceId, desc.PrimaryPropertyId, now, live, ChartSeconds);
+            row.Value.Text = window.Current is { } cur ? FormatValue(cur, desc.Kind) : "–";
+            DrawSpark(row.Line, window, desc.Kind);
+            if (Key(desc) == _selected && _chart is not null && _chartNote is not null)
             {
-                card.ValueText.Text = FormatBigNumber(cur, desc.Kind);
-                card.UnitText.Visibility = Visibility.Visible;
-                var (pillText, pillKind) = StatusFor(cur, desc.Kind);
-                card.StatusPill.Text = pillText;
-                card.StatusPill.Kind = pillKind;
-
-                if (card.SecondaryPill is not null)
-                {
-                    if (secondaryDuty is { } duty)
-                    {
-                        card.SecondaryPill.Text = $"{Math.Round(duty).ToString("0", CultureInfo.InvariantCulture)}% speed";
-                        card.SecondaryPill.Visibility = Visibility.Visible;
-                    }
-                    else
-                    {
-                        card.SecondaryPill.Visibility = Visibility.Collapsed;
-                    }
-                }
-
-                card.RangeText.Text = FormatVisibleRange(window, desc.Kind);
-                var spokenSummary = BuildSpokenSummary(desc, window, secondaryDuty);
-                card.Chart.Update(window, spokenSummary);
-
-                switch (desc.Kind)
-                {
-                    case ReadingKind.Temperature:
-                        tempCount++;
-                        if (cur >= WarmTemperatureCelsius)
-                        {
-                            warmTemps.Add((desc.Title, cur));
-                        }
-                        break;
-                    case ReadingKind.Load:
-                        loadCount++;
-                        break;
-                    case ReadingKind.FanRpm:
-                    case ReadingKind.FanDuty:
-                        fanCount++;
-                        if (cur <= 0.5)
-                        {
-                            restingFans++;
-                        }
-                        break;
-                }
-            }
-            else
-            {
-                card.ValueText.Text = "—";
-                card.UnitText.Visibility = Visibility.Collapsed;
-                card.StatusPill.Text = "Waiting";
-                card.StatusPill.Kind = StatusKind.Neutral;
-                if (card.SecondaryPill is not null)
-                {
-                    card.SecondaryPill.Visibility = Visibility.Collapsed;
-                }
-                card.RangeText.Text = "Waiting for reading…";
-                card.Chart.Update(window, $"{desc.Title}, waiting for reading");
+                _chart.Update(window, BuildSpokenSummary(desc, window, null));
+                _chartNote.Text = window.Max is { } max && window.Current is { } c
+                    ? Math.Abs(max - c) < 0.5 ? $"Now {FormatValue(c, desc.Kind)}, the highest in {Span(window)}." : $"Highest in {Span(window)}: {FormatValue(max, desc.Kind)}."
+                    : "Waiting for a reading.";
             }
         }
-
-        UpdateSummary(warmTemps, tempCount, loadCount, fanCount, restingFans);
+        UpdateSummary();
     }
 
-    private void UpdateSummary(
-        List<(string Name, double Temp)> warmTemps,
-        int tempCount,
-        int loadCount,
-        int fanCount,
-        int restingFans)
+    /// <summary>How far back the history goes (it starts when Orlum opens).</summary>
+    private static string Span(SensorWindow window)
     {
-        if (_summaryTitle is null || _summaryText is null || _summaryIcon is null)
+        var since = window.Points.Count > 0 ? window.Points[0].OffsetSeconds : 0;
+        return since > 30 ? $"the last {Math.Max(1, (int)Math.Round((ChartSeconds - since) / 60))} min" : "the last 10 minutes";
+    }
+
+    private static string FormatValue(double v, ReadingKind kind) => kind switch
+    {
+        ReadingKind.Temperature => $"{Math.Round(v):0}°C",
+        ReadingKind.FanRpm => $"{Math.Round(v).ToString("N0", CultureInfo.CurrentCulture)} rpm",
+        _ => $"{Math.Round(v):0}%",
+    };
+
+    /// <summary>
+    /// The small trend line: across the history there is (at least a minute), scaled to the values seen so small changes
+    /// show (with a floor on the range so a steady reading stays a flat line).
+    /// </summary>
+    private static void DrawSpark(Polyline line, SensorWindow window, ReadingKind kind)
+    {
+        var pts = window.Points.ToList();
+        var points = new PointCollection();
+        if (pts.Count > 0)
+        {
+            var first = Math.Min(pts.Min(p => p.OffsetSeconds), ChartSeconds - 60.0);
+            var lo = pts.Min(p => p.Value);
+            var hi = pts.Max(p => p.Value);
+            var floor = kind switch { ReadingKind.Temperature => 10.0, ReadingKind.FanRpm => 400.0, _ => 20.0 };
+            if (hi - lo < floor)
+            {
+                var mid = (hi + lo) / 2;
+                lo = mid - floor / 2;
+                hi = mid + floor / 2;
+            }
+            foreach (var p in pts)
+            {
+                var x = (p.OffsetSeconds - first) / (ChartSeconds - first) * (SparkWidth - 2) + 1;
+                var y = SparkHeight - 2 - (p.Value - lo) / (hi - lo) * (SparkHeight - 4);
+                points.Add(new Windows.Foundation.Point(x, y));
+            }
+        }
+        line.Points = points;
+    }
+
+    /// <summary>One sentence: hot or working hard when something is, else that all is calm.</summary>
+    private void UpdateSummary()
+    {
+        if (_summaryText is null || _summaryDot is null)
         {
             return;
         }
-        if (warmTemps.Count > 0)
-        {
-            _summaryTitle.Text = "Running warm";
-            var details = string.Join(", ", warmTemps.Select(w => $"{w.Name} is {Math.Round(w.Temp):0} °C"));
-            _summaryText.Text = $"{details}. Your PC is working hard right now.";
-            _summaryIcon.Glyph = Glyphs.Warning;
-            _summaryIcon.Foreground = ThemeBrushes.Resolve(this, "LsWarnBrush");
-            return;
-        }
-
-        _summaryTitle.Text = "Everything is normal";
-        _summaryIcon.Glyph = Glyphs.Check;
-        _summaryIcon.Foreground = ThemeBrushes.Resolve(this, "LsGoodBrush");
-
-        var parts = new List<string>();
-        if (tempCount > 0)
-        {
-            parts.Add(tempCount == 1 ? "Temperature is comfortable" : "Temperatures are comfortable");
-        }
-        if (fanCount > 0)
-        {
-            if (restingFans == fanCount)
-            {
-                parts.Add(fanCount == 1 ? "the fan is resting" : $"all {fanCount} fans are resting");
-            }
-            else if (restingFans > 0)
-            {
-                var active = fanCount - restingFans;
-                parts.Add($"{active} of {fanCount} fans spinning");
-            }
-            else
-            {
-                parts.Add(fanCount == 1 ? "the fan is working normally" : $"all {fanCount} fans are working normally");
-            }
-        }
-        if (parts.Count > 0)
-        {
-            var joined = string.Join(" and ", parts);
-            _summaryText.Text = char.ToUpperInvariant(joined[0]) + joined[1..] + ".";
-        }
-        else if (loadCount > 0)
-        {
-            _summaryText.Text = loadCount == 1
-                ? "Showing 1 live load reading from this PC."
-                : $"Showing {loadCount} live load readings from this PC.";
-        }
-        else
-        {
-            _summaryText.Text = "Waiting for the first readings from your PC.";
-        }
+        var hot = _rows.Where(r => r.Descriptor.Kind == ReadingKind.Temperature && Value(r.Descriptor) >= WarmTemperatureCelsius).ToList();
+        var busy = _rows.Where(r => r.Descriptor.Kind == ReadingKind.Load && Value(r.Descriptor) >= 85).ToList();
+        var warm = _rows.Any(r => r.Descriptor.Kind == ReadingKind.Temperature && Value(r.Descriptor) >= ComfortableTemperatureCelsius);
+        var working = _rows.Any(r => r.Descriptor.Kind == ReadingKind.Load && Value(r.Descriptor) >= 50);
+        _summaryText.Text = hot.Count > 0
+            ? $"Running warm: {string.Join(", ", hot.Select(r => $"{r.Descriptor.Title.ToLowerInvariant()} is {FormatValue(Value(r.Descriptor)!.Value, ReadingKind.Temperature)}"))}."
+            : busy.Count > 0
+                ? $"Working hard: {string.Join(", ", busy.Select(r => $"{r.Descriptor.Title.ToLowerInvariant()} is {FormatValue(Value(r.Descriptor)!.Value, ReadingKind.Load)}"))}."
+                : warm || working ? "Everything is normal. Your PC is doing some work." : "Cool and quiet. Nothing is working hard right now.";
+        _summaryDot.Fill = ThemeBrushes.Resolve(this, hot.Count > 0 ? "LsWarnBrush" : "LsGoodBrush");
     }
 
     // ------------------------------------------------------------------ formatting & plain-text alternatives
-
-    private static string ShortUnit(ReadingKind kind) => kind switch
-    {
-        ReadingKind.Temperature => "°C",
-        ReadingKind.Load or ReadingKind.FanDuty => "%",
-        ReadingKind.FanRpm => "rpm",
-        _ => "",
-    };
 
     private static string SpokenUnit(ReadingKind kind) => kind switch
     {
@@ -958,47 +840,12 @@ public sealed partial class SystemHealthPage : ShellPage
         _ => "",
     };
 
-    private static string FormatBigNumber(double value, ReadingKind kind) => kind switch
-    {
-        ReadingKind.FanRpm => Math.Round(value).ToString("N0", CultureInfo.CurrentCulture),
-        _ => Math.Round(value).ToString("0", CultureInfo.InvariantCulture),
-    };
-
     private static string FormatSpokenNumber(double value) =>
         Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
 
-    private static (string Text, StatusKind Kind) StatusFor(double value, ReadingKind kind) => kind switch
-    {
-        ReadingKind.Temperature when value < ComfortableTemperatureCelsius => ("Cool", StatusKind.Good),
-        ReadingKind.Temperature when value < WarmTemperatureCelsius => ("Comfortable", StatusKind.Good),
-        ReadingKind.Temperature => ("Running warm", StatusKind.Warning),
-        ReadingKind.Load when value < 50 => ("Light", StatusKind.Good),
-        ReadingKind.Load when value < 85 => ("Busy", StatusKind.Neutral),
-        ReadingKind.Load => ("Heavy", StatusKind.Warning),
-        ReadingKind.FanRpm or ReadingKind.FanDuty when value <= 0.5 => ("Resting", StatusKind.Neutral),
-        _ => ("Working normally", StatusKind.Good),
-    };
-
-    private static string FormatVisibleRange(SensorWindow window, ReadingKind kind)
-    {
-        if (window.Min is not { } min || window.Max is not { } max)
-        {
-            return "Waiting for reading…";
-        }
-        var unit = ShortUnit(kind);
-        var sep = kind == ReadingKind.FanRpm ? " " : "";
-        var rMin = Math.Round(min);
-        var rMax = Math.Round(max);
-        if (Math.Abs(rMax - rMin) < 0.5)
-        {
-            return $"Last minute: steady at {FormatBigNumber(rMin, kind)}{sep}{unit}";
-        }
-        return $"Last minute: {FormatBigNumber(rMin, kind)} to {FormatBigNumber(rMax, kind)}{sep}{unit}";
-    }
-
     /// <summary>
     /// Build a plain-language spoken summary for screen readers, e.g.
-    /// "Processor load, 23 percent now, between 12 and 40 percent in the last minute".
+    /// "Processor load, 23 percent now, between 12 and 40 percent in the last 10 minutes".
     /// </summary>
     private static string BuildSpokenSummary(ReadingDescriptor desc, SensorWindow window, double? secondaryDuty)
     {
@@ -1022,8 +869,8 @@ public sealed partial class SystemHealthPage : ShellPage
         var maxText = FormatSpokenNumber(max);
         if (minText == maxText)
         {
-            return $"{name}, {curText} {unit}{dutyNote} now, steady at {minText} {unit} in the last minute";
+            return $"{name}, {curText} {unit}{dutyNote} now, steady at {minText} {unit} in the last 10 minutes";
         }
-        return $"{name}, {curText} {unit}{dutyNote} now, between {minText} and {maxText} {unit} in the last minute";
+        return $"{name}, {curText} {unit}{dutyNote} now, between {minText} and {maxText} {unit} in the last 10 minutes";
     }
 }

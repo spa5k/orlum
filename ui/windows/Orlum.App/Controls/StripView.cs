@@ -20,7 +20,6 @@ public sealed partial class StripView : UserControl
     /// <summary>At most this many lights are drawn; longer strips are sampled.</summary>
     public const int MaxLights = 120;
 
-    private const double BarHeight = 34;
     private const double NumbersHeight = 22;
     private const double Pad = 14;
 
@@ -29,15 +28,21 @@ public sealed partial class StripView : UserControl
     private static readonly Color Off = Color.FromArgb(255, 0x2a, 0x2c, 0x32);
 
     private readonly Canvas _canvas = new();
-    private readonly Rectangle _bar = new() { RadiusX = BarHeight / 2, RadiusY = BarHeight / 2, Height = BarHeight, StrokeThickness = 1 };
+    private readonly Rectangle _bar;
+    private readonly double _barHeight;
+    private readonly bool _numbersShown;
     private readonly List<(Ellipse Glow, Ellipse Light, SolidColorBrush Brush, SolidColorBrush GlowBrush)> _lights = [];
     private readonly List<TextBlock> _numbers = [];
     private int _count;
 
-    public StripView()
+    /// <param name="compact">A thinner strip without light numbers (several strips in a list).</param>
+    public StripView(bool compact = false)
     {
         IsTabStop = false;
-        Height = BarHeight + NumbersHeight + 4;
+        _barHeight = compact ? 22 : 34;
+        _numbersShown = !compact;
+        _bar = new Rectangle { RadiusX = _barHeight / 2, RadiusY = _barHeight / 2, Height = _barHeight, StrokeThickness = 1 };
+        Height = _barHeight + (compact ? 0 : NumbersHeight) + 4;
         _bar.Fill = new SolidColorBrush(Housing);
         _bar.Stroke = new SolidColorBrush(HousingStroke);
         _canvas.Children.Add(_bar);
@@ -97,7 +102,7 @@ public sealed partial class StripView : UserControl
             _canvas.Children.Add(light);
             _lights.Add((glow, light, brush, glowBrush));
         }
-        foreach (var number in Numbers(count))
+        foreach (var number in _numbersShown ? Numbers(count) : [])
         {
             var t = new TextBlock { Text = number.ToString(System.Globalization.CultureInfo.CurrentCulture), FontSize = 11, Tag = number };
             ThemeBrushes.Bind(t, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");
@@ -146,8 +151,8 @@ public sealed partial class StripView : UserControl
             return;
         }
         var step = (w - 2 * Pad) / n;
-        var r = Math.Clamp(step * 0.36, 1.5, 7);
-        var cy = 2 + BarHeight / 2;
+        var r = Math.Clamp(step * 0.36, 1.5, _barHeight < 30 ? 5 : 7);
+        var cy = 2 + _barHeight / 2;
         for (var i = 0; i < n; i++)
         {
             var cx = Pad + (i + 0.5) * step;
@@ -167,7 +172,7 @@ public sealed partial class StripView : UserControl
             var cx = Pad + (number - 0.5) / Math.Max(1, _count) * (w - 2 * Pad);
             t.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(t, cx - t.DesiredSize.Width / 2);
-            Canvas.SetTop(t, BarHeight + 8);
+            Canvas.SetTop(t, _barHeight + 8);
         }
     }
 

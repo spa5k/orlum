@@ -51,7 +51,7 @@ public sealed partial class DevicePage
     }
 
     /// <summary>Plain names and one-line captions for the built-in effects; others use their own name and description.</summary>
-    private static (string Name, string Caption)? StripEffectWords(string id) => id switch
+    internal static (string Name, string Caption)? StripEffectWords(string id) => id switch
     {
         EffectPreview.StaticId => ("Solid", "One colour"),
         EffectPreview.BreathingId => ("Breathing", "Fades in and out"),
@@ -283,7 +283,7 @@ public sealed partial class DevicePage
     }
 
     /// <summary>A still frame of the effect with its default settings, on 24 lights.</summary>
-    private static List<Windows.UI.Color> TilePreview(string effectId)
+    internal static List<Windows.UI.Color> TilePreview(string effectId)
     {
         var positions = EffectPreview.BuildLinearLayout(24);
         IReadOnlyDictionary<string, JsonElement>? p = effectId switch

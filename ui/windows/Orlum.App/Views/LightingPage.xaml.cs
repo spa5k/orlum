@@ -35,7 +35,7 @@ public sealed partial class LightingPage : ShellPage
 {
     private const string ColorTile = "color";
     private const string OffTile = "off";
-    private const int TileLights = 12;
+    private const int TileLights = 24;
     private static readonly TimeSpan ThrottleInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(800);
 
@@ -63,7 +63,7 @@ public sealed partial class LightingPage : ShellPage
     private readonly ParamEditor _params = new();
     private readonly Slider _brightness = new() { Minimum = 0, Maximum = 100, StepFrequency = 1, Width = 240 };
     private readonly ComboBox _modes = new() { MinWidth = 0, Width = 180, PlaceholderText = "Choose an effect" };
-    private readonly SectionHeader _styleHeader = new() { Title = "Style" };
+    private readonly SectionHeader _styleHeader = new() { Title = "Effects" };
     private readonly SectionHeader _devicesHeader = new() { Title = "Devices" };
     private readonly SettingsGroup _deviceList = new();
     private readonly StackPanel _styleSection = new();
@@ -79,10 +79,8 @@ public sealed partial class LightingPage : ShellPage
     private readonly Grid _layout = new() { ColumnSpacing = 24, RowSpacing = 8 };
     private readonly StackPanel _left = new();
     private readonly StackPanel _side = new() { Spacing = 12 };
-    private readonly LedStripPreview _bigPreview = new() { IsSmooth = true, Height = 14, Margin = new Thickness(24, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _sideTitle = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _sideCaption = new() { TextWrapping = TextWrapping.Wrap };
-    private static readonly NormalizedPoint[] BigLayout = EffectPreview.BuildLinearLayout(40);
     private SettingsRow? _targetRow, _colorRow, _paramsRow, _offRow, _brightnessRow, _modesRow;
     private PreviewTimer? _preview;
     private string? _tile;
@@ -210,7 +208,7 @@ public sealed partial class LightingPage : ShellPage
             _layout.SizeChanged += (_, e) => ArrangeColumns(e.NewSize.Width);
             Sections.Children.Add(_empty);
             Sections.Children.Add(_layout);
-            PageLayout.RegisterSection("effects", "Style", _styleSection);
+            PageLayout.RegisterSection("effects", "Effects", _styleSection);
             PageLayout.RegisterSection("devices", "Devices", _devicesSection);
         }
 
@@ -301,21 +299,13 @@ public sealed partial class LightingPage : ShellPage
         _paramsRow.Description = null;
     }
 
-    /// <summary>The settings column: a live preview of the look, its name, the style's settings and "Save as scene".</summary>
+    /// <summary>The settings column: the chosen look's name, its settings and "Save as scene" (the tiles and the device rows show the look).</summary>
     private void BuildSide()
     {
-        var well = new Grid { Height = 112, CornerRadius = new CornerRadius(8) };
-        ThemeBrushes.Bind(well, Panel.BackgroundProperty, "LsWellBrush");
-        var label = new TextBlock { Text = "Preview", Margin = new Thickness(12, 8, 0, 0), Style = (Style)Application.Current.Resources["LsSmallTextStyle"] };
-        well.Children.Add(label);
-        well.Children.Add(_bigPreview);
-        AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
-        _side.Children.Add(well);
-
         _sideTitle.Style = (Style)Application.Current.Resources["LsSectionTitleTextStyle"];
         AutomationProperties.SetHeadingLevel(_sideTitle, AutomationHeadingLevel.Level2);
         _sideCaption.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
-        var titles = new StackPanel { Spacing = 2, Margin = new Thickness(2, 4, 0, 0) };
+        var titles = new StackPanel { Spacing = 2, Margin = new Thickness(2, 0, 0, 0) };
         titles.Children.Add(_sideTitle);
         titles.Children.Add(_sideCaption);
         _side.Children.Add(titles);
@@ -334,19 +324,22 @@ public sealed partial class LightingPage : ShellPage
         _layout.ColumnSpacing = sideBySide ? 24 : 0;
         Grid.SetColumn(_side, sideBySide ? 1 : 0);
         Grid.SetRow(_side, sideBySide ? 0 : 1);
-        _side.Margin = sideBySide ? new Thickness(0, 50, 0, 0) : new Thickness(0, 16, 0, 0);
+        _side.Margin = sideBySide ? new Thickness(0, 32, 0, 0) : new Thickness(0, 16, 0, 0);
     }
 
     private sealed record Tile(string Id, string Name, string Description, EffectInfo? Effect);
 
     private IEnumerable<Tile> Tiles()
     {
-        yield return new Tile(ColorTile, "Solid colour", "One colour on every light.", null);
-        foreach (var e in App.Store.Effects.Where(e => e.Id != EffectPreview.StaticId))
+        yield return new Tile(ColorTile, "Solid colour", "One colour", null);
+        var order = new[] { EffectPreview.BreathingId, EffectPreview.RainbowWaveId, EffectPreview.SpectrumCycleId, EffectPreview.GradientId };
+        foreach (var e in App.Store.Effects.Where(e => e.Id != EffectPreview.StaticId)
+                     .OrderBy(e => Array.IndexOf(order, e.Id) is var i and >= 0 ? i : order.Length))
         {
-            yield return new Tile(e.Id, e.Name, e.Description, e);
+            var words = DevicePage.StripEffectWords(e.Id);
+            yield return new Tile(e.Id, words?.Name ?? e.Name, words?.Caption ?? e.Description, e);
         }
-        yield return new Tile(OffTile, "Off", "Turn the lights off.", null);
+        yield return new Tile(OffTile, "Off", "Lights off", null);
     }
 
     private void BuildGallery()
@@ -362,22 +355,31 @@ public sealed partial class LightingPage : ShellPage
         _tilePreviews.Clear();
         foreach (var tile in tiles)
         {
-            var preview = new LedStripPreview { Height = 48, Width = 196, IsSmooth = true };
+            // A strip of lights playing the effect, then its name and what it does (as on the Light strip page).
+            var preview = new LedStripPreview { Height = 18, Width = 196, Margin = new Thickness(0, 0, 0, 9) };
             AutomationProperties.SetAccessibilityView(preview, AccessibilityView.Raw);
             _tilePreviews.Add((preview, TileSource(tile)));
             var label = new TextBlock
             {
                 Text = tile.Name,
-                Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"],
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 196,
             };
+            var caption = new TextBlock
+            {
+                Text = tile.Description,
+                Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 196,
+            };
+            ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
             AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
-            var content = new StackPanel { Spacing = 10, Padding = new Thickness(10, 10, 10, 12), Width = 216 };
-            label.HorizontalAlignment = HorizontalAlignment.Left;
+            AutomationProperties.SetAccessibilityView(caption, AccessibilityView.Raw);
+            var content = new StackPanel { Spacing = 1, Padding = new Thickness(12, 12, 12, 10), Width = 216 };
             content.Children.Add(preview);
             content.Children.Add(label);
+            content.Children.Add(caption);
             var item = new GridViewItem { Content = content, Tag = tile };
             AutomationProperties.SetName(item, tile.Name);
             if (!string.IsNullOrWhiteSpace(tile.Description))
@@ -426,6 +428,7 @@ public sealed partial class LightingPage : ShellPage
         public required ToggleSwitch Power { get; init; }
         public required TextBlock Note { get; init; }
         public required TextBlock Look { get; init; }
+        public required Microsoft.UI.Xaml.Shapes.Ellipse Dot { get; init; }
         public required Button Choose { get; init; }
         public required DeviceItem Device { get; init; }
     }
@@ -486,9 +489,15 @@ public sealed partial class LightingPage : ShellPage
             Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 200,
+            MaxWidth = 180,
         };
-        AutomationProperties.SetAccessibilityView(look, AccessibilityView.Raw);
+        var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
+        var chipContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        chipContent.Children.Add(dot);
+        chipContent.Children.Add(look);
+        var chip = new Border { Child = chipContent, Padding = new Thickness(12, 5, 12, 6), CornerRadius = new CornerRadius(15), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "LsCardStrokeBrush");
+        AutomationProperties.SetAccessibilityView(chip, AccessibilityView.Raw);
         var choose = new Button { Content = "Change", VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(choose, $"Change the look of {d.Name}");
         choose.Click += (_, _) => ChooseTarget(d.Id, focusGallery: true);
@@ -514,8 +523,8 @@ public sealed partial class LightingPage : ShellPage
         grid.Children.Add(icon);
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
-        Grid.SetColumn(look, 2);
-        grid.Children.Add(look);
+        Grid.SetColumn(chip, 2);
+        grid.Children.Add(chip);
         Grid.SetColumn(choose, 3);
         grid.Children.Add(choose);
         Grid.SetColumn(power, 4);
@@ -523,7 +532,7 @@ public sealed partial class LightingPage : ShellPage
 
         var container = new SettingsGroupItem { Content = grid, Tag = d.Id };
         AutomationProperties.SetName(container, d.Name);
-        return new DeviceRow { Container = container, Power = power, Note = note, Look = look, Choose = choose, Device = d };
+        return new DeviceRow { Container = container, Power = power, Note = note, Look = look, Dot = dot, Choose = choose, Device = d };
     }
 
     private void UpdateRow(DeviceItem d)
@@ -556,8 +565,23 @@ public sealed partial class LightingPage : ShellPage
 
         var look = DevicePreview.Describe(d.Source, App.Store.Effects);
         row.Look.Text = look;
+        var colour = LookColour(d.Source);
+        row.Dot.Visibility = colour is null ? Visibility.Collapsed : Visibility.Visible;
+        row.Dot.Fill = colour is { } c ? new SolidColorBrush(c) : null;
         AutomationProperties.SetName(row.Container,
             $"{d.Name}, {look}{(s_sync ? ", synced" : "")}{(notes.Count > 0 ? ". " + string.Join(" ", notes) : "")}");
+    }
+
+    /// <summary>The one colour a look shows (a solid colour or an effect's colour), for the dot beside its name; null otherwise.</summary>
+    private static Color? LookColour(Source? source)
+    {
+        string? hex = source switch
+        {
+            StaticSource s when s.Colors.Count > 0 && s.Colors.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 => s.Colors[0],
+            EffectSource e when e.Params.TryGetValue("color", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String => c.GetString(),
+            _ => null,
+        };
+        return hex is not null && ColorUtil.TryParseHex(hex, out var r, out var g, out var b) && r + g + b > 0 ? Color.FromArgb(255, r, g, b) : null;
     }
 
     private async Task OnDevicePowerToggled(DeviceItem d, ToggleSwitch power)
@@ -687,9 +711,8 @@ public sealed partial class LightingPage : ShellPage
             _paramsRow.Header = "Settings";
         }
         _sideTitle.Text = tile?.Name ?? "Mixed looks";
-        _sideCaption.Text = tile is null
-            ? "Devices show different looks. Pick a style to set them all."
-            : s_sync ? "Shown on every device." : Target is { } who ? $"For {who.Name} only." : "";
+        _sideCaption.Text = tile is not null && !s_sync && Target is { } who ? $"For {who.Name} only." : "";
+        _sideCaption.Visibility = _sideCaption.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var modes = Target?.Modes.Where(m => !string.Equals(m, "Direct", StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
         var currentModes = _modes.Items.OfType<ComboBoxItem>().Select(i => (string)i.Tag).ToList();
@@ -716,12 +739,8 @@ public sealed partial class LightingPage : ShellPage
     private void UpdateTexts()
     {
         var target = Target;
-        _styleHeader.Caption = s_sync
-            ? "Pick a look. Every device shows it together."
-            : target is null ? "Choose a device below." : $"Pick a look for {target.Name}.";
-        _devicesHeader.Caption = s_sync
-            ? "All devices show the same look. Choose \"Each device\" above to give one its own."
-            : "Choose Change on a device to give it its own look.";
+        _styleHeader.Caption = s_sync ? null : target is null ? "Choose a device below." : $"For {target.Name}.";
+        _devicesHeader.Caption = null;
         foreach (var d in LightingDevices)
         {
             UpdateRow(d);
@@ -765,16 +784,6 @@ public sealed partial class LightingPage : ShellPage
 
     private void RenderFrame(double t)
     {
-        // The big preview shows what the chosen devices show now (the first one when several).
-        if (TargetDevices.FirstOrDefault(d => d.Source is not null) is { } shown)
-        {
-            var big = EffectPreview.RenderSource(shown.Source!, Math.Max(0.15f, shown.Brightness), BigLayout, t);
-            _bigPreview.SetColors(big.Select(c => Color.FromArgb(255, c.R, c.G, c.B)).ToList());
-        }
-        else
-        {
-            _bigPreview.SetColors([]);
-        }
         foreach (var (preview, source) in _tilePreviews)
         {
             var frame = EffectPreview.RenderSource(source, 1f, TileLayout, t);

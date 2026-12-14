@@ -15,7 +15,7 @@
     <controls:PageScaffold
         x:Name="PageLayout"
         Title="System health"
-        Subtitle="A live look at how warm and how busy your PC is.">
+        Subtitle="This PC">
         <StackPanel x:Name="Sections" Spacing="0" />
     </controls:PageScaffold>
 </views:ShellPage>
