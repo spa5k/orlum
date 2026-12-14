@@ -145,6 +145,30 @@ fn default_min_frame_interval_ms() -> u64 {
     DEFAULT_MIN_FRAME_INTERVAL_MS
 }
 
+/// Form factor of a virtual keyboard: which keys of the full 104-key layout it reports.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum KeyboardLayout {
+    /// 104 keys with a number pad.
+    #[default]
+    #[serde(rename = "full")]
+    Full,
+    /// 1800-compact: the number pad, without Print Screen, Scroll Lock, Pause, Insert, End and Menu.
+    #[serde(rename = "96")]
+    Compact96,
+    /// Tenkeyless: no number pad (87 keys).
+    #[serde(rename = "tkl")]
+    Tkl,
+    /// 75 %: tenkeyless without Print Screen, Scroll Lock, Pause, Insert and Menu.
+    #[serde(rename = "75")]
+    Compact75,
+    /// 65 %: no function row, Home, End or Menu; Delete, Page Up, Page Down and arrows remain.
+    #[serde(rename = "65")]
+    Compact65,
+    /// 60 %: no function row, arrows or navigation keys.
+    #[serde(rename = "60")]
+    Compact60,
+}
+
 /// Configuration for a single virtual device in `[virtual]`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -161,6 +185,9 @@ pub struct VirtualDeviceSpec {
     /// Mouse only: how many buttons it reports (1-16, default 5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buttons: Option<u32>,
+    /// Keyboard only: form factor (default `full`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<KeyboardLayout>,
     #[serde(default = "default_true")]
     pub direct: bool,
     #[serde(default = "default_min_frame_interval_ms")]
@@ -193,6 +220,7 @@ impl VirtualDeviceSpec {
             leds: None,
             format: None,
             buttons: None,
+            layout: None,
             direct: true,
             min_frame_interval_ms: DEFAULT_MIN_FRAME_INTERVAL_MS,
             keepalive_ms: None,
@@ -259,6 +287,13 @@ impl VirtualConfig {
                     ))
                     .with_hint(format!("A virtual mouse has 1 to {MOUSE_MAX_BUTTONS} buttons.")));
                 }
+            }
+
+            if spec.layout.is_some() && spec.kind != VirtualKind::Keyboard {
+                return Err(Error::invalid_params(format!(
+                    "virtual device entry {idx} (kind '{}'): 'layout' is only valid for kind 'keyboard'",
+                    spec.kind
+                )));
             }
 
             if spec.kind != VirtualKind::Strip {

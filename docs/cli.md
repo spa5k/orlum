@@ -99,6 +99,7 @@ Selectors are resolved by the engine. Several are comma-separated (union).
 | `kind:<kind>` | A device kind: `keyboard`, `mouse`, `mousepad`, `headset`, `led_strip`, `dram`, `gpu`, `motherboard`, `cooler`, `fan_hub`, `light`, `speaker`, `microphone`, `system`, `other` |
 | `name:<glob>` | Device name, case-insensitive `*` / `?` glob |
 | `zone:<device-id>/<zone-name>` | One zone of one device |
+| `led:<device-id>/<zone-name>/<led-name>` | One light, such as one key. Quote names that contain `/`, `,` or quotes: `led:<id>/Keys/"Numpad /"`. Only `color` accepts it. |
 
 A selector that matches nothing fails with `not_found` (exit 3). `mode`, `off` and `effect`
 apply to whole devices; `color` also accepts `zone:` selectors. Quote values that contain

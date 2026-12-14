@@ -161,7 +161,7 @@ public sealed partial class DevicePage : ShellPage
                     _preview.Invalidate();
                 }
                 UpdatePills();
-                UpdateMouseSide();
+                UpdateSidePanel();
                 break;
         }
     }
@@ -176,12 +176,12 @@ public sealed partial class DevicePage : ShellPage
 
     private void OnCapabilitiesChanged(object? sender, EventArgs e) => Rebuild(force: true);
 
-    /// <summary>The mouse's lights panel names the scene that is on.</summary>
+    /// <summary>The lights panel names the scene that is on.</summary>
     private void OnStoreChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(LightingStore.ActiveProfile))
         {
-            UpdateMouseSide();
+            UpdateSidePanel();
         }
     }
 
@@ -265,6 +265,10 @@ public sealed partial class DevicePage : ShellPage
             Art.ShowCallouts = true;
             BuildMouse(plan);
         }
+        else if (KeyboardKeys() is { } keys)
+        {
+            BuildKeyboard(plan, keys);
+        }
         else
         {
             Art.ShowCallouts = true;
@@ -283,7 +287,8 @@ public sealed partial class DevicePage : ShellPage
             }
         }
 
-        ApplyMouseChrome();
+        ApplyDeviceChrome();
+        UpdateHeader();
         UpdateCallouts();
         if (_preview is not null)
         {
@@ -328,7 +333,7 @@ public sealed partial class DevicePage : ShellPage
         var catalogName = Art.Device?.MatchedBy is CatalogMatchKind.Model or CatalogMatchKind.VidPid ? Art.Device.DisplayName : null;
         DeviceName.Text = catalogName ?? _device.Name;
         var vendor = _device.Vendor is { Length: > 0 } v && !DeviceName.Text.Contains(v, StringComparison.OrdinalIgnoreCase) ? v : null;
-        PageLayout.Subtitle = IsMouse
+        PageLayout.Subtitle = UsesHeaderChrome
             ? string.Join(" · ", new[] { DeviceName.Text, vendor }.Where(s => !string.IsNullOrEmpty(s)))
             : DevicePicker.Visibility == Visibility.Visible ? null : vendor;
         UpdatePills();
@@ -341,7 +346,7 @@ public sealed partial class DevicePage : ShellPage
         {
             return;
         }
-        var pills = IsMouse ? HeaderPills : Pills;
+        var pills = UsesHeaderChrome ? HeaderPills : Pills;
         Pills.Children.Clear();
         HeaderPills.Children.Clear();
         var id = _device.Id;
@@ -368,7 +373,7 @@ public sealed partial class DevicePage : ShellPage
                 Kind = battery.NumberValue is < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
             });
         }
-        if (_device.Zones.Count > 0 && !IsMouse)
+        if (_device.Zones.Count > 0 && !UsesHeaderChrome)
         {
             Pills.Children.Add(new StatusPill { Text = DevicePreview.Describe(_device.Source, App.Store.Effects), Kind = StatusKind.Accent, ShowDot = false });
         }
@@ -455,6 +460,7 @@ public sealed partial class DevicePage : ShellPage
             return;
         }
         Art.ZoneColors = DevicePreview.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
+        RenderKeyboardPreview(t);
         var lights = _device.Zones.Sum(z => z.LedCount);
         var text = DevicePreview.PreviewText(lights, _device.Source, App.Store.Effects);
         if (Art.PreviewDescription != text)

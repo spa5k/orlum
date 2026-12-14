@@ -14,8 +14,10 @@ use crate::worker::WorkerShared;
 pub(crate) struct Target {
     /// Matched by an exact id or a `zone:` term (rejections fail the whole request).
     pub explicit: bool,
-    /// `None` = the whole device; `Some` = only these zones.
+    /// `None` = the whole device; `Some` = only these zones (and the lights in `leds`).
     pub zones: Option<BTreeSet<String>>,
+    /// Device-wide indices of single lights named by `led:` terms (only when `zones` is `Some`).
+    pub leds: BTreeSet<usize>,
 }
 
 impl Target {
@@ -35,6 +37,7 @@ pub(crate) fn resolve(
         let mut whole = |id: &DeviceId, explicit: bool| {
             let t = out.entry(id.clone()).or_default();
             t.zones = None;
+            t.leds.clear();
             t.explicit |= explicit;
         };
         let matched = match sel {
@@ -88,6 +91,7 @@ pub(crate) fn resolve(
                         let t = out.entry(id.clone()).or_insert_with(|| Target {
                             explicit: true,
                             zones: Some(BTreeSet::new()),
+                            leds: BTreeSet::new(),
                         });
                         t.explicit = true;
                         if let Some(zones) = t.zones.as_mut() {
@@ -98,8 +102,49 @@ pub(crate) fn resolve(
                     None => false,
                 }
             }
+            Selector::Led(id, zone, led) => {
+                // Zone and light names match case-insensitively.
+                let found = devices.get(id).and_then(|d| {
+                    let info = d.info();
+                    let mut offset = 0usize;
+                    for z in &info.zones {
+                        if z.name().eq_ignore_ascii_case(zone) {
+                            return z
+                                .leds()
+                                .iter()
+                                .position(|l| l.name.eq_ignore_ascii_case(led))
+                                .map(|i| offset + i);
+                        }
+                        offset += z.leds().len();
+                    }
+                    None
+                });
+                match found {
+                    Some(index) => {
+                        let t = out.entry(id.clone()).or_insert_with(|| Target {
+                            explicit: true,
+                            zones: Some(BTreeSet::new()),
+                            leds: BTreeSet::new(),
+                        });
+                        t.explicit = true;
+                        // A whole-device term earlier in the request wins.
+                        if t.zones.is_some() {
+                            t.leds.insert(index);
+                        }
+                        true
+                    }
+                    None => false,
+                }
+            }
         };
         if !matched {
+            if let Selector::Led(id, zone, _) = sel {
+                return Err(
+                    Error::not_found(format!("selector '{sel}' matched no light")).with_hint(
+                        format!("Run `orlum info {id}` to list the lights of zone '{zone}'."),
+                    ),
+                );
+            }
             return Err(
                 Error::not_found(format!("selector '{sel}' matched no device"))
                     .with_hint("Run `orlum devices` to list device ids, kinds, names and zones."),

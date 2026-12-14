@@ -143,7 +143,8 @@ Selectors are resolved exclusively by the engine. Multiple terms may be combined
 | `<bus>:<vid4>:<pid4>:<discriminator>` | Exact device id from `devices` / `list_devices` | `virtual:0000:0002:kbd0` |
 | `kind:<kind>` | Every device of a kind | `kind:keyboard` |
 | `name:<glob>` | Anchored, case-insensitive glob (`*` = any chars, `?` = one char) | `name:*Keyboard*` |
-| `zone:<device-id>/<zone-name>` | One zone of one device (case-insensitive zone name; finest addressable target) | `zone:virtual:0000:0004:mouse0/Logo` |
+| `zone:<device-id>/<zone-name>` | One zone of one device (case-insensitive zone name) | `zone:virtual:0000:0004:mouse0/Logo` |
+| `led:<device-id>/<zone-name>/<led-name>` | One light, such as one key (case-insensitive; names from `orlum info`; quote names with `/`, `,` or quotes; `color` only) | `led:virtual:0000:0002:kbd0/Keys/W` |
 | `<sel1>, <sel2>` | Comma-separated union | `kind:keyboard, kind:mouse` |
 
 ### Valid `kind:` values
@@ -670,7 +671,7 @@ orlum --json color "kind:keyboard, kind:mouse" blue
 - **Advisory, not a security boundary.** Client names (`clientInfo.name`, sanitized to at most 64 characters with control characters stripped, or `unknown` if omitted), change attribution (`mcp:<client-name>` in `daemon.status` `last_changes` and `get_state` `last_change`), and the per-session rate limit (10 calls/s, burst 10, shared by `set_color`, `apply_effect` and `set_property`) are **advisory only**.
 - **Access model.** Access to the `Orlum` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `orlumd run`). Any interactive user on the machine can reach the service directly through `orlum`, and `orlum mcp` grants no capabilities beyond what `orlum` already has for that user. No MCP tool requires elevation.
 - **User responsibility.** If a user points their agent at Orlum, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
-- **No per-LED streaming.** The finest addressable target in the MVP is a device zone (`zone:<device-id>/<zone-name>`).
+- **No per-LED streaming.** Single lights can be set to a static colour with `led:<device-id>/<zone-name>/<led-name>`, but there is no per-LED animation stream.
 
 ### Deferred past the MVP
 

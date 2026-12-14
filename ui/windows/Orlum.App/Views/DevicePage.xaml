@@ -5,7 +5,8 @@
     Device kind page (task 4.4): Mouse, Keyboard, Headset, Microphone, Graphics card and the generic page for every
     other kind. Built from data (design D5, D6): the catalog picture with callouts and a light preview, then one
     section per data group the device has, or the shared "can't control this yet" / status notice. The Mouse uses the
-    "Mouse B+C" layout (DevicePage.Mouse.cs): the part chosen on the picture and the settings beside battery and lights.
+    "Mouse B+C" layout (DevicePage.Mouse.cs): the part chosen on the picture and the settings beside battery and lights. A keyboard
+    whose lights are named after its keys is drawn and painted key by key (DevicePage.Keyboard.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.DevicePage"
@@ -24,6 +25,8 @@
             <controls:Card x:Name="HeroCard">
                 <StackPanel Spacing="12">
                     <controls:DeviceArt x:Name="Art" ArtHeight="260" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
+                    <ContentControl x:Name="KeyboardHost" Visibility="Collapsed" IsTabStop="False"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
                     <TextBlock x:Name="DeviceName" Style="{StaticResource LsSectionTitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                     <StackPanel x:Name="Pills" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" />
                     <TextBlock x:Name="ArtHint" Text="Choose a part of the mouse to change it" Style="{StaticResource LsCaptionTextStyle}"

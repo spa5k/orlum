@@ -185,7 +185,8 @@ context: |
   - Device kinds and enums serialize as snake_case.
 
   Selectors (resolved only by the engine): `all`, an exact device id,
-  `kind:<kind>`, `name:<glob>`, `zone:<device-id>/<zone-name>`. Several selectors
+  `kind:<kind>`, `name:<glob>`, `zone:<device-id>/<zone-name>`,
+  `led:<device-id>/<zone-name>/<led-name>` (one light; state.set_color only). Several selectors
   are comma-separated (union). A selector matching nothing is not_found.
 
   Color input: #rgb, #rrggbb, rrggbb, rgb(), hsl(), CSS named colors, `off`, and

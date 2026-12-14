@@ -8,7 +8,8 @@ use orlum_core::{
 };
 
 use super::config::{
-    STRIP_DEFAULT_LEDS, STRIP_MAX_LEDS, STRIP_MIN_LEDS, VirtualDeviceSpec, VirtualKind,
+    KeyboardLayout, STRIP_DEFAULT_LEDS, STRIP_MAX_LEDS, STRIP_MIN_LEDS, VirtualDeviceSpec,
+    VirtualKind,
 };
 
 const DRAM_LEDS: usize = 8;
@@ -81,13 +82,54 @@ const ANSI_104_KEY_COUNT: usize = {
 };
 const _: () = assert!(ANSI_104_KEY_COUNT == 104);
 
-fn build_keyboard_zone() -> Result<Zone> {
+const SYSTEM_KEYS: [&str; 4] = ["Print Screen", "Scroll Lock", "Pause", "Insert"];
+const FUNCTION_ROW: [&str; 12] = [
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+];
+
+/// Whether a key of the full layout is on a keyboard with `layout`.
+fn has_key(layout: KeyboardLayout, key: &str) -> bool {
+    let numpad = key.starts_with("Numpad") || key == "Num Lock";
+    let system = SYSTEM_KEYS.contains(&key);
+    let function = FUNCTION_ROW.contains(&key);
+    // Compact boards put Fn where Menu was.
+    let menu = key == "Menu";
+    match layout {
+        KeyboardLayout::Full | KeyboardLayout::Tkl if numpad => layout == KeyboardLayout::Full,
+        KeyboardLayout::Full | KeyboardLayout::Tkl => true,
+        KeyboardLayout::Compact96 => !system && !menu && key != "End",
+        KeyboardLayout::Compact75 => !numpad && !system && !menu,
+        KeyboardLayout::Compact65 => {
+            !numpad && !system && !function && !menu && !matches!(key, "Home" | "End" | "`")
+        }
+        KeyboardLayout::Compact60 => {
+            !numpad
+                && !system
+                && !function
+                && !matches!(
+                    key,
+                    "Home"
+                        | "End"
+                        | "`"
+                        | "Delete"
+                        | "Page Up"
+                        | "Page Down"
+                        | "Up"
+                        | "Down"
+                        | "Left"
+                        | "Right"
+                )
+        }
+    }
+}
+
+pub(crate) fn build_keyboard_zone(layout: KeyboardLayout) -> Result<Zone> {
     let mut map = Vec::with_capacity(KEYBOARD_WIDTH * KEYBOARD_HEIGHT);
     let mut led_names = Vec::with_capacity(ANSI_104_KEY_COUNT);
 
     for row in &ANSI_104_LAYOUT {
         for cell in row {
-            if let Some(key_name) = cell {
+            if let Some(key_name) = cell.filter(|k| has_key(layout, k)) {
                 let idx = led_names.len();
                 led_names.push((*key_name).to_owned());
                 map.push(Some(idx));
@@ -214,7 +256,7 @@ pub(crate) fn build_device_info(
                     .with_default_led_count(leds)?,
             ]
         }
-        VirtualKind::Keyboard => vec![build_keyboard_zone()?],
+        VirtualKind::Keyboard => vec![build_keyboard_zone(spec.layout.unwrap_or_default())?],
         VirtualKind::Dram => vec![Zone::linear("DIMM", DRAM_LEDS, None)?],
         VirtualKind::Mouse => vec![Zone::single("Logo")?],
         VirtualKind::Headset => vec![Zone::linear("Ear cups", 2, None)?],
@@ -266,4 +308,30 @@ pub(crate) fn build_device_info(
 
     info.validate()?;
     Ok(info)
+}
+
+#[cfg(test)]
+mod keyboard_layout_tests {
+    use super::*;
+
+    #[test]
+    fn key_counts_per_layout() {
+        for (layout, keys) in [
+            (KeyboardLayout::Full, 104),
+            (KeyboardLayout::Compact96, 98),
+            (KeyboardLayout::Tkl, 87),
+            (KeyboardLayout::Compact75, 82),
+            (KeyboardLayout::Compact65, 67),
+            (KeyboardLayout::Compact60, 61),
+        ] {
+            let zone = build_keyboard_zone(layout).unwrap();
+            assert_eq!(zone.leds().len(), keys, "{layout:?}");
+        }
+    }
+
+    #[test]
+    fn tkl_has_no_numpad() {
+        let zone = build_keyboard_zone(KeyboardLayout::Tkl).unwrap();
+        assert!(zone.leds().iter().all(|l| !l.name.starts_with("Numpad")));
+    }
 }
