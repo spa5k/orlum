@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Home (task 4.1, design D4; layout from design sample "Home A+C"): greeting and status line, the master lights
-    switch, "Now showing" (the scene, its colours, change look, save as scene, brightness) beside "Needs attention",
-    a row of status tiles with 60-second trends, then devices beside scenes. Built in code (HomePage.xaml.cs).
+    Home (task 4.1, design D4; layout from design sample "Home A+C"): greeting and status line, "Now showing" (the
+    lights switch, the scene, its colours, change look, save as scene, brightness) beside "Needs attention" (only
+    when something does), then devices beside scenes. Each fact is shown once. Built in code (HomePage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.HomePage"
@@ -13,10 +13,6 @@
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
     <controls:PageScaffold x:Name="PageLayout" ContentMaxWidth="1180">
-        <controls:PageScaffold.HeaderContent>
-            <ToggleSwitch x:Name="MasterSwitch" OnContent="Lights on" OffContent="Lights off" MinWidth="0" VerticalAlignment="Center"
-                          AutomationProperties.Name="All lights" Toggled="OnMasterToggled" />
-        </controls:PageScaffold.HeaderContent>
         <StackPanel x:Name="Body" Spacing="16" />
     </controls:PageScaffold>
 </views:ShellPage>
