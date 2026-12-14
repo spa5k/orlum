@@ -2,8 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Home (task 4.1, design D4): greeting and status line, the master lights switch, and one tile per device with
-    its catalog tile image. No scene tiles (owner change 1): scenes live in the sidebar switcher and on Scenes.
+    Home (task 4.1, design D4; layout from design sample "Home A+C"): greeting and status line, the master lights
+    switch, "Now showing" (the scene, its colours, change look, save as scene, brightness) beside "Needs attention",
+    a row of status tiles with 60-second trends, then devices beside scenes. Built in code (HomePage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.HomePage"
@@ -11,28 +12,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
-    <controls:PageScaffold x:Name="PageLayout">
+    <controls:PageScaffold x:Name="PageLayout" ContentMaxWidth="1180">
         <controls:PageScaffold.HeaderContent>
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Text="Lights" VerticalAlignment="Center" Style="{StaticResource LsBodyTextStyle}" AutomationProperties.AccessibilityView="Raw" />
-                <ToggleSwitch x:Name="MasterSwitch" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="All lights" Toggled="OnMasterToggled" />
-            </StackPanel>
+            <ToggleSwitch x:Name="MasterSwitch" OnContent="Lights on" OffContent="Lights off" MinWidth="0" VerticalAlignment="Center"
+                          AutomationProperties.Name="All lights" Toggled="OnMasterToggled" />
         </controls:PageScaffold.HeaderContent>
-        <StackPanel>
-            <StackPanel x:Name="StatusRow" Orientation="Horizontal" Spacing="12" Margin="0,-12,0,0">
-                <TextBlock x:Name="StatusText" Style="{StaticResource LsBodyTextStyle}" Foreground="{ThemeResource LsTextSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <HyperlinkButton x:Name="HelpLink" Content="Get help" Padding="0" Visibility="Collapsed" Click="OnHelpClicked" VerticalAlignment="Center" />
-            </StackPanel>
-            <controls:SectionHeader x:Name="DevicesHeader" Title="Your devices" Caption="Choose a device to see its settings." />
-            <GridView
-                x:Name="Tiles"
-                AutomationProperties.Name="Your devices"
-                SelectionMode="None"
-                IsItemClickEnabled="True"
-                ItemClick="OnTileClicked"
-                Padding="0" />
-            <TextBlock x:Name="NoDevicesText" Visibility="Collapsed" TextWrapping="Wrap" Style="{StaticResource LsBodyTextStyle}"
-                       Text="Orlum hasn't found any devices yet. Open Add a device to look again." />
-        </StackPanel>
+        <StackPanel x:Name="Body" Spacing="16" />
     </controls:PageScaffold>
 </views:ShellPage>
