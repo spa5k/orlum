@@ -12,7 +12,7 @@ const INDEX_FILE: &str = "catalog.index.json";
 
 /// What [`install_catalog`] did.
 #[derive(Debug, Default)]
-pub struct CatalogOutcome {
+pub(crate) struct CatalogOutcome {
     /// The `ui\` folder did not exist before and was created for the catalog.
     pub created_ui_dir: bool,
 }
@@ -22,7 +22,7 @@ pub struct CatalogOutcome {
 /// `<src_dir>\assets\devices\`, or `assets\devices\` in the repository checkout that holds
 /// `src_dir` (development builds under `target\`). Missing catalogs and copy failures only
 /// warn: the app falls back to its own drawing, and the service does not need the catalog.
-pub fn install_catalog(src_dir: &Path, install_dir: &Path) -> CatalogOutcome {
+pub(crate) fn install_catalog(src_dir: &Path, install_dir: &Path) -> CatalogOutcome {
     let mut outcome = CatalogOutcome::default();
     let dst = CATALOG_REL
         .iter()

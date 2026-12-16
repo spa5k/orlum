@@ -10,7 +10,7 @@
 //!
 //! Protocol notes: docs/protocols/qmk-via.md
 
-pub mod session;
+pub(crate) mod session;
 
 use std::time::Duration;
 
@@ -23,21 +23,21 @@ use super::{HidCandidate, HidInterface};
 use crate::hid::open_device;
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
-pub use session::{Session, Target};
+pub(crate) use session::Session;
 
 /// Driver name.
-pub const DRIVER: &str = "qmk_via";
+pub(crate) const DRIVER: &str = "qmk_via";
 /// At most 20 colour updates per second.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// The VIA detector.
-pub static DETECTOR: QmkViaDetector = QmkViaDetector;
+pub(crate) static DETECTOR: QmkViaDetector = QmkViaDetector;
 
 /// Claims candidates exposing the VIA raw HID collection.
-pub struct QmkViaDetector;
+pub(crate) struct QmkViaDetector;
 
 /// The VIA raw HID collection of `h`, if any.
-pub fn via_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn via_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces
         .iter()
         .find(|i| i.usage_page == session::USAGE_PAGE && i.usage == session::USAGE)
@@ -75,7 +75,7 @@ impl Detector for QmkViaDetector {
 }
 
 /// An opened VIA keyboard.
-pub struct QmkViaDevice {
+pub(crate) struct QmkViaDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -84,7 +84,7 @@ pub struct QmkViaDevice {
 
 impl QmkViaDevice {
     /// Run the open sequence (read-only requests) and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         let session = Session::open(transport.as_mut()).map_err(|e| {
             let message = format!("{}: {}", h.id, e.message());
             let mut out = Error::new(e.code(), message);

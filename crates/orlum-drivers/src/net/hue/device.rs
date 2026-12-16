@@ -23,14 +23,14 @@ use crate::net::lights::BUS;
 use crate::{Device, Frame, check_frame_len};
 
 /// Vendor name of Hue devices.
-pub const VENDOR: &str = "Philips Hue";
+pub(crate) const VENDOR: &str = "Philips Hue";
 /// Shortest interval between streamed frames (50 Hz; the bridge forwards 25 Hz to Zigbee).
-pub const AREA_FRAME_INTERVAL: Duration = Duration::from_millis(20);
+pub(crate) const AREA_FRAME_INTERVAL: Duration = Duration::from_millis(20);
 /// The last frame is repeated this often while nothing changes: lost datagrams are repaired
 /// quickly and the bridge does not end the stream for lack of data (it does after ~10 s).
-pub const AREA_KEEPALIVE: Duration = Duration::from_millis(100);
+pub(crate) const AREA_KEEPALIVE: Duration = Duration::from_millis(100);
 /// Shortest interval between REST writes to one light.
-pub const LIGHT_FRAME_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const LIGHT_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 
 fn with_repair_hint(e: Error) -> Error {
     if e.reason() == Some(orlum_core::reason::ACCESS_DENIED) && e.hint().is_none() {
@@ -266,7 +266,7 @@ impl Device for AreaDevice {
 }
 
 /// CIE 1931 xy of an sRGB colour (D65), for CLIP `color.xy`.
-pub fn rgb_to_xy(c: Rgb) -> (f64, f64) {
+pub(crate) fn rgb_to_xy(c: Rgb) -> (f64, f64) {
     fn lin(v: u8) -> f64 {
         let v = f64::from(v) / 255.0;
         if v <= 0.040_45 {
@@ -289,7 +289,7 @@ pub fn rgb_to_xy(c: Rgb) -> (f64, f64) {
 }
 
 /// The CLIP v2 light update for one colour.
-pub fn light_body(light: &Light, c: Rgb) -> Value {
+pub(crate) fn light_body(light: &Light, c: Rgb) -> Value {
     let max = c.r.max(c.g).max(c.b);
     if max == 0 {
         return json!({"on": {"on": false}});

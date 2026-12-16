@@ -23,14 +23,14 @@ use crate::{Device, Frame, check_frame_len, ensure_open};
 const PROPERTY_POLL: Duration = Duration::from_secs(5);
 
 /// Per-device data from enumeration.
-pub struct DeviceMeta {
+pub(crate) struct DeviceMeta {
     pub id: DeviceId,
     pub location: String,
     pub serial: Option<String>,
 }
 
 /// An opened pack device.
-pub struct PackHidDevice {
+pub(crate) struct PackHidDevice {
     pack: &'static Pack,
     dev: usize,
     info: DeviceInfo,
@@ -72,7 +72,7 @@ fn build_zone(z: &ZoneSpec) -> Result<Zone> {
 }
 
 /// The published description of device `dev` of `pack`.
-pub fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<DeviceInfo> {
+pub(crate) fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<DeviceInfo> {
     let zones = dev
         .zones
         .iter()
@@ -116,7 +116,7 @@ pub fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<D
 
 impl PackHidDevice {
     /// Wrap an opened transport. Sends nothing.
-    pub fn new(
+    pub(crate) fn new(
         pack: &'static Pack,
         dev: usize,
         meta: DeviceMeta,
@@ -147,7 +147,7 @@ impl PackHidDevice {
     /// report 0x08 or 20-byte report 0x13), and Windows pads or truncates a write of the
     /// wrong length instead of refusing it, so the frame of one would reach the other.
     #[must_use]
-    pub fn with_output_reports(mut self, reports: Vec<(u8, usize)>) -> Self {
+    pub(crate) fn with_output_reports(mut self, reports: Vec<(u8, usize)>) -> Self {
         self.output_reports = Some(reports);
         self
     }

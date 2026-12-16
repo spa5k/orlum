@@ -15,18 +15,18 @@ use std::sync::Arc;
 use orlum_core::Error;
 
 /// Returns the display name of a running conflicting program, if any.
-pub type ConflictCheck = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+pub(crate) type ConflictCheck = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
 /// A program that writes to SMBus lighting controllers.
 #[derive(Debug, Clone, Copy)]
-pub struct SmbusTool {
+pub(crate) struct SmbusTool {
     pub name: &'static str,
     /// Image names, compared case-insensitively.
     pub processes: &'static [&'static str],
 }
 
 /// Programs that drive DRAM or motherboard lighting over the SMBus.
-pub const SMBUS_TOOLS: &[SmbusTool] = &[
+pub(crate) const SMBUS_TOOLS: &[SmbusTool] = &[
     SmbusTool {
         name: "ASUS Armoury Crate / Aura",
         processes: &[
@@ -59,7 +59,7 @@ pub const SMBUS_TOOLS: &[SmbusTool] = &[
 ];
 
 /// The first tool in [`SMBUS_TOOLS`] with a process among `running` (lowercased names).
-pub fn find_tool<'a>(
+pub(crate) fn find_tool<'a>(
     running: impl IntoIterator<Item = &'a str> + Clone,
 ) -> Option<&'static SmbusTool> {
     SMBUS_TOOLS.iter().find(|t| {
@@ -73,7 +73,7 @@ pub fn find_tool<'a>(
 }
 
 /// The `ownership_conflict` error for a running program.
-pub fn conflict_error(name: &str) -> Error {
+pub(crate) fn conflict_error(name: &str) -> Error {
     Error::ownership_conflict(format!(
         "{name} is running and also drives SMBus lighting controllers; Orlum sent nothing"
     ))
@@ -85,7 +85,7 @@ pub fn conflict_error(name: &str) -> Error {
 
 /// The running conflicting program, if any. The process list is read at most every
 /// [`CACHE_TTL`] (a Toolhelp snapshot); on other systems nothing is checked.
-pub fn running_tool() -> Option<String> {
+pub(crate) fn running_tool() -> Option<String> {
     #[cfg(windows)]
     {
         win::running_tool()
@@ -97,7 +97,7 @@ pub fn running_tool() -> Option<String> {
 }
 
 /// How long a process snapshot is reused.
-pub const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+pub(crate) const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[cfg(windows)]
 mod win {

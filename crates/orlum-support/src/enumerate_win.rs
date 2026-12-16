@@ -46,7 +46,7 @@ use crate::model::{
 type DevInst = u32;
 
 /// Passive host OS and arch description from the registry (never includes username or hostname).
-pub fn host_info() -> HostInfo {
+pub(crate) fn host_info() -> HostInfo {
     let build = reg_sz(
         w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
         w!("CurrentBuildNumber"),
@@ -88,7 +88,7 @@ fn reg_sz(subkey: PCWSTR, value: PCWSTR) -> Option<String> {
 }
 
 /// Passively scan every connected USB/HID device using OS-cached descriptors only.
-pub fn scan_raw() -> Result<Vec<RawEnumeratedDevice>> {
+pub(crate) fn scan_raw() -> Result<Vec<RawEnumeratedDevice>> {
     let candidates = scan_candidates()?;
     let mut out = Vec::with_capacity(candidates.len());
     for cand in candidates {
@@ -691,7 +691,7 @@ fn parse_usb_class_triple(id: &str) -> Option<(u8, u8, u8)> {
 
 /// Walk the CfgMgr32 parent chain from `instance_id` up to its `USB\ROOT_HUB...` ancestor.
 /// Used by `support capture check` to tell the user which root hub holds the target device.
-pub fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
+pub(crate) fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
     let mut current = locate_devnode(instance_id)?;
     for _ in 0..16 {
         if let Some(id) = devnode_device_id(current) {
@@ -709,7 +709,7 @@ pub fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
 }
 
 /// High-resolution Windows monotonic performance counter value (`QueryPerformanceCounter`).
-pub fn qpc_now() -> u64 {
+pub(crate) fn qpc_now() -> u64 {
     let mut counter: i64 = 0;
     // SAFETY: `counter` is a valid out pointer.
     let _ = unsafe { QueryPerformanceCounter(&raw mut counter) };

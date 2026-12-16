@@ -2,17 +2,17 @@
 // Copyright (c) 2026 Orlum contributors
 //! Network bus: WLED controllers over DDP, mDNS discovery and the firewall rule.
 
-pub mod ddp;
-pub mod discovery;
+pub(crate) mod ddp;
+pub(crate) mod discovery;
 #[cfg(windows)]
 pub mod firewall;
-pub mod http;
+pub(crate) mod http;
 mod http_util;
 pub mod hue;
 pub mod lights;
 mod mdns;
 pub mod openrgb;
-pub mod wled;
+pub(crate) mod wled;
 
 use std::sync::{Arc, Mutex};
 

@@ -40,21 +40,21 @@ use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_hydro_platinum";
+pub(crate) const DRIVER: &str = "corsair_hydro_platinum";
 
 /// Report size including the report id byte.
-pub const REPORT_LEN: usize = 65;
+pub(crate) const REPORT_LEN: usize = 65;
 /// Byte 1 of every report.
-pub const PREFIX: u8 = 0x3F;
+pub(crate) const PREFIX: u8 = 0x3F;
 
 /// Lighting set-up tables (low 3 bits of byte 2).
-pub const CMD_MAGIC_1: u8 = 0b001;
-pub const CMD_MAGIC_2: u8 = 0b010;
-pub const CMD_MAGIC_3: u8 = 0b011;
+pub(crate) const CMD_MAGIC_1: u8 = 0b001;
+pub(crate) const CMD_MAGIC_2: u8 = 0b010;
+pub(crate) const CMD_MAGIC_3: u8 = 0b011;
 /// Colour reports for LEDs 0..20, 20..40 and 40..48.
-pub const CMD_SET_LIGHTING_1: u8 = 0b100;
-pub const CMD_SET_LIGHTING_2: u8 = 0b101;
-pub const CMD_SET_LIGHTING_3: u8 = 0b110;
+pub(crate) const CMD_SET_LIGHTING_1: u8 = 0b100;
+pub(crate) const CMD_SET_LIGHTING_2: u8 = 0b101;
+pub(crate) const CMD_SET_LIGHTING_3: u8 = 0b110;
 
 /// Cooling feature selectors and sub-command (liquidctl); never sent by this driver.
 const FEATURE_COOLING: u8 = 0b000;
@@ -65,34 +65,34 @@ const SUB_SET_COOLING: u8 = 0x14;
 const SUB_GET_STATUS: u8 = 0xFF;
 
 /// LEDs per colour report.
-pub const LEDS_PER_REPORT: usize = 20;
+pub(crate) const LEDS_PER_REPORT: usize = 20;
 /// LEDs on the pump head.
-pub const PUMP_LEDS: usize = 16;
+pub(crate) const PUMP_LEDS: usize = 16;
 /// Most LEDs the three colour reports can carry.
-pub const MAX_LEDS: usize = 48;
+pub(crate) const MAX_LEDS: usize = 48;
 
 /// Pause after every report.
-pub const REPORT_DELAY: Duration = Duration::from_millis(5);
+pub(crate) const REPORT_DELAY: Duration = Duration::from_millis(5);
 const READ_TIMEOUT: Duration = Duration::from_millis(100);
 /// At most 20 frames per second (up to three reports and 15 ms of pauses each).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Set-up table 1, sent with command 1 on open.
-pub const MAGIC_1: [u8; 61] = [
+pub(crate) const MAGIC_1: [u8; 61] = [
     0x01, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F,
     0x7F, 0x7F, 0x7F, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF,
     0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 ];
 /// Set-up table 2 (LED indices 0..40), command 2.
-pub const MAGIC_2: [u8; 61] = [
+pub(crate) const MAGIC_2: [u8; 61] = [
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
     0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 ];
 /// Set-up table 3 (LED indices 40..80), command 3.
-pub const MAGIC_3: [u8; 61] = [
+pub(crate) const MAGIC_3: [u8; 61] = [
     0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37,
     0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
     0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -100,28 +100,28 @@ pub const MAGIC_3: [u8; 61] = [
 ];
 
 /// Hardware-lighting table 1, command 1 (sent last on close).
-pub const HW_MAGIC_1: [u8; 61] = [
+pub(crate) const HW_MAGIC_1: [u8; 61] = [
     0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F,
     0x7F, 0x7F, 0x7F, 0x7F, 0x09, 0x20, 0x07, 0x00, 0x0B, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF,
     0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 ];
 /// Hardware-lighting table 2, command 2.
-pub const HW_MAGIC_2: [u8; 61] = [
+pub(crate) const HW_MAGIC_2: [u8; 61] = [
     0x0A, 0x01, 0x04, 0x07, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x00, 0x01, 0x02, 0x03, 0x04,
     0x01, 0x0A, 0x07, 0x04, 0x0B, 0x0A, 0x09, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00,
     0x01, 0x0A, 0x07, 0x04, 0x01, 0x0A, 0x09, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 ];
 /// Hardware-lighting table 3, command 3.
-pub const HW_MAGIC_3: [u8; 61] = [
+pub(crate) const HW_MAGIC_3: [u8; 61] = [
     0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C,
     0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C,
     0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 ];
 /// Hardware-lighting table 4, command 4 (a BGR colour report).
-pub const HW_MAGIC_4: [u8; 61] = [
+pub(crate) const HW_MAGIC_4: [u8; 61] = [
     0x00, 0x00, 0xFF, 0x00, 0x4A, 0xFF, 0x00, 0x94, 0xFF, 0x00, 0xDF, 0xFF, 0x00, 0xFF, 0xAA, 0x00,
     0xFF, 0x15, 0x7F, 0x7F, 0x00, 0xFA, 0x00, 0x06, 0xDB, 0x00, 0x32, 0xD7, 0x00, 0x58, 0xF6, 0x00,
     0x76, 0x94, 0x00, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -130,7 +130,7 @@ pub const HW_MAGIC_4: [u8; 61] = [
 
 /// CRC-8, polynomial `0x07`, init 0, no reflection, no final XOR (the "PEC" of both
 /// upstream drivers).
-pub fn crc8(data: &[u8]) -> u8 {
+pub(crate) fn crc8(data: &[u8]) -> u8 {
     data.iter().fold(0u8, |mut crc, &byte| {
         crc ^= byte;
         for _ in 0..8 {
@@ -154,7 +154,7 @@ fn is_cooling(command: u8, data: &[u8]) -> bool {
 
 /// One supported cooler.
 #[derive(Debug, Clone, Copy)]
-pub struct Row {
+pub(crate) struct Row {
     pub pid: u16,
     pub name: &'static str,
     /// RGB fans liquidctl counts (0 on Pro XT and Elite).
@@ -165,12 +165,12 @@ pub struct Row {
 
 impl Row {
     /// LEDs of the fans together.
-    pub fn fan_led_count(&self) -> usize {
+    pub(crate) fn fan_led_count(&self) -> usize {
         usize::from(self.fans) * usize::from(self.fan_leds)
     }
 
     /// LEDs in a frame: the pump head, then the fans.
-    pub fn led_count(&self) -> usize {
+    pub(crate) fn led_count(&self) -> usize {
         PUMP_LEDS + self.fan_led_count()
     }
 
@@ -194,7 +194,7 @@ const fn row(pid: u16, name: &'static str, fans: u8, fan_leds: u8) -> Row {
 
 /// Every cooler OpenRGB's Hydro Platinum detector registers. Fan LED counts are
 /// liquidctl's; `0c2d` (not in liquidctl) is taken as a Pro XT.
-pub static DEVICES: &[Row] = &[
+pub(crate) static DEVICES: &[Row] = &[
     row(0x0C18, "Hydro H100i Platinum", 2, 4),
     row(0x0C19, "Hydro H100i Platinum SE", 2, 16),
     row(0x0C17, "Hydro H115i Platinum", 2, 4),
@@ -211,7 +211,7 @@ pub static DEVICES: &[Row] = &[
 ];
 
 /// The row for a PID.
-pub fn device_row(pid: u16) -> Option<&'static Row> {
+pub(crate) fn device_row(pid: u16) -> Option<&'static Row> {
     DEVICES.iter().find(|r| r.pid == pid)
 }
 
@@ -222,20 +222,18 @@ static LAST_SEQUENCE: AtomicU8 = AtomicU8::new(0);
 
 /// Protocol state of one opened cooler.
 #[derive(Debug)]
-pub struct Session {
+pub(crate) struct Session {
     /// Last sequence number used (1..=31, 0 before the first report).
     pub sequence: u8,
     pub firmware: Option<[u8; 3]>,
-    pub led_count: usize,
 }
 
 impl Session {
     /// A session whose first report uses the sequence number after `last`.
-    pub fn new(last: u8, led_count: usize) -> Self {
+    pub(crate) fn new(last: u8) -> Self {
         Self {
             sequence: last % 32,
             firmware: None,
-            led_count,
         }
     }
 
@@ -250,7 +248,7 @@ impl Session {
 
     /// Build one report: prefix, sequence and command, `data` from byte 3, CRC at 64.
     /// Refuses the cooling and status commands.
-    pub fn packet(&mut self, command: u8, data: &[u8]) -> Result<Vec<u8>> {
+    pub(crate) fn packet(&mut self, command: u8, data: &[u8]) -> Result<Vec<u8>> {
         if is_cooling(command, data) || data.len() > REPORT_LEN - 4 {
             return Err(Error::internal(format!(
                 "corsair_hydro_platinum refuses report command {command:#05b}"
@@ -290,7 +288,7 @@ impl Session {
     }
 
     /// Send the lighting set-up tables.
-    pub fn open(&mut self, t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn open(&mut self, t: &mut dyn Transport) -> Result<()> {
         let _guard = traffic_lock();
         self.send(t, CMD_MAGIC_1, &MAGIC_1, true)?;
         self.send(t, CMD_MAGIC_2, &MAGIC_2, true)?;
@@ -299,7 +297,7 @@ impl Session {
     }
 
     /// The colour reports for one frame: (command, BGR data) pairs.
-    pub fn color_reports(colors: &[Rgb]) -> Vec<(u8, Vec<u8>)> {
+    pub(crate) fn color_reports(colors: &[Rgb]) -> Vec<(u8, Vec<u8>)> {
         let commands = [CMD_SET_LIGHTING_1, CMD_SET_LIGHTING_2, CMD_SET_LIGHTING_3];
         let colors = &colors[..colors.len().min(MAX_LEDS)];
         let mut out: Vec<(u8, Vec<u8>)> = colors
@@ -314,7 +312,7 @@ impl Session {
     }
 
     /// Send one frame of colours (pump LEDs first, then the fans).
-    pub fn write_colors(&mut self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
+    pub(crate) fn write_colors(&mut self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
         let reports = Self::color_reports(colors);
         let _guard = traffic_lock();
         for (cmd, data) in reports {
@@ -324,7 +322,7 @@ impl Session {
     }
 
     /// Hand lighting back to the cooler: hardware tables 2, 3, 4, 1.
-    pub fn close(&mut self, t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn close(&mut self, t: &mut dyn Transport) -> Result<()> {
         let _guard = traffic_lock();
         let result = [
             (CMD_MAGIC_2, &HW_MAGIC_2),
@@ -340,13 +338,13 @@ impl Session {
 }
 
 /// The Hydro Platinum detector.
-pub static DETECTOR: HydroPlatinumDetector = HydroPlatinumDetector;
+pub(crate) static DETECTOR: HydroPlatinumDetector = HydroPlatinumDetector;
 
 /// Claims table VID:PIDs (any interface; upstream opens the device's only HID collection).
-pub struct HydroPlatinumDetector;
+pub(crate) struct HydroPlatinumDetector;
 
 /// The HID collection the driver opens: the first one of `h`.
-pub fn lighting_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn lighting_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces.first()
 }
 
@@ -385,7 +383,7 @@ impl Detector for HydroPlatinumDetector {
 }
 
 /// An opened Hydro Platinum, Pro XT or Elite RGB cooler.
-pub struct HydroPlatinumDevice {
+pub(crate) struct HydroPlatinumDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -394,12 +392,12 @@ pub struct HydroPlatinumDevice {
 
 impl HydroPlatinumDevice {
     /// Run the open sequence on `transport`, continuing the process-wide sequence number.
-    pub fn open(transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         Self::open_after(transport, h, LAST_SEQUENCE.load(Ordering::Relaxed))
     }
 
     /// Run the open sequence with the first report using the sequence number after `last`.
-    pub fn open_after(
+    pub(crate) fn open_after(
         mut transport: Box<dyn Transport>,
         h: &HidCandidate,
         last: u8,
@@ -410,7 +408,7 @@ impl HydroPlatinumDevice {
                 "this Corsair device is not supported by corsair_hydro_platinum",
             )
         })?;
-        let mut session = Session::new(last, row.led_count());
+        let mut session = Session::new(last);
         if let Err(e) = session.open(transport.as_mut()) {
             // Some set-up tables may have gone out: hand the lighting back before failing.
             let _ = session.close(transport.as_mut());
@@ -573,7 +571,7 @@ mod tests {
 
     #[test]
     fn cooling_and_status_commands_are_refused() {
-        let mut s = Session::new(0, 16);
+        let mut s = Session::new(0);
         assert!(s.packet(FEATURE_COOLING, &[SUB_SET_COOLING]).is_err());
         assert!(s.packet(FEATURE_COOLING, &[SUB_GET_STATUS]).is_err());
         assert!(s.packet(FEATURE_COOLING2, &[SUB_SET_COOLING]).is_err());
@@ -584,7 +582,7 @@ mod tests {
 
     #[test]
     fn sequence_rolls_from_31_to_1() {
-        let mut s = Session::new(30, 16);
+        let mut s = Session::new(30);
         let seqs: Vec<u8> = (0..3)
             .map(|_| s.packet(CMD_SET_LIGHTING_1, &[]).expect("packet")[2] >> 3)
             .collect();

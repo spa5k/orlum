@@ -24,34 +24,34 @@ use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "twinkly";
 /// HTTP port of the REST API.
-pub const HTTP_PORT: u16 = 80;
+pub(crate) const HTTP_PORT: u16 = 80;
 /// Real-time frame port.
-pub const RT_PORT: u16 = 7777;
+pub(crate) const RT_PORT: u16 = 7777;
 /// Discovery port.
-pub const DISCOVERY_PORT: u16 = 5555;
+pub(crate) const DISCOVERY_PORT: u16 = 5555;
 /// Frame data per version 3 datagram.
-pub const V3_FRAGMENT: usize = 900;
+pub(crate) const V3_FRAGMENT: usize = 900;
 /// Frames at most every 40 ms (25 per second; no published limit).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(40);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(40);
 /// Re-send interval: the device leaves real-time mode when frames stop.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 /// How often real-time mode is asserted again over HTTP.
-pub const MODE_REFRESH: Duration = Duration::from_secs(30);
+pub(crate) const MODE_REFRESH: Duration = Duration::from_secs(30);
 
 /// Plain HTTP with JSON bodies and the `X-Auth-Token` header (a trait, so tests use a fake).
-pub trait TwinklyHttp: Send + Sync {
+pub(crate) trait TwinklyHttp: Send + Sync {
     fn get(&self, host: &str, path: &str, token: Option<&str>) -> Result<Value>;
     fn post(&self, host: &str, path: &str, token: Option<&str>, body: &Value) -> Result<Value>;
 }
 
 /// Blocking `ureq` implementation of [`TwinklyHttp`].
 #[derive(Debug, Clone)]
-pub struct UreqTwinklyHttp {
+pub(crate) struct UreqTwinklyHttp {
     agent: ureq::Agent,
 }
 
 impl UreqTwinklyHttp {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             agent: crate::net::http_util::agent(HTTP_TIMEOUT),
         }
@@ -115,7 +115,7 @@ impl TwinklyHttp for UreqTwinklyHttp {
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Standard base64 with padding.
-pub fn base64_encode(data: &[u8]) -> String {
+pub(crate) fn base64_encode(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let b = [
@@ -136,7 +136,7 @@ pub fn base64_encode(data: &[u8]) -> String {
 }
 
 /// Decode standard base64 (padding optional); `None` on a bad character.
-pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut acc = 0u32;
     let mut bits = 0;
@@ -172,7 +172,7 @@ fn challenge_bytes() -> [u8; 32] {
 
 /// Real-time frame format, chosen from the firmware version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RtVersion {
+pub(crate) enum RtVersion {
     /// `0x01`, token, LED count (1 byte), data. Generation I firmware (below 2.0.0).
     V1,
     /// `0x02`, token, `0x00`, data. Generation II firmware below 2.4.14.
@@ -182,7 +182,7 @@ pub enum RtVersion {
 }
 
 /// The frame version for firmware `version` (`"2.4.14"`).
-pub fn rt_version(version: &str) -> RtVersion {
+pub(crate) fn rt_version(version: &str) -> RtVersion {
     let mut parts = version
         .trim()
         .split('.')
@@ -202,7 +202,12 @@ pub fn rt_version(version: &str) -> RtVersion {
 }
 
 /// The datagrams that carry `data` (per-LED bytes) for `token` (8 raw bytes).
-pub fn rt_datagrams(version: RtVersion, token: &[u8], leds: usize, data: &[u8]) -> Vec<Vec<u8>> {
+pub(crate) fn rt_datagrams(
+    version: RtVersion,
+    token: &[u8],
+    leds: usize,
+    data: &[u8],
+) -> Vec<Vec<u8>> {
     match version {
         RtVersion::V1 => {
             let mut d = vec![0x01];
@@ -233,10 +238,10 @@ pub fn rt_datagrams(version: RtVersion, token: &[u8], leds: usize, data: &[u8]) 
 }
 
 /// The discovery request (`0x01` + `discover`).
-pub const DISCOVERY_REQUEST: &[u8] = b"\x01discover";
+pub(crate) const DISCOVERY_REQUEST: &[u8] = b"\x01discover";
 
 /// The IP address in a discovery reply (first four bytes, last octet first).
-pub fn parse_discovery_ip(bytes: &[u8]) -> Option<Ipv4Addr> {
+pub(crate) fn parse_discovery_ip(bytes: &[u8]) -> Option<Ipv4Addr> {
     if bytes.len() < 7 || bytes.last() != Some(&0) {
         return None;
     }
@@ -245,7 +250,7 @@ pub fn parse_discovery_ip(bytes: &[u8]) -> Option<Ipv4Addr> {
 
 /// Device facts from `gestalt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Gestalt {
+pub(crate) struct Gestalt {
     pub leds: usize,
     pub rgbw: bool,
     pub mac: Option<String>,
@@ -253,7 +258,7 @@ pub struct Gestalt {
     pub product: Option<String>,
 }
 
-pub fn parse_gestalt(v: &Value) -> Option<Gestalt> {
+pub(crate) fn parse_gestalt(v: &Value) -> Option<Gestalt> {
     let text = |k: &str| {
         v.get(k)
             .and_then(Value::as_str)
@@ -306,7 +311,7 @@ struct Session {
 }
 
 /// One Twinkly device: one LED per light, RGB or RGBW.
-pub struct TwinklyDevice {
+pub(crate) struct TwinklyDevice {
     info: DeviceInfo,
     host: String,
     http: Arc<dyn TwinklyHttp>,
@@ -328,7 +333,7 @@ fn code_ok(v: &Value) -> bool {
 impl TwinklyDevice {
     /// Open a candidate: read `gestalt` and the firmware version, log in and select
     /// real-time mode.
-    pub fn open(c: &NetLightCandidate, http: Arc<dyn TwinklyHttp>) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate, http: Arc<dyn TwinklyHttp>) -> Result<Self> {
         let addr = resolve(Vendor::Twinkly, &c.host, RT_PORT)?;
         Self::open_at(c, http, addr)
     }
@@ -417,7 +422,8 @@ impl TwinklyDevice {
     }
 
     /// The frame version in use.
-    pub fn rt(&self) -> RtVersion {
+    #[cfg(test)]
+    pub(crate) fn rt(&self) -> RtVersion {
         self.version
     }
 

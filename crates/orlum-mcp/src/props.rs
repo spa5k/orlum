@@ -17,7 +17,7 @@ use crate::tools::{DeviceOutcomeOut, ToolOutput, Tools, fail, ok, outcomes};
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct GetPropertiesArgs {
+pub(crate) struct GetPropertiesArgs {
     /// Which devices to read (default `all`). See the selector grammar in the description.
     #[serde(default)]
     pub selector: Option<String>,
@@ -28,7 +28,7 @@ pub struct GetPropertiesArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SetPropertyArgs {
+pub(crate) struct SetPropertyArgs {
     /// Target devices, e.g. a device id or `kind:mouse`.
     pub selector: String,
     /// Property id from list_devices, e.g. `pointer.dpi`.
@@ -38,7 +38,7 @@ pub struct SetPropertyArgs {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct DevicePropertiesOut {
+pub(crate) struct DevicePropertiesOut {
     pub id: String,
     /// Current values by property id.
     pub values: Map<String, Value>,
@@ -47,12 +47,12 @@ pub struct DevicePropertiesOut {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct GetPropertiesOut {
+pub(crate) struct GetPropertiesOut {
     pub devices: Vec<DevicePropertiesOut>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct SetPropertyOut {
+pub(crate) struct SetPropertyOut {
     pub devices: Vec<DeviceOutcomeOut>,
     pub property: String,
     pub value: Value,
@@ -74,7 +74,7 @@ fn to_param(v: &Value) -> Result<ParamValue, Error> {
 }
 
 impl Tools {
-    pub async fn get_properties(&self, args: GetPropertiesArgs) -> ToolOutput {
+    pub(crate) async fn get_properties(&self, args: GetPropertiesArgs) -> ToolOutput {
         let result = self
             .backend
             .with(|c| async move {
@@ -105,7 +105,7 @@ impl Tools {
         ok(&GetPropertiesOut { devices })
     }
 
-    pub async fn set_property(&self, args: SetPropertyArgs) -> ToolOutput {
+    pub(crate) async fn set_property(&self, args: SetPropertyArgs) -> ToolOutput {
         let value = match to_param(&args.value) {
             Ok(v) => v,
             Err(e) => return fail(&e, Topic::General),
@@ -141,7 +141,7 @@ fn well_known() -> String {
     ids::WELL_KNOWN.join(", ")
 }
 
-pub fn get_properties_description() -> String {
+pub(crate) fn get_properties_description() -> String {
     format!(
         "Read device properties that are not lighting: battery level and charging, connection, pointer DPI and polling rate, button mapping, audio and microphone settings, and sensor readings (temperatures, loads, fan speeds). \
 list_devices reports each device's property ids. Returns {{devices: [{{id, values: {{<property id>: value}}, unavailable: [ids]}}]}}. Reading never changes a device. \
@@ -151,7 +151,7 @@ The optional `selector` picks devices (default `all`); the optional `ids` limits
     )
 }
 
-pub fn set_property_description() -> String {
+pub(crate) fn set_property_description() -> String {
     format!(
         "Change one device property, e.g. pointer DPI (`pointer.dpi`, 1600), polling rate (`pointer.polling_rate_hz`, \"1000\"), a button mapping (`buttons.2.action`, \"back\"), sidetone (`audio.sidetone`, true). \
 Only properties marked read_write in list_devices can be set; sensor readings are read-only. The value must match the property's type, range, step or options; on `invalid_params` the hint states what it accepts. \

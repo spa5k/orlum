@@ -24,11 +24,11 @@ use crate::net::lights::BUS;
 /// mDNS service of Hue bridges.
 pub const MDNS_SERVICE: &str = "_hue._tcp.local.";
 /// Bridge error type: link button not pressed.
-pub const ERROR_LINK_BUTTON: u64 = 101;
+pub(super) const ERROR_LINK_BUTTON: u64 = 101;
 /// Application name part of `devicetype`.
-pub const APP_NAME: &str = "orlum";
+pub(super) const APP_NAME: &str = "orlum";
 /// Longest device name part of `devicetype` (CLIP v1 limit: 19 characters).
-pub const MAX_DEVICE_NAME: usize = 19;
+pub(super) const MAX_DEVICE_NAME: usize = 19;
 
 /// A bridge announced over mDNS.
 #[derive(Debug, Clone, PartialEq, Eq)]

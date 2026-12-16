@@ -29,13 +29,13 @@ use crate::{Device, Frame, check_frame_len, ensure_open};
 /// Driver default LED count of each ARGB header (`JAF`, `JARGB 1..3`), used when nothing is
 /// configured. The per-LED report has a fixed size, so a count above the real strip costs
 /// nothing on the wire (openspec change add-zone-resize-cli, design D4).
-pub const DEFAULT_LEDS: usize = 60;
+pub(crate) const DEFAULT_LEDS: usize = 60;
 
 /// Feature reports are slow control transfers; up to four 727-byte reports per frame.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Static description handed to [`MysticLightDevice::new`].
-pub struct DeviceMeta {
+pub(crate) struct DeviceMeta {
     pub id: DeviceId,
     pub name: String,
     pub location: String,
@@ -45,7 +45,7 @@ pub struct DeviceMeta {
 }
 
 /// An opened 761-variant controller.
-pub struct MysticLightDevice {
+pub(crate) struct MysticLightDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     headers: Vec<Header>,
@@ -59,7 +59,7 @@ pub struct MysticLightDevice {
 impl MysticLightDevice {
     /// Build the device from a setup report already read and validated by the caller.
     /// Sends nothing.
-    pub fn new(
+    pub(crate) fn new(
         meta: DeviceMeta,
         transport: Box<dyn Transport>,
         shadow: SetupReport,

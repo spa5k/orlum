@@ -23,13 +23,13 @@ use crate::output::Output;
 const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Args)]
-pub struct HueArgs {
+pub(crate) struct HueArgs {
     #[command(subcommand)]
     pub command: HueCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum HueCommand {
+pub(crate) enum HueCommand {
     /// Look for Philips Hue bridges on the local network.
     Discover,
 
@@ -63,7 +63,7 @@ pub enum HueCommand {
 }
 
 /// Validate arguments before anything is contacted.
-pub fn check(args: &HueArgs) -> Result<()> {
+pub(crate) fn check(args: &HueArgs) -> Result<()> {
     match &args.command {
         HueCommand::Pair { host, bridge, .. } => {
             for (flag, value) in [("host", host), ("bridge", bridge)] {
@@ -94,7 +94,7 @@ pub fn check(args: &HueArgs) -> Result<()> {
 }
 
 /// Run a `hue` subcommand against an open session.
-pub async fn run(args: HueArgs, client: &Client, out: &Output) -> Result<()> {
+pub(crate) async fn run(args: HueArgs, client: &Client, out: &Output) -> Result<()> {
     match args.command {
         HueCommand::Discover => {
             let found = client.hue_discover(HueDiscoverParams::default()).await?;

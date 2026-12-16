@@ -22,13 +22,13 @@
 //! bytes of the driven zone records and always send save byte 0. Close sends nothing.
 //! Protocol notes: docs/protocols/msi.md, family 1.
 
-pub mod boards;
-pub mod device;
-pub mod protocol;
+pub(crate) mod boards;
+pub(crate) mod device;
+pub(crate) mod protocol;
 #[cfg(test)]
 mod tests;
 
-pub use protocol::{Area, Board, Layout};
+pub(crate) use protocol::Layout;
 
 use orlum_core::{DeviceId, Error, Result};
 
@@ -37,23 +37,23 @@ use super::{HidCandidate, HidInterface};
 use crate::{Candidate, Detector, Device, Stability};
 
 /// Driver name.
-pub const DRIVER: &str = "msi_mysticlight_legacy";
+pub(crate) const DRIVER: &str = "msi_mysticlight_legacy";
 
 /// The detector (registered before [`msi_mysticlight::DETECTOR`]).
-pub static DETECTOR: LegacyDetector = LegacyDetector;
+pub(crate) static DETECTOR: LegacyDetector = LegacyDetector;
 
 /// Claims the legacy Mystic Light controllers; see the module docs.
-pub struct LegacyDetector;
+pub(crate) struct LegacyDetector;
 
 /// The collection upstream registers the legacy boards on: usage page `0x0001`, usage `0x00`.
-pub fn legacy_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn legacy_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces
         .iter()
         .find(|i| i.usage_page == 0x0001 && i.usage == 0x00)
 }
 
 /// Whether `h` is the common `0db0:0076` controller the verified driver also claims.
-pub fn is_common(h: &HidCandidate) -> bool {
+pub(crate) fn is_common(h: &HidCandidate) -> bool {
     h.vid == msi_mysticlight::VID && h.pid == msi_mysticlight::PID
 }
 

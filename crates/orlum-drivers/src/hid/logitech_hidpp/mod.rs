@@ -11,7 +11,7 @@
 //!
 //! Protocol notes: docs/protocols/logitech.md
 
-pub mod session;
+pub(crate) mod session;
 
 use std::time::Duration;
 
@@ -28,25 +28,25 @@ use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensu
 use session::{Battery, Features, Lighting};
 
 /// Driver name.
-pub const DRIVER: &str = "logitech_hidpp";
+pub(crate) const DRIVER: &str = "logitech_hidpp";
 /// Logitech USB vendor id.
-pub const VID: u16 = 0x046D;
+pub(crate) const VID: u16 = 0x046D;
 /// Each zone write waits for its reply; wireless round trips take several milliseconds.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Battery poll interval while a client watches properties.
-pub const POLL_INTERVAL: Duration = Duration::from_secs(30);
+pub(crate) const POLL_INTERVAL: Duration = Duration::from_secs(30);
 
 /// HID++ long-report collections: (usage page, usage).
 const LONG_COLLECTIONS: [(u16, u16); 2] = [(0xFF00, 0x0002), (0xFF43, 0x0202)];
 
 /// The Logitech HID++ detector.
-pub static DETECTOR: LogitechHidppDetector = LogitechHidppDetector;
+pub(crate) static DETECTOR: LogitechHidppDetector = LogitechHidppDetector;
 
 /// Claims Logitech candidates with a HID++ long-report collection.
-pub struct LogitechHidppDetector;
+pub(crate) struct LogitechHidppDetector;
 
 /// The HID++ long-report collection of `h`, if any.
-pub fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
     LONG_COLLECTIONS.iter().find_map(|&(page, usage)| {
         h.interfaces
             .iter()
@@ -56,7 +56,7 @@ pub fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
 
 /// Device kind from the candidate's HID collections: mouse if it has a generic-desktop
 /// mouse collection, else keyboard if it has a keyboard collection, else other.
-pub fn kind_from_usages(h: &HidCandidate) -> DeviceKind {
+pub(crate) fn kind_from_usages(h: &HidCandidate) -> DeviceKind {
     let has = |usage: u16| {
         h.interfaces
             .iter()
@@ -115,7 +115,7 @@ impl Detector for LogitechHidppDetector {
 
 /// Enumeration data the device is built from.
 #[derive(Debug, Clone)]
-pub struct Meta {
+pub(crate) struct Meta {
     pub id: DeviceId,
     pub vid: u16,
     pub pid: u16,
@@ -126,7 +126,7 @@ pub struct Meta {
 }
 
 impl Meta {
-    pub fn from_candidate(h: &HidCandidate) -> Self {
+    pub(crate) fn from_candidate(h: &HidCandidate) -> Self {
         Self {
             id: h.id.clone(),
             vid: h.vid,
@@ -140,7 +140,7 @@ impl Meta {
 }
 
 /// An opened HID++ 2.0 device.
-pub struct HidppDevice {
+pub(crate) struct HidppDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     index: u8,
@@ -170,12 +170,12 @@ fn zone_names(lighting: &Lighting) -> Vec<String> {
 impl HidppDevice {
     /// Run the open sequence (Root ping, feature lookup, zone / battery discovery; reads
     /// only) and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
         let t = transport.as_mut();
         let index = session::find_device_index(t)?;
         let features = Features::lookup(t, index)?;
-        let lighting = Lighting::discover(t, index, &features)?.filter(|l| !l.zones.is_empty());
-        let battery = Battery::detect(t, index, &features)?;
+        let lighting = Lighting::discover(t, index, features)?.filter(|l| !l.zones.is_empty());
+        let battery = Battery::detect(t, index, features)?;
         if lighting.is_none() && battery.is_none() {
             return Err(Error::unsupported(format!(
                 "{}: HID++ device has no colour LED or battery feature",

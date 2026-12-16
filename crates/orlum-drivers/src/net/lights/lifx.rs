@@ -23,44 +23,44 @@ use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "lifx";
 /// UDP port of every LIFX device.
-pub const PORT: u16 = 56700;
+pub(crate) const PORT: u16 = 56700;
 /// Protocol number carried in every header.
-pub const PROTOCOL: u16 = 1024;
+pub(crate) const PROTOCOL: u16 = 1024;
 /// Header length in bytes.
-pub const HEADER_LEN: usize = 36;
+pub(crate) const HEADER_LEN: usize = 36;
 /// Source id Orlum puts in its headers (any value other than 0 and 1).
-pub const SOURCE: u32 = 0x4C53_0001;
+pub(crate) const SOURCE: u32 = 0x4C53_0001;
 /// Kelvin sent with colours (ignored by the bulb when saturation is above zero).
-pub const KELVIN: u16 = 3500;
+pub(crate) const KELVIN: u16 = 3500;
 /// Frames at most every 50 ms; together with the window below, at most 20 messages per second.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 /// Re-apply interval, so a frame held back by the rate limit is sent later.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 /// Colours per `SetExtendedColorZones` message.
-pub const EXTENDED_ZONES_PER_MESSAGE: usize = 82;
+pub(crate) const EXTENDED_ZONES_PER_MESSAGE: usize = 82;
 
 /// Message numbers used by Orlum.
-pub mod msg {
-    pub const GET_SERVICE: u16 = 2;
-    pub const STATE_SERVICE: u16 = 3;
-    pub const SET_POWER: u16 = 21;
-    pub const GET_LABEL: u16 = 23;
-    pub const STATE_LABEL: u16 = 25;
-    pub const GET_VERSION: u16 = 32;
-    pub const STATE_VERSION: u16 = 33;
-    pub const SET_COLOR: u16 = 102;
-    pub const STATE_UNHANDLED: u16 = 223;
-    pub const SET_EXTENDED_COLOR_ZONES: u16 = 510;
-    pub const GET_EXTENDED_COLOR_ZONES: u16 = 511;
-    pub const STATE_EXTENDED_COLOR_ZONES: u16 = 512;
-    pub const GET_DEVICE_CHAIN: u16 = 701;
-    pub const STATE_DEVICE_CHAIN: u16 = 702;
-    pub const SET_64: u16 = 715;
+pub(crate) mod msg {
+    pub(crate) const GET_SERVICE: u16 = 2;
+    pub(crate) const STATE_SERVICE: u16 = 3;
+    pub(crate) const SET_POWER: u16 = 21;
+    pub(crate) const GET_LABEL: u16 = 23;
+    pub(crate) const STATE_LABEL: u16 = 25;
+    pub(crate) const GET_VERSION: u16 = 32;
+    pub(crate) const STATE_VERSION: u16 = 33;
+    pub(crate) const SET_COLOR: u16 = 102;
+    pub(crate) const STATE_UNHANDLED: u16 = 223;
+    pub(crate) const SET_EXTENDED_COLOR_ZONES: u16 = 510;
+    pub(crate) const GET_EXTENDED_COLOR_ZONES: u16 = 511;
+    pub(crate) const STATE_EXTENDED_COLOR_ZONES: u16 = 512;
+    pub(crate) const GET_DEVICE_CHAIN: u16 = 701;
+    pub(crate) const STATE_DEVICE_CHAIN: u16 = 702;
+    pub(crate) const SET_64: u16 = 715;
 }
 
 /// Frame, frame address and protocol header fields Orlum sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Header {
+pub(crate) struct Header {
     pub tagged: bool,
     pub source: u32,
     /// Six MAC bytes and two zero bytes; all zero means every device.
@@ -73,7 +73,7 @@ pub struct Header {
 
 impl Header {
     /// A header for `msg_type` to `target` (all zero sets `tagged`).
-    pub fn to(target: [u8; 8], msg_type: u16, sequence: u8, res_required: bool) -> Self {
+    pub(crate) fn to(target: [u8; 8], msg_type: u16, sequence: u8, res_required: bool) -> Self {
         Self {
             tagged: target == [0; 8],
             source: SOURCE,
@@ -87,7 +87,7 @@ impl Header {
 }
 
 /// Encode one message: 36-byte header (little-endian) followed by `payload`.
-pub fn encode(h: &Header, payload: &[u8]) -> Vec<u8> {
+pub(crate) fn encode(h: &Header, payload: &[u8]) -> Vec<u8> {
     let size = u16::try_from(HEADER_LEN + payload.len()).unwrap_or(u16::MAX);
     let mut out = Vec::with_capacity(HEADER_LEN + payload.len());
     out.extend_from_slice(&size.to_le_bytes());
@@ -107,7 +107,7 @@ pub fn encode(h: &Header, payload: &[u8]) -> Vec<u8> {
 }
 
 /// Decode a datagram: its header and payload, when size and protocol are right.
-pub fn decode(bytes: &[u8]) -> Option<(Header, &[u8])> {
+pub(crate) fn decode(bytes: &[u8]) -> Option<(Header, &[u8])> {
     if bytes.len() < HEADER_LEN {
         return None;
     }
@@ -132,7 +132,7 @@ pub fn decode(bytes: &[u8]) -> Option<(Header, &[u8])> {
 
 /// Hue, saturation, brightness, kelvin (each 0-65535 except kelvin).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Hsbk {
+pub(crate) struct Hsbk {
     pub hue: u16,
     pub saturation: u16,
     pub brightness: u16,
@@ -171,7 +171,7 @@ pub(crate) fn rgb_to_hsv(c: Rgb) -> (f32, f32, f32) {
 /// RGB to LIFX HSBK: hue and saturation scaled to 16 bits, brightness from the largest
 /// channel, kelvin [`KELVIN`].
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-pub fn rgb_to_hsbk(c: Rgb) -> Hsbk {
+pub(crate) fn rgb_to_hsbk(c: Rgb) -> Hsbk {
     let (h, s, _) = rgb_to_hsv(c);
     let hue = ((h / 360.0 * 65536.0).round() as u32 % 65536) as u16;
     Hsbk {
@@ -183,12 +183,12 @@ pub fn rgb_to_hsbk(c: Rgb) -> Hsbk {
 }
 
 /// `SetPower` (21) payload: level 0 or 65535.
-pub fn set_power_payload(on: bool) -> Vec<u8> {
+pub(crate) fn set_power_payload(on: bool) -> Vec<u8> {
     (if on { u16::MAX } else { 0 }).to_le_bytes().to_vec()
 }
 
 /// `SetColor` (102) payload: reserved byte, HSBK, duration in ms.
-pub fn set_color_payload(c: Hsbk, duration_ms: u32) -> Vec<u8> {
+pub(crate) fn set_color_payload(c: Hsbk, duration_ms: u32) -> Vec<u8> {
     let mut p = vec![0u8];
     c.write(&mut p);
     p.extend_from_slice(&duration_ms.to_le_bytes());
@@ -196,7 +196,11 @@ pub fn set_color_payload(c: Hsbk, duration_ms: u32) -> Vec<u8> {
 }
 
 /// `SetExtendedColorZones` (510) payload: up to 82 colours from `zone_index`.
-pub fn set_extended_color_zones_payload(zone_index: u16, colors: &[Hsbk], apply: bool) -> Vec<u8> {
+pub(crate) fn set_extended_color_zones_payload(
+    zone_index: u16,
+    colors: &[Hsbk],
+    apply: bool,
+) -> Vec<u8> {
     let n = colors.len().min(EXTENDED_ZONES_PER_MESSAGE);
     let mut p = Vec::with_capacity(664);
     p.extend_from_slice(&0u32.to_le_bytes());
@@ -210,7 +214,7 @@ pub fn set_extended_color_zones_payload(zone_index: u16, colors: &[Hsbk], apply:
 }
 
 /// `Set64` (715) payload: one tile's 64-colour buffer, row-major, `width` cells per row.
-pub fn set64_payload(tile_index: u8, width: u8, colors: &[Hsbk]) -> Vec<u8> {
+pub(crate) fn set64_payload(tile_index: u8, width: u8, colors: &[Hsbk]) -> Vec<u8> {
     let mut p = Vec::with_capacity(522);
     p.extend_from_slice(&[tile_index, 1, 0, 0, 0, width]);
     p.extend_from_slice(&0u32.to_le_bytes());
@@ -221,7 +225,7 @@ pub fn set64_payload(tile_index: u8, width: u8, colors: &[Hsbk]) -> Vec<u8> {
 }
 
 /// The `GetService` discovery broadcast.
-pub fn get_service() -> Vec<u8> {
+pub(crate) fn get_service() -> Vec<u8> {
     encode(&Header::to([0; 8], msg::GET_SERVICE, 0, true), &[])
 }
 
@@ -257,14 +261,14 @@ pub(crate) fn start_discovery(
 
 /// One tile of a matrix device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Tile {
+pub(crate) struct Tile {
     pub width: u8,
     pub height: u8,
 }
 
 /// How a device takes colours.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Layout {
+pub(crate) enum Layout {
     /// One colour (`SetColor`).
     Bulb,
     /// Extended multizone strip: one LED per zone (`SetExtendedColorZones`).
@@ -274,7 +278,7 @@ pub enum Layout {
 }
 
 /// Parse a `StateDeviceChain` payload into its tiles (start index 0 only).
-pub fn parse_device_chain(p: &[u8]) -> Option<Vec<Tile>> {
+pub(crate) fn parse_device_chain(p: &[u8]) -> Option<Vec<Tile>> {
     const TILE: usize = 55;
     if p.len() < 1 + 16 * TILE + 1 {
         return None;
@@ -310,7 +314,7 @@ impl Default for Timing {
 }
 
 /// One LIFX bulb, strip or matrix chain.
-pub struct LifxDevice {
+pub(crate) struct LifxDevice {
     info: DeviceInfo,
     host: String,
     addr: SocketAddr,
@@ -355,7 +359,7 @@ impl Probe<'_> {
 
 impl LifxDevice {
     /// Open a candidate: ask its version, label and layout on UDP 56700.
-    pub fn open(c: &NetLightCandidate) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate) -> Result<Self> {
         let addr = resolve(Vendor::Lifx, &c.host, PORT)?;
         Self::open_at(c, addr, Timing::default())
     }
@@ -490,7 +494,8 @@ impl LifxDevice {
     }
 
     /// The layout found at open.
-    pub fn layout(&self) -> &Layout {
+    #[cfg(test)]
+    pub(crate) fn layout(&self) -> &Layout {
         &self.layout
     }
 

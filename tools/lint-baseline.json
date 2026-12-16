@@ -115,7 +115,7 @@
     },
     "clippy::trivially_copy_pass_by_ref": {
       "orlum-cli": 27,
-      "orlum-drivers": 4,
+      "orlum-drivers": 2,
       "orlum-support": 1,
       "orlumd": 1
     },
@@ -133,15 +133,6 @@
     },
     "clippy::unwrap_used": {
       "orlum-support": 9
-    },
-    "unreachable_pub": {
-      "orlum-cli": 171,
-      "orlum-core": 4,
-      "orlum-drivers": 261,
-      "orlum-engine": 1,
-      "orlum-mcp": 73,
-      "orlum-support": 13,
-      "orlumd": 18
     }
   }
 }

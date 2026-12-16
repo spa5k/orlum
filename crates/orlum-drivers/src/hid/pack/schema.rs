@@ -29,7 +29,7 @@ impl PackStatus {
 /// A whole pack file.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PackFile {
+pub(crate) struct PackFile {
     pub schema: i64,
     pub id: String,
     pub name: String,
@@ -77,7 +77,7 @@ pub struct InterfaceDef {
 /// `[[device]]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DeviceDef {
+pub(crate) struct DeviceDef {
     pub name: String,
     pub kind: DeviceKind,
     pub vid: u16,
@@ -97,7 +97,7 @@ pub struct DeviceDef {
 /// A zone table (`[[zone]]` or an entry of a device's `zones`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ZoneDef {
+pub(crate) struct ZoneDef {
     pub name: String,
     #[serde(default)]
     pub leds: Option<usize>,
@@ -165,7 +165,7 @@ impl ChecksumAlgo {
 /// `checksum = { algo, from, to, at, ... }`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ChecksumDef {
+pub(crate) struct ChecksumDef {
     pub algo: ChecksumAlgo,
     pub from: usize,
     pub to: usize,
@@ -184,7 +184,7 @@ pub struct ChecksumDef {
 /// `reply = { read, len, timeout_ms }` of a packet template: one report read and dropped.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DrainDef {
+pub(crate) struct DrainDef {
     pub read: ReadKind,
     pub len: usize,
     #[serde(default = "default_timeout_ms")]
@@ -201,7 +201,7 @@ fn default_timeout_ms() -> u64 {
 /// A packet template.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PacketDef {
+pub(crate) struct PacketDef {
     #[serde(default)]
     pub write: WriteKind,
     pub len: usize,
@@ -240,7 +240,7 @@ pub enum CommitScope {
 /// `[direct]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DirectDef {
+pub(crate) struct DirectDef {
     #[serde(default = "default_order")]
     pub order: String,
     #[serde(default)]
@@ -289,7 +289,7 @@ fn default_true() -> bool {
 /// `[[mode]]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ModeDef {
+pub(crate) struct ModeDef {
     pub name: String,
     #[serde(default)]
     pub colors: u8,
@@ -306,7 +306,7 @@ pub struct ModeDef {
 /// Property value type.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum PropKind {
+pub(crate) enum PropKind {
     #[default]
     Number,
     Bool,
@@ -316,7 +316,7 @@ pub enum PropKind {
 /// Byte order of a two-byte value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Endian {
+pub(crate) enum Endian {
     #[default]
     Le,
     Be,
@@ -325,7 +325,7 @@ pub enum Endian {
 /// `reply = { read, len, timeout_ms, match, skip }` of a property.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PropReplyDef {
+pub(crate) struct PropReplyDef {
     pub read: ReadKind,
     pub len: usize,
     #[serde(default = "default_timeout_ms")]
@@ -346,7 +346,7 @@ fn default_skip() -> usize {
 /// `value = { offset, len, endian, mask, shift, mul, add, min, max }`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ValueDef {
+pub(crate) struct ValueDef {
     pub offset: usize,
     #[serde(default = "default_value_len")]
     pub len: usize,
@@ -377,7 +377,7 @@ fn default_mul() -> f64 {
 /// `[[property]]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PropertyDef {
+pub(crate) struct PropertyDef {
     pub id: String,
     #[serde(default)]
     pub label: Option<String>,
@@ -400,7 +400,7 @@ pub struct PropertyDef {
 /// `[[example]] what`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ExampleWhat {
+pub(crate) enum ExampleWhat {
     Frame,
     Mode,
 }
@@ -408,7 +408,7 @@ pub enum ExampleWhat {
 /// `[[example]]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ExampleDef {
+pub(crate) struct ExampleDef {
     #[serde(default)]
     pub device: usize,
     pub what: ExampleWhat,

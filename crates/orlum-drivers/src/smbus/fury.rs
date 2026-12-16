@@ -45,54 +45,54 @@ use crate::i2c::{I2cBus, ReadOnly, grouped};
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "kingston_fury_dram";
+pub(crate) const DRIVER: &str = "kingston_fury_dram";
 
-pub const REG_MODEL: u8 = 0x06;
-pub const REG_APPLY: u8 = 0x08;
-pub const REG_MODE: u8 = 0x09;
-pub const REG_INDEX: u8 = 0x0B;
-pub const REG_DIRECTION: u8 = 0x0C;
-pub const REG_DELAY: u8 = 0x0D;
-pub const REG_SPEED: u8 = 0x0E;
-pub const REG_BRIGHTNESS: u8 = 0x20;
-pub const REG_NUM_SLOTS: u8 = 0x27;
-pub const REG_NUM_COLORS: u8 = 0x30;
-pub const REG_MODE_RED: u8 = 0x31;
-pub const REG_MODE_GREEN: u8 = 0x32;
-pub const REG_MODE_BLUE: u8 = 0x33;
-pub const REG_DIRECT_RED: u8 = 0x50;
+pub(crate) const REG_MODEL: u8 = 0x06;
+pub(crate) const REG_APPLY: u8 = 0x08;
+pub(crate) const REG_MODE: u8 = 0x09;
+pub(crate) const REG_INDEX: u8 = 0x0B;
+pub(crate) const REG_DIRECTION: u8 = 0x0C;
+pub(crate) const REG_DELAY: u8 = 0x0D;
+pub(crate) const REG_SPEED: u8 = 0x0E;
+pub(crate) const REG_BRIGHTNESS: u8 = 0x20;
+pub(crate) const REG_NUM_SLOTS: u8 = 0x27;
+pub(crate) const REG_NUM_COLORS: u8 = 0x30;
+pub(crate) const REG_MODE_RED: u8 = 0x31;
+pub(crate) const REG_MODE_GREEN: u8 = 0x32;
+pub(crate) const REG_MODE_BLUE: u8 = 0x33;
+pub(crate) const REG_DIRECT_RED: u8 = 0x50;
 
 /// Begin-transaction value of the apply register.
-pub const BEGIN: u8 = 0x53;
+pub(crate) const BEGIN: u8 = 0x53;
 /// End-transaction / apply value.
-pub const END: u8 = 0x44;
+pub(crate) const END: u8 = 0x44;
 
-pub const MODE_STATIC: u8 = 0x00;
-pub const MODE_DIRECT: u8 = 0x10;
+pub(crate) const MODE_STATIC: u8 = 0x00;
+pub(crate) const MODE_DIRECT: u8 = 0x10;
 const DIR_BOTTOM_TO_TOP: u8 = 0x01;
 
-pub const LEDS_DDR4: usize = 10;
-pub const LEDS_DDR5: usize = 12;
+pub(crate) const LEDS_DDR4: usize = 10;
+pub(crate) const LEDS_DDR5: usize = 12;
 
 /// DDR4 model codes (Beast White, Beast).
-pub const MODELS_DDR4: &[u8] = &[0x21, 0x23];
+pub(crate) const MODELS_DDR4: &[u8] = &[0x21, 0x23];
 /// DDR5 model codes (Beast, Renegade, Beast RGB White, Beast 2).
-pub const MODELS_DDR5: &[u8] = &[0x10, 0x11, 0x12, 0x15];
+pub(crate) const MODELS_DDR5: &[u8] = &[0x10, 0x11, 0x12, 0x15];
 
 /// Attempts per write (upstream: 5 attempts, back-off 3 × attempt × 10 ms), as long as the
 /// group's [`HOLD_BUDGET`] allows the back-off.
 const ATTEMPTS: u32 = 5;
 /// Register writes between one begin and its end (one mutex hold).
-pub const CHUNK_REGISTERS: usize = 8;
+pub(crate) const CHUNK_REGISTERS: usize = 8;
 /// Pacing and back-off allowed while one transaction holds the SMBus mutex.
-pub const HOLD_BUDGET: Duration = Duration::from_millis(150);
+pub(crate) const HOLD_BUDGET: Duration = Duration::from_millis(150);
 /// Each register write is followed by [`FURY_DELAY`], so a frame takes ~10 ms per changed
 /// register; the floor keeps the bus usable for other devices.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(2000);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(2000);
 
 /// Central write check: only lighting registers, and only the documented values for the
 /// apply and mode registers.
-pub fn check_write(reg: u8, val: u8) -> Result<()> {
+pub(crate) fn check_write(reg: u8, val: u8) -> Result<()> {
     let ok = match reg {
         REG_APPLY => val == BEGIN || val == END,
         REG_MODE => val == MODE_STATIC || val == MODE_DIRECT,
@@ -207,7 +207,12 @@ impl<'a> Fury<'a> {
 
 /// Re-verify the controller read-only: signature words and model code, without any write
 /// (the bus is wrapped in [`ReadOnly`]). Returns the model code.
-pub fn verify(bus: &mut dyn I2cBus, addr: u8, ddr5: bool, pause: &dyn Fn(Duration)) -> Result<u8> {
+pub(crate) fn verify(
+    bus: &mut dyn I2cBus,
+    addr: u8,
+    ddr5: bool,
+    pause: &dyn Fn(Duration),
+) -> Result<u8> {
     let addrs = [addr];
     let mut ro = ReadOnly(bus);
     let mut f = Fury::new(&mut ro, &addrs, addr, pause);
@@ -247,7 +252,7 @@ fn model_name(ddr5: bool, model: u8) -> &'static str {
 }
 
 /// A live FURY DIMM.
-pub struct FuryDevice {
+pub(crate) struct FuryDevice {
     info: DeviceInfo,
     host: Arc<Host>,
     addr: u8,
@@ -378,7 +383,7 @@ impl Device for FuryDevice {
 
 /// Open the FURY controller at `addr` after re-verifying signature and model read-only.
 /// Nothing is written here. `slots` counts the verified FURY modules of this generation.
-pub fn open(
+pub(crate) fn open(
     host: Arc<Host>,
     id: DeviceId,
     addr: u8,

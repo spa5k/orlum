@@ -124,7 +124,7 @@ impl Drop for Session {
 }
 
 /// Run one parsed command. `Ok(())` maps to exit 0; an error's `exit_code()` is the exit code.
-pub async fn run(cli: Cli, out: &Output) -> Result<()> {
+pub(crate) async fn run(cli: Cli, out: &Output) -> Result<()> {
     let globals = Globals {
         standalone: cli.standalone,
         virtual_devices: cli.virtual_devices,

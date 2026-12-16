@@ -7,38 +7,38 @@ use std::ops::Range;
 use crate::Frame;
 
 /// Standard DDP UDP port.
-pub const DDP_PORT: u16 = 4048;
+pub(crate) const DDP_PORT: u16 = 4048;
 
 /// Fixed DDP v1 header length in bytes.
-pub const DDP_HEADER_LEN: usize = 10;
+pub(crate) const DDP_HEADER_LEN: usize = 10;
 
 /// Maximum DDP pixel payload per packet (480 RGB pixels = 1440 bytes).
-pub const DDP_MAX_PAYLOAD: usize = 1440;
+pub(crate) const DDP_MAX_PAYLOAD: usize = 1440;
 
 /// DDP v1 version flag (bits 7..6 = 01).
-pub const DDP_FLAG_VER1: u8 = 0x40;
+pub(crate) const DDP_FLAG_VER1: u8 = 0x40;
 
 /// DDP push flag: set only on the final packet of a frame.
-pub const DDP_FLAG_PUSH: u8 = 0x01;
+pub(crate) const DDP_FLAG_PUSH: u8 = 0x01;
 
 /// DDP data type: 8-bit RGB (`00_001_011`).
-pub const DDP_TYPE_RGB8: u8 = 0x0B;
+pub(crate) const DDP_TYPE_RGB8: u8 = 0x0B;
 
 /// DDP data type: 8-bit RGBW (`00_011_011`).
-pub const DDP_TYPE_RGBW8: u8 = 0x1B;
+pub(crate) const DDP_TYPE_RGBW8: u8 = 0x1B;
 
 /// DDP default output destination ID.
-pub const DDP_DEST_DEFAULT: u8 = 1;
+pub(crate) const DDP_DEST_DEFAULT: u8 = 1;
 
 /// Stateful DDP packetizer that maintains the 4-bit sequence counter (`1..=15`).
 #[derive(Debug, Default)]
-pub struct DdpPacketizer {
+pub(crate) struct DdpPacketizer {
     seq: u8,
 }
 
 impl DdpPacketizer {
     /// Create a new packetizer with sequence starting at 1 on the first packet.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self { seq: 0 }
     }
 
@@ -51,7 +51,7 @@ impl DdpPacketizer {
     ///
     /// Frame pixels are mapped into the strip buffer according to `zone_ranges` (in zone order).
     /// Any LEDs outside every zone remain black (all zeroes).
-    pub fn packetize(
+    pub(crate) fn packetize(
         &mut self,
         frame: Frame<'_>,
         total_leds: usize,

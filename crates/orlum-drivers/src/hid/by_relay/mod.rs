@@ -25,9 +25,9 @@
 //!
 //! Protocol notes: `docs/protocols/aula.md`, `docs/protocols/compx.md`.
 
-pub mod layout;
-pub mod packet;
-pub mod session;
+pub(crate) mod layout;
+pub(crate) mod packet;
+pub(crate) mod session;
 
 use std::time::{Duration, Instant};
 
@@ -45,23 +45,23 @@ use layout::KeyboardModel;
 use session::BatteryReading;
 
 /// Stable driver / detector name.
-pub const DRIVER: &str = "by_relay_keyboard";
+pub(crate) const DRIVER: &str = "by_relay_keyboard";
 /// Shortest interval between live `0x88` frames (measured smooth at 120 ms; 80 ms flickered).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(120);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(120);
 /// Keepalive interval: the firmware's own effect returns ~0.5–1 s after frames stop, so the
 /// engine worker re-sends still frames every 500 ms.
-pub const KEEPALIVE_INTERVAL: Duration = Duration::from_millis(500);
+pub(crate) const KEEPALIVE_INTERVAL: Duration = Duration::from_millis(500);
 /// Volatile battery poll interval and minimum interval between hardware `0x4A` queries
 /// (queries can wake an idle keyboard).
-pub const PROPERTY_POLL_INTERVAL: Duration = Duration::from_secs(60);
+pub(crate) const PROPERTY_POLL_INTERVAL: Duration = Duration::from_secs(60);
 /// Name of a keyboard whose model is not known.
-pub const UNKNOWN_MODEL_NAME: &str = "2.4G Wireless Keyboard";
+pub(crate) const UNKNOWN_MODEL_NAME: &str = "2.4G Wireless Keyboard";
 /// `model` reported when the keyboard answers the battery query but not the model query.
-pub const MODEL_UNVERIFIED: &str = "unverified";
+pub(crate) const MODEL_UNVERIFIED: &str = "unverified";
 
 /// One known Compx "BY" 2.4 GHz keyboard receiver USB id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ReceiverEntry {
+pub(crate) struct ReceiverEntry {
     pub vid: u16,
     pub pid: u16,
 }
@@ -71,7 +71,7 @@ pub struct ReceiverEntry {
 ///
 /// Matching additionally requires the collection to declare 20-byte input and output report
 /// `0x13`, so older `3554:fa09` units declaring a 17-byte report `0x08` are never matched.
-pub const RECEIVERS: &[ReceiverEntry] = &[
+pub(crate) const RECEIVERS: &[ReceiverEntry] = &[
     // Compx 2.4G Wireless Receiver (Aula F75 / F99, MCHOSE G75 Pro / K87, KZZI K75);
     // source: docs/protocols/aula.md & docs/protocols/compx.md (owner's F75 passive
     // descriptor 2026-12-13, sanshoku Windows bench 2026-10, OpenRGB #5166, MCHOSE M HUB).
@@ -82,20 +82,20 @@ pub const RECEIVERS: &[ReceiverEntry] = &[
 ];
 
 /// The BY relay keyboard detector (registered in `CODE_DETECTORS` before protocol packs).
-pub static DETECTOR: ByRelayDetector = ByRelayDetector;
+pub(crate) static DETECTOR: ByRelayDetector = ByRelayDetector;
 
 /// Claims known BY 2.4 GHz receiver candidates whose `ff02:0002` collection declares 20-byte
 /// input and output report `0x13`.
-pub struct ByRelayDetector;
+pub(crate) struct ByRelayDetector;
 
 /// Whether `(vid, pid)` appears in [`RECEIVERS`].
-pub fn is_known_receiver(vid: u16, pid: u16) -> bool {
+pub(crate) fn is_known_receiver(vid: u16, pid: u16) -> bool {
     RECEIVERS.iter().any(|r| r.vid == vid && r.pid == pid)
 }
 
 /// The `ff02:0002` collection of `h` that declares 20-byte input and output report `0x13`,
 /// if any.
-pub fn relay_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn relay_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces.iter().find(|i| {
         i.usage_page == session::USAGE_PAGE
             && i.usage == session::USAGE
@@ -106,14 +106,14 @@ pub fn relay_interface(h: &HidCandidate) -> Option<&HidInterface> {
 
 /// Whether a parsed HID report descriptor declares both output and input report `0x13` with
 /// total length 20 bytes (including the report-id byte).
-pub fn descriptor_matches_relay(desc: &ReportDescriptor) -> bool {
+pub(crate) fn descriptor_matches_relay(desc: &ReportDescriptor) -> bool {
     desc.declares(ReportKind::Output, packet::REPORT_ID, packet::REPORT_LEN)
         && desc.declares(ReportKind::Input, packet::REPORT_ID, packet::REPORT_LEN)
 }
 
 /// Verify that `desc` declares 20-byte input and output report `0x13` before writing any
 /// packet to the opened interface.
-pub fn check_descriptor(desc: &ReportDescriptor, id: &DeviceId) -> Result<()> {
+pub(crate) fn check_descriptor(desc: &ReportDescriptor, id: &DeviceId) -> Result<()> {
     if descriptor_matches_relay(desc) {
         return Ok(());
     }
@@ -198,24 +198,18 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
 
 /// Enumeration metadata used to build a [`ByRelayDevice`].
 #[derive(Debug, Clone)]
-pub struct Meta {
+pub(crate) struct Meta {
     pub id: DeviceId,
-    pub vid: u16,
-    pub pid: u16,
     pub manufacturer: Option<String>,
-    pub product: Option<String>,
     pub location: String,
     pub serial: Option<String>,
 }
 
 impl Meta {
-    pub fn from_candidate(h: &HidCandidate) -> Self {
+    pub(crate) fn from_candidate(h: &HidCandidate) -> Self {
         Self {
             id: h.id.clone(),
-            vid: h.vid,
-            pid: h.pid,
             manufacturer: h.manufacturer.clone().filter(|s| !s.trim().is_empty()),
-            product: h.product.clone().filter(|s| !s.trim().is_empty()),
             location: h.location.clone(),
             serial: h.serial.clone(),
         }
@@ -238,7 +232,7 @@ fn battery_properties() -> Vec<PropertySpec> {
 }
 
 /// An opened Compx "BY" 2.4 GHz receiver keyboard.
-pub struct ByRelayDevice {
+pub(crate) struct ByRelayDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     /// Verified key layout for known models; `None` when opened battery-only.
@@ -272,7 +266,7 @@ impl ByRelayDevice {
     ///      Aula F75 layout (the keyboard this receiver id and descriptor ship with), `model`
     ///      reads `unverified`, and `status_hint()` says so. `0x88` frames are RAM-only, so
     ///      a wrong guess only misplaces colours until the keyboard's own effect returns.
-    pub fn open(transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
+    pub(crate) fn open(transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
         Self::open_with(transport, meta, session::RETRY_WAIT)
     }
 
@@ -532,10 +526,7 @@ mod tests {
     fn meta() -> Meta {
         Meta {
             id: DeviceId::new("hid", 0x3554, 0xFA09, "test").expect("id"),
-            vid: 0x3554,
-            pid: 0xFA09,
             manufacturer: Some("Compx".to_owned()),
-            product: Some("2.4G Wireless Receiver".to_owned()),
             location: "port-1".to_owned(),
             serial: None,
         }

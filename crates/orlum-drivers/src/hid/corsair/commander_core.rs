@@ -39,37 +39,37 @@ use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_commander_core";
+pub(crate) const DRIVER: &str = "corsair_commander_core";
 /// USB interface of the vendor collection.
-pub const INTERFACE: i32 = 0;
+pub(crate) const INTERFACE: i32 = 0;
 /// Vendor usage page.
-pub const USAGE_PAGE: u16 = 0xFF42;
+pub(crate) const USAGE_PAGE: u16 = 0xFF42;
 /// Vendor usage.
-pub const USAGE: u16 = 0x0001;
+pub(crate) const USAGE: u16 = 0x0001;
 
 /// Software (host) lighting.
-pub const CMD_SOFTWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x02];
+pub(crate) const CMD_SOFTWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x02];
 /// Hardware (onboard) lighting.
-pub const CMD_HARDWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x01];
+pub(crate) const CMD_HARDWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x01];
 /// Firmware version.
-pub const CMD_FIRMWARE: [u8; 2] = [0x02, 0x13];
+pub(crate) const CMD_FIRMWARE: [u8; 2] = [0x02, 0x13];
 /// Open an endpoint (followed by the endpoint word).
-pub const CMD_OPEN_ENDPOINT: [u8; 2] = [0x0D, 0x00];
+pub(crate) const CMD_OPEN_ENDPOINT: [u8; 2] = [0x0D, 0x00];
 /// Close the open endpoint.
-pub const CMD_CLOSE_ENDPOINT: [u8; 2] = [0x05, 0x01];
+pub(crate) const CMD_CLOSE_ENDPOINT: [u8; 2] = [0x05, 0x01];
 /// First write packet.
-pub const CMD_WRITE: [u8; 2] = [0x06, 0x00];
+pub(crate) const CMD_WRITE: [u8; 2] = [0x06, 0x00];
 /// Following write packets.
-pub const CMD_WRITE_MORE: [u8; 2] = [0x07, 0x00];
+pub(crate) const CMD_WRITE_MORE: [u8; 2] = [0x07, 0x00];
 /// Read the open endpoint.
-pub const CMD_READ: [u8; 2] = [0x08, 0x00];
+pub(crate) const CMD_READ: [u8; 2] = [0x08, 0x00];
 
 /// Connected-LEDs endpoint and its data type.
-pub const ENDPOINT_LED_COUNT: [u8; 2] = [0x20, 0x00];
-pub const DATA_TYPE_LED_COUNT: [u8; 2] = [0x0F, 0x00];
+pub(crate) const ENDPOINT_LED_COUNT: [u8; 2] = [0x20, 0x00];
+pub(crate) const DATA_TYPE_LED_COUNT: [u8; 2] = [0x0F, 0x00];
 /// Colour endpoint and its data type.
-pub const ENDPOINT_COLORS: [u8; 2] = [0x22, 0x00];
-pub const DATA_TYPE_COLORS: [u8; 2] = [0x12, 0x00];
+pub(crate) const ENDPOINT_COLORS: [u8; 2] = [0x22, 0x00];
+pub(crate) const DATA_TYPE_COLORS: [u8; 2] = [0x12, 0x00];
 
 /// Channel mode word of a connected channel.
 const CHANNEL_CONNECTED: u16 = 0x0002;
@@ -82,13 +82,13 @@ const REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_SKIPPED: usize = 8;
 
 /// At most 30 frames per second (upstream throttles at 33 ms).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 /// Upstream re-sends colours after 10 s; the hub falls back to its own effect otherwise.
-pub const KEEPALIVE: Duration = Duration::from_secs(5);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(5);
 
 /// One supported controller.
 #[derive(Debug, Clone, Copy)]
-pub struct Row {
+pub(crate) struct Row {
     pub pid: u16,
     pub name: &'static str,
     /// Report size including the report id byte (firmware 2.x and later).
@@ -99,7 +99,7 @@ pub struct Row {
 }
 
 /// Every controller OpenRGB's Commander Core detector registers.
-pub static DEVICES: &[Row] = &[
+pub(crate) static DEVICES: &[Row] = &[
     Row {
         pid: 0x0C1C,
         name: "Commander Core",
@@ -145,20 +145,20 @@ pub static DEVICES: &[Row] = &[
 ];
 
 /// The row for a PID.
-pub fn device_row(pid: u16) -> Option<&'static Row> {
+pub(crate) fn device_row(pid: u16) -> Option<&'static Row> {
     DEVICES.iter().find(|r| r.pid == pid)
 }
 
 /// One populated channel: index on the hub and LED count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Channel {
+pub(crate) struct Channel {
     pub index: usize,
     pub leds: u16,
 }
 
 impl Channel {
     /// Zone name of this channel.
-    pub fn name(&self, pump: bool) -> String {
+    pub(crate) fn name(&self, pump: bool) -> String {
         match (self.index, pump) {
             (0, true) => "Pump".to_owned(),
             (0, false) => "RGB Header".to_owned(),
@@ -169,7 +169,7 @@ impl Channel {
 
 /// Parse the reply to a read of the connected-LEDs endpoint (the whole input report,
 /// starting with byte 0 = 0). Disconnected and empty channels are left out.
-pub fn parse_led_counts(reply: &[u8]) -> Result<Vec<Channel>> {
+pub(crate) fn parse_led_counts(reply: &[u8]) -> Result<Vec<Channel>> {
     let bad = |what: &str| Error::device_io(format!("unexpected LED count reply: {what}"));
     if reply.len() < 6 || reply[3..5] != DATA_TYPE_LED_COUNT {
         return Err(bad("wrong data type"));
@@ -202,13 +202,13 @@ pub fn parse_led_counts(reply: &[u8]) -> Result<Vec<Channel>> {
 }
 
 /// Colour data for the colour endpoint: RGB triplets back to back.
-pub fn encode_colors(colors: &[Rgb]) -> Vec<u8> {
+pub(crate) fn encode_colors(colors: &[Rgb]) -> Vec<u8> {
     ChannelOrder::Rgb.pack_all(colors).collect()
 }
 
 /// Protocol state of one opened controller.
 #[derive(Debug)]
-pub struct Session {
+pub(crate) struct Session {
     pub frame_len: usize,
     pub firmware: [u8; 3],
     pub channels: Vec<Channel>,
@@ -216,7 +216,7 @@ pub struct Session {
 
 impl Session {
     /// Run the open sequence: firmware, software mode, connected LEDs.
-    pub fn open(t: &mut dyn Transport, row: &Row) -> Result<Self> {
+    pub(crate) fn open(t: &mut dyn Transport, row: &Row) -> Result<Self> {
         let _guard = traffic_lock();
         let mut session = Self {
             frame_len: usize::from(row.frame_len),
@@ -262,7 +262,7 @@ impl Session {
     }
 
     /// Write packets for `data` on the open endpoint: (command, packet data) pairs.
-    pub fn write_packets(&self, data_type: [u8; 2], data: &[u8]) -> Result<Vec<Vec<u8>>> {
+    pub(crate) fn write_packets(&self, data_type: [u8; 2], data: &[u8]) -> Result<Vec<Vec<u8>>> {
         let len = u16::try_from(data.len() + 2)
             .map_err(|_| Error::invalid_params("Commander Core payload too long"))?;
         let mut packets = Vec::new();
@@ -280,7 +280,7 @@ impl Session {
     }
 
     /// Send one frame of colours for the populated channels, in channel order.
-    pub fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
+    pub(crate) fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
         let data = encode_colors(colors);
         let packets = self.write_packets(DATA_TYPE_COLORS, &data)?;
         let _guard = traffic_lock();
@@ -294,7 +294,7 @@ impl Session {
     }
 
     /// Hand lighting back to the hub.
-    pub fn close(&self, t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn close(&self, t: &mut dyn Transport) -> Result<()> {
         let _guard = traffic_lock();
         self.command(t, &CMD_HARDWARE_MODE, &[])?;
         Ok(())
@@ -302,13 +302,13 @@ impl Session {
 }
 
 /// The Commander Core detector.
-pub static DETECTOR: CommanderCoreDetector = CommanderCoreDetector;
+pub(crate) static DETECTOR: CommanderCoreDetector = CommanderCoreDetector;
 
 /// Claims table VID:PIDs on interface 0, usage page `0xFF42` usage 1.
-pub struct CommanderCoreDetector;
+pub(crate) struct CommanderCoreDetector;
 
 /// The vendor collection of `h`, if any.
-pub fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
     find_interface(h, INTERFACE, USAGE_PAGE, Some(USAGE))
 }
 
@@ -347,7 +347,7 @@ impl Detector for CommanderCoreDetector {
 }
 
 /// An opened Commander Core, Core XT or ST.
-pub struct CommanderCoreDevice {
+pub(crate) struct CommanderCoreDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -356,7 +356,7 @@ pub struct CommanderCoreDevice {
 
 impl CommanderCoreDevice {
     /// Run the open sequence on `transport` and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         let row = device_row(h.pid).ok_or_else(|| {
             unsupported(
                 format!("{} is not in the Commander Core table", h.id),

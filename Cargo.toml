@@ -88,8 +88,8 @@ meta_variable_misuse = "warn"
 non_ascii_idents = "warn"
 unused_import_braces = "warn"
 unit_bindings = "warn"
-# ratchet: items that are `pub` but only used inside their crate hide dead code.
-unreachable_pub = "allow"
+# `pub` items that are not reachable from outside their crate hide dead code.
+unreachable_pub = "warn"
 # off: c_char is i8 on x86 and u8 on ARM, so `0 as c_char` is not trivial everywhere.
 trivial_numeric_casts = "allow"
 

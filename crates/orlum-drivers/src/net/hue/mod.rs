@@ -23,12 +23,12 @@
 //! contacted.
 
 mod clip;
-pub mod device;
+pub(crate) mod device;
 mod discovery;
-pub mod dtls;
+pub(crate) mod dtls;
 mod keystore;
-pub mod model;
-pub mod stream;
+pub(crate) mod model;
+pub(crate) mod stream;
 #[cfg(test)]
 mod test_server;
 #[cfg(test)]
@@ -433,7 +433,7 @@ fn follow_address(
 pub(crate) struct HueDetector;
 
 impl HueDetector {
-    fn candidate<'a>(&self, c: &'a Candidate) -> Option<&'a HueCandidate> {
+    fn candidate(c: &Candidate) -> Option<&HueCandidate> {
         #[allow(unreachable_patterns)]
         match c {
             Candidate::Hue(h) => Some(h),
@@ -452,17 +452,15 @@ impl Detector for HueDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        self.candidate(c).is_some()
+        Self::candidate(c).is_some()
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        self.candidate(c).map(|h| h.id.clone())
+        Self::candidate(c).map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = self
-            .candidate(c)
-            .ok_or_else(|| Error::internal("hue: wrong candidate"))?;
+        let h = Self::candidate(c).ok_or_else(|| Error::internal("hue: wrong candidate"))?;
         match &h.resource {
             HueResource::Area(a) => Ok(Box::new(device::AreaDevice::open(
                 h.id.clone(),

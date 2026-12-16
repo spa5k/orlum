@@ -9,72 +9,72 @@
 use std::ffi::{c_char, c_long, c_void};
 
 /// `ADLX_RESULT` (a C enum: `int`).
-pub type AdlxResult = i32;
-pub const ADLX_OK: AdlxResult = 0;
-pub const ADLX_ALREADY_ENABLED: AdlxResult = 1;
-pub const ADLX_ALREADY_INITIALIZED: AdlxResult = 2;
-pub const ADLX_FAIL: AdlxResult = 3;
-pub const ADLX_INVALID_ARGS: AdlxResult = 4;
-pub const ADLX_BAD_VER: AdlxResult = 5;
-pub const ADLX_UNKNOWN_INTERFACE: AdlxResult = 6;
-pub const ADLX_TERMINATED: AdlxResult = 7;
-pub const ADLX_ADL_INIT_ERROR: AdlxResult = 8;
-pub const ADLX_NOT_FOUND: AdlxResult = 9;
-pub const ADLX_INVALID_OBJECT: AdlxResult = 10;
-pub const ADLX_ORPHAN_OBJECTS: AdlxResult = 11;
-pub const ADLX_NOT_SUPPORTED: AdlxResult = 12;
-pub const ADLX_PENDING_OPERATION: AdlxResult = 13;
-pub const ADLX_GPU_INACTIVE: AdlxResult = 14;
-pub const ADLX_GPU_IN_USE: AdlxResult = 15;
-pub const ADLX_TIMEOUT_OPERATION: AdlxResult = 16;
-pub const ADLX_NOT_ACTIVE: AdlxResult = 17;
-pub const ADLX_RESET_NEEDED: AdlxResult = 18;
+pub(crate) type AdlxResult = i32;
+pub(crate) const ADLX_OK: AdlxResult = 0;
+pub(crate) const ADLX_ALREADY_ENABLED: AdlxResult = 1;
+pub(crate) const ADLX_ALREADY_INITIALIZED: AdlxResult = 2;
+pub(crate) const ADLX_FAIL: AdlxResult = 3;
+pub(crate) const ADLX_INVALID_ARGS: AdlxResult = 4;
+pub(crate) const ADLX_BAD_VER: AdlxResult = 5;
+pub(crate) const ADLX_UNKNOWN_INTERFACE: AdlxResult = 6;
+pub(crate) const ADLX_TERMINATED: AdlxResult = 7;
+pub(crate) const ADLX_ADL_INIT_ERROR: AdlxResult = 8;
+pub(crate) const ADLX_NOT_FOUND: AdlxResult = 9;
+pub(crate) const ADLX_INVALID_OBJECT: AdlxResult = 10;
+pub(crate) const ADLX_ORPHAN_OBJECTS: AdlxResult = 11;
+pub(crate) const ADLX_NOT_SUPPORTED: AdlxResult = 12;
+pub(crate) const ADLX_PENDING_OPERATION: AdlxResult = 13;
+pub(crate) const ADLX_GPU_INACTIVE: AdlxResult = 14;
+pub(crate) const ADLX_GPU_IN_USE: AdlxResult = 15;
+pub(crate) const ADLX_TIMEOUT_OPERATION: AdlxResult = 16;
+pub(crate) const ADLX_NOT_ACTIVE: AdlxResult = 17;
+pub(crate) const ADLX_RESET_NEEDED: AdlxResult = 18;
 
 /// `ADLX_SUCCEEDED(x)`.
-pub const fn succeeded(r: AdlxResult) -> bool {
+pub(crate) const fn succeeded(r: AdlxResult) -> bool {
     matches!(r, ADLX_OK | ADLX_ALREADY_ENABLED | ADLX_ALREADY_INITIALIZED)
 }
 
 /// `adlx_bool` in C (`adlx_uint8`).
-pub type AdlxBool = u8;
+pub(crate) type AdlxBool = u8;
 /// `adlx_long` (`long`, 32 bits on Windows).
-pub type AdlxLong = c_long;
+pub(crate) type AdlxLong = c_long;
 
 /// `ADLX_I2C_LINE` (a C enum: `int`).
-pub type AdlxI2cLine = i32;
-pub const I2C_LINE_OEM: AdlxI2cLine = 1;
-pub const I2C_LINE_OD_CONTROL: AdlxI2cLine = 2;
-pub const I2C_LINE_OEM2: AdlxI2cLine = 3;
-pub const I2C_LINE_OEM3: AdlxI2cLine = 4;
-pub const I2C_LINE_OEM4: AdlxI2cLine = 5;
-pub const I2C_LINE_OEM5: AdlxI2cLine = 6;
-pub const I2C_LINE_OEM6: AdlxI2cLine = 7;
+pub(crate) type AdlxI2cLine = i32;
+pub(crate) const I2C_LINE_OEM: AdlxI2cLine = 1;
+pub(crate) const I2C_LINE_OD_CONTROL: AdlxI2cLine = 2;
+pub(crate) const I2C_LINE_OEM2: AdlxI2cLine = 3;
+pub(crate) const I2C_LINE_OEM3: AdlxI2cLine = 4;
+pub(crate) const I2C_LINE_OEM4: AdlxI2cLine = 5;
+pub(crate) const I2C_LINE_OEM5: AdlxI2cLine = 6;
+pub(crate) const I2C_LINE_OEM6: AdlxI2cLine = 7;
 
 /// `ADLX_MAKE_FULL_VER`.
-pub const fn make_full_ver(major: u64, minor: u64, release: u64, build: u64) -> u64 {
+pub(crate) const fn make_full_ver(major: u64, minor: u64, release: u64, build: u64) -> u64 {
     (major << 48) | (minor << 32) | (release << 16) | build
 }
 /// The SDK version Orlum declares to `ADLXInitialize`: tag `v1.0` (1.0.5.30), the
 /// oldest SDK whose layouts of every interface used here match the current headers.
-pub const ADLX_VERSION_USED: u64 = make_full_ver(1, 0, 5, 30);
+pub(crate) const ADLX_VERSION_USED: u64 = make_full_ver(1, 0, 5, 30);
 
 /// A vtable slot Orlum never calls (one code pointer).
-pub type Slot = *const c_void;
+pub(crate) type Slot = *const c_void;
 
-pub type FnQueryFullVersion = unsafe extern "C" fn(full_version: *mut u64) -> AdlxResult;
-pub type FnQueryVersion = unsafe extern "C" fn(version: *mut *const c_char) -> AdlxResult;
-pub type FnInitialize =
+pub(crate) type FnQueryFullVersion = unsafe extern "C" fn(full_version: *mut u64) -> AdlxResult;
+pub(crate) type FnQueryVersion = unsafe extern "C" fn(version: *mut *const c_char) -> AdlxResult;
+pub(crate) type FnInitialize =
     unsafe extern "C" fn(version: u64, system: *mut *mut IADLXSystem) -> AdlxResult;
-pub type FnTerminate = unsafe extern "C" fn() -> AdlxResult;
+pub(crate) type FnTerminate = unsafe extern "C" fn() -> AdlxResult;
 
 /// `IADLXSystem` (not reference counted; valid until `ADLXTerminate`).
 #[repr(C)]
-pub struct IADLXSystem {
+pub(crate) struct IADLXSystem {
     pub vtbl: *const IADLXSystemVtbl,
 }
 
 #[repr(C)]
-pub struct IADLXSystemVtbl {
+pub(crate) struct IADLXSystemVtbl {
     pub get_hybrid_graphics_type: Slot,
     pub get_gpus: unsafe extern "system" fn(
         this: *mut IADLXSystem,
@@ -101,15 +101,15 @@ pub struct IADLXSystemVtbl {
 
 /// `IADLXGPU : IADLXInterface`.
 #[repr(C)]
-pub struct IADLXGPU {
+pub(crate) struct IADLXGPU {
     pub vtbl: *const IADLXGPUVtbl,
 }
 
-pub type FnGpuString =
+pub(crate) type FnGpuString =
     unsafe extern "system" fn(this: *mut IADLXGPU, value: *mut *const c_char) -> AdlxResult;
 
 #[repr(C)]
-pub struct IADLXGPUVtbl {
+pub(crate) struct IADLXGPUVtbl {
     pub acquire: Slot,
     pub release: unsafe extern "system" fn(this: *mut IADLXGPU) -> AdlxLong,
     pub query_interface: Slot,
@@ -138,12 +138,12 @@ pub struct IADLXGPUVtbl {
 
 /// `IADLXGPUList : IADLXList : IADLXInterface`.
 #[repr(C)]
-pub struct IADLXGPUList {
+pub(crate) struct IADLXGPUList {
     pub vtbl: *const IADLXGPUListVtbl,
 }
 
 #[repr(C)]
-pub struct IADLXGPUListVtbl {
+pub(crate) struct IADLXGPUListVtbl {
     pub acquire: Slot,
     pub release: unsafe extern "system" fn(this: *mut IADLXGPUList) -> AdlxLong,
     pub query_interface: Slot,
@@ -165,11 +165,11 @@ pub struct IADLXGPUListVtbl {
 
 /// `IADLXI2C : IADLXInterface`. Addresses are 7-bit addresses shifted left by one.
 #[repr(C)]
-pub struct IADLXI2C {
+pub(crate) struct IADLXI2C {
     pub vtbl: *const IADLXI2CVtbl,
 }
 
-pub type FnI2cTransfer = unsafe extern "system" fn(
+pub(crate) type FnI2cTransfer = unsafe extern "system" fn(
     this: *mut IADLXI2C,
     line: AdlxI2cLine,
     speed_khz: i32,
@@ -180,7 +180,7 @@ pub type FnI2cTransfer = unsafe extern "system" fn(
 ) -> AdlxResult;
 
 #[repr(C)]
-pub struct IADLXI2CVtbl {
+pub(crate) struct IADLXI2CVtbl {
     pub acquire: Slot,
     pub release: unsafe extern "system" fn(this: *mut IADLXI2C) -> AdlxLong,
     pub query_interface: Slot,
@@ -202,12 +202,12 @@ pub struct IADLXI2CVtbl {
 
 /// `IADLXPerformanceMonitoringServices : IADLXInterface`.
 #[repr(C)]
-pub struct IADLXPerformanceMonitoringServices {
+pub(crate) struct IADLXPerformanceMonitoringServices {
     pub vtbl: *const IADLXPerformanceMonitoringServicesVtbl,
 }
 
 #[repr(C)]
-pub struct IADLXPerformanceMonitoringServicesVtbl {
+pub(crate) struct IADLXPerformanceMonitoringServicesVtbl {
     pub acquire: Slot,
     pub release:
         unsafe extern "system" fn(this: *mut IADLXPerformanceMonitoringServices) -> AdlxLong,
@@ -240,17 +240,17 @@ pub struct IADLXPerformanceMonitoringServicesVtbl {
 
 /// `IADLXGPUMetrics : IADLXInterface` (the v1.0 slots; later SDKs append more).
 #[repr(C)]
-pub struct IADLXGPUMetrics {
+pub(crate) struct IADLXGPUMetrics {
     pub vtbl: *const IADLXGPUMetricsVtbl,
 }
 
-pub type FnMetricDouble =
+pub(crate) type FnMetricDouble =
     unsafe extern "system" fn(this: *mut IADLXGPUMetrics, data: *mut f64) -> AdlxResult;
-pub type FnMetricInt =
+pub(crate) type FnMetricInt =
     unsafe extern "system" fn(this: *mut IADLXGPUMetrics, data: *mut i32) -> AdlxResult;
 
 #[repr(C)]
-pub struct IADLXGPUMetricsVtbl {
+pub(crate) struct IADLXGPUMetricsVtbl {
     pub acquire: Slot,
     pub release: unsafe extern "system" fn(this: *mut IADLXGPUMetrics) -> AdlxLong,
     pub query_interface: Slot,

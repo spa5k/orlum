@@ -49,10 +49,10 @@ const UPDATE_COMPLETE: u32 = 0x01;
 const MIN_FRAME_INTERVAL_FLOOR: Duration = Duration::from_millis(16);
 
 /// The generic LampArray detector (registered last in `HID_DETECTORS`).
-pub static DETECTOR: LampArrayDetector = LampArrayDetector;
+pub(crate) static DETECTOR: LampArrayDetector = LampArrayDetector;
 
 /// Claims candidates exposing a usage page 0x59 LampArray top-level collection.
-pub struct LampArrayDetector;
+pub(crate) struct LampArrayDetector;
 
 impl Detector for LampArrayDetector {
     fn name(&self) -> &'static str {
@@ -87,7 +87,7 @@ impl Detector for LampArrayDetector {
 
 /// Report layouts the driver needs, found in the report descriptor.
 #[derive(Debug, Clone)]
-pub struct Layout {
+pub(crate) struct Layout {
     attributes: Report,
     request: Report,
     response: Report,
@@ -115,7 +115,7 @@ fn find_report(desc: &ReportDescriptor, collection: u16, marker: u16) -> Option<
 
 impl Layout {
     /// Locate the LampArray reports in a parsed descriptor.
-    pub fn from_descriptor(desc: &ReportDescriptor) -> Result<Self> {
+    pub(crate) fn from_descriptor(desc: &ReportDescriptor) -> Result<Self> {
         let need = |collection: u16, marker: u16, name: &str| {
             find_report(desc, collection, marker).ok_or_else(|| {
                 Error::device_io(format!("LampArray descriptor has no {name} report"))
@@ -191,7 +191,7 @@ struct Lamp {
 }
 
 /// An acquired LampArray device.
-pub struct LampArrayDevice {
+pub(crate) struct LampArrayDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     layout: Layout,
@@ -258,7 +258,7 @@ impl LampArrayDevice {
     }
 
     /// Acquire: attributes, per-lamp attributes, autonomous mode off.
-    pub fn acquire(
+    pub(crate) fn acquire(
         transport: Box<dyn Transport>,
         layout: Layout,
         cand: &HidCandidate,

@@ -13,22 +13,22 @@ use super::AutostartAction;
 use crate::output::Output;
 
 /// Name of the Run value.
-pub const VALUE_NAME: &str = "Orlum Bridge";
+pub(super) const VALUE_NAME: &str = "Orlum Bridge";
 /// File name of the window-less launcher, next to `orlum.exe`.
-pub const LAUNCHER_EXE: &str = "orlum-bridge.exe";
+pub(super) const LAUNCHER_EXE: &str = "orlum-bridge.exe";
 
 /// The launcher that belongs to the CLI at `cli_exe`.
-pub fn launcher_path(cli_exe: &Path) -> PathBuf {
+pub(super) fn launcher_path(cli_exe: &Path) -> PathBuf {
     cli_exe.with_file_name(LAUNCHER_EXE)
 }
 
 /// Run value data: the launcher's full path, quoted (paths may contain spaces).
-pub fn render_value(launcher: &Path) -> String {
+pub(super) fn render_value(launcher: &Path) -> String {
     format!("\"{}\"", launcher.display())
 }
 
 /// The program path a Run value starts: the quoted part, or everything up to the first space.
-pub fn parse_value(data: &str) -> PathBuf {
+pub(super) fn parse_value(data: &str) -> PathBuf {
     let data = data.trim();
     if let Some(rest) = data.strip_prefix('"') {
         PathBuf::from(rest.split('"').next().unwrap_or_default())
@@ -39,7 +39,7 @@ pub fn parse_value(data: &str) -> PathBuf {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum State {
+pub(super) enum State {
     Enabled,
     Disabled,
     /// The value names a file that no longer exists.
@@ -47,7 +47,7 @@ pub enum State {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AutostartStatus {
+pub(super) struct AutostartStatus {
     pub state: State,
     pub value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -55,7 +55,7 @@ pub struct AutostartStatus {
 }
 
 /// Classify the current Run value.
-pub fn classify(data: Option<&str>, exists: impl Fn(&Path) -> bool) -> AutostartStatus {
+pub(super) fn classify(data: Option<&str>, exists: impl Fn(&Path) -> bool) -> AutostartStatus {
     match data {
         None => AutostartStatus {
             state: State::Disabled,
@@ -88,7 +88,7 @@ fn render(s: &AutostartStatus) -> String {
 }
 
 #[cfg(windows)]
-pub fn run(action: AutostartAction, out: &Output) -> Result<()> {
+pub(super) fn run(action: AutostartAction, out: &Output) -> Result<()> {
     use orlum_drivers::sdk::host_os;
 
     let status = match action {
@@ -123,7 +123,7 @@ pub fn run(action: AutostartAction, out: &Output) -> Result<()> {
 }
 
 #[cfg(not(windows))]
-pub fn run(_action: AutostartAction, _out: &Output) -> Result<()> {
+pub(super) fn run(_action: AutostartAction, _out: &Output) -> Result<()> {
     Err(Error::unsupported("autostart is available on Windows only"))
 }
 

@@ -12,7 +12,7 @@ use super::stream::valid_config_id;
 
 /// One channel of an entertainment configuration.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Channel {
+pub(crate) struct Channel {
     pub id: u8,
     pub name: String,
     /// Position in the area: x left (-1) to right (1), y back (-1) to front (1), z bottom
@@ -24,7 +24,7 @@ pub struct Channel {
 
 /// One entertainment configuration (entertainment area).
 #[derive(Debug, Clone, PartialEq)]
-pub struct Area {
+pub(crate) struct Area {
     /// The configuration's UUID (36 characters).
     pub id: String,
     pub name: String,
@@ -34,7 +34,7 @@ pub struct Area {
 
 /// A light driven over REST.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Light {
+pub(crate) struct Light {
     pub id: String,
     pub name: String,
     pub color: bool,
@@ -43,7 +43,7 @@ pub struct Light {
 
 /// The drivable parts of one bridge.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Resources {
+pub(crate) struct Resources {
     pub areas: Vec<Area>,
     /// Lights in no entertainment configuration, sorted by name then id.
     pub lights: Vec<Light>,
@@ -75,7 +75,7 @@ fn coord(v: &Value, k: &str) -> f32 {
 }
 
 /// Build [`Resources`] from the three resource lists.
-pub fn parse(configs: &[Value], entertainment: &[Value], lights: &[Value]) -> Resources {
+pub(crate) fn parse(configs: &[Value], entertainment: &[Value], lights: &[Value]) -> Resources {
     let mut light_name: HashMap<&str, String> = HashMap::new();
     let mut light_of_device: HashMap<&str, &str> = HashMap::new();
     for l in lights {

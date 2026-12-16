@@ -10,10 +10,10 @@
 //!
 //! Everything here except opening the HID interface is portable.
 
-pub mod device;
-pub mod expr;
-pub mod render;
-pub mod schema;
+pub(crate) mod device;
+pub(crate) mod expr;
+pub(crate) mod render;
+pub(crate) mod schema;
 mod validate;
 
 use std::collections::{BTreeMap, BTreeSet};

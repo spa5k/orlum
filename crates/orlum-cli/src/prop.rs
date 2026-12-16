@@ -19,13 +19,13 @@ use crate::commands::{ExitRule, mutation_exit};
 use crate::output::Output;
 
 #[derive(Debug, Args)]
-pub struct PropArgs {
+pub(crate) struct PropArgs {
     #[command(subcommand)]
     pub command: PropCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum PropCommand {
+pub(crate) enum PropCommand {
     /// List each device's properties with label, value, unit and whether it can be changed.
     List {
         /// Device selector (default: all).
@@ -49,7 +49,7 @@ pub enum PropCommand {
 }
 
 /// Validate arguments before connecting.
-pub fn check(args: &PropArgs) -> Result<()> {
+pub(crate) fn check(args: &PropArgs) -> Result<()> {
     match &args.command {
         PropCommand::List { selector } => {
             if let Some(sel) = selector {
@@ -105,7 +105,7 @@ struct PropListResult {
 }
 
 /// Run a `prop` subcommand against an open session.
-pub async fn run(
+pub(crate) async fn run(
     args: PropArgs,
     client: &Client,
     engine: Option<&Engine>,

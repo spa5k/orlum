@@ -25,22 +25,22 @@ use crate::i2c::I2cBus;
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_vengeance_dram";
+pub(crate) const DRIVER: &str = "corsair_vengeance_dram";
 
-pub const REG_FADE_TIME: u8 = 0xA4;
-pub const REG_MODE: u8 = 0xA6;
-pub const REG_RED: u8 = 0xB0;
-pub const REG_GREEN: u8 = 0xB1;
-pub const REG_BLUE: u8 = 0xB2;
+pub(crate) const REG_FADE_TIME: u8 = 0xA4;
+pub(crate) const REG_MODE: u8 = 0xA6;
+pub(crate) const REG_RED: u8 = 0xB0;
+pub(crate) const REG_GREEN: u8 = 0xB1;
+pub(crate) const REG_BLUE: u8 = 0xB2;
 /// Single-colour mode.
-pub const MODE_SINGLE: u8 = 0x00;
+pub(crate) const MODE_SINGLE: u8 = 0x00;
 
 /// One colour is five transactions; 1 ms between them on a slow bus.
 const WRITE_DELAY: Duration = Duration::from_millis(1);
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Central write check: only the colour registers, fade time 0 and single-colour mode.
-pub fn check_write(reg: u8, val: u8) -> Result<()> {
+pub(crate) fn check_write(reg: u8, val: u8) -> Result<()> {
     let ok = match reg {
         REG_FADE_TIME | REG_MODE => val == 0,
         REG_RED | REG_GREEN | REG_BLUE => true,
@@ -56,7 +56,7 @@ pub fn check_write(reg: u8, val: u8) -> Result<()> {
 }
 
 /// A live Corsair Vengeance RGB module.
-pub struct CorsairDevice {
+pub(crate) struct CorsairDevice {
     info: DeviceInfo,
     host: Arc<Host>,
     addr: u8,
@@ -123,7 +123,12 @@ impl Device for CorsairDevice {
 }
 
 /// Open the module at `addr` after re-reading its signature.
-pub fn open(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result<CorsairDevice> {
+pub(crate) fn open(
+    host: Arc<Host>,
+    id: DeviceId,
+    addr: u8,
+    location: String,
+) -> Result<CorsairDevice> {
     {
         let mut bus = host.lock();
         let addrs = [addr];

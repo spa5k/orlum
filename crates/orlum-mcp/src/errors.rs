@@ -9,22 +9,22 @@ use crate::text::{COLOR_HINT, SELECTOR_HINT};
 
 /// What the failing call was about, to pick a fitting default hint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Topic {
+pub(crate) enum Topic {
     General,
     Color,
     Effect,
     Profile,
 }
 
-pub const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`.";
+pub(crate) const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`.";
 
-pub const UNTRUSTED_SERVER_HINT: &str = "The Orlum pipe is served by a process that is neither the Orlum service nor the current user, so nothing was sent to it. Ask the user to check for a rogue process and reinstall the service (`orlumd install --force` from an elevated prompt).";
+pub(crate) const UNTRUSTED_SERVER_HINT: &str = "The Orlum pipe is served by a process that is neither the Orlum service nor the current user, so nothing was sent to it. Ask the user to check for a rogue process and reinstall the service (`orlumd install --force` from an elevated prompt).";
 
 /// Build the JSON error object `{"ok":false,"error":{code,message,hint,...}}`.
 ///
 /// `extra_hint` (computed by the tool, e.g. the list of profiles) wins over the error's own hint,
 /// which wins over the per-code default.
-pub fn error_json(err: &Error, topic: Topic, extra_hint: Option<String>) -> Value {
+pub(crate) fn error_json(err: &Error, topic: Topic, extra_hint: Option<String>) -> Value {
     let code = err.code();
     // The CLI's usage code maps to invalid_params for agents (same exit code).
     let wire_code = if code == ErrorCode::Usage {

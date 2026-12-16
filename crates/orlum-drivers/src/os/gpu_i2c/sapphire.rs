@@ -31,13 +31,13 @@ use crate::Stability;
 use crate::i2c::{I2cBus, ReadOnly};
 
 /// Driver name used with the `[drivers]` gate.
-pub const DRIVER_NAME: &str = "sapphire_nitro_glow";
+pub(crate) const DRIVER_NAME: &str = "sapphire_nitro_glow";
 
 /// Frame interval floor: six byte writes per frame on a 100 kHz bus.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// The registry entry.
-pub static DRIVER: GpuI2cDriver = GpuI2cDriver {
+pub(crate) static DRIVER: GpuI2cDriver = GpuI2cDriver {
     name: DRIVER_NAME,
     stability: Stability::Experimental,
     addresses: &[V1_ADDR, V3_ADDR],
@@ -48,7 +48,7 @@ pub static DRIVER: GpuI2cDriver = GpuI2cDriver {
 
 /// Controller generation (the [`CardMatch::variant`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Generation {
+pub(crate) enum Generation {
     V1 = 1,
     V3 = 3,
 }
@@ -78,45 +78,45 @@ impl Generation {
 }
 
 /// Nitro Glow V1 address.
-pub const V1_ADDR: u8 = 0x55;
+pub(crate) const V1_ADDR: u8 = 0x55;
 /// Nitro Glow V3 address.
-pub const V3_ADDR: u8 = 0x28;
+pub(crate) const V3_ADDR: u8 = 0x28;
 
 /// Nitro Glow V1 registers and mode values.
-pub mod v1 {
-    pub const REG_MODE: u8 = 0x00;
+pub(crate) mod v1 {
+    pub(crate) const REG_MODE: u8 = 0x00;
     /// Inverted three-step scale: `0x00` brightest, `0x02` dimmest.
-    pub const REG_BRIGHTNESS: u8 = 0x01;
-    pub const REG_RED: u8 = 0x03;
-    pub const REG_GREEN: u8 = 0x04;
-    pub const REG_BLUE: u8 = 0x05;
+    pub(crate) const REG_BRIGHTNESS: u8 = 0x01;
+    pub(crate) const REG_RED: u8 = 0x03;
+    pub(crate) const REG_GREEN: u8 = 0x04;
+    pub(crate) const REG_BLUE: u8 = 0x05;
 
-    pub const MODE_SAPPHIRE_BLUE: u8 = 0x00;
-    pub const MODE_RAINBOW: u8 = 0x01;
-    pub const MODE_BOARD_TEMPERATURE: u8 = 0x02;
-    pub const MODE_FAN_SPEED: u8 = 0x03;
-    pub const MODE_CUSTOM: u8 = 0x04;
-    pub const MODE_OFF: u8 = 0x05;
+    pub(crate) const MODE_SAPPHIRE_BLUE: u8 = 0x00;
+    pub(crate) const MODE_RAINBOW: u8 = 0x01;
+    pub(crate) const MODE_BOARD_TEMPERATURE: u8 = 0x02;
+    pub(crate) const MODE_FAN_SPEED: u8 = 0x03;
+    pub(crate) const MODE_CUSTOM: u8 = 0x04;
+    pub(crate) const MODE_OFF: u8 = 0x05;
 
-    pub const BRIGHTNESS_MAX: u8 = 0x00;
-    pub const BRIGHTNESS_MIN: u8 = 0x02;
+    pub(crate) const BRIGHTNESS_MAX: u8 = 0x00;
+    pub(crate) const BRIGHTNESS_MIN: u8 = 0x02;
 }
 
 /// Nitro Glow V3 registers and mode values.
-pub mod v3 {
+pub(crate) mod v3 {
     /// `0x01` hands the LEDs to an external source (the "External Control" mode upstream).
-    pub const REG_EXTERNAL_CONTROL: u8 = 0x0F;
-    pub const REG_MODE: u8 = 0x10;
-    pub const REG_RED: u8 = 0x1A;
-    pub const REG_GREEN: u8 = 0x1B;
-    pub const REG_BLUE: u8 = 0x1C;
+    pub(crate) const REG_EXTERNAL_CONTROL: u8 = 0x0F;
+    pub(crate) const REG_MODE: u8 = 0x10;
+    pub(crate) const REG_RED: u8 = 0x1A;
+    pub(crate) const REG_GREEN: u8 = 0x1B;
+    pub(crate) const REG_BLUE: u8 = 0x1C;
 
-    pub const MODE_RAINBOW: u8 = 0x00;
-    pub const MODE_RUNWAY: u8 = 0x01;
-    pub const MODE_COLOR_CYCLE: u8 = 0x02;
-    pub const MODE_SERIAL: u8 = 0x03;
-    pub const MODE_CUSTOM: u8 = 0x06;
-    pub const MODE_OFF: u8 = 0x07;
+    pub(crate) const MODE_RAINBOW: u8 = 0x00;
+    pub(crate) const MODE_RUNWAY: u8 = 0x01;
+    pub(crate) const MODE_COLOR_CYCLE: u8 = 0x02;
+    pub(crate) const MODE_SERIAL: u8 = 0x03;
+    pub(crate) const MODE_CUSTOM: u8 = 0x06;
+    pub(crate) const MODE_OFF: u8 = 0x07;
 }
 
 const SAPPHIRE: u16 = 0x1da2;
@@ -479,7 +479,7 @@ fn v1_brightness(b: Option<u32>) -> u8 {
 }
 
 /// An opened Nitro Glow controller.
-pub struct NitroGlow {
+pub(crate) struct NitroGlow {
     bus: Box<dyn I2cBus>,
     generation: Generation,
     /// Whether the card is in the static-colour mode Orlum frames need.
@@ -488,7 +488,7 @@ pub struct NitroGlow {
 }
 
 impl NitroGlow {
-    pub fn new(bus: Box<dyn I2cBus>, generation: Generation) -> Self {
+    pub(crate) fn new(bus: Box<dyn I2cBus>, generation: Generation) -> Self {
         Self {
             bus,
             generation,

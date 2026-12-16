@@ -13,7 +13,7 @@ use super::schema::{CommitScope, ScopeKind, WriteKind};
 use super::{Direct, Drain, Entry, Example, ExampleKind, Mode, Pack, PackDevice, Template};
 
 /// Built-in variables of direct packets (`init`, `packet`, `commit`, `release`).
-pub const CHUNK_VARS: &[&str] = &[
+pub(crate) const CHUNK_VARS: &[&str] = &[
     "start",
     "count",
     "end",
@@ -31,13 +31,13 @@ pub const CHUNK_VARS: &[&str] = &[
 
 /// Built-in variables of `direct.entry` tokens, besides the chunk variables (where `r`, `g`
 /// and `b` are the entry's own LED).
-pub const ENTRY_VARS: &[&str] = &["index", "wire", "slot"];
+pub(crate) const ENTRY_VARS: &[&str] = &["index", "wire", "slot"];
 
 /// Built-in variables of mode packets, besides `c<N>.r`, `c<N>.g`, `c<N>.b`.
-pub const MODE_VARS: &[&str] = &["speed", "brightness", "direction"];
+pub(crate) const MODE_VARS: &[&str] = &["speed", "brightness", "direction"];
 
 /// `c<N>.r|g|b` -> `(N, channel index)`.
-pub fn color_var(name: &str) -> Option<(usize, usize)> {
+pub(crate) fn color_var(name: &str) -> Option<(usize, usize)> {
     let (n, ch) = name.strip_prefix('c')?.split_once('.')?;
     if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -53,7 +53,7 @@ pub fn color_var(name: &str) -> Option<(usize, usize)> {
 
 /// One rendered report.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Packet {
+pub(crate) struct Packet {
     pub write: WriteKind,
     /// The whole report, report id at index 0.
     pub bytes: Vec<u8>,
@@ -67,7 +67,7 @@ pub struct Packet {
 
 /// One zone as the renderer sees it: its current length and parameters.
 #[derive(Debug, Clone)]
-pub struct ZoneLayout<'a> {
+pub(crate) struct ZoneLayout<'a> {
     pub len: usize,
     /// Matrix width, for matrix zones.
     pub cols: Option<usize>,
@@ -78,14 +78,14 @@ pub struct ZoneLayout<'a> {
 
 /// A device's zones at their current lengths.
 #[derive(Debug, Clone)]
-pub struct Layout<'a> {
+pub(crate) struct Layout<'a> {
     pub params: &'a BTreeMap<String, i64>,
     pub zones: Vec<ZoneLayout<'a>>,
 }
 
 impl<'a> Layout<'a> {
     /// The layout with the given zone lengths (one per zone, in order).
-    pub fn new(dev: &'a PackDevice, lens: &[usize]) -> Self {
+    pub(crate) fn new(dev: &'a PackDevice, lens: &[usize]) -> Self {
         Self {
             params: &dev.params,
             zones: dev
@@ -103,19 +103,19 @@ impl<'a> Layout<'a> {
     }
 
     /// The layout at the default zone sizes.
-    pub fn default_for(dev: &'a PackDevice) -> Self {
+    pub(crate) fn default_for(dev: &'a PackDevice) -> Self {
         let lens: Vec<usize> = dev.zones.iter().map(super::ZoneSpec::default_len).collect();
         Self::new(dev, &lens)
     }
 
     /// The layout with every resizable zone at its largest size.
-    pub fn max_for(dev: &'a PackDevice) -> Self {
+    pub(crate) fn max_for(dev: &'a PackDevice) -> Self {
         let lens: Vec<usize> = dev.zones.iter().map(super::ZoneSpec::max_len).collect();
         Self::new(dev, &lens)
     }
 
     /// LEDs in the device.
-    pub fn total(&self) -> usize {
+    pub(crate) fn total(&self) -> usize {
         self.zones.iter().map(|z| z.len).sum()
     }
 
@@ -134,7 +134,7 @@ impl<'a> Layout<'a> {
 
 /// One chunk of LEDs sent by the `packet` templates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Chunk {
+pub(crate) struct Chunk {
     /// Index of the first LED within the scope.
     pub start: usize,
     /// Index of the first LED within the frame.
@@ -148,7 +148,7 @@ pub struct Chunk {
 
 /// One scope (the device, or one zone) and its chunks.
 #[derive(Debug, Clone)]
-pub struct ScopePlan {
+pub(crate) struct ScopePlan {
     pub zone: Option<usize>,
     /// Index of the scope's first LED within the frame.
     pub first: usize,
@@ -203,7 +203,7 @@ fn zone_at(offsets: &[usize], layout: &Layout<'_>, global: usize) -> usize {
 }
 
 /// Split the layout into scopes and chunks as `[direct]` says.
-pub fn plan(direct: &Direct, layout: &Layout<'_>) -> Vec<ScopePlan> {
+pub(crate) fn plan(direct: &Direct, layout: &Layout<'_>) -> Vec<ScopePlan> {
     let offsets = layout.offsets();
     let zone_of = |global: usize| -> usize { zone_at(&offsets, layout, global) };
     let scope = |zones: std::ops::Range<usize>| -> ScopePlan {
@@ -390,7 +390,7 @@ impl Writer {
 
 /// The colours a template renders and what `entries` tokens need.
 #[derive(Debug, Clone, Copy)]
-pub struct ChunkData<'a> {
+pub(crate) struct ChunkData<'a> {
     pub colors: &'a [Rgb],
     /// Wire order of the colour channels (`direct.order`).
     pub order: ChannelOrder,
@@ -401,7 +401,7 @@ pub struct ChunkData<'a> {
 
 impl ChunkData<'static> {
     /// No colours (init, commit, modes, property requests).
-    pub const NONE: Self = Self {
+    pub(crate) const NONE: Self = Self {
         colors: &[],
         order: ChannelOrder::Rgb,
         ids: &[],
@@ -410,7 +410,7 @@ impl ChunkData<'static> {
 }
 
 /// RGB565: `(R & 0xF8) << 8 | (G & 0xFC) << 3 | (B & 0xF8) >> 3`.
-pub fn rgb565(c: Rgb) -> u16 {
+pub(crate) fn rgb565(c: Rgb) -> u16 {
     (u16::from(c.r & 0xf8) << 8) | (u16::from(c.g & 0xfc) << 3) | u16::from(c.b >> 3)
 }
 
@@ -542,7 +542,7 @@ fn put_tokens(
 }
 
 /// Render one template. `None` when its `when` expression is zero.
-pub fn render_template(
+pub(crate) fn render_template(
     t: &Template,
     lookup: &dyn Fn(&str) -> Option<i64>,
     data: &ChunkData<'_>,
@@ -603,18 +603,18 @@ fn render_device_templates(
 }
 
 /// The `init` packets (sent before the first frame after open).
-pub fn render_init(direct: &Direct, layout: &Layout<'_>) -> Result<Vec<Packet>> {
+pub(crate) fn render_init(direct: &Direct, layout: &Layout<'_>) -> Result<Vec<Packet>> {
     render_device_templates(direct, &direct.init, layout)
 }
 
 /// The `release` packets (sent on close).
-pub fn render_release(direct: &Direct, layout: &Layout<'_>) -> Result<Vec<Packet>> {
+pub(crate) fn render_release(direct: &Direct, layout: &Layout<'_>) -> Result<Vec<Packet>> {
     render_device_templates(direct, &direct.release, layout)
 }
 
 /// `c` with its channels scaled down so that `r + g + b` is at most `max_sum` (the hue is
 /// kept; channels round down).
-pub fn limit_sum(c: Rgb, max_sum: u16) -> Rgb {
+pub(crate) fn limit_sum(c: Rgb, max_sum: u16) -> Rgb {
     let sum = u32::from(c.r) + u32::from(c.g) + u32::from(c.b);
     let max = u32::from(max_sum);
     if sum <= max {
@@ -630,7 +630,7 @@ pub fn limit_sum(c: Rgb, max_sum: u16) -> Rgb {
 
 /// The packets of one frame: `packet` per chunk, then `commit`. With `include` (one flag per
 /// zone, `scope = "zone"` only) zones whose flag is `false` are left out.
-pub fn render_frame(
+pub(crate) fn render_frame(
     direct: &Direct,
     layout: &Layout<'_>,
     colors: &[Rgb],
@@ -783,7 +783,7 @@ fn place_on_wire(
 
 /// The packets of a hardware mode. Unset speed defaults to the lowest value, unset
 /// brightness to the highest, unset direction to the mode's first; missing colours are black.
-pub fn render_mode(
+pub(crate) fn render_mode(
     mode: &Mode,
     params: &BTreeMap<String, i64>,
     settings: &ModeSettings,
@@ -821,12 +821,15 @@ pub fn render_mode(
 }
 
 /// A property request packet (parameters only).
-pub fn render_request(t: &Template, params: &BTreeMap<String, i64>) -> Result<Option<Packet>> {
+pub(crate) fn render_request(
+    t: &Template,
+    params: &BTreeMap<String, i64>,
+) -> Result<Option<Packet>> {
     render_template(t, &|n| params.get(n).copied(), &ChunkData::NONE)
 }
 
 /// The packets an `[[example]]` describes: `init` then the frame, or the mode packets.
-pub fn render_example(pack: &Pack, ex: &Example) -> Result<Vec<Packet>> {
+pub(crate) fn render_example(pack: &Pack, ex: &Example) -> Result<Vec<Packet>> {
     let dev = pack
         .devices
         .get(ex.device)

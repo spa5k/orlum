@@ -26,13 +26,13 @@ use crate::output::{Output, SCHEMA_VERSION};
 const DEFAULT_DIR: &str = "assets/devices";
 
 #[derive(Debug, Args)]
-pub struct CatalogArgs {
+pub(crate) struct CatalogArgs {
     #[command(subcommand)]
     pub command: CatalogCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum CatalogCommand {
+pub(crate) enum CatalogCommand {
     /// Validate every entry, file and rule of a catalog or asset pack.
     Check {
         /// Catalog or pack folder (default: `assets/devices` in this checkout).
@@ -75,7 +75,7 @@ pub enum CatalogCommand {
 
 /// One problem (or warning) found in a catalog: `{entry, file?, field?, rule, message}`.
 #[derive(Debug, Clone, Serialize)]
-pub struct Problem {
+pub(crate) struct Problem {
     pub entry: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
@@ -103,13 +103,13 @@ impl Problem {
 
 /// Problems (fail) and warnings (pass) collected during one run.
 #[derive(Debug, Default)]
-pub struct Report {
+pub(crate) struct Report {
     pub problems: Vec<Problem>,
     pub warnings: Vec<Problem>,
 }
 
 impl Report {
-    pub fn problem(
+    pub(crate) fn problem(
         &mut self,
         entry: &str,
         file: Option<&str>,
@@ -126,7 +126,7 @@ impl Report {
         });
     }
 
-    pub fn warn(
+    pub(crate) fn warn(
         &mut self,
         entry: &str,
         file: Option<&str>,
@@ -171,7 +171,7 @@ struct IndexResult {
 }
 
 /// Run a `dev catalog` subcommand.
-pub fn run(args: CatalogArgs, out: &Output) -> Result<()> {
+pub(crate) fn run(args: CatalogArgs, out: &Output) -> Result<()> {
     match args.command {
         CatalogCommand::Check { dir } => {
             let dir = catalog_dir(dir)?;
