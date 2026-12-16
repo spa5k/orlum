@@ -196,10 +196,10 @@ pub fn run_probe(
     if let Some((dir, mut meta)) = session_ctx {
         let probe_path = dir.join("probe.json");
         let json = serde_json::to_string_pretty(&result)
-            .map_err(|e| Error::internal(format!("failed to serialize probe.json: {e}")))?;
+            .map_err(|e| Error::internal("failed to serialize probe.json").with_source(e))?;
         let redacted_json = redactor.redact_text(&json);
         std::fs::write(&probe_path, format!("{redacted_json}\n")).map_err(|e| {
-            Error::internal(format!("failed to write '{}': {e}", probe_path.display()))
+            Error::internal(format!("failed to write '{}'", probe_path.display())).with_source(e)
         })?;
         result.saved_path = Some(probe_path.display().to_string());
 

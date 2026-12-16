@@ -83,7 +83,7 @@ pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     // `HidApi::new_without_enumerate` panics once the bus scan has initialised hidapi with
     // discovery in this process, so pay for the enumeration on open instead.
     let api =
-        hidapi::HidApi::new().map_err(|e| Error::device_io(format!("hidapi init failed: {e}")))?;
+        hidapi::HidApi::new().map_err(|e| Error::device_io("hidapi init failed").with_source(e))?;
     let device = api
         .open_path(&cpath)
         .map_err(|e| classify_open(os_code(&e), what, &e.to_string()))?;

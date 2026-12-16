@@ -73,10 +73,10 @@ impl Embedded {
         let client = self.client.clone();
         let result = tokio::task::spawn_blocking(move || handler.handle(&client, request))
             .await
-            .map_err(|e| Error::internal(format!("request handler failed: {e}")))?;
+            .map_err(|e| Error::internal("request handler failed").with_source(e))?;
         let wire = encode_response(id.or(Some(RpcId::Number(1))), &result);
         let value: Value = serde_json::from_slice(&wire)
-            .map_err(|e| Error::internal(format!("cannot re-read encoded response: {e}")))?;
+            .map_err(|e| Error::internal("cannot re-read encoded response").with_source(e))?;
         parse_response(value)?.1
     }
 }

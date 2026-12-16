@@ -218,13 +218,14 @@ impl SupportStore {
             );
         }
         let raw = std::fs::read_to_string(&meta_path).map_err(|e| {
-            Error::internal(format!("failed to read '{}': {e}", meta_path.display()))
+            Error::internal(format!("failed to read '{}'", meta_path.display())).with_source(e)
         })?;
         let meta: SessionMeta = serde_json::from_str(&raw).map_err(|e| {
             Error::internal(format!(
-                "corrupted session metadata '{}': {e}",
+                "corrupted session metadata '{}'",
                 meta_path.display()
             ))
+            .with_source(e)
         })?;
         Ok((dir, meta))
     }
@@ -233,9 +234,10 @@ impl SupportStore {
     pub fn save_session(&self, dir: &Path, meta: &SessionMeta) -> Result<()> {
         let meta_path = dir.join("session.json");
         let text = serde_json::to_string_pretty(meta)
-            .map_err(|e| Error::internal(format!("failed to serialize session.json: {e}")))?;
-        std::fs::write(&meta_path, format!("{text}\n"))
-            .map_err(|e| Error::internal(format!("failed to write '{}': {e}", meta_path.display())))
+            .map_err(|e| Error::internal("failed to serialize session.json").with_source(e))?;
+        std::fs::write(&meta_path, format!("{text}\n")).map_err(|e| {
+            Error::internal(format!("failed to write '{}'", meta_path.display())).with_source(e)
+        })
     }
 
     /// Load `enumerate.json` for a session.
@@ -247,10 +249,11 @@ impl SupportStore {
                 path.display()
             )));
         }
-        let raw = std::fs::read_to_string(&path)
-            .map_err(|e| Error::internal(format!("failed to read '{}': {e}", path.display())))?;
+        let raw = std::fs::read_to_string(&path).map_err(|e| {
+            Error::internal(format!("failed to read '{}'", path.display())).with_source(e)
+        })?;
         serde_json::from_str(&raw)
-            .map_err(|e| Error::internal(format!("corrupted '{}': {e}", path.display())))
+            .map_err(|e| Error::internal(format!("corrupted '{}'", path.display())).with_source(e))
     }
 
     /// Return the most recently created session id, or `not_found` with a hint naming
@@ -319,9 +322,10 @@ pub fn start_session(
 
     std::fs::create_dir_all(store.root()).map_err(|e| {
         Error::internal(format!(
-            "failed to create support directory '{}': {e}",
+            "failed to create support directory '{}'",
             store.root().display()
         ))
+        .with_source(e)
     })?;
 
     let mut session_id = base_id.clone();
@@ -334,9 +338,10 @@ pub fn start_session(
     let dir = store.root().join(&session_id);
     std::fs::create_dir_all(&dir).map_err(|e| {
         Error::internal(format!(
-            "failed to create session directory '{}': {e}",
+            "failed to create session directory '{}'",
             dir.display()
         ))
+        .with_source(e)
     })?;
 
     let device_key = SessionDeviceKey {
@@ -366,9 +371,10 @@ pub fn start_session(
 
     let enum_path = dir.join("enumerate.json");
     let enum_json = serde_json::to_string_pretty(&doc)
-        .map_err(|e| Error::internal(format!("failed to serialize enumerate.json: {e}")))?;
-    std::fs::write(&enum_path, format!("{enum_json}\n"))
-        .map_err(|e| Error::internal(format!("failed to write '{}': {e}", enum_path.display())))?;
+        .map_err(|e| Error::internal("failed to serialize enumerate.json").with_source(e))?;
+    std::fs::write(&enum_path, format!("{enum_json}\n")).map_err(|e| {
+        Error::internal(format!("failed to write '{}'", enum_path.display())).with_source(e)
+    })?;
 
     store.save_session(&dir, &meta)?;
 
@@ -387,9 +393,10 @@ pub fn list_sessions(store: &SupportStore) -> Result<SessionListResult> {
     if store.root().is_dir() {
         let entries = std::fs::read_dir(store.root()).map_err(|e| {
             Error::internal(format!(
-                "failed to read support directory '{}': {e}",
+                "failed to read support directory '{}'",
                 store.root().display()
             ))
+            .with_source(e)
         })?;
         for entry in entries.flatten() {
             let dir = entry.path();
@@ -462,7 +469,7 @@ pub fn clean_sessions(
             let dir = store.session_dir(&s.session_id)?;
             if dir.exists() {
                 std::fs::remove_dir_all(&dir).map_err(|e| {
-                    Error::internal(format!("failed to remove '{}': {e}", dir.display()))
+                    Error::internal(format!("failed to remove '{}'", dir.display())).with_source(e)
                 })?;
                 removed.push(s.session_id);
             }
@@ -487,8 +494,9 @@ pub fn clean_sessions(
                 .with_hint("Run `orlum support session list` to see existing sessions."),
         );
     }
-    std::fs::remove_dir_all(&dir)
-        .map_err(|e| Error::internal(format!("failed to remove '{}': {e}", dir.display())))?;
+    std::fs::remove_dir_all(&dir).map_err(|e| {
+        Error::internal(format!("failed to remove '{}'", dir.display())).with_source(e)
+    })?;
     Ok(CleanSessionsResult {
         removed: vec![id.to_owned()],
     })

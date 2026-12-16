@@ -57,9 +57,7 @@ pub fn read_frame<R: Read>(reader: &mut R) -> Result<Option<Vec<u8>>> {
             Ok(n) => read += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => {
-                return Err(
-                    Error::device_io(format!("failed to read frame header: {e}")).with_source(e),
-                );
+                return Err(Error::device_io("failed to read frame header").with_source(e));
             }
         }
     }
@@ -71,7 +69,7 @@ pub fn read_frame<R: Read>(reader: &mut R) -> Result<Option<Vec<u8>>> {
             Error::device_io("connection closed mid-frame")
                 .with_reason(orlum_core::reason::UNEXPECTED_EOF)
         } else {
-            Error::device_io(format!("failed to read frame payload: {e}")).with_source(e)
+            Error::device_io("failed to read frame payload").with_source(e)
         }
     })?;
     Ok(Some(buf))
@@ -86,7 +84,7 @@ pub fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<()> {
         .write_all(&len.to_le_bytes())
         .and_then(|()| writer.write_all(payload))
         .and_then(|()| writer.flush())
-        .map_err(|e| Error::device_io(format!("failed to write frame: {e}")).with_source(e))
+        .map_err(|e| Error::device_io("failed to write frame").with_source(e))
 }
 
 /// Read one length-prefixed frame asynchronously over a Tokio reader.
@@ -113,9 +111,7 @@ pub async fn read_frame_async<R: tokio::io::AsyncRead + Unpin>(
             Ok(n) => read += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => {
-                return Err(
-                    Error::device_io(format!("failed to read frame header: {e}")).with_source(e),
-                );
+                return Err(Error::device_io("failed to read frame header").with_source(e));
             }
         }
     }
@@ -127,7 +123,7 @@ pub async fn read_frame_async<R: tokio::io::AsyncRead + Unpin>(
             Error::device_io("connection closed mid-frame")
                 .with_reason(orlum_core::reason::UNEXPECTED_EOF)
         } else {
-            Error::device_io(format!("failed to read frame payload: {e}")).with_source(e)
+            Error::device_io("failed to read frame payload").with_source(e)
         }
     })?;
     Ok(Some(buf))
@@ -144,14 +140,16 @@ pub async fn write_frame_async<W: tokio::io::AsyncWrite + Unpin>(
     use tokio::io::AsyncWriteExt;
 
     let len = validate_outgoing_len(payload.len())?;
-    writer.write_all(&len.to_le_bytes()).await.map_err(|e| {
-        Error::device_io(format!("failed to write frame header: {e}")).with_source(e)
-    })?;
-    writer.write_all(payload).await.map_err(|e| {
-        Error::device_io(format!("failed to write frame payload: {e}")).with_source(e)
-    })?;
+    writer
+        .write_all(&len.to_le_bytes())
+        .await
+        .map_err(|e| Error::device_io("failed to write frame header").with_source(e))?;
+    writer
+        .write_all(payload)
+        .await
+        .map_err(|e| Error::device_io("failed to write frame payload").with_source(e))?;
     writer
         .flush()
         .await
-        .map_err(|e| Error::device_io(format!("failed to flush frame: {e}")).with_source(e))
+        .map_err(|e| Error::device_io("failed to flush frame").with_source(e))
 }

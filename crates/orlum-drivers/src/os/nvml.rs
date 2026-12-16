@@ -156,7 +156,7 @@ impl Nvml {
     fn load_named(name: PCWSTR) -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-            .map_err(|e| Error::unsupported(format!("nvml.dll is not available: {e}")))?;
+            .map_err(|e| Error::unsupported("nvml.dll is not available").with_source(e))?;
         // SAFETY: `module` is loaded and `nvmlInit_v2` takes no arguments.
         let init: Option<FnVoid> = unsafe { sym(module, c"nvmlInit_v2") };
         let (Some(init), Some(lib)) = (init, Self::resolve(module)) else {

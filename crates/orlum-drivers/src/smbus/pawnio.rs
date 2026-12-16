@@ -420,9 +420,8 @@ impl SmbusMutex {
     fn open() -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; default security attributes.
         let h = unsafe { CreateMutexW(None, false, SMBUS_MUTEX) }.map_err(|e| {
-            Error::permission_denied(format!(
-                "cannot open the SMBus mutex Global\\Access_SMBUS.HTP.Method: {e}"
-            ))
+            Error::permission_denied("cannot open the SMBus mutex Global\\Access_SMBUS.HTP.Method")
+                .with_source(e)
         })?;
         Ok(Self(h))
     }
@@ -448,7 +447,7 @@ impl SystemLock for SmbusMutex {
     fn release(&self) -> Result<()> {
         // SAFETY: called only by the thread that acquired the mutex (see `ModuleBus`).
         unsafe { ReleaseMutex(self.0) }
-            .map_err(|e| Error::internal(format!("ReleaseMutex failed: {e}")))
+            .map_err(|e| Error::internal("ReleaseMutex failed").with_source(e))
     }
 }
 
@@ -465,7 +464,7 @@ type PawnIoBus = ModuleBus<Executor, SmbusMutex>;
 /// Load a module blob, refusing anything implausibly large.
 fn read_module(path: &Path) -> Result<Vec<u8>> {
     let len = std::fs::metadata(path)
-        .map_err(|e| Error::unsupported(format!("cannot read {}: {e}", path.display())))?
+        .map_err(|e| Error::unsupported(format!("cannot read {}", path.display())).with_source(e))?
         .len();
     if len == 0 || len > MAX_MODULE_SIZE {
         return Err(Error::unsupported(format!(
@@ -474,7 +473,7 @@ fn read_module(path: &Path) -> Result<Vec<u8>> {
         )));
     }
     std::fs::read(path)
-        .map_err(|e| Error::unsupported(format!("cannot read {}: {e}", path.display())))
+        .map_err(|e| Error::unsupported(format!("cannot read {}", path.display())).with_source(e))
 }
 
 /// Open one module instance and identify its host. No bus traffic: `ioctl_identity` and

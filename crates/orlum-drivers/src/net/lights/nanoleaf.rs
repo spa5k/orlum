@@ -208,9 +208,10 @@ impl NanoleafDevice {
         };
         let socket = UdpSocket::bind(bind).map_err(|e| {
             Error::device_io(format!(
-                "failed to bind a UDP socket for the Nanoleaf at {}: {e}",
+                "failed to bind a UDP socket for the Nanoleaf at {}",
                 c.host
             ))
+            .with_source(e)
         })?;
         let str_of = |k: &str| {
             about[k]

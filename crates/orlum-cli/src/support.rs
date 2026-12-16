@@ -618,7 +618,7 @@ async fn run_capture(args: CaptureArgs, out: &Output) -> Result<()> {
                 execute_capture_start(&store_clone, &plan_clone, stop)
             })
             .await
-            .map_err(|e| Error::internal(format!("capture task failed: {e}")))??;
+            .map_err(|e| Error::internal("capture task failed").with_source(e))??;
             sig_task.abort();
 
             out.emit(&result, &[], || {

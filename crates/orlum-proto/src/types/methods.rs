@@ -102,7 +102,7 @@ methods! {
 /// Parse one method's params; a failure is `invalid_params` naming the method.
 fn parse<T: serde::de::DeserializeOwned>(method: &str, json: &str) -> orlum_core::Result<T> {
     serde_json::from_str(json)
-        .map_err(|e| Error::invalid_params(format!("invalid params for '{method}': {e}")))
+        .map_err(|e| Error::invalid_params(format!("invalid params for '{method}'")).with_source(e))
 }
 
 /// Typed IPC response union (serialized untagged as the JSON-RPC `result` value).

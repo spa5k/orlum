@@ -79,12 +79,12 @@ pub fn scaffold_new_driver(
     let analysis: Option<AnalysisDoc> = {
         let p = session_dir.join("analysis.json");
         if p.is_file() {
-            let raw = std::fs::read_to_string(&p)
-                .map_err(|e| Error::internal(format!("failed to read '{}': {e}", p.display())))?;
-            Some(
-                serde_json::from_str(&raw)
-                    .map_err(|e| Error::internal(format!("corrupted '{}': {e}", p.display())))?,
-            )
+            let raw = std::fs::read_to_string(&p).map_err(|e| {
+                Error::internal(format!("failed to read '{}'", p.display())).with_source(e)
+            })?;
+            Some(serde_json::from_str(&raw).map_err(|e| {
+                Error::internal(format!("corrupted '{}'", p.display())).with_source(e)
+            })?)
         } else {
             None
         }
@@ -133,15 +133,17 @@ pub fn scaffold_new_driver(
 
     std::fs::create_dir_all(&driver_dir).map_err(|e| {
         Error::internal(format!(
-            "failed to create driver directory '{}': {e}",
+            "failed to create driver directory '{}'",
             driver_dir.display()
         ))
+        .with_source(e)
     })?;
     std::fs::create_dir_all(&protocols_dir).map_err(|e| {
         Error::internal(format!(
-            "failed to create protocols directory '{}': {e}",
+            "failed to create protocols directory '{}'",
             protocols_dir.display()
         ))
+        .with_source(e)
     })?;
 
     // Read templates from the checkout if present, falling back to built-in copies.
@@ -231,8 +233,9 @@ pub fn scaffold_new_driver(
     let mut written_files = Vec::new();
     for (_, path, content) in files_to_write {
         let normalized = content.replace("\r\n", "\n");
-        std::fs::write(&path, normalized.as_bytes())
-            .map_err(|e| Error::internal(format!("failed to write '{}': {e}", path.display())))?;
+        std::fs::write(&path, normalized.as_bytes()).map_err(|e| {
+            Error::internal(format!("failed to write '{}'", path.display())).with_source(e)
+        })?;
         written_files.push(path.display().to_string());
     }
     for gf in &golden_files {
@@ -288,9 +291,10 @@ pub fn validate_driver_name(name: &str) -> Result<()> {
 fn validate_repo_checkout(repo: &Path) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(repo).map_err(|e| {
         Error::not_found(format!(
-            "repository checkout '{}' does not exist: {e}",
+            "repository checkout '{}' does not exist",
             repo.display()
         ))
+        .with_source(e)
     })?;
     let hid_dir = canonical
         .join("crates")

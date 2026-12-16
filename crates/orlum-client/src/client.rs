@@ -323,5 +323,5 @@ impl EventStream {
 
 fn decode<R: DeserializeOwned>(value: Value) -> Result<R> {
     serde_json::from_value(value)
-        .map_err(|e| Error::internal(format!("unexpected result shape from the daemon: {e}")))
+        .map_err(|e| Error::internal("unexpected result shape from the daemon").with_source(e))
 }

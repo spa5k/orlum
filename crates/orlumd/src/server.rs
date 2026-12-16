@@ -55,7 +55,7 @@ impl PipeListener {
                     "another process created the Orlum pipe; stop it and start the daemon again",
                 )
             } else {
-                Error::internal(format!("cannot create the pipe {name}: {e}")).with_source(e)
+                Error::internal(format!("cannot create the pipe {name}")).with_source(e)
             }
         })?;
         Ok((listener, first))
