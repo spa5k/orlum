@@ -177,8 +177,7 @@ pub fn check_capture(
             let (hub, filt) = meta
                 .local_instance_id
                 .as_deref()
-                .map(|inst| env.root_hub_for_instance(inst))
-                .unwrap_or((None, None));
+                .map_or((None, None), |inst| env.root_hub_for_instance(inst));
             (Some(meta.session_id), hub, filt)
         }
         None => (None, None, None),
@@ -337,9 +336,7 @@ pub fn execute_capture_start(
 
     let (format, link_type) = inspect_capture_file(&plan.output_path)?;
     let _ = format;
-    let file_size = std::fs::metadata(&plan.output_path)
-        .map(|m| m.len())
-        .unwrap_or(0);
+    let file_size = std::fs::metadata(&plan.output_path).map_or(0, |m| m.len());
 
     let (dir, mut meta) = store.load_session(&plan.session_id)?;
     let link_name = datalink_name(link_type);
@@ -416,7 +413,7 @@ pub fn import_capture(
         ))
     })?;
 
-    let file_size = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+    let file_size = std::fs::metadata(&dest).map_or(0, |m| m.len());
     let link_name = datalink_name(link_type);
 
     meta.capture = Some(CaptureRecord {

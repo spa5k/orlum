@@ -270,7 +270,7 @@ impl I2cBus for Guard<'_> {
         self.bus.begin_group()
     }
     fn end_group(&mut self) {
-        self.bus.end_group()
+        self.bus.end_group();
     }
 }
 

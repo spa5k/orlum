@@ -434,7 +434,7 @@ pub fn encode_ledparam(mode: &ModeDef, settings: &ModeSettings, cfg: LedConfig) 
     let brightness = if mode.has_brightness {
         settings
             .brightness
-            .unwrap_or(u32::from(MAX_BRIGHTNESS))
+            .unwrap_or_else(|| u32::from(MAX_BRIGHTNESS))
             .min(u32::from(MAX_BRIGHTNESS)) as u8
     } else {
         0

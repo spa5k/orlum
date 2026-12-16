@@ -293,7 +293,7 @@ impl PciIdentity {
 }
 
 /// Parse a PCI subsystem id written as `"<svid>:<ssid>"` (four hex digits each, any case).
-pub fn parse_subsystem(text: &str) -> orlum_core::Result<(u16, u16)> {
+pub fn parse_subsystem(text: &str) -> Result<(u16, u16)> {
     let bad = || {
         orlum_core::Error::invalid_params(format!("'{text}' is not a PCI subsystem id"))
             .with_hint("Write it as \"<vendor>:<device>\" in hex, e.g. \"1458:4183\".")

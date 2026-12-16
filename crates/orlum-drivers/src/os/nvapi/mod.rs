@@ -832,7 +832,7 @@ unsafe fn by_id<T: Copy>(query: FnQueryInterface, id: u32) -> Option<T> {
     if p.is_null() {
         return None;
     }
-    debug_assert_eq!(std::mem::size_of::<T>(), std::mem::size_of_val(&p));
+    debug_assert_eq!(size_of::<T>(), size_of_val(&p));
     // SAFETY: `p` is a non-null code pointer and `T` is that function's pointer type
     // (caller contract), the same size as a data pointer on Windows.
     Some(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&p) })
@@ -840,7 +840,7 @@ unsafe fn by_id<T: Copy>(query: FnQueryInterface, id: u32) -> Option<T> {
 
 impl NvApi {
     /// Load `nvapi64.dll` from System32 and initialise it. Calls nothing on any GPU.
-    pub(super) fn load() -> Result<NvApi> {
+    pub(super) fn load() -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module =
             unsafe { LoadLibraryExW(w!("nvapi64.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
@@ -856,7 +856,7 @@ impl NvApi {
                 let init: FnStatus = by_id(q, ID_INITIALIZE)?;
                 Some((
                     init,
-                    NvApi {
+                    Self {
                         module,
                         calls: Mutex::new(()),
                         unload: by_id(q, ID_UNLOAD)?,
@@ -893,7 +893,9 @@ impl NvApi {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
-        self.calls.lock().unwrap_or_else(|e| e.into_inner())
+        self.calls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Physical GPU handles.
@@ -904,7 +906,7 @@ impl NvApi {
         let _g = self.lock();
         // SAFETY: `handles` has room for NVAPI_MAX_PHYSICAL_GPUS handles as the prototype
         // requires and `count` is a valid out pointer.
-        let rc = unsafe { (self.enum_gpus)(handles.as_mut_ptr(), &mut count) };
+        let rc = unsafe { (self.enum_gpus)(handles.as_mut_ptr(), &raw mut count) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_EnumPhysicalGPUs", rc));
         }
@@ -917,7 +919,7 @@ impl NvApi {
         let mut bus: u32 = 0;
         let _g = self.lock();
         // SAFETY: `gpu` came from NvAPI_EnumPhysicalGPUs; `bus` is a valid out pointer.
-        let rc = unsafe { (self.bus_id)(gpu.0, &mut bus) };
+        let rc = unsafe { (self.bus_id)(gpu.0, &raw mut bus) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_GPU_GetBusId", rc));
         }
@@ -946,10 +948,10 @@ impl NvApi {
         let rc = unsafe {
             (self.pci_ids)(
                 gpu.0,
-                &mut ids.device_id,
-                &mut ids.subsystem_id,
-                &mut ids.revision_id,
-                &mut ids.ext_device_id,
+                &raw mut ids.device_id,
+                &raw mut ids.subsystem_id,
+                &raw mut ids.revision_id,
+                &raw mut ids.ext_device_id,
             )
         };
         if rc != NVAPI_OK {
@@ -978,7 +980,7 @@ impl NvApi {
         p.version = NV_GPU_CLIENT_ILLUM_DEVICE_INFO_PARAMS_VER_1;
         let _g = self.lock();
         // SAFETY: `p` is a writable, versioned struct of the header's layout.
-        let rc = unsafe { f(gpu.0, &mut *p) };
+        let rc = unsafe { f(gpu.0, &raw mut *p) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_GPU_ClientIllumDevicesGetInfo", rc));
         }
@@ -996,7 +998,7 @@ impl NvApi {
         p.version = NV_GPU_CLIENT_ILLUM_ZONE_INFO_PARAMS_VER_1;
         let _g = self.lock();
         // SAFETY: `p` is a writable, versioned struct of the header's layout.
-        let rc = unsafe { f(gpu.0, &mut *p) };
+        let rc = unsafe { f(gpu.0, &raw mut *p) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_GPU_ClientIllumZonesGetInfo", rc));
         }
@@ -1019,7 +1021,7 @@ impl NvApi {
         p.flags &= !B_DEFAULT;
         let _g = self.lock();
         // SAFETY: `p` is a writable, versioned struct of the header's layout.
-        let rc = unsafe { f(gpu.0, &mut *p) };
+        let rc = unsafe { f(gpu.0, &raw mut *p) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_GPU_ClientIllumZonesGetControl", rc));
         }
@@ -1121,7 +1123,7 @@ pub(super) fn probe_board(api: &Arc<NvApi>, bus: u32, id: &DeviceId, illum: bool
         .pci_identifiers(gpu)
         .map(|p| partner_model(p.subsystem_id))
         .map_err(|e| {
-            tracing::debug!(device_id = %id, bus = "os", driver = DRIVER, error = %e, "no PCI identifiers")
+            tracing::debug!(device_id = %id, bus = "os", driver = DRIVER, error = %e, "no PCI identifiers");
         })
         .ok();
     if !illum {
@@ -1371,7 +1373,10 @@ mod tests {
         // SAFETY: `T` is one of the zero-initialised header structs, which have no padding
         // bytes that were not written (see the offset assertions), so every byte is
         // initialised; the slice does not outlive `v`.
-        unsafe { std::slice::from_raw_parts((v as *const T).cast::<u8>(), size_of::<T>()) }.to_vec()
+        unsafe {
+            std::slice::from_raw_parts(std::ptr::from_ref::<T>(v).cast::<u8>(), size_of::<T>())
+        }
+        .to_vec()
     }
 
     const RGB: u32 = NV_GPU_CLIENT_ILLUM_ZONE_TYPE_RGB;
@@ -1486,7 +1491,7 @@ mod tests {
         unsafe {
             std::ptr::copy_nonoverlapping(
                 pattern.as_ptr(),
-                (&mut *ctrl as *mut NvGpuClientIllumZoneControlParamsV1).cast::<u8>(),
+                (&raw mut *ctrl).cast::<u8>(),
                 pattern.len(),
             );
         }

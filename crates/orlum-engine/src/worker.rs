@@ -453,7 +453,7 @@ impl WorkerShared {
         let mut p = lock(&self.progress);
         if seq > p.applied {
             p.failed = p.failed.max(seq);
-            p.fail_msg = msg.to_owned();
+            msg.clone_into(&mut p.fail_msg);
         }
         drop(p);
         self.progress_cv.notify_all();
@@ -1171,7 +1171,7 @@ impl Worker {
         let offline = self.shared().bus == orlum_drivers::sdk::BUS
             && classify_open_error(e) == Some(DeviceStatus::Offline);
         if offline {
-            let hint = e.hint().unwrap_or(e.message());
+            let hint = e.hint().unwrap_or_else(|| e.message());
             if self
                 .shared()
                 .set_status(StatusInfo::new(DeviceStatus::Offline).with_hint(hint))
@@ -1244,7 +1244,7 @@ impl Worker {
                             .engine
                             .upgrade()
                             .and_then(|eng| eng.conflict_hint(&self.ctx.shared.id, s))
-                            .unwrap_or_else(|| e.hint().unwrap_or(e.message()).to_owned());
+                            .unwrap_or_else(|| e.hint().unwrap_or_else(|| e.message()).to_owned());
                         StatusInfo::new(s).with_hint(hint)
                     }
                     None if self.shared().status().status != DeviceStatus::Ok => {

@@ -791,7 +791,7 @@ impl Handshake<'_> {
         self.send_seq += 1;
         // Only the ClientHello the server answers with ServerHello is hashed (RFC 6347
         // §4.2.1), so the transcript restarts with every ClientHello.
-        self.transcript = msg.clone();
+        self.transcript.clone_from(&msg);
         self.flight = vec![Out::Plain(CT_HANDSHAKE, msg)];
         self.send_flight()
     }
@@ -812,7 +812,7 @@ impl Handshake<'_> {
             &premaster,
             &self.client_random,
             &self.server_random,
-            session_hash.as_ref().map(|h| h.as_slice()),
+            session_hash.as_deref(),
         );
         let kb = key_block(&self.master, &self.client_random, &self.server_random);
         self.write = Some(Protection::new(&kb.client_key, &kb.client_iv));

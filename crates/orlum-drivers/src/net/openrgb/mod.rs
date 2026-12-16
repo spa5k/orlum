@@ -258,10 +258,8 @@ impl Detector for OpenRgbDetector {
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        #[allow(unreachable_patterns)]
-        let oc = match c {
-            Candidate::OpenRgb(oc) => oc,
-            _ => return Err(Error::internal("openrgb: not an OpenRGB candidate")),
+        let Candidate::OpenRgb(oc) = c else {
+            return Err(Error::internal("openrgb: not an OpenRGB candidate"));
         };
         Ok(Box::new(OpenRgbDevice::open(oc)?))
     }
@@ -317,7 +315,7 @@ fn start_timer(notifier: NotifierSlot, every: Duration) -> Option<Sender<()>> {
         .name("orlum-openrgb-rescan".to_owned())
         .spawn(move || {
             // A message or a dropped sender stops the timer.
-            while let Err(RecvTimeoutError::Timeout) = rx.recv_timeout(every) {
+            while rx.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
                 if let Some(cb) = lock(&notifier).clone() {
                     cb();
                 }

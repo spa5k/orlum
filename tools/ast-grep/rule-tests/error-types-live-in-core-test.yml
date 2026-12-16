@@ -1,0 +1,9 @@
+id: error-types-live-in-core
+valid:
+  - 'enum PacketError { Short }'
+invalid:
+  - |
+    #[derive(Debug, thiserror::Error)]
+    enum E { #[error("x")] X }
+  - 'impl std::error::Error for MyError {}'
+  - 'use thiserror::Error;'

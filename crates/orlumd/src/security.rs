@@ -84,9 +84,7 @@ impl SecurityAttrs {
     /// Pointer to the `SECURITY_ATTRIBUTES`, e.g. for
     /// `ServerOptions::create_with_security_attributes_raw`. Valid while `self` lives.
     pub fn as_ptr(&self) -> *mut c_void {
-        (&*self.attrs as *const SECURITY_ATTRIBUTES)
-            .cast_mut()
-            .cast()
+        (&raw const *self.attrs).cast_mut().cast()
     }
 
     /// Pointer to the security descriptor itself. Valid while `self` lives.
@@ -123,7 +121,7 @@ fn sddl_to_sd(sddl: &str) -> Result<PSECURITY_DESCRIPTOR> {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
             PCWSTR(w.as_ptr()),
             SDDL_REVISION_1,
-            &mut sd,
+            &raw mut sd,
             None,
         )
     }
@@ -138,7 +136,7 @@ impl Token {
     fn current() -> Result<Self> {
         let mut h = HANDLE::default();
         // SAFETY: GetCurrentProcess returns a pseudo handle; `h` is a valid out pointer.
-        unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut h) }
+        unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut h) }
             .map_err(|e| Error::internal(format!("cannot open the process token: {e}")))?;
         Ok(Self(h))
     }
@@ -148,14 +146,20 @@ impl Token {
         let mut len = 0u32;
         // SAFETY: size query without a buffer; `len` is a valid out pointer. The expected
         // ERROR_INSUFFICIENT_BUFFER failure is ignored.
-        let _ = unsafe { GetTokenInformation(self.0, class, None, 0, &mut len) };
+        let _ = unsafe { GetTokenInformation(self.0, class, None, 0, &raw mut len) };
         let mut buf = vec![0u64; (len as usize).div_ceil(8).max(1)];
         // Pass exactly the queried size: fixed-size classes such as TokenElevation fail with
         // ERROR_BAD_LENGTH when the length is larger than the structure.
         let size = len;
         // SAFETY: `buf` provides at least `size` writable, aligned bytes.
         unsafe {
-            GetTokenInformation(self.0, class, Some(buf.as_mut_ptr().cast()), size, &mut len)
+            GetTokenInformation(
+                self.0,
+                class,
+                Some(buf.as_mut_ptr().cast()),
+                size,
+                &raw mut len,
+            )
         }
         .map_err(|e| Error::internal(format!("cannot query the process token: {e}")))?;
         Ok(buf)
@@ -173,14 +177,14 @@ impl Drop for Token {
 pub fn current_user_sid_string() -> Result<String> {
     let buf = Token::current()?.info(TokenUser)?;
     // SAFETY: `buf` holds a TOKEN_USER written by GetTokenInformation; its SID lives in `buf`.
-    let sid = unsafe { (*(buf.as_ptr() as *const TOKEN_USER)).User.Sid };
+    let sid = unsafe { (*buf.as_ptr().cast::<TOKEN_USER>()).User.Sid };
     sid_to_string(sid)
 }
 
 fn sid_to_string(sid: PSID) -> Result<String> {
     let mut out = PWSTR::null();
     // SAFETY: `sid` is a valid SID; `out` receives a LocalAlloc'd string freed below.
-    unsafe { ConvertSidToStringSidW(sid, &mut out) }
+    unsafe { ConvertSidToStringSidW(sid, &raw mut out) }
         .map_err(|e| Error::internal(format!("cannot format SID: {e}")))?;
     // SAFETY: `out` is a valid NUL-terminated string returned above.
     let s = unsafe { out.to_string() };
@@ -197,7 +201,7 @@ pub fn is_elevated() -> bool {
         return false;
     };
     // SAFETY: `buf` holds a TOKEN_ELEVATION written by GetTokenInformation.
-    let elevated = unsafe { (*(buf.as_ptr() as *const TOKEN_ELEVATION)).TokenIsElevated } != 0;
+    let elevated = unsafe { (*buf.as_ptr().cast::<TOKEN_ELEVATION>()).TokenIsElevated } != 0;
     elevated && is_admin_member()
 }
 
@@ -220,7 +224,7 @@ pub fn pipe_client_is_elevated_admin(pipe: HANDLE) -> bool {
     let mut token = HANDLE::default();
     // SAFETY: GetCurrentThread returns a pseudo handle; `token` is a valid out pointer.
     // `OpenAsSelf` checks access against the service's own token, not the client's.
-    let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &mut token) };
+    let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &raw mut token) };
     // SAFETY: ends the impersonation started above on this thread.
     if let Err(e) = unsafe { RevertToSelf() } {
         // Continuing would run this thread as the client; stop instead.
@@ -247,7 +251,7 @@ fn admin_member(token: Option<HANDLE>) -> bool {
     let mut size = (sid_buf.len() * 8) as u32;
     let sid = PSID(sid_buf.as_mut_ptr().cast());
     // SAFETY: `sid` points to `size` writable bytes, large enough for any SID.
-    if unsafe { CreateWellKnownSid(WinBuiltinAdministratorsSid, None, Some(sid), &mut size) }
+    if unsafe { CreateWellKnownSid(WinBuiltinAdministratorsSid, None, Some(sid), &raw mut size) }
         .is_err()
     {
         return false;
@@ -255,7 +259,7 @@ fn admin_member(token: Option<HANDLE>) -> bool {
     let mut member = BOOL(0);
     // SAFETY: `sid` is a valid SID; `token` is a valid impersonation token handle, or `None`
     // to check the calling thread's effective token.
-    unsafe { CheckTokenMembership(token, sid, &mut member) }.is_ok() && member.as_bool()
+    unsafe { CheckTokenMembership(token, sid, &raw mut member) }.is_ok() && member.as_bool()
 }
 
 /// Set owner Administrators and the protected data-directory DACL on `path`, and reset every
@@ -284,11 +288,11 @@ pub fn is_admin_owned(path: &Path) -> Result<bool> {
             PCWSTR(path_w.as_ptr()),
             SE_FILE_OBJECT,
             OWNER_SECURITY_INFORMATION,
-            Some(&mut owner),
+            Some(&raw mut owner),
             None,
             None,
             None,
-            &mut sd,
+            &raw mut sd,
         )
     };
     status.ok().map_err(|e| {
@@ -315,8 +319,13 @@ fn apply_tree_acl(path: &Path, sddl: &str) -> Result<()> {
     // SAFETY: `sd` is a valid descriptor kept alive by `attrs`; the out pointers are valid and
     // the returned pointers point inside `sd`.
     unsafe {
-        GetSecurityDescriptorOwner(sd, &mut owner, &mut owner_defaulted).and_then(|()| {
-            GetSecurityDescriptorDacl(sd, &mut dacl_present, &mut dacl, &mut dacl_defaulted)
+        GetSecurityDescriptorOwner(sd, &raw mut owner, &raw mut owner_defaulted).and_then(|()| {
+            GetSecurityDescriptorDacl(
+                sd,
+                &raw mut dacl_present,
+                &raw mut dacl,
+                &raw mut dacl_defaulted,
+            )
         })
     }
     .map_err(|e| Error::internal(format!("cannot read the data-directory descriptor: {e}")))?;

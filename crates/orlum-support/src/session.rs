@@ -403,7 +403,7 @@ pub fn list_sessions(store: &SupportStore) -> Result<SessionListResult> {
             let Ok(meta) = serde_json::from_str::<SessionMeta>(&raw) else {
                 continue;
             };
-            let marks_count = crate::marks::read_marks(&dir).map(|m| m.len()).unwrap_or(0);
+            let marks_count = crate::marks::read_marks(&dir).map_or(0, |m| m.len());
             let has_capture = meta
                 .capture
                 .as_ref()

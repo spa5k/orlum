@@ -261,9 +261,9 @@ pub(crate) mod fake {
             let body = if body.is_empty() {
                 serde_json::Value::Null
             } else {
-                serde_json::from_slice(&body).unwrap_or(serde_json::Value::String(
-                    String::from_utf8_lossy(&body).into_owned(),
-                ))
+                serde_json::from_slice(&body).unwrap_or_else(|_| {
+                    serde_json::Value::String(String::from_utf8_lossy(&body).into_owned())
+                })
             };
             let seen = Seen { method, path, body };
             log.lock().expect("lock").push(seen.clone());

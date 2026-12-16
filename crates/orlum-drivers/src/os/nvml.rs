@@ -84,7 +84,7 @@ struct FanSpeedInfo {
 }
 
 /// `NVML_STRUCT_VERSION(FanSpeedInfo, 1)`: struct size with the version in the top byte.
-const FAN_SPEED_INFO_V1: c_uint = (std::mem::size_of::<FanSpeedInfo>() as c_uint) | (1 << 24);
+const FAN_SPEED_INFO_V1: c_uint = (size_of::<FanSpeedInfo>() as c_uint) | (1 << 24);
 
 type FnVoid = unsafe extern "C" fn() -> NvmlReturn;
 type FnCount = unsafe extern "C" fn(*mut c_uint) -> NvmlReturn;
@@ -139,7 +139,7 @@ fn nvml_err(what: &str, code: NvmlReturn) -> Error {
 pub(super) unsafe fn sym<T: Copy>(module: HMODULE, name: &CStr) -> Option<T> {
     // SAFETY: `module` is loaded (caller contract) and `name` is NUL-terminated.
     let f = unsafe { GetProcAddress(module, PCSTR(name.as_ptr().cast())) }?;
-    debug_assert_eq!(std::mem::size_of::<T>(), std::mem::size_of_val(&f));
+    debug_assert_eq!(size_of::<T>(), size_of_val(&f));
     // SAFETY: `f` is a non-null function pointer and the caller guarantees `T` is the
     // export's function pointer type (same size as a code pointer).
     Some(unsafe { std::mem::transmute_copy::<_, T>(&f) })
@@ -147,13 +147,13 @@ pub(super) unsafe fn sym<T: Copy>(module: HMODULE, name: &CStr) -> Option<T> {
 
 impl Nvml {
     /// Load `nvml.dll` from System32 and initialise it.
-    pub(super) fn load() -> Result<Nvml> {
+    pub(super) fn load() -> Result<Self> {
         Self::load_named(w!("nvml.dll"))
     }
 
     /// Load the named System32 library as NVML. `name` must be a NUL-terminated wide string
     /// (a `w!` literal); only tests pass anything other than `nvml.dll`.
-    fn load_named(name: PCWSTR) -> Result<Nvml> {
+    fn load_named(name: PCWSTR) -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
             .map_err(|e| Error::unsupported(format!("nvml.dll is not available: {e}")))?;
@@ -177,11 +177,11 @@ impl Nvml {
         Ok(lib)
     }
 
-    fn resolve(m: HMODULE) -> Option<Nvml> {
+    fn resolve(m: HMODULE) -> Option<Self> {
         // SAFETY: `m` is loaded and each target type matches the documented NVML signature
         // of the symbol looked up.
         unsafe {
-            Some(Nvml {
+            Some(Self {
                 module: m,
                 shutdown: sym(m, c"nvmlShutdown")?,
                 count: sym(m, c"nvmlDeviceGetCount_v2")?,
@@ -202,7 +202,7 @@ impl Nvml {
     fn device(&self, index: u32) -> Result<NvmlDevice> {
         let mut dev: NvmlDevice = std::ptr::null_mut();
         // SAFETY: `dev` is a valid out pointer for the call.
-        let rc = unsafe { (self.handle)(index, &mut dev) };
+        let rc = unsafe { (self.handle)(index, &raw mut dev) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetHandleByIndex_v2", rc));
         }
@@ -213,7 +213,7 @@ impl Nvml {
     pub(super) fn gpus(&self) -> Result<Vec<(u32, PciIdentity)>> {
         let mut n: c_uint = 0;
         // SAFETY: `n` is a valid out pointer.
-        let rc = unsafe { (self.count)(&mut n) };
+        let rc = unsafe { (self.count)(&raw mut n) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetCount_v2", rc));
         }
@@ -237,7 +237,7 @@ impl Nvml {
             bus_id: [0; 32],
         };
         // SAFETY: `dev` came from NVML and `pci` is a writable struct of the documented layout.
-        let rc = unsafe { (self.pci)(dev, &mut pci) };
+        let rc = unsafe { (self.pci)(dev, &raw mut pci) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetPciInfo_v3", rc));
         }
@@ -262,7 +262,7 @@ impl Nvml {
     fn temperature(&self, dev: NvmlDevice) -> Result<f64> {
         let mut t: c_uint = 0;
         // SAFETY: `t` is a valid out pointer.
-        let rc = unsafe { (self.temperature)(dev, NVML_TEMPERATURE_GPU, &mut t) };
+        let rc = unsafe { (self.temperature)(dev, NVML_TEMPERATURE_GPU, &raw mut t) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetTemperature", rc));
         }
@@ -272,7 +272,7 @@ impl Nvml {
     fn gpu_load(&self, dev: NvmlDevice) -> Result<f64> {
         let mut u = Utilization::default();
         // SAFETY: `u` is a writable struct of the documented layout.
-        let rc = unsafe { (self.utilization)(dev, &mut u) };
+        let rc = unsafe { (self.utilization)(dev, &raw mut u) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetUtilizationRates", rc));
         }
@@ -283,7 +283,7 @@ impl Nvml {
     fn memory_used(&self, dev: NvmlDevice) -> Result<f64> {
         let mut m = Memory::default();
         // SAFETY: `m` is a writable struct of the documented layout.
-        let rc = unsafe { (self.memory)(dev, &mut m) };
+        let rc = unsafe { (self.memory)(dev, &raw mut m) };
         if rc != NVML_SUCCESS || m.total == 0 {
             return Err(nvml_err("nvmlDeviceGetMemoryInfo", rc));
         }
@@ -297,7 +297,7 @@ impl Nvml {
         };
         let mut n: c_uint = 0;
         // SAFETY: `n` is a valid out pointer.
-        let rc = unsafe { f(dev, &mut n) };
+        let rc = unsafe { f(dev, &raw mut n) };
         if rc == NVML_SUCCESS { n.min(8) } else { 0 }
     }
 
@@ -307,7 +307,7 @@ impl Nvml {
             .ok_or_else(|| Error::unsupported("nvmlDeviceGetFanSpeed_v2 is not available"))?;
         let mut s: c_uint = 0;
         // SAFETY: `s` is a valid out pointer.
-        let rc = unsafe { f(dev, fan, &mut s) };
+        let rc = unsafe { f(dev, fan, &raw mut s) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetFanSpeed_v2", rc));
         }
@@ -324,7 +324,7 @@ impl Nvml {
             speed: 0,
         };
         // SAFETY: `info` is a writable, versioned struct of the documented layout.
-        let rc = unsafe { f(dev, &mut info) };
+        let rc = unsafe { f(dev, &raw mut info) };
         if rc != NVML_SUCCESS {
             return Err(nvml_err("nvmlDeviceGetFanSpeedRPM", rc));
         }
@@ -403,8 +403,7 @@ impl GpuDevice {
         let pci = lib.pci_info(dev).ok();
         let location = pci
             .as_ref()
-            .map(|p| format!("PCI {}", c_buf(&p.bus_id)))
-            .unwrap_or_else(|| id.to_string());
+            .map_or_else(|| id.to_string(), |p| format!("PCI {}", c_buf(&p.bus_id)));
         // NVAPI is only passed in when `nvapi_illum` or `gigabyte_gpu` may use it; it is
         // matched by PCI bus. Illumination zones are queried only for `nvapi_illum`.
         let mut board = match (&nvapi, &pci) {
@@ -600,7 +599,7 @@ impl Device for GpuDevice {
                         driver,
                         error = %e,
                         "GPU lighting mode write failed"
-                    )
+                    );
                 })
             }
         }
@@ -627,7 +626,7 @@ impl Device for GpuDevice {
                 driver,
                 error = %e,
                 "GPU lighting write failed"
-            )
+            );
         })
     }
 

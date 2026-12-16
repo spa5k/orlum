@@ -145,9 +145,7 @@ fn passive_matching_and_descriptor_check() {
         let c = Candidate::Hid(hid_candidate(vid, pid, &[(2, 0xFFFF, 0x0002)]));
         assert!(
             !DETECTOR.matches(&c),
-            "forbidden {:04x}:{:04x} must not match",
-            vid,
-            pid
+            "forbidden {vid:04x}:{pid:04x} must not match"
         );
     }
 

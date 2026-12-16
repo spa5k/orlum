@@ -332,8 +332,7 @@ pub fn build_zones(
         let base_name = raw_name
             .map(str::trim)
             .filter(|n| !n.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("Segment {id}"));
+            .map_or_else(|| format!("Segment {id}"), str::to_owned);
 
         let name = if used_names.insert(base_name.clone()) {
             base_name

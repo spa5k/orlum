@@ -1,0 +1,23 @@
+id: no-thread-sleep-in-async
+language: rust
+severity: error
+message: Blocking `thread::sleep` inside async code stalls the Tokio worker.
+note: Use `tokio::time::sleep(..).await`, or move the blocking work into `spawn_blocking`.
+constraints:
+  P:
+    regex: '(^|::)thread$'
+rule:
+  pattern: $P::sleep($$$)
+  inside:
+    stopBy: end
+    any:
+      - kind: async_block
+      - kind: function_item
+        has:
+          kind: function_modifiers
+          regex: async
+  # A closure inside async code is usually handed to a plain thread or spawn_blocking.
+  not:
+    inside:
+      stopBy: end
+      kind: closure_expression

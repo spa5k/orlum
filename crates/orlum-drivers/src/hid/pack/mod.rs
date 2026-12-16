@@ -55,7 +55,7 @@ impl fmt::Display for PackProblem {
 
 impl From<PackProblem> for Error {
     fn from(p: PackProblem) -> Self {
-        Error::invalid_params(p.to_string())
+        Self::invalid_params(p.to_string())
             .with_hint("See docs/protocol-packs.md for the pack format.")
     }
 }

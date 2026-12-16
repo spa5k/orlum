@@ -58,7 +58,7 @@ fn gate(drivers: &[&str]) -> DriverGate {
     DriverGate {
         experimental: false,
         enable: drivers.iter().map(|d| (*d).to_owned()).collect(),
-        disable: Default::default(),
+        disable: BTreeSet::default(),
     }
 }
 
@@ -271,7 +271,7 @@ fn frame_delivery_coalescing_and_results() {
     let fx = f.hub.poll_results(1, &[res(seq, false)]).expect("results");
     assert_eq!(fx.results, [(id.clone(), Some("SDK said no".to_owned()))]);
     let fx = f.hub.poll_results(1, &[res(seq, true)]).expect("results");
-    assert_eq!(fx.results, [(id.clone(), None)]);
+    assert_eq!(fx.results, [(id, None)]);
     let fx = f.hub.poll_results(1, &[res(seq, true)]).expect("results");
     assert!(fx.results.is_empty(), "only changes are reported");
 }
@@ -622,7 +622,7 @@ fn bridges_that_are_not_ok_cannot_grow_the_device_list() {
         offer("chroma", BridgeState::Ok, many("z", 64)),
     ]);
     attach(&f, 1, &full).expect("attach");
-    let cap = orlum_drivers::sdk::spec::specs(true).count() * MAX_DEVICES_PER_BRIDGE;
+    let cap = spec::specs(true).count() * MAX_DEVICES_PER_BRIDGE;
     let n = f
         .hub
         .status(0, true)

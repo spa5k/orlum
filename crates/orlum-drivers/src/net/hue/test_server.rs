@@ -107,7 +107,7 @@ impl TestServer {
             match self.events.recv_timeout(left) {
                 Ok(e) if pred(&e) => return e,
                 Ok(_) => {}
-                Err(_) => panic!("timed out waiting for a DTLS server event"),
+                Err(e) => panic!("timed out waiting for a DTLS server event: {e}"),
             }
         }
     }
@@ -188,9 +188,8 @@ impl Server {
             if Instant::now() > idle_limit {
                 break;
             }
-            let (n, from) = match self.socket.recv_from(&mut buf) {
-                Ok(v) => v,
-                Err(_) => continue,
+            let Ok((n, from)) = self.socket.recv_from(&mut buf) else {
+                continue;
             };
             if n < RECORD_HEADER_LEN {
                 continue;

@@ -111,7 +111,7 @@ impl Effect for BreathingEffect {
     fn render(&mut self, t: f64, _layout: &[LedPos], out: &mut [LinearRgb]) {
         let t = if t.is_finite() { t } else { 0.0 };
         let phase = (t / self.period_s).rem_euclid(1.0);
-        let wave = 0.5 * (1.0 + (TAU * phase).cos());
+        let wave = f64::midpoint(1.0, (TAU * phase).cos());
         let scale = (self.min_level + (1.0 - self.min_level) * wave) as f32;
         let color = LinearRgb::new(
             self.linear_color.r * scale,

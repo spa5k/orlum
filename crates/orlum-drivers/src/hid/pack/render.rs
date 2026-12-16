@@ -104,13 +104,13 @@ impl<'a> Layout<'a> {
 
     /// The layout at the default zone sizes.
     pub fn default_for(dev: &'a PackDevice) -> Self {
-        let lens: Vec<usize> = dev.zones.iter().map(|z| z.default_len()).collect();
+        let lens: Vec<usize> = dev.zones.iter().map(super::ZoneSpec::default_len).collect();
         Self::new(dev, &lens)
     }
 
     /// The layout with every resizable zone at its largest size.
     pub fn max_for(dev: &'a PackDevice) -> Self {
-        let lens: Vec<usize> = dev.zones.iter().map(|z| z.max_len()).collect();
+        let lens: Vec<usize> = dev.zones.iter().map(super::ZoneSpec::max_len).collect();
         Self::new(dev, &lens)
     }
 
@@ -794,10 +794,13 @@ pub fn render_mode(
     params: &BTreeMap<String, i64>,
     settings: &ModeSettings,
 ) -> Result<Vec<Packet>> {
-    let speed = settings.speed.or(mode.speed.map(|r| r.0)).unwrap_or(0);
+    let speed = settings
+        .speed
+        .or_else(|| mode.speed.map(|r| r.0))
+        .unwrap_or(0);
     let brightness = settings
         .brightness
-        .or(mode.brightness.map(|r| r.1))
+        .or_else(|| mode.brightness.map(|r| r.1))
         .unwrap_or(0);
     let direction = settings
         .direction

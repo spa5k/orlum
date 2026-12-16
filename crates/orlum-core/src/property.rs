@@ -382,10 +382,7 @@ impl PropertySpec {
         match self.kind {
             PropertyType::Bool => "true or false (also on/off)".to_owned(),
             PropertyType::Number => {
-                let unit = self
-                    .unit
-                    .map(|u| format!(" {}", u.suffix()))
-                    .unwrap_or_default();
+                let unit = self.unit.map_or_default(|u| format!(" {}", u.suffix()));
                 let range = format!(
                     "{} to {}{unit}",
                     fmt_num(self.min.unwrap_or(f64::MIN)),
@@ -521,7 +518,7 @@ impl PropertySpec {
             ParamValue::Bool(true) => "on".to_owned(),
             ParamValue::Bool(false) => "off".to_owned(),
             ParamValue::Number(v) => match self.unit {
-                Some(PropertyUnit::Percent) | Some(PropertyUnit::Celsius) => {
+                Some(PropertyUnit::Percent | PropertyUnit::Celsius) => {
                     format!("{}{}", fmt_num(*v), self.unit.map_or("", |u| u.suffix()))
                 }
                 Some(u) => format!("{} {}", fmt_num(*v), u.suffix()),

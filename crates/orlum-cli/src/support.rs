@@ -136,7 +136,7 @@ pub enum SupportCommand {
         /// Issue template (`device-request` or `capture-submission`).
         #[arg(long, value_enum)]
         template: Option<CliReportTemplate>,
-        /// Target GitHub repository in `owner/repo` form (default: `spa5k/lightsmith`).
+        /// Target GitHub repository in `owner/repo` form (default: `spa5k/orlum`).
         #[arg(long, value_name = "OWNER/REPO")]
         repo: Option<String>,
         /// Open the prefilled new-issue URL in your default browser (requires approval and `--yes`).

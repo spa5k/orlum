@@ -1,0 +1,6 @@
+# ast-grep project config: structural lint rules for Orlum's own conventions (things clippy
+# cannot express). Run `ast-grep scan`; test the rules with `ast-grep test`. See docs/linting.md.
+ruleDirs:
+  - tools/ast-grep/rules
+testConfigs:
+  - testDir: tools/ast-grep/rule-tests

@@ -1,0 +1,33 @@
+id: no-stdout-in-libs
+language: rust
+severity: error
+message: Library crates must not write to stdout or use dbg!.
+note: |
+  Stdout is reserved for `orlum --json` output and MCP stdio (AGENTS.md, Logging Conventions).
+  Emit a `tracing` event instead, or return the text to the binary that prints it.
+rule:
+  kind: macro_invocation
+  regex: '^(std::)?(print|println|dbg)!'
+  not:
+    inside:
+      stopBy: end
+      any:
+        - kind: mod_item
+          follows:
+            regex: '^#\[cfg\(test\)\]'
+        - kind: function_item
+          follows:
+            regex: '^#\[(tokio::)?test'
+files:
+  - crates/orlum-core/src/**/*.rs
+  - crates/orlum-drivers/src/**/*.rs
+  - crates/orlum-effects/src/**/*.rs
+  - crates/orlum-engine/src/**/*.rs
+  - crates/orlum-proto/src/**/*.rs
+  - crates/orlum-client/src/**/*.rs
+  - crates/orlum-mcp/src/**/*.rs
+  - crates/orlum-support/src/**/*.rs
+ignores:
+  - '**/tests.rs'
+  - '**/tests/**'
+  - '**/bin/**'

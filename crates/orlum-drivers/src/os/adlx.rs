@@ -465,13 +465,13 @@ unsafe fn c_string(p: *const c_char) -> Option<String> {
 
 impl Adlx {
     /// Load `amdadlx64.dll` from System32 and initialise ADLX.
-    pub(super) fn load() -> Result<Adlx> {
+    pub(super) fn load() -> Result<Self> {
         Self::load_named(w!("amdadlx64.dll"))
     }
 
     /// Load the named System32 library as ADLX. `name` must be a NUL-terminated wide string
     /// (a `w!` literal); only tests pass anything other than `amdadlx64.dll`.
-    fn load_named(name: PCWSTR) -> Result<Adlx> {
+    fn load_named(name: PCWSTR) -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
             .map_err(|e| Error::unsupported(format!("amdadlx64.dll is not available: {e}")))?;
@@ -494,18 +494,18 @@ impl Adlx {
         let full_version = full.and_then(|f| {
             let mut v = 0u64;
             // SAFETY: `v` is a valid out pointer.
-            succeeded(unsafe { f(&mut v) }).then_some(v)
+            succeeded(unsafe { f(&raw mut v) }).then_some(v)
         });
         let version = ver.and_then(|f| {
             let mut p: *const c_char = std::ptr::null();
             // SAFETY: `p` is a valid out pointer; the string is static in the library.
-            succeeded(unsafe { f(&mut p) })
+            succeeded(unsafe { f(&raw mut p) })
                 .then(|| unsafe { c_string(p) })
                 .flatten()
         });
         let mut system: *mut IADLXSystem = std::ptr::null_mut();
         // SAFETY: documented prototype; `system` is a valid out pointer.
-        let rc = unsafe { init(ADLX_VERSION_USED, &mut system) };
+        let rc = unsafe { init(ADLX_VERSION_USED, &raw mut system) };
         if !succeeded(rc) || system.is_null() {
             if succeeded(rc) {
                 // SAFETY: init succeeded, so terminate is owed exactly once.
@@ -518,12 +518,13 @@ impl Adlx {
         let mut perf: *mut IADLXPerformanceMonitoringServices = std::ptr::null_mut();
         // SAFETY: `system` is the live system interface; slot 9 is
         // GetPerformanceMonitoringServices; `perf` is a valid out pointer.
-        let rc =
-            unsafe { ((*(*system).vtbl).get_performance_monitoring_services)(system, &mut perf) };
+        let rc = unsafe {
+            ((*(*system).vtbl).get_performance_monitoring_services)(system, &raw mut perf)
+        };
         if !succeeded(rc) {
             perf = std::ptr::null_mut();
         }
-        Ok(Adlx {
+        Ok(Self {
             module,
             system,
             terminate,
@@ -535,7 +536,9 @@ impl Adlx {
     }
 
     fn lock(&self) -> MutexGuard<'_, ()> {
-        self.calls.lock().unwrap_or_else(|e| e.into_inner())
+        self.calls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Every GPU ADLX reports (AMD and others), in list order.
@@ -544,7 +547,7 @@ impl Adlx {
             let _g = self.lock();
             let mut list: *mut IADLXGPUList = std::ptr::null_mut();
             // SAFETY: `system` is live until Drop; `list` is a valid out pointer.
-            let rc = unsafe { ((*(*self.system).vtbl).get_gpus)(self.system, &mut list) };
+            let rc = unsafe { ((*(*self.system).vtbl).get_gpus)(self.system, &raw mut list) };
             if !succeeded(rc) || list.is_null() {
                 return Err(adlx_err("IADLXSystem::GetGPUs", rc));
             }
@@ -555,7 +558,7 @@ impl Adlx {
                 let mut gpu: *mut IADLXGPU = std::ptr::null_mut();
                 // SAFETY: `i < Size()`; `gpu` is a valid out pointer; the returned interface
                 // is acquired for us and released by `AdlxGpu::drop`.
-                let rc = unsafe { ((*(*list).vtbl).at_gpu_list)(list, i, &mut gpu) };
+                let rc = unsafe { ((*(*list).vtbl).at_gpu_list)(list, i, &raw mut gpu) };
                 if succeeded(rc) && !gpu.is_null() {
                     // SAFETY: `gpu` is live and owned.
                     let info = unsafe { read_gpu_info(gpu, i) };
@@ -622,7 +625,7 @@ unsafe fn read_gpu_info(gpu: *mut IADLXGPU, index: u32) -> GpuInfo {
         let mut p: *const c_char = std::ptr::null();
         // SAFETY: `p` is a valid out pointer; the string lives as long as `gpu`, and it is
         // copied before this function returns.
-        let rc = unsafe { f(gpu, &mut p) };
+        let rc = unsafe { f(gpu, &raw mut p) };
         // SAFETY: on success ADLX returns a NUL-terminated string or null.
         succeeded(rc).then(|| unsafe { c_string(p) }).flatten()
     };
@@ -637,14 +640,13 @@ unsafe fn read_gpu_info(gpu: *mut IADLXGPU, index: u32) -> GpuInfo {
     ];
     let from_pnp = pnp
         .as_deref()
-        .map(ids_from_hardware_id)
-        .unwrap_or((None, None, None, None));
+        .map_or((None, None, None, None), ids_from_hardware_id);
     let mut unique = 0i32;
     // SAFETY: `unique` is a valid out pointer.
-    let unique_id = succeeded(unsafe { (vt.unique_id)(gpu, &mut unique) }).then_some(unique);
+    let unique_id = succeeded(unsafe { (vt.unique_id)(gpu, &raw mut unique) }).then_some(unique);
     let (mut part, mut version, mut date) = (std::ptr::null(), std::ptr::null(), std::ptr::null());
     // SAFETY: three valid out pointers; strings copied immediately.
-    let rc = unsafe { (vt.bios_info)(gpu, &mut part, &mut version, &mut date) };
+    let rc = unsafe { (vt.bios_info)(gpu, &raw mut part, &raw mut version, &raw mut date) };
     // SAFETY: on success ADLX returns NUL-terminated strings or null.
     let vbios_version = succeeded(rc)
         .then(|| unsafe { c_string(version) })
@@ -697,7 +699,7 @@ impl AdlxGpu {
             // SAFETY: `system` and `self.ptr` are live; `i2c` is a valid out pointer. The
             // returned interface is acquired for us and released by `AdlxI2c::drop`.
             let rc = unsafe {
-                ((*(*self.api.system).vtbl).get_i2c)(self.api.system, self.ptr, &mut i2c)
+                ((*(*self.api.system).vtbl).get_i2c)(self.api.system, self.ptr, &raw mut i2c)
             };
             if !succeeded(rc) || i2c.is_null() {
                 return Err(adlx_err("IADLXSystem::GetI2C", rc).with_reason("unsupported"));
@@ -723,7 +725,7 @@ impl AdlxGpu {
         let mut m: *mut IADLXGPUMetrics = std::ptr::null_mut();
         // SAFETY: `perf` and `self.ptr` are live; `m` is a valid out pointer. The returned
         // interface is acquired for us and released below.
-        let rc = unsafe { ((*(*perf).vtbl).get_current_gpu_metrics)(perf, self.ptr, &mut m) };
+        let rc = unsafe { ((*(*perf).vtbl).get_current_gpu_metrics)(perf, self.ptr, &raw mut m) };
         if !succeeded(rc) || m.is_null() {
             return Err(adlx_err(
                 "IADLXPerformanceMonitoringServices::GetCurrentGPUMetrics",
@@ -735,11 +737,11 @@ impl AdlxGpu {
         let double = |f: FnMetricDouble| {
             let mut v = 0f64;
             // SAFETY: `v` is a valid out pointer.
-            (succeeded(unsafe { f(m, &mut v) }) && v.is_finite()).then_some(v)
+            (succeeded(unsafe { f(m, &raw mut v) }) && v.is_finite()).then_some(v)
         };
         let mut fan = 0i32;
         // SAFETY: `fan` is a valid out pointer.
-        let fan_ok = succeeded(unsafe { (vt.gpu_fan_speed)(m, &mut fan) });
+        let fan_ok = succeeded(unsafe { (vt.gpu_fan_speed)(m, &raw mut fan) });
         let out = Metrics {
             load: double(vt.gpu_usage).map(|v| v.clamp(0.0, 100.0)),
             temperature: double(vt.gpu_temperature),
@@ -782,7 +784,7 @@ impl AdlxI2c {
         let _g = self.gpu.api.lock();
         let (mut major, mut minor) = (0, 0);
         // SAFETY: `ptr` is live; two valid out pointers.
-        let rc = unsafe { ((*(*self.ptr).vtbl).version)(self.ptr, &mut major, &mut minor) };
+        let rc = unsafe { ((*(*self.ptr).vtbl).version)(self.ptr, &raw mut major, &raw mut minor) };
         if succeeded(rc) {
             Ok((major, minor))
         } else {
@@ -798,7 +800,12 @@ impl AdlxI2c {
         let mut ok: AdlxBool = 0;
         // SAFETY: `ptr` is live; `ok` is a valid out pointer.
         let rc = unsafe {
-            ((*(*self.ptr).vtbl).is_supported)(self.ptr, self.line, i32::from(addr) << 1, &mut ok)
+            ((*(*self.ptr).vtbl).is_supported)(
+                self.ptr,
+                self.line,
+                i32::from(addr) << 1,
+                &raw mut ok,
+            )
         };
         if succeeded(rc) {
             Ok(ok != 0)
@@ -1082,9 +1089,9 @@ impl AmdGpuDevice {
                 .unwrap_or_else(|| format!("AMD GPU {index}")),
             location: format!("ADLX GPU {index}"),
             serial: None,
-            zones: layout.as_ref().map(|l| l.zones.clone()).unwrap_or_default(),
-            modes: layout.as_ref().map(|l| l.modes.clone()).unwrap_or_default(),
-            caps: layout.as_ref().map(|l| l.caps).unwrap_or_default(),
+            zones: layout.as_ref().map_or_default(|l| l.zones.clone()),
+            modes: layout.as_ref().map_or_default(|l| l.modes.clone()),
+            caps: layout.as_ref().map_or_default(|l| l.caps),
             min_frame_interval: layout
                 .as_ref()
                 .map_or(Duration::from_secs(1), |l| l.min_frame_interval),
@@ -1124,7 +1131,7 @@ impl Device for AmdGpuDevice {
         })?;
         mode.params.validate(settings)?;
         lighting.set_mode(index, settings).inspect_err(|e| {
-            tracing::debug!(device_id = %self.info.id, bus = "os", driver = *driver, error = %e, "GPU lighting mode write failed")
+            tracing::debug!(device_id = %self.info.id, bus = "os", driver = *driver, error = %e, "GPU lighting mode write failed");
         })
     }
 
@@ -1137,7 +1144,7 @@ impl Device for AmdGpuDevice {
             return Err(Error::invalid_params("GPU lighting takes RGB frames"));
         };
         lighting.write_colors(colors).inspect_err(|e| {
-            tracing::debug!(device_id = %self.info.id, bus = "os", driver = *driver, error = %e, "GPU lighting write failed")
+            tracing::debug!(device_id = %self.info.id, bus = "os", driver = *driver, error = %e, "GPU lighting write failed");
         })
     }
 

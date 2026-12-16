@@ -358,7 +358,7 @@ impl Host {
         enabled: &[(&'static BackendEntry, BackendOptions)],
         without: &[String],
         crumbs: &Crumbs,
-    ) -> Host {
+    ) -> Self {
         let (tx, reports) = mpsc::channel();
         let mut bridges = Vec::new();
         let mut left_out = Vec::new();
@@ -382,7 +382,7 @@ impl Host {
                 Err(e) => left_out.push((entry.name.to_owned(), format!("cannot start: {e}"))),
             }
         }
-        Host {
+        Self {
             bridges,
             left_out,
             reports,
@@ -636,7 +636,7 @@ fn enabled_backends(
 /// Wait for `d` or a stop request; `true` when stopped.
 async fn pause(d: Duration, stop: &mut watch::Receiver<bool>) -> bool {
     let stopped = tokio::select! {
-        _ = tokio::time::sleep(d) => false,
+        () = tokio::time::sleep(d) => false,
         _ = stop.wait_for(|s| *s) => true,
     };
     stopped || *stop.borrow()
@@ -646,6 +646,10 @@ pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
     let crumbs = stdout_crumbs();
     {
         let c = Arc::clone(&crumbs);
+        #[expect(
+            clippy::infinite_loop,
+            reason = "the heartbeat thread is meant to run until the process exits"
+        )]
         let _ = std::thread::Builder::new()
             .name("bridge-heartbeat".to_owned())
             .spawn(move || {

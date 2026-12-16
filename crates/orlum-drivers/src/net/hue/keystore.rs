@@ -241,7 +241,7 @@ impl KeyStore {
             let Some(stem) = path
                 .extension()
                 .filter(|e| *e == "toml")
-                .and(path.file_stem())
+                .and_then(|_| path.file_stem())
                 .and_then(|s| s.to_str())
             else {
                 continue;
@@ -289,7 +289,7 @@ impl KeyStore {
         if b.host.eq_ignore_ascii_case(host) {
             return Ok(false);
         }
-        b.host = host.to_owned();
+        host.clone_into(&mut b.host);
         self.save(&b)?;
         Ok(true)
     }
@@ -428,7 +428,7 @@ pub(crate) mod acl {
             ConvertStringSecurityDescriptorToSecurityDescriptorW(
                 PCWSTR(sddl.as_ptr()),
                 SDDL_REVISION_1,
-                &mut sd,
+                &raw mut sd,
                 None,
             )
         }
@@ -441,7 +441,7 @@ pub(crate) mod acl {
         let p = wide(path.as_os_str());
         // SAFETY: `p` is NUL-terminated; `attrs` and the descriptor it points to are valid for
         // the duration of the call.
-        let r = unsafe { CreateDirectoryW(PCWSTR(p.as_ptr()), Some(&attrs)) };
+        let r = unsafe { CreateDirectoryW(PCWSTR(p.as_ptr()), Some(&raw const attrs)) };
         free(sd.0);
         r.map_err(|e| std::io::Error::other(e.to_string()))
     }
@@ -468,7 +468,7 @@ pub(crate) mod acl {
                 None,
                 None,
                 None,
-                &mut sd,
+                &raw mut sd,
             )
         };
         assert!(status.is_ok(), "GetNamedSecurityInfoW failed: {status:?}");
@@ -479,7 +479,7 @@ pub(crate) mod acl {
                 sd,
                 SDDL_REVISION_1,
                 DACL_SECURITY_INFORMATION,
-                &mut s,
+                &raw mut s,
                 None,
             )
         }

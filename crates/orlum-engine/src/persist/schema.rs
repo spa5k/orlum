@@ -157,24 +157,18 @@ fn serialize_file(
 /// migrations up to [`CURRENT_SCHEMA`].
 pub(crate) fn parse_versioned_table(text: &str) -> std::result::Result<toml::Table, SchemaError> {
     let value: toml::Value = toml::from_str(text).map_err(|err| {
-        let position = err
-            .span()
-            .map(|span| {
-                let (line, col) = line_col(text, span.start);
-                format!(" at line {line}, column {col}")
-            })
-            .unwrap_or_default();
+        let position = err.span().map_or_default(|span| {
+            let (line, col) = line_col(text, span.start);
+            format!(" at line {line}, column {col}")
+        });
         let detail = err.message().trim();
         SchemaError::InvalidToml(format!("invalid TOML{position}: {detail}"))
     })?;
 
-    let mut table = match value {
-        toml::Value::Table(t) => t,
-        _ => {
-            return Err(SchemaError::InvalidToml(
-                "top-level document must be a TOML table".to_owned(),
-            ));
-        }
+    let toml::Value::Table(mut table) = value else {
+        return Err(SchemaError::InvalidToml(
+            "top-level document must be a TOML table".to_owned(),
+        ));
     };
 
     let Some(schema_val) = table.get("schema") else {
@@ -652,7 +646,9 @@ fn f32_to_clean_f64(v: f32) -> f64 {
     if !v.is_finite() {
         return 1.0;
     }
-    v.to_string().parse::<f64>().unwrap_or(f64::from(v))
+    v.to_string()
+        .parse::<f64>()
+        .unwrap_or_else(|_| f64::from(v))
 }
 
 fn migrate_table(table: &mut toml::Table, version: u32) {

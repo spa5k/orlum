@@ -91,7 +91,7 @@ impl FakeHttp {
 }
 
 impl JsonHttp for FakeHttp {
-    fn get(&self, _: Vendor, _: &str, _: u16, path: &str) -> orlum_core::Result<Value> {
+    fn get(&self, _: Vendor, _: &str, _: u16, path: &str) -> Result<Value> {
         self.calls
             .lock()
             .unwrap()
@@ -99,17 +99,10 @@ impl JsonHttp for FakeHttp {
         self.gets
             .get(path)
             .cloned()
-            .ok_or_else(|| orlum_core::Error::device_io(format!("no fake for {path}")))
+            .ok_or_else(|| Error::device_io(format!("no fake for {path}")))
     }
 
-    fn put(
-        &self,
-        _: Vendor,
-        _: &str,
-        _: u16,
-        path: &str,
-        body: &Value,
-    ) -> orlum_core::Result<Value> {
+    fn put(&self, _: Vendor, _: &str, _: u16, path: &str, body: &Value) -> Result<Value> {
         self.calls
             .lock()
             .unwrap()
@@ -390,9 +383,8 @@ fn elgato_light_strip() {
 fn nanoleaf_without_token_is_access_denied() {
     let http = FakeHttp::with(&[]);
     let c = candidate(Vendor::Nanoleaf, "10.0.0.8", None);
-    let err = match NanoleafDevice::open(&c, http.clone()) {
-        Ok(_) => panic!("opened without a token"),
-        Err(e) => e,
+    let Err(err) = NanoleafDevice::open(&c, http.clone()) else {
+        panic!("opened without a token")
     };
     assert_eq!(err.reason(), Some("access_denied"));
     assert_eq!(classify_open_error(&err), Some(DeviceStatus::AccessDenied));

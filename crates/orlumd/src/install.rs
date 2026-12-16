@@ -362,7 +362,7 @@ fn configure_service(service: &Service) -> Result<()> {
     };
     service
         .update_failure_actions(ServiceFailureActions {
-            reset_period: ServiceFailureResetPeriod::After(Duration::from_secs(24 * 60 * 60)),
+            reset_period: ServiceFailureResetPeriod::After(Duration::from_hours(24)),
             reboot_msg: None,
             command: None,
             actions: Some(vec![
@@ -707,7 +707,7 @@ fn open_env_key() -> Result<RegKey> {
             PCWSTR(sub.as_ptr()),
             None,
             KEY_QUERY_VALUE | KEY_SET_VALUE,
-            &mut key,
+            &raw mut key,
         )
     };
     status
@@ -727,9 +727,9 @@ fn read_path(key: &RegKey) -> Result<(String, REG_VALUE_TYPE)> {
             key.0,
             PCWSTR(name.as_ptr()),
             None,
-            Some(&mut kind),
+            Some(&raw mut kind),
             None,
-            Some(&mut len),
+            Some(&raw mut len),
         )
     };
     if status == ERROR_FILE_NOT_FOUND {
@@ -746,9 +746,9 @@ fn read_path(key: &RegKey) -> Result<(String, REG_VALUE_TYPE)> {
             key.0,
             PCWSTR(name.as_ptr()),
             None,
-            Some(&mut kind),
+            Some(&raw mut kind),
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut len),
+            Some(&raw mut len),
         )
     };
     status

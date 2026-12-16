@@ -230,11 +230,11 @@ impl Row {
     /// Zones in frame order.
     pub fn zones(&self) -> Result<Vec<Zone>> {
         match self.family {
-            Family::Keyboard(Board::K55) => ["Left", "Middle", "Right"]
+            Family::Keyboard(K55) => ["Left", "Middle", "Right"]
                 .into_iter()
                 .map(Zone::single)
                 .collect(),
-            Family::Keyboard(Board::K95Platinum) => Ok(vec![
+            Family::Keyboard(K95Platinum) => Ok(vec![
                 Zone::linear("Keys", KEY_SLOTS, None)?,
                 Zone::linear("Light Bar", LIGHT_BAR_SLOTS.len(), None)?,
             ]),
@@ -342,7 +342,7 @@ fn stream(packet: u8, data: &[u8]) -> Vec<u8> {
 /// families: 120 key ids in order, minus the ids the layout skips, each with `0xC0`.
 pub fn key_input_reports(board: Board, layout: u8) -> Vec<Vec<u8>> {
     let skip = match (layout, board) {
-        (LAYOUT_ISO, Board::K70Mk2) => SKIP_ISO_K70_MK2,
+        (LAYOUT_ISO, K70Mk2) => SKIP_ISO_K70_MK2,
         (LAYOUT_ISO, _) => SKIP_ISO,
         _ => SKIP_ANSI,
     };
@@ -577,7 +577,7 @@ impl Session {
     /// The reports of one frame.
     pub fn frame_reports(&self, colors: &[Rgb]) -> Vec<Vec<u8>> {
         match self.row.family {
-            Family::Keyboard(Board::K55) => vec![k55_report(colors)],
+            Family::Keyboard(K55) => vec![k55_report(colors)],
             Family::Keyboard(board) => keyboard_reports(board, colors),
             Family::Mouse(leds) => vec![mouse_report(leds, colors)],
             Family::K55ProXt => pro_xt_reports(colors),
@@ -856,7 +856,7 @@ mod tests {
             );
             // Every other detector (packs, bragi, ...) leaves the lighting collection alone.
             let c = candidate(VID, r.pid, &[(INTERFACE, r.usage_page(), 0x0004)]);
-            for d in crate::hid::HID_DETECTORS.iter() {
+            for d in *crate::hid::HID_DETECTORS {
                 if d.name() != DRIVER {
                     assert!(!d.matches(&c), "{} also claims {:04x}", d.name(), r.pid);
                 }
@@ -884,7 +884,7 @@ mod tests {
 
     #[test]
     fn key_input_routing_skips_layout_ids() {
-        let ansi = key_input_reports(Board::K95Platinum, 0x00);
+        let ansi = key_input_reports(K95Platinum, 0x00);
         assert_eq!(ansi.len(), 4);
         assert_eq!(&ansi[0][..7], &[0x00, 0x07, 0x40, 0x1E, 0x00, 0x00, 0xC0]);
         let ids: Vec<u8> = ansi
@@ -896,7 +896,7 @@ mod tests {
         assert!(ids.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(ids[48], 0x30);
         assert_eq!(ids[49], 0x32, "0x31 is skipped on ANSI");
-        let iso = key_input_reports(Board::K70Mk2, LAYOUT_ISO);
+        let iso = key_input_reports(K70Mk2, LAYOUT_ISO);
         let iso_ids: Vec<u8> = iso
             .iter()
             .flat_map(|r| (0..30).map(move |j| r[5 + 2 * j]))
@@ -916,7 +916,7 @@ mod tests {
             out(&[0x00, 0x07, 0x05, 0x02, 0x00, 0x03]),
             out(&[0x00, 0x07, 0x05, 0x08, 0x00, 0x01]),
         ];
-        expected.extend(key_input_reports(Board::K70Mk2, LAYOUT_ISO));
+        expected.extend(key_input_reports(K70Mk2, LAYOUT_ISO));
         assert_eq!(t.take_writes(), expected);
         assert_eq!(dev.info().kind, DeviceKind::Keyboard);
         assert_eq!(dev.info().led_count(), 144);
@@ -960,7 +960,7 @@ mod tests {
     fn k95_platinum_light_bar() {
         let (mut dev, t) = open(0x1B2D, vec![fw_reply(TYPE_KEYBOARD, 0x00)]);
         assert_eq!(t.take_writes().len(), 4 + 4);
-        let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
         assert_eq!(names, ["Keys", "Light Bar"]);
         assert_eq!(dev.info().led_count(), 163);
         let mut colors = vec![rgb(0, 0, 0); 163];
@@ -990,7 +990,7 @@ mod tests {
 
         let (mut dev, t) = open(0x1B3D, vec![fw_reply(TYPE_KEYBOARD, 0x00)]);
         assert_eq!(t.take_writes().len(), 4 + 4);
-        let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
         assert_eq!(names, ["Left", "Middle", "Right"]);
         dev.write_frame(Frame::Rgb(&[rgb(1, 2, 3), rgb(4, 5, 6), rgb(7, 8, 9)]))
             .expect("frame");
@@ -1015,7 +1015,7 @@ mod tests {
             ]
         );
         assert_eq!(dev.info().kind, DeviceKind::Mouse);
-        let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
         assert_eq!(names, ["Logo", "DPI", "Scroll Wheel"]);
         dev.write_frame(Frame::Rgb(&[rgb(1, 2, 3), rgb(4, 5, 6), rgb(7, 8, 9)]))
             .expect("frame");

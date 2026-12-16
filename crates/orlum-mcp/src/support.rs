@@ -164,7 +164,7 @@ pub struct SupportReportDraftArgs {
     /// Issue template: `device-request` or `capture-submission` (auto-selected when omitted).
     #[serde(default)]
     pub template: Option<ReportTemplate>,
-    /// Optional GitHub repository slug `owner/repo` (default `spa5k/lightsmith`).
+    /// Optional GitHub repository slug `owner/repo` (default `spa5k/orlum`).
     #[serde(default)]
     pub repo: Option<String>,
 }

@@ -46,7 +46,7 @@ impl Engine {
             .iter()
             .find(|z| z.name().eq_ignore_ascii_case(wanted))
             .ok_or_else(|| {
-                let names: Vec<&str> = info.zones.iter().map(|z| z.name()).collect();
+                let names: Vec<&str> = info.zones.iter().map(orlum_core::Zone::name).collect();
                 Error::not_found(format!("zone '{wanted}' not found on device '{}'", p.id))
                     .with_hint(if names.is_empty() {
                         "The device has not reported its zones yet; try again when it is online."
@@ -181,7 +181,7 @@ impl Engine {
         zone: &str,
     ) {
         let id = shared.id.clone();
-        let new_len = new.zone_by_name(zone).map_or(0, |z| z.len());
+        let new_len = new.zone_by_name(zone).map_or(0, orlum_core::Zone::len);
         let (changed, snapshot, effect) = {
             let mut store = lock(&self.store);
             let running = store.effects.contains(&id);
@@ -234,7 +234,7 @@ impl Engine {
 
         if let Some(entry) = changed {
             self.events.publish(Notification::StateChanged {
-                id: id.clone(),
+                id,
                 source: entry.source,
                 brightness: entry.brightness,
             });

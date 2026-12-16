@@ -33,7 +33,7 @@ pub struct MetaPatch {
 impl MetaPatch {
     /// Validate every value that is being set (`invalid_params` on a bad one) and trim the
     /// display name.
-    pub fn validated(mut self) -> Result<MetaPatch> {
+    pub fn validated(mut self) -> Result<Self> {
         if let Some(Some(name)) = &self.display_name {
             self.display_name = Some(Some(check_scene_display_name(name)?));
         }
@@ -79,8 +79,8 @@ pub struct ProfileStore {
 
 impl ProfileStore {
     /// Construct a store rooted at `profiles_dir`. Does not create the directory until first save.
-    pub fn new(profiles_dir: PathBuf) -> ProfileStore {
-        ProfileStore {
+    pub fn new(profiles_dir: PathBuf) -> Self {
+        Self {
             profiles_dir,
             io_lock: Mutex::new(()),
             cache: Mutex::new(HashMap::new()),
@@ -154,8 +154,7 @@ impl ProfileStore {
             let modified = meta
                 .modified()
                 .ok()
-                .map(|t| format_rfc3339(OffsetDateTime::from(t)))
-                .unwrap_or_default();
+                .map_or_default(|t| format_rfc3339(OffsetDateTime::from(t)));
 
             let modified_at = meta.modified().ok();
             let len = meta.len();
@@ -206,8 +205,7 @@ impl ProfileStore {
         let modified = std::fs::metadata(&path)
             .and_then(|m| m.modified())
             .ok()
-            .map(|t| format_rfc3339(OffsetDateTime::from(t)))
-            .unwrap_or_default();
+            .map_or_default(|t| format_rfc3339(OffsetDateTime::from(t)));
         let parsed = Ok((
             parsed.snapshot.len(),
             parsed.meta,
@@ -311,10 +309,7 @@ impl ProfileStore {
         } else {
             None
         };
-        let mut meta = previous
-            .as_ref()
-            .map(|p| p.meta.clone())
-            .unwrap_or_default();
+        let mut meta = previous.as_ref().map_or_default(|p| p.meta.clone());
         patch.apply(&mut meta);
         let description = previous.as_ref().and_then(|p| p.description.as_deref());
 

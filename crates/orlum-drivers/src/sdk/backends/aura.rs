@@ -486,12 +486,12 @@ mod ffi {
 
         fn u32(&self, what: &str) -> Result<u32> {
             // SAFETY: `self.0` is a valid, initialised VARIANT.
-            unsafe { VariantToUInt32(&self.0) }.map_err(|e| com_error(what, &e))
+            unsafe { VariantToUInt32(&raw const self.0) }.map_err(|e| com_error(what, &e))
         }
 
         fn i32(&self, what: &str) -> Result<i32> {
             // SAFETY: `self.0` is a valid, initialised VARIANT.
-            unsafe { VariantToInt32(&self.0) }.map_err(|e| com_error(what, &e))
+            unsafe { VariantToInt32(&raw const self.0) }.map_err(|e| com_error(what, &e))
         }
 
         fn text(&self) -> String {
@@ -526,7 +526,7 @@ mod ffi {
     impl Drop for Var {
         fn drop(&mut self) {
             // SAFETY: releases what this VARIANT owns, exactly once.
-            let _ = unsafe { VariantClear(&mut self.0) };
+            let _ = unsafe { VariantClear(&raw mut self.0) };
         }
     }
 
@@ -545,7 +545,7 @@ mod ffi {
                     names.as_ptr(),
                     1,
                     LOCALE_USER_DEFAULT,
-                    &mut id,
+                    &raw mut id,
                 )
             }
             .map_err(|e| com_error(&format!("looking up {name}"), &e))?;
@@ -564,7 +564,7 @@ mod ffi {
             let params = DISPPARAMS {
                 rgvarg: args.as_mut_ptr().cast::<VARIANT>(),
                 rgdispidNamedArgs: if put {
-                    &mut named
+                    &raw mut named
                 } else {
                     std::ptr::null_mut()
                 },
@@ -580,8 +580,8 @@ mod ffi {
                     &GUID::zeroed(),
                     LOCALE_USER_DEFAULT,
                     flags,
-                    &params,
-                    (!put).then_some(&mut result.0 as *mut VARIANT),
+                    &raw const params,
+                    (!put).then_some(&raw mut result.0),
                     None,
                     None,
                 )
@@ -598,7 +598,7 @@ mod ffi {
             self.invoke(name, self.id(name)?, DISPATCH_PROPERTYGET, &mut [])
         }
 
-        fn item(&self, index: i32) -> Result<Disp> {
+        fn item(&self, index: i32) -> Result<Self> {
             let mut arg = [Var::i4(index)];
             self.invoke(
                 "Item",
@@ -646,7 +646,7 @@ mod ffi {
                 RRF_RT_REG_SZ,
                 None,
                 Some(buf.as_mut_ptr().cast()),
-                Some(&mut bytes),
+                Some(&raw mut bytes),
             )
         };
         if rc != ERROR_SUCCESS {

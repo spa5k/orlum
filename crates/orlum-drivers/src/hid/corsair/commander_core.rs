@@ -574,7 +574,7 @@ mod tests {
                 out(&[0x00, 0x08, 0x05, 0x01]),
             ]
         );
-        let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
         assert_eq!(
             names,
             ["Pump", "Port 1", "Port 3"],

@@ -132,7 +132,7 @@ impl NvApi {
         // SAFETY: `gpu` came from NvAPI_EnumPhysicalGPUs; `info` is a versioned
         // NV_I2C_INFO_V3 whose data pointer covers `size` bytes of `buf`, which outlives the
         // call; the register pointer is null with size 0; `unknown` is a valid out pointer.
-        let rc = unsafe { f(gpu.0, &mut info, &mut unknown) };
+        let rc = unsafe { f(gpu.0, &raw mut info, &raw mut unknown) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_I2CWriteEx", rc).with_reason("nack"));
         }
@@ -150,7 +150,7 @@ impl NvApi {
         let _g = self.lock();
         // SAFETY: as for the write; the data pointer covers `buf.len()` writable bytes of the
         // caller's buffer, which outlives the call, and `size` says so.
-        let rc = unsafe { f(gpu.0, &mut info, &mut unknown) };
+        let rc = unsafe { f(gpu.0, &raw mut info, &raw mut unknown) };
         if rc != NVAPI_OK {
             return Err(nvapi_err("NvAPI_I2CReadEx", rc).with_reason("nack"));
         }

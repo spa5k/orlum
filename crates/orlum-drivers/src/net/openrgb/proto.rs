@@ -363,15 +363,16 @@ pub fn parse_controller_data(payload: &[u8], version: u32) -> Result<ControllerD
     let colors = r.colors("colors")?;
 
     let mut led_alt_names = Vec::new();
-    let mut flags = 0;
-    if version >= 5 {
+    let flags = if version >= 5 {
         let n = r.u16("num_led_alt_names")?;
         led_alt_names.reserve(usize::from(n).min(r.remaining() / 2));
         for _ in 0..n {
             led_alt_names.push(r.string("led alt name")?);
         }
-        flags = r.u32("flags")?;
-    }
+        r.u32("flags")?
+    } else {
+        0
+    };
 
     Ok(ControllerData {
         device_type,
@@ -682,7 +683,7 @@ pub(crate) mod build {
             } else {
                 Vec::new()
             },
-            flags: if version >= 5 { 1 } else { 0 },
+            flags: u32::from(version >= 5),
         }
     }
 }
@@ -710,7 +711,7 @@ mod tests {
         let h = Header::decode(p[..16].try_into().unwrap()).unwrap();
         assert_eq!(h.dev_id, 2);
         assert_eq!(h.packet_id, 1100);
-        let mut bad = p.clone();
+        let mut bad = p;
         bad[0] = b'X';
         assert!(Header::decode(bad[..16].try_into().unwrap()).is_err());
         let huge = Header {

@@ -371,9 +371,7 @@ impl Clip {
             return Ok(value);
         }
         let ip = self.target.ip;
-        let detail = error_descriptions(&value)
-            .map(|d| format!(": {d}"))
-            .unwrap_or_default();
+        let detail = error_descriptions(&value).map_or_default(|d| format!(": {d}"));
         Err(match status {
             401 | 403 => Error::permission_denied(format!(
                 "the Hue bridge at {ip} refused the request (HTTP {status}){detail}"

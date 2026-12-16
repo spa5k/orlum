@@ -12,7 +12,17 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
 pwsh tools/check-spdx.ps1
+ast-grep test --skip-snapshot-tests
+ast-grep scan
+pwsh tools/lint-ratchet.ps1
 ```
+
+The lint policy is strict and documented in `docs/linting.md`. In short:
+
+- Lints live in `[workspace.lints]` in `Cargo.toml`, in three tiers (enforced, ratchet, off).
+- Suppress with `#[expect(lint, reason = "...")]`, never `#[allow]`.
+- If you fix ratcheted violations, run `pwsh tools/lint-ratchet.ps1 -Update` and commit the lower `tools/lint-baseline.json`. Never raise a count to make CI pass; fix the new code.
+- The Windows app builds with analyzers on and warnings as errors (`ui/windows/Directory.Build.props`, `ui/windows/.editorconfig`).
 
 Portable crates must also build and test on Linux (`ubuntu-latest` CI job), with Windows-only code behind `cfg(windows)`:
 

@@ -9,9 +9,7 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
 
-    let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_default();
+    let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR").map_or_default(PathBuf::from);
 
     if let Some(git_dir) =
         git_output(&manifest_dir, &["rev-parse", "--git-dir"]).filter(|s| !s.is_empty())
@@ -27,8 +25,10 @@ fn main() {
             if !ref_rel.is_empty() {
                 let common_dir = git_output(&manifest_dir, &["rev-parse", "--git-common-dir"])
                     .filter(|s| !s.is_empty())
-                    .map(|raw| resolve_path(&manifest_dir, &raw))
-                    .unwrap_or_else(|| git_dir_path.clone());
+                    .map_or_else(
+                        || git_dir_path.clone(),
+                        |raw| resolve_path(&manifest_dir, &raw),
+                    );
                 emit_rerun_if_exists(&common_dir.join(ref_rel));
             }
         }

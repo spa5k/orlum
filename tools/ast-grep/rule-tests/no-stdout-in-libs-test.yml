@@ -1,0 +1,10 @@
+id: no-stdout-in-libs
+valid:
+  - 'fn f() { tracing::info!("hi"); }'
+  - |
+    #[cfg(test)]
+    mod tests { fn t() { println!("ok in tests"); } }
+invalid:
+  - 'fn f() { println!("x"); }'
+  - 'fn f() { print!("x"); }'
+  - 'fn f(x: u8) { dbg!(x); }'

@@ -265,7 +265,7 @@ impl Parser {
             let (usage_page, usage) = self
                 .usages
                 .get(slot as usize)
-                .or(self.usages.last())
+                .or_else(|| self.usages.last())
                 .copied()
                 .unwrap_or_default();
             report.fields.push(Field {

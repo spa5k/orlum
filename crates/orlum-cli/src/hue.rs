@@ -99,7 +99,7 @@ pub async fn run(args: HueArgs, client: &Client, out: &Output) -> Result<()> {
         HueCommand::Discover => {
             let found = client.hue_discover(HueDiscoverParams::default()).await?;
             out.emit(&found, &[], || {
-                render_bridges(&found.bridges, "No Hue bridges found on the local network.")
+                render_bridges(&found.bridges, "No Hue bridges found on the local network.");
             });
             Ok(())
         }
@@ -110,14 +110,14 @@ pub async fn run(args: HueArgs, client: &Client, out: &Output) -> Result<()> {
                 render_bridges(
                     &paired.bridges,
                     "No paired Hue bridges. Run `orlum hue pair` to pair one.",
-                )
+                );
             });
             Ok(())
         }
         HueCommand::Forget { bridge_id, .. } => {
             let result = client.hue_forget(&bridge_id).await?;
             out.emit(&result, &[], || {
-                println!("Forgot Hue bridge {}.", result.bridge_id)
+                println!("Forgot Hue bridge {}.", result.bridge_id);
             });
             Ok(())
         }

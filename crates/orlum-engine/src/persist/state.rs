@@ -228,16 +228,12 @@ pub struct StateFileStore {
 impl StateFileStore {
     /// Create a store for `state_file` and spawn its debounced writer thread
     /// (1 s debounce, 10 s max delay per design D7).
-    pub fn new(state_file: PathBuf) -> Arc<StateFileStore> {
+    pub fn new(state_file: PathBuf) -> Arc<Self> {
         Self::with_timing(state_file, DEFAULT_DEBOUNCE, DEFAULT_MAX_DELAY)
     }
 
     /// Create a store with custom debounce and max-delay timings.
-    pub fn with_timing(
-        state_file: PathBuf,
-        debounce: Duration,
-        max_delay: Duration,
-    ) -> Arc<StateFileStore> {
+    pub fn with_timing(state_file: PathBuf, debounce: Duration, max_delay: Duration) -> Arc<Self> {
         let inner = Arc::new(StateStoreInner {
             state_file,
             debounce,
@@ -310,13 +306,10 @@ impl StatePersistence for StateFileStore {
             }
         };
 
-        let text = match String::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(_) => {
-                self.inner
-                    .backup_corrupt("file is not valid UTF-8".to_owned());
-                return Ok(DesiredSnapshot::new());
-            }
+        let Ok(text) = String::from_utf8(bytes) else {
+            self.inner
+                .backup_corrupt("file is not valid UTF-8".to_owned());
+            return Ok(DesiredSnapshot::new());
         };
 
         let table = match parse_versioned_table(&text) {

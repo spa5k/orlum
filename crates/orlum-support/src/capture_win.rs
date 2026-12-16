@@ -23,21 +23,21 @@ use crate::enumerate_win::find_root_hub_instance_id;
 pub fn is_elevated() -> bool {
     let mut token = HANDLE::default();
     // SAFETY: GetCurrentProcess returns a pseudo handle; `token` is a valid out pointer.
-    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.is_err() {
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }.is_err() {
         return false;
     }
 
     let mut elev = TOKEN_ELEVATION::default();
     let mut ret_len = 0u32;
-    let size = std::mem::size_of::<TOKEN_ELEVATION>() as u32;
+    let size = size_of::<TOKEN_ELEVATION>() as u32;
     // SAFETY: `token` is valid; `elev` is sized to `TOKEN_ELEVATION`.
     let ok = unsafe {
         GetTokenInformation(
             token,
             TokenElevation,
-            Some((&mut elev as *mut TOKEN_ELEVATION).cast()),
+            Some((&raw mut elev).cast()),
             size,
-            &mut ret_len,
+            &raw mut ret_len,
         )
     }
     .is_ok();
@@ -52,14 +52,21 @@ pub fn is_elevated() -> bool {
     let mut sid_size = (sid_buf.len() * 8) as u32;
     let sid = PSID(sid_buf.as_mut_ptr().cast());
     // SAFETY: `sid` points to 72 writable bytes (>= SECURITY_MAX_SID_SIZE).
-    if unsafe { CreateWellKnownSid(WinBuiltinAdministratorsSid, None, Some(sid), &mut sid_size) }
-        .is_err()
+    if unsafe {
+        CreateWellKnownSid(
+            WinBuiltinAdministratorsSid,
+            None,
+            Some(sid),
+            &raw mut sid_size,
+        )
+    }
+    .is_err()
     {
         return false;
     }
     let mut member = BOOL(0);
     // SAFETY: `sid` is a valid SID; `None` checks the effective process token.
-    unsafe { CheckTokenMembership(None, sid, &mut member) }.is_ok() && member.as_bool()
+    unsafe { CheckTokenMembership(None, sid, &raw mut member) }.is_ok() && member.as_bool()
 }
 
 /// Check read-only whether the `USBPcap` kernel driver service is registered on this machine.
@@ -93,7 +100,7 @@ pub fn usbpcap_service_installed() -> bool {
             w!("SYSTEM\\CurrentControlSet\\Services\\USBPcap"),
             Some(0),
             KEY_READ,
-            &mut key,
+            &raw mut key,
         )
     };
     if status.is_ok() {
@@ -155,7 +162,7 @@ fn read_usbpcap_enum_value(value_name: &str) -> Option<String> {
     use windows::Win32::System::Registry::{RRF_RT_REG_SZ, RegGetValueW};
     let name_w: Vec<u16> = value_name.encode_utf16().chain(Some(0)).collect();
     let mut buf = [0u16; 256];
-    let mut size = u32::try_from(std::mem::size_of_val(&buf)).unwrap_or(0);
+    let mut size = u32::try_from(size_of_val(&buf)).unwrap_or(0);
     // SAFETY: static subkey, NUL-terminated value name, valid writable buffer.
     let status = unsafe {
         RegGetValueW(
@@ -165,7 +172,7 @@ fn read_usbpcap_enum_value(value_name: &str) -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if status.is_err() {

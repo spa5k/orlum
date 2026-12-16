@@ -118,7 +118,10 @@ pub fn check_file(path: &Path, u: &FileUse, report: &mut Report) {
             return;
         }
     };
-    if lower.ends_with(".svg") {
+    if Path::new(&lower)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+    {
         if size > MAX_SVG_BYTES {
             report.problem(
                 &u.entry,
@@ -136,7 +139,10 @@ pub fn check_file(path: &Path, u: &FileUse, report: &mut Report) {
             Ok(text) => check_svg(&text, u, report),
             Err(e) => report.problem(&u.entry, Some(&u.rel), None, "read", e.to_string()),
         }
-    } else if lower.ends_with(".png") {
+    } else if Path::new(&lower)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+    {
         if size > MAX_PNG_BYTES {
             report.problem(
                 &u.entry,

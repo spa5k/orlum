@@ -1,0 +1,8 @@
+id: keep-error-source
+language: rust
+severity: warning
+message: Formatting the cause into the message drops it; attach it with `.with_source(e)`.
+note: '`Error::device_io("writing the frame").with_source(e)` keeps the chain for logs and `--json`.'
+rule:
+  kind: closure_expression
+  regex: '^\|(?P<e>e|err|error)\|\s*(orlum_core::)?Error::\w+\(\s*format!\(.*\{(e|err|error)(:\?)?\}'

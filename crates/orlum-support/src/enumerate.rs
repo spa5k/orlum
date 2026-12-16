@@ -276,8 +276,7 @@ pub fn find_matching_device<'a>(
             .find(|d| d.vid == *vid && d.pid == *pid)
             .ok_or_else(|| {
                 Error::not_found(format!(
-                    "no connected USB HID device found with VID:PID {:04x}:{:04x}",
-                    vid, pid
+                    "no connected USB HID device found with VID:PID {vid:04x}:{pid:04x}"
                 ))
                 .with_hint("Run `orlum support enumerate` to list all connected USB HID devices.")
             }),

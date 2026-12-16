@@ -221,7 +221,7 @@ fn template_rules() {
     );
     let e = reject(&text);
     assert_eq!(e.field.as_deref(), Some("direct.packet[0].data[9]"));
-    let err: orlum_core::Error = e.into();
+    let err: Error = e.into();
     assert_eq!(err.code(), ErrorCode::InvalidParams);
     assert!(err.message().contains("direct.packet[0]"));
 
@@ -629,7 +629,7 @@ checksum = { algo = "xor", from = 2, to = 87, at = 88 }
     let layout = Layout::default_for(&p.devices[0]);
     let packets = render::render_frame(direct, &layout, &frame_of(20), None).expect("frame");
     let b = &packets[0].bytes;
-    assert_eq!(packets[0].write, schema::WriteKind::Feature);
+    assert_eq!(packets[0].write, WriteKind::Feature);
     assert_eq!(b[88], b[2..=87].iter().fold(0, |a, x| a ^ x));
     assert_ne!(b[88], 0);
 }
@@ -997,7 +997,7 @@ data = [0x22, "color_bytes:14:10"]
             vec![0x22, 6, 6, 5, 7, 7, 6, 8, 0, 0, 0],
         ]
     );
-    let t = |s: &str| expr::Token::parse(&schema::TokenDef::Text(s.to_owned()));
+    let t = |s: &str| Token::parse(&schema::TokenDef::Text(s.to_owned()));
     for bad in [
         "color_bytes:1",
         "color_bytes:0:0",
@@ -1061,28 +1061,27 @@ fn writes(ops: &[TransportOp]) -> Vec<Vec<u8>> {
 }
 
 /// A device whose transport the test can inspect after the device is dropped.
-struct Shared(std::sync::Arc<std::sync::Mutex<RecordingTransport>>);
+struct Shared(std::sync::Arc<Mutex<RecordingTransport>>);
 
 impl crate::transport::Transport for Shared {
-    fn write(&mut self, data: &[u8]) -> orlum_core::Result<usize> {
+    fn write(&mut self, data: &[u8]) -> Result<usize> {
         self.0.lock().expect("lock").write(data)
     }
-    fn send_feature_report(&mut self, data: &[u8]) -> orlum_core::Result<()> {
+    fn send_feature_report(&mut self, data: &[u8]) -> Result<()> {
         self.0.lock().expect("lock").send_feature_report(data)
     }
-    fn get_feature_report(&mut self, buf: &mut [u8]) -> orlum_core::Result<usize> {
+    fn get_feature_report(&mut self, buf: &mut [u8]) -> Result<usize> {
         self.0.lock().expect("lock").get_feature_report(buf)
     }
-    fn read_timeout(&mut self, buf: &mut [u8], t: Duration) -> orlum_core::Result<usize> {
+    fn read_timeout(&mut self, buf: &mut [u8], t: Duration) -> Result<usize> {
         self.0.lock().expect("lock").read_timeout(buf, t)
     }
 }
 
-type Handle = std::sync::Arc<std::sync::Mutex<RecordingTransport>>;
+type Handle = std::sync::Arc<Mutex<RecordingTransport>>;
 
 fn open(pack: &'static Pack, reads: Vec<Vec<u8>>) -> (PackHidDevice, Handle) {
-    let handle: Handle =
-        std::sync::Arc::new(std::sync::Mutex::new(RecordingTransport::with_reads(reads)));
+    let handle: Handle = std::sync::Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
     let dev =
         PackHidDevice::new(pack, 0, meta(), Box::new(Shared(handle.clone()))).expect("device");
     (dev, handle)
@@ -1099,7 +1098,7 @@ fn device_info_from_pack() {
     let info = dev.info();
     assert_eq!(info.name, "Strip");
     assert_eq!(info.vendor, "Acme");
-    assert_eq!(info.kind, orlum_core::DeviceKind::LedStrip);
+    assert_eq!(info.kind, DeviceKind::LedStrip);
     assert_eq!(info.led_count(), 43);
     assert_eq!(info.zones[0].resizable(), Some(1..=40));
     assert!(info.caps.direct && info.caps.resizable_zones && !info.caps.save_to_flash);
@@ -1362,7 +1361,7 @@ fn detector_table_order_and_matching() {
         fn name(&self) -> &'static str {
             "hid"
         }
-        fn scan(&self) -> orlum_core::Result<Vec<Candidate>> {
+        fn scan(&self) -> Result<Vec<Candidate>> {
             Ok(Vec::new())
         }
         fn detectors(&self) -> &'static [&'static dyn Detector] {
@@ -1381,8 +1380,7 @@ impl TempDir {
     fn new(tag: &str) -> Self {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |d| d.as_nanos());
         let dir =
             std::env::temp_dir().join(format!("orlum-pack-{tag}-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
@@ -1485,7 +1483,7 @@ value = { offset = 1, mul = 1 }
 // ---------------------------------------------------------------------------------------
 
 fn embedded_pack(id: &str) -> &'static Pack {
-    super::embedded()
+    embedded()
         .iter()
         .find(|p| p.id == id)
         .expect("embedded pack")

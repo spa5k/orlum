@@ -388,7 +388,7 @@ fn stage_and_zip(
         redactions: redaction_counts.clone(),
         warnings: warnings.clone(),
         leftover_scan_passed: true,
-        files: entries.clone(),
+        files: entries,
     };
     let manifest_json = format!(
         "{}\n",
@@ -560,13 +560,13 @@ fn render_enumeration_only_notes(
     }
 
     let _ = writeln!(out, "\n## Capture Status\n");
-    if !has_analysis {
+    if has_analysis {
+        let _ = writeln!(out, "See `analysis.json` for analyzed traffic.");
+    } else {
         let _ = writeln!(
             out,
             "No USB capture was analyzed in this session (enumeration-only bundle)."
         );
-    } else {
-        let _ = writeln!(out, "See `analysis.json` for analyzed traffic.");
     }
     out
 }

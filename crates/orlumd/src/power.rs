@@ -66,7 +66,7 @@ unsafe extern "system" fn callback(
     setting: *const c_void,
 ) -> u32 {
     // SAFETY: `context` is the `Context` registered below, alive until unregistration.
-    let ctx = unsafe { &*(context as *const Context) };
+    let ctx = unsafe { &*context.cast::<Context>() };
     let event = match kind {
         PBT_APMSUSPEND => Some(HostEvent::Suspend),
         PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => Some(HostEvent::Resume),
@@ -74,9 +74,9 @@ unsafe extern "system" fn callback(
             // SAFETY: for PBT_POWERSETTINGCHANGE the OS passes a POWERBROADCAST_SETTING whose
             // `Data` holds `DataLength` bytes; the console display state is a DWORD.
             let state = unsafe {
-                let s = &*(setting as *const POWERBROADCAST_SETTING);
+                let s = &*setting.cast::<POWERBROADCAST_SETTING>();
                 if s.PowerSetting == GUID_CONSOLE_DISPLAY_STATE && s.DataLength >= 4 {
-                    Some(std::ptr::read_unaligned(s.Data.as_ptr() as *const u32))
+                    Some(std::ptr::read_unaligned(s.Data.as_ptr().cast::<u32>()))
                 } else {
                     None
                 }
@@ -102,19 +102,15 @@ pub fn register(tx: HostEventSender) -> PowerNotifications {
     });
     let params = Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
         Callback: Some(callback),
-        Context: (&*ctx as *const Context).cast_mut().cast(),
+        Context: (&raw const *ctx).cast_mut().cast(),
     });
-    let recipient = HANDLE(
-        (&*params as *const DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS)
-            .cast_mut()
-            .cast(),
-    );
+    let recipient = HANDLE((&raw const *params).cast_mut().cast());
 
     let mut raw: *mut c_void = std::ptr::null_mut();
     // SAFETY: `recipient` points to boxed parameters that live as long as the registration;
     // `raw` is a valid out pointer.
     let rc = unsafe {
-        PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, recipient, &mut raw)
+        PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, recipient, &raw mut raw)
     };
     let suspend_resume = if rc == ERROR_SUCCESS {
         Some(HPOWERNOTIFY(raw as isize))
@@ -130,7 +126,7 @@ pub fn register(tx: HostEventSender) -> PowerNotifications {
             &GUID_CONSOLE_DISPLAY_STATE,
             DEVICE_NOTIFY_CALLBACK,
             recipient,
-            &mut raw,
+            &raw mut raw,
         )
     };
     let display = if rc == ERROR_SUCCESS {

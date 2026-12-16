@@ -270,8 +270,7 @@ impl Output {
             );
             let keepalive = s
                 .keepalive_interval_ms
-                .map(|ms| format!("{ms} ms"))
-                .unwrap_or_else(|| "none".to_owned());
+                .map_or_else(|| "none".to_owned(), |ms| format!("{ms} ms"));
             let _ = writeln!(
                 out,
                 "  timing:     min_frame_interval={} ms keepalive={keepalive}",
@@ -282,8 +281,7 @@ impl Output {
                 for z in &s.zones {
                     let resize = z
                         .resizable
-                        .map(|r| format!(" resizable {}..={}", r.min, r.max))
-                        .unwrap_or_default();
+                        .map_or_default(|r| format!(" resizable {}..={}", r.min, r.max));
                     let _ = writeln!(
                         out,
                         "    - {} [{}, {} LEDs]{resize}",
@@ -469,8 +467,7 @@ impl Output {
         for p in &result.profiles {
             let count = p
                 .device_count
-                .map(|c| c.to_string())
-                .unwrap_or_else(|| "-".to_owned());
+                .map_or_else(|| "-".to_owned(), |c| c.to_string());
             let valid = match p.valid {
                 Some(true) => "yes",
                 Some(false) => "no",
@@ -500,7 +497,7 @@ impl Output {
 }
 
 #[derive(Serialize)]
-struct SuccessEnvelope<'a, T: Serialize> {
+struct SuccessEnvelope<'a, T> {
     schema: &'static str,
     ok: bool,
     data: &'a T,

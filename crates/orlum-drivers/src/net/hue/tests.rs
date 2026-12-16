@@ -540,7 +540,7 @@ fn nothing_prints_a_key() {
         format!("{:?}", handle.clip()),
         format!("{handle:?}"),
         format!("{candidate:?}"),
-        format!("{:?}", Candidate::Hue(candidate.clone())),
+        format!("{:?}", Candidate::Hue(candidate)),
         format!("{area_dev:?}"),
         format!("{light_dev:?}"),
         format!("{dtls:?}"),

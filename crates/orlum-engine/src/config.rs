@@ -281,13 +281,10 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
     let table: toml::Table = match toml::from_str(text) {
         Ok(t) => t,
         Err(err) => {
-            let position = err
-                .span()
-                .map(|span| {
-                    let (line, col) = line_col(text, span.start);
-                    format!(" at line {line}, column {col}")
-                })
-                .unwrap_or_default();
+            let position = err.span().map_or_default(|span| {
+                let (line, col) = line_col(text, span.start);
+                format!(" at line {line}, column {col}")
+            });
             let detail = err.message().trim().to_owned();
             warnings.push(
                 warning(
@@ -398,7 +395,7 @@ fn default_hue() -> HueConfig {
         enabled: false,
         discovery: true,
         bridges: Vec::new(),
-        store_dir: Default::default(),
+        store_dir: std::path::PathBuf::default(),
     }
 }
 
@@ -628,7 +625,7 @@ fn load_openrgb(value: &toml::Value, out: &mut OpenRgbConfig, warnings: &mut Vec
                 None => warnings.push(invalid("openrgb.enabled", v, "a boolean", "false")),
             },
             "host" => match v.as_str().map(str::trim) {
-                Some(h) if !h.is_empty() => out.host = h.to_owned(),
+                Some(h) if !h.is_empty() => h.clone_into(&mut out.host),
                 _ => warnings.push(invalid(
                     "openrgb.host",
                     v,
@@ -976,7 +973,7 @@ fn load_daemon(value: &toml::Value, out: &mut DaemonConfig, warnings: &mut Vec<W
     for (k, v) in t {
         match k.as_str() {
             "log_level" => match v.as_str() {
-                Some(s) if !s.trim().is_empty() => out.log_level = s.trim().to_owned(),
+                Some(s) if !s.trim().is_empty() => s.trim().clone_into(&mut out.log_level),
                 _ => warnings.push(invalid(
                     "daemon.log_level",
                     v,

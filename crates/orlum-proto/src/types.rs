@@ -379,7 +379,7 @@ struct RawResizeZoneParams {
 impl TryFrom<RawResizeZoneParams> for ResizeZoneParams {
     type Error = String;
 
-    fn try_from(raw: RawResizeZoneParams) -> std::result::Result<Self, Self::Error> {
+    fn try_from(raw: RawResizeZoneParams) -> Result<Self, Self::Error> {
         let default = raw.default.unwrap_or(false);
         match (raw.led_count, default) {
             (Some(_), true) => Err("give either led_count or default: true, not both".to_owned()),
@@ -750,7 +750,7 @@ pub struct ProfilesSetMetaParams {
 }
 
 /// Distinguish a present `null` (`Some(None)`) from an absent field (`None`, via `default`).
-fn present_or_null<'de, D, T>(deserializer: D) -> std::result::Result<Option<Option<T>>, D::Error>
+fn present_or_null<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,
@@ -1341,7 +1341,7 @@ mod hue_tests {
             serde_json::json!({ "bridge_id": "001788fffe123456" })
         );
         assert!(
-            serde_json::from_str::<HueForarParams>(r#"{}"#).is_err(),
+            serde_json::from_str::<HueForarParams>("{}").is_err(),
             "bridge_id is required"
         );
     }
@@ -1423,7 +1423,7 @@ mod hue_tests {
 
     #[test]
     fn hue_methods_decode_and_keep_their_names() {
-        let cases: [(&str, Request, serde_json::Value); 4] = [
+        let cases: [(&str, Request, Value); 4] = [
             (
                 "hue.discover",
                 Request::HueDiscover(HueDiscoverParams {
@@ -1490,7 +1490,7 @@ mod hue_tests {
             warnings: Vec::new(),
         };
         let bytes = encode_response(Some(RpcId::Number(1)), &Ok(Response::HuePair(pair.clone())));
-        let value: serde_json::Value = serde_json::from_slice(&bytes).expect("response");
+        let value: Value = serde_json::from_slice(&bytes).expect("response");
         assert_eq!(
             value["result"],
             serde_json::to_value(&pair).expect("result")
@@ -1499,13 +1499,13 @@ mod hue_tests {
             Some(RpcId::Number(1)),
             &Ok(Response::HueBridges(HueBridgesResult::default())),
         );
-        let value: serde_json::Value = serde_json::from_slice(&bytes).expect("response");
+        let value: Value = serde_json::from_slice(&bytes).expect("response");
         assert_eq!(value["result"], serde_json::json!({ "bridges": [] }));
         let bytes = encode_response(
             Some(RpcId::Number(1)),
             &Ok(Response::HueForget(HueForgetResult::default())),
         );
-        let value: serde_json::Value = serde_json::from_slice(&bytes).expect("response");
+        let value: Value = serde_json::from_slice(&bytes).expect("response");
         assert_eq!(
             value["result"],
             serde_json::json!({ "bridge_id": "", "removed": false })
@@ -1572,8 +1572,7 @@ mod hue_tests {
         );
 
         // Several: the hint lists their hosts and only theirs.
-        let err =
-            select_unpaired_hue_bridge(&[a.clone(), b.clone(), c.clone()]).expect_err("ambiguous");
+        let err = select_unpaired_hue_bridge(&[a.clone(), b.clone(), c]).expect_err("ambiguous");
         assert_eq!(err.code(), ErrorCode::InvalidParams);
         assert_eq!(err.reason(), Some(hue_reasons::AMBIGUOUS));
         let hint = err.hint().expect("a hint");
@@ -1584,7 +1583,7 @@ mod hue_tests {
         assert!(!hint.contains("192.168.1.2"), "{hint}");
 
         // Ids match case-insensitively; an unknown id is `no_bridge`.
-        let bridges = [a.clone(), b.clone()];
+        let bridges = [a.clone(), b];
         let found = find_hue_bridge(&bridges, " BBBBBBBBBBBBBBBB ").expect("found");
         assert_eq!(found.bridge_id, "bbbbbbbbbbbbbbbb");
         assert!(hue_bridge_by_id(&bridges, "AAAAAAAAAAAAAAAA").is_some());

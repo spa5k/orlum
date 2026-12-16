@@ -88,7 +88,7 @@ pub fn board_name() -> Option<String> {
     use windows::core::w;
 
     let mut buf = [0u16; 256];
-    let mut size = u32::try_from(std::mem::size_of_val(&buf)).unwrap_or(0);
+    let mut size = u32::try_from(size_of_val(&buf)).unwrap_or(0);
     // SAFETY: `buf` is a valid writable buffer of `size` bytes and both strings are
     // NUL-terminated literals; RegGetValueW writes at most `size` bytes and updates `size`.
     let status = unsafe {
@@ -99,7 +99,7 @@ pub fn board_name() -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if status.is_err() {

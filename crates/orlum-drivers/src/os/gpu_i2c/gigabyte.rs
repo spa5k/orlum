@@ -108,7 +108,7 @@ pub enum Layout {
 
 impl Layout {
     /// Every layout, in config-name order.
-    pub const ALL: [Layout; 7] = [
+    pub const ALL: [Self; 7] = [
         Self::AllZones,
         Self::Single,
         Self::Gaming,
@@ -1299,7 +1299,7 @@ mod tests {
     #[test]
     fn mode_register_writes_are_paced() {
         let bus = Shared::new([0x01, 0x01, 0x01, 0x00]);
-        let mut c = Controller::open(Box::new(bus.clone()), card_with(Layout::Waterforce)).unwrap();
+        let mut c = Controller::open(Box::new(bus), card_with(Layout::Waterforce)).unwrap();
         let st = ModeSettings {
             colors: vec![RED],
             ..ModeSettings::default()

@@ -21,7 +21,7 @@ use crate::review::{require_approved_bundle, review_bundle};
 use crate::session::SupportStore;
 
 /// Default GitHub repository slug (overridable via `--repo`).
-pub const DEFAULT_REPO: &str = "spa5k/lightsmith";
+pub const DEFAULT_REPO: &str = "spa5k/orlum";
 
 /// Maximum prefilled browser URL length before trimming the body with a paste note.
 const MAX_URL_LEN: usize = 6000;

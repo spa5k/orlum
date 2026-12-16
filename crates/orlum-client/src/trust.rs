@@ -86,7 +86,7 @@ fn server_pid(pipe: RawHandle) -> Result<u32> {
     let mut pid = 0u32;
     // SAFETY: `pipe` is a pipe handle owned by the caller and valid for the call; `pid` is a
     // valid out pointer.
-    unsafe { GetNamedPipeServerProcessId(HANDLE(pipe), &mut pid) }
+    unsafe { GetNamedPipeServerProcessId(HANDLE(pipe), &raw mut pid) }
         .map_err(|e| untrusted(format!("cannot identify the pipe server process: {e}")))?;
     Ok(pid)
 }
@@ -111,7 +111,7 @@ impl TokenUserBuf {
     fn sid(&self) -> PSID {
         // SAFETY: `buf` holds a TOKEN_USER written by GetTokenInformation and is suitably
         // aligned; its `User.Sid` points inside `buf`.
-        unsafe { (*(self.buf.as_ptr() as *const TOKEN_USER)).User.Sid }
+        unsafe { (*self.buf.as_ptr().cast::<TOKEN_USER>()).User.Sid }
     }
 
     fn is_local_system(&self) -> bool {
@@ -119,7 +119,7 @@ impl TokenUserBuf {
         unsafe { IsWellKnownSid(self.sid(), WinLocalSystemSid) }.as_bool()
     }
 
-    fn equals(&self, other: &TokenUserBuf) -> bool {
+    fn equals(&self, other: &Self) -> bool {
         // SAFETY: both SIDs are valid and kept alive by their buffers.
         unsafe { EqualSid(self.sid(), other.sid()) }.is_ok()
     }
@@ -128,7 +128,7 @@ impl TokenUserBuf {
         let mut out = PWSTR::null();
         // SAFETY: `sid()` is valid; `out` receives a LocalAlloc'd string freed below.
         unsafe {
-            ConvertSidToStringSidW(self.sid(), &mut out).ok()?;
+            ConvertSidToStringSidW(self.sid(), &raw mut out).ok()?;
             let s = out.to_string().ok();
             LocalFree(Some(HLOCAL(out.0.cast())));
             s
@@ -140,7 +140,7 @@ fn token_user(token: &Handle) -> windows::core::Result<TokenUserBuf> {
     let mut len = 0u32;
     // SAFETY: size query with no buffer; `len` is a valid out pointer. The call fails with
     // ERROR_INSUFFICIENT_BUFFER, which is expected.
-    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut len) };
+    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &raw mut len) };
     let mut buf = vec![0u64; (len as usize).div_ceil(8).max(1)];
     // SAFETY: `buf` has at least `len` writable bytes.
     unsafe {
@@ -149,7 +149,7 @@ fn token_user(token: &Handle) -> windows::core::Result<TokenUserBuf> {
             TokenUser,
             Some(buf.as_mut_ptr().cast()),
             (buf.len() * 8) as u32,
-            &mut len,
+            &raw mut len,
         )?;
     }
     Ok(TokenUserBuf { buf })
@@ -162,7 +162,7 @@ fn process_user(pid: u32) -> Option<TokenUserBuf> {
         Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?);
     let mut token = HANDLE::default();
     // SAFETY: `process.0` is a valid process handle; `token` is a valid out pointer.
-    unsafe { OpenProcessToken(process.0, TOKEN_QUERY, &mut token) }.ok()?;
+    unsafe { OpenProcessToken(process.0, TOKEN_QUERY, &raw mut token) }.ok()?;
     let token = Handle(token);
     token_user(&token).ok()
 }
@@ -171,7 +171,7 @@ fn current_user() -> windows::core::Result<TokenUserBuf> {
     let mut token = HANDLE::default();
     // SAFETY: the pseudo handle from GetCurrentProcess needs no closing; `token` is a valid
     // out pointer.
-    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }?;
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }?;
     let token = Handle(token);
     token_user(&token)
 }

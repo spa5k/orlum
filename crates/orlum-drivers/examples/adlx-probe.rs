@@ -61,16 +61,16 @@ fn main() {
     println!(
         "ADLX loaded: version {} (full {})",
         report.version.as_deref().unwrap_or("(unknown)"),
-        report
-            .full_version
-            .map(|v| format!(
+        report.full_version.map_or_else(
+            || "unknown".to_owned(),
+            |v| format!(
                 "{}.{}.{}.{}",
                 v >> 48,
                 (v >> 32) & 0xffff,
                 (v >> 16) & 0xffff,
                 v & 0xffff
-            ))
-            .unwrap_or_else(|| "unknown".to_owned())
+            )
+        )
     );
     if report.gpus.is_empty() {
         println!("ADLX reports no GPUs");
@@ -84,7 +84,7 @@ fn main() {
         );
         match g.pci {
             Some((v, d, sv, sd)) => {
-                println!("  PCI ids      {v:04x}:{d:04x} subsystem {sv:04x}:{sd:04x}")
+                println!("  PCI ids      {v:04x}:{d:04x} subsystem {sv:04x}:{sd:04x}");
             }
             None => println!("  PCI ids      (unknown)"),
         }
@@ -100,7 +100,7 @@ fn main() {
         println!("  model        {}", g.model.as_deref().unwrap_or("(none)"));
         match &g.i2c {
             Ok((major, minor)) => {
-                println!("  I2C          supported (IADLXI2C version {major}.{minor})")
+                println!("  I2C          supported (IADLXI2C version {major}.{minor})");
             }
             Err(e) => println!("  I2C          not available: {e}"),
         }

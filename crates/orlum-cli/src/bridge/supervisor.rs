@@ -367,7 +367,7 @@ mod imp {
                     without = w;
                     let mut stop = stop_rx.clone();
                     tokio::select! {
-                        _ = tokio::time::sleep(after) => {}
+                        () = tokio::time::sleep(after) => {}
                         _ = stop.wait_for(|s| *s) => return Ok(()),
                     }
                 }

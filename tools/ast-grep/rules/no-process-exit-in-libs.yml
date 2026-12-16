@@ -1,0 +1,19 @@
+id: no-process-exit-in-libs
+language: rust
+severity: error
+message: Library code must not exit the process; return an `orlum_core::Error`.
+note: Only the binaries map errors to exit codes (AGENTS.md, Error Codes).
+constraints:
+  P:
+    regex: '(^|::)process$'
+rule:
+  pattern: $P::exit($$$)
+files:
+  - crates/orlum-core/src/**/*.rs
+  - crates/orlum-drivers/src/**/*.rs
+  - crates/orlum-effects/src/**/*.rs
+  - crates/orlum-engine/src/**/*.rs
+  - crates/orlum-proto/src/**/*.rs
+  - crates/orlum-client/src/**/*.rs
+  - crates/orlum-mcp/src/**/*.rs
+  - crates/orlum-support/src/**/*.rs

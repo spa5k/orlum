@@ -447,7 +447,7 @@ mod ffi {
                 let mut out = Vec::new();
                 for i in lo..=hi.min(lo.saturating_add(255)) {
                     let mut b = BSTR::new();
-                    SafeArrayGetElement(sa, &i, (&mut b as *mut BSTR).cast()).ok()?;
+                    SafeArrayGetElement(sa, &raw const i, (&raw mut b).cast()).ok()?;
                     out.push(String::from_utf16_lossy(&b));
                 }
                 Some(out)
@@ -468,7 +468,7 @@ mod ffi {
             let mut types: *mut SAFEARRAY = std::ptr::null_mut();
             let mut counts: *mut SAFEARRAY = std::ptr::null_mut();
             // SAFETY: two valid out pointers for SAFEARRAY*.
-            let code = unsafe { (self.get_device_info)(&mut types, &mut counts) };
+            let code = unsafe { (self.get_device_info)(&raw mut types, &raw mut counts) };
             // SAFETY: on return both are null or arrays this caller owns.
             let (types, counts) = unsafe { (take_strings(types), take_strings(counts)) };
             if code != 0 {

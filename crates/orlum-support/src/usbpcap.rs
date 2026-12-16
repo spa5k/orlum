@@ -287,7 +287,7 @@ pub fn filter_target_packets(
                 // Keep the longest configuration descriptor seen for each (bus, dev).
                 let entry = config_descs.entry((bus, dev)).or_default();
                 if pkt.payload.len() > entry.len() {
-                    *entry = pkt.payload.clone();
+                    entry.clone_from(&pkt.payload);
                 }
             }
         }

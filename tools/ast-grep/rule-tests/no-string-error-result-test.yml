@@ -1,0 +1,7 @@
+id: no-string-error-result
+valid:
+  - 'fn f() -> Result<u8> { todo!() }'
+  - 'fn f() -> Result<u8, Error> { todo!() }'
+invalid:
+  - 'fn f() -> Result<u8, String> { todo!() }'
+  - 'fn f() -> std::result::Result<(), &''static str> { todo!() }'

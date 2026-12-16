@@ -396,9 +396,8 @@ fn lifx_host_down_is_offline_quickly() {
     };
     let dead = dead_udp();
     let t0 = Instant::now();
-    let err = match LifxDevice::open_at(&c, dead.local_addr().unwrap(), timing) {
-        Ok(_) => panic!("opened a dead host"),
-        Err(e) => e,
+    let Err(err) = LifxDevice::open_at(&c, dead.local_addr().unwrap(), timing) else {
+        panic!("opened a dead host")
     };
     assert!(t0.elapsed() < Duration::from_secs(2));
     assert_eq!(classify_open_error(&err), Some(DeviceStatus::Offline));
@@ -486,9 +485,8 @@ fn wiz_host_down_is_offline() {
     let c = candidate(Vendor::Wiz, "127.0.0.1");
     let dead = dead_udp();
     let addr = dead.local_addr().unwrap();
-    let err = match WizDevice::open_at(&c, addr, 1, Duration::from_millis(100)) {
-        Ok(_) => panic!("opened a dead host"),
-        Err(e) => e,
+    let Err(err) = WizDevice::open_at(&c, addr, 1, Duration::from_millis(100)) else {
+        panic!("opened a dead host")
     };
     assert_eq!(classify_open_error(&err), Some(DeviceStatus::Offline));
 }
@@ -631,9 +629,8 @@ fn kasa_refused_port_is_unsupported_klap() {
     // A loopback port with no listener refuses the connection, as KLAP-only firmware does.
     let closed = ClosedPort::new();
     let c = candidate(Vendor::Kasa, "127.0.0.1");
-    let err = match KasaDevice::open_at(&c, closed.addr()) {
-        Ok(_) => panic!("opened a closed port"),
-        Err(e) => e,
+    let Err(err) = KasaDevice::open_at(&c, closed.addr()) else {
+        panic!("opened a closed port")
     };
     assert_eq!(classify_open_error(&err), Some(DeviceStatus::Unsupported));
     let hint = err.hint().unwrap_or_default();
@@ -846,7 +843,7 @@ struct FakeTwinkly {
 }
 
 impl TwinklyHttp for FakeTwinkly {
-    fn get(&self, _: &str, path: &str, token: Option<&str>) -> orlum_core::Result<Value> {
+    fn get(&self, _: &str, path: &str, token: Option<&str>) -> Result<Value> {
         self.calls.lock().unwrap().push((
             "GET".into(),
             path.into(),
@@ -862,13 +859,7 @@ impl TwinklyHttp for FakeTwinkly {
         })
     }
 
-    fn post(
-        &self,
-        _: &str,
-        path: &str,
-        token: Option<&str>,
-        body: &Value,
-    ) -> orlum_core::Result<Value> {
+    fn post(&self, _: &str, path: &str, token: Option<&str>, body: &Value) -> Result<Value> {
         self.calls.lock().unwrap().push((
             "POST".into(),
             path.into(),

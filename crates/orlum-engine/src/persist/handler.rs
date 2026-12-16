@@ -27,7 +27,7 @@ pub struct ProfilesHandler {
 
 impl ProfilesHandler {
     /// Wrap `engine` with `store` and advertise the `profiles` capability.
-    pub fn new(engine: Arc<Engine>, store: ProfileStore) -> Arc<ProfilesHandler> {
+    pub fn new(engine: Arc<Engine>, store: ProfileStore) -> Arc<Self> {
         engine.add_capability(capabilities::PROFILES);
         engine.add_capability(capabilities::SCENE_META);
         Arc::new(Self { engine, store })

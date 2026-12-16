@@ -110,7 +110,11 @@ impl Daemon {
     ///
     /// Order: paths and config, logging, ownership mutex, first pipe instance, accept loop,
     /// engine build and start (scan). A failure before the pipe exists opens no device.
-    pub async fn start(opts: DaemonOptions) -> Result<Daemon> {
+    #[expect(
+        clippy::unused_async,
+        reason = "public API: being async keeps callers inside the tokio runtime that the accept loop and engine spawn onto"
+    )]
+    pub async fn start(opts: DaemonOptions) -> Result<Self> {
         let instance = resolve_instance(opts.instance.as_deref())?;
         let paths = match &opts.data_root {
             Some(root) => Paths::from_root(root.clone()),
@@ -154,7 +158,7 @@ impl Daemon {
             tracing::warn!(code = %w.code, "{}", w.message);
         }
 
-        match Self::start_inner(&opts, instance, paths, config, warnings, pipe_name).await {
+        match Self::start_inner(&opts, instance, paths, config, warnings, pipe_name) {
             Ok(mut daemon) => {
                 daemon._log = log;
                 Ok(daemon)
@@ -171,14 +175,14 @@ impl Daemon {
         }
     }
 
-    async fn start_inner(
+    fn start_inner(
         opts: &DaemonOptions,
         instance: Option<String>,
         paths: Paths,
         config: EngineConfig,
         warnings: Vec<orlum_proto::types::Warning>,
         pipe_name: String,
-    ) -> Result<Daemon> {
+    ) -> Result<Self> {
         // 2. Hardware ownership.
         let ownership_mode = match opts.mode {
             DaemonMode::Service => OwnershipMode::Service,
@@ -241,7 +245,7 @@ impl Daemon {
 
         engine.start();
 
-        Ok(Daemon {
+        Ok(Self {
             engine,
             pipe_name,
             paths,

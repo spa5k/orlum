@@ -115,6 +115,10 @@ impl Detector for VirtualDetector {
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         #[allow(unreachable_patterns)]
+        #[expect(
+            clippy::manual_let_else,
+            reason = "a virtual-only build has `Candidate::Virtual` as its sole variant, where `let ... else` would be an irrefutable pattern"
+        )]
         let vc = match c {
             Candidate::Virtual(vc) => vc,
             _ => {

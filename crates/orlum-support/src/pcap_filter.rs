@@ -127,11 +127,10 @@ pub fn write_filtered_pcapng(
             && pkt.from_device
             && (pkt.endpoint & 0x80) != 0
         {
-            let iface_num = view
-                .endpoint_map
-                .get(&pkt.endpoint)
-                .map(|m| m.interface_number)
-                .unwrap_or_else(|| infer_interface_for_endpoint(pkt.endpoint, enumerate_doc));
+            let iface_num = view.endpoint_map.get(&pkt.endpoint).map_or_else(
+                || infer_interface_for_endpoint(pkt.endpoint, enumerate_doc),
+                |m| m.interface_number,
+            );
             let report_id = pkt.payload.first().copied().unwrap_or(0);
             if !is_vendor_input_report(iface_num, report_id, enumerate_doc) {
                 dropped_standard_input += 1;
