@@ -118,6 +118,20 @@ pub(crate) enum WaitResult {
 
 struct Slot {
     frame: Option<(Render, u64)>,
+    /// A spent effect frame handed back for reuse ([`FrameSink::take_buffer`]), so a steady
+    /// effect does not allocate a frame per tick.
+    spare: Option<Vec<LinearRgb>>,
+}
+
+impl Slot {
+    /// Keep `render`'s buffer for reuse if it is an effect frame and no spare is held yet.
+    fn recycle(&mut self, render: Render) {
+        if let Render::Linear(v) = render
+            && self.spare.is_none()
+        {
+            self.spare = Some(v);
+        }
+    }
 }
 
 /// State shared between a worker thread, the engine and frame sinks.
@@ -170,7 +184,10 @@ impl WorkerShared {
             status: Mutex::new(status),
             opened_once: AtomicBool::new(opened),
             brightness: AtomicU32::new(1.0f32.to_bits()),
-            slot: Mutex::new(Slot { frame: None }),
+            slot: Mutex::new(Slot {
+                frame: None,
+                spare: None,
+            }),
             effect_epoch: AtomicU64::new(0),
             next_seq: AtomicU64::new(1),
             progress: Mutex::new(Progress::default()),
@@ -351,12 +368,22 @@ impl WorkerShared {
     fn submit_effect(&self, epoch: u64, frame: Vec<LinearRgb>) {
         let mut slot = lock(&self.slot);
         if self.effect_epoch.load(Ordering::SeqCst) != epoch {
+            slot.recycle(Render::Linear(frame));
             return;
         }
         let seq = self.seq();
-        slot.frame = Some((Render::Linear(frame), seq));
+        if let Some((old, _)) = slot.frame.replace((Render::Linear(frame), seq)) {
+            slot.recycle(old);
+        }
         drop(slot);
         self.wake();
+    }
+
+    /// An empty frame buffer, reusing a spent one when the worker has handed one back.
+    fn take_buffer(&self) -> Vec<LinearRgb> {
+        let mut v = lock(&self.slot).spare.take().unwrap_or_default();
+        v.clear();
+        v
     }
 
     /// Invalidate every outstanding [`FrameSink`] and return the new epoch.
@@ -502,6 +529,12 @@ impl FrameSink {
         self.shared.submit_effect(self.epoch, frame);
     }
 
+    /// An empty buffer for the next frame. The worker hands spent frames back, so filling
+    /// this and passing it to [`FrameSink::submit`] reuses their allocations.
+    pub fn take_buffer(&self) -> Vec<LinearRgb> {
+        self.shared.take_buffer()
+    }
+
     /// Device this sink writes to.
     pub fn device_id(&self) -> &DeviceId {
         &self.shared.id
@@ -520,7 +553,35 @@ enum Encoded {
     Rgbw(Vec<Rgbw>),
 }
 
+impl Default for Encoded {
+    fn default() -> Self {
+        Self::Rgb(Vec::new())
+    }
+}
+
 impl Encoded {
+    /// The RGB buffer, switching an RGBW buffer over (dropping its allocation).
+    fn rgb_mut(&mut self) -> &mut Vec<Rgb> {
+        if let Self::Rgbw(_) = self {
+            *self = Self::Rgb(Vec::new());
+        }
+        match self {
+            Self::Rgb(v) => v,
+            Self::Rgbw(_) => unreachable!("switched to RGB above"),
+        }
+    }
+
+    /// The RGBW buffer, switching an RGB buffer over (dropping its allocation).
+    fn rgbw_mut(&mut self) -> &mut Vec<Rgbw> {
+        if let Self::Rgb(_) = self {
+            *self = Self::Rgbw(Vec::new());
+        }
+        match self {
+            Self::Rgbw(v) => v,
+            Self::Rgb(_) => unreachable!("switched to RGBW above"),
+        }
+    }
+
     fn as_frame(&self) -> Frame<'_> {
         match self {
             Self::Rgb(v) => Frame::Rgb(v),
@@ -529,48 +590,56 @@ impl Encoded {
     }
 }
 
-/// Convert to linear light, scale by brightness, re-encode to sRGB and quantize.
-fn encode(render: &Render, info: &DeviceInfo, brightness: f32) -> Encoded {
+/// Convert to linear light, scale by brightness, re-encode to sRGB and quantize into `out`,
+/// reusing its allocation.
+fn encode_into(render: &Render, info: &DeviceInfo, brightness: f32, out: &mut Encoded) {
     let n = info.led_count();
     let format = info.caps.output_format;
     let b = brightness.clamp(0.0, 1.0);
     let scale = |c: LinearRgb| LinearRgb::new(c.r * b, c.g * b, c.b * b);
-    match render {
-        Render::Static(colors) => {
-            let expanded: Vec<Rgb> = if colors.len() == 1 {
-                vec![colors[0]; n]
-            } else {
-                let mut v = colors.clone();
-                v.resize(n, Rgb::BLACK);
-                v
-            };
-            match format {
-                OutputFormat::Rgb if b >= 1.0 => Encoded::Rgb(expanded),
-                OutputFormat::Rgb => Encoded::Rgb(
-                    expanded
-                        .iter()
-                        .map(|c| scale(c.to_linear()).to_rgb())
-                        .collect(),
-                ),
-                OutputFormat::Rgbw => Encoded::Rgbw(
-                    expanded
-                        .iter()
-                        .map(|c| scale(c.to_linear()).to_rgbw())
-                        .collect(),
-                ),
-            }
+    match (render, format) {
+        (Render::Static(colors), OutputFormat::Rgb) if b >= 1.0 => {
+            fill(out.rgb_mut(), colors, n, true, Rgb::BLACK, |c| c);
         }
-        Render::Linear(frame) => {
-            let mut v = frame.clone();
-            v.resize(n, LinearRgb::BLACK);
-            match format {
-                OutputFormat::Rgb => {
-                    Encoded::Rgb(v.into_iter().map(|c| scale(c).to_rgb()).collect())
-                }
-                OutputFormat::Rgbw => {
-                    Encoded::Rgbw(v.into_iter().map(|c| scale(c).to_rgbw()).collect())
-                }
-            }
+        (Render::Static(colors), OutputFormat::Rgb) => {
+            fill(out.rgb_mut(), colors, n, true, Rgb::BLACK, |c| {
+                scale(c.to_linear()).to_rgb()
+            });
+        }
+        (Render::Static(colors), OutputFormat::Rgbw) => {
+            fill(out.rgbw_mut(), colors, n, true, Rgb::BLACK, |c| {
+                scale(c.to_linear()).to_rgbw()
+            });
+        }
+        (Render::Linear(frame), OutputFormat::Rgb) => {
+            fill(out.rgb_mut(), frame, n, false, LinearRgb::BLACK, |c| {
+                scale(c).to_rgb()
+            });
+        }
+        (Render::Linear(frame), OutputFormat::Rgbw) => {
+            fill(out.rgbw_mut(), frame, n, false, LinearRgb::BLACK, |c| {
+                scale(c).to_rgbw()
+            });
+        }
+    }
+}
+
+/// Fill `out` with `n` converted colours: `src` cut or padded with `pad` to `n`, or, when
+/// `broadcast` is set and `src` has one colour, that colour on every LED.
+fn fill<S: Copy, T: Copy>(
+    out: &mut Vec<T>,
+    src: &[S],
+    n: usize,
+    broadcast: bool,
+    pad: S,
+    convert: impl Fn(S) -> T,
+) {
+    out.clear();
+    match src {
+        [one] if broadcast => out.resize(n, convert(*one)),
+        _ => {
+            out.extend(src.iter().take(n).map(|&c| convert(c)));
+            out.resize(n, convert(pad));
         }
     }
 }
@@ -621,7 +690,7 @@ pub(crate) struct WorkerCtx {
     pub reopen: Box<dyn Fn() -> Result<Box<dyn Device>> + Send>,
 }
 
-struct Worker {
+pub(crate) struct Worker {
     ctx: WorkerCtx,
     dev: Option<Box<dyn Device>>,
     current: Option<Current>,
@@ -632,6 +701,9 @@ struct Worker {
     frame_mode: bool,
     last_write: Option<Instant>,
     last_encoded: Option<Encoded>,
+    /// The buffer the next frame is encoded into; swapped with `last_encoded` after a write
+    /// so the pair is reused frame after frame.
+    spare_encoded: Option<Encoded>,
     backoff: Backoff,
     next_reopen: Option<Instant>,
     error_episode: bool,
@@ -650,27 +722,7 @@ struct Worker {
 
 /// Run the worker loop on the current thread until it is stopped.
 pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
-    let mut w = Worker {
-        ctx,
-        current: None,
-        dirty: false,
-        dirty_seq: 0,
-        force: false,
-        needs_direct: true,
-        frame_mode: false,
-        last_write: None,
-        last_encoded: None,
-        backoff: Backoff { attempt: 0 },
-        next_reopen: None,
-        error_episode: false,
-        recovering: false,
-        last_poll: None,
-        volatile_pending: BTreeMap::new(),
-        last_volatile_emit: None,
-        read_failures: 0,
-        read_error: false,
-        dev,
-    };
+    let mut w = Worker::new(ctx, dev);
     if w.dev.is_none() {
         let offline = w.shared().status().status == DeviceStatus::Offline;
         w.next_reopen = Some(Instant::now() + w.backoff.next_for(offline));
@@ -679,6 +731,53 @@ pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
 }
 
 impl Worker {
+    fn new(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) -> Self {
+        Self {
+            ctx,
+            current: None,
+            dirty: false,
+            dirty_seq: 0,
+            force: false,
+            needs_direct: true,
+            frame_mode: false,
+            last_write: None,
+            last_encoded: None,
+            spare_encoded: None,
+            backoff: Backoff { attempt: 0 },
+            next_reopen: None,
+            error_episode: false,
+            recovering: false,
+            last_poll: None,
+            volatile_pending: BTreeMap::new(),
+            last_volatile_emit: None,
+            read_failures: 0,
+            read_error: false,
+            dev,
+        }
+    }
+
+    /// A worker for an open device that the caller drives by hand with
+    /// [`Worker::take_frame`] and [`Worker::apply_current`] instead of [`run`] (tests and
+    /// benches). It has no engine, and a reopen fails.
+    pub(crate) fn detached(dev: Box<dyn Device>) -> (Self, Arc<WorkerShared>) {
+        let (shared, cmd_rx, wake_rx) = WorkerShared::new(
+            dev.info().clone(),
+            StatusInfo::new(DeviceStatus::Ok),
+            true,
+            "virtual",
+            "detached",
+        );
+        let ctx = WorkerCtx {
+            shared: Arc::clone(&shared),
+            cmd_rx,
+            wake_rx,
+            events: Arc::new(EventBus::default()),
+            engine: Weak::new(),
+            reopen: Box::new(|| Err(Error::internal("a detached worker cannot reopen"))),
+        };
+        (Self::new(ctx, Some(dev)), shared)
+    }
+
     fn shared(&self) -> &WorkerShared {
         &self.ctx.shared
     }
@@ -751,12 +850,7 @@ impl Worker {
                 }
             }
 
-            let taken = lock(&self.ctx.shared.slot).frame.take();
-            if let Some((render, seq)) = taken {
-                self.current = Some(Current::Frame(render));
-                self.dirty = true;
-                self.dirty_seq = seq;
-            }
+            self.take_frame();
 
             let now = Instant::now();
             if self.dev.is_none() && !suspended && self.next_reopen.is_some_and(|t| now >= t) {
@@ -846,7 +940,7 @@ impl Worker {
             "zone resized"
         );
         self.ctx.shared.set_info(info.clone());
-        self.last_encoded = None;
+        self.forget_encoded();
         if matches!(self.current, Some(Current::Frame(_))) {
             self.force = true;
             self.dirty = true;
@@ -1066,15 +1160,38 @@ impl Worker {
         self.last_write.map(|t| t + ka)
     }
 
-    fn apply_current(&mut self) {
-        let Some(current) = self.current.clone() else {
+    /// Make the latest submitted frame current, handing the frame it replaces back to the
+    /// slot for reuse.
+    pub(crate) fn take_frame(&mut self) {
+        let mut slot = lock(&self.ctx.shared.slot);
+        if let Some((render, seq)) = slot.frame.take() {
+            if let Some(Current::Frame(old)) = self.current.replace(Current::Frame(render)) {
+                slot.recycle(old);
+            }
+            self.dirty = true;
+            self.dirty_seq = seq;
+        }
+    }
+
+    /// Forget the last written frame (the next write is not compared with it), keeping its
+    /// buffer for reuse.
+    fn forget_encoded(&mut self) {
+        if let Some(enc) = self.last_encoded.take() {
+            self.spare_encoded.get_or_insert(enc);
+        }
+    }
+
+    pub(crate) fn apply_current(&mut self) {
+        // Taken out and put back rather than cloned: a frame is written every tick.
+        let Some(current) = self.current.take() else {
             self.dirty = false;
             return;
         };
-        let result = match current {
-            Current::Mode(index, settings) => self.write_mode(index, &settings),
-            Current::Frame(render) => self.write_frame(&render),
+        let result = match &current {
+            Current::Mode(index, settings) => self.write_mode(*index, settings),
+            Current::Frame(render) => self.write_frame(render),
         };
+        self.current = Some(current);
         match result {
             Ok(()) => {
                 self.dirty = false;
@@ -1112,7 +1229,7 @@ impl Worker {
             .is_some_and(|m| m.name.eq_ignore_ascii_case("Direct"));
         self.needs_direct = !is_direct;
         self.frame_mode = false;
-        self.last_encoded = None;
+        self.forget_encoded();
         Ok(())
     }
 
@@ -1129,14 +1246,19 @@ impl Worker {
             }
             self.needs_direct = false;
         }
-        let encoded = encode(render, dev.info(), brightness);
+        let mut encoded = self.spare_encoded.take().unwrap_or_default();
+        encode_into(render, dev.info(), brightness, &mut encoded);
         self.frame_mode = true;
         if !self.force && self.last_encoded.as_ref() == Some(&encoded) {
+            self.spare_encoded = Some(encoded);
             return Ok(());
         }
-        dev.write_frame(encoded.as_frame())?;
+        if let Err(e) = dev.write_frame(encoded.as_frame()) {
+            self.spare_encoded = Some(encoded);
+            return Err(e);
+        }
         self.last_write = Some(Instant::now());
-        self.last_encoded = Some(encoded);
+        self.spare_encoded = self.last_encoded.replace(encoded);
         Ok(())
     }
 
@@ -1216,7 +1338,7 @@ impl Worker {
                 self.next_reopen = None;
                 self.needs_direct = true;
                 self.force = true;
-                self.last_encoded = None;
+                self.forget_encoded();
                 self.dirty = self.current.is_some();
                 if self.dirty {
                     // Declared `ok` once the forced reapply is written.
@@ -1293,7 +1415,13 @@ impl Worker {
                             std::thread::sleep(t - now);
                         }
                     }
-                    let enc = encode(&Render::Static(vec![Rgb::BLACK]), dev.info(), brightness);
+                    let mut enc = Encoded::default();
+                    encode_into(
+                        &Render::Static(vec![Rgb::BLACK]),
+                        dev.info(),
+                        brightness,
+                        &mut enc,
+                    );
                     let direct = if self.needs_direct {
                         dev.info()
                             .mode_by_name_ignore_case("Direct")
@@ -1357,5 +1485,163 @@ mod backoff_tests {
             b.next();
         }
         assert!(b.next() <= Duration::from_secs(36));
+    }
+}
+
+#[cfg(test)]
+mod frame_path_tests {
+    use std::sync::atomic::AtomicUsize;
+
+    use super::*;
+    use crate::bench::{NullDevice, strip};
+    use crate::test_alloc::allocations_in;
+
+    const LEDS: usize = 500;
+
+    fn worker(info: DeviceInfo) -> (Worker, Arc<WorkerShared>, Arc<AtomicUsize>) {
+        let dev = NullDevice::new(info);
+        let writes = dev.writes();
+        let (w, shared) = Worker::detached(Box::new(dev));
+        (w, shared, writes)
+    }
+
+    /// One effect tick as the host and the worker loop run it: fill a recycled buffer,
+    /// submit it, take it on the worker and write it.
+    fn tick(w: &mut Worker, sink: &FrameSink, t: usize) {
+        let mut frame = sink.take_buffer();
+        frame.extend((0..LEDS).map(|i| {
+            #[expect(clippy::cast_precision_loss, reason = "small test values")]
+            let v = ((i + t) % 7) as f32 / 7.0;
+            LinearRgb::new(v, 0.5, 1.0 - v)
+        }));
+        sink.submit(frame);
+        w.take_frame();
+        w.apply_current();
+    }
+
+    #[test]
+    fn steady_effect_allocates_nothing_per_frame() {
+        for format in [OutputFormat::Rgb, OutputFormat::Rgbw] {
+            let (mut w, shared, writes) = worker(strip("alloc", LEDS, format).unwrap());
+            shared.set_brightness(0.8);
+            let sink = shared.sink(shared.bump_epoch());
+            // Warm-up: the frame, spare and encode buffers come into being.
+            for t in 0..3 {
+                tick(&mut w, &sink, t);
+            }
+            let n = allocations_in(|| {
+                for t in 3..203 {
+                    tick(&mut w, &sink, t);
+                }
+            });
+            assert_eq!(n, 0, "{format:?}: allocations in 200 steady frames");
+            assert_eq!(
+                writes.load(Ordering::SeqCst),
+                203,
+                "{format:?}: every frame written"
+            );
+        }
+    }
+
+    #[test]
+    fn unchanged_frame_is_skipped_without_allocating() {
+        let (mut w, shared, writes) = worker(strip("alloc", LEDS, OutputFormat::Rgb).unwrap());
+        let sink = shared.sink(shared.bump_epoch());
+        for _ in 0..3 {
+            tick(&mut w, &sink, 0);
+        }
+        let n = allocations_in(|| {
+            for _ in 0..50 {
+                tick(&mut w, &sink, 0);
+            }
+        });
+        assert_eq!(n, 0);
+        assert_eq!(
+            writes.load(Ordering::SeqCst),
+            1,
+            "repeats of the same frame are skipped"
+        );
+    }
+
+    /// The encoder before it reused buffers, kept as the reference for `encode_into`.
+    fn reference_encode(render: &Render, info: &DeviceInfo, brightness: f32) -> Encoded {
+        let n = info.led_count();
+        let format = info.caps.output_format;
+        let b = brightness.clamp(0.0, 1.0);
+        let scale = |c: LinearRgb| LinearRgb::new(c.r * b, c.g * b, c.b * b);
+        match render {
+            Render::Static(colors) => {
+                let expanded: Vec<Rgb> = if colors.len() == 1 {
+                    vec![colors[0]; n]
+                } else {
+                    let mut v = colors.clone();
+                    v.resize(n, Rgb::BLACK);
+                    v
+                };
+                match format {
+                    OutputFormat::Rgb if b >= 1.0 => Encoded::Rgb(expanded),
+                    OutputFormat::Rgb => Encoded::Rgb(
+                        expanded
+                            .iter()
+                            .map(|c| scale(c.to_linear()).to_rgb())
+                            .collect(),
+                    ),
+                    OutputFormat::Rgbw => Encoded::Rgbw(
+                        expanded
+                            .iter()
+                            .map(|c| scale(c.to_linear()).to_rgbw())
+                            .collect(),
+                    ),
+                }
+            }
+            Render::Linear(frame) => {
+                let mut v = frame.clone();
+                v.resize(n, LinearRgb::BLACK);
+                match format {
+                    OutputFormat::Rgb => {
+                        Encoded::Rgb(v.into_iter().map(|c| scale(c).to_rgb()).collect())
+                    }
+                    OutputFormat::Rgbw => {
+                        Encoded::Rgbw(v.into_iter().map(|c| scale(c).to_rgbw()).collect())
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn encode_into_matches_the_reference_encoder() {
+        let rgb = |r, g, b| Rgb { r, g, b };
+        let statics = [
+            vec![],
+            vec![rgb(200, 10, 30)],
+            vec![rgb(1, 2, 3), rgb(250, 128, 7)],
+            vec![rgb(9, 99, 199); 12],
+        ];
+        let linears = [
+            vec![],
+            vec![LinearRgb::new(0.3, 0.6, 0.9)],
+            vec![LinearRgb::new(0.1, 0.0, 1.0); 3],
+            vec![LinearRgb::new(1.5, -0.2, 0.5); 12],
+        ];
+        let renders = statics
+            .into_iter()
+            .map(Render::Static)
+            .chain(linears.into_iter().map(Render::Linear));
+        // One buffer reused across every case, so format switches are covered too.
+        let mut out = Encoded::default();
+        for render in renders {
+            for format in [OutputFormat::Rgb, OutputFormat::Rgbw, OutputFormat::Rgb] {
+                let info = strip("encode", 8, format).unwrap();
+                for brightness in [1.0, 2.0, 0.5, 0.0] {
+                    encode_into(&render, &info, brightness, &mut out);
+                    assert_eq!(
+                        out,
+                        reference_encode(&render, &info, brightness),
+                        "{render:?} {format:?} at {brightness}"
+                    );
+                }
+            }
+        }
     }
 }

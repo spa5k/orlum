@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The device engine: workers, registry, desired state, selectors and the request handler.
 
+#[doc(hidden)]
+pub mod bench;
 pub mod bridge;
 pub mod config;
 pub mod diagnostics;
@@ -15,6 +17,8 @@ pub mod persist;
 mod props;
 mod resize;
 mod select;
+#[cfg(test)]
+mod test_alloc;
 mod worker;
 pub mod zones;
 

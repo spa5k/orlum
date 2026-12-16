@@ -332,10 +332,46 @@ impl EffectGroup {
         }
         for (device_id, range) in &self.layout.ranges {
             if let Some(member) = self.members.get(device_id) {
-                member.sink.submit(self.buf[range.clone()].to_vec());
+                // The worker hands spent frames back, so this reuses their allocations.
+                let mut frame = member.sink.take_buffer();
+                frame.extend_from_slice(&self.buf[range.clone()]);
+                member.sink.submit(frame);
             }
         }
         render_count.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Bench support: one effect group over the given devices, rendered a tick at a time by
+/// [`TickBench::tick`] exactly as the host thread renders it. Not part of the API.
+#[doc(hidden)]
+pub struct TickBench {
+    group: EffectGroup,
+    render_count: AtomicU64,
+    at: Instant,
+}
+
+impl TickBench {
+    /// A group running `effect` over `targets`, laid out in the order given.
+    pub fn new(effect: Box<dyn Effect>, targets: Vec<(DeviceInfo, FrameSink)>) -> Self {
+        let now = Instant::now();
+        let order: Vec<DeviceId> = targets.iter().map(|(info, _)| info.id.clone()).collect();
+        let mut group = EffectGroup::new(effect, now);
+        for (info, sink) in targets {
+            group.members.insert(info.id.clone(), Member { info, sink });
+        }
+        group.rebuild_layout(&order);
+        Self {
+            group,
+            render_count: AtomicU64::new(0),
+            at: now,
+        }
+    }
+
+    /// Render the next tick (1/60 s after the last) and submit it to every device.
+    pub fn tick(&mut self) {
+        self.at += period_for_fps(DEFAULT_FPS);
+        self.group.render_at(self.at, &self.render_count);
     }
 }
 
