@@ -228,7 +228,7 @@ fn aorus_master_5080_per_led_fans() {
     let mut left = vec![0x16, 1, 0, 0, 0x0a, 0x11, 0x22, 0x33, 0, 1, 8];
     for i in 0..8 {
         let c = if i % 2 == 0 { C1 } else { C2 };
-        left.extend([c.r, c.g, c.b]);
+        left.extend(c.to_array());
     }
     assert_eq!(w[1], pkt(&left));
     assert_eq!(w[2], pkt(&[0x16, 1, 0, 0, 0x0a, 0xff, 0, 0, 0, 2, 0]));
