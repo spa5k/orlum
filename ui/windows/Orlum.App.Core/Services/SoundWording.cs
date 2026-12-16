@@ -95,8 +95,22 @@ public static class SoundWording
         ? "Play this microphone in your headphones while you talk"
         : $"Hear yourself in the {NavigationModel.KindNoun(kind)} while you talk";
 
-    /// <summary>The line under a microphone's on/off switch.</summary>
-    public static string SwitchWords(bool muted) => muted ? "Muted. Nobody can hear you." : "On. Apps that use it can hear you.";
+    /// <summary>
+    /// The line under a microphone's on/off switch. It never says that the person can be heard while the microphone's
+    /// own button may have muted it.
+    /// </summary>
+    /// <param name="muted">Muted in Windows.</param>
+    /// <param name="hasButton">The microphone tells when its own mute button is used.</param>
+    /// <param name="button">Whether that button muted it; null while that isn't known.</param>
+    public static string SwitchWords(bool muted, bool hasButton, bool? button) => (muted, button) switch
+    {
+        (true, true) => "Muted in Windows and on the microphone itself. Nobody can hear you.",
+        (true, _) => "Muted. Nobody can hear you.",
+        (false, true) => "Muted on the microphone itself. Tap it to be heard.",
+        (false, false) => "On. Apps that use it can hear you.",
+        (false, null) when hasButton => "On in Windows. Orlum sees a mute on the microphone itself from the next tap.",
+        _ => "On in Windows. Orlum can't see a mute on the microphone itself.",
+    };
 
     /// <summary>The line under the microphone volume: null unless it is muted.</summary>
     public static string? MuteWords(bool muted, bool canUnmute, string kind) => !muted ? null
