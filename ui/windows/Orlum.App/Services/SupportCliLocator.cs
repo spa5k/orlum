@@ -8,7 +8,7 @@ namespace Orlum.App.Services;
 /// </summary>
 public static class SupportCliLocator
 {
-    public const string RepositoryUrl = "https://github.com/spa5k/lightsmith";
+    public const string RepositoryUrl = "https://github.com/spa5k/orlum";
     public const string DeviceSupportGuideUrl = RepositoryUrl + "/blob/main/docs/device-support/README.md";
     public const string AttributionUrl = RepositoryUrl + "/blob/main/assets/devices/ATTRIBUTION.md";
 

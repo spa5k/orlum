@@ -44,5 +44,5 @@
 ## 7. Docs and checks
 
 - [x] 7.1 Update `docs/protocol.md` (model, methods, notification, `os` bus, id-stability note), `docs/cli.md`, `docs/agents.md` (new tools, well-known ids), `docs/supported-devices.md` (properties column) and add the property hooks to the driver-writing guide. Verify examples against `orlumd run --virtual`. (examples run against `orlumd run --virtual`)
-- [ ] 7.2 Owner check with the installed service: `orlum prop get kind:system` and `kind:gpu` return plausible values as LocalSystem; record in `docs/hardware-inventory.md`. (owner step, not run)
+- [x] 7.2 Owner check with the installed service: `orlum prop get kind:system` and `kind:gpu` return plausible values as LocalSystem; record in `docs/hardware-inventory.md`. (run 2026-12-15 against the installed service, build `5d144b5`)
 - [x] 7.3 Run the CI commands from `AGENTS.md`. Verify all pass. (2026-12-13: fmt, clippy `-D warnings`, `cargo test --workspace`, `cargo deny check` (cargo-deny 0.22.3, after the `deny.toml` fix for path dependencies and `webpki-roots`), check-spdx and `openspec validate --all --strict` pass on Windows; the portable-crate commands and the catalog step pass on Ubuntu under WSL. GitHub Actions itself is not starting jobs: account billing, owner item)

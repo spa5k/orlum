@@ -248,7 +248,7 @@
                         StackBelowWidth="540">
                         <HyperlinkButton
                             x:Name="SourceCodeLink"
-                            Content="github.com/spa5k/lightsmith"
+                            Content="github.com/spa5k/orlum"
                             Padding="6,4,6,4"
                             AutomationProperties.Name="Open Orlum source code on GitHub" />
                     </controls:SettingsRow>

@@ -96,10 +96,9 @@ Notes: the lighting OpenRGB showed before the test cannot be read back, so it wa
 device record's `model`. On this machine it is expected to be
 `MAG X870E TOMAHAWK WIFI (MS-7E59)`; the catalog entry
 `assets/devices/msi/mag-x870e-tomahawk-wifi` matches that string case-insensitively.
-**Owner step, not run:** the installed service is the previous build and does not report
-`model` yet. After upgrading it, confirm the exact string with
-`orlum --json info kind:motherboard` and correct this line and the entry's `match`
-if they differ.
+**Confirmed 2026-12-15** with the installed service (build `5d144b5`):
+`orlum --json info kind:motherboard` reports `"model":"MAG X870E TOMAHAWK WIFI (MS-7E59)"`,
+which matches the catalog entry.
 
 The graphics card is `os:10de:2c05` (NVIDIA GeForce RTX 5070 Ti, from the Windows display
 adapter list). Its PCI subsystem vendor identifies the board partner, but the NVML device
@@ -221,3 +220,15 @@ Run one step at a time, with vendor lighting software closed. Each step says wha
 - `aula_sc900` (SC900 Pro): battery and 1000 Hz polling rate read correctly; still marked experimental.
 - `hyperx_cloud_alpha_wireless`: after unplugging and replugging the dongle it read battery 88 %, not charging, link connected. Before the replug the dongle answered no query at all, even with the headset on: the dongle can get stuck, and a replug fixes it. Promoted to **verified**.
 - `gigabyte_gpu` probe: NVAPI rejects both the read and the handshake at `0x75` with status -1. The owner's card is a Gigabyte RTX 5070 Ti **WINDFORCE SFF OC**, which has no RGB lighting, so there is no lighting controller to answer. Debugging stopped; the driver stays experimental until someone tests it on a Gigabyte card with RGB (AORUS / GAMING / EAGLE).
+
+## Service (LocalSystem) property readings (add-device-capabilities task 7.2, 2026-12-15)
+
+Run from a non-elevated prompt against the installed `Orlum` service (build `5d144b5`, mode
+`service`), with all six devices `ok`:
+
+| Device | Property readings |
+| --- | --- |
+| `os:0000:0000:host` (This PC) | `load.cpu` 56.9 %, `load.memory` 51 % |
+| `os:10de:2c05:gpu0` (RTX 5070 Ti, NVML) | `temp.gpu` 46 °C, `load.gpu` 48 %, `load.gpu_memory` 26.1 %, fans 1–3 at 30 % duty, 999–1000 rpm |
+
+NVML and the host readings work as LocalSystem, the same as in the user context.

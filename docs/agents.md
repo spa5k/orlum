@@ -6,7 +6,7 @@ Single reference for AI agents, MCP hosts, and scripts controlling Orlum on Wind
 
 Orlum exposes two machine-friendly interfaces over the same lighting engine:
 
-- **MCP server (`orlum mcp`)** — a stdio Model Context Protocol server with six schema-described tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`).
+- **MCP server (`orlum mcp`)** — a stdio Model Context Protocol server with eight schema-described tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`, `get_properties`, `set_property`).
 - **JSON CLI (`orlum --json`)** — deterministic JSON envelopes on stdout/stderr with stable exit codes `0`–`10` and zero interactive prompts.
 
 By default, both connect to the `Orlum` Windows service over the local named pipe `\\.\pipe\orlum`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:orlum-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
@@ -28,7 +28,7 @@ With Orlum installed (`%ProgramFiles%\Orlum` on `PATH`):
 claude mcp add orlum -- orlum mcp
 ```
 
-Restart Claude Code after running this command; it will list the `orlum` server with six tools.
+Restart Claude Code after running this command; it will list the `orlum` server with eight tools.
 
 On a machine without the `Orlum` Windows service installed, use standalone mode instead:
 

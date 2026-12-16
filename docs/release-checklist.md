@@ -23,7 +23,8 @@ Manual smoke test for a clean Windows 11 machine (physical or VM).
    ```
 3. Unblock the archive (`Unblock-File .\orlum-<tag>-windows-x64.zip` or Properties → **Unblock**) and unzip it.
 4. **Check:**
-   - The archive contains **exact** root entries `orlum.exe`, `orlumd.exe`, `LICENSE`, `THIRD-PARTY-LICENSES`, and `README.md`, with no subdirectories.
+   - The archive root contains **exactly** `orlum.exe`, `orlumd.exe`, `orlum-bridge.exe`, `LICENSE`, `THIRD-PARTY-LICENSES`, and `README.md`, plus one `ui\` folder holding the Windows app (`ui\Orlum.UI.exe`) and the device catalog (`ui\assets\devices\`).
+   - `.\ui\Orlum.UI.exe` starts and shows the Home page (with the service not installed yet it shows the "service not running" state rather than crashing).
    - `.\orlum.exe --version` and `.\orlumd.exe --version` both succeed with no Visual C++ runtime error and print `<binary> <semver> (<short-commit>)`.
 
 ### 2. Elevated `orlumd install` and service path verification
@@ -36,7 +37,7 @@ Manual smoke test for a clean Windows 11 machine (physical or VM).
    ```
 3. **Check:**
    - Exits `0` and prints that the service is installed and running from `C:\Program Files\Orlum`.
-   - Both `orlum.exe` and `orlumd.exe` exist in `%ProgramFiles%\Orlum`.
+   - `orlum.exe`, `orlumd.exe` and `orlum-bridge.exe` exist in `%ProgramFiles%\Orlum`, and the app is at `%ProgramFiles%\Orlum\ui\Orlum.UI.exe` with a Start menu shortcut.
    - The registered service command line points at `%ProgramFiles%\Orlum\orlumd.exe` (not `Downloads`), with start type Automatic and account `LocalSystem`:
      ```pwsh
      sc.exe qc Orlum
@@ -90,7 +91,7 @@ orlum state
    ```pwsh
    claude mcp add orlum -- orlum mcp
    ```
-2. Verify Claude Code lists the `orlum` MCP server with **six tools** (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`).
+2. Verify Claude Code lists the `orlum` MCP server with **eight tools**: the six lighting tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`) and the two property tools (`get_properties`, `set_property`).
 3. Ask Claude Code: *"make all my devices blue"*.
 4. Run:
    ```pwsh

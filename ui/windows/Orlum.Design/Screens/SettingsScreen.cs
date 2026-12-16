@@ -74,7 +74,7 @@ public sealed class SettingsScreen : Screen
 
         // ---- About ----
         var logo = new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/Orlum.png")), Width = 44, Height = 44 };
-        var source = new HyperlinkButton { Content = "github.com/spa5k/lightsmith", NavigateUri = new Uri("https://github.com/spa5k/lightsmith"), Padding = new Thickness(8, 4, 8, 4) };
+        var source = new HyperlinkButton { Content = "github.com/spa5k/orlum", NavigateUri = new Uri("https://github.com/spa5k/orlum"), Padding = new Thickness(8, 4, 8, 4) };
         var about = Ui.G("A,*", 16, logo, Ui.V(2, Ui.Big("Orlum", 20), Ui.T("Version 0.1.0 · design sample with demo data", 12, Pal.Text2, wrap: true)).Mid());
         about.Padding = new Thickness(20, 16, 20, 16);
         Add(Ui.Section("About"));
