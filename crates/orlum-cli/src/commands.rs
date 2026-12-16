@@ -387,6 +387,7 @@ pub(crate) async fn run(cli: Cli, out: &Output) -> Result<()> {
         Command::Fix(args) => match args.command {
             FixCommand::DynamicLighting { yes } => fix_dynamic_lighting(yes),
         },
+        Command::Skill(args) => crate::skill::run(args, *out),
         Command::Support(args) => crate::support::run(args, out).await,
         Command::Dev(args) => crate::dev::run(args, out),
         Command::Bridge(args) => {
@@ -484,7 +485,7 @@ fn conflict_warnings(report: &ConflictsResult, warnings: &mut Vec<Warning>) {
 
     if let Some(dl) = report.dynamic_lighting.as_ref() {
         if dl.state == "enabled" {
-            warnings.push(dynamic_lighting_warning(dl.hint.as_deref()));
+            warnings.push(dynamic_lighting_warning());
         }
         return;
     }
@@ -498,24 +499,19 @@ fn conflict_warnings(report: &ConflictsResult, warnings: &mut Vec<Warning>) {
                 message: format!("{} is running and may control the same devices", c.name),
                 hint: Some(c.detail.clone()),
             }),
-            "dynamic_lighting" => warnings.push(dynamic_lighting_warning(Some(&c.detail))),
+            "dynamic_lighting" => warnings.push(dynamic_lighting_warning()),
             _ => {}
         }
     }
 }
 
-fn dynamic_lighting_warning(detail: Option<&str>) -> Warning {
-    let mut hint = String::from("Run `orlum fix dynamic-lighting --yes` to turn it off.");
-    if let Some(extra) = detail
-        && !extra.trim().is_empty()
-    {
-        hint.push(' ');
-        hint.push_str(extra.trim());
-    }
+/// `fix dynamic-lighting` cannot change the setting in this build, so the hint names the
+/// setting itself.
+fn dynamic_lighting_warning() -> Warning {
     Warning {
         code: "dynamic_lighting_enabled".to_owned(),
         message: "Windows Dynamic Lighting is enabled and may control the same devices".to_owned(),
-        hint: Some(hint),
+        hint: Some(format!("{DYNAMIC_LIGHTING_MANUAL_STEPS}.")),
     }
 }
 

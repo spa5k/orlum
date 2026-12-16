@@ -1356,7 +1356,13 @@ impl Drop for TempDir {
 #[test]
 fn user_packs_are_experimental_and_problems_are_reported() {
     let dir = TempDir::new("user");
-    let good = zone_pack(ZONE_DIRECT).replace("id = \"test_pack\"", "id = \"user_strip\"");
+    let (_, mm800) = embedded_sources()
+        .iter()
+        .find(|(path, _)| path.ends_with("corsair_mm800.toml"))
+        .expect("embedded pack");
+    let good = mm800
+        .replace("id = \"corsair_mm800\"", "id = \"user_strip\"")
+        .replace("status = \"experimental\"", "status = \"verified\"");
     std::fs::write(dir.0.join("a_good.toml"), &good).expect("write");
     std::fs::write(dir.0.join("b_broken.toml"), "schema = 1\nid = ").expect("write");
     let dup = good.replace("id = \"user_strip\"", "id = \"nzxt_hue2\"");
@@ -1397,6 +1403,19 @@ fn user_packs_are_experimental_and_problems_are_reported() {
     assert_eq!(user.stability(), Stability::Experimental);
     assert_eq!(names.last(), Some(&"lamparray"));
     assert_eq!(load_report().len(), 3);
+
+    // Test vectors are checked at load too: wrong bytes or none at all keep a pack out.
+    let vectors = TempDir::new("user-vectors");
+    let (head, _) = good.split_once("[[example]]").expect("has an example");
+    std::fs::write(vectors.0.join("none.toml"), head).expect("write");
+    let wrong = format!("{head}[[example]]\nwhat = \"frame\"\nexpect = [\"de ad\"]\n");
+    let wrong = wrong.replace("id = \"user_strip\"", "id = \"user_wrong\"");
+    std::fs::write(vectors.0.join("wrong.toml"), wrong).expect("write");
+    let (packs, problems) = load_user_dir(&vectors.0);
+    assert!(packs.is_empty());
+    assert_eq!(problems.len(), 2, "{problems:#?}");
+    assert_eq!(problems[0].field.as_deref(), Some("example"));
+    assert_eq!(problems[1].field.as_deref(), Some("example[0]"));
 
     // A missing folder is not an error.
     let (packs, problems) = load_user_dir(&dir.0.join("missing"));

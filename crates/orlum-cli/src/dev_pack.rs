@@ -33,6 +33,16 @@ pub(crate) enum PackCommand {
         /// this checkout).
         path: Option<PathBuf>,
     },
+
+    /// List the protocol packs built into this version of Orlum.
+    List,
+
+    /// Print a built-in protocol pack, as a starting point for one that speaks the same
+    /// protocol.
+    Show {
+        /// Pack id (the driver name).
+        id: String,
+    },
 }
 
 /// One problem: `{file, field?, message}`.
@@ -78,6 +88,62 @@ struct CheckResult {
     packs: Vec<PackSummary>,
 }
 
+#[derive(Serialize)]
+struct BuiltIn {
+    id: &'static str,
+    name: &'static str,
+    vendor: &'static str,
+    status: &'static str,
+    /// `vid:pid` of every device, in hex.
+    devices: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct ListResult {
+    packs: Vec<BuiltIn>,
+}
+
+#[derive(Serialize)]
+struct ShowResult {
+    id: String,
+    content: &'static str,
+}
+
+fn built_in() -> ListResult {
+    ListResult {
+        packs: pack::embedded()
+            .iter()
+            .map(|p| BuiltIn {
+                id: &p.id,
+                name: &p.name,
+                vendor: &p.vendor,
+                status: p.status.as_str(),
+                devices: p
+                    .devices
+                    .iter()
+                    .map(|d| format!("{:04x}:{:04x}", d.vid, d.pid))
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
+/// The text of a built-in pack.
+fn built_in_text(id: &str) -> Result<&'static str> {
+    let source = pack::embedded().iter().find(|p| p.id == id);
+    source
+        .and_then(|p| {
+            pack::embedded_sources()
+                .iter()
+                .find(|(path, _)| *path == p.source)
+        })
+        .map(|(_, text)| *text)
+        .ok_or_else(|| {
+            Error::not_found(format!("no built-in protocol pack '{id}'"))
+                .with_hint("Run `orlum dev pack list` to see them.")
+        })
+}
+
 /// Run a `dev pack` subcommand.
 pub(crate) fn run(args: PackArgs, out: &Output) -> Result<()> {
     match args.command {
@@ -109,6 +175,30 @@ pub(crate) fn run(args: PackArgs, out: &Output) -> Result<()> {
                     );
                 }
                 let _ = writeln!(stdout, "{} pack(s) ok", result.packs.len());
+            });
+            Ok(())
+        }
+        PackCommand::List => {
+            let result = built_in();
+            out.emit(&result, &[], || {
+                let width = result.packs.iter().map(|p| p.id.len()).max().unwrap_or(0);
+                for p in &result.packs {
+                    println!(
+                        "{:<width$}  {:<12}  {:>3} device(s)  {}",
+                        p.id,
+                        p.status,
+                        p.devices.len(),
+                        p.name
+                    );
+                }
+            });
+            Ok(())
+        }
+        PackCommand::Show { id } => {
+            let content = built_in_text(&id)?;
+            let result = ShowResult { id, content };
+            out.emit(&result, &[], || {
+                print!("{content}");
             });
             Ok(())
         }
@@ -299,6 +389,17 @@ mod tests {
         );
         assert_eq!(packs.len(), files.len());
         assert!(packs.iter().all(|p| p.devices > 0));
+    }
+
+    #[test]
+    fn built_in_packs_can_be_listed_and_shown() {
+        let list = built_in();
+        assert_eq!(list.packs.len(), pack::embedded_sources().len());
+        for p in &list.packs {
+            let text = built_in_text(p.id).expect("text");
+            assert!(text.contains(&format!("\"{}\"", p.id)), "{}", p.id);
+        }
+        assert!(built_in_text("nope").is_err());
     }
 
     #[test]

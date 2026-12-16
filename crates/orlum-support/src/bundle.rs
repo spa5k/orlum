@@ -525,9 +525,10 @@ fn render_enumeration_only_notes(
     let _ = writeln!(out, "- Host OS: `{}` ({})", doc.host.os, doc.host.arch);
     let _ = writeln!(
         out,
-        "- Known to Orlum: `{}` (driver: `{}`)",
+        "- Known to Orlum: `{}` (driver: `{}`, status: `{}`)",
         doc.orlum.known,
-        doc.orlum.driver.as_deref().unwrap_or("none")
+        doc.orlum.driver.as_deref().unwrap_or("none"),
+        doc.orlum.status.as_deref().unwrap_or("none")
     );
     let _ = writeln!(
         out,

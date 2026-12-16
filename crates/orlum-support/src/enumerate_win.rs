@@ -12,8 +12,8 @@ use std::mem::size_of;
 
 use orlum_core::Result;
 use orlum_core::hex;
-use orlum_drivers::Candidate;
 use orlum_drivers::hid::{HID_DETECTORS, HidCandidate, scan_candidates};
+use orlum_drivers::{Candidate, Stability};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_PropertyW, CM_Get_Device_IDW, CM_Get_Device_Interface_PropertyW, CM_Get_Parent,
     CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW, CONFIGRET, CR_BUFFER_SMALL, CR_SUCCESS,
@@ -125,15 +125,27 @@ fn inspect_candidate(cand: &HidCandidate) -> RawEnumeratedDevice {
 
     // Passive match against Orlum's registered HID detectors (never calls `open`).
     let wrapped = Candidate::Hid(cand.clone());
-    let matched_driver = HID_DETECTORS
-        .iter()
-        .copied()
-        .find(|d| d.matches(&wrapped))
-        .map(|d| d.name().to_owned());
+    // A verified driver is on by default, so it is named before an experimental one that
+    // also matches, as the daemon picks it unless the user switched the other one on.
+    let matching = || {
+        HID_DETECTORS
+            .iter()
+            .copied()
+            .filter(|d| d.matches(&wrapped))
+    };
+    let matched = matching()
+        .find(|d| d.stability() == Stability::Verified)
+        .or_else(|| matching().next());
     let orlum = OrlumInfo {
-        known: matched_driver.is_some(),
-        driver: matched_driver,
-        status: None,
+        known: matched.is_some(),
+        driver: matched.map(|d| d.name().to_owned()),
+        status: matched.map(|d| {
+            match d.stability() {
+                Stability::Verified => "verified",
+                Stability::Experimental => "experimental",
+            }
+            .to_owned()
+        }),
     };
 
     let mut bcd_device: Option<String> = None;

@@ -1,0 +1,67 @@
+name: Driver report
+description: Tell us whether an experimental driver works on your device
+labels: ["driver-report"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Most Orlum drivers were written from protocol notes and have never run on the real
+        device. A report from someone who owns one is what moves a driver from experimental to
+        verified. Reports that something does **not** work are just as useful.
+
+  - type: input
+    id: device
+    attributes:
+      label: Vendor and model
+      description: The full product name.
+    validations:
+      required: true
+
+  - type: textarea
+    id: enumerate
+    attributes:
+      label: The device's line in `orlum support enumerate`
+      description: It holds the VID:PID and the driver name. The command sends nothing to any device.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Orlum version
+      description: The output of `orlum --version`.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Everything I tried works
+        - Some things work
+        - Nothing happens
+        - It caused a problem with the device
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried and what you saw
+      description: >-
+        For example one plain color, a second color, an effect, single keys, battery level.
+        Say which lights were wrong, if any.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send
+      options:
+        - label: The vendor's lighting app was closed while I tested.
+          required: true
+        - label: I saw these results on the device myself.
+          required: true

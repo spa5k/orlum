@@ -367,9 +367,19 @@ pub fn embedded() -> &'static [Pack] {
     &EMBEDDED
 }
 
-/// Render every `[[example]]` of `pack` and compare it with the expected bytes.
+/// Render every `[[example]]` of `pack` and compare it with the expected bytes. A pack that
+/// sends lighting must have at least one; a pack of readings only has nothing to render.
 pub fn check_examples(pack: &Pack) -> Vec<PackProblem> {
     let mut out = Vec::new();
+    if pack.examples.is_empty() && (pack.direct.is_some() || !pack.modes.is_empty()) {
+        out.push(PackProblem {
+            file: pack.source.clone(),
+            field: Some("example".to_owned()),
+            message: "a pack with [direct] or [[mode]] needs at least one [[example]] with the \
+                      bytes the device expects"
+                .to_owned(),
+        });
+    }
     for (i, ex) in pack.examples.iter().enumerate() {
         let field = format!("example[{i}]");
         let problem = |message: String| PackProblem {
@@ -461,8 +471,15 @@ pub fn load_user_dir(dir: &Path) -> (Vec<Pack>, Vec<PackProblem>) {
                 ),
             }),
             Ok(pack) => {
-                taken.insert(pack.id.clone());
-                packs.push(pack);
+                // The same check as `orlum dev pack check`: a pack whose own test vectors
+                // fail does not reach a device.
+                let failed = check_examples(&pack);
+                if failed.is_empty() {
+                    taken.insert(pack.id.clone());
+                    packs.push(pack);
+                } else {
+                    problems.extend(failed);
+                }
             }
             Err(p) => problems.push(p),
         }
