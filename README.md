@@ -29,7 +29,7 @@ The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 
 > **Unsigned binaries:** MVP releases ship as unsigned `.zip` archives (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
 
-1. **Download and verify the checksum.** Download `orlum-<tag>-windows-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/spa5k/lightsmith/releases), then verify the archive hash in PowerShell:
+1. **Download and verify the checksum.** Download `orlum-<tag>-windows-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/spa5k/orlum/releases), then verify the archive hash in PowerShell:
 
    ```pwsh
    Get-FileHash .\orlum-v0.1.0-windows-x64.zip -Algorithm SHA256
