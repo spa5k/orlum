@@ -27,9 +27,9 @@ pub(crate) enum DriverCommand {
         all: bool,
     },
 
-    /// Switch a driver on, without a restart. Experimental drivers are off until you do: they
-    /// have not been tested on real hardware. Needs an elevated terminal when Orlum runs as a
-    /// service.
+    /// Switch a driver on, without a restart. All drivers are on unless you switched them off;
+    /// a driver you name here also comes first for a device that several drivers know. Needs an
+    /// elevated terminal when Orlum runs as a service.
     Enable {
         /// Driver name, as `orlum driver list` shows it.
         name: String,

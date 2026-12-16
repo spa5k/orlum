@@ -14,8 +14,8 @@ use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
 };
 use orlum_drivers::{
-    Bus, Candidate, Claim, Detector, Device, DriversConfig, LiveGate, classify_open_error,
-    find_claim, gated_error,
+    Bus, Candidate, Claim, Detector, Device, DriversConfig, LiveGate, Stability,
+    classify_open_error, find_claim, gated_error,
 };
 use orlum_proto::types::{
     ClientInfo, ConnectedClient, DevicesRescanResult, LastChange, Notification, Warning,
@@ -200,7 +200,7 @@ impl Engine {
         if opts.instance.is_none() {
             if opts.config.buses.hid {
                 let mut hid = opts.config.hid.clone();
-                // User protocol packs are read only when `[drivers] user_packs = true`.
+                // User protocol packs are read unless `[drivers] user_packs = false`.
                 if opts.config.drivers.user_packs {
                     hid.user_packs_dir = Some(opts.paths.root().join("protocols"));
                 }
@@ -747,7 +747,7 @@ impl Engine {
             let mut all_identified = true;
             for cand in candidates {
                 // A device only a switched-off driver claims is published as `unsupported`
-                // with an opt-in hint and never opened (add-broad-device-support D1).
+                // with a hint and never opened (add-broad-device-support D1).
                 let (detector, allowed) = match find_claim(bus.as_ref(), &cand) {
                     Some(Claim::Open(d)) => (d, true),
                     Some(Claim::Gated(d)) => (d, false),
@@ -1008,6 +1008,10 @@ impl Engine {
         };
         let (shared, cmd_rx, wake_rx) = shared;
         shared.set_claim(claim);
+        shared.set_experimental(
+            detector.stability() == Stability::Experimental
+                || dev.as_ref().is_some_and(|d| d.experimental()),
+        );
         let id = shared.id.clone();
         if self.suspended.load(Ordering::SeqCst) {
             shared.set_suspended(true);

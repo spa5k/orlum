@@ -77,6 +77,13 @@ impl Known {
         }
     }
 
+    fn chosen_in(self, gate: &DriverGate) -> bool {
+        match self {
+            Self::Detector(d) => gate.prefers(d),
+            Self::Part(_) => self.allowed_by(gate),
+        }
+    }
+
     fn needs_restart(self) -> bool {
         match self {
             Self::Detector(d) => d.needs_restart(),
@@ -242,7 +249,8 @@ fn plan_switch(section: &DriversSection, driver: Known, enabled: bool) -> Driver
     if enabled {
         edit.disable_remove = Some(name.clone());
         edit.apply(&mut after);
-        if !driver.allowed_by(&after.gate()) {
+        // By name also when it is on by default: then it goes before other untested drivers.
+        if !driver.chosen_in(&after.gate()) {
             edit.enable_add = Some(name);
         }
     } else {

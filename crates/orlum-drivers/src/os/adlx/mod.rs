@@ -269,6 +269,10 @@ impl AmdGpuDevice {
 }
 
 impl Device for AmdGpuDevice {
+    fn experimental(&self) -> bool {
+        self.lighting.is_some()
+    }
+
     fn info(&self) -> &DeviceInfo {
         &self.info
     }

@@ -25,10 +25,10 @@ sensors-only NVML device:
 
 ```toml
 [sensors]
-nvapi = true                # default true
+nvapi = true                  # default true
 
 [drivers]
-enable = ["nvapi_illum"]    # or experimental = true
+# disable = ["nvapi_illum"]   # on by default
 ```
 
 The board-partner `model` text (below) also comes from NVAPI, so it is present only when the
@@ -215,7 +215,7 @@ driver.
 - Volatile only: writes target the active settings (`bDefault = 0`). The card's stored default
   is never written. No device-sync, firmware, flash or EEPROM function is resolved or called.
 - Nothing is written at open; the first write happens with the first frame.
-- Off by default (`nvapi_illum` is experimental); `[sensors] nvapi = false` also keeps the DLL
+- `orlum driver disable nvapi_illum` switches it off; `[sensors] nvapi = false` also keeps the DLL
   unloaded.
 
 ## Board partners (PCI subsystem vendor id)
@@ -279,7 +279,7 @@ Orlum does". In short:
 nvapi = true                  # default true
 
 [drivers]
-enable = ["gigabyte_gpu"]     # or experimental = true
+# disable = ["gigabyte_gpu"]  # on by default
 
 [gigabyte_gpu.layout]         # optional: correct or set a card's layout
 "1458:4183" = "gaming"

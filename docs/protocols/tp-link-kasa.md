@@ -1,8 +1,7 @@
 # TP-Link Kasa legacy protocol (port 9999)
 
-Driver: `kasa` (`crates/orlum-drivers/src/net/lights/kasa.rs`), experimental, off by
-default. Enable with `[kasa] enabled = true` and the driver gate (`[drivers] enable =
-["kasa"]`).
+Driver: `kasa` (`crates/orlum-drivers/src/net/lights/kasa.rs`), experimental. Its
+network search is off by default: set `[kasa] enabled = true`.
 
 ## Device identification
 

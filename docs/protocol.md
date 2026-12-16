@@ -183,14 +183,19 @@ HID bus is off and in standalone mode.
   to `enable`; `packs.remove` undoes the file and the entry. A trial is never written.
 - **Apply:** the change and a rescan run together. A device whose claim changed is closed and
   opened (`device.removed`, then `device.added`); every other device keeps its handle.
-- **End of a trial:** ten minutes after `packs.try`, `packs.remove`, another `packs.try`, the end
-  of the daemon, or three failed writes in a row on its device.
+- **End of a trial:** ten minutes after `packs.try`, `packs.remove`, another `packs.try`, or the end
+  of the daemon.
 - **Errors of `packs.try`**, all before anything is sent: `invalid_params` (the file, its test
-  vectors, a bootloader's USB id, or a report that the matched interface does not declare with
-  that id and length), `not_found` (no connected device matches), `already_exists` (a driver that
-  is on drives the device, or the id is taken), `unsupported` (no HID bus, or standalone mode).
+  vectors, or a bootloader's USB id), `not_found` (no connected device matches), `already_exists`
+  (the id is taken, or the device has a verified driver or one named in `enable`), `unsupported`
+  (no HID bus, or standalone mode).
 - Warning codes: `restart_required` (the driver takes full effect after a restart),
-  `driver_switched_off` (a built-in driver knows the device but is off).
+  `driver_switched_off` (a built-in driver knows the device but is off), `driver_replaced` (the pack
+  took the device from an untested driver), `undeclared_report` (the matched interface does not
+  declare a report of the pack with that id and length; it is sent all the same).
+- **Defaults:** experimental drivers are on (`[drivers] experimental = true`); verified drivers and
+  those in `enable` come first for a device that several know. `devices.list` and `devices.get`
+  carry `experimental: true` for a device whose driver is untested; the field is absent otherwise.
 
 ## Scenes (`profiles.set_meta`, scene metadata)
 

@@ -208,6 +208,9 @@ pub struct VirtualDeviceSpec {
     pub write_latency_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fault: Option<VirtualFault>,
+    /// Publish the device as one whose driver is untested.
+    #[serde(default)]
+    pub experimental: bool,
 }
 
 impl VirtualDeviceSpec {
@@ -235,6 +238,7 @@ impl VirtualDeviceSpec {
             open_delay_ms: 0,
             write_latency_ms: 0,
             fault: None,
+            experimental: false,
         }
     }
 }

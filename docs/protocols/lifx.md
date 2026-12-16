@@ -1,8 +1,7 @@
 # LIFX LAN protocol
 
-Driver: `lifx` (`crates/orlum-drivers/src/net/lights/lifx.rs`), experimental, off by
-default. Enable with `[lifx] enabled = true` and the driver gate (`[drivers] enable =
-["lifx"]`).
+Driver: `lifx` (`crates/orlum-drivers/src/net/lights/lifx.rs`), experimental. Its
+network search is off by default: set `[lifx] enabled = true`.
 
 ## Device identification
 

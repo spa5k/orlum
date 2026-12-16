@@ -717,7 +717,7 @@ async fn run_session(
         let enabled = enabled_backends(&config, loopback);
         if enabled.is_empty() {
             eprintln!(
-                "No SDK bridge is enabled. Run `orlum driver enable sdk_icue` (or another bridge driver) as administrator and restart Orlum."
+                "Every SDK bridge is switched off. Run `orlum driver enable sdk_icue` (or another bridge driver) as administrator and restart Orlum."
             );
             return Ok(());
         }

@@ -14,7 +14,7 @@ use super::Warning;
 pub enum DriverStability {
     /// On by default.
     Verified,
-    /// Not tested on real hardware; off until someone switches it on.
+    /// Not tested on real hardware. On by default; clients mark its devices.
     Experimental,
 }
 

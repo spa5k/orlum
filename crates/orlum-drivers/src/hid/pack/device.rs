@@ -12,7 +12,6 @@ use orlum_core::{
     ParamValue, Result, Rgb, Zone,
 };
 
-use super::guard::{self, Declared};
 use super::render::{self, Layout, Packet};
 use super::schema::{ReadKind, ScopeKind, WriteKind};
 use super::validate::mode_params;
@@ -48,8 +47,6 @@ pub(crate) struct PackHidDevice {
     /// id byte); `None` when the descriptor could not be read. Property requests are only
     /// written as output reports the collection declares.
     output_reports: Option<Vec<(u8, usize)>>,
-    /// The only reports a user pack may send; `None` for repository packs.
-    declared: Option<Declared>,
 }
 
 fn build_zone(z: &ZoneSpec) -> Result<Zone> {
@@ -141,7 +138,6 @@ impl PackHidDevice {
             touched: false,
             closed: false,
             output_reports: None,
-            declared: None,
         })
     }
 
@@ -153,13 +149,6 @@ impl PackHidDevice {
     #[must_use]
     pub(crate) fn with_output_reports(mut self, reports: Vec<(u8, usize)>) -> Self {
         self.output_reports = Some(reports);
-        self
-    }
-
-    /// Refuse every report that is not in `declared` (user packs).
-    #[must_use]
-    pub(crate) fn restricted_to(mut self, declared: Declared) -> Self {
-        self.declared = Some(declared);
         self
     }
 
@@ -185,9 +174,6 @@ impl PackHidDevice {
     }
 
     fn send(&mut self, p: &Packet) -> Result<()> {
-        if let Some(declared) = &self.declared {
-            guard::check_packet(self.pack, p.write, &p.bytes, declared)?;
-        }
         self.touched = true;
         match p.write {
             WriteKind::Output => {

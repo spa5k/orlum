@@ -1,5 +1,8 @@
 # Design
 
+> Changed on 2026-12-17, after the first build: see "More devices first" below. It replaces
+> what D3, D4 and the table say about failed writes, declared reports and drivers that are off.
+
 ## What happened before
 
 "Add support for my keyboard", on an installed Orlum:
@@ -92,14 +95,34 @@ Made by the owner on 2026-12-16:
 Still a recommendation: a pack must name its source in `notes`. The text cannot be checked, so
 Orlum shows it to the user without pretending to verify it.
 
+## More devices first
+
+Decided by the owner on 2026-12-17: support for many devices comes before caution, and nobody
+should need a command line to see a device that Orlum knows.
+
+- **Every experimental driver is on by default.** `[drivers] experimental` defaults to true, and so
+  does `user_packs`. This includes graphics card, memory and motherboard bus, Corsair cooling
+  controller and SDK bridge drivers. Sources that search the network or need another program (network
+  lights, Hue, OpenRGB, SMBus) keep their own section in `config.toml`.
+- **The app and the CLI say so.** `DeviceSummary.experimental` marks such a device; the app shows
+  "Experimental" on it and a note on its page.
+- **A verified driver comes first** for a device that several know, then one named in `enable`, then
+  the untested ones. A driver named by a person is preferred over one that is on only by default.
+- **An undeclared report is a warning**, not a refusal. Windows rejects most of them anyway, and
+  the descriptor is not always right.
+- **A pack takes over from an untested driver** that is on only by default.
+- **A trial does not end after failed writes.** Ten minutes are enough.
+- **A sister model's layout may be tried unchanged**, with the user's word.
+
+What stays: no firmware, bootloader or save command, no invented bytes, the ten-minute trial, and
+the administrator step.
+
 ## As built
 
 Where the code differs from the plan above, and why:
 
 - **The bootloader list is in `orlum-core`**, not `orlum-drivers`: `orlum-support` uses the drivers
   only on Windows, and it needs the list everywhere.
-- **Any driver that is on refuses a trial**, not only a verified one. Two drivers on one device is
-  wrong whatever their status, and the way out is one command (`orlum driver disable`).
 - **`drivers.list` and `packs.list` were added.** Without them neither an agent nor the app can
   show what is on.
 - **Built-in packs come before user packs** in the table, so a kept pack cannot take over a device
@@ -113,7 +136,7 @@ Where the code differs from the plan above, and why:
 
 ## Risks
 
-- **A bad pack upsets a device.** Declared reports only, a trial that ends by itself, no flash
-  writes. Unplugging ends it in nearly every case.
+- **A bad pack or an untested driver upsets a device.** A trial that ends by itself, no flash
+  writes, `orlum driver disable`. Unplugging ends it in nearly every case.
 - **A keyboard stops typing during a trial.** The trial ends without any input.
 - **Reload races with a scan.** The swap happens under the existing `rescan_lock`.

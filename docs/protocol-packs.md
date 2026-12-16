@@ -14,20 +14,14 @@ anything the format below cannot say needs a code driver instead.
 - User packs are added while Orlum runs, with `orlum pack try` and `orlum pack keep` (see
   [Try a pack](#try-a-pack)). Kept packs live in `<data_root>\protocols\*.toml`
   (`%ProgramData%\Orlum\protocols\` for the service). You can also put a file there yourself;
-  the folder is read at start, only when `config.toml` says:
-
-  ```toml
-  [drivers]
-  user_packs = true
-  ```
+  the folder is read at start, unless `config.toml` has `user_packs = false` under `[drivers]`.
 
   A user pack is always experimental, whatever its `status`. A user pack that fails to
   load is skipped and shows up as a `pack_rejected` warning (`orlum status`); the other
   packs still load. A user pack may not reuse the id of a built-in pack or of another user
   pack.
-- Every pack driver is gated like any other driver: an experimental pack does nothing until
-  `[drivers]` allows experimental drivers or names the pack id (the pack id is the driver
-  name).
+- Packs are switched on and off like any other driver; the pack id is the driver name. Experimental
+  packs are on by default, and their devices are marked as experimental.
 
 Check a pack with:
 
@@ -59,23 +53,21 @@ is restarted, and other devices keep running. In the Windows app, **Devices > Ad
 pack on trial with its source, the time left, and Keep and Remove, so you can decide there as well;
 Windows asks for administrator permission then.
 
-A trial lives in memory only. It ends after ten minutes, on `pack remove`, when Orlum stops, or
-when three writes to the device fail in a row. One pack can be on trial at a time; trying another
-one replaces it.
+A trial lives in memory only. It ends after ten minutes, on `pack remove`, or when Orlum stops.
+One pack can be on trial at a time; trying another one replaces it.
 
 `pack try` refuses a pack, before anything is sent, when:
 
 - the file does not pass `pack check`;
 - no connected device matches it;
-- the matched interface does not declare a report the pack can send, with the same report id and
-  the same length. Windows would pad or cut a report of another length. The error names the
-  report and the ones that are declared;
-- a driver that is on already drives the device (`orlum driver disable <driver>` first if you
-  want to compare);
-- it names the USB id of a known bootloader.
+- a verified driver, or one that you switched on by name, drives the device (`orlum driver disable
+  <driver>` first if you want to compare). From an untested driver that is only on by default, the
+  pack takes the device over, with a `driver_replaced` warning;
+- it names the USB id of a known bootloader. Such a file is not loaded from the folder either.
 
-The last two checks of the file also hold for a pack that you put in the folder yourself: with a
-bootloader's USB id it is not loaded, and with an undeclared report its device stays closed.
+A report that the matched interface does not declare, with the same id and length, gives an
+`undeclared_report` warning that names it and the ones that are declared. The pack runs all the
+same. Windows often rejects such a report, so look there first when the lights do not change.
 
 ## Safety rules
 

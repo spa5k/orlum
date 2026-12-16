@@ -33,6 +33,13 @@ public sealed record DeviceTrouble(string What, string Fix)
 /// </summary>
 public static class DeviceListWording
 {
+    /// <summary>The label of a device whose driver nobody has confirmed on real hardware.</summary>
+    public const string ExperimentalLabel = "Experimental";
+
+    /// <summary>What <see cref="ExperimentalLabel"/> means, on the device's page.</summary>
+    public const string ExperimentalText =
+        "Orlum's support for this device is new and nobody has confirmed it yet. Some things may not work or look wrong.";
+
     /// <summary>Kinds that sit inside the PC, which nobody can unplug and plug back in.</summary>
     public static bool IsInsidePc(string kind) => kind is DeviceKinds.Motherboard or DeviceKinds.Dram or DeviceKinds.Gpu
         or DeviceKinds.Cooler or DeviceKinds.FanHub or DeviceKinds.System;

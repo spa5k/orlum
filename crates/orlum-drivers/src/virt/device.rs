@@ -24,6 +24,7 @@ pub struct VirtualDevice {
     values: BTreeMap<String, ParamValue>,
     opened: Instant,
     salt: u64,
+    experimental: bool,
 }
 
 impl VirtualDevice {
@@ -50,7 +51,15 @@ impl VirtualDevice {
             values,
             opened: Instant::now(),
             salt,
+            experimental: false,
         }
+    }
+
+    /// Publish the device as one whose driver is untested.
+    #[must_use]
+    pub(crate) fn with_experimental(mut self, yes: bool) -> Self {
+        self.experimental = yes;
+        self
     }
 
     fn simulate_latency(&self) {
@@ -79,6 +88,10 @@ impl VirtualDevice {
 }
 
 impl Device for VirtualDevice {
+    fn experimental(&self) -> bool {
+        self.experimental
+    }
+
     fn info(&self) -> &DeviceInfo {
         &self.info
     }

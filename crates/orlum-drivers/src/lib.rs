@@ -135,6 +135,12 @@ pub trait Device: Send {
         None
     }
 
+    /// Whether something in this device is untested although its driver is verified, e.g. the
+    /// lights of a graphics card whose readings are. Defaults to no.
+    fn experimental(&self) -> bool {
+        false
+    }
+
     /// Cleanly close the device handle.
     fn close(&mut self) -> Result<()>;
 }
@@ -254,14 +260,16 @@ impl Candidate {
 pub enum Stability {
     /// Confirmed on real hardware by a maintainer or the owner. On by default.
     Verified,
-    /// Written from protocol notes only. Off until the user opts in through `[drivers]`.
+    /// Written from protocol notes only. On by default, and marked experimental
+    /// in every client.
     Experimental,
 }
 
 /// Which drivers may open devices (the `[drivers]` section of config.toml).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DriverGate {
-    /// Allow every experimental driver.
+    /// Allow every experimental driver. A driver that is verified or enabled by name goes
+    /// before one that is on only because of this.
     pub experimental: bool,
     /// Experimental drivers allowed by name.
     pub enable: BTreeSet<String>,
@@ -289,14 +297,19 @@ impl DriverGate {
         }
     }
 
-    /// Whether `detector` may open devices. A detector that
-    /// [requires enabling by name](Detector::requires_enable_by_name) counts only an
-    /// explicit `enable` entry, never the blanket `experimental` switch.
+    /// Whether the driver is on for another reason than the default for experimental ones.
+    fn chosen(&self, name: &str, stability: Stability) -> bool {
+        stability == Stability::Verified || self.enable.contains(name)
+    }
+
+    /// Whether `detector` is allowed and goes before drivers that are on only by default.
+    pub fn prefers(&self, detector: &dyn Detector) -> bool {
+        self.allows(detector) && self.chosen(detector.name(), detector.stability())
+    }
+
+    /// Whether `detector` may open devices.
     pub fn allows(&self, detector: &dyn Detector) -> bool {
         let name = detector.name();
-        if detector.requires_enable_by_name() {
-            return !self.disable.contains(name) && self.enable.contains(name);
-        }
         self.allows_named(name, detector.stability())
     }
 }
@@ -330,12 +343,6 @@ pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
     let name = detector.name();
     let what = id.map_or_else(|| "this device".to_owned(), |id| format!("device '{id}'"));
     let (why, how) = match detector.stability() {
-        Stability::Experimental if detector.requires_enable_by_name() => (
-            format!("the driver '{name}' for {what} is experimental and switched off"),
-            format!(
-                "The '{name}' driver writes to the motherboard SMBus and has not been tested on real hardware. It must be enabled by name: `experimental = true` does not switch it on. To try it, run `orlum driver enable {name}` as administrator. Nothing was sent to the device."
-            ),
-        ),
         Stability::Experimental => (
             format!("the driver '{name}' for {what} is experimental and switched off"),
             format!(
@@ -363,12 +370,6 @@ pub trait Detector: Sync {
     /// only when the bus's [`DriverGate`] allows them.
     fn stability(&self) -> Stability {
         Stability::Verified
-    }
-
-    /// Whether only an explicit `[drivers] enable = ["<name>"]` entry switches this driver
-    /// on; the blanket `[drivers] experimental = true` does not (SMBus write drivers).
-    fn requires_enable_by_name(&self) -> bool {
-        false
     }
 
     /// Cheap check whether this detector claims `c`.
@@ -470,7 +471,8 @@ pub fn find_detector(bus: &dyn Bus, c: &Candidate) -> Option<&'static dyn Detect
 /// Which detector claims a candidate, and whether it may open it.
 #[derive(Clone, Copy)]
 pub enum Claim {
-    /// The first matching detector the gate allows.
+    /// The first matching detector the gate [prefers](DriverGate::prefers), or else the first
+    /// one it allows.
     Open(&'static dyn Detector),
     /// No allowed detector matches; this is the first switched-off one that does. The device
     /// is published as `unsupported` with [`gated_error`] and never opened.
@@ -480,17 +482,24 @@ pub enum Claim {
 /// Match `c` against the bus's detector table in order, honouring the bus's [`DriverGate`].
 pub fn find_claim(bus: &dyn Bus, c: &Candidate) -> Option<Claim> {
     let gate = bus.gate();
+    let mut by_default = None;
     let mut gated = None;
     for d in bus.detectors().iter().copied() {
         if !d.matches(c) {
             continue;
         }
-        if gate.allows(d) {
+        if gate.prefers(d) {
             return Some(Claim::Open(d));
         }
-        gated.get_or_insert(d);
+        if gate.allows(d) {
+            by_default.get_or_insert(d);
+        } else {
+            gated.get_or_insert(d);
+        }
     }
-    gated.map(Claim::Gated)
+    by_default
+        .map(Claim::Open)
+        .or_else(|| gated.map(Claim::Gated))
 }
 
 /// Failure recorded during bus scanning or candidate opening.
@@ -701,9 +710,6 @@ impl DriversConfig {
 struct GatedBus {
     inner: Box<dyn Bus>,
     gate: LiveGate,
-    /// SMBus write drivers count only explicit `enable` entries (their detectors also say so
-    /// through `requires_enable_by_name`).
-    by_name_only: bool,
 }
 
 impl Bus for GatedBus {
@@ -729,14 +735,7 @@ impl Bus for GatedBus {
     }
 
     fn gate(&self) -> Arc<DriverGate> {
-        let gate = self.gate.get();
-        if self.by_name_only && gate.experimental {
-            return Arc::new(DriverGate {
-                experimental: false,
-                ..(*gate).clone()
-            });
-        }
-        gate
+        self.gate.get()
     }
 
     fn set_change_notifier(&self, notify: Arc<dyn Fn() + Send + Sync>) {
@@ -750,14 +749,9 @@ pub fn buses(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     buses_ungated(cfg)
         .into_iter()
         .map(|inner| {
-            #[cfg(feature = "smbus")]
-            let by_name_only = inner.name() == smbus::BUS;
-            #[cfg(not(feature = "smbus"))]
-            let by_name_only = false;
             Box::new(GatedBus {
                 inner,
                 gate: cfg.gate.clone(),
-                by_name_only,
             }) as Box<dyn Bus>
         })
         .collect()
@@ -919,6 +913,35 @@ mod gate_tests {
         // A gate replaced later counts for the next claim.
         bus.gate.set(DriverGate::default());
         assert!(matches!(find_claim(&bus, &c), Some(Claim::Open(d)) if d.name() == "ver"));
+    }
+
+    /// What a fresh install has: untested drivers work, but never instead of one that is
+    /// verified or chosen.
+    #[test]
+    fn untested_drivers_come_last() {
+        static TABLE: &[&dyn Detector] = &[&EXP, &OTHER, &VER];
+        static ALONE: &[&dyn Detector] = &[&OTHER, &EXP];
+        let c = candidate();
+        let common = gate(true, &[], &[]);
+        assert!(common.allows(&EXP) && !common.prefers(&EXP));
+        let claimed = |table, gate: &DriverGate| {
+            let bus = FakeBus {
+                table,
+                gate: LiveGate::new(gate.clone()),
+            };
+            match find_claim(&bus, &c) {
+                Some(Claim::Open(d)) => d.name(),
+                _ => "none",
+            }
+        };
+        assert_eq!(claimed(TABLE, &common), "ver");
+        assert_eq!(claimed(ALONE, &common), "exp");
+        let mut chosen = common.clone();
+        chosen.enable.insert("exp".to_owned());
+        assert_eq!(claimed(TABLE, &chosen), "exp");
+        let mut off = common;
+        off.disable.insert("exp".to_owned());
+        assert_eq!(claimed(ALONE, &off), "none");
     }
 
     #[test]

@@ -261,7 +261,7 @@ fn standalone_has_no_bridges() {
 
 #[test]
 fn no_bridge_enabled_means_no_warning_and_no_attach() {
-    let e = engine(HostMode::Run, "");
+    let e = engine(HostMode::Run, "[drivers]\nexperimental = false\n");
     assert!(!e.warnings().iter().any(|w| w.code == "bridge_host_missing"));
     let h = host(7);
     match e
@@ -278,6 +278,11 @@ fn no_bridge_enabled_means_no_warning_and_no_attach() {
         .handle(&h, Request::BridgeAttach(attach_params()))
         .expect_err("disabled");
     assert_eq!(err.code(), ErrorCode::InvalidParams);
+    e.shutdown(Duration::from_secs(1));
+
+    // They are all on by default, and nobody who uses none is warned about a missing host.
+    let e = engine(HostMode::Run, "");
+    assert!(!e.warnings().iter().any(|w| w.code == "bridge_host_missing"));
     e.shutdown(Duration::from_secs(1));
 }
 

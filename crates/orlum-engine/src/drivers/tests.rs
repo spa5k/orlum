@@ -4,7 +4,6 @@
 //! detector table, the gate, the workers and the pack engine are the real ones.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,9 +15,9 @@ use orlum_drivers::transport::Transport;
 use orlum_drivers::{Bus, Candidate, Detector, DriverGate, LiveGate};
 use orlum_proto::session::{CallerPrivilege, RequestHandler};
 use orlum_proto::types::{
-    ClientInfo, ClientKind, DriversListParams, DriversSetParams, DriversSetResult, Notification,
-    PackIdParams, PackResult, PackState, PacksListParams, PacksRemoveResult, PacksTryParams,
-    Request, Response, SetColorParams, capabilities,
+    ClientInfo, ClientKind, DevicesListParams, DriversListParams, DriversSetParams,
+    DriversSetResult, Notification, PackIdParams, PackResult, PackState, PacksListParams,
+    PacksRemoveResult, PacksTryParams, Request, Response, SetColorParams, capabilities,
 };
 
 use super::packs::TRIAL;
@@ -31,14 +30,10 @@ type Written = Arc<Mutex<BTreeMap<String, Vec<Vec<u8>>>>>;
 struct FakeTransport {
     path: String,
     written: Written,
-    broken: Arc<AtomicBool>,
 }
 
 impl Transport for FakeTransport {
     fn write(&mut self, data: &[u8]) -> Result<usize> {
-        if self.broken.load(Ordering::SeqCst) {
-            return Err(Error::device_io("the fake device does not answer"));
-        }
         lock(&self.written)
             .entry(self.path.clone())
             .or_default()
@@ -141,7 +136,6 @@ expect = ["07 {cmd:02x} 01 02 03"]
 struct Rig {
     engine: Arc<Engine>,
     written: Written,
-    broken: Arc<AtomicBool>,
     root: std::path::PathBuf,
 }
 
@@ -175,15 +169,13 @@ fn rig_with(mode: HostMode, config: &str) -> Rig {
     assert!(warnings.is_empty(), "{warnings:?}");
 
     let written = Written::default();
-    let broken = Arc::new(AtomicBool::new(false));
     let opener: PackOpener = {
-        let (written, broken) = (Arc::clone(&written), Arc::clone(&broken));
+        let written = Arc::clone(&written);
         Arc::new(move |_, i: &HidInterface| {
             Ok((
                 Box::new(FakeTransport {
                     path: i.path.clone(),
                     written: Arc::clone(&written),
-                    broken: Arc::clone(&broken),
                 }) as Box<dyn Transport>,
                 Err(Error::unsupported("no descriptor in tests")),
             ))
@@ -225,7 +217,6 @@ fn rig_with(mode: HostMode, config: &str) -> Rig {
     Rig {
         engine,
         written,
-        broken,
         root,
     }
 }
@@ -349,12 +340,18 @@ fn switching_a_driver_reopens_only_its_devices_and_keeps_the_config_comments() {
         hint.is_some_and(|h| h.contains("orlum driver enable kept_pack")),
         "the hint names the command"
     );
-    assert_eq!(r.config(), CONFIG.replace("[\"kept_pack\"]", "[]"));
+    assert_eq!(
+        r.config(),
+        CONFIG.replace("[\"kept_pack\"]\n", "[]\ndisable = [\"kept_pack\"]\n")
+    );
 
     let on = r.set("kept_pack", true).expect("on");
     assert!(!on.previous && on.driver.enabled);
     assert_eq!(r.status(KEPT), Some(DeviceStatus::Ok));
-    assert_eq!(r.config(), CONFIG);
+    assert_eq!(
+        r.config(),
+        CONFIG.replace("\"kept_pack\"]\n", "\"kept_pack\"]\ndisable = []\n")
+    );
 
     // The other lamp kept its handle all the time.
     let same = r
@@ -367,11 +364,8 @@ fn switching_a_driver_reopens_only_its_devices_and_keeps_the_config_comments() {
 }
 
 #[test]
-fn a_blanket_switch_and_verified_drivers_use_the_disable_list() {
-    let r = rig_with(
-        HostMode::Run,
-        "[drivers]\nexperimental = true\nuser_packs = true\n",
-    );
+fn every_driver_is_on_by_default_and_can_be_switched_off() {
+    let r = rig_with(HostMode::Run, "");
     assert_eq!(r.status(KEPT), Some(DeviceStatus::Ok));
     r.set("kept_pack", false).expect("off");
     assert_eq!(r.status(KEPT), Some(DeviceStatus::Unsupported));
@@ -383,7 +377,8 @@ fn a_blanket_switch_and_verified_drivers_use_the_disable_list() {
     );
     r.set("kept_pack", true).expect("on");
     assert_eq!(r.status(KEPT), Some(DeviceStatus::Ok));
-    assert!(!r.config().contains("enable = "), "{}", r.config());
+    // Chosen by name, it goes before other untested drivers.
+    assert!(r.config().contains("enable = [\"kept_pack\"]"));
 }
 
 #[test]
@@ -399,7 +394,7 @@ fn unknown_drivers_are_not_found_and_the_list_names_the_known_ones() {
     assert!(find("kept_pack").enabled);
     assert_eq!(find("kept_pack").devices.len(), 1);
     assert!(find("lamparray").enabled);
-    assert!(!find("nzxt_hue2").enabled);
+    assert!(find("nzxt_hue2").enabled, "untested, and on by default");
     assert!(
         r.engine
             .capability_list()
@@ -567,14 +562,6 @@ fn a_pack_is_refused_before_anything_is_sent() {
         let all = format!("{} {}", e.message(), e.hint().unwrap_or_default());
         assert!(all.contains(says), "{all}");
     };
-    // A report the interface does not declare.
-    refused(
-        &good
-            .replace("len = 5", "len = 65")
-            .replace("01 02 03\"", "01 02 03 ..\""),
-        ErrorCode::InvalidParams,
-        "0x07 and 65 bytes",
-    );
     // Its own test vectors fail.
     refused(
         &good.replace("07 02 01", "07 02 ff"),
@@ -636,17 +623,54 @@ fn a_switched_off_driver_is_suggested() {
 }
 
 #[test]
-fn three_failed_writes_end_a_trial_but_not_a_kept_pack() {
+fn an_undeclared_report_is_a_hint_and_not_a_refusal() {
     let r = rig();
-    r.try_pack(&pack_text("new_pack", LAMP, 2)).expect("try");
-    r.broken.store(true, Ordering::SeqCst);
-    r.light(LAMP, "#010101");
-    r.light(KEPT, "#010101");
-    // The pack leaves the list first; its device is released right after.
-    eventually("the trial ends", || {
-        r.packs().len() == 1 && r.status(LAMP).is_none()
+    let text = pack_text("new_pack", LAMP, 2)
+        .replace("len = 5", "len = 65")
+        .replace("01 02 03\"", "01 02 03 ..\"");
+    let t = r.try_pack(&text).expect("try");
+    let w = t
+        .warnings
+        .iter()
+        .find(|w| w.code == "undeclared_report")
+        .expect("warned");
+    assert!(w.message.contains("0x07 and 65 bytes"), "{w:?}");
+    assert_eq!(r.status(LAMP), Some(DeviceStatus::Ok));
+    r.light(LAMP, "#010203");
+    eventually("the report is sent as written", || {
+        r.sent(LAMP).last().is_some_and(|p| p.len() == 65)
     });
-    assert_eq!(r.status(KEPT), Some(DeviceStatus::Error));
+}
+
+#[test]
+fn a_pack_takes_a_device_from_an_untested_driver_that_is_on_by_default() {
+    let r = rig_with(HostMode::Run, "");
+    assert_eq!(r.status(KEPT), Some(DeviceStatus::Ok));
+    let t = r.try_pack(&pack_text("new_pack", KEPT, 2)).expect("try");
+    assert!(
+        t.warnings
+            .iter()
+            .any(|w| w.code == "driver_replaced" && w.message.contains("'kept_pack'"))
+    );
+    let driver = |name: &str| {
+        r.engine
+            .read_devices()
+            .get(&lamp(KEPT))
+            .is_some_and(|d| d.driver == name)
+    };
+    assert!(driver("new_pack"));
+    r.remove("new_pack").expect("remove");
+    assert!(driver("kept_pack"), "it returns");
+    let Ok(Response::DevicesList(list)) = r.ask(Request::DevicesList(DevicesListParams::default()))
+    else {
+        panic!("list");
+    };
+    assert!(
+        list.devices
+            .iter()
+            .any(|d| d.id == lamp(KEPT) && d.experimental),
+        "clients can mark it"
+    );
 }
 
 #[test]

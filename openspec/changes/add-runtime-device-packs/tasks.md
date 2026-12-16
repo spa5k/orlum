@@ -23,3 +23,10 @@ Built on 2026-12-16. Open: 4.1, on real hardware.
 ## 4. Real hardware
 
 - [ ] 4.1 The owner turns a driver off and on, and tries a copy of a working pack under a new id, on a device of their choice.
+
+## 5. More devices first (2026-12-17)
+
+- [x] 5.1 Experimental drivers and user packs on by default; verified and named drivers come first. Verify with engine tests.
+- [x] 5.2 Undeclared reports warn, no limit on failed writes, a pack takes over from an untested driver. Verify with engine tests.
+- [x] 5.3 `DeviceSummary.experimental`, shown by the CLI and the app. Verify in the running app.
+- [x] 5.4 Docs, skill and playbook.

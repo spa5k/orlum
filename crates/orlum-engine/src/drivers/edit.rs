@@ -19,7 +19,7 @@ pub(super) struct DriversEdit {
     pub enable_remove: Option<String>,
     pub disable_add: Option<String>,
     pub disable_remove: Option<String>,
-    /// Set `user_packs = true`.
+    /// Turn `user_packs` on if the file has it off.
     pub user_packs: bool,
 }
 
@@ -77,7 +77,7 @@ pub(super) fn edit_drivers(text: &str, edit: &DriversEdit) -> Result<String> {
         Error::internal(format!("not valid TOML: {}", e.message().trim()))
     })?;
     if doc.get(TABLE).is_none() {
-        if edit.enable_add.is_none() && edit.disable_add.is_none() && !edit.user_packs {
+        if edit.enable_add.is_none() && edit.disable_add.is_none() {
             return Ok(doc.to_string());
         }
         doc.insert(TABLE, toml_edit::Item::Table(toml_edit::Table::new()));
@@ -98,20 +98,16 @@ pub(super) fn edit_drivers(text: &str, edit: &DriversEdit) -> Result<String> {
         edit.disable_add.as_deref(),
         edit.disable_remove.as_deref(),
     )?;
-    if edit.user_packs && table.get("user_packs").and_then(toml_edit::Item::as_bool) != Some(true) {
-        match table
+    // It is on unless the file says otherwise.
+    if edit.user_packs
+        && let Some(v) = table
             .get_mut("user_packs")
             .and_then(toml_edit::Item::as_value_mut)
-        {
-            Some(v) => {
-                let decor = v.decor().clone();
-                *v = toml_edit::Value::from(true);
-                *v.decor_mut() = decor;
-            }
-            None => {
-                table.insert("user_packs", toml_edit::value(true));
-            }
-        }
+        && v.as_bool() != Some(true)
+    {
+        let decor = v.decor().clone();
+        *v = toml_edit::Value::from(true);
+        *v.decor_mut() = decor;
     }
     Ok(doc.to_string())
 }
@@ -222,7 +218,7 @@ mod tests {
         let out = edit_drivers("[drivers]\nuser_packs = false # no packs\n", &edit).expect("edit");
         assert_eq!(out, "[drivers]\nuser_packs = true # no packs\n");
         let out = edit_drivers("", &edit).expect("edit");
-        assert_eq!(out, "[drivers]\nuser_packs = true\n");
+        assert_eq!(out, "", "it is on without an entry");
     }
 
     #[test]

@@ -566,6 +566,10 @@ impl GpuDevice {
 }
 
 impl Device for GpuDevice {
+    fn experimental(&self) -> bool {
+        !matches!(self.lighting, GpuLighting::None)
+    }
+
     fn info(&self) -> &DeviceInfo {
         &self.info
     }

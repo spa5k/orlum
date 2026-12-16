@@ -56,6 +56,16 @@ public sealed class Phase2DtoTests
         """;
 
     [Fact]
+    public void ADeviceIsExperimentalOnlyWhenTheServiceSaysSo()
+    {
+        Assert.False(JsonSerializer.Deserialize<DeviceSummary>(DeviceSample, Json)!.Experimental);
+
+        var sample = Node(DeviceSample);
+        sample["experimental"] = true;
+        Assert.True(sample.Deserialize<DeviceSummary>(Json)!.Experimental);
+    }
+
+    [Fact]
     public void DeviceSummary_reads_daemon_sample_with_phase2_fields()
     {
         var d = JsonSerializer.Deserialize<DeviceSummary>(DeviceSample, Json)!;

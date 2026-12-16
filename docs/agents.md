@@ -735,7 +735,8 @@ A non-elevated call against the service fails with `permission_denied`, reason
 
 ## Switch a driver or add a device
 
-`orlum driver enable <name>` switches on a driver that is off, and `orlum pack try <file>` runs a
+Experimental drivers are on by default; their devices carry `"experimental": true`.
+`orlum driver disable|enable <name>` switches a driver off and on, and `orlum pack try <file>` runs a
 protocol pack for ten minutes. Both work without a restart. There is **no MCP tool** for them, on
 purpose: they let untested code talk to hardware, and against the Windows service they need an
 elevated terminal. Give the user the command. The `orlum-add-device` skill (`orlum skill install`)
