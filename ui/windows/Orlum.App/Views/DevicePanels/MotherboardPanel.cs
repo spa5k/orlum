@@ -50,7 +50,7 @@ internal sealed class MotherboardPanel : DevicePanel
 
         public required SettingsExpanderRow Row { get; init; }
 
-        public required StripView Strip { get; init; }
+        public required LedStripPreview Strip { get; init; }
 
         /// <summary>The catalog's connector on the picture, if the board is known.</summary>
         public CatalogConnector? OnPicture { get; init; }
@@ -142,7 +142,7 @@ internal sealed class MotherboardPanel : DevicePanel
 
     private SettingsExpanderRow BuildConnector(ZoneSummary zone)
     {
-        var strip = new StripView(compact: true) { Width = 180, VerticalAlignment = VerticalAlignment.Center };
+        var strip = new LedStripPreview { Width = 180, VerticalAlignment = VerticalAlignment.Center };
         var onPicture = PictureConnector(zone.Name);
         var name = ConnectorName(zone.Name);
         var row = new SettingsExpanderRow
@@ -247,7 +247,8 @@ internal sealed class MotherboardPanel : DevicePanel
 
     private SettingsRow WrongCountRow()
     {
-        var row = SettingsRow.Link("Wrong number of lights?", "How to set the real number", Glyphs.Help, () => ShowWrongCountAsync().SafeFireAndForget("Light count help"));
+        var row = SettingsRow.Link("Wrong number of lights?", "How to set the real number", Glyphs.Help, () =>
+            LightCountHelp.Show(Context.Owner, Device, ConnectorName, "Lights plugged into the board can't", "Count the lights, or look the number up on the box."));
         return row;
     }
 
@@ -486,81 +487,6 @@ internal sealed class MotherboardPanel : DevicePanel
             _finding = false;
             UpdateLook();
         }
-    }
-
-    // ------------------------------------------------------------------ "Wrong number of lights?"
-
-    /// <summary>The copyable resize command for one connector, with a placeholder for the count.</summary>
-    internal static string ResizeCommand(string deviceId, string zone) => $"orlum zone resize \"{deviceId}\" \"{zone}\" <number of lights>";
-
-    private async Task ShowWrongCountAsync()
-    {
-        var device = Device;
-        var content = new StackPanel { Spacing = 12, MaxWidth = 560 };
-        content.Children.Add(Paragraph(
-            "Lights plugged into the board can't tell your PC how many lights they have, so Orlum starts with a typical number. "
-            + "If colours or effects don't line up, set the real number from a terminal opened as administrator. "
-            + "Count the lights, or look the number up on the box."));
-        if (App.Capabilities.HasZoneResize)
-        {
-            content.Children.Add(Paragraph("Copy the command for the connector, replace <number of lights> with the real number, and run it. This page updates by itself."));
-            foreach (var zone in device.Zones)
-            {
-                content.Children.Add(CommandBlock(device.Id, zone));
-            }
-        }
-        else
-        {
-            content.Children.Add(Paragraph("The Orlum service on this PC is too old to change light counts. Update Orlum first."));
-        }
-        var dialog = new ContentDialog
-        {
-            XamlRoot = Context.Owner.XamlRoot,
-            Title = "Wrong number of lights?",
-            Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-            CloseButtonText = "Close",
-            DefaultButton = ContentDialogButton.Close,
-            RequestedTheme = Context.Owner.ActualTheme,
-        };
-        try
-        {
-            await dialog.ShowAsync();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Showing the light count help", ex); // e.g. another dialog is already open
-        }
-    }
-
-    private static TextBlock Paragraph(string text) =>
-        new() { Text = text, TextWrapping = TextWrapping.Wrap, Style = UiFactory.S(Res.TextStyle.Body) };
-
-    private StackPanel CommandBlock(string deviceId, ZoneSummary zone)
-    {
-        var name = ConnectorName(zone.Name);
-        var command = ResizeCommand(deviceId, zone.Name);
-        var box = new TextBox { Text = command, IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas"), TextWrapping = TextWrapping.Wrap };
-        AutomationProperties.SetName(box, $"Command for {name}");
-        var copy = new Button { Content = "Copy", VerticalAlignment = VerticalAlignment.Top };
-        AutomationProperties.SetName(copy, $"Copy the command for {name}");
-        copy.Click += (_, _) =>
-        {
-            var package = new DataPackage();
-            package.SetText(command);
-            Clipboard.SetContent(package);
-            App.Shell.Announce($"Copied the command for {name}");
-            copy.Content = "Copied";
-        };
-        var line = new Grid { ColumnSpacing = 8 };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.Children.Add(box);
-        Grid.SetColumn(copy, 1);
-        line.Children.Add(copy);
-        var block = new StackPanel { Spacing = 4 };
-        block.Children.Add(new TextBlock { Text = $"{name} (now {BoardConnectors.LightCount(zone.LedCount)})", Style = UiFactory.S(Res.TextStyle.Label) });
-        block.Children.Add(line);
-        return block;
     }
 
     protected override void Dispose(bool disposing)

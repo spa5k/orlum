@@ -20,6 +20,17 @@ public sealed class DeviceSectionPlannerTests
         Assert.Empty(plan.Sections);
         Assert.Equal("In use by another app", plan.EmptyOrStatusState!.Title);
         Assert.Equal("Close Other App", plan.EmptyOrStatusState.Hint);
+        Assert.DoesNotContain("Close Other App", plan.EmptyOrStatusState.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NotResponding_SaysWhatToDoAndNamesTheKind()
+    {
+        var plan = DeviceSectionPlanner.Plan(DeviceKinds.LedStrip, DeviceStatus.Error, "injected write failure", [Zone("z", 3)], []);
+        Assert.Equal("Not responding", plan.EmptyOrStatusState!.Title);
+        Assert.Contains("light strip", plan.EmptyOrStatusState.Message, StringComparison.Ordinal);
+        Assert.Contains("plug it back in", plan.EmptyOrStatusState.Message, StringComparison.Ordinal);
+        Assert.Equal("injected write failure", plan.EmptyOrStatusState.Hint);
     }
 
     [Fact]
