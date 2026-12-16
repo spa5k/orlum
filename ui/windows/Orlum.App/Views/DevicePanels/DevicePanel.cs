@@ -26,6 +26,9 @@ internal interface IDevicePanel : IDisposable
     /// <summary>Show the small picture in the header; false when the panel draws the device itself.</summary>
     bool ShowsHeaderPicture { get; }
 
+    /// <summary>Show the battery in the header; false when the panel leads with the battery itself.</summary>
+    bool ShowsHeaderBattery { get; }
+
     /// <summary>The catalog shape to draw for this device, or null to keep what the catalog resolved.</summary>
     string? CatalogShape(CatalogDevice catalog);
 
@@ -138,9 +141,6 @@ internal sealed class DevicePanelMemory
     /// <summary>The mouse part shown under the picture.</summary>
     public string? MousePart { get; set; }
 
-    /// <summary>The headset tab shown.</summary>
-    public string HeadsetTab { get; set; } = HeadsetPanel.TabSound;
-
     /// <summary>The graphics card reading in the chart.</summary>
     public string? GpuChartId { get; set; }
 
@@ -178,6 +178,8 @@ internal abstract class DevicePanel : IDevicePanel
     public virtual double PictureHeight => 260;
 
     public virtual bool ShowsHeaderPicture => !ShowsPicture;
+
+    public virtual bool ShowsHeaderBattery => true;
 
     public virtual string? CatalogShape(CatalogDevice catalog) => null;
 
