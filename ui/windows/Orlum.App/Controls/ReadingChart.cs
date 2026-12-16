@@ -112,11 +112,11 @@ public sealed partial class ReadingChart : UserControl
         }
 
         var res = Application.Current.Resources;
-        var smallStyle = (Style)res["LsSmallTextStyle"];
-        var dividerBrush = ThemeBrushes.Resolve(this, "LsDividerBrush");
-        var accentBrush = ThemeBrushes.Resolve(this, "LsAccentBrush");
-        var accentSoftBrush = ThemeBrushes.Resolve(this, "LsAccentSoftBrush");
-        var solidBrush = ThemeBrushes.Resolve(this, "LsSolidBrush");
+        var smallStyle = (Style)res[Res.TextStyle.Small];
+        var dividerBrush = ThemeBrushes.Resolve(this, Res.Brush.Divider);
+        var accentBrush = ThemeBrushes.Resolve(this, Res.Brush.Accent);
+        var accentSoftBrush = ThemeBrushes.Resolve(this, Res.Brush.AccentSoft);
+        var solidBrush = ThemeBrushes.Resolve(this, Res.Brush.Solid);
 
         var (yMin, yMax) = ComputeAxisRange();
         var yMid = yMin + (yMax - yMin) / 2.0;

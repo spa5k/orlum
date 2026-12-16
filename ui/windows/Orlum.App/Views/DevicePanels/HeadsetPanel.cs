@@ -38,17 +38,13 @@ internal sealed class HeadsetPanel : DevicePanel
     {
     }
 
-    public override bool FactsBesidePicture => Built;
-
-    public override double ArtHeight => Built ? 230 : 300;
-
     public override string? CatalogShape(CatalogDevice catalog) => Shape;
 
     protected override bool Build(DevicePagePlan plan)
     {
         var device = Device;
         Art.ShowCallouts = false;
-        Context.HeroSide.Content = BuildFacts(device);
+        Context.Stage.Content = UiFactory.Surface(BuildFacts(device), new Thickness(16));
 
         List<PropertyEntry> Entries(DevicePageSection s) =>
             s.Properties.Select(p => App.Properties.GetEntry(device.Id, p.Id)).OfType<PropertyEntry>().ToList();
@@ -72,7 +68,7 @@ internal sealed class HeadsetPanel : DevicePanel
         }
         if (device.Zones.Count > 0)
         {
-            tabs.Add((TabLights, "Lights", Context.CreateLighting().Element));
+            tabs.Add((TabLights, "Lights", Context.CreateLighting().Section()));
             _sectionTabs["lighting"] = TabLights;
         }
         var more = new StackPanel();

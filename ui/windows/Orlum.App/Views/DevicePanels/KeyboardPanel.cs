@@ -46,7 +46,7 @@ internal sealed class KeyboardPanel : DevicePanel
     {
     }
 
-    public override bool DrawsStage => Built;
+    public override bool ShowsHeaderPicture => !Built;
 
     protected override bool Build(DevicePagePlan plan)
     {
@@ -69,7 +69,7 @@ internal sealed class KeyboardPanel : DevicePanel
         // Main column: what is painted (paint) or the lighting section (effect), then the keyboard's settings.
         var left = new StackPanel();
         _coloursBody = new StackPanel { Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
-        var coloursTitle = new TextBlock { Text = "Colours on the keyboard", Style = UiFactory.S("LsBodyStrongTextStyle") };
+        var coloursTitle = new TextBlock { Text = "Colours on the keyboard", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
         AutomationProperties.SetHeadingLevel(coloursTitle, AutomationHeadingLevel.Level2);
         var coloursPanel = new StackPanel();
         coloursPanel.Children.Add(coloursTitle);
@@ -83,7 +83,7 @@ internal sealed class KeyboardPanel : DevicePanel
         {
             if (section.Kind == DeviceSectionKind.Lighting)
             {
-                _lighting = Context.CreateLighting().Element;
+                _lighting = Context.CreateLighting().Section();
                 left.Children.Insert(0, _lighting);
                 Context.Register("lighting", "Lighting", _lighting);
                 continue;
@@ -205,8 +205,8 @@ internal sealed class KeyboardPanel : DevicePanel
         bar.Children.Add(clear);
         _paintBar = bar;
 
-        _keyHint = new TextBlock { Style = UiFactory.S("LsCaptionTextStyle"), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-        ThemeBrushes.Bind(_keyHint, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");
+        _keyHint = new TextBlock { Style = UiFactory.S(Res.TextStyle.Caption), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        ThemeBrushes.Bind(_keyHint, TextBlock.ForegroundProperty, Res.Brush.TextTertiary);
 
         var stage = new StackPanel { Spacing = 14 };
         stage.Children.Add(top);
@@ -361,9 +361,9 @@ internal sealed class KeyboardPanel : DevicePanel
         {
             var ids = group.Select(g => g.Key).ToList();
             var dot = new Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(UiFactory.Hex(group.Key)), StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
-            ThemeBrushes.Bind(dot, Shape.StrokeProperty, "LsCardStrokeBrush");
+            ThemeBrushes.Bind(dot, Shape.StrokeProperty, Res.Brush.CardStroke);
             var name = ColorNames.Describe(group.Key);
-            var text = new TextBlock { Text = name, Style = UiFactory.S("LsBodyTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+            var text = new TextBlock { Text = name, Style = UiFactory.S(Res.TextStyle.Body), VerticalAlignment = VerticalAlignment.Center };
             var count = UiFactory.Caption(ids.Count == 1 ? KeyboardLayouts.SpokenName(ids[0]) : $"{ids.Count} keys");
             count.VerticalAlignment = VerticalAlignment.Center;
             var choose = new Button { Content = "Choose", Padding = new Thickness(10, 3, 10, 4), MinHeight = 0 };

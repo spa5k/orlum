@@ -35,30 +35,30 @@ public static class UiFactory
             Child = child,
             Padding = padding,
             BorderThickness = new Thickness(1),
-            CornerRadius = (CornerRadius)Application.Current.Resources["LsCardCornerRadius"],
+            CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius],
         };
-        ThemeBrushes.Bind(b, Border.BackgroundProperty, "LsCardBrush");
-        ThemeBrushes.Bind(b, Border.BorderBrushProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(b, Border.BackgroundProperty, Res.Brush.Card);
+        ThemeBrushes.Bind(b, Border.BorderBrushProperty, Res.Brush.CardStroke);
         return b;
     }
 
     /// <summary>A small upper-case label ("BATTERY") in the tertiary text colour.</summary>
     public static TextBlock SmallLabel(string text)
     {
-        var label = new TextBlock { Text = text, Style = S("LsSmallTextStyle"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");
+        var label = new TextBlock { Text = text, Style = S(Res.TextStyle.Small), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, Res.Brush.TextTertiary);
         return label;
     }
 
     /// <summary>A caption in the secondary text colour.</summary>
     public static TextBlock Caption(string? text = null)
     {
-        var caption = new TextBlock { Style = S("LsCaptionTextStyle") };
+        var caption = new TextBlock { Style = S(Res.TextStyle.Caption) };
         if (text is not null)
         {
             caption.Text = text;
         }
-        ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         return caption;
     }
 
@@ -85,7 +85,7 @@ public static class UiFactory
     {
         var l = SmallLabel(label);
         AutomationProperties.SetAccessibilityView(l, AccessibilityView.Raw);
-        var value = new TextBlock { Style = S("LsBigNumberTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        var value = new TextBlock { Style = S(Res.TextStyle.BigNumber), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         var note = Caption();
         note.TextTrimming = TextTrimming.CharacterEllipsis;
         var block = new StackPanel();
@@ -173,7 +173,7 @@ public static class UiFactory
     public static Button Swatch(string name, string hex, Action onClick)
     {
         var dot = new Ellipse { Width = 24, Height = 24, Fill = new SolidColorBrush(Hex(hex)), StrokeThickness = 1 };
-        ThemeBrushes.Bind(dot, Shape.StrokeProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(dot, Shape.StrokeProperty, Res.Brush.CardStroke);
         var b = new Button
         {
             Content = dot,
@@ -200,7 +200,7 @@ public static class UiFactory
             CornerRadius = new CornerRadius(14),
             Background = new SolidColorBrush(Hex(hex)),
         };
-        ThemeBrushes.Bind(b, Control.BorderBrushProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(b, Control.BorderBrushProperty, Res.Brush.CardStroke);
         AutomationProperties.SetName(b, name);
         ToolTipService.SetToolTip(b, name);
         b.Click += (_, _) => onClick();
@@ -217,7 +217,7 @@ public static class UiFactory
                 continue;
             }
             var on = current is not null && string.Equals(hex, current, StringComparison.OrdinalIgnoreCase);
-            b.BorderBrush = on ? ThemeBrushes.Resolve(themeRoot, "LsTextPrimaryBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            b.BorderBrush = on ? ThemeBrushes.Resolve(themeRoot, Res.Brush.TextPrimary) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             AutomationProperties.SetItemStatus(b, on ? "In use" : "");
         }
     }
@@ -263,10 +263,34 @@ public static class UiFactory
         return b;
     }
 
+    /// <summary>A slider with its value in words before it, the way Windows Settings shows volume: the content of a setting row.</summary>
+    public static (StackPanel Panel, Slider Slider, TextBlock Value) ValueSlider(string name, double min, double max, double step)
+    {
+        var value = new TextBlock { Style = S(Res.TextStyle.Body), MinWidth = 44, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(value, AccessibilityView.Raw);
+        var slider = new Slider
+        {
+            Minimum = min,
+            Maximum = max,
+            StepFrequency = step,
+            SmallChange = step,
+            LargeChange = Math.Max(step, (max - min) / 10),
+            Width = 220,
+            IsThumbToolTipEnabled = false,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(slider, name);
+        value.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => AutomationProperties.SetItemStatus(slider, value.Text));
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        panel.Children.Add(value);
+        panel.Children.Add(slider);
+        return (panel, slider, value);
+    }
+
     /// <summary>A label, a slider and its value text in one row (the side panels' brightness row).</summary>
     public static Grid SliderRow(string label, Slider slider, TextBlock value)
     {
-        var l = new TextBlock { Text = label, Style = S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        var l = new TextBlock { Text = label, Style = S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center };
         var row = new Grid { ColumnSpacing = 10 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

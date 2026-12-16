@@ -19,6 +19,8 @@
     <PackageReference Include="H.NotifyIcon" Version="2.4.1" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- The Windows Settings cards and expanders (MIT); wrapped by Controls/SettingsRow and SettingsExpanderRow. -->
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
     <!-- Win2D: rasterizes the token-coloured catalog SVGs (CanvasSvgDocument), design D7. -->
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
   </ItemGroup>

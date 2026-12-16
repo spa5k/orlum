@@ -83,7 +83,7 @@ public static class DevicePreview
             IsBlack(s.Colors[0]) ? "Off" : ColorNames.Describe(s.Colors[0]),
         StaticSource => "Several colours",
         EffectSource e => EffectName(e.EffectId, effects) + EffectColorSuffix(e.Params),
-        HardwareModeSource h => $"Built-in effect: {ParamEditorLabel(h.ModeName)}",
+        HardwareModeSource h => $"Built-in effect: {EffectWords.Readable(h.ModeName)}",
         ExternalSource => "Set by another app",
         _ => "Unknown",
     };
@@ -97,19 +97,12 @@ public static class DevicePreview
     }
 
     /// <summary>The effect's display name from <c>effects.list</c>, else the id made readable.</summary>
-    public static string EffectName(string effectId, IReadOnlyList<EffectInfo>? effects) =>
-        effects?.FirstOrDefault(e => e.Id == effectId)?.Name is { Length: > 0 } n ? n : ParamEditorLabel(effectId);
+    public static string EffectName(string effectId, IReadOnlyList<EffectInfo>? effects) => EffectWords.Name(effectId, effects);
 
     private static string EffectColorSuffix(IReadOnlyDictionary<string, JsonElement> p) =>
         p.TryGetValue("color", out var c) && c.ValueKind == JsonValueKind.String && c.GetString() is { } hex
             ? $", {ColorNames.Describe(hex).ToLowerInvariant()}"
             : "";
-
-    private static string ParamEditorLabel(string raw)
-    {
-        var s = raw.Replace('-', ' ').Replace('_', ' ').Trim();
-        return s.Length == 0 ? raw : char.ToUpperInvariant(s[0]) + s[1..];
-    }
 
     private static bool IsBlack(string hex) =>
         ColorUtil.TryParseHex(hex, out var r, out var g, out var b) && r == 0 && g == 0 && b == 0;

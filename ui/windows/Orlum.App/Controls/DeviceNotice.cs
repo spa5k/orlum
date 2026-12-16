@@ -37,13 +37,13 @@ public static class DeviceNotice
         {
             Glyph = isProblem ? Glyphs.Warning : Glyphs.Info,
             FontSize = 20,
-            Foreground = (Brush)res[isProblem ? "LsWarnBrush" : "LsAccentTextBrush"],
+            Foreground = (Brush)res[isProblem ? Res.Brush.Warn : Res.Brush.AccentText],
             VerticalAlignment = VerticalAlignment.Center,
         });
         var title = new TextBlock
         {
             Text = presentation.Title,
-            Style = (Style)res["LsSectionTitleTextStyle"],
+            Style = (Style)res[Res.TextStyle.SectionTitle],
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -55,13 +55,13 @@ public static class DeviceNotice
         }
         panel.Children.Add(head);
 
-        panel.Children.Add(new TextBlock { Text = presentation.Message, Style = (Style)res["LsBodyTextStyle"], TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = presentation.Message, Style = (Style)res[Res.TextStyle.Body], TextWrapping = TextWrapping.Wrap });
         if (!string.IsNullOrWhiteSpace(presentation.Hint))
         {
             var hint = new TextBlock
             {
                 Text = presentation.Hint,
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             };

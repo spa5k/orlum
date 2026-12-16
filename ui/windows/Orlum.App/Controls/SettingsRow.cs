@@ -1,144 +1,88 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
+using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// One setting (design sample <c>RowView</c>): optional icon, a title, an optional description and the control on the
-/// right (<see cref="ContentControl.Content"/>). When the row is narrower than <see cref="StackBelowWidth"/> the control
-/// moves under the text. The control (when it is a <see cref="Control"/>) gets the row's title as its accessible name
-/// and the description as help text, unless it already has a name. The row itself is a group with the same name and
-/// help text; its two text lines stay out of the automation tree so they are not read twice. Put rows in a <see cref="SettingsGroup"/> for the grouped-card look.
+/// One setting, drawn as the card Windows Settings uses (the Windows Community Toolkit's <see cref="SettingsCard"/>):
+/// an icon (<see cref="Glyph"/>), a title (<c>Header</c>), an optional line under it (<c>Description</c>) and the
+/// control on the right (<c>Content</c>), which moves under the text on narrow windows. Set
+/// <see cref="SettingsCard.ContentAlignment"/> to <c>Vertical</c> for a control that needs the full width. A row that
+/// opens something is a link: use <see cref="Link"/>. The control gets the row's title as its accessible name and the
+/// description as help text, unless the page named it already.
 /// <code>
 /// &lt;controls:SettingsRow Header="Pointer speed" Description="1600 DPI" Glyph="&amp;#xE962;"&gt;
 ///     &lt;Slider ... /&gt;
 /// &lt;/controls:SettingsRow&gt;
 /// </code>
 /// </summary>
-public partial class SettingsRow : ContentControl
+public partial class SettingsRow : SettingsCard
 {
-    public static readonly DependencyProperty HeaderProperty = DependencyProperty.Register(
-        nameof(Header), typeof(string), typeof(SettingsRow), new PropertyMetadata("", OnTextChanged));
-
-    public static readonly DependencyProperty DescriptionProperty = DependencyProperty.Register(
-        nameof(Description), typeof(string), typeof(SettingsRow), new PropertyMetadata(null, OnTextChanged));
-
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
-        nameof(Glyph), typeof(string), typeof(SettingsRow), new PropertyMetadata(null, OnTextChanged));
+        nameof(Glyph), typeof(string), typeof(SettingsRow), new PropertyMetadata(null, (d, e) => ((SettingsRow)d).HeaderIcon = Icon((string?)e.NewValue)!));
 
-    public static readonly DependencyProperty StackBelowWidthProperty = DependencyProperty.Register(
-        nameof(StackBelowWidth), typeof(double), typeof(SettingsRow), new PropertyMetadata(460.0));
-
-    private FrameworkElement? _icon, _description, _content;
-    private bool _stacked;
+    /// <summary>Marks a name this row set (so a later title change can update it).</summary>
+    private static readonly DependencyProperty LabelOwnerProperty = DependencyProperty.RegisterAttached(
+        "LabelOwner", typeof(object), typeof(SettingsRow), new PropertyMetadata(null));
 
     public SettingsRow()
     {
-        IsTabStop = false;
-        SizeChanged += (_, e) => UpdateLayoutMode(e.NewSize.Width);
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        RegisterPropertyChangedCallback(HeaderProperty, (_, _) => ApplyNames());
+        RegisterPropertyChangedCallback(DescriptionProperty, (_, _) => ApplyNames());
+        RegisterPropertyChangedCallback(ContentProperty, (_, _) => ApplyNames());
     }
 
-    /// <summary>The setting's name, in plain words.</summary>
-    public string Header
+    /// <summary>The line under the title; none when null.</summary>
+    public new string? Description
     {
-        get => (string)GetValue(HeaderProperty);
-        set => SetValue(HeaderProperty, value);
+        get => base.Description as string;
+        set => base.Description = value!;
     }
 
-    /// <summary>One line of explanation; hidden when null or empty.</summary>
-    public string? Description
-    {
-        get => (string?)GetValue(DescriptionProperty);
-        set => SetValue(DescriptionProperty, value);
-    }
-
-    /// <summary>Segoe Fluent Icons glyph shown at the start; hidden when null.</summary>
+    /// <summary>Segoe Fluent Icons glyph shown at the start; none when null.</summary>
     public string? Glyph
     {
         get => (string?)GetValue(GlyphProperty);
         set => SetValue(GlyphProperty, value);
     }
 
-    /// <summary>Below this width the control moves under the text (narrow windows, large text).</summary>
-    public double StackBelowWidth
+    /// <summary>A card that opens something when clicked: a chevron at the end, and optional text before it.</summary>
+    public static SettingsRow Link(string title, string? description, string? glyph, Action open, object? content = null)
     {
-        get => (double)GetValue(StackBelowWidthProperty);
-        set => SetValue(StackBelowWidthProperty, value);
+        var row = new SettingsRow { Header = title, Description = description, Glyph = glyph, Content = content!, IsClickEnabled = true };
+        row.Click += (_, _) => open();
+        return row;
     }
 
-    protected override void OnApplyTemplate()
-    {
-        base.OnApplyTemplate();
-        _icon = GetTemplateChild("IconPart") as FrameworkElement;
-        _description = GetTemplateChild("DescriptionPart") as FrameworkElement;
-        _content = GetTemplateChild("ContentPart") as FrameworkElement;
-        _stacked = false;
-        Refresh();
-        UpdateLayoutMode(ActualWidth);
-    }
+    internal static IconElement? Icon(string? glyph) => string.IsNullOrEmpty(glyph) ? null : new FontIcon { Glyph = glyph };
 
-    protected override void OnContentChanged(object oldContent, object newContent)
+    private void ApplyNames()
     {
-        base.OnContentChanged(oldContent, newContent);
-        LabelContent();
-    }
-
-    private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((SettingsRow)d).Refresh();
-
-    private void Refresh()
-    {
-        if (_icon is not null)
+        var title = Header as string ?? "";
+        var description = Description ?? "";
+        if (title.Length > 0)
         {
-            _icon.Visibility = string.IsNullOrEmpty(Glyph) ? Visibility.Collapsed : Visibility.Visible;
+            AutomationProperties.SetName(this, title);
+            AutomationProperties.SetHelpText(this, description);
         }
-        if (_description is not null)
-        {
-            _description.Visibility = string.IsNullOrEmpty(Description) ? Visibility.Collapsed : Visibility.Visible;
-        }
-        AutomationProperties.SetName(this, Header);
-        AutomationProperties.SetHelpText(this, Description ?? "");
-        LabelContent();
+        LabelControl(Content, title, description, this);
     }
 
-    /// <summary>Give the row's control the row's title, unless the page named it already.</summary>
-    private void LabelContent()
+    /// <summary>Give a row's control the row's title, unless the page named it already.</summary>
+    internal static void LabelControl(object? content, string title, string description, DependencyObject owner)
     {
-        if (Content is Control control)
-        {
-            if (string.IsNullOrEmpty(AutomationProperties.GetName(control)) || ReferenceEquals(control.ReadLocalValue(LabelOwnerProperty), this))
-            {
-                AutomationProperties.SetName(control, Header);
-                AutomationProperties.SetHelpText(control, Description ?? "");
-                control.SetValue(LabelOwnerProperty, this);
-            }
-        }
-    }
-
-    /// <summary>Marks a name this row set (so a later Header change can update it).</summary>
-    private static readonly DependencyProperty LabelOwnerProperty = DependencyProperty.RegisterAttached(
-        "LabelOwner", typeof(object), typeof(SettingsRow), new PropertyMetadata(null));
-
-    private void UpdateLayoutMode(double width)
-    {
-        if (_content is null || width <= 0 || Content is null)
+        if (title.Length == 0 || content is not Control control
+            || !(string.IsNullOrEmpty(AutomationProperties.GetName(control)) || ReferenceEquals(control.ReadLocalValue(LabelOwnerProperty), owner)))
         {
             return;
         }
-        var stack = width < StackBelowWidth;
-        if (stack == _stacked)
-        {
-            return;
-        }
-        _stacked = stack;
-        Grid.SetRow(_content, stack ? 1 : 0);
-        Grid.SetColumn(_content, stack ? 1 : 2);
-        _content.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        _content.Margin = stack ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+        AutomationProperties.SetName(control, title);
+        AutomationProperties.SetHelpText(control, description);
+        control.SetValue(LabelOwnerProperty, owner);
     }
-
-    protected override AutomationPeer OnCreateAutomationPeer() => new Card.GroupPeer(this);
 }

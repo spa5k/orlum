@@ -91,7 +91,7 @@ public sealed partial class ScenesPage : ShellPage
     {
         InitializeComponent();
         AutomationProperties.SetName(_list, "Scenes");
-        _list.ItemContainerStyle = (Style)Application.Current.Resources["LsSceneRowItemStyle"];
+        _list.ItemContainerStyle = (Style)Application.Current.Resources[Res.Style.SceneRowItem];
         _list.SelectionChanged += OnSelectionChanged;
         _list.DragItemsCompleted += OnDragCompleted;
         _list.PreviewKeyDown += OnListPreviewKeyDown;
@@ -223,7 +223,7 @@ public sealed partial class ScenesPage : ShellPage
             Text = "This version of the Orlum service can switch, save and delete scenes, but can't rename them, "
                 + "change their icons or put them in order. Updating Orlum adds these.",
             TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
         };
         var noteRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         noteRow.Children.Add(new FontIcon { Glyph = Glyphs.Info, FontSize = 16, VerticalAlignment = VerticalAlignment.Top });
@@ -235,7 +235,7 @@ public sealed partial class ScenesPage : ShellPage
 
         // Empty state: starter scenes and saving the current lighting.
         var emptyPanel = new StackPanel { Spacing = 12 };
-        var emptyTitle = new TextBlock { Text = "No scenes yet", Style = (Style)Application.Current.Resources["LsSectionTitleTextStyle"] };
+        var emptyTitle = new TextBlock { Text = "No scenes yet", Style = (Style)Application.Current.Resources[Res.TextStyle.SectionTitle] };
         AutomationProperties.SetHeadingLevel(emptyTitle, AutomationHeadingLevel.Level2);
         emptyPanel.Children.Add(emptyTitle);
         emptyPanel.Children.Add(new TextBlock
@@ -244,7 +244,7 @@ public sealed partial class ScenesPage : ShellPage
                 + "Start with four ready-made scenes (Lights off, Work, Evening and Gaming), or save how your lights look now. "
                 + "Creating the starter scenes doesn't change your lights.",
             TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
         });
         var starterContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         starterContent.Children.Add(_starterBusy);
@@ -262,7 +262,7 @@ public sealed partial class ScenesPage : ShellPage
         AutomationProperties.SetName(_empty, "No scenes yet");
 
         // Left: the scenes, then "save current look" and the reorder hint.
-        var listTitle = new TextBlock { Text = "Your scenes", Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"] };
+        var listTitle = new TextBlock { Text = "Your scenes", Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong] };
         AutomationProperties.SetHeadingLevel(listTitle, AutomationHeadingLevel.Level2);
         var saveIcon = new FontIcon { Glyph = "", FontSize = 14 };
         var saveText = new TextBlock { Text = "Save current look as a scene" };
@@ -278,17 +278,17 @@ public sealed partial class ScenesPage : ShellPage
         };
         AutomationProperties.SetName(saveCurrent, "Save current look as a scene");
         saveCurrent.Click += (_, _) => OnNewSceneClicked(saveCurrent, new RoutedEventArgs());
-        _orderHint.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
-        ThemeBrushes.Bind(_orderHint, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        _orderHint.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
+        ThemeBrushes.Bind(_orderHint, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         _listSection.Children.Add(listTitle);
         _listSection.Children.Add(_list);
         _listSection.Children.Add(saveCurrent);
         _listSection.Children.Add(_orderHint);
 
         // Right: the selected scene.
-        _detail.CornerRadius = (CornerRadius)Application.Current.Resources["LsCardCornerRadius"];
-        ThemeBrushes.Bind(_detail, Border.BackgroundProperty, "LsCardBrush");
-        ThemeBrushes.Bind(_detail, Border.BorderBrushProperty, "LsCardStrokeBrush");
+        _detail.CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius];
+        ThemeBrushes.Bind(_detail, Border.BackgroundProperty, Res.Brush.Card);
+        ThemeBrushes.Bind(_detail, Border.BorderBrushProperty, Res.Brush.CardStroke);
         AutomationProperties.SetHeadingLevel(_dName, AutomationHeadingLevel.Level2);
         ToolTipService.SetToolTip(_dMore, "More options");
         var head = new Grid { ColumnSpacing = 12 };
@@ -301,8 +301,8 @@ public sealed partial class ScenesPage : ShellPage
         head.Children.Add(_dOn);
         Grid.SetColumn(_dMore, 2);
         head.Children.Add(_dMore);
-        _dCaption.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
-        ThemeBrushes.Bind(_dCaption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        _dCaption.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
+        ThemeBrushes.Bind(_dCaption, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         AutomationProperties.SetAccessibilityView(_dSwatches, AccessibilityView.Raw);
 
         _dSwitch.Click += (_, _) => { if (SelectedScene() is { } s) { SwitchAsync(s).SafeFireAndForget("Switch"); } };
@@ -313,9 +313,9 @@ public sealed partial class ScenesPage : ShellPage
         actions.Children.Add(_dUpdate);
         actions.Children.Add(_dRename);
 
-        _dDevicesTitle.Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"];
-        _dDevicesNote.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
-        ThemeBrushes.Bind(_dDevicesNote, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        _dDevicesTitle.Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong];
+        _dDevicesNote.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
+        ThemeBrushes.Bind(_dDevicesNote, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
 
         var detail = new StackPanel();
         detail.Children.Add(head);
@@ -419,17 +419,17 @@ public sealed partial class ScenesPage : ShellPage
         var title = new TextBlock
         {
             Text = name,
-            Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong],
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var description = Describe(scene);
         var desc = new TextBlock
         {
             Text = LookWords(scene),
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        ThemeBrushes.Bind(desc, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(desc, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(title);
         texts.Children.Add(desc);
@@ -473,7 +473,7 @@ public sealed partial class ScenesPage : ShellPage
         if (colours.Count == 0)
         {
             var off = new Ellipse { Width = size, Height = size, StrokeThickness = 1 };
-            ThemeBrushes.Bind(off, Shape.StrokeProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(off, Shape.StrokeProperty, Res.Brush.TextSecondary);
             dots.Children.Add(off);
         }
         foreach (var c in colours)
@@ -524,8 +524,8 @@ public sealed partial class ScenesPage : ShellPage
     /// <summary>The selected scene's card gets an accent border (the card style hides the list's own selection look).</summary>
     private void MarkSelection()
     {
-        var accent = ThemeBrushes.Resolve(this, "LsAccentBrush");
-        var stroke = ThemeBrushes.Resolve(this, "LsCardStrokeBrush");
+        var accent = ThemeBrushes.Resolve(this, Res.Brush.Accent);
+        var stroke = ThemeBrushes.Resolve(this, Res.Brush.CardStroke);
         foreach (var item in _list.Items.OfType<ListViewItem>())
         {
             var selected = ReferenceEquals(item, _list.SelectedItem);
@@ -562,16 +562,16 @@ public sealed partial class ScenesPage : ShellPage
         if (colours.Count == 0)
         {
             var off = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
-            ThemeBrushes.Bind(off, Border.BackgroundProperty, "LsHoverBrush");
-            ThemeBrushes.Bind(off, Border.BorderBrushProperty, "LsCardStrokeBrush");
+            ThemeBrushes.Bind(off, Border.BackgroundProperty, Res.Brush.Hover);
+            ThemeBrushes.Bind(off, Border.BorderBrushProperty, Res.Brush.CardStroke);
             var words = new TextBlock
             {
                 Text = scene.Preview is { LightsOn: false } ? "Lights off" : "No preview",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             };
-            ThemeBrushes.Bind(words, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(words, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
             off.Child = words;
             _dSwatches.Children.Add(off);
         }
@@ -622,22 +622,22 @@ public sealed partial class ScenesPage : ShellPage
             : lit ? DevicePreview.Describe(d.Source, App.Store.Effects) : "Off";
 
         var iconBox = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(6) };
-        ThemeBrushes.Bind(iconBox, Border.BackgroundProperty, "LsWellBrush");
+        ThemeBrushes.Bind(iconBox, Border.BackgroundProperty, Res.Brush.Well);
         iconBox.Child = new FontIcon { Glyph = NavigationModel.KindGlyph(d.Kind), FontSize = 15 };
         var name = new TextBlock
         {
             Text = d.Name,
-            Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong],
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var words = new TextBlock
         {
             Text = look,
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ThemeBrushes.Bind(words, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(words, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, MinWidth = 10 };
         foreach (var c in LookColors.Distinct(LookColors.Sample(d.Source)).Take(3))
         {
@@ -646,13 +646,13 @@ public sealed partial class ScenesPage : ShellPage
         if (dots.Children.Count == 0)
         {
             var off = new Ellipse { Width = 10, Height = 10, StrokeThickness = 1 };
-            ThemeBrushes.Bind(off, Shape.StrokeProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(off, Shape.StrokeProperty, Res.Brush.TextSecondary);
             dots.Children.Add(off);
         }
         AutomationProperties.SetAccessibilityView(dots, AccessibilityView.Raw);
 
         var row = new Grid { ColumnSpacing = 14, Padding = new Thickness(0, 9, 0, 9), BorderThickness = new Thickness(0, 1, 0, 0) };
-        ThemeBrushes.Bind(row, Grid.BorderBrushProperty, "LsDividerBrush");
+        ThemeBrushes.Bind(row, Grid.BorderBrushProperty, Res.Brush.Divider);
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
