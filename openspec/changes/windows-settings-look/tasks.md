@@ -8,21 +8,21 @@
 
 ## 2. Pages (each: dark, light, 640 px wide, with and without data)
 
-- [ ] 2.1 Home
-- [ ] 2.2 Devices and Add a device
-- [ ] 2.3 Lighting
-- [ ] 2.4 Scenes
-- [ ] 2.5 Mouse
-- [ ] 2.6 Keyboard
-- [ ] 2.7 Headset and microphone
-- [ ] 2.8 Graphics card and System
-- [ ] 2.9 Motherboard, cooler and fan controller
-- [ ] 2.10 Memory, light strip and other devices
-- [ ] 2.11 Settings and "service not available"
+- [x] 2.1 Home
+- [x] 2.2 Devices and Add a device
+- [x] 2.3 Lighting
+- [x] 2.4 Scenes
+- [x] 2.5 Mouse
+- [x] 2.6 Keyboard
+- [x] 2.7 Headset and microphone
+- [x] 2.8 Graphics card and System
+- [x] 2.9 Motherboard, cooler and fan controller
+- [x] 2.10 Memory, light strip and other devices
+- [x] 2.11 Settings and "service not available"
 
 ## 3. Finish
 
-- [ ] 3.1 Re-capture and re-rate every page; each at least 9 out of 10.
+- [x] 3.1 Re-capture and re-rate every page; each at least 9 out of 10.
 - [ ] 3.2 Keyboard and screen reader pass over the new pages.
-- [ ] 3.3 Update the screenshots and UI text in `docs/` and `README.md`.
+- [x] 3.3 Update the screenshots and UI text in `docs/` and `README.md`.
 - [ ] 3.4 App build without warnings, all app tests and the repository checks.
