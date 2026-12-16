@@ -46,6 +46,7 @@ public sealed partial class CoolingLightsPage : ShellPage
     private LatestWinsThrottle<Func<CancellationToken, Task>>? _throttle;
     private SectionBindings _bindings = new();
     private PreviewTimer? _preview;
+    private readonly PreviewFrame _frame = new();
     private DeviceItem? _board;
     private bool _updating;
     private string? _signature;
@@ -750,8 +751,16 @@ public sealed partial class CoolingLightsPage : ShellPage
         {
             return;
         }
-        var frame = PreviewColors.ZoneColors(_board.Zones, _board.Source, _board.Brightness, t);
-        Art.ZoneColors = frame;
+        _frame.Render(_board.Zones, _board.Source, _board.Brightness, t);
+        var frame = _frame.ByZone;
+        if (ReferenceEquals(Art.ZoneColors, frame))
+        {
+            Art.RefreshPreview();
+        }
+        else
+        {
+            Art.ZoneColors = frame;
+        }
         foreach (var (zone, view, _) in _rows)
         {
             if (frame.TryGetValue(zone.Name, out var colors))

@@ -25,6 +25,8 @@ internal sealed class StripPanel : DevicePanel
     private readonly List<(Button Tile, string Key)> _tiles = [];
     private readonly List<Action> _settingSync = [];
     private StripView? _stripView;
+    private readonly PreviewFrame _frame = new();
+    private readonly PreviewTextCache _previewText = new();
     private TextBlock? _playing;
     private TextBlock? _playingNote;
     private TextBlock? _brightness;
@@ -545,17 +547,10 @@ internal sealed class StripPanel : DevicePanel
         // Lights stay visible at low brightness: the strip shows the colour, the facts say how bright it is.
         var lit = Device.Source is not OffSource;
         var shown = lit ? 0.45f + 0.55f * Math.Clamp(Device.Brightness, 0f, 1f) : 0f;
-        var frame = PreviewColors.ZoneColors(Device.Zones, Device.Source, shown, timeSeconds);
-        var colours = new List<Windows.UI.Color>();
-        foreach (var z in Device.Zones)
-        {
-            if (frame.TryGetValue(z.Name, out var c))
-            {
-                colours.AddRange(c);
-            }
-        }
+        _frame.Render(Device.Zones, Device.Source, shown, timeSeconds);
+        var colours = _frame.All;
         _stripView.SetColors(colours);
-        var text = DevicePreview.PreviewText(colours.Count, Device.Source, App.Store.Effects);
+        var text = _previewText.Get(colours.Count, Device.Source, App.Store.Effects);
         if (_stripView.Description != text)
         {
             _stripView.Description = text;
