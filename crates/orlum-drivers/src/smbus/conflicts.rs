@@ -144,10 +144,10 @@ mod win {
     }
 
     /// Image names of every running process.
-    fn process_names() -> Result<Vec<String>, String> {
+    fn process_names() -> orlum_core::Result<Vec<String>> {
         // SAFETY: plain snapshot call; the returned handle is owned by `Snapshot`.
         let snap = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }
-            .map_err(|e| format!("process snapshot failed: {e}"))?;
+            .map_err(|e| orlum_core::Error::internal("process snapshot failed").with_source(e))?;
         let snap = Snapshot(snap);
         let mut names = Vec::new();
         let mut entry = PROCESSENTRY32W {

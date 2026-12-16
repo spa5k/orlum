@@ -13,8 +13,7 @@ use std::time::{Duration, Instant};
 use orlum_core::{Error, Result};
 
 use super::packet::{
-    CHECKSUM_INDEX, PushOutcome, REPORT_ID, REPORT_LEN, ReassembleError, Reassembler, checksum,
-    cmd, parse_packet,
+    CHECKSUM_INDEX, PushOutcome, REPORT_ID, REPORT_LEN, Reassembler, checksum, cmd, parse_packet,
 };
 use crate::transport::Transport;
 
@@ -148,16 +147,8 @@ fn query_reply_with(
             Ok(PushOutcome::Complete) => {
                 return Ok(QueryOutcome::Reply(reasm.take_body().unwrap_or_default()));
             }
-            Err(ReassembleError::DeviceErrorBit(raw_cmd)) => {
-                return Ok(QueryOutcome::DeviceError(format!(
-                    "device flagged error bit on reply command 0x{raw_cmd:02X}"
-                )));
-            }
-            Err(ReassembleError::InconsistentTotal { expected, got }) => {
-                return Ok(QueryOutcome::DeviceError(format!(
-                    "inconsistent reply packet count (expected {expected}, got {got})"
-                )));
-            }
+            // The device flagged an error, or the packets disagree on their count.
+            Err(e) => return Ok(QueryOutcome::DeviceError(e.message().to_owned())),
         }
     }
 }

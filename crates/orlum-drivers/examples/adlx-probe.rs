@@ -21,21 +21,25 @@
 //! It never writes. Exit code 0 also when ADLX is not available; 2 on bad arguments.
 
 #[cfg(all(windows, feature = "os-sensors"))]
-fn parse_args() -> Result<Option<(i32, u8)>, String> {
+fn parse_args() -> orlum_core::Result<Option<(i32, u8)>> {
+    use orlum_core::Error;
+
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [] => Ok(None),
         [flag, line, addr] if flag == "--read" => {
             let line = orlum_drivers::os::adlx_parse_line(line).ok_or_else(|| {
-                format!("unknown I2C line '{line}' (use 1-7, oem, od, oem2-oem6)")
+                Error::usage(format!(
+                    "unknown I2C line '{line}' (use 1-7, oem, od, oem2-oem6)"
+                ))
             })?;
             let a = addr.trim_start_matches("0x").trim_start_matches("0X");
             let addr = u8::from_str_radix(a, 16)
-                .map_err(|_| format!("'{addr}' is not a hex 7-bit address"))?;
-            orlum_drivers::i2c::check_addr(addr).map_err(|e| e.to_string())?;
+                .map_err(|_| Error::usage(format!("'{addr}' is not a hex 7-bit address")))?;
+            orlum_drivers::i2c::check_addr(addr)?;
             Ok(Some((line, addr)))
         }
-        _ => Err("usage: adlx-probe [--read <line> <addr>]".to_owned()),
+        _ => Err(Error::usage("usage: adlx-probe [--read <line> <addr>]")),
     }
 }
 

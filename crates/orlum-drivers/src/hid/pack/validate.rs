@@ -253,7 +253,7 @@ fn compile_template(field: &str, p: &PacketDef, allow_colors: bool) -> Result<Te
     }
     let mut tokens = Vec::with_capacity(p.data.len());
     for (i, t) in p.data.iter().enumerate() {
-        let token = Token::parse(t).or_else(|m| bad(format!("{field}.data[{i}]"), m))?;
+        let token = Token::parse(t).or_else(|e| bad(format!("{field}.data[{i}]"), e.message()))?;
         if token.is_color() && !allow_colors {
             return bad(
                 format!("{field}.data[{i}]"),
@@ -350,7 +350,7 @@ fn compile_template(field: &str, p: &PacketDef, allow_colors: bool) -> Result<Te
     }
     let when = match &p.when {
         None => None,
-        Some(w) => Some(Expr::parse(w).or_else(|m| bad(format!("{field}.when"), m))?),
+        Some(w) => Some(Expr::parse(w).or_else(|e| bad(format!("{field}.when"), e.message()))?),
     };
     let t = Template {
         write: p.write,
@@ -803,7 +803,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 let mut tokens = Vec::with_capacity(d.entry.len());
                 for (i, t) in d.entry.iter().enumerate() {
                     let f = format!("direct.entry[{i}]");
-                    let token = Token::parse(t).or_else(|m| bad(&f, m))?;
+                    let token = Token::parse(t).or_else(|e| bad(&f, e.message()))?;
                     if !token.fits_entry() {
                         return bad(
                             &f,

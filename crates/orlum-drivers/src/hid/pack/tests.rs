@@ -1007,7 +1007,7 @@ data = [0x22, "color_bytes:14:10"]
     ] {
         assert!(t(bad).is_err(), "{bad}");
     }
-    assert_eq!(t("color_bytes:3:60").map(|t| t.width(0)), Ok(60));
+    assert_eq!(t("color_bytes:3:60").map(|t| t.width(0)).ok(), Some(60));
 }
 
 #[test]

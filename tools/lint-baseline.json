@@ -7,10 +7,6 @@
     "ast-grep/no-narrowing-len-cast": {
       "orlum-drivers": 16
     },
-    "ast-grep/no-string-error-result": {
-      "orlum-drivers": 22,
-      "orlum-engine": 7
-    },
     "ast-grep/use-rgb-pack": {
       "orlum-drivers": 2
     },
