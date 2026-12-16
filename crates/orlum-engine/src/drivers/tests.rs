@@ -12,7 +12,7 @@ use orlum_core::{DeviceId, DeviceStatus, Error, ErrorCode, Result};
 use orlum_drivers::hid::pack::{PackOpener, PackTable};
 use orlum_drivers::hid::{HidCandidate, HidConfig, HidInterface};
 use orlum_drivers::transport::Transport;
-use orlum_drivers::{Bus, Candidate, Detector, DriverGate, LiveGate};
+use orlum_drivers::{Bus, Candidate, Detector, DriverGate, DriverPart, LiveGate, Stability};
 use orlum_proto::session::{CallerPrivilege, RequestHandler};
 use orlum_proto::types::{
     ClientInfo, ClientKind, DevicesListParams, DriversListParams, DriversSetParams,
@@ -21,6 +21,8 @@ use orlum_proto::types::{
 };
 
 use super::packs::TRIAL;
+use super::{Known, host_gate, plan_switch};
+use crate::config::DriversSection;
 use crate::engine::{Engine, EngineOptions, HostMode};
 use crate::events::lock;
 
@@ -413,6 +415,29 @@ fn switching_a_pack_on_trial_off_ends_the_trial() {
     assert!(off.previous && !off.driver.enabled);
     assert_eq!(r.status(LAMP), None);
     assert_eq!(r.config(), before, "a trial is never saved");
+}
+
+#[test]
+fn the_service_uses_the_amd_library_only_when_it_is_named() {
+    let on_in = |section: &DriversSection, mode| {
+        host_gate(section, mode).allows_named("adlx", Stability::Experimental)
+    };
+    let mut section = DriversSection::default();
+    assert!(on_in(&section, HostMode::Run));
+    assert!(
+        !on_in(&section, HostMode::Service),
+        "it crashes the service"
+    );
+
+    let adlx = Known::Part(DriverPart {
+        name: "adlx",
+        stability: Stability::Experimental,
+    });
+    plan_switch(&section, HostMode::Service, adlx, true).apply(&mut section);
+    assert_eq!(section.enable, ["adlx"]);
+    assert!(on_in(&section, HostMode::Service));
+    plan_switch(&section, HostMode::Service, adlx, false).apply(&mut section);
+    assert_eq!(section, DriversSection::default(), "off is the default");
 }
 
 #[test]

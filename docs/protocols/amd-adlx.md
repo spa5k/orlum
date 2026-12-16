@@ -37,8 +37,18 @@ adlx = true                          # default true
 
 `amdadlx64.dll` is loaded only when `[sensors] adlx` is true **and** `[drivers]` allows `adlx`
 or any GPU I2C lighting driver (`disable = ["adlx"]` wins). Both are on
-by default. A lighting driver that is switched off is never handed
+by default, except in the Windows service (next section). A lighting driver that is switched off is never handed
 the bus: the scan logs it and no I2C interface is requested.
+
+### Not in the Windows service
+
+On 2026-12-17 `amdadlx64.dll` 32.0.21030.2001 (ADLX 1.4) crashed the Orlum service on the owner's
+PC twice (access violation inside the library): on the first rescan after the start, and when the GPU was
+released. The same calls ran without a crash in a user's process (about ten runs: rescans,
+readings every 50 ms, release on other threads). The cause is not known; the service account and
+session 0 are the visible differences. So the service loads ADLX only when `[drivers] enable` names `adlx`
+(`orlum driver enable adlx`); that includes the AMD lighting drivers. `orlumd run` and
+`--standalone` load it by default.
 
 ## Devices
 

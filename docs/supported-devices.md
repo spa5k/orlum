@@ -66,6 +66,8 @@ Things to know:
 - Orlum never sends save-to-flash, firmware or profile-store commands, so a wrong lighting
   packet is normally ignored by the device or fixed by replugging it. This is still untested
   code talking to your hardware, at your own risk.
+- AMD graphics cards are off in the Windows service, because AMD's library crashes it. To try
+  it anyway: `orlum driver enable adlx`. See [protocols/amd-adlx.md](protocols/amd-adlx.md).
 - The Corsair Commander Core, iCUE LINK hub and Hydro Platinum drivers talk to the controller
   that also runs fans and the pump. They send lighting only, never a fan or pump speed, but the two
   hubs switch to software mode while Orlum lights them. Watch your temperatures the first time,
