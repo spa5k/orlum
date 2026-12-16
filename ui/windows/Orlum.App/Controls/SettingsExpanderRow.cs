@@ -26,13 +26,6 @@ public partial class SettingsExpanderRow : SettingsExpander
         RegisterPropertyChangedCallback(ContentProperty, (_, _) => ApplyNames());
     }
 
-    /// <summary>The line under the title; none when null.</summary>
-    public new string? Description
-    {
-        get => base.Description as string;
-        set => base.Description = value!;
-    }
-
     /// <summary>Segoe Fluent Icons glyph shown at the start; none when null.</summary>
     public string? Glyph
     {
@@ -43,7 +36,7 @@ public partial class SettingsExpanderRow : SettingsExpander
     private void ApplyNames()
     {
         var title = Header as string ?? "";
-        var description = Description ?? "";
+        var description = Description as string ?? "";
         if (title.Length > 0)
         {
             AutomationProperties.SetName(this, title);

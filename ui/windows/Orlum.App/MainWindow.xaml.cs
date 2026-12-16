@@ -201,15 +201,16 @@ public sealed partial class MainWindow : Window
     {
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         ClearMessages();
-        SyncSelection();
+        // The page learns its request only after this event.
+        SyncSelection(e.Parameter as NavRequest);
     }
 
     /// <summary>Select the sidebar item the current page belongs to (without navigating again).</summary>
-    private void SyncSelection()
+    private void SyncSelection(NavRequest? request = null)
     {
         string? key = ContentFrame.Content switch
         {
-            ShellPage p => NavKeys.ParentOf(p.Request.Key),
+            ShellPage p => NavKeys.ParentOf((request ?? p.Request).Key),
             CatalogTestPage => DevCatalogKey,
             _ => null,
         };

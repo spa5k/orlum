@@ -51,6 +51,21 @@ public static class DeviceWording
             ? (kind == DeviceKinds.Other ? "Unknown device" : NavigationModel.KindTitle(kind))
             : name;
 
+    /// <summary>
+    /// The one name the app uses for a device: the product's name when the exact model is known
+    /// (<paramref name="product"/>), except that a device calling itself the same with the maker in front keeps its own
+    /// name. Remarks in brackets at the end ("(2.4G receiver)") are left out either way.
+    /// </summary>
+    public static string FriendlyName(string own, string? product)
+    {
+        if (product is { Length: > 0 } && !own.Contains(product, StringComparison.OrdinalIgnoreCase))
+        {
+            return product;
+        }
+        var bracket = own.IndexOf(" (", StringComparison.Ordinal);
+        return bracket > 0 && own.EndsWith(')') ? own[..bracket] : own;
+    }
+
     /// <summary>How long ago a reading was taken, in words.</summary>
     public static string Age(DateTimeOffset at, DateTimeOffset now)
     {

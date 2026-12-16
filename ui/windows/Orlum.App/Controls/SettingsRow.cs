@@ -3,6 +3,8 @@
 using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Orlum.App.Controls;
@@ -29,19 +31,14 @@ public partial class SettingsRow : SettingsCard
     private static readonly DependencyProperty LabelOwnerProperty = DependencyProperty.RegisterAttached(
         "LabelOwner", typeof(object), typeof(SettingsRow), new PropertyMetadata(null));
 
+    private Action? _open;
+
     public SettingsRow()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         RegisterPropertyChangedCallback(HeaderProperty, (_, _) => ApplyNames());
         RegisterPropertyChangedCallback(DescriptionProperty, (_, _) => ApplyNames());
         RegisterPropertyChangedCallback(ContentProperty, (_, _) => ApplyNames());
-    }
-
-    /// <summary>The line under the title; none when null.</summary>
-    public new string? Description
-    {
-        get => base.Description as string;
-        set => base.Description = value!;
     }
 
     /// <summary>Segoe Fluent Icons glyph shown at the start; none when null.</summary>
@@ -54,17 +51,20 @@ public partial class SettingsRow : SettingsCard
     /// <summary>A card that opens something when clicked: a chevron at the end, and optional text before it.</summary>
     public static SettingsRow Link(string title, string? description, string? glyph, Action open, object? content = null)
     {
-        var row = new SettingsRow { Header = title, Description = description, Glyph = glyph, Content = content!, IsClickEnabled = true };
+        var row = new SettingsRow { Header = title, Description = description!, Glyph = glyph, Content = content!, IsClickEnabled = true };
+        row._open = open;
         row.Click += (_, _) => open();
         return row;
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new RowPeer(this);
 
     internal static IconElement? Icon(string? glyph) => string.IsNullOrEmpty(glyph) ? null : new FontIcon { Glyph = glyph };
 
     private void ApplyNames()
     {
         var title = Header as string ?? "";
-        var description = Description ?? "";
+        var description = Description as string ?? "";
         if (title.Length > 0)
         {
             AutomationProperties.SetName(this, title);
@@ -84,5 +84,32 @@ public partial class SettingsRow : SettingsCard
         AutomationProperties.SetName(control, title);
         AutomationProperties.SetHelpText(control, description);
         control.SetValue(LabelOwnerProperty, owner);
+    }
+
+    /// <summary>
+    /// The toolkit's peer offers Invoke on clickable cards but does not implement it, so screen readers can't open
+    /// them. This one does, and calls a row that isn't clickable a group.
+    /// </summary>
+    private sealed partial class RowPeer(SettingsRow owner) : FrameworkElementAutomationPeer(owner), IInvokeProvider
+    {
+        private SettingsRow Row => (SettingsRow)Owner;
+
+        public void Invoke()
+        {
+            if (!Row.IsEnabled)
+            {
+                throw new ElementNotEnabledException();
+            }
+            // As a click does: after the caller has its answer, because opening a page removes this row.
+            Row.DispatcherQueue.TryEnqueue(() => Row._open?.Invoke());
+        }
+
+        protected override AutomationControlType GetAutomationControlTypeCore() =>
+            Row._open is null ? AutomationControlType.Group : AutomationControlType.Button;
+
+        protected override string GetClassNameCore() => nameof(SettingsRow);
+
+        protected override object? GetPatternCore(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.Invoke ? (Row._open is null ? null : this) : base.GetPatternCore(patternInterface);
     }
 }

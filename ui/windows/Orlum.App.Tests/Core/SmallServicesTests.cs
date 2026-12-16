@@ -48,6 +48,15 @@ public sealed class QuickColoursTests
 public sealed class DeviceWordingTests
 {
     [Theory]
+    [InlineData("Aula SC900 Pro (2.4G receiver)", "SC900 Pro", "Aula SC900 Pro")]
+    [InlineData("MSI Mystic Light (MAG X870E TOMAHAWK WIFI (MS-7E59))", "MSI MAG X870E Tomahawk WiFi", "MSI MAG X870E Tomahawk WiFi")]
+    [InlineData("HyperX Cloud Alpha Wireless", null, "HyperX Cloud Alpha Wireless")]
+    [InlineData("MSI Mystic Light (MS-7E59)", null, "MSI Mystic Light")]
+    [InlineData("(no name)", null, "(no name)")]
+    public void FriendlyNamePrefersTheProductAndDropsRemarks(string own, string? product, string expected) =>
+        Assert.Equal(expected, DeviceWording.FriendlyName(own, product));
+
+    [Theory]
     [InlineData(30, "just now")]
     [InlineData(5 * 60, "5 min ago")]
     [InlineData(3 * 3600, "3 h ago")]

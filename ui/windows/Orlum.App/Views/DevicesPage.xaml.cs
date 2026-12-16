@@ -17,27 +17,24 @@ namespace Orlum.App.Views;
 /// </summary>
 public sealed partial class DevicesPage : ShellPage
 {
-    private readonly PageScaffold _layout = new() { Title = "Devices" };
     private readonly SettingsGroup _list = new();
     private readonly HashSet<DeviceItem> _watched = [];
 
     public DevicesPage()
     {
+        InitializeComponent();
         var add = new Button { Content = "Add device" };
         add.Click += (_, _) => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice));
         AutomationProperties.SetName(_list, "Connected devices");
-        var body = new StackPanel();
-        body.Children.Add(new SettingsRow
+        Body.Children.Add(new SettingsRow
         {
             Header = "Add a device",
             Description = "Look again for devices, or get help with one that isn't listed",
             Glyph = Glyphs.Add,
             Content = add,
         });
-        body.Children.Add(new SectionHeader { Title = "Connected" });
-        body.Children.Add(_list);
-        _layout.Body = body;
-        Content = _layout;
+        Body.Children.Add(new SectionHeader { Title = "Connected" });
+        Body.Children.Add(_list);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
