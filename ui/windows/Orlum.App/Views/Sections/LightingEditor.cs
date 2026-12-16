@@ -174,7 +174,7 @@ public sealed class LightingEditor : IDisposable
             _brightnessText.Text = $"{_brightness.Value:0}%";
             var canDim = on && CanDim(shown);
             _brightness.IsEnabled = canDim;
-            _brightnessRow.Description = !on || canDim ? null
+            _brightnessRow.Description = !on || canDim ? null!
                 : shown.Source is null or ExternalSource ? "Choose an effect first"
                 : $"The {_options.Noun} sets this itself for this look";
 
@@ -449,7 +449,7 @@ public sealed class LightingEditor : IDisposable
             ParamTypes.Bool => SwitchControl(spec, title),
             _ => null,
         };
-        return control is null ? null : new SettingsRow { Header = title, Description = description, Content = control };
+        return control is null ? null : new SettingsRow { Header = title, Description = description!, Content = control };
     }
 
     private ColourSwatches ColourControl(ParamSpec spec, string title)

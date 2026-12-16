@@ -335,11 +335,8 @@ public sealed partial class DevicePage : ShellPage
         Stage.Visibility = Stage.Content is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>The device's name: the catalog's when the exact model is known, else what the device calls itself.</summary>
     private string DeviceTitle(DeviceItem device) =>
-        NavigationModel.GroupedKinds.Contains(_kind) ? NavigationModel.KindTitle(_kind)
-            : Art.Device is { MatchedBy: CatalogMatchKind.Model or CatalogMatchKind.VidPid, DisplayName: { Length: > 0 } known } ? known
-            : device.Name;
+        NavigationModel.GroupedKinds.Contains(_kind) ? NavigationModel.KindTitle(_kind) : device.Name;
 
     private void UpdateHeader()
     {
@@ -376,7 +373,7 @@ public sealed partial class DevicePage : ShellPage
             text.IsTextSelectionEnabled = true;
             rows.Add(new SettingsRow { Header = title, Content = text });
         }
-        Row("Name", device.Name);
+        Row("Name", s.Name);
         Row("Maker", s.Vendor);
         Row("Model", s.Model);
         Row("Firmware", s.FirmwareVersion);

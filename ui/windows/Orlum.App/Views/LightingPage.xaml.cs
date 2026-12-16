@@ -285,7 +285,7 @@ public sealed partial class LightingPage : ShellPage
             _editor.Items.Add(row);
         }
         _brightness.Width = 250;
-        _paramsRow.Description = null;
+        _paramsRow.Description = null!;
     }
 
     /// <summary>The settings column: the chosen look's name, its settings and "Save as scene" (the tiles and the device rows show the look).</summary>

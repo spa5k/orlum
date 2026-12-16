@@ -271,7 +271,7 @@ public static class PropertySections
                 pill.Visibility = isCharging ? Visibility.Visible : Visibility.Collapsed;
                 row.Description = v is < 15 && !isCharging ? "Low battery. Charge it soon."
                     : level.Reading is null && deviceKind == DeviceKinds.Mouse ? "The mouse reports this while it moves."
-                    : null;
+                    : null!;
                 AutomationProperties.SetName(row, $"Battery {text.Text}{(isCharging ? ", charging" : "")}");
             }
             bindings.Track(level, Update);

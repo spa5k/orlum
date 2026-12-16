@@ -45,6 +45,10 @@
         Controls/SettingsExpanderRow.cs) with their own default styles. A settings group stacks them with the small gap
         Windows Settings uses; anything else put in a group is drawn on a card of its own.
     -->
+    <!-- These name the two row types for the XAML type system, which can't style a class no XAML mentions. -->
+    <Style TargetType="controls:SettingsRow" />
+    <Style TargetType="controls:SettingsExpanderRow" />
+
     <Style TargetType="controls:SettingsGroup">
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="ItemsPanel">

@@ -76,7 +76,7 @@ public sealed class PreviewTextCacheTests
     {
         var cache = new PreviewTextCache();
         // Effects the app knows get its own words; others keep the name the service gives them.
-        Assert.Equal("Preview: 10 lights, rainbow", cache.Get(10, Effect(EffectPreview.RainbowWaveId), null));
+        Assert.Equal("Preview: 10 lights, rainbow wave", cache.Get(10, Effect(EffectPreview.RainbowWaveId), null));
 
         var source = Effect("twinkle");
         var effects = new List<EffectInfo> { new() { Id = "twinkle", Name = "Twinkle" } };

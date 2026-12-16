@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Orlum contributors -->
+<!-- Devices: Add a device, then one card per connected device. Built in code (DevicesPage.xaml.cs). -->
+<views:ShellPage
+    x:Class="Orlum.App.Views.DevicesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:Orlum.App.Views"
+    xmlns:controls="using:Orlum.App.Controls">
+    <controls:PageScaffold x:Name="PageLayout" Title="Devices">
+        <StackPanel x:Name="Body" />
+    </controls:PageScaffold>
+</views:ShellPage>
