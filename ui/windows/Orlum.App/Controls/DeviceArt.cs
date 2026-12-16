@@ -283,8 +283,8 @@ public sealed partial class DeviceArt : UserControl
         _preview.Width = artW;
         _preview.Height = artH;
 
-        var leaderBrush = Brush("LsLeaderBrush");
-        var dotBrush = Brush("LsTextSecondaryBrush");
+        var leaderBrush = Brush(Res.Brush.Leader);
+        var dotBrush = Brush(Res.Brush.TextSecondary);
         var placed = new List<(Spec Spec, DeviceArtLabel Label, Point Anchor)>();
         foreach (var spec in specs)
         {
@@ -475,8 +475,8 @@ public sealed partial class DeviceArt : UserControl
 
     private void PaintSelection()
     {
-        var accent = Brush("LsAccentBrush");
-        var leader = Brush("LsLeaderBrush");
+        var accent = Brush(Res.Brush.Accent);
+        var leader = Brush(Res.Brush.Leader);
         foreach (var (label, line, _) in _items)
         {
             var on = label.ItemId == SelectedItemId;
@@ -549,7 +549,7 @@ public sealed partial class DeviceArt : UserControl
         var w = _artRect.Width;
         var h = _artRect.Height;
         var aspect = w / h;
-        var stroke = Brush("LsLedStrokeBrush");
+        var stroke = Brush(Res.Brush.LedStroke);
         foreach (var (zoneName, colors) in zones)
         {
             if (colors is null || colors.Count == 0 || device.LayoutFor(zoneName)?.Layout is not { } layout)
@@ -745,7 +745,7 @@ public sealed partial class DeviceArtLabel : Button
         AutomationProperties.SetName(this, string.IsNullOrEmpty(value) ? title : $"{title}, {value}");
         ToolTipService.SetToolTip(this, AutomationProperties.GetName(this));
         // Plain look: no button chrome; the template still gives focus visuals and pointer states.
-        Style = Application.Current.Resources.TryGetValue("LsDeviceArtLabelStyle", out var s) ? s as Style : null;
+        Style = Application.Current.Resources.TryGetValue(Res.Style.DeviceArtLabel, out var s) ? s as Style : null;
         ActualThemeChanged += (_, _) => Paint();
         Loaded += (_, _) => Paint();
     }
@@ -782,12 +782,12 @@ public sealed partial class DeviceArtLabel : Button
 
     private void Paint()
     {
-        _shell.Background = _highlighted ? Lookup("LsAccentSoftBrush") : null;
-        _title.Foreground = Lookup(_highlighted ? "LsTextPrimaryBrush" : "LsTextSecondaryBrush");
-        _value.Foreground = Lookup("LsTextTertiaryBrush");
+        _shell.Background = _highlighted ? Lookup(Res.Brush.AccentSoft) : null;
+        _title.Foreground = Lookup(_highlighted ? Res.Brush.TextPrimary : Res.Brush.TextSecondary);
+        _value.Foreground = Lookup(Res.Brush.TextTertiary);
         if (ArtStyles.HighContrast && _highlighted)
         {
-            _shell.BorderBrush = Lookup("LsAccentBrush");
+            _shell.BorderBrush = Lookup(Res.Brush.Accent);
             _shell.BorderThickness = new Thickness(1);
         }
         else

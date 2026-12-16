@@ -177,7 +177,7 @@ internal sealed class StripPanel : DevicePanel
         var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10, Margin = new Thickness(0, 14, 0, 0) };
         UiFactory.LayTiles(grid, tiles, width => width >= 600 ? 3 : width >= 360 ? 2 : 1, 700);
 
-        var title = new TextBlock { Text = "Effects", Style = UiFactory.S("LsBodyStrongTextStyle") };
+        var title = new TextBlock { Text = "Effects", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var caption = UiFactory.Caption("Choose one and the strip plays it at once.");
         caption.TextWrapping = TextWrapping.Wrap;
@@ -486,7 +486,7 @@ internal sealed class StripPanel : DevicePanel
                 var on = key == current;
                 var chip = (string?)tile.Tag == "chip";
                 tile.BorderThickness = new Thickness(on ? 2 : 1);
-                tile.BorderBrush = on ? ThemeBrushes.Resolve(Context.Owner, "LsAccentBrush") : ThemeBrushes.Resolve(Context.Owner, "LsCardStrokeBrush");
+                tile.BorderBrush = on ? ThemeBrushes.Resolve(Context.Owner, Res.Brush.Accent) : ThemeBrushes.Resolve(Context.Owner, Res.Brush.CardStroke);
                 tile.Padding = chip ? (on ? new Thickness(11, 3, 11, 4) : new Thickness(12, 4, 12, 5))
                     : on ? new Thickness(11, 11, 11, 9) : new Thickness(12, 12, 12, 10);
                 AutomationProperties.SetItemStatus(tile, on ? "Playing" : "");

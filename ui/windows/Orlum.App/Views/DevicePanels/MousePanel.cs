@@ -261,8 +261,8 @@ internal sealed class MousePanel : DevicePanel
         var tiles = new List<ToggleButton>();
         foreach (var o in options)
         {
-            var name = new TextBlock { Text = o.Label, Style = UiFactory.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
-            var desc = new TextBlock { Text = ActionHint(o.Value), Style = UiFactory.S("LsCaptionTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.8 };
+            var name = new TextBlock { Text = o.Label, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis };
+            var desc = new TextBlock { Text = ActionHint(o.Value), Style = UiFactory.S(Res.TextStyle.Caption), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.8 };
             var content = new StackPanel { Spacing = 1 };
             content.Children.Add(name);
             content.Children.Add(desc);

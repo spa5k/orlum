@@ -22,7 +22,7 @@ public static class SceneNameDialog
         }
         AutomationProperties.SetName(box, label);
         var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, Style = UiFactory.S("LsCaptionTextStyle") });
+        content.Children.Add(new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, Style = UiFactory.S(Res.TextStyle.Caption) });
         content.Children.Add(box);
         var dialog = Create(owner, title, content, primary);
         dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(initial);

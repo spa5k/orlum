@@ -49,10 +49,10 @@ public sealed partial class MicLevelMeter : UserControl
             _bars.Add(bar);
             meter.Children.Add(bar);
         }
-        _status.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
-        ThemeBrushes.Bind(_status, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
-        var label = new TextBlock { Text = "LEVEL", Style = (Style)Application.Current.Resources["LsSmallTextStyle"], FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");
+        _status.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
+        ThemeBrushes.Bind(_status, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        var label = new TextBlock { Text = "LEVEL", Style = (Style)Application.Current.Resources[Res.TextStyle.Small], FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, Res.Brush.TextTertiary);
         AutomationProperties.SetName(_picker, "Microphone to test");
 
         var left = new StackPanel { Spacing = 8 };
@@ -294,8 +294,8 @@ public sealed partial class MicLevelMeter : UserControl
     private void Paint(double level)
     {
         var lit = (int)Math.Round(level * Bars);
-        var on = ThemeBrushes.Resolve(this, level >= 0.9 ? "LsWarnBrush" : "LsGoodBrush");
-        var off = ThemeBrushes.Resolve(this, "LsWellBrush");
+        var on = ThemeBrushes.Resolve(this, level >= 0.9 ? Res.Brush.Warn : Res.Brush.Good);
+        var off = ThemeBrushes.Resolve(this, Res.Brush.Well);
         for (var i = 0; i < _bars.Count; i++)
         {
             _bars[i].Fill = i < lit ? on : off;
