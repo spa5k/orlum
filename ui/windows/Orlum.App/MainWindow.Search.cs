@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         if (item is null && args.ChosenSuggestion is null && !string.IsNullOrWhiteSpace(args.QueryText))
         {
             RebuildSearchIndex();
-            item = SearchIndex.Query(_searchIndex, args.QueryText).FirstOrDefault();
+            item = SearchIndex.Query(_searchIndex, args.QueryText) is [var first, ..] ? first : null;
         }
         if (item is null)
         {

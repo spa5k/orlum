@@ -520,8 +520,18 @@ public sealed partial class DevicePage
                     return;
                 }
                 _sideLights.IsEnabled = false;
-                await MasterLights.SetDeviceOnAsync(_device, _sideLights.IsOn);
-                _sideLights.IsEnabled = true;
+                try
+                {
+                    await MasterLights.SetDeviceOnAsync(_device, _sideLights.IsOn);
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("Side lights switch", ex);
+                }
+                finally
+                {
+                    _sideLights.IsEnabled = true;
+                }
             };
             _sideLook = new TextBlock { Style = S("LsCaptionTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
             ThemeBrushes.Bind(_sideLook, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");

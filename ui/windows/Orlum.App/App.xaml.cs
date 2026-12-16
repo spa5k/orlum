@@ -17,7 +17,47 @@ namespace Orlum.App;
 /// </summary>
 public partial class App : Application
 {
-    public App() => InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+        UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            AppLog.Error("The app (terminating)", e.ExceptionObject as Exception);
+    }
+
+    /// <summary>
+    /// Last line of defence for exceptions escaping UI handlers (async void included): log, tell the user, and keep
+    /// running. An out-of-memory exception is left unhandled: the process cannot be trusted to continue.
+    /// </summary>
+    private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        AppLog.Error($"A UI handler ({e.Message})", e.Exception);
+        if (e.Exception is OutOfMemoryException)
+        {
+            return;
+        }
+        e.Handled = true;
+        if (Shell is not null && !IsExiting)
+        {
+            try
+            {
+                Shell.ShowMessage(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error, "Something went wrong",
+                    e.Exception?.Message ?? e.Message, key: "unhandled");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Showing the unhandled-exception message", ex);
+            }
+        }
+    }
+
+    /// <summary>A faulted task nobody awaited: log it and mark it observed so it cannot take the process down.</summary>
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        AppLog.Error("A background task", e.Exception);
+        e.SetObserved();
+    }
 
     /// <summary>The running app instance.</summary>
     public static new App Current => (App)Application.Current;
@@ -63,7 +103,7 @@ public partial class App : Application
             return;
         }
         IsWindowVisible = visible;
-        _ = Properties.SetWindowVisibleAsync(visible);
+        Properties.SetWindowVisibleAsync(visible).SafeFireAndForget("Updating property subscriptions");
         WindowVisibilityChanged?.Invoke(null, EventArgs.Empty);
     }
 
@@ -190,17 +230,17 @@ public partial class App : Application
             return;
         }
         IsExiting = true;
-        Notifications?.Dispose();
-        Notifications = null;
-        Tray?.Dispose();
-        Tray = null;
         try
         {
+            Notifications?.Dispose();
+            Notifications = null;
+            Tray?.Dispose();
+            Tray = null;
             await Connection.StopAsync().WaitAsync(TimeSpan.FromSeconds(3));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Exiting anyway.
+            AppLog.Error("Shutting down", ex); // exiting anyway
         }
         MainWindow?.Close();
         Exit();

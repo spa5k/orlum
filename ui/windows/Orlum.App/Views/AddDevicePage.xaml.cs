@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Orlum contributors
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
 using Orlum.App.Controls;
 using Orlum.App.Services;
 using Orlum.Client;
@@ -102,7 +103,7 @@ public sealed partial class AddDevicePage : ShellPage
         App.Capabilities.Changed += OnCapabilitiesChanged;
 
         RebuildDeviceLists();
-        _ = LoadConflictsAsync();
+        LoadConflictsAsync().SafeFireAndForget("LoadConflicts");
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -141,7 +142,7 @@ public sealed partial class AddDevicePage : ShellPage
     private void OnStoreRefreshed(object? sender, EventArgs e)
     {
         RebuildDeviceLists();
-        _ = LoadConflictsAsync();
+        LoadConflictsAsync().SafeFireAndForget("LoadConflicts");
     }
 
     private void OnDescriptorsChanged(object? sender, string deviceId) => RebuildDeviceLists();
@@ -149,7 +150,7 @@ public sealed partial class AddDevicePage : ShellPage
     private void OnCapabilitiesChanged(object? sender, EventArgs e)
     {
         RebuildDeviceLists();
-        _ = LoadConflictsAsync();
+        LoadConflictsAsync().SafeFireAndForget("LoadConflicts");
     }
 
     private void OnWatchedDeviceChanged(object? sender, PropertyChangedEventArgs e)
@@ -208,6 +209,11 @@ public sealed partial class AddDevicePage : ShellPage
         catch (OrlumException ex)
         {
             App.Shell.ShowError("Couldn't look for devices", ex);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Looking for devices", ex);
+            App.Shell.ShowMessage(InfoBarSeverity.Error, "Couldn't look for devices", ex.Message);
         }
         finally
         {
@@ -415,7 +421,7 @@ public sealed partial class AddDevicePage : ShellPage
 
     // ------------------------------------------------------------------ conflicts (diagnostics.conflicts)
 
-    private void OnCheckConflictsClicked(object sender, RoutedEventArgs e) => _ = LoadConflictsAsync(announce: true);
+    private void OnCheckConflictsClicked(object sender, RoutedEventArgs e) => LoadConflictsAsync(announce: true).SafeFireAndForget("LoadConflicts");
 
     private async Task LoadConflictsAsync(bool announce = false)
     {
@@ -790,7 +796,7 @@ public sealed partial class AddDevicePage : ShellPage
         var res = Application.Current.Resources;
         var numText = new TextBlock
         {
-            Text = number.ToString(),
+            Text = number.ToString(CultureInfo.CurrentCulture),
             FontSize = 12,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = ThemeBrushes.Resolve(this, "LsAccentTextBrush"),

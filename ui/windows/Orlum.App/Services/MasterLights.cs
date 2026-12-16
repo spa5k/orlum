@@ -24,6 +24,32 @@ public static class MasterLights
     /// <summary>On when any lighting device is not off (a device Orlum never set shows its own lights).</summary>
     public static bool IsOn => LightingDevices.Any(d => d.Source is not OffSource);
 
+    /// <summary>
+    /// What a page's master switch does: turn every light on or off. Daemon errors are shown by
+    /// <see cref="TurnOnAsync"/>/<see cref="TurnOffAsync"/>; anything unexpected is logged and shown here, so the
+    /// caller (an <c>async void</c> handler) only has to re-enable its switch in a <c>finally</c>.
+    /// </summary>
+    public static async Task SetAllAsync(bool on)
+    {
+        try
+        {
+            if (on)
+            {
+                await TurnOnAsync();
+            }
+            else
+            {
+                await TurnOffAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error(on ? "Lights on" : "Lights off", ex);
+            App.Shell.ShowMessage(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error,
+                on ? "Couldn't turn the lights on" : "Couldn't turn the lights off", ex.Message);
+        }
+    }
+
     /// <summary>Remember the lighting, then turn every light off.</summary>
     public static async Task TurnOffAsync()
     {

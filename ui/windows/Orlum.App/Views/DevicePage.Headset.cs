@@ -296,11 +296,18 @@ public sealed partial class DevicePage
             var test = new Button { Content = "Test my microphone" };
             test.Click += async (_, _) =>
             {
-                SelectHeadsetTab(TabMicrophone);
-                if (_micMeter is { } meter)
+                try
                 {
-                    meter.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.3, AnimationDesired = PreviewTimer.AnimationsEnabled });
-                    await meter.StartAsync();
+                    SelectHeadsetTab(TabMicrophone);
+                    if (_micMeter is { } meter)
+                    {
+                        meter.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.3, AnimationDesired = PreviewTimer.AnimationsEnabled });
+                        await meter.StartAsync();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("Testing the microphone", ex);
                 }
             };
             buttons.Children.Add(test);

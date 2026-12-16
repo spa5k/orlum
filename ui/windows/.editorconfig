@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Analyzer severities for the Windows app (see docs/linting.md). Directory.Build.props turns on
+# the .NET analyzers in "Recommended" mode; this file tunes them for a WinUI 3 app.
+root = true
+
+[*.cs]
+# --- Bugs we want to hear about -------------------------------------------------------------
+dotnet_diagnostic.CS4014.severity = error    # call to an async method not awaited
+dotnet_diagnostic.CA2000.severity = warning  # dispose objects before losing scope
+dotnet_diagnostic.CA2213.severity = warning  # disposable fields should be disposed
+dotnet_diagnostic.CA1001.severity = warning  # types owning disposables should be disposable
+dotnet_diagnostic.CA1305.severity = warning  # specify IFormatProvider (parse/format culture)
+dotnet_diagnostic.CA1307.severity = warning  # specify StringComparison
+dotnet_diagnostic.CA1310.severity = warning  # specify StringComparison for correctness
+dotnet_diagnostic.CA1852.severity = warning  # seal internal types
+dotnet_diagnostic.IDE0051.severity = warning # unused private member
+dotnet_diagnostic.IDE0052.severity = warning # unread private member
+dotnet_diagnostic.IDE0060.severity = warning # unused parameter
+
+# --- Advice, not errors (shown in the IDE) ---------------------------------------------------
+dotnet_diagnostic.CA1822.severity = suggestion # member could be static
+dotnet_diagnostic.CA1859.severity = suggestion # use concrete types for performance
+dotnet_diagnostic.CA2211.severity = suggestion # non-constant static fields (App service locator)
+dotnet_diagnostic.CA1051.severity = suggestion # visible instance fields
+
+# --- Off for a WinUI app ----------------------------------------------------------------------
+dotnet_diagnostic.CA2007.severity = none     # ConfigureAwait: UI code must resume on the UI thread
+dotnet_diagnostic.CA1031.severity = none     # catch (Exception) is deliberate at UI edges
+dotnet_diagnostic.CA1308.severity = none     # ToLowerInvariant is used for display text
+dotnet_diagnostic.CA1303.severity = none     # literal UI strings (no localization yet)
+dotnet_diagnostic.CA1848.severity = none     # LoggerMessage delegates: not worth it in the app
+dotnet_diagnostic.CA1062.severity = none     # nullable reference types cover argument checks
+dotnet_diagnostic.CA5392.severity = none     # DllImport search path: revisit with LibraryImport
+dotnet_diagnostic.CA1515.severity = none     # "make public types internal": XAML needs them public
+dotnet_diagnostic.SYSLIB1054.severity = suggestion # LibraryImport migration later
+
+# Test method names use underscores (Method_State_Result).
+[Orlum.App.Tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+[**/obj/**.cs]
+generated_code = true
+
+# The client library has no UI thread: it must not capture a context.
+[Orlum.Client/**.cs]
+dotnet_diagnostic.CA2007.severity = warning
+
+# Throwaway design samples: not part of the product, not analysed.
+[Lightsmith.Samples*/**.cs]
+dotnet_analyzer_diagnostic.severity = none

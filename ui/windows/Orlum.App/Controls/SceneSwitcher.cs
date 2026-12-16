@@ -125,13 +125,14 @@ public sealed partial class SceneSwitcher : Button
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
         panel.Children.Add(heading);
         AutomationProperties.SetName(_list, "Scenes");
-        _list.ItemClick += (_, e) => _ = SwitchToAsync(_list.Items.OfType<ListViewItem>()
-            .FirstOrDefault(i => ReferenceEquals(i, e.ClickedItem) || ReferenceEquals(i.Content, e.ClickedItem))?.Tag as ProfileSummary);
+        _list.ItemClick += (_, e) => SwitchToAsync(_list.Items.OfType<ListViewItem>()
+            .FirstOrDefault(i => ReferenceEquals(i, e.ClickedItem) || ReferenceEquals(i.Content, e.ClickedItem))?.Tag as ProfileSummary)
+            .SafeFireAndForget("SwitchTo");
         _list.SelectionChanged += (_, e) =>
         {
             if (!_rebuilding && e.AddedItems.FirstOrDefault() is ListViewItem { Tag: ProfileSummary picked } && picked.Name != App.Store.ActiveProfile)
             {
-                _ = SwitchToAsync(picked);
+                SwitchToAsync(picked).SafeFireAndForget("SwitchTo");
             }
         };
         panel.Children.Add(_list);
@@ -417,14 +418,21 @@ public sealed partial class SceneSwitcher : Button
     private async void OnSaveCurrent()
     {
         _flyout.Hide();
-        var name = await AskSceneNameAsync();
-        if (name is null)
+        try
         {
-            return;
+            var name = await AskSceneNameAsync();
+            if (name is null)
+            {
+                return;
+            }
+            if (await SceneService.SaveCurrentAsync(name) is not null)
+            {
+                Announce($"Saved scene {name}");
+            }
         }
-        if (await SceneService.SaveCurrentAsync(name) is not null)
+        catch (Exception ex)
         {
-            Announce($"Saved scene {name}");
+            AppLog.Error("Saving the current scene", ex);
         }
     }
 
@@ -432,11 +440,21 @@ public sealed partial class SceneSwitcher : Button
     {
         _flyout.Hide();
         SetBusy(true);
-        var n = await SceneService.CreateStarterScenesAsync();
-        SetBusy(false);
-        if (n > 0)
+        try
         {
-            Announce($"Created {n} starter scenes");
+            var n = await SceneService.CreateStarterScenesAsync();
+            if (n > 0)
+            {
+                Announce($"Created {n} starter scenes");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Creating starter scenes", ex);
+        }
+        finally
+        {
+            SetBusy(false);
         }
     }
 

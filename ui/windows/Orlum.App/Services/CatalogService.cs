@@ -217,7 +217,7 @@ public sealed class CatalogService : IDisposable
                             && string.Equals(mk.Vid, vid, StringComparison.OrdinalIgnoreCase)
                             && string.Equals(mk.Pid, pid, StringComparison.OrdinalIgnoreCase)
                             && (withModel
-                                ? mk.Model is { } mm && mm.Trim().ToLowerInvariant() == model
+                                ? mk.Model is { } mm && string.Equals(mm.Trim(), model, StringComparison.OrdinalIgnoreCase)
                                 : mk.Model is null);
                         if (hit && roots[ri].Get(mk.Entry) is not null)
                         {
@@ -529,7 +529,7 @@ public sealed class CatalogService : IDisposable
     /// <summary>A file referenced by an entry, only if it stays inside the entry folder.</summary>
     private static string? ResolveFile(CatalogChainStep step, string file)
     {
-        if (file.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(file) || file.Contains(':'))
+        if (file.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(file) || file.Contains(':', StringComparison.Ordinal))
         {
             return null;
         }

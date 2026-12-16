@@ -88,7 +88,7 @@ public sealed partial class DevicePage
         }
         if (_keyFetching.Add(device.Id))
         {
-            _ = FetchKeyNamesAsync(device.Id, signature, device.Zones.ToList());
+            FetchKeyNamesAsync(device.Id, signature, device.Zones.ToList()).SafeFireAndForget("FetchKeyNames");
         }
         return null;
     }
@@ -143,7 +143,7 @@ public sealed partial class DevicePage
         _keyView.SelectionChanged += (_, _) => OnKeySelectionChanged();
         _keyView.Spoken += (_, text) => App.Shell.Announce(text);
 
-        KeyboardHost.Content = BuildKeyStage(device, form);
+        KeyboardHost.Content = BuildKeyStage(form);
 
         // Main column: what is painted (paint) or the lighting section (effect), then the keyboard's settings.
         var left = new StackPanel();
@@ -191,7 +191,7 @@ public sealed partial class DevicePage
         UpdateSidePanel();
     }
 
-    private FrameworkElement BuildKeyStage(DeviceItem device, KeyboardForm form)
+    private FrameworkElement BuildKeyStage(KeyboardForm form)
     {
         _keyModePicker = new SegmentedControl();
         _keyModePicker.Items.Add("Paint keys");

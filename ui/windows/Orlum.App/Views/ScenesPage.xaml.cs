@@ -251,7 +251,7 @@ public sealed partial class ScenesPage : ShellPage
         starterContent.Children.Add(new TextBlock { Text = "Create starter scenes" });
         _starterButton.Content = starterContent;
         AutomationProperties.SetName(_starterButton, "Create starter scenes");
-        _starterButton.Click += async (_, _) => await CreateStartersAsync();
+        _starterButton.Click += (_, _) => CreateStartersAsync().SafeFireAndForget("CreateStarters");
         var save = new Button { Content = "Save current lighting as a scene" };
         save.Click += (_, _) => OnNewSceneClicked(save, new RoutedEventArgs());
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -305,9 +305,9 @@ public sealed partial class ScenesPage : ShellPage
         ThemeBrushes.Bind(_dCaption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         AutomationProperties.SetAccessibilityView(_dSwatches, AccessibilityView.Raw);
 
-        _dSwitch.Click += (_, _) => { if (SelectedScene() is { } s) { _ = SwitchAsync(s); } };
-        _dUpdate.Click += (_, _) => { if (SelectedScene() is { } s) { _ = UpdateAsync(s); } };
-        _dRename.Click += (_, _) => { if (SelectedScene() is { } s) { _ = RenameAsync(s); } };
+        _dSwitch.Click += (_, _) => { if (SelectedScene() is { } s) { SwitchAsync(s).SafeFireAndForget("Switch"); } };
+        _dUpdate.Click += (_, _) => { if (SelectedScene() is { } s) { UpdateAsync(s).SafeFireAndForget("Update"); } };
+        _dRename.Click += (_, _) => { if (SelectedScene() is { } s) { RenameAsync(s).SafeFireAndForget("Rename"); } };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(_dSwitch);
         actions.Children.Add(_dUpdate);
@@ -387,7 +387,7 @@ public sealed partial class ScenesPage : ShellPage
         _selectAfterRebuild = null;
         if (selectedName is null || scenes.All(s => s.Name != selectedName))
         {
-            selectedName = scenes.FirstOrDefault(s => s.Name == App.Store.ActiveProfile)?.Name ?? scenes.FirstOrDefault()?.Name;
+            selectedName = scenes.FirstOrDefault(s => s.Name == App.Store.ActiveProfile)?.Name ?? (scenes.Count > 0 ? scenes[0].Name : null);
         }
 
         _rebuilding = true;
@@ -455,7 +455,7 @@ public sealed partial class ScenesPage : ShellPage
 
         var item = new ListViewItem { Content = grid, Tag = scene };
         item.ContextFlyout = BuildMenu(scene, index, count);
-        item.DoubleTapped += (_, _) => _ = SwitchAsync(scene);
+        item.DoubleTapped += (_, _) => SwitchAsync(scene).SafeFireAndForget("Switch");
         AutomationProperties.SetName(item, isCurrent ? $"{name}, current scene" : name);
         AutomationProperties.SetHelpText(item, HasMeta
             ? $"{description}. Press Enter to switch. Alt+Up or Alt+Down changes the order. Shift+F10 for more options."
@@ -688,16 +688,15 @@ public sealed partial class ScenesPage : ShellPage
         _switchBusy = true;
         MasterSwitch.IsEnabled = false;
         var on = MasterSwitch.IsOn;
-        if (on)
+        try
         {
-            await MasterLights.TurnOnAsync();
+            await MasterLights.SetAllAsync(on);
         }
-        else
+        finally
         {
-            await MasterLights.TurnOffAsync();
+            _switchBusy = false;
+            UpdateSwitch();
         }
-        _switchBusy = false;
-        UpdateSwitch();
         Announce(on ? "Lights on" : "Lights off");
     }
 
@@ -706,21 +705,21 @@ public sealed partial class ScenesPage : ShellPage
         var name = SceneService.DisplayName(scene);
         var menu = new MenuFlyout();
         var isCurrent = scene.Name == App.Store.ActiveProfile;
-        menu.Items.Add(MenuItem("Switch to this scene", Glyphs.Scenes, () => _ = SwitchAsync(scene), enabled: !isCurrent));
-        menu.Items.Add(MenuItem("Update with current lighting…", Glyphs.Save, () => _ = UpdateAsync(scene)));
+        menu.Items.Add(MenuItem("Switch to this scene", Glyphs.Scenes, () => SwitchAsync(scene).SafeFireAndForget("Switch"), enabled: !isCurrent));
+        menu.Items.Add(MenuItem("Update with current lighting…", Glyphs.Save, () => UpdateAsync(scene).SafeFireAndForget("Update")));
         if (HasMeta)
         {
-            menu.Items.Add(MenuItem("Rename…", "\uE8AC", () => _ = RenameAsync(scene)));
-            menu.Items.Add(MenuItem("Change icon…", "\uE790", () => _ = ChangeIconAsync(scene)));
-            var up = MenuItem("Move up", "\uE70E", () => _ = MoveAsync(scene.Name, -1), enabled: index > 0);
+            menu.Items.Add(MenuItem("Rename…", "\uE8AC", () => RenameAsync(scene).SafeFireAndForget("Rename")));
+            menu.Items.Add(MenuItem("Change icon…", "\uE790", () => ChangeIconAsync(scene).SafeFireAndForget("ChangeIcon")));
+            var up = MenuItem("Move up", "\uE70E", () => MoveAsync(scene.Name, -1).SafeFireAndForget("Move"), enabled: index > 0);
             up.KeyboardAcceleratorTextOverride = "Alt+Up";
-            var down = MenuItem("Move down", "\uE70D", () => _ = MoveAsync(scene.Name, +1), enabled: index < count - 1);
+            var down = MenuItem("Move down", "\uE70D", () => MoveAsync(scene.Name, +1).SafeFireAndForget("Move"), enabled: index < count - 1);
             down.KeyboardAcceleratorTextOverride = "Alt+Down";
             menu.Items.Add(up);
             menu.Items.Add(down);
         }
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Delete…", "\uE74D", () => _ = DeleteAsync(scene)));
+        menu.Items.Add(MenuItem("Delete…", "\uE74D", () => DeleteAsync(scene).SafeFireAndForget("Delete")));
         AutomationProperties.SetName(menu, $"Options for {name}");
         return menu;
     }
@@ -788,19 +787,33 @@ public sealed partial class ScenesPage : ShellPage
 
     private async void OnNewSceneClicked(object sender, RoutedEventArgs e)
     {
-        var name = await AskTextAsync("Save current lighting as a scene", "Saves how all your lights look right now.",
-            "Scene name", "", "Save");
-        if (name is null)
+        try
         {
-            return;
+            var name = await AskTextAsync("Save current lighting as a scene", "Saves how all your lights look right now.",
+                "Scene name", "", "Save");
+            if (name is null)
+            {
+                return;
+            }
+            SetBusy(true);
+            string? saved;
+            try
+            {
+                saved = await SceneService.SaveCurrentAsync(name);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+            if (saved is not null)
+            {
+                _focusAfterRebuild = saved;
+                Announce($"Saved scene {name}");
+            }
         }
-        SetBusy(true);
-        var saved = await SceneService.SaveCurrentAsync(name);
-        SetBusy(false);
-        if (saved is not null)
+        catch (Exception ex)
         {
-            _focusAfterRebuild = saved;
-            Announce($"Saved scene {name}");
+            AppLog.Error("Saving a new scene", ex);
         }
     }
 
@@ -940,7 +953,7 @@ public sealed partial class ScenesPage : ShellPage
             && App.Store.Profiles.FirstOrDefault(p => p.Name == enterName) is { } enterScene)
         {
             e.Handled = true;
-            _ = SwitchAsync(enterScene);
+            SwitchAsync(enterScene).SafeFireAndForget("Switch");
             return;
         }
         if (e.Key is not (VirtualKey.Up or VirtualKey.Down)
@@ -958,7 +971,7 @@ public sealed partial class ScenesPage : ShellPage
             Announce("This version of the Orlum service can't change the order of scenes");
             return;
         }
-        _ = MoveAsync(name, e.Key == VirtualKey.Up ? -1 : +1);
+        MoveAsync(name, e.Key == VirtualKey.Up ? -1 : +1).SafeFireAndForget("Move");
     }
 
     /// <summary>Move a scene one place up or down, write the order and keep focus on it.</summary>
@@ -998,10 +1011,17 @@ public sealed partial class ScenesPage : ShellPage
         }
         var names = _list.Items.OfType<ListViewItem>().Select(i => (i.Tag as ProfileSummary)?.Name).OfType<string>().ToList();
         var moved = args.Items.OfType<ListViewItem>().Select(i => (i.Tag as ProfileSummary)?.Name).FirstOrDefault();
-        if (await WriteOrderAsync(names) && moved is not null)
+        try
         {
-            var display = App.Store.Profiles.FirstOrDefault(p => p.Name == moved) is { } p ? SceneService.DisplayName(p) : moved;
-            Announce($"{display} moved to position {names.IndexOf(moved) + 1} of {names.Count}");
+            if (await WriteOrderAsync(names) && moved is not null)
+            {
+                var display = App.Store.Profiles.FirstOrDefault(p => p.Name == moved) is { } p ? SceneService.DisplayName(p) : moved;
+                Announce($"{display} moved to position {names.IndexOf(moved) + 1} of {names.Count}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Reordering scenes", ex);
         }
     }
 

@@ -55,6 +55,7 @@ public sealed class DeviceArtItemEventArgs(DeviceArtItemKind kind, string id, st
 /// value is readable (Value pattern) — "Back button, Forward". Tab enters the picture once; arrow keys, Home and End
 /// move between labels. The preview is an image whose name is <see cref="PreviewDescription"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes controls; each image load disposes its own CancellationTokenSource when it finishes.")]
 public sealed partial class DeviceArt : UserControl
 {
     private const double Gap = 12;
@@ -231,6 +232,18 @@ public sealed partial class DeviceArt : UserControl
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Loading a device picture", ex);
+        }
+        finally
+        {
+            if (ReferenceEquals(_imageCts, cts))
+            {
+                _imageCts = null;
+            }
+            cts.Dispose();
         }
     }
 

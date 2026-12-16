@@ -45,7 +45,7 @@ public sealed class LatestWinsThrottle<T> : IDisposable
         if (!_running)
         {
             _running = true;
-            _ = PumpAsync();
+            PumpAsync().SafeFireAndForget("Pump");
         }
     }
 
@@ -121,7 +121,7 @@ public sealed class LatestWinsThrottle<T> : IDisposable
             if (_hasPending && !_disposed)
             {
                 _running = true;
-                _ = PumpAsync();
+                PumpAsync().SafeFireAndForget("Pump");
             }
         }
     }

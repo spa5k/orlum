@@ -22,6 +22,7 @@ public enum DeviceSectionKind
     Lighting,
     Battery,
     Connection,
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "Mirrors Orlum.Client.PropertyGroup.Pointer, whose name is the daemon's wire name.")]
     Pointer,
     Buttons,
     Audio,

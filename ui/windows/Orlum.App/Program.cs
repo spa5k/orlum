@@ -41,7 +41,7 @@ public static class Program
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
-            new App();
+            _ = new App();
         });
         // Application.Exit() was called. Don't let a stray foreground thread keep the process alive.
         Environment.Exit(0);

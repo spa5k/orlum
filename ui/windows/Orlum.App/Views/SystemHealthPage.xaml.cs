@@ -28,7 +28,6 @@ public sealed partial class SystemHealthPage : ShellPage
 {
     private const double WarmTemperatureCelsius = 80.0;
     private const double ComfortableTemperatureCelsius = 60.0;
-    private const double TwoColumnBreakWidth = 640.0;
 
     private enum ReadingKind { Temperature, Load, FanRpm, FanDuty }
 
@@ -120,7 +119,7 @@ public sealed partial class SystemHealthPage : ShellPage
             if (App.Capabilities.HasProperties)
             {
                 SensorHistory.Shared.SeedFromStore();
-                _ = RefreshHealthDevicesAsync();
+                RefreshHealthDevicesAsync().SafeFireAndForget("RefreshHealthDevices");
             }
             _tickTimer.Start();
             Rebuild();
@@ -198,7 +197,7 @@ public sealed partial class SystemHealthPage : ShellPage
             SensorHistory.Shared.SeedFromStore();
             if (IsActive)
             {
-                _ = RefreshHealthDevicesAsync();
+                RefreshHealthDevicesAsync().SafeFireAndForget("RefreshHealthDevices");
             }
         }
         else

@@ -3,6 +3,7 @@
 //
 // DTOs mirroring crates/orlum-proto/src/types.rs and the orlum-core types they embed.
 // Property names map to snake_case through OrlumJson.Options; unknown members are ignored.
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -33,6 +34,7 @@ public enum PropertyGroup
 {
     Battery,
     Connection,
+    [SuppressMessage("Naming", "CA1720", Justification = "The wire name 'pointer' is derived from this member name by TolerantEnumConverter; renaming breaks the daemon contract.")]
     Pointer,
     Buttons,
     Audio,
@@ -542,6 +544,7 @@ public sealed record ScenePreview
 /// Three-state patch field for <c>profiles.set_meta</c>: <see cref="Unchanged"/> omits the field from JSON,
 /// <see cref="Clear"/> sends explicit <c>null</c> to clear the stored metadata, and <see cref="Set"/> sets a value.
 /// </summary>
+[SuppressMessage("Design", "CA1000", Justification = "Unchanged/Clear/Set are the intended three-state factory API (like Nullable<T>); a non-generic home would lose the typed call sites.")]
 public readonly record struct MetaField<T>
 {
     private readonly bool _hasValue;

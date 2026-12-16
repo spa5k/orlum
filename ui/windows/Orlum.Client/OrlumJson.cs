@@ -59,5 +59,5 @@ public sealed class TolerantEnumConverter<T>(T fallback) : JsonConverter<T> wher
         writer.WriteStringValue(ToName.TryGetValue(value, out var s) ? s : value.ToString());
 
     /// <summary>The wire (snake_case) name of <paramref name="value"/>, e.g. <c>access_denied</c>.</summary>
-    public static string WireName(T value) => ToName.TryGetValue(value, out var s) ? s : value.ToString();
+    public string WireName(T value) => ToName.TryGetValue(value, out var s) ? s : value.ToString();
 }

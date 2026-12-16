@@ -18,9 +18,12 @@ public sealed record PropertyRejection(
     string? Reason);
 
 /// <summary>Event payload raised by <see cref="PropertyStore.ValuesChanged"/> when one or more values update on a device.</summary>
-public sealed record PropertyValuesChangedEventArgs(
-    string DeviceId,
-    IReadOnlyCollection<string> PropertyIds);
+public sealed class PropertyValuesChangedEventArgs(string deviceId, IReadOnlyCollection<string> propertyIds) : EventArgs
+{
+    public string DeviceId { get; } = deviceId;
+
+    public IReadOnlyCollection<string> PropertyIds { get; } = propertyIds;
+}
 
 /// <summary>
 /// Observable view of one non-lighting property on a device: its <see cref="PropertySpec"/>, current value,
@@ -288,7 +291,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var wasWanting = WantsLiveUpdates;
         _liveLeaseCount++;
-        _ = SyncSubscriptionAsync(refreshIfActivated: !wasWanting && WantsLiveUpdates);
+        SyncSubscriptionAsync(refreshIfActivated: !wasWanting && WantsLiveUpdates).SafeFireAndForget("SyncSubscription");
         return new LiveSubscriptionLease(this);
     }
 
@@ -299,7 +302,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
             return;
         }
         _liveLeaseCount = Math.Max(0, _liveLeaseCount - 1);
-        _ = SyncSubscriptionAsync(refreshIfActivated: false);
+        SyncSubscriptionAsync(refreshIfActivated: false).SafeFireAndForget("SyncSubscription");
     }
 
     private async Task SyncSubscriptionAsync(bool refreshIfActivated, bool force = false, CancellationToken ct = default)
@@ -361,7 +364,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
                 return;
             }
             _refresh.Interval = RefreshInterval;
-            _refresh.Tick += (_, _) => _ = RefreshAllAsync();
+            _refresh.Tick += (_, _) => RefreshAllAsync().SafeFireAndForget("RefreshAll");
         }
         if (on)
         {
@@ -774,7 +777,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
 
     private void OnConnected(object? sender, EventArgs e)
     {
-        _ = SyncSubscriptionAsync(refreshIfActivated: false, force: true);
+        SyncSubscriptionAsync(refreshIfActivated: false, force: true).SafeFireAndForget("SyncSubscription");
     }
 
     private void OnDisconnected(object? sender, OrlumException e)
@@ -793,7 +796,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
     private void OnCapabilitiesChanged(object? sender, EventArgs e)
     {
         SyncAllDescriptorsFromLightingStore();
-        _ = SyncSubscriptionAsync(refreshIfActivated: _capabilities.HasProperties && WantsLiveUpdates);
+        SyncSubscriptionAsync(refreshIfActivated: _capabilities.HasProperties && WantsLiveUpdates).SafeFireAndForget("SyncSubscription");
     }
 
     private void OnLightingStoreRefreshed(object? sender, EventArgs e)
@@ -801,7 +804,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         SyncAllDescriptorsFromLightingStore();
         if (_capabilities.HasProperties && WantsLiveUpdates)
         {
-            _ = RefreshAllAsync();
+            RefreshAllAsync().SafeFireAndForget("RefreshAll");
         }
     }
 
@@ -813,7 +816,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
                 SyncDeviceDescriptors(added.Device);
                 if (_capabilities.HasProperties && WantsLiveUpdates && added.Device.Properties.Count > 0)
                 {
-                    _ = RefreshDeviceAsync(added.Device.Id);
+                    RefreshDeviceAsync(added.Device.Id).SafeFireAndForget("RefreshDevice");
                 }
                 break;
             case DeviceChangedNotification changed:
