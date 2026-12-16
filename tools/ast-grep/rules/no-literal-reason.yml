@@ -21,12 +21,11 @@ rule:
             field: arguments
             has:
               kind: string_literal
-    # e.reason() == Some("x") / != Some("x")
+    # e.reason() == Some("x") / != Some("x"), also on a `reason` binding (`reason.as_deref()`)
     - kind: binary_expression
       all:
         - has:
-            kind: call_expression
-            regex: '\.reason\(\)$'
+            regex: '(\.reason\(\)|^reason(\.as_deref\(\))?)$'
         - has:
             kind: call_expression
             regex: '^Some\(\s*"'

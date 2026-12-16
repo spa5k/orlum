@@ -129,7 +129,9 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
     };
 
     let mut extra = Map::new();
-    if wire_code == ErrorCode::Unsupported && reason.as_deref() == Some("protocol_version") {
+    if wire_code == ErrorCode::Unsupported
+        && reason.as_deref() == Some(orlum_core::reason::PROTOCOL_VERSION)
+    {
         extra.insert(
             "supported".to_owned(),
             serde_json::json!({
