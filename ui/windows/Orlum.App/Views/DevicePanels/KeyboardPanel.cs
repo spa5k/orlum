@@ -6,7 +6,6 @@ using Orlum.App.Views.Sections;
 using Orlum.Client;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -15,30 +14,48 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Orlum.App.Views.DevicePanels;
 
 /// <summary>
-/// The Keyboard page for keyboards whose lights are named after their keys (add-per-key-lighting; design sample
-/// "Keyboard A"): the keyboard drawn in its own form factor (full, 96 %, tenkeyless, 75 %, 65 %, 60 %) with each key in
-/// its light's colour. In "Paint keys" keys are chosen by click, drag, group or keyboard and painted through
-/// <c>led:</c> selectors; "Effect" shows the drawing as a live preview with the lighting section under it. The side
-/// panel is the one the Mouse page uses. A keyboard whose key names are not known (yet) uses the generic layout.
+/// The Keyboard page for keyboards whose lights are named after their keys (add-per-key-lighting): the keyboard drawn
+/// key by key in its own form factor, as wide as the page, always showing what its lights do; under it the shared
+/// lighting cards. "Paint each key" is one entry of the Effect list: while it is chosen the keys can be chosen on the
+/// drawing (click, drag, keyboard) or by quick selection and painted, every step can be undone, and the painted look is
+/// kept for this app session so trying another effect and coming back brings it back. A keyboard whose key names are
+/// not known (yet) uses the generic layout.
 /// </summary>
 internal sealed class KeyboardPanel : DevicePanel
 {
     private const string FallbackBase = "#fff1dc";
+    private const string PaintName = "Paint each key";
 
-    private readonly List<(ToggleButton Chip, HashSet<string> Keys)> _keyGroups = [];
-    private readonly List<Button> _swatches = [];
+    /// <summary>What was painted, per keyboard, for as long as the app runs (the page is rebuilt often).</summary>
+    private sealed class PaintSession
+    {
+        /// <summary>The user chose "Paint each key" and has not picked another entry since.</summary>
+        public bool Active { get; set; }
+
+        /// <summary>The last painted look, to come back to.</summary>
+        public Dictionary<string, string>? Look { get; set; }
+
+        /// <summary>How bright it was.</summary>
+        public float Brightness { get; set; } = 1f;
+
+        /// <summary>Earlier looks: a painted look, or any other look (an effect) to go back to.</summary>
+        public UndoHistory<(Dictionary<string, string>? Keys, Source? Other)> History { get; } = new();
+    }
+
+    private static readonly Dictionary<string, PaintSession> s_sessions = new(StringComparer.Ordinal);
+
+    private readonly List<(ToggleButton Chip, HashSet<string> Keys)> _quick = [];
     private Dictionary<string, KeyLight>? _keys;
     private KeyboardView? _keyView;
-    private SegmentedControl? _modePicker;
-    private FrameworkElement? _paintTools;
-    private FrameworkElement? _paintBar;
-    private TextBlock? _keyCount;
-    private TextBlock? _keyHint;
-    private FrameworkElement? _lighting;
-    private Border? _coloursCard;
-    private StackPanel? _coloursBody;
-    private bool _modeUpdating;
-    private DeviceSidePanel? _side;
+    private SettingsRow? _chooseRow;
+    private SettingsRow? _paintRow;
+    private ColourSwatches? _paintSwatches;
+    private SettingsRow? _byColourRow;
+    private StackPanel? _byColour;
+    private SettingsRow? _undoRow;
+    private Button? _undo;
+    private string _byColourSignature = "";
+    private bool _busy;
     private readonly PreviewFrame _frame = new();
 
     public KeyboardPanel(DevicePanelContext context)
@@ -48,110 +65,105 @@ internal sealed class KeyboardPanel : DevicePanel
 
     public override bool ShowsHeaderPicture => !Built;
 
+    private PaintSession Session
+    {
+        get
+        {
+            if (!s_sessions.TryGetValue(Device.Id, out var s))
+            {
+                s = new PaintSession();
+                s_sessions[Device.Id] = s;
+            }
+            return s;
+        }
+    }
+
     protected override bool Build(DevicePagePlan plan)
     {
         if (Context.Memory.KeyNames.Get(Device) is not { } keys)
         {
             return false;
         }
-        var device = Device;
         _keys = keys;
         var available = keys.Keys.ToHashSet(StringComparer.Ordinal);
         var form = KeyboardLayouts.Detect(available);
 
-        _keyView = new KeyboardView { MaxHeight = 360, HorizontalAlignment = HorizontalAlignment.Center };
+        _keyView = new KeyboardView { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 8) };
         _keyView.SetKeyboard(form, available);
         _keyView.SelectionChanged += (_, _) => OnKeySelectionChanged();
         _keyView.Spoken += (_, text) => App.Shell.Announce(text);
-
-        Context.Stage.Content = BuildKeyStage(form);
-
-        // Main column: what is painted (paint) or the lighting section (effect), then the keyboard's settings.
-        var left = new StackPanel();
-        _coloursBody = new StackPanel { Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
-        var coloursTitle = new TextBlock { Text = "Colours on the keyboard", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
-        AutomationProperties.SetHeadingLevel(coloursTitle, AutomationHeadingLevel.Level2);
-        var coloursPanel = new StackPanel();
-        coloursPanel.Children.Add(coloursTitle);
-        coloursPanel.Children.Add(_coloursBody);
-        _coloursCard = UiFactory.Surface(coloursPanel, new Thickness(20, 16, 20, 18));
-        AutomationProperties.SetName(_coloursCard, "Colours on the keyboard");
-        left.Children.Add(_coloursCard);
-        Context.Register("keys", "Key colours", _coloursCard);
+        _keyView.UndoRequested += (_, _) => UndoAsync().SafeFireAndForget("UndoKeys");
+        if (Context.Memory.KeySelection is { } saved && saved.DeviceId == Device.Id)
+        {
+            _keyView.Select(saved.Keys);
+        }
+        Context.Stage.Content = _keyView;
+        Context.Register("keys", "Keys", _keyView);
 
         foreach (var section in plan.Sections)
         {
             if (section.Kind == DeviceSectionKind.Lighting)
             {
-                _lighting = Context.CreateLighting().Section();
-                left.Children.Insert(0, _lighting);
-                Context.Register("lighting", "Lighting", _lighting);
+                var paint = new LightingChoice(PaintName, "Choose keys on the keyboard above, then a colour",
+                    IsPainting, ChoosePainting, PaintRows, () => Session.Active = false);
+                var editor = Context.CreateLighting(paint, SetBrightnessAsync, SetOnAsync);
+                Context.AddTo(Context.Sections, new BuiltSection("lighting", "Lighting", editor.Section()));
                 continue;
             }
-            foreach (var built in PropertySections.Build(section, device.Id, Kind, Context.Bindings))
+            if (section.Kind == DeviceSectionKind.Battery)
             {
-                Context.AddTo(left, built);
+                // The header shows the battery.
+                continue;
+            }
+            foreach (var built in PropertySections.Build(section, Device.Id, Kind, Context.Bindings))
+            {
+                Context.AddTo(Context.Sections, built);
             }
         }
-
-        _side = new DeviceSidePanel(Context, () =>
-        {
-            SetKeyMode(paint: false);
-            Context.Layout.BringSectionIntoView("lighting");
-        });
-        Context.Sections.Children.Add(UiFactory.SideBySide(left, _side.Element));
-
-        if (Context.Memory.KeySelection is { } saved && saved.DeviceId == device.Id)
-        {
-            _keyView.Select(saved.Keys);
-        }
-        var paint = Context.Memory.KeyMode is { } m && m.DeviceId == device.Id ? m.Paint : device.Source is not (EffectSource or HardwareModeSource);
-        SetKeyMode(paint, remember: false);
         UpdateLook();
         return true;
     }
 
-    private StackPanel BuildKeyStage(KeyboardForm form)
+    // ------------------------------------------------------------------ "Paint each key" in the effect list
+
+    /// <summary>The keyboard shows keys painted by Orlum: chosen here, or several colours set elsewhere.</summary>
+    private bool IsPainting()
     {
-        _modePicker = new SegmentedControl();
-        _modePicker.Items.Add("Paint keys");
-        _modePicker.Items.Add("Effect");
-        AutomationProperties.SetName(_modePicker, "What the picture is for");
-        _modePicker.SelectionChanged += (_, _) =>
+        if (Device.Source is not StaticSource)
         {
-            if (!_modeUpdating && _modePicker.SelectedIndex >= 0)
-            {
-                SetKeyMode(_modePicker.SelectedIndex == 0);
-            }
-        };
-
-        _keyCount = UiFactory.Caption();
-        _keyCount.VerticalAlignment = VerticalAlignment.Center;
-        var swatches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var (name, hex) in QuickColours.Standard)
-        {
-            var b = UiFactory.Swatch(name, hex, () => PaintKeysAsync(hex, name).SafeFireAndForget("PaintKeys"));
-            _swatches.Add(b);
-            swatches.Children.Add(b);
+            return false;
         }
-        swatches.Children.Add(UiFactory.CustomColourButton((hex, name) => PaintKeysAsync(hex, name).SafeFireAndForget("PaintKeys"), "Paint"));
-        AutomationProperties.SetName(swatches, "Paint with");
+        return Session.Active || StaticKeyColours() is { } look && look.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
+    }
 
-        var top = new Grid { ColumnSpacing = 14 };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.Children.Add(_modePicker);
-        Grid.SetColumn(_keyCount, 1);
-        top.Children.Add(_keyCount);
-        Grid.SetColumn(swatches, 2);
-        top.Children.Add(swatches);
-        _paintTools = swatches;
+    /// <summary>Start painting: the painted look from before, else the colour the keyboard has now on every key.</summary>
+    private void ChoosePainting()
+    {
+        var session = Session;
+        session.Active = true;
+        if (session.Look is { } look && !KeyPainting.Same(look, StaticKeyColours()))
+        {
+            Remember();
+            SendAsync(look, "Painted keys are back").SafeFireAndForget("RestoreKeys");
+        }
+        else if (Device.Source is not StaticSource)
+        {
+            Remember();
+            var hex = BaseColour(Device.Source);
+            SendAsync(AllKeys(hex), null).SafeFireAndForget("StartPainting");
+        }
+        App.Shell.Announce("Choose keys on the keyboard, then a colour");
+    }
 
-        // Groups under the drawing.
+    private Dictionary<string, string> AllKeys(string hex) =>
+        _keys!.Keys.ToDictionary(id => id, _ => hex.ToLowerInvariant(), StringComparer.Ordinal);
+
+    private List<FrameworkElement> PaintRows()
+    {
         var keyView = _keyView!;
-        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        _quick.Clear();
         var available = keyView.AvailableKeys;
+        var tiles = new List<FrameworkElement>();
         foreach (var (name, contains) in KeyboardLayouts.Groups)
         {
             var ids = available.Where(contains).ToHashSet(StringComparer.Ordinal);
@@ -159,11 +171,11 @@ internal sealed class KeyboardPanel : DevicePanel
             {
                 continue;
             }
-            var chip = new ToggleButton { Content = name, Padding = new Thickness(12, 4, 12, 5), CornerRadius = new CornerRadius(14), MinHeight = 0 };
-            AutomationProperties.SetName(chip, $"Choose {name.ToLowerInvariant()}");
+            var chip = new ToggleButton { Content = name, HorizontalAlignment = HorizontalAlignment.Stretch };
+            AutomationProperties.SetName(chip, name == "All" ? "Choose all keys" : $"Choose {name.ToLowerInvariant()}");
             chip.Click += (_, _) =>
             {
-                if (keyView.Selection.Count == ids.Count && ids.SetEquals(keyView.Selection))
+                if (ids.SetEquals(keyView.Selection))
                 {
                     keyView.ClearSelection();
                 }
@@ -171,129 +183,143 @@ internal sealed class KeyboardPanel : DevicePanel
                 {
                     keyView.Select(ids);
                 }
-                App.Shell.Announce($"{keyView.Selection.Count} keys chosen");
+                App.Shell.Announce(ChosenWords());
             };
-            _keyGroups.Add((chip, ids));
-            chips.Children.Add(chip);
+            _quick.Add((chip, ids));
+            tiles.Add(chip);
         }
-        var chipScroller = new ScrollViewer
-        {
-            Content = chips,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollMode = ScrollMode.Disabled,
-        };
-        AutomationProperties.SetName(chipScroller, "Choose a group of keys");
-        var clear = new Button { Content = "Clear", VerticalAlignment = VerticalAlignment.Center };
+        var clear = new Button { Content = "Clear", HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(clear, "Clear the chosen keys");
         clear.Click += (_, _) =>
         {
             keyView.ClearSelection();
             App.Shell.Announce("No keys chosen");
         };
-        var chooseLabel = UiFactory.Caption("Choose");
-        chooseLabel.VerticalAlignment = VerticalAlignment.Center;
-        var bar = new Grid { ColumnSpacing = 10 };
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bar.Children.Add(chooseLabel);
-        Grid.SetColumn(chipScroller, 1);
-        bar.Children.Add(chipScroller);
-        Grid.SetColumn(clear, 2);
-        bar.Children.Add(clear);
-        _paintBar = bar;
+        tiles.Add(clear);
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8, Margin = new Thickness(0, 4, 0, 0) };
+        UiFactory.LayTiles(grid, tiles, w => w >= 760 ? tiles.Count : w >= 420 ? (tiles.Count + 1) / 2 : 3, 760);
+        _chooseRow = new SettingsRow
+        {
+            Header = "Choose keys",
+            Content = grid,
+            ContentAlignment = CommunityToolkit.WinUI.Controls.ContentAlignment.Vertical,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        AutomationProperties.SetName(grid, "Quick selections");
 
-        _keyHint = new TextBlock { Style = UiFactory.S(Res.TextStyle.Caption), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-        ThemeBrushes.Bind(_keyHint, TextBlock.ForegroundProperty, Res.Brush.TextTertiary);
+        _paintSwatches = new ColourSwatches();
+        _paintSwatches.Picked += (_, hex) => PaintAsync(hex).SafeFireAndForget("PaintKeys");
+        _paintRow = new SettingsRow { Header = "Paint with", Content = _paintSwatches };
+        AutomationProperties.SetName(_paintSwatches, "Paint with");
 
-        var stage = new StackPanel { Spacing = 14 };
-        stage.Children.Add(top);
-        stage.Children.Add(keyView);
-        stage.Children.Add(bar);
-        stage.Children.Add(_keyHint);
-        AutomationProperties.SetName(stage, $"{KeyboardLayouts.FormName(form)} keyboard");
-        return stage;
+        _byColour = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        AutomationProperties.SetName(_byColour, "Choose keys by colour");
+        _byColourSignature = "";
+        _byColourRow = new SettingsRow { Header = "Choose by colour", Description = "Every key of one colour", Content = _byColour };
+
+        _undo = new Button { Content = "Undo", MinWidth = 96 };
+        _undo.Click += (_, _) => UndoAsync().SafeFireAndForget("UndoKeys");
+        _undoRow = new SettingsRow { Header = "Undo", Content = _undo };
+
+        UpdatePaintRows();
+        return [_chooseRow, _paintRow, _byColourRow, _undoRow];
     }
 
-    private void SetKeyMode(bool paint, bool remember = true)
+    // ------------------------------------------------------------------ selection
+
+    private string ChosenWords()
+    {
+        var chosen = _keyView?.Selection ?? [];
+        return chosen.Count switch
+        {
+            0 => "No keys chosen",
+            1 => $"{KeyboardLayouts.SpokenName(chosen.First())} chosen",
+            _ when chosen.Count >= _keyView!.AvailableKeys.Count => "All keys chosen",
+            var n => $"{n} keys chosen",
+        };
+    }
+
+    private void OnKeySelectionChanged()
     {
         if (_keyView is null)
         {
             return;
         }
-        if (remember)
+        foreach (var (chip, ids) in _quick)
         {
-            Context.Memory.KeyMode = (Device.Id, paint);
+            chip.IsChecked = ids.SetEquals(_keyView.Selection);
         }
-        _modeUpdating = true;
-        if (_modePicker is not null)
-        {
-            _modePicker.SelectedIndex = paint ? 0 : 1;
-        }
-        _modeUpdating = false;
-        _keyView.IsPaintable = paint;
-        var show = paint ? Visibility.Visible : Visibility.Collapsed;
-        if (_paintTools is not null)
-        {
-            _paintTools.Visibility = show;
-        }
-        if (_paintBar is not null)
-        {
-            _paintBar.Visibility = show;
-        }
-        if (_keyCount is not null)
-        {
-            _keyCount.Visibility = show;
-        }
-        if (_coloursCard is not null)
-        {
-            _coloursCard.Visibility = show;
-        }
-        if (_lighting is not null)
-        {
-            _lighting.Visibility = paint ? Visibility.Collapsed : Visibility.Visible;
-        }
-        UpdateKeyHint();
-        UpdateKeyColours();
+        UpdatePaintRows();
     }
 
-    private void UpdateKeyHint()
+    /// <summary>The rows say what a colour paints now and which colour the chosen keys share.</summary>
+    private void UpdatePaintRows()
     {
-        if (_keyHint is null || _keyView is null)
+        if (_keyView is null || _chooseRow is null || _paintRow is null || _paintSwatches is null)
         {
             return;
         }
-        var look = DevicePreview.Describe(Device.Source, App.Store.Effects);
-        _keyHint.Text = _keyView.IsPaintable
-            ? "Click or drag across keys to choose them, then pick a colour. With no keys chosen, a colour paints the whole keyboard."
-            : $"Preview · {look}";
+        var chosen = _keyView.Selection;
+        _chooseRow.Description = chosen.Count == 0
+            ? "Click or drag across keys on the keyboard, or pick a group"
+            : $"{ChosenWords()}. Click a key again to leave it out.";
+        _paintRow.Description = chosen.Count == 0 ? "Paints every key" : "Paints the chosen keys";
+
+        var colours = StaticKeyColours();
+        string? shared = null;
+        if (colours is not null)
+        {
+            var ids = chosen.Count > 0 ? chosen : (IEnumerable<string>)colours.Keys;
+            var distinct = ids.Select(id => colours.GetValueOrDefault(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            shared = distinct.Count == 1 ? distinct[0] : null;
+        }
+        _paintSwatches.Current = shared;
+        UpdateByColour(colours);
+        if (_undo is not null && _undoRow is not null)
+        {
+            var can = Session.History.CanUndo && !_busy;
+            _undo.IsEnabled = can;
+            _undoRow.Description = can ? "Goes back one step. Ctrl+Z on the keyboard does the same." : "Nothing to undo yet";
+        }
     }
 
-    // ------------------------------------------------------------------ selection and painting
-
-    private void OnKeySelectionChanged()
+    /// <summary>One dot per colour on the keyboard; each chooses the keys of that colour. Hidden with one colour.</summary>
+    private void UpdateByColour(Dictionary<string, string>? colours)
     {
-        if (_keyView is null || _keyCount is null)
+        if (_byColour is null || _byColourRow is null || _keyView is null)
         {
             return;
         }
-        var n = _keyView.Selection.Count;
-        _keyCount.Text = n switch
+        var drawn = _keyView.AvailableKeys.ToHashSet(StringComparer.Ordinal);
+        var groups = colours?.Where(c => drawn.Contains(c.Key)).GroupBy(c => c.Value, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count()).Take(10).ToList() ?? [];
+        _byColourRow.Visibility = groups.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        var signature = string.Join("|", groups.Select(g => $"{g.Key}:{g.Count()}"));
+        if (signature == _byColourSignature)
         {
-            0 => "No keys chosen",
-            1 => $"{KeyboardLayouts.SpokenName(_keyView.Selection.First())} chosen",
-            _ => $"{n} keys chosen",
-        };
-        foreach (var (chip, ids) in _keyGroups)
-        {
-            chip.IsChecked = n == ids.Count && ids.SetEquals(_keyView.Selection);
+            return;
         }
-        MarkPaintSwatch();
+        _byColourSignature = signature;
+        _byColour.Children.Clear();
+        var keyView = _keyView;
+        foreach (var group in groups)
+        {
+            var ids = group.Select(g => g.Key).ToList();
+            var name = ColorNames.Describe(group.Key).ToLowerInvariant();
+            var label = ids.Count == 1 ? $"Choose {KeyboardLayouts.SpokenName(ids[0])}, {name}" : $"Choose the {ids.Count} {name} keys";
+            var dot = UiFactory.Swatch(label, group.Key, () =>
+            {
+                keyView.Select(ids);
+                App.Shell.Announce(ChosenWords());
+            });
+            dot.Tag = null;
+            _byColour.Children.Add(dot);
+        }
     }
 
-    /// <summary>The colour of each key from the static colours, or null when the keyboard shows an effect.</summary>
+    // ------------------------------------------------------------------ painting and undo
+
+    /// <summary>The colour of each key from the static colours, or null when the keyboard shows anything else.</summary>
     private Dictionary<string, string>? StaticKeyColours()
     {
         if (Device.Source is not StaticSource { Colors.Count: > 0 } s || _keys is null)
@@ -319,127 +345,145 @@ internal sealed class KeyboardPanel : DevicePanel
         return result;
     }
 
-    /// <summary>Ring the quick colour every chosen key already has.</summary>
-    private void MarkPaintSwatch()
+    /// <summary>Keep what the keyboard shows now, to undo to.</summary>
+    private void Remember()
     {
-        if (_keyView is null || _swatches.Count == 0)
+        if (StaticKeyColours() is { } look)
         {
-            return;
+            Session.History.Push((look, null));
         }
-        var colours = StaticKeyColours();
-        string? shared = null;
-        if (colours is not null)
+        else if (Device.Source is { } source and not OffSource)
         {
-            var ids = _keyView.Selection.Count > 0 ? _keyView.Selection : (IEnumerable<string>)colours.Keys;
-            var distinct = ids.Select(id => colours.GetValueOrDefault(id)).Distinct().ToList();
-            shared = distinct.Count == 1 ? distinct[0] : null;
-        }
-        UiFactory.MarkSwatches(_swatches, shared, Context.Owner);
-    }
-
-    /// <summary>"Colours on the keyboard": each colour, how many keys have it, and a button to choose those keys.</summary>
-    private void UpdateKeyColours()
-    {
-        if (_coloursBody is null || _keyView is null)
-        {
-            return;
-        }
-        _coloursBody.Children.Clear();
-        var colours = StaticKeyColours();
-        if (colours is null)
-        {
-            var note = UiFactory.Caption(Device.Source is EffectSource or HardwareModeSource
-                ? $"The keyboard is showing {DevicePreview.Describe(Device.Source, App.Store.Effects).ToLowerInvariant()}. Paint keys to give them colours of their own; the other keys keep its colour."
-                : "No keys have a colour from Orlum yet. Choose keys above and pick a colour.");
-            note.TextWrapping = TextWrapping.Wrap;
-            _coloursBody.Children.Add(note);
-            return;
-        }
-        var keyView = _keyView;
-        var drawn = keyView.AvailableKeys.ToHashSet(StringComparer.Ordinal);
-        foreach (var group in colours.Where(c => drawn.Contains(c.Key)).GroupBy(c => c.Value).OrderByDescending(g => g.Count()).Take(8))
-        {
-            var ids = group.Select(g => g.Key).ToList();
-            var dot = new Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(UiFactory.Hex(group.Key)), StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
-            ThemeBrushes.Bind(dot, Shape.StrokeProperty, Res.Brush.CardStroke);
-            var name = ColorNames.Describe(group.Key);
-            var text = new TextBlock { Text = name, Style = UiFactory.S(Res.TextStyle.Body), VerticalAlignment = VerticalAlignment.Center };
-            var count = UiFactory.Caption(ids.Count == 1 ? KeyboardLayouts.SpokenName(ids[0]) : $"{ids.Count} keys");
-            count.VerticalAlignment = VerticalAlignment.Center;
-            var choose = new Button { Content = "Choose", Padding = new Thickness(10, 3, 10, 4), MinHeight = 0 };
-            AutomationProperties.SetName(choose, $"Choose the {name.ToLowerInvariant()} keys");
-            choose.Click += (_, _) =>
-            {
-                SetKeyMode(paint: true);
-                keyView.Select(ids);
-                App.Shell.Announce($"{ids.Count} {name.ToLowerInvariant()} keys chosen");
-            };
-            var row = new Grid { ColumnSpacing = 12 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(dot);
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-            Grid.SetColumn(count, 2);
-            row.Children.Add(count);
-            Grid.SetColumn(choose, 3);
-            row.Children.Add(choose);
-            _coloursBody.Children.Add(row);
+            Session.History.Push((null, source));
         }
     }
 
-    /// <summary>
-    /// Paint the chosen keys (or the whole keyboard when none are chosen). If the keyboard shows an effect, its colour
-    /// (or warm white) first becomes the colour of every key, so the other keys do not go dark (design D3).
-    /// </summary>
-    private async Task PaintKeysAsync(string hex, string name)
+    private float SendBrightness => Device.Source is null or OffSource || Device.Brightness <= 0 ? 1f : Device.Brightness;
+
+    private async Task PaintAsync(string hex)
     {
-        if (_keys is not { } keys || _keyView is null)
+        if (_keys is null || _keyView is null)
         {
             return;
         }
-        var device = Device;
+        var before = StaticKeyColours() ?? AllKeys(BaseColour(Device.Source));
         var chosen = _keyView.Selection.ToList();
-        var brightness = device.Source is null or OffSource || device.Brightness <= 0 ? 1f : device.Brightness;
+        var after = KeyPainting.Painted(before, chosen, hex, _keys.Keys);
+        if (KeyPainting.Same(before, after))
+        {
+            return;
+        }
+        Remember();
+        var name = ColorNames.Describe(hex).ToLowerInvariant();
+        await SendAsync(after, chosen.Count switch
+        {
+            0 => $"Every key {name}",
+            1 => $"{KeyboardLayouts.SpokenName(chosen[0])} {name}",
+            var n => $"{n} keys {name}",
+        });
+    }
+
+    private async Task UndoAsync()
+    {
+        var session = Session;
+        if (_busy || !session.History.TryPop(out var step))
+        {
+            return;
+        }
+        if (step.Keys is { } look)
+        {
+            await SendAsync(look, "Undone");
+            return;
+        }
+        session.Active = false;
         try
         {
-            var client = App.Connection.RequireClient();
-            if (chosen.Count == 0 || chosen.Count >= keys.Count)
+            if (await MasterLights.ApplyLookAsync(App.Connection.RequireClient(), Device, step.Other, SendBrightness) is { } r)
             {
-                App.Shell.ReportMutation(await client.SetColorAsync(device.Id, hex, brightness, wait: false), "Colour");
-                App.Shell.Announce($"Keyboard {name.ToLowerInvariant()}");
-                return;
+                App.Shell.ReportMutation(r, "Undo");
             }
-            // Over an effect the other keys keep its colour; when the lights are off (or not set
-            // by Orlum) the daemon leaves the other keys dark, so only the chosen keys light up.
-            if (device.Source is EffectSource or HardwareModeSource)
-            {
-                var first = await client.SetColorAsync(device.Id, BaseColour(device.Source), brightness, wait: false);
-                if (first.Devices.Any(d => d.Outcome == Outcome.Failed))
-                {
-                    App.Shell.ReportMutation(first, "Colour");
-                    return;
-                }
-            }
-            var selector = string.Join(",", chosen.Where(keys.ContainsKey).Select(id => LedSelectors.Led(device.Id, keys[id].Zone, keys[id].Led)));
-            App.Shell.ReportMutation(await client.SetColorAsync(selector, hex, brightness, wait: false), "Key colour");
-            App.Shell.Announce(chosen.Count == 1
-                ? $"{KeyboardLayouts.SpokenName(chosen[0])} {name.ToLowerInvariant()}"
-                : $"{chosen.Count} keys {name.ToLowerInvariant()}");
+            App.Shell.Announce("Undone");
         }
-        catch (Exception ex)
+        catch (OrlumException ex)
         {
-            App.Shell.ShowMessage(InfoBarSeverity.Warning, "Couldn't colour the keys", ex.Message);
+            App.Shell.ShowError("Couldn't undo", ex);
         }
+        UpdatePaintRows();
+    }
+
+    /// <summary>Show a painted look on the keyboard and keep it as the look to come back to.</summary>
+    private async Task SendAsync(Dictionary<string, string> look, string? spoken)
+    {
+        Session.Look = look;
+        _busy = true;
+        UpdatePaintRows();
+        try
+        {
+            await ApplyAsync(look, SendBrightness, CancellationToken.None);
+            if (spoken is not null)
+            {
+                App.Shell.Announce(spoken);
+            }
+        }
+        catch (OrlumException ex)
+        {
+            App.Shell.ShowError("Couldn't colour the keys", ex);
+        }
+        finally
+        {
+            _busy = false;
+            UpdatePaintRows();
+        }
+    }
+
+    /// <summary>One colour for the whole keyboard, then each other colour on its keys.</summary>
+    private async Task ApplyAsync(IReadOnlyDictionary<string, string> look, float brightness, CancellationToken ct)
+    {
+        if (_keys is not { } keys || look.Count == 0)
+        {
+            return;
+        }
+        var client = App.Connection.RequireClient();
+        var id = Device.Id;
+        var (baseColour, others) = KeyPainting.Plan(look);
+        var first = await client.SetColorAsync(id, baseColour, brightness, wait: false, ct: ct);
+        App.Shell.ReportMutation(first, "Colour");
+        if (first.Devices.Any(d => d.Outcome == Outcome.Failed))
+        {
+            return;
+        }
+        foreach (var (hex, ids) in others)
+        {
+            ct.ThrowIfCancellationRequested();
+            var selector = string.Join(",", ids.Where(keys.ContainsKey).Select(k => LedSelectors.Led(id, keys[k].Zone, keys[k].Led)));
+            if (selector.Length > 0)
+            {
+                App.Shell.ReportMutation(await client.SetColorAsync(selector, hex, brightness, wait: false, ct: ct), "Key colour");
+            }
+        }
+    }
+
+    /// <summary>Brightness of a painted look: the same look again, brighter or dimmer.</summary>
+    private Task SetBrightnessAsync(float brightness, CancellationToken ct) =>
+        StaticKeyColours() is { } look ? ApplyAsync(look, brightness, ct) : Task.CompletedTask;
+
+    /// <summary>The Lights switch keeps a painted look: it comes back key by key, not as one colour.</summary>
+    private async Task SetOnAsync(bool on)
+    {
+        var session = Session;
+        if (on && session.Active && session.Look is { } look)
+        {
+            await ApplyAsync(look, session.Brightness, CancellationToken.None);
+            return;
+        }
+        await MasterLights.SetDeviceOnAsync(Device, on);
     }
 
     private static string BaseColour(Source? source) =>
         source is EffectSource e && e.Params.TryGetValue("color", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String
             && c.GetString() is { } hex && ColorUtil.TryParseHex(hex, out _, out _, out _)
             ? hex
-            : FallbackBase;
+            : source is StaticSource { Colors: [var first, ..] } ? first : FallbackBase;
 
     // ------------------------------------------------------------------ preview and live state
 
@@ -461,25 +505,28 @@ internal sealed class KeyboardPanel : DevicePanel
                 : null);
     }
 
-    /// <summary>The hint, the colour list, the ringed swatch and the side panel follow the device's look.</summary>
+    /// <summary>The drawing can be painted while "Paint each key" is on; the rows follow the keyboard's look.</summary>
     public override void UpdateLook()
     {
-        UpdateKeyHint();
-        UpdateKeyColours();
-        MarkPaintSwatch();
+        if (_keyView is null)
+        {
+            return;
+        }
+        var painting = IsPainting();
+        if (painting && StaticKeyColours() is { } look && !_busy)
+        {
+            Session.Look = look;
+            Session.Brightness = SendBrightness;
+        }
+        _keyView.IsPaintable = painting;
         OnKeySelectionChanged();
-        _side?.Update();
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && _keyView is not null)
         {
-            if (_keyView is not null)
-            {
-                Context.Memory.KeySelection = (Device.Id, _keyView.Selection.ToArray());
-            }
-            _side?.Dispose();
+            Context.Memory.KeySelection = (Device.Id, _keyView.Selection.ToArray());
         }
         base.Dispose(disposing);
     }
