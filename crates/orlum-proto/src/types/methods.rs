@@ -10,10 +10,12 @@ use serde_json::value::RawValue;
 
 use super::{
     ConflictsParams, ConflictsResult, DevicesGetParams, DevicesGetResult, DevicesListParams,
-    DevicesListResult, DevicesRescanParams, DevicesRescanResult, EffectsListParams,
-    EffectsListResult, HelloParams, HelloResult, HueBridgesResult, HueDiscoverParams,
-    HueForgetParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
-    OffParams, ProfileSummary, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
+    DevicesListResult, DevicesRescanParams, DevicesRescanResult, DriversListParams,
+    DriversListResult, DriversSetParams, DriversSetResult, EffectsListParams, EffectsListResult,
+    HelloParams, HelloResult, HueBridgesResult, HueDiscoverParams, HueForgetParams,
+    HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult, OffParams,
+    PackIdParams, PackResult, PacksListParams, PacksListResult, PacksRemoveResult, PacksTryParams,
+    ProfileSummary, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
     ProfilesListResult, ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult,
     ProfilesSetMetaParams, PropertiesGetParams, PropertiesGetResult, PropertiesSetParams,
     ResizeZoneParams, ResizeZoneResult, SetColorParams, SetEffectParams, SetModeParams,
@@ -97,6 +99,12 @@ methods! {
     "bridge.attach" => BridgeAttach(BridgeAttachParams),
     "bridge.poll" => BridgePoll(BridgePollParams),
     "bridge.status" => BridgeStatus(BridgeStatusParams),
+    "drivers.list" => DriversList(DriversListParams),
+    "drivers.set" => DriversSet(DriversSetParams),
+    "packs.list" => PacksList(PacksListParams),
+    "packs.try" => PacksTry(PacksTryParams),
+    "packs.keep" => PacksKeep(PackIdParams),
+    "packs.remove" => PacksRemove(PackIdParams),
 }
 
 /// Parse one method's params; a failure is `invalid_params` naming the method.
@@ -134,6 +142,12 @@ pub enum Response {
     BridgeAttach(BridgeAttachResult),
     BridgePoll(BridgePollResult),
     BridgeStatus(BridgeStatusResult),
+    DriversList(DriversListResult),
+    DriversSet(DriversSetResult),
+    PacksList(PacksListResult),
+    /// `packs.try` and `packs.keep`.
+    Pack(PackResult),
+    PacksRemove(PacksRemoveResult),
 }
 
 #[cfg(test)]
@@ -176,6 +190,12 @@ mod tests {
         "bridge.attach",
         "bridge.poll",
         "bridge.status",
+        "drivers.list",
+        "drivers.set",
+        "packs.list",
+        "packs.try",
+        "packs.keep",
+        "packs.remove",
     ];
 
     /// Minimal valid params for each method, so every one decodes.
@@ -199,6 +219,9 @@ mod tests {
             "properties.set" => serde_json::json!({ "selector": "all", "values": {} }),
             "hue.forget" => serde_json::json!({ "bridge_id": "001788fffe123456" }),
             "bridge.config" | "bridge.attach" => serde_json::json!({ "protocol": 1 }),
+            "drivers.set" => serde_json::json!({ "name": "qmk_via", "enabled": true }),
+            "packs.try" => serde_json::json!({ "content": "schema = 1" }),
+            "packs.keep" | "packs.remove" => serde_json::json!({ "id": "my_keyboard" }),
             _ => serde_json::json!({}),
         }
     }

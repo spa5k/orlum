@@ -512,6 +512,11 @@ impl Detector for LightDetector {
         self.candidate(c).is_some()
     }
 
+    /// Discovery for a vendor starts with the bus.
+    fn needs_restart(&self) -> bool {
+        true
+    }
+
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
         self.candidate(c).map(|nc| nc.id.clone())
     }

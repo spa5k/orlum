@@ -710,6 +710,15 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
         let field = format!("device[{i}]");
         non_empty(&format!("{field}.name"), &d.name)?;
         check_params(&format!("{field}.params"), &d.params)?;
+        if orlum_core::is_known_bootloader(d.vid, d.pid) {
+            return bad(
+                &field,
+                format!(
+                    "{:04x}:{:04x} is a bootloader waiting for firmware, not a device to light",
+                    d.vid, d.pid
+                ),
+            );
+        }
         let interface = d.interface.unwrap_or(f.interface);
         if !seen.insert((d.vid, d.pid, interface)) {
             return bad(
@@ -1162,6 +1171,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
         source: label.to_owned(),
         user,
         min_frame_interval: Duration::from_millis(f.min_frame_interval_ms),
+        hash: String::new(),
         keepalive: f.keepalive_ms.map(Duration::from_millis),
         devices,
         direct,

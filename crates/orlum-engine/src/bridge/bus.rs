@@ -12,7 +12,8 @@ use super::hub::Hub;
 
 pub(crate) struct SdkBus {
     pub hub: Arc<Hub>,
-    pub gate: DriverGate,
+    /// The gate at start: the hub settles the bridges then (see `needs_restart`).
+    pub gate: Arc<DriverGate>,
 }
 
 impl Bus for SdkBus {
@@ -28,7 +29,7 @@ impl Bus for SdkBus {
         DETECTORS
     }
 
-    fn gate(&self) -> &DriverGate {
-        &self.gate
+    fn gate(&self) -> Arc<DriverGate> {
+        Arc::clone(&self.gate)
     }
 }

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use orlum_core::{DeviceId, Error, Result, discriminator_from};
 use windows::Win32::Devices::HumanInterfaceDevice::{
     HIDP_BUTTON_CAPS, HIDP_CAPS, HIDP_REPORT_TYPE, HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS,
-    HidD_FreePreparsedData, HidD_GetPreparsedData, HidP_GetButtonCaps, HidP_GetCaps,
+    HidD_FreePreparsedData, HidD_GetPreparsedData, HidP_Feature, HidP_GetButtonCaps, HidP_GetCaps,
     HidP_GetValueCaps, HidP_Input, HidP_Output, PHIDP_PREPARSED_DATA,
 };
 use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
@@ -63,6 +63,7 @@ pub(crate) fn scan() -> Result<Vec<HidCandidate>> {
                     usage: d.usage(),
                     input_reports: reports.input,
                     output_reports: reports.output,
+                    feature_reports: reports.feature,
                 },
             }
         })
@@ -74,6 +75,7 @@ pub(crate) fn scan() -> Result<Vec<HidCandidate>> {
 struct PassiveReports {
     input: Vec<(u8, usize)>,
     output: Vec<(u8, usize)>,
+    feature: Vec<(u8, usize)>,
 }
 
 struct QueryHandle(HANDLE);
@@ -128,7 +130,7 @@ impl Drop for PreparsedGuard {
     }
 }
 
-/// Passively read declared `(report_id, byte_len)` pairs for input and output reports from
+/// Passively read declared `(report_id, byte_len)` pairs for input, output and feature reports from
 /// OS-cached preparsed data. Returns empty lists if the collection cannot be queried.
 fn query_reports_passive(path: &str) -> PassiveReports {
     let Some(handle) = QueryHandle::open_zero_access(path) else {
@@ -156,7 +158,18 @@ fn query_reports_passive(path: &str) -> PassiveReports {
         caps.NumberOutputValueCaps,
         caps.OutputReportByteLength as usize,
     );
-    PassiveReports { input, output }
+    let feature = extract_reports(
+        pp.0,
+        HidP_Feature,
+        caps.NumberFeatureButtonCaps,
+        caps.NumberFeatureValueCaps,
+        caps.FeatureReportByteLength as usize,
+    );
+    PassiveReports {
+        input,
+        output,
+        feature,
+    }
 }
 
 fn extract_reports(

@@ -456,6 +456,11 @@ impl Detector for HueDetector {
         Stability::Experimental
     }
 
+    /// The bridge connection is set up with the bus.
+    fn needs_restart(&self) -> bool {
+        true
+    }
+
     fn matches(&self, c: &Candidate) -> bool {
         Self::candidate(c).is_some()
     }

@@ -12,6 +12,7 @@
 
 pub(crate) mod device;
 pub(crate) mod expr;
+mod guard;
 pub(crate) mod render;
 pub(crate) mod schema;
 mod validate;
@@ -19,8 +20,10 @@ mod validate;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 use std::time::Duration;
+
+use sha2::Digest as _;
 
 use orlum_core::hex;
 use orlum_core::{
@@ -28,9 +31,12 @@ use orlum_core::{
     Result, Rgb,
 };
 
+pub use self::guard::{Declared, check_candidate, check_declared};
+
 use self::expr::{Checksum, Expr, Token};
 use self::schema::{CommitScope, InterfaceDef, PackStatus, ReadKind, ScopeKind, WriteKind};
 use super::{HidCandidate, HidInterface};
+use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Stability};
 
 mod embedded_files {
@@ -294,8 +300,10 @@ pub struct Pack {
     pub notes: String,
     /// Where it came from (repository path or user file path).
     pub source: String,
-    /// Loaded from the user pack folder (always experimental).
+    /// Loaded from the user pack folder or on trial (always experimental).
     pub user: bool,
+    /// SHA-256 of a user pack's text, in hex; empty for repository packs.
+    pub hash: String,
     pub min_frame_interval: Duration,
     pub keepalive: Option<Duration>,
     pub devices: Vec<PackDevice>,
@@ -337,7 +345,21 @@ pub fn load_str(path_label: &str, text: &str) -> Result<Pack> {
 
 /// Parse and validate a pack, reporting the problem with file and field.
 pub fn parse(path_label: &str, text: &str, user: bool) -> std::result::Result<Pack, PackProblem> {
-    validate::parse(path_label, text, user)
+    let mut pack = validate::parse(path_label, text, user)?;
+    if user {
+        pack.hash = hex::encode(&sha2::Sha256::digest(text.as_bytes()));
+    }
+    Ok(pack)
+}
+
+/// [`parse`] a user pack and check its own test vectors: the state a pack must be in before
+/// it may reach a device. Returns the first problem.
+pub fn parse_user(label: &str, text: &str) -> std::result::Result<Pack, PackProblem> {
+    let pack = parse(label, text, true)?;
+    match check_examples(&pack).into_iter().next() {
+        Some(problem) => Err(problem),
+        None => Ok(pack),
+    }
 }
 
 /// The repository pack files compiled into this build: `(path, contents)`, sorted by path.
@@ -447,7 +469,11 @@ pub fn load_user_dir(dir: &Path) -> (Vec<Pack>, Vec<PackProblem>) {
         })
         .collect();
     files.sort();
-    let mut taken: BTreeSet<String> = embedded().iter().map(|p| p.id.clone()).collect();
+    // A pack's id is its driver name, so it must not be the name of a code driver either.
+    let mut taken: BTreeSet<String> = super::HID_DETECTORS
+        .iter()
+        .map(|d| d.name().to_owned())
+        .collect();
     for path in files {
         let label = path.display().to_string();
         let text = match std::fs::read_to_string(&path) {
@@ -461,12 +487,12 @@ pub fn load_user_dir(dir: &Path) -> (Vec<Pack>, Vec<PackProblem>) {
                 continue;
             }
         };
-        match validate::parse(&label, &text, true) {
+        match parse(&label, &text, true) {
             Ok(pack) if taken.contains(&pack.id) => problems.push(PackProblem {
                 file: label,
                 field: Some("id".to_owned()),
                 message: format!(
-                    "a pack with id '{}' is already loaded; this file is ignored",
+                    "a driver named '{}' is already loaded; this file is ignored",
                     pack.id
                 ),
             }),
@@ -498,14 +524,23 @@ pub fn load_report() -> Vec<PackProblem> {
         .clone()
 }
 
+/// An opened interface: the transport, and its raw report descriptor when it can be read.
+pub type OpenedInterface = (Box<dyn Transport>, Result<Vec<u8>>);
+
+/// Opens the interface a pack matched. Sends nothing.
+pub type PackOpener =
+    Arc<dyn Fn(&HidCandidate, &HidInterface) -> Result<OpenedInterface> + Send + Sync>;
+
 /// The detector for one pack. Its name is the pack id.
 pub struct PackDetector {
     pack: &'static Pack,
+    /// `None` opens the real interface.
+    opener: Option<PackOpener>,
 }
 
 impl PackDetector {
     pub fn new(pack: &'static Pack) -> Self {
-        Self { pack }
+        Self { pack, opener: None }
     }
 
     pub fn pack(&self) -> &'static Pack {
@@ -559,11 +594,24 @@ impl Detector for PackDetector {
         let h = c
             .as_hid()
             .ok_or_else(|| Error::internal("pack driver: not a HID candidate"))?;
-        open_hid(self.pack, h)
+        open_hid(self.pack, h, self.opener.as_ref())
+    }
+
+    /// A user pack may change under the same id; the start of its hash tells them apart.
+    fn claim_key(&self, _: &Candidate) -> u64 {
+        self.pack
+            .hash
+            .get(..16)
+            .and_then(|h| u64::from_str_radix(h, 16).ok())
+            .unwrap_or(0)
     }
 }
 
-fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
+fn open_hid(
+    pack: &'static Pack,
+    h: &HidCandidate,
+    opener: Option<&PackOpener>,
+) -> Result<Box<dyn Device>> {
     let (index, iface) = pack.find(h).ok_or_else(|| {
         Error::unsupported(format!(
             "{} has no interface matching pack '{}'",
@@ -571,16 +619,16 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
         ))
         .with_reason(orlum_core::reason::UNSUPPORTED)
     })?;
-    let transport = super::open_device(h, iface, &format!("'{}'", pack.id))?;
-    let outputs = match transport.report_descriptor() {
-        Ok(bytes) => {
-            let desc = super::descriptor::ReportDescriptor::parse(&bytes);
-            Some(
-                desc.reports_of(super::descriptor::ReportKind::Output)
-                    .map(|r| (r.id, 1 + r.byte_len()))
-                    .collect::<Vec<_>>(),
-            )
+    let (transport, descriptor) = match opener {
+        Some(open) => open(h, iface)?,
+        None => {
+            let t = super::open_device(h, iface, &format!("'{}'", pack.id))?;
+            let d = t.report_descriptor();
+            (Box::new(t) as Box<dyn Transport>, d)
         }
+    };
+    let descriptor = match descriptor {
+        Ok(bytes) => Some(super::descriptor::ReportDescriptor::parse(&bytes)),
         Err(error) => {
             tracing::debug!(
                 device_id = %h.id,
@@ -592,14 +640,34 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
             None
         }
     };
+    // A user pack sends only what the interface declares (runtime-device-packs D4). Checked
+    // before the first byte, and again for every report.
+    let declared = if pack.user {
+        let mut declared = Declared::of_interface(iface);
+        if let Some(d) = &descriptor {
+            declared = declared.with_descriptor(d);
+        }
+        check_declared(pack, index, &declared)
+            .map_err(|e| e.with_reason(orlum_core::reason::UNSUPPORTED))?;
+        Some(declared)
+    } else {
+        None
+    };
     let meta = device::DeviceMeta {
         id: h.id.clone(),
         location: format!("HID: {}", h.location),
         serial: h.serial.clone(),
     };
-    let mut dev = device::PackHidDevice::new(pack, index, meta, Box::new(transport))?;
-    if let Some(outputs) = outputs {
-        dev = dev.with_output_reports(outputs);
+    let mut dev = device::PackHidDevice::new(pack, index, meta, transport)?;
+    if let Some(d) = &descriptor {
+        dev = dev.with_output_reports(
+            d.reports_of(super::descriptor::ReportKind::Output)
+                .map(|r| (r.id, 1 + r.byte_len()))
+                .collect(),
+        );
+    }
+    if let Some(declared) = declared {
+        dev = dev.restricted_to(declared);
     }
     tracing::info!(
         device_id = %h.id,
@@ -610,18 +678,14 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
     Ok(Box::new(dev))
 }
 
-/// Build a detector table: code detectors, then one [`PackDetector`] per pack in id order
-/// (repository packs and `user`), then LampArray. Leaked: built once per bus.
-pub(crate) fn build_table(user: &'static [Pack]) -> &'static [&'static dyn Detector] {
-    build_table_with(user, None)
-}
-
-fn build_table_with(
-    user: &'static [Pack],
+/// Build a detector table: code detectors, then one [`PackDetector`] per repository pack in
+/// id order, then one per pack in `user`, then the generic detectors and LampArray. Leaked:
+/// built once per bus, and once more for every pack a person adds or removes.
+pub(crate) fn build_table(
+    user: &[&'static Pack],
     rongyuan: Option<&super::rongyuan::RongyuanConfig>,
+    opener: Option<&PackOpener>,
 ) -> &'static [&'static dyn Detector] {
-    let mut packs: Vec<&'static Pack> = embedded().iter().chain(user.iter()).collect();
-    packs.sort_by(|a, b| a.id.cmp(&b.id));
     let mut table: Vec<&'static dyn Detector> = super::CODE_DETECTORS.to_vec();
     if let Some(cfg) = rongyuan
         && !cfg.swap_color_flag.is_empty()
@@ -633,54 +697,105 @@ fn build_table_with(
             cfg.clone(),
         )));
     }
-    for pack in packs {
-        table.push(Box::leak(Box::new(PackDetector::new(pack))));
+    for pack in embedded().iter().chain(user.iter().copied()) {
+        table.push(Box::leak(Box::new(PackDetector {
+            pack,
+            opener: opener.cloned(),
+        })));
     }
     table.extend_from_slice(super::GENERIC_DETECTORS);
     table.push(&super::lamparray::DETECTOR);
     Box::leak(table.into_boxed_slice())
 }
 
-/// The table for a HID bus: the shared repository table, or (with a user pack folder) a
-/// new one that includes the valid user packs. Records the user pack problems for
-/// [`load_report`].
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn table_for(user_dir: Option<&Path>) -> &'static [&'static dyn Detector] {
-    table_for_parts(user_dir, None)
+struct TableState {
+    user: Vec<&'static Pack>,
+    detectors: &'static [&'static dyn Detector],
 }
 
-/// The table for a HID bus built from [`super::HidConfig`].
-pub(crate) fn table_for_config(cfg: &super::HidConfig) -> &'static [&'static dyn Detector] {
-    let rongyuan = (!cfg.rongyuan.swap_color_flag.is_empty()).then_some(&cfg.rongyuan);
-    table_for_parts(cfg.user_packs_dir.as_deref(), rongyuan)
+/// The detector table of a HID bus, whose user packs can change while the bus runs
+/// (runtime-device-packs D1).
+pub struct PackTable {
+    rongyuan: Option<super::rongyuan::RongyuanConfig>,
+    opener: Option<PackOpener>,
+    state: RwLock<TableState>,
 }
 
-fn table_for_parts(
-    user_dir: Option<&Path>,
-    rongyuan: Option<&super::rongyuan::RongyuanConfig>,
-) -> &'static [&'static dyn Detector] {
-    let user_packs: &'static [Pack] = match user_dir {
-        None => &[],
-        Some(dir) => {
+impl PackTable {
+    /// The table for a HID bus built from [`super::HidConfig`]: the repository drivers, and
+    /// (with a user pack folder) the valid user packs. Records the problems of the rejected
+    /// ones for [`load_report`].
+    pub fn new(cfg: &super::HidConfig) -> Self {
+        Self::with_opener(cfg, None)
+    }
+
+    /// [`PackTable::new`] whose packs open their interface through `opener`, so that tests
+    /// of other crates can run packs without hardware.
+    pub fn with_opener(cfg: &super::HidConfig, opener: Option<PackOpener>) -> Self {
+        let mut user = Vec::new();
+        if let Some(dir) = &cfg.user_packs_dir {
             let (packs, problems) = load_user_dir(dir);
             for problem in &problems {
                 tracing::warn!(bus = "hid", %problem, "user protocol pack rejected");
             }
-            for pack in &packs {
-                tracing::info!(bus = "hid", driver = %pack.id, file = %pack.source, "user protocol pack loaded (experimental)");
+            for pack in packs {
+                tracing::info!(bus = "hid", driver = %pack.id, file = %pack.source, hash = %pack.hash, "user protocol pack loaded (experimental)");
+                user.push(&*Box::leak(Box::new(pack)));
             }
             *LAST_REPORT.lock().unwrap_or_else(PoisonError::into_inner) = problems;
-            if packs.is_empty() {
-                &[]
-            } else {
-                Box::leak(packs.into_boxed_slice())
-            }
         }
-    };
-    if user_packs.is_empty() && rongyuan.is_none() {
-        return *super::HID_DETECTORS;
+        let rongyuan = (!cfg.rongyuan.swap_color_flag.is_empty()).then(|| cfg.rongyuan.clone());
+        let detectors = if user.is_empty() && rongyuan.is_none() && opener.is_none() {
+            *super::HID_DETECTORS
+        } else {
+            build_table(&user, rongyuan.as_ref(), opener.as_ref())
+        };
+        Self {
+            rongyuan,
+            opener,
+            state: RwLock::new(TableState { user, detectors }),
+        }
     }
-    build_table_with(user_packs, rongyuan)
+
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, TableState> {
+        self.state.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The table as it is now.
+    pub fn detectors(&self) -> &'static [&'static dyn Detector] {
+        self.read().detectors
+    }
+
+    /// The user packs in the table, trials included.
+    pub fn user_packs(&self) -> Vec<&'static Pack> {
+        self.read().user.clone()
+    }
+
+    /// Add a user pack. Its id must not be the name of a driver in the table. Devices are
+    /// opened by the next scan, and only when the gate allows the pack.
+    pub fn add(&self, pack: Pack) -> Result<&'static Pack> {
+        let mut state = self.state.write().unwrap_or_else(PoisonError::into_inner);
+        if state.detectors.iter().any(|d| d.name() == pack.id) {
+            return Err(Error::already_exists(format!(
+                "a driver named '{}' already exists",
+                pack.id
+            ))
+            .with_hint("Give the pack another id."));
+        }
+        let pack: &'static Pack = Box::leak(Box::new(pack));
+        state.user.push(pack);
+        state.detectors = build_table(&state.user, self.rongyuan.as_ref(), self.opener.as_ref());
+        Ok(pack)
+    }
+
+    /// Take the user pack `id` out of the table. `None` when there is none.
+    pub fn remove(&self, id: &str) -> Option<&'static Pack> {
+        let mut state = self.state.write().unwrap_or_else(PoisonError::into_inner);
+        let at = state.user.iter().position(|p| p.id == id)?;
+        let pack = state.user.remove(at);
+        state.detectors = build_table(&state.user, self.rongyuan.as_ref(), self.opener.as_ref());
+        Some(pack)
+    }
 }
 
 #[cfg(test)]

@@ -100,8 +100,8 @@ impl Bus for GateBus {
     fn detectors(&self) -> &'static [&'static dyn Detector] {
         self.table
     }
-    fn gate(&self) -> &DriverGate {
-        &self.gate
+    fn gate(&self) -> std::sync::Arc<DriverGate> {
+        std::sync::Arc::new(self.gate.clone())
     }
 }
 

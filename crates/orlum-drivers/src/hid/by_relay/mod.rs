@@ -632,6 +632,7 @@ mod tests {
                 usage,
                 input_reports,
                 output_reports,
+                feature_reports: Vec::new(),
             }],
         })
     }
@@ -1005,7 +1006,7 @@ mod tests {
 
     #[test]
     fn detector_precedes_packs_and_respects_gate_for_20_vs_17_byte() {
-        struct TableBus(crate::DriverGate);
+        struct TableBus(crate::LiveGate);
         impl crate::Bus for TableBus {
             fn name(&self) -> &'static str {
                 "hid"
@@ -1016,8 +1017,8 @@ mod tests {
             fn detectors(&self) -> &'static [&'static dyn Detector] {
                 *crate::hid::HID_DETECTORS
             }
-            fn gate(&self) -> &crate::DriverGate {
-                &self.0
+            fn gate(&self) -> Arc<crate::DriverGate> {
+                self.0.get()
             }
         }
 
@@ -1040,7 +1041,7 @@ mod tests {
 
         // When experimental drivers are enabled, by_relay_keyboard beats compx_keyboard_battery
         // on 20-byte collections, and never matches 17-byte collections.
-        let all_bus = TableBus(crate::DriverGate::allow_all());
+        let all_bus = TableBus(crate::LiveGate::new(crate::DriverGate::allow_all()));
         assert!(matches!(
             crate::find_claim(&all_bus, &c20),
             Some(crate::Claim::Open(d)) if d.name() == DRIVER
@@ -1051,7 +1052,7 @@ mod tests {
         ));
 
         // With the default gate, the verified driver opens the 20-byte receiver directly.
-        let default_bus = TableBus(crate::DriverGate::default());
+        let default_bus = TableBus(crate::LiveGate::default());
         assert!(matches!(
             crate::find_claim(&default_bus, &c20),
             Some(crate::Claim::Open(d)) if d.name() == DRIVER
@@ -1061,7 +1062,7 @@ mod tests {
         let mut pack_only = crate::DriverGate::default();
         pack_only.enable.insert("compx_keyboard_battery".to_owned());
         pack_only.disable.insert(DRIVER.to_owned());
-        let pack_bus = TableBus(pack_only);
+        let pack_bus = TableBus(crate::LiveGate::new(pack_only));
         assert!(matches!(
             crate::find_claim(&pack_bus, &c20),
             Some(crate::Claim::Open(d)) if d.name() == "compx_keyboard_battery"

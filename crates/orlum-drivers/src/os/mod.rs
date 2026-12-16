@@ -35,7 +35,7 @@ use std::time::Duration;
 use orlum_core::{DeviceId, Error, Result};
 
 use crate::gpu_i2c::gigabyte;
-use crate::{Bus, Candidate, Detector, Device, DriverGate, Stability};
+use crate::{Bus, Candidate, Detector, Device, DriverGate, DriverPart, LiveGate, Stability};
 
 /// Floor for the sensor poll interval.
 pub const MIN_INTERVAL: Duration = Duration::from_millis(1000);
@@ -127,7 +127,7 @@ impl OsCandidate {
 pub struct OsBus {
     config: OsConfig,
     /// Decides whether the experimental `nvapi_illum` driver may load NVAPI.
-    gate: DriverGate,
+    gate: LiveGate,
     /// `None` until first use; `Some(None)` when NVML is unavailable.
     nvml: Mutex<Option<Option<Arc<nvml::Nvml>>>>,
     /// `None` until first use; `Some(None)` when NVAPI is off or unavailable.
@@ -159,7 +159,7 @@ impl OsBus {
         config.interval = config.interval.max(MIN_INTERVAL);
         Self {
             config,
-            gate: DriverGate::default(),
+            gate: LiveGate::default(),
             nvml: Mutex::new(None),
             nvapi: Mutex::new(None),
             adlx: Mutex::new(None),
@@ -167,7 +167,7 @@ impl OsBus {
     }
 
     /// Use `gate` (the `[drivers]` section) for the experimental `nvapi_illum` driver.
-    pub fn with_gate(mut self, gate: DriverGate) -> Self {
+    pub fn with_gate(mut self, gate: LiveGate) -> Self {
         self.gate = gate;
         self
     }
@@ -175,7 +175,7 @@ impl OsBus {
     /// NVAPI, loaded once, only when a driver that uses it is allowed (`nvapi_illum`, or
     /// `gigabyte_gpu` with `[sensors] nvapi` on).
     fn nvapi(&self) -> Option<Arc<nvapi::NvApi>> {
-        let policy = gpu_policy(&self.config, &self.gate);
+        let policy = gpu_policy(&self.config, &self.gate.get());
         if !(policy.illum || (policy.gigabyte.enabled && policy.gigabyte.nvapi)) {
             return None;
         }
@@ -198,7 +198,7 @@ impl OsBus {
     }
 
     fn adlx(&self) -> Option<Arc<adlx::Adlx>> {
-        if !adlx::allowed(self.config.adlx, &self.gate) {
+        if !adlx::allowed(self.config.adlx, &self.gate.get()) {
             return None;
         }
         let mut guard = self
@@ -231,6 +231,7 @@ impl OsBus {
                 return Ok(());
             }
         };
+        let gate = self.gate.get();
         for gpu in gpus {
             let Some(pci) = gpu
                 .info
@@ -241,7 +242,7 @@ impl OsBus {
             };
             let index = gpu.info.index;
             let id = DeviceId::new("os", pci.vendor, pci.device, format!("gpu{index}"))?;
-            let lighting = match adlx::lighting_for(pci, &self.gate) {
+            let lighting = match adlx::lighting_for(pci, &gate) {
                 Ok(c) => c.map(|(driver, card)| adlx::LightingClaim { driver, card }),
                 Err(gated) => {
                     tracing::info!(device_id = %id, bus = "os", driver = gated.name, "GPU lighting driver is switched off; no I2C access");
@@ -307,7 +308,7 @@ impl Bus for OsBus {
         if let Some(nvml) = self.nvml() {
             match nvml.gpus() {
                 Ok(gpus) => {
-                    let policy = Arc::new(gpu_policy(&self.config, &self.gate));
+                    let policy = Arc::new(gpu_policy(&self.config, &self.gate.get()));
                     // Loaded (once) only when a driver that uses it is on and there is a GPU
                     // it may use it for: any NVIDIA GPU for `nvapi_illum`, a Gigabyte board of
                     // the supported generation for `gigabyte_gpu`.
@@ -339,6 +340,23 @@ impl Bus for OsBus {
 
     fn detectors(&self) -> &'static [&'static dyn Detector] {
         DETECTORS
+    }
+
+    fn parts(&self) -> Vec<DriverPart> {
+        let part = |name, stability| DriverPart { name, stability };
+        [
+            part(nvapi::DRIVER, Stability::Experimental),
+            part(gigabyte::DRIVER, Stability::Experimental),
+            part(adlx::DRIVER, Stability::Experimental),
+        ]
+        .into_iter()
+        .chain(
+            crate::gpu_i2c::DRIVERS
+                .iter()
+                .filter(|d| d.name != gigabyte::DRIVER)
+                .map(|d| part(d.name, d.stability)),
+        )
+        .collect()
     }
 }
 
@@ -407,6 +425,13 @@ impl Detector for NvmlDetector {
             &oc.policy,
         )?))
     }
+
+    /// The GPU's lighting drivers are switched separately from its sensors.
+    fn claim_key(&self, c: &Candidate) -> u64 {
+        os_candidate(c).map_or(0, |oc| {
+            u64::from(oc.policy.illum) | (u64::from(oc.policy.gigabyte.enabled) << 1)
+        })
+    }
 }
 
 /// AMD GPUs through ADLX. Reported as verified because the gate is applied before the
@@ -444,6 +469,12 @@ impl Detector for AdlxDetector {
             oc.interval,
             amd.lighting,
         )?))
+    }
+
+    fn claim_key(&self, c: &Candidate) -> u64 {
+        os_candidate(c).map_or(0, |oc| {
+            u64::from(oc.amd.as_ref().is_some_and(|a| a.lighting.is_some()))
+        })
     }
 }
 
@@ -563,7 +594,7 @@ mod tests {
         };
         assert!(
             OsBus::new(off)
-                .with_gate(DriverGate::allow_all())
+                .with_gate(LiveGate::new(DriverGate::allow_all()))
                 .adlx()
                 .is_none()
         );
