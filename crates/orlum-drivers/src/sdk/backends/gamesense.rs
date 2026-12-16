@@ -232,7 +232,7 @@ fn bind_body(t: &Target) -> Value {
 fn event_body(t: &Target, colors: &[Rgb]) -> Value {
     let data = match &t.layout {
         Layout::Bitmap => {
-            let bitmap: Vec<[u8; 3]> = colors.iter().map(|c| [c.r, c.g, c.b]).collect();
+            let bitmap: Vec<[u8; 3]> = colors.iter().map(|c| c.to_array()).collect();
             json!({ "frame": { "bitmap": bitmap } })
         }
         Layout::Zones(zones) => {

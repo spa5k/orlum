@@ -29,7 +29,8 @@
 use std::time::Duration;
 
 use orlum_core::{
-    DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings, Result, Rgb, Zone,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings,
+    Result, Rgb, Zone,
 };
 
 use super::{VID, direct_caps, find_interface, traffic_lock, unsupported, with_device};
@@ -202,7 +203,7 @@ pub fn parse_led_counts(reply: &[u8]) -> Result<Vec<Channel>> {
 
 /// Colour data for the colour endpoint: RGB triplets back to back.
 pub fn encode_colors(colors: &[Rgb]) -> Vec<u8> {
-    colors.iter().flat_map(|c| [c.r, c.g, c.b]).collect()
+    ChannelOrder::Rgb.pack_all(colors).collect()
 }
 
 /// Protocol state of one opened controller.

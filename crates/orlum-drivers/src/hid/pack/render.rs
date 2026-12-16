@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use orlum_core::{Error, ModeSettings, Result, Rgb};
+use orlum_core::{ChannelOrder, Error, ModeSettings, Result, Rgb};
 
 use super::expr::{Channel, Expr, Token};
 use super::schema::{CommitScope, ScopeKind, WriteKind};
@@ -392,8 +392,8 @@ impl Writer {
 #[derive(Debug, Clone, Copy)]
 pub struct ChunkData<'a> {
     pub colors: &'a [Rgb],
-    /// Source channel of each colour byte (`direct.order`).
-    pub order: [usize; 3],
+    /// Wire order of the colour channels (`direct.order`).
+    pub order: ChannelOrder,
     /// Per LED of `colors`: its index in the scope and its wire id (for `entries`).
     pub ids: &'a [(usize, usize)],
     pub entry: Option<&'a Entry>,
@@ -403,7 +403,7 @@ impl ChunkData<'static> {
     /// No colours (init, commit, modes, property requests).
     pub const NONE: Self = Self {
         colors: &[],
-        order: [0, 1, 2],
+        order: ChannelOrder::Rgb,
         ids: &[],
         entry: None,
     };
@@ -454,8 +454,7 @@ fn put_tokens(
                     )));
                 }
                 for c in colors {
-                    let ch = [c.r, c.g, c.b];
-                    w.put(&[ch[order[0]], ch[order[1]], ch[order[2]]])?;
+                    w.put(&order.pack(*c))?;
                 }
                 if let Some(n) = n {
                     w.zeros(3 * (n - colors.len()))?;
@@ -533,12 +532,7 @@ fn put_tokens(
             }
             Token::ColorBytes { offset, len } => {
                 let bytes: Vec<u8> = (*offset..offset + len)
-                    .map(|at| {
-                        colors.get(at / 3).map_or(0, |c| {
-                            let ch = [c.r, c.g, c.b];
-                            ch[order[at % 3]]
-                        })
-                    })
+                    .map(|at| colors.get(at / 3).map_or(0, |c| order.pack(*c)[at % 3]))
                     .collect();
                 w.put(&bytes)?;
             }
@@ -814,7 +808,7 @@ pub fn render_mode(
             _ => match color_var(n) {
                 Some((slot, ch)) if slot < usize::from(mode.colors) => {
                     let c = settings.colors.get(slot).copied().unwrap_or_default();
-                    Some(i64::from([c.r, c.g, c.b][ch]))
+                    Some(i64::from(c.to_array()[ch]))
                 }
                 Some(_) => None,
                 None => params.get(n).copied(),

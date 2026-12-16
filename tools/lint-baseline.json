@@ -76,7 +76,7 @@
     "clippy::indexing_slicing": {
       "orlum-cli": 19,
       "orlum-core": 28,
-      "orlum-drivers": 490,
+      "orlum-drivers": 479,
       "orlum-effects": 7,
       "orlum-engine": 14,
       "orlum-mcp": 1,
@@ -93,7 +93,7 @@
       "orlum-engine": 28,
       "orlum-mcp": 8,
       "orlum-proto": 1,
-      "orlum-support": 184,
+      "orlum-support": 182,
       "orlumd": 26
     },
     "clippy::multiple_unsafe_ops_per_block": {

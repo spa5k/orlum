@@ -393,7 +393,7 @@ pub fn keyboard_reports(board: Board, colors: &[Rgb]) -> Vec<Vec<u8>> {
 pub fn k55_report(colors: &[Rgb]) -> Vec<u8> {
     let mut r = report(&[CMD_WRITE, PROP_KB_ZONES_COLOR, 0x00, 0x00]);
     for (i, c) in colors.iter().take(3).enumerate() {
-        r[5 + 3 * i..8 + 3 * i].copy_from_slice(&[c.r, c.g, c.b]);
+        r[5 + 3 * i..8 + 3 * i].copy_from_slice(&c.to_array());
     }
     r
 }

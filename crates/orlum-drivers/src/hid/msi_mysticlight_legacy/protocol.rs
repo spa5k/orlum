@@ -181,10 +181,10 @@ enum Kind {
 
 fn set_static(buf: &mut [u8], at: usize, c: Rgb, kind: Kind) {
     buf[at] = MODE_STATIC;
-    buf[at + 1..at + 4].copy_from_slice(&[c.r, c.g, c.b]);
+    buf[at + 1..at + 4].copy_from_slice(&c.to_array());
     buf[at + 4] = STATIC_SPEED_BRIGHTNESS;
     if kind != Kind::Corsair {
-        buf[at + 5..at + 8].copy_from_slice(&[c.r, c.g, c.b]);
+        buf[at + 5..at + 8].copy_from_slice(&c.to_array());
     }
     buf[at + 8] |= FLAG_CUSTOM_COLOR;
     if kind == Kind::JRainbow3 {

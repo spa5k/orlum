@@ -5,6 +5,7 @@
 pub mod color;
 pub mod device;
 pub mod error;
+pub mod hex;
 pub mod id;
 pub mod kind;
 #[cfg(feature = "logging")]
@@ -19,7 +20,7 @@ pub mod status;
 pub mod version;
 pub mod zone;
 
-pub use color::{LinearRgb, OutputFormat, Rgb, Rgbw, parse_color};
+pub use color::{ChannelOrder, LinearRgb, OutputFormat, Rgb, Rgbw, parse_color};
 pub use device::{Caps, DeviceInfo};
 pub use error::{Error, ErrorCode, Result};
 pub use id::{DeviceId, discriminator_from, fnv1a_64, hashed_net_discriminator, stable_hash_hex};

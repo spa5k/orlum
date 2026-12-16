@@ -653,7 +653,7 @@ impl Device for OpenRgbDevice {
         // Zones with no LEDs are not published, so the frame covers every LED.
         debug_assert_eq!(colors.len(), self.led_count);
         self.buf.clear();
-        self.buf.extend(colors.iter().map(|c| [c.r, c.g, c.b]));
+        self.buf.extend(colors.iter().map(|c| c.to_array()));
         self.send_frame()
     }
 
