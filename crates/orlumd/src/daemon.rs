@@ -199,7 +199,7 @@ impl Daemon {
         let (listener, first) = PipeListener::bind(&pipe_name, security)?;
 
         // 4. Engine (no I/O until `start`), accept loop, then scan.
-        let (effects, effect_warnings) = orlum_effects::config::host_from_config(&config);
+        let (effects, effect_warnings) = orlum_engine::effect_host::host_from_config(&config);
         let effect_provider: Arc<dyn EffectProvider> = effects;
         let store = StateFileStore::new(paths.state_file());
         store.set_effect_provider(Arc::clone(&effect_provider));

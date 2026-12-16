@@ -540,6 +540,16 @@ impl FrameSink {
         &self.shared.id
     }
 
+    /// Bus of the device this sink writes to, for its log events.
+    pub fn bus(&self) -> &'static str {
+        self.shared.bus
+    }
+
+    /// Driver of the device this sink writes to, for its log events.
+    pub fn driver(&self) -> &'static str {
+        self.shared.driver
+    }
+
     /// Whether frames submitted through this sink still reach the device.
     pub fn is_active(&self) -> bool {
         self.shared.effect_epoch.load(Ordering::SeqCst) == self.epoch
