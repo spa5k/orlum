@@ -11,36 +11,46 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
 
 namespace Orlum.App.Views.DevicePanels;
 
 /// <summary>
-/// The Mouse page layout (design sample "Mouse B+C"): the picture in the middle with its callouts; under it, the part
-/// chosen on the picture (a button's actions as tiles, or the pointer speed) and the other settings, beside a panel
-/// with the battery, the mouse's lights (switch, quick colours, brightness) and what the mouse is. Buttons can also be
-/// chosen from a list, so every button is reachable without the picture. The full lighting section stays at the end
-/// of the page ("More lighting options").
+/// The Mouse page, after Windows Settings › Bluetooth &amp; devices › Mouse, led by the mouse itself: its picture beside
+/// one row per button ("Left button", "Wheel button", ...) with a drop-down each. Pointing at a row lights its button
+/// on the picture, and pointing at a button on the picture marks its row. A mouse with many buttons keeps the side
+/// grid under "Side buttons". Then Pointer (pointer speed with the DPI steps, polling rate), Lighting when it has
+/// lights, and Power. Battery and connection are in the header and not repeated. A mouse without buttons to change
+/// (only a battery and a polling rate) gets the picture on its own and its pointer rows.
 /// </summary>
 internal sealed class MousePanel : DevicePanel
 {
-    private const string SideGridCallout = "side-grid";
-    private const int FirstSideButton = 4;
+    /// <summary>Width of every drop-down and slider on the page, so they line up.</summary>
+    private const double ControlWidth = 200;
 
-    private SectionBindings _partBindings = new();
-    private TextBlock? _partTitle;
-    private TextBlock? _partCaption;
-    private ComboBox? _partPicker;
-    private ContentControl? _partBody;
-    private bool _partPickerUpdating;
-    private DeviceSidePanel? _side;
+    /// <summary>Narrower than this, the picture goes above the button rows.</summary>
+    private const double SideBySideWidth = 720;
+
+    /// <summary>The picture beside the rows grows with them up to this height.</summary>
+    private const double MaxPictureHeight = 372;
+
+    private readonly Dictionary<int, SettingsRow> _buttonRows = [];
+    private readonly Dictionary<int, PropertyEntry> _buttons = [];
+    private MousePicture? _picture;
+    private SettingsExpanderRow? _side;
+    private IReadOnlyList<int> _sideNumbers = [];
+    private int? _hoveredRow;
+    private int? _focusedRow;
+    private int? _hoveredDot;
 
     public MousePanel(DevicePanelContext context)
         : base(context)
     {
     }
 
-    public override bool ShowsPicture => true;
+    /// <summary>The page's large picture with labels is not used: this page draws its own calm one.</summary>
+    public override bool ShowsPicture => false;
+
+    public override bool ShowsHeaderPicture => false;
 
     /// <summary>
     /// Art for the type of mouse, from the buttons it reports: up to 3 is a basic mouse, 9 or more an MMO mouse with
@@ -55,310 +65,463 @@ internal sealed class MousePanel : DevicePanel
         _ => "shapes/mouse-gaming",
     };
 
-    /// <summary>Buttons the mouse reports (<c>buttons.&lt;n&gt;.action</c>).</summary>
     private int MouseButtonCount() =>
         !App.Capabilities.HasProperties ? 0 : App.Properties.GetSpecs(Device.Id).Count(p => PropertyIds.IsButtonAction(p.Id));
 
-    /// <summary>True when the picture has one label for the whole side grid (an MMO mouse).</summary>
-    private bool HasSideGrid => Art.Device?.Callouts.Any(c => c.Id == SideGridCallout) == true;
-
-    private static int ButtonNumber(string binds) =>
-        binds.StartsWith("buttons.", StringComparison.Ordinal) && int.TryParse(binds["buttons.".Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
-
     protected override bool Build(DevicePagePlan plan)
     {
-        Art.ShowCallouts = true;
-        var device = Device;
-        var left = new StackPanel();
-        var lightingAtEnd = (BuiltSection?)null;
-
-        var parts = MouseParts();
-        if (parts.Count > 0)
+        var entries = plan.Sections
+            .SelectMany(s => s.Properties)
+            .Select(p => App.Properties.GetEntry(Device.Id, p.Id))
+            .OfType<PropertyEntry>()
+            .DistinctBy(e => e.Id)
+            .ToList();
+        var handled = new HashSet<string>(StringComparer.Ordinal);
+        PropertyEntry? Take(string id)
         {
-            var card = BuildPartCard(parts);
-            left.Children.Add(card);
-            Context.Register("buttons", "Buttons", card);
-        }
-        foreach (var section in plan.Sections)
-        {
-            switch (section.Kind)
+            var e = entries.FirstOrDefault(x => x.Id == id);
+            if (e is not null)
             {
-                case DeviceSectionKind.Buttons or DeviceSectionKind.Battery:
-                    continue; // the part card and the side panel show these
-                case DeviceSectionKind.Lighting:
-                    lightingAtEnd = new BuiltSection("lighting", "Lighting", Context.CreateLighting().Section());
-                    continue;
+                handled.Add(id);
             }
-            foreach (var built in PropertySections.Build(section, device.Id, Kind, Context.Bindings))
-            {
-                Context.AddTo(left, built);
-            }
+            return e;
         }
-        if (lightingAtEnd is not null)
+
+        foreach (var e in entries.Where(e => PropertyIds.IsButtonAction(e.Id)))
         {
-            Context.AddTo(left, lightingAtEnd);
+            _buttons[MouseWording.ButtonNumber(e.Id)] = e;
+            handled.Add(e.Id);
+        }
+        var dpi = Take(PropertyIds.PointerDpi);
+        var polling = Take(PropertyIds.PointerPollingRateHz);
+        var sleep = Take(PropertyIds.PowerAutoOffMinutes);
+        // The header shows the battery and how the mouse is connected.
+        handled.UnionWith(entries.Where(e => e.Spec.Group is PropertyGroup.Battery or PropertyGroup.Connection).Select(e => e.Id));
+        var hasBattery = entries.Any(e => e.Id == PropertyIds.BatteryLevel);
+
+        BuildLead();
+
+        var pointer = new List<FrameworkElement>();
+        if (dpi is not null)
+        {
+            pointer.Add(PointerSpeedRow(dpi));
+        }
+        if (polling is not null)
+        {
+            pointer.Add(PollingRateRow(polling, hasBattery));
+        }
+        AddGroup("pointer", "Pointer", pointer);
+
+        if (plan.Sections.Any(s => s.Kind == DeviceSectionKind.Lighting))
+        {
+            Context.AddLighting();
         }
 
-        _side = new DeviceSidePanel(Context, () => Context.Layout.BringSectionIntoView("lighting"));
-        Context.Sections.Children.Add(UiFactory.SideBySide(left, _side.Element));
+        if (sleep is not null)
+        {
+            AddGroup("power", "Power", [SleepRow(sleep)]);
+        }
 
-        var remembered = Context.Memory.MousePart;
-        SelectPart(remembered is not null && parts.Any(p => p.Binds == remembered) ? remembered : parts.FirstOrDefault().Binds);
-        UpdateLook();
+        var rest = entries.Where(e => !handled.Contains(e.Id)).Select(e => e.Spec).ToList();
+        if (rest.Count > 0)
+        {
+            var other = new DevicePageSection(DeviceSectionKind.Other, DeviceSectionPlanner.SectionTitle(DeviceSectionKind.Other), rest);
+            foreach (var built in PropertySections.Build(other, Device.Id, Kind, Context.Bindings))
+            {
+                Context.AddTo(Context.Sections, built);
+            }
+        }
         return true;
     }
 
-    public override void UpdateLook() => _side?.Update();
+    // ------------------------------------------------------------------ the mouse and its buttons
 
-    /// <summary>The side grid's label says how many buttons it has, not what the first one does.</summary>
-    public override void AddCalloutValues(Dictionary<string, string?> values)
+    /// <summary>The picture, and beside it (or under it on narrow windows) a row per button.</summary>
+    private void BuildLead()
     {
-        if (Art.Device?.Callouts.FirstOrDefault(c => c.Id == SideGridCallout) is { Binds: { } binds } && values.ContainsKey(binds))
-        {
-            var side = MouseParts().Count(p => ButtonNumber(p.Binds) >= FirstSideButton);
-            values[binds] = side == 1 ? "1 button" : $"{side} buttons";
-        }
-    }
+        var (open, side) = MouseWording.SplitButtons(_buttons.Keys);
+        _sideNumbers = side;
+        _picture = new MousePicture(Art.Device, _buttons.Keys.ToList(), side, _buttons.Count > 0 ? 260 : 180, card: _buttons.Count > 0);
+        _picture.Hovered += OnDotHovered;
+        _picture.Invoked += OnDotInvoked;
 
-    /// <summary>A part chosen on the picture: the card is right under it, so no scrolling away from it.</summary>
-    public override bool SelectFromPicture(string binds)
-    {
-        if (binds.StartsWith("zone:", StringComparison.Ordinal) || _partBody is null)
+        if (_buttons.Count == 0)
         {
-            return false;
+            // Only the mouse to show: the mouse itself opens the page, on the page and not in a box.
+            _picture.Element.Margin = new Thickness(0, 8, 0, 0);
+            _picture.Element.Height = 212;
+            Context.Sections.Children.Add(_picture.Element);
+            return;
         }
-        SelectPart(binds);
-        return true;
-    }
 
-    /// <summary>Parts that can be chosen: every button action, then the pointer speed.</summary>
-    private List<(string Binds, string Title, PropertyEntry Entry)> MouseParts()
-    {
-        var result = new List<(string, string, PropertyEntry)>();
-        if (!App.Capabilities.HasProperties)
+        var group = new SettingsGroup { VerticalAlignment = VerticalAlignment.Top };
+        AutomationProperties.SetName(group, "Buttons");
+        foreach (var n in open)
         {
-            return result;
+            group.Items.Add(ButtonRow(n));
         }
-        foreach (var e in App.Properties.GetDeviceEntries(Device.Id).Where(e => PropertyIds.IsButtonAction(e.Id) && e.Spec.IsWritable).OrderBy(e => e.Id, StringComparer.Ordinal))
+        if (side.Count > 0)
         {
-            var binds = e.Id[..e.Id.LastIndexOf('.')];
-            result.Add((binds, PartTitle(binds, e), e));
+            group.Items.Add(SideButtons(side));
         }
-        if (App.Properties.GetEntry(Device.Id, PropertyIds.PointerDpi) is { Spec.IsWritable: true } dpi)
-        {
-            result.Add((PropertyIds.PointerDpi, PartTitle(PropertyIds.PointerDpi, dpi), dpi));
-        }
-        return result;
-    }
 
-    /// <summary>The picture's name for a part ("Forward button"), else the device's label ("Side button 3").</summary>
-    private string PartTitle(string binds, PropertyEntry entry) =>
-        Art.Device?.Callouts.FirstOrDefault(c => c.Binds == binds && c.Id != SideGridCallout)?.Label is { Length: > 0 } label
-            ? label.Replace(" (DPI)", "", StringComparison.Ordinal)
-            : PropertySections.Describe(entry.Spec, Kind).Title;
-
-    private Border BuildPartCard(List<(string Binds, string Title, PropertyEntry Entry)> parts)
-    {
-        var label = UiFactory.SmallLabel("CHOSEN ON THE PICTURE");
-        AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
-        _partTitle = new TextBlock { FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 0) };
-        AutomationProperties.SetHeadingLevel(_partTitle, AutomationHeadingLevel.Level2);
-        _partCaption = UiFactory.Caption();
-        _partCaption.TextWrapping = TextWrapping.Wrap;
-        _partPicker = new ComboBox { MinWidth = 180, VerticalAlignment = VerticalAlignment.Top };
-        AutomationProperties.SetName(_partPicker, "Part of the mouse");
-        ToolTipService.SetToolTip(_partPicker, "Choose a part of the mouse");
-        foreach (var p in parts)
+        var layout = new Grid { ColumnSpacing = 4, RowSpacing = 4 };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5, GridUnitType.Star) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(7, GridUnitType.Star) });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.Children.Add(_picture.Element);
+        layout.Children.Add(group);
+        void Arrange(double width)
         {
-            _partPicker.Items.Add(new ComboBoxItem { Content = p.Title, Tag = p.Binds });
+            var wide = width >= SideBySideWidth;
+            layout.ColumnDefinitions[0].Width = new GridLength(wide ? 5 : 1, GridUnitType.Star);
+            layout.ColumnDefinitions[1].Width = wide ? new GridLength(7, GridUnitType.Star) : new GridLength(0);
+            layout.ColumnSpacing = wide ? 4 : 0;
+            Grid.SetColumn(group, wide ? 1 : 0);
+            Grid.SetRow(group, wide ? 0 : 1);
+            FitPicture(wide);
         }
-        _partPicker.SelectionChanged += (_, _) =>
+        // Beside the rows the picture is as tall as they are, up to a calm height (open side buttons make the rows
+        // much taller); above them it keeps that calm height.
+        void FitPicture(bool wide) =>
+            _picture.Element.Height = wide ? Math.Clamp(group.ActualHeight, 220, MaxPictureHeight) : 220;
+        group.SizeChanged += (_, _) => FitPicture(layout.ActualWidth >= SideBySideWidth);
+        _picture.Element.VerticalAlignment = VerticalAlignment.Top;
+        layout.SizeChanged += (_, e) =>
         {
-            if (!_partPickerUpdating && _partPicker.SelectedItem is ComboBoxItem { Tag: string binds })
+            if ((e.NewSize.Width >= SideBySideWidth) != (e.PreviousSize.Width >= SideBySideWidth) || e.PreviousSize.Width == 0)
             {
-                SelectPart(binds);
+                Arrange(e.NewSize.Width);
             }
         };
-        var texts = new StackPanel();
-        texts.Children.Add(label);
-        texts.Children.Add(_partTitle);
-        texts.Children.Add(_partCaption);
-        var head = new Grid { ColumnSpacing = 12 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(texts);
-        Grid.SetColumn(_partPicker, 1);
-        head.Children.Add(_partPicker);
-        _partBody = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 14, 0, 0), IsTabStop = false };
+        Arrange(1000);
+
+        var saved = _buttons.Values.Any(b => b.Spec.IsWritable && b.Spec.Persistence == PropertyPersistence.Device);
         var panel = new StackPanel();
-        panel.Children.Add(head);
-        panel.Children.Add(_partBody);
-        var card = UiFactory.Surface(panel, new Thickness(20, 18, 20, 20));
-        AutomationProperties.SetName(card, "Buttons");
-        return card;
+        panel.Children.Add(new SectionHeader { Title = "Buttons", Caption = saved ? "Saved on the mouse, so they work on any PC." : null });
+        panel.Children.Add(layout);
+        Context.Sections.Children.Add(panel);
+        Context.Register("buttons", "Buttons", panel);
     }
 
-    /// <summary>Show a part's settings under the picture and mark it on the picture.</summary>
-    private void SelectPart(string? binds)
+    /// <summary>"Left button" with what it does in a drop-down.</summary>
+    private SettingsRow ButtonRow(int n)
     {
-        if (_partBody is null || _partTitle is null || _partCaption is null || _partPicker is null)
-        {
-            return;
-        }
-        var part = MouseParts().FirstOrDefault(p => p.Binds == binds);
-        if (part.Entry is null)
-        {
-            return;
-        }
-        Context.Memory.MousePart = part.Binds;
-        _partBindings.Dispose();
-        _partBindings = new SectionBindings();
+        var entry = _buttons[n];
+        var row = new SettingsRow { Header = ButtonTitle(n), Tag = entry.Id };
+        row.Content = ActionPicker(entry, row);
+        _buttonRows[n] = row;
+        row.PointerEntered += (_, _) => SetHoveredRow(n);
+        row.PointerExited += (_, _) => SetHoveredRow(null);
+        return row;
+    }
 
-        _partPickerUpdating = true;
-        _partPicker.SelectedItem = _partPicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == part.Binds);
-        _partPickerUpdating = false;
-        var inGrid = HasSideGrid && ButtonNumber(part.Binds) >= FirstSideButton;
-        Art.SelectedItemId = inGrid ? SideGridCallout : Art.Device?.Callouts.FirstOrDefault(c => c.Binds == part.Binds)?.Id;
+    private string ButtonTitle(int n) => PropertySections.Describe(_buttons[n].Spec, Kind).Title;
 
-        var spec = part.Entry.Spec;
-        _partTitle.Text = part.Title;
-        var saved = spec.Persistence == PropertyPersistence.Device ? "Saved on the mouse, so it works on any PC." : null;
-        if (spec.Type == PropertyType.Enum && spec.Options.Count > 0)
+    /// <summary>The side grid of a mouse with many buttons, folded away: the card says how many are in use.</summary>
+    private SettingsExpanderRow SideButtons(IReadOnlyList<int> numbers)
+    {
+        _side = new SettingsExpanderRow { Header = "Side buttons" };
+        var rows = numbers.Select(n => (object)ButtonRow(n)).ToList();
+        _side.Items = rows;
+        void Summarise() => _side.Description = MouseWording.SideSummary(numbers.Select(n => _buttons[n].EnumValue).ToList());
+        foreach (var n in numbers)
         {
-            _partCaption.Text = string.Join(" ", new[] { "What it does when you press it.", saved }.Where(s => s is not null));
-            var tiles = ActionTiles(part.Entry, part.Title);
-            if (inGrid)
+            Context.Bindings.Track(_buttons[n], Summarise);
+        }
+        var first = numbers[0];
+        _side.PointerEntered += (_, _) => SetHoveredRow(first);
+        _side.PointerExited += (_, _) => SetHoveredRow(null);
+        return _side;
+    }
+
+    /// <summary>A button's actions in a drop-down; a button that can't be changed shows its action as text.</summary>
+    private FrameworkElement ActionPicker(PropertyEntry entry, SettingsRow row)
+    {
+        var options = entry.Spec.Options;
+        var n = MouseWording.ButtonNumber(entry.Id);
+        if (!entry.Spec.IsWritable || options.Count == 0)
+        {
+            var text = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), VerticalAlignment = VerticalAlignment.Center };
+            Context.Bindings.Track(entry, () => text.Text = entry.HasValue ? entry.DisplayValue : "");
+            return text;
+        }
+        var combo = new ComboBox { Width = ControlWidth };
+        foreach (var o in options)
+        {
+            combo.Items.Add(o.Label);
+        }
+        var updating = false;
+        Context.Bindings.Track(entry, () =>
+        {
+            updating = true;
+            combo.SelectedIndex = options.ToList().FindIndex(o => o.Value == entry.EnumValue);
+            updating = false;
+        });
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (updating || combo.SelectedIndex < 0 || options[combo.SelectedIndex].Value == entry.EnumValue)
             {
-                var both = new StackPanel { Spacing = 14 };
-                both.Children.Add(SideKeypad(part.Binds));
-                both.Children.Add(tiles);
-                _partBody.Content = both;
+                return;
             }
-            else
-            {
-                _partBody.Content = tiles;
-            }
+            row.Description = null!;
+            App.Properties.SetProperty(entry.DeviceId, entry.Id, options[combo.SelectedIndex].Value);
+        };
+        combo.GotFocus += (_, _) => SetFocusedRow(n);
+        combo.LostFocus += (_, _) => SetFocusedRow(null);
+        return combo;
+    }
+
+    // ------------------------------------------------------------------ picture and rows point at each other
+
+    private void SetHoveredRow(int? n)
+    {
+        _hoveredRow = n;
+        UpdatePicture();
+    }
+
+    private void SetFocusedRow(int? n)
+    {
+        _focusedRow = n;
+        UpdatePicture();
+    }
+
+    private void UpdatePicture() => _picture?.Highlight(_hoveredDot ?? _hoveredRow ?? _focusedRow);
+
+    /// <summary>A button on the picture is pointed at: its row (or the side buttons' card) gets an accent outline.</summary>
+    private void OnDotHovered(int? n)
+    {
+        _hoveredDot = n;
+        UpdatePicture();
+        foreach (var (number, row) in _buttonRows)
+        {
+            Mark(row, n == number);
+        }
+        if (_side is not null)
+        {
+            Mark(_side, n is { } s && _sideNumbers.Contains(s));
+        }
+    }
+
+    private static void Mark(Control card, bool on)
+    {
+        if (on)
+        {
+            card.BorderBrush = ThemeBrushes.Resolve(card, Res.Brush.Accent);
         }
         else
         {
-            _partCaption.Text = string.Join(" ", new[] { "How far the pointer moves when you move the mouse.", saved }.Where(s => s is not null));
-            var row = PropertySections.Row(part.Entry, Kind, _partBindings);
-            row.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            row.Padding = new Thickness(0);
-            _partBody.Content = row;
+            card.ClearValue(Control.BorderBrushProperty);
         }
     }
 
-    /// <summary>A button's actions as tiles: the one in use is checked; choosing another one sends it.</summary>
-    private Grid ActionTiles(PropertyEntry entry, string title)
+    /// <summary>A button on the picture is clicked: go to its drop-down (opening the side buttons when needed).</summary>
+    private void OnDotInvoked(int n)
     {
-        var options = entry.Spec.Options;
-        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-        AutomationProperties.SetName(grid, $"What the {title.ToLowerInvariant()} does");
-        var tiles = new List<ToggleButton>();
-        foreach (var o in options)
+        if (_side is not null && _sideNumbers.Contains(n))
         {
-            var name = new TextBlock { Text = o.Label, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis };
-            var desc = new TextBlock { Text = ActionHint(o.Value), Style = UiFactory.S(Res.TextStyle.Caption), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.8 };
-            var content = new StackPanel { Spacing = 1 };
-            content.Children.Add(name);
-            content.Children.Add(desc);
-            var tile = new ToggleButton
-            {
-                Content = content,
-                Tag = o.Value,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(12, 8, 12, 9),
-                MinHeight = 54,
-            };
-            AutomationProperties.SetName(tile, o.Label);
-            AutomationProperties.SetHelpText(tile, ActionHint(o.Value));
-            tile.Click += (_, _) =>
-            {
-                if (entry.EnumValue == o.Value)
-                {
-                    tile.IsChecked = true; // choosing the action in use keeps it
-                    return;
-                }
-                App.Properties.SetProperty(entry.DeviceId, entry.Id, o.Value);
-                App.Shell.Announce($"{title}: {o.Label}");
-            };
-            tiles.Add(tile);
+            _side.IsExpanded = true;
+            _side.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = PreviewTimer.AnimationsEnabled });
+            return;
         }
-        _partBindings.Track(entry, () =>
+        if (_buttonRows.TryGetValue(n, out var row) && row.Content is Control c)
         {
-            foreach (var t in tiles)
-            {
-                t.IsChecked = (string?)t.Tag == entry.EnumValue;
-            }
-        });
-        UiFactory.LayTiles(grid, tiles, width => width >= 620 ? 4 : width >= 380 ? 3 : 2, 700);
-        return grid;
+            c.Focus(FocusState.Keyboard);
+        }
     }
+
+    // ------------------------------------------------------------------ a change that went back
 
     /// <summary>
-    /// The side grid as numbered keys laid out like the picture (4 along the side, 3 rows): choose one to change it.
+    /// The mouse refused a button change because it would leave no button to click: the drop-down is back on Click
+    /// already (the store restores the value), so the row says why, in place of the page's general message.
     /// </summary>
-    private StackPanel SideKeypad(string selectedBinds)
+    public override bool ExplainRejection(PropertyRejection rejection)
     {
-        var side = MouseParts().Where(p => ButtonNumber(p.Binds) >= FirstSideButton).OrderBy(p => ButtonNumber(p.Binds)).ToList();
-        const int columns = 4;
-        var grid = new Grid { ColumnSpacing = 6, RowSpacing = 6, HorizontalAlignment = HorizontalAlignment.Left };
-        for (var c = 0; c < columns; c++)
+        var n = MouseWording.ButtonNumber(rejection.PropertyId);
+        if (n == 0 || !_buttonRows.TryGetValue(n, out var row))
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+            return false;
         }
-        for (var r = 0; r < (side.Count + columns - 1) / columns; r++)
+        var actions = _buttons.ToDictionary(b => b.Key, b => b.Value.EnumValue);
+        if (!MouseWording.IsOnlyClick(n, actions))
         {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            return false;
         }
-        for (var i = 0; i < side.Count; i++)
+        if (_side is not null && _sideNumbers.Contains(n))
         {
-            var p = side[i];
-            var key = new ToggleButton
-            {
-                Content = (i + 1).ToString(CultureInfo.CurrentCulture),
-                IsChecked = p.Binds == selectedBinds,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Height = 36,
-            };
-            AutomationProperties.SetName(key, p.Title);
-            AutomationProperties.SetHelpText(key, p.Entry.HasValue ? p.Entry.DisplayValue : "");
-            ToolTipService.SetToolTip(key, $"{p.Title}: {(p.Entry.HasValue ? p.Entry.DisplayValue : "")}");
-            var binds = p.Binds;
-            key.Click += (_, _) => SelectPart(binds);
-            Grid.SetColumn(key, i % columns);
-            Grid.SetRow(key, i / columns);
-            grid.Children.Add(key);
+            _side.IsExpanded = true;
         }
-        var label = UiFactory.Caption("Side buttons");
-        label.Margin = new Thickness(0, 0, 0, 6);
-        var panel = new StackPanel();
-        panel.Children.Add(label);
-        panel.Children.Add(grid);
-        AutomationProperties.SetName(panel, "Side buttons");
-        return panel;
+        row.Description = MouseWording.OnlyClickReason;
+        App.Shell.Announce($"{ButtonTitle(n)} stays Click. {MouseWording.OnlyClickReason}");
+        return true;
     }
 
-    private static string ActionHint(string value) => value switch
+    // ------------------------------------------------------------------ pointer and power
+
+    /// <summary>Pointer speed: the DPI at the left of a slider with a step for each setting the mouse has.</summary>
+    private SettingsRow PointerSpeedRow(PropertyEntry entry)
     {
-        "click" => "The main click",
-        "right_click" => "Opens menus",
-        "middle_click" => "Like pressing the wheel",
-        "back" => "Go back a page",
-        "forward" => "Go forward a page",
-        "dpi_cycle" => "Next pointer speed",
-        "none" => "Does nothing",
-        _ => "",
-    };
+        var spec = entry.Spec;
+        var (title, glyph, _) = PropertySections.Describe(spec, Kind);
+        var row = new SettingsRow { Header = title, Glyph = glyph, Description = MouseWording.PointerSpeedDescription, Tag = entry.Id };
+        if (!spec.IsWritable || spec.Min is not { } min || spec.Max is not { } max || max <= min)
+        {
+            var text = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), VerticalAlignment = VerticalAlignment.Center };
+            Context.Bindings.Track(entry, () => text.Text = entry.NumberValue is { } v ? MouseWording.Dpi(v) : "");
+            row.Content = text;
+            return row;
+        }
+        var step = spec.Step is > 0 ? spec.Step.Value : 1;
+        var steps = (max - min) / step;
+        var (content, slider, value) = UiFactory.ValueSlider(title, min, max, step);
+        // A tick for each setting the mouse has, when they are few enough to tell apart.
+        slider.TickFrequency = steps <= 24 ? step : 0;
+        slider.TickPlacement = steps <= 24 ? TickPlacement.Outside : TickPlacement.None;
+        slider.LargeChange = step * Math.Max(1, Math.Round(steps / 8));
+        value.MinWidth = 72;
+        var updating = false;
+        Context.Bindings.Track(entry, () =>
+        {
+            updating = true;
+            if (entry.NumberValue is { } v)
+            {
+                slider.Value = v;
+            }
+            updating = false;
+            value.Text = entry.NumberValue is { } shown ? MouseWording.Dpi(shown) : "";
+        });
+        slider.ValueChanged += (_, e) =>
+        {
+            value.Text = MouseWording.Dpi(e.NewValue);
+            if (!updating)
+            {
+                App.Properties.SetProperty(entry.DeviceId, entry.Id, e.NewValue);
+            }
+        };
+        row.Content = content;
+        return row;
+    }
+
+    /// <summary>Polling rate: a drop-down of the rates the mouse offers, or the rate as text when it is fixed.</summary>
+    private SettingsRow PollingRateRow(PropertyEntry entry, bool hasBattery)
+    {
+        var spec = entry.Spec;
+        var canChange = spec.IsWritable && spec.Type == PropertyType.Enum && spec.Options.Count > 1;
+        var row = new SettingsRow
+        {
+            Header = "Polling rate",
+            Glyph = PropertySections.Describe(spec, Kind).Glyph,
+            Description = MouseWording.PollingRateDescription(canChange, hasBattery),
+            Tag = entry.Id,
+        };
+        if (!canChange)
+        {
+            var text = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true };
+            Context.Bindings.Track(entry, () =>
+            {
+                text.Text = entry.HasValue ? entry.DisplayValue : entry.Reading ?? "";
+                AutomationProperties.SetName(text, $"Polling rate: {text.Text}");
+            });
+            row.Content = text;
+            return row;
+        }
+        var options = spec.Options;
+        var combo = new ComboBox { Width = ControlWidth };
+        foreach (var o in options)
+        {
+            combo.Items.Add(o.Label);
+        }
+        var updating = false;
+        Context.Bindings.Track(entry, () =>
+        {
+            updating = true;
+            combo.SelectedIndex = options.ToList().FindIndex(o => o.Value == entry.EnumValue);
+            updating = false;
+        });
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (updating || combo.SelectedIndex < 0)
+            {
+                return;
+            }
+            // Rates are numbers on the wire when the mouse reports them as numbers.
+            var raw = options[combo.SelectedIndex].Value;
+            object value = entry.Value is { ValueKind: System.Text.Json.JsonValueKind.Number }
+                && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var hz) ? hz : raw;
+            App.Properties.SetProperty(entry.DeviceId, entry.Id, value);
+        };
+        row.Content = combo;
+        return row;
+    }
+
+    /// <summary>"Go to sleep after" with round numbers of minutes, as Windows offers for the screen.</summary>
+    private FrameworkElement SleepRow(PropertyEntry entry)
+    {
+        var spec = entry.Spec;
+        var glyph = PropertySections.Describe(spec, Kind).Glyph;
+        if (!spec.IsWritable || spec.Type != PropertyType.Number || spec.Min is not { } min || spec.Max is not { } max || max <= min)
+        {
+            return PropertySections.Row(entry, Kind, Context.Bindings, titleOverride: "Go to sleep after");
+        }
+        var row = new SettingsRow
+        {
+            Header = "Go to sleep after",
+            Description = "When the mouse isn't moved for this long",
+            Glyph = glyph,
+            Tag = entry.Id,
+        };
+        var combo = new ComboBox { Width = ControlWidth };
+        List<double> choices = [];
+        var updating = false;
+        Context.Bindings.Track(entry, () =>
+        {
+            updating = true;
+            choices = MouseWording.SleepChoices(min, max, spec.Step ?? 1, entry.NumberValue).ToList();
+            combo.Items.Clear();
+            foreach (var c in choices)
+            {
+                combo.Items.Add(MouseWording.Minutes(c));
+            }
+            combo.SelectedIndex = entry.NumberValue is { } v ? choices.FindIndex(c => Math.Abs(c - v) < 1e-6) : -1;
+            updating = false;
+        });
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (!updating && combo.SelectedIndex >= 0 && combo.SelectedIndex < choices.Count)
+            {
+                App.Properties.SetProperty(entry.DeviceId, entry.Id, choices[combo.SelectedIndex]);
+            }
+        };
+        row.Content = combo;
+        return row;
+    }
+
+    /// <summary>A heading and its cards, registered for search.</summary>
+    private void AddGroup(string key, string title, IReadOnlyList<FrameworkElement> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+        var panel = new StackPanel();
+        panel.Children.Add(new SectionHeader { Title = title });
+        var group = new SettingsGroup();
+        AutomationProperties.SetName(group, title);
+        foreach (var r in rows)
+        {
+            group.Items.Add(r);
+        }
+        panel.Children.Add(group);
+        Context.AddTo(Context.Sections, new BuiltSection(key, title, panel));
+    }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            _partBindings.Dispose();
-            _side?.Dispose();
+            _picture?.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -194,7 +194,7 @@ public sealed partial class DevicePage : ShellPage
 
     private void OnPropertyRejected(object? sender, PropertyRejection r)
     {
-        if (r.DeviceId != _device?.Id)
+        if (r.DeviceId != _device?.Id || _panel?.ExplainRejection(r) == true)
         {
             return;
         }
