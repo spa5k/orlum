@@ -67,7 +67,7 @@
       "orlumd": 4
     },
     "clippy::let_underscore_must_use": {
-      "orlum-cli": 153,
+      "orlum-cli": 147,
       "orlum-client": 4,
       "orlum-core": 1,
       "orlum-drivers": 96,
@@ -109,13 +109,13 @@
       "orlum-support": 3
     },
     "clippy::trivially_copy_pass_by_ref": {
-      "orlum-cli": 27,
+      "orlum-cli": 24,
       "orlum-drivers": 2,
       "orlum-support": 1,
       "orlumd": 1
     },
     "clippy::unused_self": {
-      "orlum-cli": 5,
+      "orlum-cli": 2,
       "orlum-drivers": 1,
       "orlum-engine": 5
     }

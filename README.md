@@ -15,13 +15,13 @@ Open-source RGB lighting control, written in Rust. Orlum was formerly called Lig
 
 The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 
-![Home: what your lights are doing, the scene, brightness for every light and your devices](docs/images/ui-home.png)
+![Home: what your lights are doing, the profile, brightness for every light and your devices](docs/images/ui-home.png)
 
 | Keyboard | Mouse |
 | --- | --- |
 | ![Keyboard page: the keyboard drawn key by key in its live colours, then its lighting settings](docs/images/ui-keyboard.png) | ![Mouse page: a picture of the mouse beside one row per button, then the pointer and lighting settings](docs/images/ui-device.png) |
-| **Lighting** | **Scenes** |
-| ![Lighting page: a tile for all devices and one per device in its live colours, then brightness and the effect](docs/images/ui-lighting.png) | ![Scenes page: the current scene on top, then your scenes as tiles in their colours](docs/images/ui-scenes.png) |
+| **Lighting** | **Profiles** |
+| ![Lighting page: a tile for all devices and one per device in its live colours, then brightness and the effect](docs/images/ui-lighting.png) | ![Profiles page: the current profile on top, then your profiles as moving pictures, then ready-made ones to add](docs/images/ui-profiles.png) |
 | **System** | **Settings** |
 | ![System page: how the PC is doing in words, then load, temperature and fans, each with a chart](docs/images/ui-system.png) | ![Settings page: theme, start with Windows, keep running in the tray, notifications and service details](docs/images/ui-settings.png) |
 
@@ -98,15 +98,15 @@ The folder where you unzip the release does not matter (unzipping into `Download
 
 Orlum includes a native WinUI 3 desktop app (`Orlum.UI.exe`) that looks and works like Windows 11 Settings. It uses your Windows accent colour and light or dark mode.
 
-- **Home:** what your lights are doing, anything that needs attention, the scene, brightness for every light, and your devices.
+- **Home:** what your lights are doing, anything that needs attention, the profile, brightness for every light, and your devices.
 - **Devices:** everything connected. Each kind of device has its own page: a keyboard you paint key by key, a mouse with a setting beside each button, a headset's microphone and battery, a USB microphone you mute or make louder, a graphics card's temperature and fans, a motherboard's light connectors, memory stick by stick, a light strip in its live colours. Only what the device can do is shown.
 - **Add a device** (on Devices): look again for devices, see apps that get in the way, and what to do when a device isn't listed.
-- **Lighting:** one look for all devices, or pick a device to give it its own.
-- **Scenes:** saved looks for all your lights. Switch, save, update, rename, pick an icon, reorder (drag, or Alt+arrow keys) and delete. With no scenes yet, it offers starter scenes.
+- **Lighting:** one look for all devices, or pick a device to give it its own. 18 effects, from a plain colour to fire, rain, northern lights and a comet.
+- **Profiles:** saved looks for all your lights. Switch, save, update, rename, pick an icon, reorder (drag, or Alt+arrow keys) and delete. 20 ready-made ones, such as Fireplace, Ocean and Movie night, are one click away.
 - **System:** how warm and busy the PC is, with a chart of the last minutes for each reading.
 - **Settings:** theme, **Start with Windows**, **Keep running in the tray**, notifications (low battery, device disconnected), and service details and picture credits under **About**.
 
-Ctrl+E searches every page and setting. Ctrl+Shift+S goes to your scenes. The notification-area icon lists your scenes and has **Turn all lights off**; with **Keep running in the tray** on, closing the window keeps the app running there.
+Ctrl+E searches every page and setting. Ctrl+Shift+S goes to your profiles. The notification-area icon lists your profiles and has **Turn all lights off**; with **Keep running in the tray** on, closing the window keeps the app running there.
 
 The app shows how many lights each strip has but does not change it. If a strip has more or fewer lights than Orlum thinks (colours and effects don't line up), set the count from a terminal, elevated when Orlum runs as a service (**Wrong number of lights?** on the strip's or motherboard's page shows the command with your device and zone filled in):
 

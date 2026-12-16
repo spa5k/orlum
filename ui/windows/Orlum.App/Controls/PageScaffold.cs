@@ -16,8 +16,8 @@ namespace Orlum.App.Controls;
 /// ("Devices &gt; Aula F75", <see cref="Breadcrumbs"/>); an optional subtitle and an optional element on the right
 /// (<see cref="HeaderContent"/>); then <see cref="Body"/>. Every shell page uses it:
 /// <code>
-/// &lt;views:ShellPage x:Class="Orlum.App.Views.ScenesPage" ...&gt;
-///     &lt;controls:PageScaffold x:Name="Scaffold" Title="Scenes"&gt;
+/// &lt;views:ShellPage x:Class="Orlum.App.Views.ProfilesPage" ...&gt;
+///     &lt;controls:PageScaffold x:Name="Scaffold" Title="Profiles"&gt;
 ///         &lt;StackPanel&gt; ... sections ... &lt;/StackPanel&gt;
 ///     &lt;/controls:PageScaffold&gt;
 /// &lt;/views:ShellPage&gt;

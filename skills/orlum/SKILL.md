@@ -1,6 +1,6 @@
 ---
 name: orlum
-description: Control RGB lighting and device settings on this Windows PC with Orlum - colors, effects, scenes, brightness, mouse DPI, headset sidetone, battery and temperatures. Use when the user asks to change, save or check their lights ("make my keyboard red", "turn the lights off", "movie mode"), asks about a mouse, keyboard or headset setting, or asks how warm or busy the PC is. For a device Orlum does not light yet, use orlum-add-device.
+description: Control RGB lighting and device settings on this Windows PC with Orlum - colors, effects, profiles (scenes), brightness, mouse DPI, headset sidetone, battery and temperatures. Use when the user asks to change, save or check their lights ("make my keyboard red", "turn the lights off", "movie mode"), asks about a mouse, keyboard or headset setting, or asks how warm or busy the PC is. For a device Orlum does not light yet, use orlum-add-device.
 ---
 
 # Orlum
@@ -34,6 +34,7 @@ orlum --json color kind:keyboard "#ff8800" --brightness 0.5
 orlum --json color "led:<id>/Keys/W, led:<id>/Keys/A" blue  # single keys, after the whole keyboard
 orlum --json effect list                                   # effects and their parameters
 orlum --json effect apply breathing all --param color=#0000ff --param period_s=6
+orlum --json effect apply fire all
 orlum --json mode <id> Rainbow                             # an effect built into the device
 orlum --json off all
 ```
@@ -47,22 +48,28 @@ Each device gets its own `outcome`. `applied` is done. `deferred` means it chang
 device is back (asleep, or held by another app). `skipped` means it cannot do this. Report
 `failed`.
 
-## Scenes
+## Profiles
 
-A scene is a saved look for every light. `profile` and `scene` are the same thing.
+A profile is a saved look for every light. A user may also call it a scene.
 
 ```sh
-orlum --json scene list
-orlum --json scene load "Movie night"        # name or display name
-orlum --json scene save movie-night --display-name "Movie night" --icon film
+orlum --json profile list
+orlum --json profile load "Movie night"        # name or display name
+orlum --json profile save my-desk --display-name "My desk" --icon star
+orlum --json profile add                       # ready-made ones: Fireplace, Ocean, Focus, ...
+orlum --json profile add fireplace ocean       # add some; the lights stay as they are
 ```
 
-The name takes `a-z`, `0-9`, `-` and `_`; the display name is free text. Icons: `scene`, `power`,
-`work`, `moon`, `sun`, `game`, `film`, `music`, `focus`, `party`, `sleep`, `heart`.
+For a mood ("something cozy", "party mode"), look at the ready-made ones first, then `add` and
+`load` one.
 
-Orlum has no undo. If the current look is not a saved scene (`active_profile` is null in `state`)
-and you are about to replace all of it, loading a scene included, offer to save it first. Saving over a scene needs `--force`, and deleting one cannot be undone: ask the user
-before either.
+The name takes `a-z`, `0-9`, `-` and `_`; the display name is free text. Icons: `scene` (standard),
+`power`, `work`, `moon`, `sun`, `game`, `film`, `music`, `focus`, `party`, `sleep`, `heart`, `fire`,
+`water`, `star`, `leaf`, `cloud`.
+
+Orlum has no undo. If the current look is not a saved profile (`active_profile` is null in `state`)
+and you are about to replace all of it, loading a profile included, offer to save it first. Saving
+over a profile needs `--force`, and deleting one cannot be undone: ask the user before either.
 
 ## Settings and readings
 
@@ -80,7 +87,7 @@ options; a value in between is refused, and the hint says what fits.
 | You see | Do |
 | --- | --- |
 | `daemon_unavailable` (exit 4) | The service is stopped. Ask the user to run `orlumd start` in an administrator terminal. |
-| `not_found` (exit 3) | List devices or scenes again and use a real name. |
+| `not_found` (exit 3) | List devices or profiles again and use a real name. |
 | `busy` device, or a `vendor_software_running` warning | Another lighting app holds the device. Ask the user to close it. |
 | Device `unsupported`, or missing from the list | Use the `orlum-add-device` skill. |
 | Only part of a strip lights up | The light count is wrong. Give the user `orlum zone resize <id> "<zone>" <count>` to run in an administrator terminal. |

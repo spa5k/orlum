@@ -37,6 +37,9 @@ public sealed partial class LightingStore : ObservableObject
     /// <summary>Available effects (<c>effects.list</c>).</summary>
     public ObservableCollection<EffectInfo> Effects { get; } = [];
 
+    /// <summary>The profiles that come with Orlum, added or not; empty when the service has none.</summary>
+    public IReadOnlyList<ReadyMadeProfile> ReadyMadeProfiles { get; private set; } = [];
+
     /// <summary>Last loaded profile (from <c>state.get</c>); cleared by any later state mutation.</summary>
     [ObservableProperty]
     public partial string? ActiveProfile { get; private set; }
@@ -117,7 +120,10 @@ public sealed partial class LightingStore : ObservableObject
             var stateTask = client.GetStateAsync();
             var profilesTask = client.ListProfilesAsync();
             var effectsTask = client.ListEffectsAsync();
-            await Task.WhenAll(devicesTask, stateTask, profilesTask, effectsTask);
+            var readyMadeTask = client.HasCapability(Capabilities.ReadyMadeProfiles)
+                ? client.ListReadyMadeProfilesAsync()
+                : Task.FromResult<IReadOnlyList<ReadyMadeProfile>>([]);
+            await Task.WhenAll(devicesTask, stateTask, profilesTask, effectsTask, readyMadeTask);
             if (!_refreshes.IsCurrent(ticket))
             {
                 return; // a newer refresh started meanwhile and applies its own results
@@ -125,6 +131,7 @@ public sealed partial class LightingStore : ObservableObject
 
             SyncDevices([.. devicesTask.Result, .. _local]);
             ApplyState(stateTask.Result, applyActiveProfile: _profileLoads.IsCurrent(profilesTicket));
+            ReadyMadeProfiles = readyMadeTask.Result;
             if (_profileLoads.IsCurrent(profilesTicket))
             {
                 Replace(Profiles, profilesTask.Result);

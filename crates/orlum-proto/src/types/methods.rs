@@ -15,8 +15,9 @@ use super::{
     HelloParams, HelloResult, HueBridgesResult, HueDiscoverParams, HueForgetParams,
     HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult, OffParams,
     PackIdParams, PackResult, PacksListParams, PacksListResult, PacksRemoveResult, PacksTryParams,
-    ProfileSummary, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
-    ProfilesListResult, ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult,
+    ProfileSummary, ProfilesAddParams, ProfilesAddResult, ProfilesDeleteParams,
+    ProfilesDeleteResult, ProfilesListParams, ProfilesListResult, ProfilesLoadParams,
+    ProfilesReadyMadeParams, ProfilesReadyMadeResult, ProfilesSaveParams, ProfilesSaveResult,
     ProfilesSetMetaParams, PropertiesGetParams, PropertiesGetResult, PropertiesSetParams,
     ResizeZoneParams, ResizeZoneResult, SetColorParams, SetEffectParams, SetModeParams,
     StateGetParams, StateGetResult, StatusParams, StatusResult, SubscribeParams, SubscribeResult,
@@ -87,6 +88,8 @@ methods! {
     "profiles.save" => ProfilesSave(ProfilesSaveParams),
     "profiles.delete" => ProfilesDelete(ProfilesDeleteParams),
     "profiles.set_meta" => ProfilesSetMeta(ProfilesSetMetaParams),
+    "profiles.ready_made" => ProfilesReadyMade(ProfilesReadyMadeParams),
+    "profiles.add" => ProfilesAdd(ProfilesAddParams),
     "events.subscribe" => EventsSubscribe(SubscribeParams),
     "diagnostics.conflicts" => DiagnosticsConflicts(ConflictsParams),
     "properties.get" => PropertiesGet(PropertiesGetParams),
@@ -131,6 +134,8 @@ pub enum Response {
     ProfilesDelete(ProfilesDeleteResult),
     /// `profiles.set_meta`: the updated summary.
     ProfilesSetMeta(ProfileSummary),
+    ProfilesReadyMade(ProfilesReadyMadeResult),
+    ProfilesAdd(ProfilesAddResult),
     Subscribe(SubscribeResult),
     Conflicts(ConflictsResult),
     PropertiesGet(PropertiesGetResult),
@@ -178,6 +183,8 @@ mod tests {
         "profiles.save",
         "profiles.delete",
         "profiles.set_meta",
+        "profiles.ready_made",
+        "profiles.add",
         "events.subscribe",
         "diagnostics.conflicts",
         "properties.get",
@@ -215,6 +222,7 @@ mod tests {
             "profiles.load" | "profiles.delete" | "profiles.set_meta" => {
                 serde_json::json!({ "name": "evening" })
             }
+            "profiles.add" => serde_json::json!({ "names": ["ocean"] }),
             "profiles.save" => serde_json::json!({ "name": "evening", "overwrite": false }),
             "properties.set" => serde_json::json!({ "selector": "all", "values": {} }),
             "hue.forget" => serde_json::json!({ "bridge_id": "001788fffe123456" }),

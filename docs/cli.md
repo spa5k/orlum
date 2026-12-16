@@ -37,9 +37,11 @@ Every command accepts these flags (before or after the subcommand):
 | `effect list` | List software effects and their parameters |
 | `effect apply <effect> <selector> [--param k=v]... [--brightness B] [--no-wait]` | Apply an effect through the daemon |
 | `effect run <effect> <selector> [--param k=v]... [--brightness B]` | Apply an effect in-process and render until Ctrl+C (`--standalone` only) |
-| `profile list` | List saved profiles |
-| `profile load <name> [--no-wait]` | Apply a saved profile |
-| `profile save <name> [--force] [--selector S]` | Save the current state as a profile |
+| `profile list` | List your profiles: display name, name, `*` on the current one, lights on or off |
+| `profile load <name> [--no-wait]` | Switch to a profile, by name or display name |
+| `profile save <name> [--force] [--selector S] [--display-name T] [--icon ID] [--order N]` | Save the current lighting as a profile |
+| `profile add [<name>...] [--all] [--force]` | Add ready-made profiles; without names, list them |
+| `profile edit <name> [--display-name T] [--icon ID] [--order N] [--clear FIELD]...` | Change a profile's display name, icon or order |
 | `profile delete <name>` | Delete a profile |
 | `prop list\|get\|set ...` | Read or change device properties (see [Device properties](#device-properties)) |
 | `hue discover` | Look for Philips Hue bridges on the local network |
@@ -159,6 +161,51 @@ answers `unsupported` (exit 8).
 | `gradient` | `colors` | color_list | 2-8 colors | `#ff0000,#0000ff` |
 | | `direction` | enum | `horizontal`, `vertical` | `horizontal` |
 | | `speed` | number | 0-2 cycles/s, step 0.05 | `0` |
+| `color-fade` | `colors` | color_list | 2-8 colors | `#ff0055,#7a00ff,#00c8ff` |
+| | `period_s` | number | 0.5-60, step 0.1 | `4` |
+| `heartbeat` | `color` | color | | `#ff1e3c` |
+| | `period_s` | number | 0.8-10, step 0.1 | `1.4` |
+| | `min_level` | number | 0-1, step 0.01 | `0.08` |
+| `candle` | `color` | color | | `#ff8a2b` |
+| | `period_s` | number | 1-20, step 0.1 | `3` |
+| | `min_level` | number | 0-1, step 0.01 | `0.35` |
+| `fire` | `colors` | color_list | 2-8 colors | `#ff1500,#ff6a00,#ffc23a` |
+| | `period_s` | number | 0.5-10, step 0.1 | `1.5` |
+| | `height` | number | 0.1-1, step 0.05 | `0.7` |
+| `aurora` | `colors` | color_list | 2-8 colors | `#00ff87,#00c3ff,#7a00ff` |
+| | `period_s` | number | 2-120, step 0.5 | `12` |
+| `rain` | `color` | color | | `#4aa8ff` |
+| | `background` | color | | `#000818` |
+| | `period_s` | number | 1-10, step 0.1 | `1.6` |
+| | `density` | number | 0.05-1, step 0.05 | `0.5` |
+| `twinkle` | `color` | color | | `#ffffff` |
+| | `background` | color | | `#020828` |
+| | `period_s` | number | 0.5-20, step 0.1 | `3` |
+| | `density` | number | 0.05-1, step 0.05 | `0.35` |
+| `ripple` | `color` | color | | `#00b7ff` |
+| | `background` | color | | `#000a1e` |
+| | `period_s` | number | 0.5-20, step 0.1 | `2.5` |
+| | `width` | number | 0.1-1, step 0.05 | `0.35` |
+| `comet` | `color` | color | | `#00c8ff` |
+| | `background` | color | | `#000000` |
+| | `period_s` | number | 0.5-30, step 0.1 | `2.5` |
+| | `tail` | number | 0.1-1, step 0.05 | `0.4` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `right` |
+| `scanner` | `color` | color | | `#ff1414` |
+| | `background` | color | | `#000000` |
+| | `period_s` | number | 1-30, step 0.1 | `3` |
+| | `width` | number | 0.05-1, step 0.05 | `0.25` |
+| | `direction` | enum | `horizontal`, `vertical` | `horizontal` |
+| `stripes` | `colors` | color_list | 2-8 colors | `#ff0000,#ffffff` |
+| | `period_s` | number | 0.5-30, step 0.1 | `2` |
+| | `width` | number | 0.05-1, step 0.05 | `0.25` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `right` |
+| `color-wipe` | `colors` | color_list | 2-8 colors | `#ff0055,#00c8ff,#ffb000` |
+| | `period_s` | number | 0.5-30, step 0.1 | `2` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `right` |
+| `confetti` | `colors` | color_list | 2-8 colors | `#ff2d55,#ffcc00,#34c759,#0a84ff,#af52de` |
+| | `period_s` | number | 0.5-20, step 0.1 | `1.5` |
+| | `density` | number | 0.05-1, step 0.05 | `0.6` |
 
 A `color_list` is comma-separated (`--param colors=ff0000,00ff00,0000ff`). Omitted parameters
 take their defaults; out-of-range values fail with `invalid_params` (exit 2).
@@ -183,57 +230,72 @@ answers `unsupported` (exit 8).
   overwrites it. `--selector` saves only the matching devices.
 - `profile load <name>` replaces the state of the devices it lists and leaves others unchanged.
   It exits 0 unless a device `failed`; devices that are not connected are `absent`.
-- `profile save` needs the daemon and exits 2 with `--standalone`.
+- `profile save` and `profile add` need the daemon and exit 2 with `--standalone`.
 
-## Scenes
+`orlum scene ...` is the old name of `orlum profile ...` and still works.
 
-A **scene** is a saved profile. `orlum scene ...` works on the same `profiles\<name>.toml`
-files as `orlum profile ...`, which stays available; only the help and human output say
-"scene". `scene list|load|save|delete` take the same arguments, exit codes and `--json` output
-as the `profile` forms.
+### Display name, icon and order
 
-| Command | Effect |
-| --- | --- |
-| `scene list` | List scenes: display name, name, `*` on the current scene, lights on or off |
-| `scene load <name>` | Switch to a scene by name or display name (same as `profile load`) |
-| `scene save <name> [--force] [--selector S] [--display-name T] [--icon ID] [--order N]` | Save the current lighting as a scene (daemon only) |
-| `scene edit <name> [--display-name T] [--icon ID] [--order N] [--clear FIELD]...` | Change a scene's display name, icon or order |
-| `scene delete <name>` | Delete a scene (same as `profile delete`) |
-| `scene starter [--force]` | Create the starter scenes for the connected devices (daemon only) |
-
-- `<name>` is the profile name (1-64 characters from `a-z 0-9 - _`). The **display name** is
-  free text, 1-48 characters after trimming, without control characters; two scenes may share
-  one.
-- **Icon ids:** `scene`, `power`, `work`, `moon`, `sun`, `game`, `film`, `music`, `focus`,
-  `party`, `sleep`, `heart`. Any other id exits 2 (`invalid_params`) and the hint lists these.
-- **Order:** an integer. Lists sort by order, then name; scenes without an order come last.
-- `scene edit` sets each given field; `--clear display-name|icon|order` (repeatable) removes
-  one. It prints the updated summary (`--json`: the `profiles.set_meta` result). An unknown scene
-  exits 3 and the hint lists the existing names. A daemon without the `scene_meta` capability
-  exits 8 (`unsupported`); so do `scene save` with metadata flags and `scene starter`.
-- `scene save --force` over an existing scene keeps its display name, icon and order unless
+- The **display name** is free text, 1-48 characters after trimming, without control characters.
+  Two profiles may share one. `profile load` takes it too; a name wins over a display name.
+- **Icon ids:** `scene` (the standard icon), `power`, `work`, `moon`, `sun`, `game`, `film`,
+  `music`, `focus`, `party`, `sleep`, `heart`, `fire`, `water`, `star`, `leaf`, `cloud`. Any other
+  id exits 2 (`invalid_params`) and the hint lists these.
+- **Order:** an integer. Lists sort by order, then name; profiles without an order come last.
+- `profile edit` sets each given field; `--clear display-name|icon|order` (repeatable) removes
+  one. It prints the updated summary (`--json`: the `profiles.set_meta` result). An unknown
+  profile exits 3 and the hint lists the existing names. A daemon without the `scene_meta`
+  capability exits 8 (`unsupported`); so does `profile save` with these flags.
+- `profile save --force` over an existing profile keeps its display name, icon and order unless
   they are given again.
-- `scene list` marks nothing as current and prints `Current: Custom` when the lighting was
-  changed after the last scene was loaded (`active_profile` is null).
-- `scene starter` creates `lights-off` (all off), `work` (static `#fff1dc` at 0.7), `evening`
-  (`breathing` `#ffb05c` at 0.35) and `gaming` (`rainbow-wave` at 1.0) with display names,
-  icons and order 10-40. It applies each one to every device, saves it, and then puts the
-  earlier lighting back (through a temporary `starter-restore-tmp` profile). Existing scenes of
-  those names are skipped unless `--force`. With no lighting device connected it exits 3 and
-  creates nothing. Devices Orlum was not controlling before cannot be handed back, so they
-  keep the last starter scene and a `device_not_restored` warning names them. `--json` data is
-  `{created: [...], skipped: [...]}`.
-- `scene save` and `scene starter` exit 2 with `--standalone`, like `profile save`.
+- `profile list` marks nothing as current and prints `Current: Custom` when the lighting was
+  changed after the last profile was loaded (`active_profile` is null).
+
+### Ready-made profiles
+
+`profile add` copies ready-made profiles into yours. It writes the files only; your lights stay as
+they are until you load one. After that they are ordinary profiles: edit, overwrite or delete them.
+
+| Name | Display name | Look |
+| --- | --- | --- |
+| `lights-off` | Lights off | Every light off |
+| `work` | Work | Bright warm white |
+| `focus` | Focus | Cool, clear white |
+| `evening` | Evening | Warm light that breathes slowly |
+| `movie-night` | Movie night | A dim blue that stays out of the way |
+| `bedtime` | Bedtime | A faint deep orange |
+| `candlelight` | Candlelight | A soft, uneven flicker |
+| `fireplace` | Fireplace | Flames that rise from the bottom |
+| `sunset` | Sunset | Orange, pink and purple drifting by |
+| `ocean` | Ocean | Slow waves of blue and turquoise |
+| `northern-lights` | Northern lights | Green, blue and violet curtains |
+| `starry-night` | Starry night | White stars on a dark blue sky |
+| `rainy-day` | Rainy day | Blue drops falling in the dark |
+| `forest` | Forest | Greens with a little sunlight |
+| `lava` | Lava | Slow red and orange glow |
+| `gaming` | Gaming | A rainbow that runs along the lights |
+| `neon` | Neon | Pink and cyan chasing each other |
+| `party` | Party | Single lights popping up all over |
+| `heartbeat` | Heartbeat | Two red beats, then a rest |
+| `candy-cane` | Candy cane | Red and white stripes |
+
+- Each one is written for every light connected now. With no lighting device connected it exits 3
+  and creates nothing. A light you add later is not in the profile: run `profile add <name> --force`.
+- A profile of yours with the same name is skipped unless `--force`. An unknown name exits 3 and
+  adds none of the names given. `--json` data is `{created: [...], skipped: [...]}`; without
+  names it is `{profiles: [...]}`.
+- A daemon without the `ready_made_profiles` capability exits 8 (`unsupported`).
 
 ```sh
-orlum scene starter
-# Created scene 'lights-off'. ... Created scene 'gaming'.
-orlum scene edit evening --display-name "Evening" --icon moon --order 30
-# Scene 'evening' updated: display name Evening, icon moon, order 30.
-orlum scene list
-#   Lights off (lights-off)  lights off  [power]
-# * Evening (evening)  lights on  [moon]
-orlum scene edit evening --clear icon
+orlum profile add fireplace ocean
+# Added profile 'fireplace'.
+# Added profile 'ocean'.
+orlum profile load fireplace
+orlum profile edit ocean --display-name "Deep sea" --order 5
+# Profile 'ocean' updated: display name Deep sea, icon water, order 5.
+orlum profile list
+#   Deep sea (ocean)  lights on  [water]
+# * Fireplace (fireplace)  lights on  [fire]
 ```
 
 ## Zones

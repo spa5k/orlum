@@ -13,8 +13,9 @@ use orlum_proto::types::{
     DevicesListParams, DevicesListResult, DevicesRescanParams, DevicesRescanResult,
     EffectsListParams, EffectsListResult, HelloResult, HueBridgesResult, HueDiscoverParams,
     HueForgetParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
-    Notification, OffParams, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
-    ProfilesListResult, ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult,
+    Notification, OffParams, ProfilesAddParams, ProfilesAddResult, ProfilesDeleteParams,
+    ProfilesDeleteResult, ProfilesListParams, ProfilesListResult, ProfilesLoadParams,
+    ProfilesReadyMadeParams, ProfilesReadyMadeResult, ProfilesSaveParams, ProfilesSaveResult,
     PropertiesGetParams, PropertiesGetResult, PropertiesSetParams, Request, SetColorParams,
     SetEffectParams, SetModeParams, StateGetParams, StateGetResult, StatusParams, StatusResult,
     SubscribeParams, SubscribeResult,
@@ -206,6 +207,17 @@ impl Client {
             }))
             .await?;
         Ok(())
+    }
+
+    /// `profiles.ready_made`: the looks that come with Orlum (more-effects-and-profiles).
+    pub async fn profiles_ready_made(&self) -> Result<ProfilesReadyMadeResult> {
+        self.call(Request::ProfilesReadyMade(ProfilesReadyMadeParams {}))
+            .await
+    }
+
+    /// `profiles.add`: save ready-made profiles. No light changes.
+    pub async fn profiles_add(&self, p: ProfilesAddParams) -> Result<ProfilesAddResult> {
+        self.call(Request::ProfilesAdd(p)).await
     }
 
     /// `properties.get` (add-device-capabilities).

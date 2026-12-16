@@ -72,8 +72,10 @@ public static class Capabilities
     public const string DiagnosticsConflicts = "diagnostics.conflicts";
     /// <summary><c>devices.resize_zone</c> is available.</summary>
     public const string ZoneResize = "zone_resize";
-    /// <summary>Scene metadata (<c>profiles.set_meta</c>, <c>display_name</c>/<c>icon</c>/<c>order</c>/<c>preview</c>) is available.</summary>
-    public const string SceneMeta = "scene_meta";
+    /// <summary>Profile metadata (<c>profiles.set_meta</c>, <c>display_name</c>/<c>icon</c>/<c>order</c>/<c>preview</c>) is available.</summary>
+    public const string ProfileMeta = "scene_meta";
+    /// <summary><c>profiles.ready_made</c> and <c>profiles.add</c> are available.</summary>
+    public const string ReadyMadeProfiles = "ready_made_profiles";
     /// <summary><c>properties.get</c>/<c>properties.set</c>, <c>property.changed</c> and <c>DeviceSummary.properties</c> are available.</summary>
     public const string Properties = "properties";
     /// <summary><c>packs.list</c>, <c>packs.try</c>, <c>packs.keep</c> and <c>packs.remove</c> are available.</summary>
@@ -132,10 +134,10 @@ public static class EventNames
         [DeviceAdded, DeviceChanged, DeviceRemoved, DeviceError, StateChanged, ProfileChanged, PropertyChanged];
 }
 
-/// <summary>Scene icon ids accepted in <c>[meta] icon</c> and <c>profiles.set_meta</c>.</summary>
-public static class SceneIcons
+/// <summary>Profile icon ids accepted in <c>[meta] icon</c> and <c>profiles.set_meta</c>.</summary>
+public static class ProfileIcons
 {
-    public const string Scene = "scene";
+    public const string Standard = "scene";
     public const string Power = "power";
     public const string Work = "work";
     public const string Moon = "moon";
@@ -147,9 +149,14 @@ public static class SceneIcons
     public const string Party = "party";
     public const string Sleep = "sleep";
     public const string Heart = "heart";
+    public const string Fire = "fire";
+    public const string Water = "water";
+    public const string Star = "star";
+    public const string Leaf = "leaf";
+    public const string Cloud = "cloud";
 
     public static readonly IReadOnlyList<string> All =
-        [Scene, Power, Work, Moon, Sun, Game, Film, Music, Focus, Party, Sleep, Heart];
+        [Standard, Power, Work, Moon, Sun, Star, Cloud, Water, Fire, Leaf, Game, Film, Music, Focus, Party, Sleep, Heart];
 }
 
 /// <summary>Well-known device property ids (<c>openspec/config.yaml</c>).</summary>
@@ -541,11 +548,20 @@ public sealed record EffectsListResult
 
 // ---------------------------------------------------------------- profiles
 
-/// <summary>Colour preview of a saved scene: 1–16 representative <c>#rrggbb</c> colours with brightness applied.</summary>
-public sealed record ScenePreview
+/// <summary>Colour preview of a saved profile: 1–16 representative <c>#rrggbb</c> colours with brightness applied.</summary>
+public sealed record ProfilePreview
 {
     public IReadOnlyList<string> Colors { get; init; } = [];
     public bool LightsOn { get; init; }
+    /// <summary>What the lit devices show, when all of them show the same.</summary>
+    public ProfileLook? Look { get; init; }
+}
+
+/// <summary>A source with its brightness.</summary>
+public sealed record ProfileLook
+{
+    public required Source Source { get; init; }
+    public float Brightness { get; init; } = 1;
 }
 
 /// <summary>
@@ -592,19 +608,45 @@ public sealed record ProfileSummary
     public int? DeviceCount { get; init; }
     public bool? Valid { get; init; }
     public string? Error { get; init; }
-    /// <summary>Human-readable scene name from <c>[meta]</c> (null when unset).</summary>
+    /// <summary>Human-readable profile name from <c>[meta]</c> (null when unset).</summary>
     public string? DisplayName { get; init; }
-    /// <summary>Scene icon id (see <see cref="SceneIcons"/>).</summary>
+    /// <summary>Profile icon id (see <see cref="ProfileIcons"/>).</summary>
     public string? Icon { get; init; }
     /// <summary>Optional sort key; lower values appear first.</summary>
     public int? Order { get; init; }
     /// <summary>Colour preview computed by the daemon (valid profiles only).</summary>
-    public ScenePreview? Preview { get; init; }
+    public ProfilePreview? Preview { get; init; }
 }
 
 public sealed record ProfilesListResult
 {
     public IReadOnlyList<ProfileSummary> Profiles { get; init; } = [];
+}
+
+/// <summary>A look that comes with Orlum (<c>profiles.ready_made</c>); <c>profiles.add</c> saves it under its name.</summary>
+public sealed record ReadyMadeProfile
+{
+    public string Name { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+    /// <summary>One short line on how it looks.</summary>
+    public string Description { get; init; } = "";
+    /// <summary>Profile icon id (see <see cref="ProfileIcons"/>).</summary>
+    public string Icon { get; init; } = "";
+    /// <summary>What every light shows.</summary>
+    public required Source Source { get; init; }
+    public float Brightness { get; init; } = 1;
+}
+
+public sealed record ProfilesReadyMadeResult
+{
+    public IReadOnlyList<ReadyMadeProfile> Profiles { get; init; } = [];
+}
+
+/// <summary>Names saved by <c>profiles.add</c>, and those left alone because a profile has that name.</summary>
+public sealed record ProfilesAddResult
+{
+    public IReadOnlyList<string> Created { get; init; } = [];
+    public IReadOnlyList<string> Skipped { get; init; } = [];
 }
 
 public sealed record ProfilesSaveResult

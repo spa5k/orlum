@@ -3,7 +3,7 @@
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
     Home, like Windows Settings' Home: the greeting and one status line, a calm summary of the lights with the switch
-    for all of them, "Needs attention" only when something does, then Lighting (scene, brightness) and the devices as
+    for all of them, "Needs attention" only when something does, then Lighting (profile, brightness) and the devices as
     whole-card links. Built in code (HomePage.xaml.cs).
 -->
 <views:ShellPage

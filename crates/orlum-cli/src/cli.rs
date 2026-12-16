@@ -126,11 +126,9 @@ pub(crate) enum Command {
     /// List, apply, or run software lighting effects.
     Effect(EffectArgs),
 
-    /// List, load, save, or delete lighting profiles.
-    Profile(ProfileArgs),
-
-    /// List, switch, save, edit or delete scenes (a scene is a saved profile).
-    Scene(crate::scene::SceneArgs),
+    /// List, switch, save, add, edit or delete profiles: saved looks for all your lights.
+    #[command(alias = "scene")]
+    Profile(crate::profile::ProfileArgs),
 
     /// Fix known lighting environment conflicts.
     Fix(FixArgs),
@@ -220,45 +218,6 @@ pub(crate) enum EffectCommand {
         /// Desired-state brightness (0.0 to 1.0).
         #[arg(long, value_name = "LEVEL", allow_hyphen_values = true)]
         brightness: Option<f32>,
-    },
-}
-
-#[derive(Debug, Args)]
-pub(crate) struct ProfileArgs {
-    #[command(subcommand)]
-    pub command: ProfileCommand,
-}
-
-#[derive(Debug, Subcommand)]
-pub(crate) enum ProfileCommand {
-    /// List saved profiles.
-    List,
-
-    /// Load and apply a saved profile.
-    Load {
-        /// Profile name.
-        name: String,
-        /// Return without waiting for device writes to finish.
-        #[arg(long = "no-wait")]
-        no_wait: bool,
-    },
-
-    /// Save current desired state as a named profile (daemon only).
-    Save {
-        /// Profile name.
-        name: String,
-        /// Overwrite an existing profile of the same name.
-        #[arg(long)]
-        force: bool,
-        /// Save only devices matching this selector.
-        #[arg(long, value_name = "SELECTOR")]
-        selector: Option<String>,
-    },
-
-    /// Delete a saved profile.
-    Delete {
-        /// Profile name.
-        name: String,
     },
 }
 

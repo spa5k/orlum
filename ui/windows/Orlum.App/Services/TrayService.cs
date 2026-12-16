@@ -11,9 +11,9 @@ namespace Orlum.App.Services;
 /// <summary>
 /// The notification-area icon (design D6; redesign task 5.1). <c>H.NotifyIcon</c>'s core <see cref="TrayIcon"/> owns
 /// the <c>Shell_NotifyIconW</c> registration (including re-adding the icon after an Explorer restart); the context
-/// menu is a native Win32 popup menu built fresh every time it opens, so the scenes (display names, sidebar order,
+/// menu is a native Win32 popup menu built fresh every time it opens, so the profiles (display names, sidebar order,
 /// the current one checked) and the enabled state always match <see cref="App.Store"/> and <see cref="App.Connection"/>.
-/// Menu: Open Orlum, the scenes, Turn all lights off, Exit. Notifications (<see cref="Notify"/>) are shown from
+/// Menu: Open Orlum, the profiles, Turn all lights off, Exit. Notifications (<see cref="Notify"/>) are shown from
 /// this icon (failed menu actions, <see cref="NotificationService"/>).
 /// Created, used and disposed on the UI thread only.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class TrayService : IDisposable
     private const uint CmdOff = 2;
     private const uint CmdExit = 3;
     private const uint CmdProfileBase = 100;
-    private const int MaxInlineScenes = 10;
+    private const int MaxInlineProfiles = 10;
 
     private readonly DispatcherQueue _dispatcher;
     private readonly TrayIcon _icon;
@@ -149,8 +149,8 @@ public sealed class TrayService : IDisposable
             return;
         }
         var connected = App.Connection.IsConnected;
-        // Scenes in the same order and with the same names as the sidebar switcher (design D3, task 5.1).
-        var scenes = connected ? SceneService.Ordered(App.Store.Profiles).ToList() : [];
+        // Profiles in the same order and with the same names as the sidebar switcher (design D3, task 5.1).
+        var profiles = connected ? ProfileService.Ordered(App.Store.Profiles).ToList() : [];
         var active = App.Store.ActiveProfile;
 
         var menu = Native.CreatePopupMenu();
@@ -160,28 +160,28 @@ public sealed class TrayService : IDisposable
             Native.AppendMenuW(menu, Native.MF_STRING, CmdOpen, "Open Orlum");
             Native.SetMenuDefaultItem(menu, CmdOpen, 0);
             Native.AppendMenuW(menu, Native.MF_SEPARATOR, 0, null);
-            if (scenes.Count == 0)
+            if (profiles.Count == 0)
             {
-                Native.AppendMenuW(menu, Native.MF_STRING | Native.MF_GRAYED, 0, connected ? "No scenes yet" : "Not connected");
+                Native.AppendMenuW(menu, Native.MF_STRING | Native.MF_GRAYED, 0, connected ? "No profiles yet" : "Not connected");
             }
             else
             {
-                // Up to MaxInlineScenes scenes sit in the menu itself; a longer list goes into a "Scenes" submenu.
+                // Up to MaxInlineProfiles profiles sit in the menu itself; a longer list goes into a "Profiles" submenu.
                 var target = menu;
-                if (scenes.Count > MaxInlineScenes)
+                if (profiles.Count > MaxInlineProfiles)
                 {
                     sub = Native.CreatePopupMenu();
                     target = sub;
                 }
-                for (var i = 0; i < scenes.Count; i++)
+                for (var i = 0; i < profiles.Count; i++)
                 {
-                    var flags = Native.MF_STRING | (scenes[i].Name == active ? Native.MF_CHECKED : 0);
+                    var flags = Native.MF_STRING | (profiles[i].Name == active ? Native.MF_CHECKED : 0);
                     // '&' would be taken as an accelerator prefix.
-                    Native.AppendMenuW(target, flags, CmdProfileBase + (uint)i, SceneService.DisplayName(scenes[i]).Replace("&", "&&", StringComparison.Ordinal));
+                    Native.AppendMenuW(target, flags, CmdProfileBase + (uint)i, ProfileService.DisplayName(profiles[i]).Replace("&", "&&", StringComparison.Ordinal));
                 }
                 if (sub != IntPtr.Zero)
                 {
-                    Native.AppendMenuW(menu, Native.MF_POPUP, (nuint)sub, "Scenes");
+                    Native.AppendMenuW(menu, Native.MF_POPUP, (nuint)sub, "Profiles");
                     sub = IntPtr.Zero; // owned by `menu` now
                 }
             }
@@ -217,19 +217,19 @@ public sealed class TrayService : IDisposable
                 case CmdExit:
                     App.Current.ExitApplication();
                     break;
-                case var c when c >= CmdProfileBase && c - CmdProfileBase < scenes.Count:
-                    var scene = scenes[(int)(c - CmdProfileBase)];
-                    var display = SceneService.DisplayName(scene);
+                case var c when c >= CmdProfileBase && c - CmdProfileBase < profiles.Count:
+                    var profile = profiles[(int)(c - CmdProfileBase)];
+                    var display = ProfileService.DisplayName(profile);
                     RunAsync($"Switching to {display}", async cl =>
                     {
-                        var result = await cl.LoadProfileAsync(scene.Name, wait: true);
+                        var result = await cl.LoadProfileAsync(profile.Name, wait: true);
                         if (result.Failures.Any())
                         {
                             Notify($"{display} is on, but not on every device",
                                 string.Join("\n", result.Failures.Select(f => $"{App.Store.FindDevice(f.Id)?.Name ?? f.Id}: {f.Message ?? "it did not respond"}")),
                                 NotificationIcon.Warning);
                         }
-                    }).SafeFireAndForget("Switching scene from the tray");
+                    }).SafeFireAndForget("Switching profile from the tray");
                     break;
 
             }

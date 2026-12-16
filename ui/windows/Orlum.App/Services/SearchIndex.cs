@@ -12,11 +12,11 @@ public enum SearchKind
     Section,
     Setting,
     Device,
-    Scene,
+    Profile,
     Nothing,
 }
 
-/// <summary>One thing search can find: a page, a section, a setting, a device or a scene.</summary>
+/// <summary>One thing search can find: a page, a section, a setting, a device or a profile.</summary>
 /// <param name="Title">What the result list shows ("Pointer speed").</param>
 /// <param name="Context">The page it is on ("Mouse"), shown under the title; null for pages.</param>
 /// <param name="Synonyms">Plain-language words people may type instead ("dpi", "sensitivity").</param>
@@ -42,7 +42,7 @@ public sealed record SearchItem(string Title, string? Context, IReadOnlyList<str
         SearchKind.Page => Glyphs.Home,
         SearchKind.Setting => "\uE9E9",
         SearchKind.Device => "\uE772",
-        SearchKind.Scene => Glyphs.Scenes,
+        SearchKind.Profile => Glyphs.Profiles,
         SearchKind.Nothing => "\uE721",
         _ => "\uE8FD",
     };
@@ -54,7 +54,7 @@ public sealed record SearchItem(string Title, string? Context, IReadOnlyList<str
 /// <summary>
 /// Sidebar search: an index built from what exists right now (the sidebar's pages, the sections
 /// each connected device's page will show, the sections registered on the open page, a static table of the fixed
-/// pages' sections, devices and scenes) with plain-language synonyms. <see cref="Query"/> is a case-insensitive
+/// pages' sections, devices and profiles) with plain-language synonyms. <see cref="Query"/> is a case-insensitive
 /// substring match over titles and synonyms, best matches first, at most seven results. Nothing is indexed for a device
 /// that is not connected, so its settings cannot be found.
 /// </summary>
@@ -68,7 +68,7 @@ public static class SearchIndex
     {
         [NavKeys.Home] = ["start", "overview", "status"],
         [NavKeys.Lighting] = ["rgb", "lights", "led", "colour", "color", "effects", "brightness", "sync"],
-        [NavKeys.Scenes] = ["profiles", "presets", "moods", "saved lighting"],
+        [NavKeys.Profiles] = ["scenes", "looks", "presets", "moods", "saved lighting"],
         [NavKeys.Devices] = ["hardware", "peripherals", "my devices", "connected"],
         [NavKeys.Health] = ["temperature", "processor", "cpu", "memory", "load", "usage", "sensors", "readings", "health", "fans", "cooling"],
         [NavKeys.AddDevice] = ["help", "new device", "support", "problems"],
@@ -80,7 +80,8 @@ public static class SearchIndex
     [
         (NavKeys.Lighting, "effects", "Effects", ["style", "rainbow", "breathing", "colour", "color", "rgb", "brightness"]),
         (NavKeys.Lighting, "devices", "Devices with lights", ["sync", "per device", "lights on", "lights off"]),
-        (NavKeys.Scenes, "scenes", "Your scenes", ["profiles", "reorder", "rename", "starter scenes", "new scene"]),
+        (NavKeys.Profiles, "profiles", "Your profiles", ["scenes", "reorder", "rename", "new profile"]),
+        (NavKeys.Profiles, "ready-made", "Ready-made profiles", ["add a profile", "starter scenes", "fireplace", "ocean", "northern lights", "party", "themes"]),
         (NavKeys.Settings, "theme", "App theme", ["dark mode", "light mode", "appearance", "colours of the app", "theme"]),
         (NavKeys.Settings, "startup", "Start with Windows", ["autostart", "startup", "launch at sign in", "start minimised"]),
         (NavKeys.Settings, "tray", "Keep running in the tray", ["tray", "close", "background", "notification area"]),
@@ -168,11 +169,11 @@ public static class SearchIndex
             AddDevice(items, d, pageTitles);
         }
 
-        // Scenes.
-        foreach (var scene in SceneService.Ordered(App.Store.Profiles))
+        // Profiles.
+        foreach (var profile in ProfileService.Ordered(App.Store.Profiles))
         {
-            items.Add(new SearchItem(SceneService.DisplayName(scene), "Scenes", [scene.Name],
-                new NavRequest(NavKeys.Scenes, Section: "scene:" + scene.Name), SearchKind.Scene));
+            items.Add(new SearchItem(ProfileService.DisplayName(profile), "Profiles", [profile.Name],
+                new NavRequest(NavKeys.Profiles, Section: "profile:" + profile.Name), SearchKind.Profile));
         }
 
         // Sections registered on the open page that the tables above do not know (e.g. sections a page adds later).

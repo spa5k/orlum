@@ -225,7 +225,8 @@ pub trait Effect: Send {
   across the global canvas, slices the result per device and hands each slice to
   that device's latest-frame slot.
 - Layers with blend modes (normal, add, multiply) and per-device or per-zone masks.
-- Built-in effects: Static, Breathing, Spectrum cycle, Rainbow wave, Gradient,
+- Built-in effects: Static, Breathing, Spectrum cycle, Rainbow wave, Gradient and 13 more
+  (`more-effects-and-profiles`: fire, aurora, rain, comet, ...),
   Reactive (keypress, later), Audio visualizer (later, via `cpal`), Screen ambient
   (later).
 - **Idle optimization.** A static effect renders once and then sleeps, so the
@@ -404,13 +405,14 @@ counts, art drawn in code, mock readings, automations, fan curves), the changes 
 The owner asked for the app to copy Windows 11 Settings, with device pages that differ by
 device. The change `windows-settings-look` does that:
 
-- **Sidebar:** search on top; Home, Devices, Lighting, Scenes, System; Settings at the
+- **Sidebar:** search on top; Home, Devices, Lighting, Profiles, System; Settings at the
   bottom. Devices is one list, and each device opens under a "Devices › name" title. Add a
   device is on Devices.
 - **Pages are Windows Settings cards** (Windows Community Toolkit `SettingsCard` and
   `SettingsExpander`) in the Windows accent colour. One lighting editor is shared by the
   Lighting page and every device.
-- **Scenes are switched on Home and Scenes**; the sidebar's scene switcher is gone.
+- **Profiles are switched on Home and Profiles**; the sidebar's switcher is gone. The app says
+  "profile" since `more-effects-and-profiles`; "scene" above and below is the older word.
 - **Technical details** (device ids, service state, error text) are only under "About this
   device", "Details" and "Service & diagnostics".
 

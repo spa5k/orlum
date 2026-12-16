@@ -30,7 +30,7 @@ impl Skill {
 static SKILLS: &[Skill] = &[
     Skill {
         name: "orlum",
-        summary: "Control lights, scenes and device settings",
+        summary: "Control lights, profiles and device settings",
         text: include_str!("../../../skills/orlum/SKILL.md"),
         references: &[],
     },

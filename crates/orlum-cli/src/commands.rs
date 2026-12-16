@@ -11,14 +11,13 @@ use orlum_core::{Direction, Error, ModeSettings, Result, Selector, parse_color, 
 use orlum_engine::Engine;
 use orlum_proto::types::{
     ClientKind, ConflictEntry, ConflictsResult, DeviceDetail, DevicesListParams, EVENT_NAMES,
-    MutationResult, OffParams, Outcome, ProfilesDeleteResult, ProfilesLoadParams,
-    ProfilesSaveParams, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, Warning,
-    capabilities,
+    MutationResult, OffParams, Outcome, SetColorParams, SetEffectParams, SetModeParams,
+    StateGetParams, Warning, capabilities,
 };
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::cli::{Cli, Command, DaemonCommand, EffectCommand, FixCommand, ProfileCommand};
+use crate::cli::{Cli, Command, DaemonCommand, EffectCommand, FixCommand};
 use crate::output::Output;
 use crate::standalone::{self, StandaloneEngine, StandaloneOptions};
 
@@ -309,64 +308,10 @@ pub(crate) async fn run(cli: Cli, out: &Output) -> Result<()> {
                 result
             }
         },
-        Command::Profile(args) => match args.command {
-            ProfileCommand::List => {
-                let conn = Session::open(&globals).await?;
-                let list = conn.client().profiles_list().await?;
-                out.emit(&list, &[], || out.render_profiles_list(&list));
-                Ok(())
-            }
-            ProfileCommand::Load { name, no_wait } => {
-                let conn = Session::open(&globals).await?;
-                let result = conn
-                    .client()
-                    .profiles_load(ProfilesLoadParams {
-                        name,
-                        wait: Some(!no_wait),
-                    })
-                    .await?;
-                mutation_exit(&result, ExitRule::NoFailures, conn.engine(), out)
-            }
-            ProfileCommand::Save {
-                name,
-                force,
-                selector,
-            } => {
-                if globals.standalone {
-                    return Err(
-                        Error::usage("`profile save` cannot be used with --standalone").with_hint(
-                            "Drop `--standalone` to save profiles through the running daemon.",
-                        ),
-                    );
-                }
-                if let Some(sel) = &selector {
-                    parse_selectors(sel)?;
-                }
-                let conn = Session::open(&globals).await?;
-                let saved = conn
-                    .client()
-                    .profiles_save(ProfilesSaveParams {
-                        name,
-                        overwrite: force,
-                        selector,
-                        ..ProfilesSaveParams::default()
-                    })
-                    .await?;
-                out.emit(&saved, &[], || out.render_profile_saved(&saved));
-                Ok(())
-            }
-            ProfileCommand::Delete { name } => {
-                let conn = Session::open(&globals).await?;
-                conn.client().profiles_delete(&name).await?;
-                let result = ProfilesDeleteResult {};
-                out.emit(&result, &[], || out.render_profile_deleted(&name));
-                Ok(())
-            }
-        },
-        Command::Scene(args) => {
-            crate::scene::check(&args, globals.standalone)?;
+        Command::Profile(args) => {
+            crate::profile::check(&args, globals.standalone)?;
             let conn = Session::open(&globals).await?;
-            crate::scene::run(args, conn.client(), conn.engine(), out).await
+            crate::profile::run(args, conn.client(), conn.engine(), out).await
         }
         Command::Mcp => mcp(&globals).await,
         Command::Zone(args) => {

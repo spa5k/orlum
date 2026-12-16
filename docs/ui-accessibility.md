@@ -4,7 +4,8 @@ Results of tasks 6.1–6.3 of `openspec/changes/redesign-windows-ui`, run on 202
 `orlumd run --virtual` dev daemon (own `ORLUM_INSTANCE` and temporary `ORLUM_HOME`, virtual
 devices only), Windows 11 at 100 % display scale, with the theme switched in the app's own **Settings → Theme**.
 Windows contrast themes, text scaling, "Animation effects" and Narrator were not touched; they are listed under
-[Owner checks still open](#owner-checks-still-open).
+[Owner checks still open](#owner-checks-still-open). The pages have changed since; "scene" is what the app now calls
+a profile.
 
 ## Automated checks (FastPass rules)
 

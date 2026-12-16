@@ -24,7 +24,7 @@ namespace Orlum.App;
 /// <item><see cref="NavigateTo"/>: open a page by key, optionally one device on it and a section.</item>
 /// <item><see cref="ShowMessage"/> / <see cref="ShowError"/> / <see cref="ReportMutation"/>: an InfoBar over the
 /// current page (cleared when the page changes).</item>
-/// <item><see cref="Announce"/>: a screen-reader announcement (scene switches, errors, connection changes).</item>
+/// <item><see cref="Announce"/>: a screen-reader announcement (profile switches, errors, connection changes).</item>
 /// </list>
 /// Closing is delegated to <see cref="App.OnMainWindowClosing"/>.
 /// </summary>
@@ -39,7 +39,7 @@ public sealed partial class MainWindow : Window
         [NavKeys.Devices] = typeof(DevicesPage),
         [NavKeys.Health] = typeof(SystemHealthPage),
         [NavKeys.Lighting] = typeof(LightingPage),
-        [NavKeys.Scenes] = typeof(ScenesPage),
+        [NavKeys.Profiles] = typeof(ProfilesPage),
         [NavKeys.AddDevice] = typeof(AddDevicePage),
         [NavKeys.Settings] = typeof(SettingsPage),
     };
@@ -103,20 +103,20 @@ public sealed partial class MainWindow : Window
     /// <summary>Badge text when running against a test instance (ORLUM_INSTANCE), else null.</summary>
     public string? InstanceText => App.Connection.Instance is { } i ? $"instance: {i}" : null;
 
-    /// <summary>Ask for a name and save the current lighting as a scene.</summary>
-    public async void SaveCurrentAsScene()
+    /// <summary>Ask for a name and save the current lighting as a profile.</summary>
+    public async void SaveCurrentAsProfile()
     {
         try
         {
-            if (await Controls.SceneNameDialog.SaveCurrentAsync(RootGrid) is { } saved
-                && App.Store.Profiles.FirstOrDefault(p => p.Name == saved) is var scene)
+            if (await Controls.ProfileNameDialog.SaveCurrentAsync(RootGrid) is { } saved
+                && App.Store.Profiles.FirstOrDefault(p => p.Name == saved) is var profile)
             {
-                Announce(scene is null ? "Scene saved" : $"Saved scene {SceneService.DisplayName(scene)}");
+                Announce(profile is null ? "Profile saved" : $"Saved profile {ProfileService.DisplayName(profile)}");
             }
         }
         catch (Exception ex)
         {
-            AppLog.Error("Saving the current scene", ex);
+            AppLog.Error("Saving the current profile", ex);
         }
     }
 
@@ -316,12 +316,12 @@ public sealed partial class MainWindow : Window
     private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) =>
         AppTitleBar.IsPaneToggleButtonVisible = args.DisplayMode != NavigationViewDisplayMode.Expanded;
 
-    private void OnScenesAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    private void OnProfilesAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (App.Connection.IsConnected)
         {
-            // "scenes": the page puts keyboard focus on the scene that is on, so one can be chosen at once.
-            args.Handled = NavigateTo(new NavRequest(NavKeys.Scenes, Section: "scenes"));
+            // "profiles": the page puts keyboard focus on the profile that is on, so one can be chosen at once.
+            args.Handled = NavigateTo(new NavRequest(NavKeys.Profiles, Section: "profiles"));
         }
     }
 

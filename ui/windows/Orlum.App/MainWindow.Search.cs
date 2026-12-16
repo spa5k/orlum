@@ -11,7 +11,7 @@ namespace Orlum.App;
 
 /// <summary>
 /// Search at the top of the sidebar. The index (<see cref="SearchIndex"/>) is rebuilt from what exists every time
-/// the box gets focus or the text changes, so it always matches the sidebar, the connected devices and the scenes.
+/// the box gets focus or the text changes, so it always matches the sidebar, the connected devices and the profiles.
 /// Typing filters; arrow keys move through the results; Enter opens the highlighted result, or the first one. Choosing
 /// a result opens its page, scrolls to the section and moves focus there. Ctrl+E or Ctrl+F focuses the box.
 /// </summary>
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
         }
         Announce($"Opened {item}");
         var section = item.Target.Section;
-        if (section is null || section.StartsWith("scene:", StringComparison.Ordinal))
+        if (section is null || section.StartsWith("profile:", StringComparison.Ordinal))
         {
             if (section is null)
             {

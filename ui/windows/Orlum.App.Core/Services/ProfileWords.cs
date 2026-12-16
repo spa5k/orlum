@@ -3,12 +3,12 @@
 namespace Orlum.App.Services;
 
 /// <summary>
-/// The Scenes page's logic that needs no WinUI: moving a scene in the order, the order values to write, finding a scene
-/// that already has a typed name, and the words for a scene that went on only partly.
+/// The Profiles page's logic that needs no WinUI: moving a profile in the order, the order values to write, finding a profile
+/// that already has a typed name, and the words for a profile that went on only partly.
 /// </summary>
-public static class SceneWords
+public static class ProfileWords
 {
-    /// <summary>Gap between the <c>order</c> values written for scenes (10, 20, 30, …).</summary>
+    /// <summary>Gap between the <c>order</c> values written for profiles (10, 20, 30, …).</summary>
     public const int OrderStep = 10;
 
     /// <summary>
@@ -30,8 +30,8 @@ public static class SceneWords
     }
 
     /// <summary>
-    /// The <c>order</c> each scene must get so the list reads as <paramref name="names"/>: 10, 20, 30, …, only for the
-    /// scenes whose stored order differs.
+    /// The <c>order</c> each profile must get so the list reads as <paramref name="names"/>: 10, 20, 30, …, only for the
+    /// profiles whose stored order differs.
     /// </summary>
     public static List<(string Name, int Order)> OrderChanges(IReadOnlyList<string> names, IReadOnlyDictionary<string, int?> current)
     {
@@ -48,19 +48,19 @@ public static class SceneWords
     }
 
     /// <summary>
-    /// The scene (profile name) whose shown name is <paramref name="typed"/>, ignoring case and spaces at the ends;
-    /// <paramref name="except"/> is left out (the scene being renamed). Null when no scene has that name.
+    /// The name of the profile whose shown name is <paramref name="typed"/>, ignoring case and spaces at the ends;
+    /// <paramref name="except"/> is left out (the profile being renamed). Null when no profile has that name.
     /// </summary>
-    public static string? SameName(string typed, IEnumerable<(string Name, string DisplayName)> scenes, string? except = null)
+    public static string? SameName(string typed, IEnumerable<(string Name, string DisplayName)> profiles, string? except = null)
     {
         var t = typed.Trim();
         return t.Length == 0
             ? null
-            : scenes.FirstOrDefault(s => s.Name != except && string.Equals(s.DisplayName.Trim(), t, StringComparison.OrdinalIgnoreCase)).Name;
+            : profiles.FirstOrDefault(s => s.Name != except && string.Equals(s.DisplayName.Trim(), t, StringComparison.OrdinalIgnoreCase)).Name;
     }
 
     /// <summary>
-    /// What to say when a scene went on but not on every device: "Not on Aula F75", "Not on Aula F75 or Desk strip",
+    /// What to say when a profile went on but not on every device: "Not on Aula F75", "Not on Aula F75 or Desk strip",
     /// "Not on 3 devices". Empty when every device took it.
     /// </summary>
     public static string NotOn(IReadOnlyList<string> failedDevices) => failedDevices.Count switch

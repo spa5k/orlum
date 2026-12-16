@@ -297,10 +297,10 @@ public sealed class Phase2DtoTests
         Assert.True(JsonNode.DeepEquals(Node(@params)["values"], node["values"]));
     }
 
-    // ------------------------------------------------------------------ profiles (scenes)
+    // ------------------------------------------------------------------ profiles
 
     [Fact]
-    public void ProfileSummary_reads_daemon_sample_with_scene_fields_and_round_trips()
+    public void ProfileSummary_reads_daemon_sample_with_profile_fields_and_round_trips()
     {
         const string sample = """
             { "name": "evening", "modified": "2026-12-12T18:30:00Z", "device_count": 3, "valid": true,
@@ -343,7 +343,7 @@ public sealed class Phase2DtoTests
         var p = JsonSerializer.Deserialize<ProfileSummary>(
             """{ "name": "work", "modified": "2026-12-12T09:00:00Z", "display_name": "Work", "icon": "work" }""", Json)!;
         Assert.Equal("Work", p.DisplayName);
-        Assert.Equal(SceneIcons.Work, p.Icon);
+        Assert.Equal(ProfileIcons.Work, p.Icon);
 
         // profile.changed gains the action `updated`.
         Assert.Equal(ProfileAction.Updated, JsonSerializer.Deserialize<ProfileAction>("\"updated\"", Json));

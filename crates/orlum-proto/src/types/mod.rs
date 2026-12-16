@@ -38,9 +38,11 @@ pub mod capabilities {
     pub const DIAGNOSTICS_CONFLICTS: &str = "diagnostics.conflicts";
     /// `devices.resize_zone` is available (add-zone-resize-cli).
     pub const ZONE_RESIZE: &str = "zone_resize";
-    /// Scene metadata (`profiles.set_meta`, `display_name`/`icon`/`order`/`preview` on
+    /// Profile metadata (`profiles.set_meta`, `display_name`/`icon`/`order`/`preview` on
     /// profile summaries) is available (add-scenes).
     pub const SCENE_META: &str = "scene_meta";
+    /// `profiles.ready_made` and `profiles.add` are available (more-effects-and-profiles).
+    pub const READY_MADE_PROFILES: &str = "ready_made_profiles";
     /// `properties.get`/`properties.set`, `property.changed` and `properties` on device
     /// records are available (add-device-capabilities).
     pub const PROPERTIES: &str = "properties";

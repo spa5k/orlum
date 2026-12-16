@@ -11,7 +11,8 @@ use std::time::SystemTime;
 use orlum_core::paths::normalize_profile_name;
 use orlum_core::{Error, Result};
 use orlum_proto::types::{
-    ProfileSummary, ProfilesSaveResult, ScenePreview, check_scene_display_name, check_scene_icon,
+    ProfilePreview, ProfileSummary, ProfilesSaveResult, check_profile_display_name,
+    check_profile_icon,
 };
 use time::OffsetDateTime;
 
@@ -21,7 +22,7 @@ use crate::persist::lock;
 use crate::persist::preview;
 use crate::persist::schema::{ParsedProfile, ProfileMeta, parse_profile_file, serialize_profile};
 
-/// A change to scene metadata. Each field: `None` leaves the stored value unchanged,
+/// A change to profile metadata. Each field: `None` leaves the stored value unchanged,
 /// `Some(None)` clears it and `Some(Some(v))` sets it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MetaPatch {
@@ -35,10 +36,10 @@ impl MetaPatch {
     /// display name.
     pub fn validated(mut self) -> Result<Self> {
         if let Some(Some(name)) = &self.display_name {
-            self.display_name = Some(Some(check_scene_display_name(name)?));
+            self.display_name = Some(Some(check_profile_display_name(name)?));
         }
         if let Some(Some(icon)) = &self.icon {
-            check_scene_icon(icon)?;
+            check_profile_icon(icon)?;
         }
         Ok(self)
     }
@@ -63,7 +64,7 @@ struct CachedSummary {
     len: u64,
     /// Whether effect previews were rendered with an effect provider.
     with_effects: bool,
-    parsed: Result<(usize, ProfileMeta, ScenePreview)>,
+    parsed: Result<(usize, ProfileMeta, ProfilePreview)>,
 }
 
 const ALLOWED_CHARS_DETAIL: &str =
@@ -99,7 +100,7 @@ impl ProfileStore {
     }
 
     /// List every `*.toml` profile in `profiles_dir`, sorted by `order` then name (entries
-    /// without `order` last), each valid one with its scene metadata and colour preview.
+    /// without `order` last), each valid one with its profile metadata and colour preview.
     ///
     /// A missing directory returns an empty list. Corrupt or newer-schema files are still
     /// listed with `valid: Some(false)` and an `error` message. Parse results and previews
@@ -214,7 +215,7 @@ impl ProfileStore {
         Ok(summary_from(normalized, modified, &parsed))
     }
 
-    /// Change scene metadata of profile `name` (`profiles.set_meta`). The saved sources are
+    /// Change profile metadata of profile `name` (`profiles.set_meta`). The saved sources are
     /// kept. Fails with `not_found` (hint: the existing names) when the profile is missing.
     pub fn set_meta(&self, name: &str, patch: &MetaPatch) -> Result<()> {
         let _guard = lock(&self.io_lock);
@@ -258,7 +259,7 @@ impl ProfileStore {
         names.sort();
         let err = Error::not_found(format!("profile '{normalized}' not found"));
         if names.is_empty() {
-            err.with_hint("No scenes are saved yet. Save one with `orlum scene save <name>`.")
+            err.with_hint("No profiles are saved yet. Save one with `orlum profile save <name>`.")
         } else {
             err.with_hint(format!("Existing profiles: {}.", names.join(", ")))
         }
@@ -277,7 +278,7 @@ impl ProfileStore {
         self.save_with_meta(name, snapshot, overwrite, &MetaPatch::default())
     }
 
-    /// [`ProfileStore::save`] with scene metadata. On overwrite, metadata fields the patch
+    /// [`ProfileStore::save`] with profile metadata. On overwrite, metadata fields the patch
     /// leaves out keep their stored values (add-scenes design D3).
     pub fn save_with_meta(
         &self,
@@ -358,14 +359,14 @@ impl ProfileStore {
                 let missing = self.not_found_with_names(wanted.trim());
                 Err(match missing.hint() {
                     Some(names) => {
-                        Error::invalid_params(format!("no scene is called '{}'", wanted.trim()))
+                        Error::invalid_params(format!("no profile is called '{}'", wanted.trim()))
                             .with_hint(names.to_owned())
                     }
                     None => e,
                 })
             }
             (many, _) => Err(Error::invalid_params(format!(
-                "more than one scene is called '{}'",
+                "more than one profile is called '{}'",
                 wanted.trim()
             ))
             .with_hint(format!("Use the name instead: {}.", many.join(", ")))),
@@ -427,7 +428,7 @@ pub(crate) fn normalize_name(name: &str) -> Result<String> {
 fn summary_from(
     name: String,
     modified: String,
-    parsed: &Result<(usize, ProfileMeta, ScenePreview)>,
+    parsed: &Result<(usize, ProfileMeta, ProfilePreview)>,
 ) -> ProfileSummary {
     match parsed {
         Ok((device_count, meta, preview)) => ProfileSummary {
@@ -496,7 +497,7 @@ mod tests {
     use orlum_core::ErrorCode;
 
     #[test]
-    fn a_scene_is_found_by_its_name_or_its_display_name() {
+    fn a_profile_is_found_by_its_name_or_its_display_name() {
         let dir = std::env::temp_dir().join(format!("orlum-resolve-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let store = ProfileStore::new(dir.clone());
@@ -512,7 +513,7 @@ mod tests {
         save("film", "Movie night");
         save("work", "Desk");
         save("desk-2", "desk");
-        // A name always wins over another scene's display name.
+        // A name always wins over another profile's display name.
         save("late", "Work");
 
         assert_eq!(store.resolve("film").expect("name"), "film");

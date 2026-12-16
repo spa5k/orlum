@@ -197,7 +197,11 @@ context: |
   Kelvin like `2700k`. Effects render linear f32 RGB, and device workers apply
   brightness and quantize to the device's format.
 
-  Effect ids (kebab-case): static, breathing, spectrum-cycle, rainbow-wave, gradient.
+  Effect ids (kebab-case): static, breathing, spectrum-cycle, rainbow-wave, gradient,
+  color-fade, heartbeat, candle, fire, aurora, rain, twinkle, ripple, comet, scanner,
+  stripes, color-wipe, confetti. Shared parameter keys: color, colors, background,
+  period_s, min_level, width, tail, density, height, direction. No light may flash more
+  than 3 times a second at any setting.
 
   CLI:
   - Every command supports `--json`. Success prints
@@ -320,8 +324,9 @@ context: |
     controller reports.
   - There is no UI control and no MCP tool for it.
 
-  Scenes (add-scenes):
-  - "Scene" is the user-facing name for a profile. Wire names do not change:
+  Profiles (add-scenes, more-effects-and-profiles):
+  - People see "profile" everywhere. `orlum scene`, the capability `scene_meta` and the
+    icon id `scene` keep the older word for compatibility. Wire names do not change:
     profiles.list/load/save/delete, profile.changed, active_profile,
     profiles\<name>.toml, MCP load_profile/save_profile.
   - Method: profiles.set_meta {name, display_name?, icon?, order?} returns the
@@ -329,16 +334,20 @@ context: |
     `order` and `preview: {colors: ["#rrggbb", ...] (1-16), lights_on}`.
     profiles.save accepts the same three optional metadata fields. profile.changed
     gains the action `updated`. Icon ids: scene, power, work, moon, sun, game,
-    film, music, focus, party, sleep, heart.
+    film, music, focus, party, sleep, heart, fire, water, star, leaf, cloud.
+  - Preview gains optional `look: {source, brightness}` when every lit device shows the same.
+  - Ready-made profiles: profiles.ready_made {} returns {profiles: [{name, display_name,
+    description, icon, source, brightness}]}; profiles.add {names, overwrite?} returns
+    {created, skipped}, writes files only and never changes a light.
   - Profile files gain an optional `[meta]` table: display_name, icon, order.
 
   daemon.hello capabilities (phase 2 strings, so clients can feature-detect):
-  `zone_resize`, `scene_meta`, `properties`.
+  `zone_resize`, `scene_meta`, `ready_made_profiles`, `properties`.
 
   CLI (phase 2 commands; all follow the orlum.v1 envelope and never prompt):
   - `orlum zone resize <device> <zone> <count> | --default`
-  - `orlum scene list|load|save|delete|edit|starter` (list/load/save/delete
-    give the same JSON as `profile ...`; `profile` stays)
+  - `orlum profile list|load|save|add|edit|delete` (`orlum scene ...` is an alias; the
+    hidden `starter` adds lights-off, work, evening and gaming)
   - `orlum prop list|get|set`
   - `orlum support enumerate | probe | session start|list|clean | capture
     check|start|import | mark | analyze | bundle | review | report | replay`

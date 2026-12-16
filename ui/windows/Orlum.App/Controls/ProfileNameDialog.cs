@@ -10,33 +10,33 @@ using Microsoft.UI.Xaml.Controls;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// The dialog that asks for a scene name: saving the current look (where a name that is taken offers to replace that
-/// scene) and renaming (where a taken name can't be used).
+/// The dialog that asks for a profile name: saving the current look (where a name that is taken offers to replace that
+/// profile) and renaming (where a taken name can't be used).
 /// </summary>
-public static class SceneNameDialog
+public static class ProfileNameDialog
 {
-    /// <summary>What to do with a name another scene already has.</summary>
+    /// <summary>What to do with a name another profile already has.</summary>
     public enum Taken
     {
         /// <summary>Allowed (older callers).</summary>
         Ignore,
 
-        /// <summary>Say so and offer to replace that scene.</summary>
+        /// <summary>Say so and offer to replace that profile.</summary>
         Replace,
 
         /// <summary>Say so and don't allow it.</summary>
         Refuse,
     }
 
-    /// <summary>Ask for a scene name; null when cancelled.</summary>
+    /// <summary>Ask for a profile name; null when cancelled.</summary>
     /// <param name="owner">The element the dialog opens over (its XAML root and theme).</param>
-    /// <param name="withHeader">Show "Scene name" above the box, focus it and select its text when the dialog opens.</param>
-    /// <param name="taken">How to treat a name another scene has.</param>
-    /// <param name="except">The scene being renamed (its own name is not "taken").</param>
+    /// <param name="withHeader">Show "Profile name" above the box, focus it and select its text when the dialog opens.</param>
+    /// <param name="taken">How to treat a name another profile has.</param>
+    /// <param name="except">The profile being renamed (its own name is not "taken").</param>
     public static async Task<string?> AskAsync(FrameworkElement owner, string title, string hint, string initial, string primary, bool withHeader,
         Taken taken = Taken.Ignore, string? except = null)
     {
-        const string label = "Scene name";
+        const string label = "Profile name";
         var box = new TextBox { Text = initial, PlaceholderText = "For example: Movie night", MaxLength = 48 };
         if (withHeader)
         {
@@ -56,12 +56,12 @@ public static class SceneNameDialog
         {
             var text = box.Text.Trim();
             var other = taken == Taken.Ignore ? null
-                : SceneWords.SameName(text, App.Store.Profiles.Select(p => (p.Name, SceneService.DisplayName(p))), except);
+                : ProfileWords.SameName(text, App.Store.Profiles.Select(p => (p.Name, ProfileService.DisplayName(p))), except);
             var same = other is not null;
-            var shown = App.Store.Profiles.FirstOrDefault(p => p.Name == other) is { } o ? SceneService.DisplayName(o) : text;
+            var shown = App.Store.Profiles.FirstOrDefault(p => p.Name == other) is { } o ? ProfileService.DisplayName(o) : text;
             note.Text = !same ? ""
-                : taken == Taken.Replace ? $"There's already a scene called {shown}. Saving replaces it with how your lights look now."
-                : $"There's already a scene called {shown}. Choose another name.";
+                : taken == Taken.Replace ? $"There's already a profile called {shown}. Saving replaces it with how your lights look now."
+                : $"There's already a profile called {shown}. Choose another name.";
             note.Visibility = same ? Visibility.Visible : Visibility.Collapsed;
             dialog.PrimaryButtonText = same && taken == Taken.Replace ? "Replace" : primary;
             dialog.IsPrimaryButtonEnabled = text.Length > 0 && !(same && taken == Taken.Refuse);
@@ -85,19 +85,19 @@ public static class SceneNameDialog
     }
 
     /// <summary>
-    /// Ask for a name and save how the lights look now as a scene. A name that another scene has replaces that scene
-    /// (its icon and place are kept). Returns the saved scene's profile name, or null when cancelled or it failed (the
+    /// Ask for a name and save how the lights look now as a profile. A name that another profile has replaces that profile
+    /// (its icon and place are kept). Returns the saved profile's name, or null when cancelled or it failed (the
     /// error is shown).
     /// </summary>
     public static async Task<string?> SaveCurrentAsync(FrameworkElement owner)
     {
-        var name = await AskAsync(owner, "Save current look as a scene", "Saves how all your lights look right now.",
+        var name = await AskAsync(owner, "Save current look as a profile", "Saves how all your lights look right now.",
             "", "Save", withHeader: true, Taken.Replace);
         if (name is null)
         {
             return null;
         }
-        if (SceneWords.SameName(name, App.Store.Profiles.Select(p => (p.Name, SceneService.DisplayName(p)))) is { } existing)
+        if (ProfileWords.SameName(name, App.Store.Profiles.Select(p => (p.Name, ProfileService.DisplayName(p)))) is { } existing)
         {
             try
             {
@@ -111,7 +111,7 @@ public static class SceneNameDialog
                 return null;
             }
         }
-        return await SceneService.SaveCurrentAsync(name);
+        return await ProfileService.SaveCurrentAsync(name);
     }
 
     /// <summary>A dialog with a primary button and Cancel, over <paramref name="owner"/>.</summary>

@@ -27,8 +27,7 @@ impl Registry {
         }
     }
 
-    /// Create a registry pre-populated with the five built-in effects in contract order:
-    /// `static`, `breathing`, `spectrum-cycle`, `rainbow-wave`, `gradient`.
+    /// Create a registry pre-populated with the built-in effects in contract order.
     pub fn builtin() -> Self {
         let mut reg = Self::new();
         register_builtins(&mut reg);

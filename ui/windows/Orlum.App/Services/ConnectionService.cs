@@ -40,7 +40,7 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>True between a successful hello+subscribe and the loss of the connection.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasZoneResize), nameof(HasSceneMeta), nameof(HasProperties))]
+    [NotifyPropertyChangedFor(nameof(HasZoneResize), nameof(HasProfileMeta), nameof(HasProperties))]
     public partial bool IsConnected { get; private set; }
 
     /// <summary>True while a connection attempt is in progress.</summary>
@@ -57,7 +57,7 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary><c>daemon.hello</c> result of the current connection.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasZoneResize), nameof(HasSceneMeta), nameof(HasProperties))]
+    [NotifyPropertyChangedFor(nameof(HasZoneResize), nameof(HasProfileMeta), nameof(HasProperties))]
     public partial HelloResult? Hello { get; private set; }
 
     /// <summary>Whether the connected daemon announced <paramref name="capability"/> in <c>daemon.hello</c>.</summary>
@@ -67,8 +67,8 @@ public sealed partial class ConnectionService : ObservableObject
     /// <summary>Whether the connected daemon supports <c>devices.resize_zone</c>.</summary>
     public bool HasZoneResize => HasCapability(Capabilities.ZoneResize);
 
-    /// <summary>Whether the connected daemon supports scene metadata (<c>profiles.set_meta</c>).</summary>
-    public bool HasSceneMeta => HasCapability(Capabilities.SceneMeta);
+    /// <summary>Whether the connected daemon supports profile metadata (<c>profiles.set_meta</c>).</summary>
+    public bool HasProfileMeta => HasCapability(Capabilities.ProfileMeta);
 
     /// <summary>Whether the connected daemon supports device properties (<c>properties.*</c>).</summary>
     public bool HasProperties => HasCapability(Capabilities.Properties);

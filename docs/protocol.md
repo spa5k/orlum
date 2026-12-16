@@ -49,7 +49,7 @@ The first request on every connection MUST be `daemon.hello` (within 5 s, else t
 
 ### Capabilities
 
-`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`, `hue`, `bridges` (not in standalone mode).
+`devices`, `state.static`, `state.mode`, `state.off`, `state.effect`, `effects`, `profiles`, `events`, `diagnostics.conflicts`, `properties`, `scene_meta`, `ready_made_profiles`, `hue`, `bridges` (not in standalone mode).
 
 Calling a contract method whose capability is not advertised fails with `-32006` (`unsupported`).
 
@@ -73,6 +73,8 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 | `profiles.save` | `{name, overwrite, selector?, display_name?, icon?, order?}` | `{name, overwritten}` |
 | `profiles.delete` | `{name}` | `{}` |
 | `profiles.set_meta` | `{name, display_name?, icon?, order?}` (`null` clears) | profile summary (a `profiles.list` entry) |
+| `profiles.ready_made` | `{}` | `{profiles: [{name, display_name, description, icon, source, brightness}]}` |
+| `profiles.add` | `{names, overwrite?}` | `{created: [name], skipped: [name]}` |
 | `events.subscribe` | `{events?: [string]}` | `{subscribed: [string]}` |
 | `properties.get` | `{selector?, ids?}` | `{devices: [{id, values, unavailable}]}` (see [Device properties](#device-properties-propertiesget-propertiesset)) |
 | `properties.set` | `{selector, values}` | `MutationResult` |
@@ -200,14 +202,15 @@ HID bus is off and in standalone mode.
   that driver is off. The two booleans are absent when false.
 - Switching off a pack on trial with `drivers.set` ends the trial; nothing is saved.
 
-## Scenes (`profiles.set_meta`, scene metadata)
+## Profile metadata (`profiles.set_meta`)
 
-"Scene" is the user-facing word for a profile; no method, notification or field is renamed.
-Advertised as the `scene_meta` capability in `daemon.hello`.
+Advertised as the `scene_meta` capability in `daemon.hello`: the app once called a profile a
+"scene", and the capability and the icon id `scene` keep that name.
 
 - **Profile file:** an optional `[meta]` table with `display_name` (1-48 characters after
   trimming, no control characters), `icon` (one of `scene`, `power`, `work`, `moon`, `sun`,
-  `game`, `film`, `music`, `focus`, `party`, `sleep`, `heart`) and `order` (32-bit integer).
+  `game`, `film`, `music`, `focus`, `party`, `sleep`, `heart`,
+  `fire`, `water`, `star`, `leaf`, `cloud`) and `order` (32-bit integer).
   All three are optional. An invalid value is dropped with a daemon warning; the profile stays
   valid. Daemons older than this change ignore the table (the profile loader only reads
   `schema`, `description` and `devices`).
@@ -225,14 +228,16 @@ Advertised as the `scene_meta` capability in `daemon.hello`.
   ```
 
 - **`profiles.list`** entries gain optional `display_name`, `icon`, `order` and, for valid
-  profiles, `preview: {colors: ["#rrggbb", ...], lights_on}`. Entries are sorted by `order`,
+  profiles, `preview: {colors: ["#rrggbb", ...], lights_on, look?}`. Entries are sorted by `order`,
   then `name`, with entries lacking `order` last. The preview holds 1-16 colours: every saved
   device in device-id order (`static`: its zone colours; `effect`: the effect rendered by the
   daemon's own effect code at t = 0 across 16 positions; `hardware_mode`: the mode's colour
   params, else grey), with the desired-state brightness applied (not to hardware modes, which
   it does not scale), then sampled evenly down to 16. When nothing is lit it is
-  `{colors: ["#000000"], lights_on: false}`. Invalid profiles have no preview. Previews never
-  touch a device and are cached per file modification time.
+  `{colors: ["#000000"], lights_on: false}`. Invalid profiles have no preview. `look: {source,
+  brightness}` is present when every lit device is saved with the same source (`brightness` is the
+  first one's), so a UI can draw the effect moving. Previews never touch a device and are cached per file
+  modification time.
 - **`profiles.save`** accepts optional `display_name`, `icon` and `order`. When it overwrites a
   profile, a metadata field that is not given keeps its stored value.
 - **`profiles.set_meta`** `{name, display_name?, icon?, order?}` returns the updated profile
@@ -242,9 +247,22 @@ Advertised as the `scene_meta` capability in `daemon.hello`.
   hint lists the existing names); a bad value `invalid_params` (an unknown icon's hint lists
   the ids) and nothing is written; a profile file that no longer validates fails with its load
   error.
-- **Current scene** (for UIs): the `active_profile` from `state.get`. When it is null the
+- **Current profile** (for UIs): the `active_profile` from `state.get`. When it is null the
   lighting was changed since the last load and UIs show "Custom". Switching is one
   `profiles.load`; `absent` devices are normal, only `failed` is an error.
+
+### Ready-made profiles (`profiles.ready_made`, `profiles.add`)
+
+Advertised as the `ready_made_profiles` capability. The daemon carries a fixed list of looks.
+
+- **`profiles.ready_made`** returns the list in the order UIs show it. Each entry has one `source`
+  and `brightness` for every light. Entries stay in the list after they were added.
+- **`profiles.add`** `{names, overwrite?}` writes the named ones as profiles for every light
+  connected now, with their display name and icon, after the existing profiles in order. It never
+  writes to a device and does not change `active_profile`. All names are checked first: an unknown
+  one fails with `not_found` and nothing is written; so does the call with no light connected. A
+  profile that exists is left alone and reported in `skipped`, unless `overwrite` is true.
+  `profile.changed` is emitted for each profile written.
 
 ## Device properties (`properties.get`, `properties.set`)
 

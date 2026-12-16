@@ -49,7 +49,7 @@ pub enum ProfileAction {
     Loaded,
     Saved,
     Deleted,
-    /// Scene metadata changed (`profiles.set_meta`).
+    /// Profile metadata changed (`profiles.set_meta`).
     Updated,
 }
 

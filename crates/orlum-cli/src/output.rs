@@ -7,7 +7,7 @@ use std::io::{self, IsTerminal, Write};
 use orlum_core::{DeviceStatus, Error, ParamKind, ParamValue, Source};
 use orlum_proto::types::{
     DeviceDetail, DevicesListResult, EffectsListResult, MutationResult, Notification, Outcome,
-    ProfilesListResult, ProfilesSaveResult, StateGetResult, StatusResult, Warning,
+    StateGetResult, StatusResult, Warning,
 };
 use serde::Serialize;
 
@@ -462,55 +462,6 @@ impl Output {
                 );
             }
         }
-    }
-
-    pub(crate) fn render_profiles_list(&self, result: &ProfilesListResult) {
-        let mut out = io::stdout().lock();
-        if result.profiles.is_empty() {
-            let _ = writeln!(out, "No profiles saved.");
-            return;
-        }
-        let name_w = result
-            .profiles
-            .iter()
-            .map(|p| p.name.len())
-            .max()
-            .unwrap_or(0)
-            .max(4);
-        let _ = writeln!(out, "{:<name_w$}  DEVICES  VALID  MODIFIED", "NAME");
-        for p in &result.profiles {
-            let count = p
-                .device_count
-                .map_or_else(|| "-".to_owned(), |c| c.to_string());
-            let valid = match p.valid {
-                Some(true) => "yes",
-                Some(false) => "no",
-                None => "-",
-            };
-            let _ = writeln!(
-                out,
-                "{:<name_w$}  {count:>7}  {valid:<5}  {}",
-                p.name, p.modified
-            );
-            if let Some(err) = &p.error {
-                let _ = writeln!(out, "  error: {err}");
-            }
-        }
-    }
-
-    pub(crate) fn render_profile_saved(&self, result: &ProfilesSaveResult) {
-        let mut out = io::stdout().lock();
-        let verb = if result.overwritten {
-            "overwritten"
-        } else {
-            "saved"
-        };
-        let _ = writeln!(out, "Profile '{}' {verb}.", result.name);
-    }
-
-    pub(crate) fn render_profile_deleted(&self, name: &str) {
-        let mut out = io::stdout().lock();
-        let _ = writeln!(out, "Profile '{name}' deleted.");
     }
 }
 

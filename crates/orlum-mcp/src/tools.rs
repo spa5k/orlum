@@ -56,7 +56,8 @@ pub(crate) struct SetColorArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ApplyEffectArgs {
-    /// Effect id: `static`, `breathing`, `spectrum-cycle`, `rainbow-wave` or `gradient`.
+    /// Effect id, for example `static`, `gradient`, `fire` or `rainbow-wave`; the tool's
+    /// description lists them all.
     pub effect: String,
     /// Target devices (default `all`).
     #[serde(default)]
@@ -541,7 +542,7 @@ impl Tools {
                             .profiles_list()
                             .await
                             .map(|l| {
-                                // `evening ("Evening")` when a scene display name is set.
+                                // `evening ("Evening")` when a display name is set.
                                 l.profiles
                                     .into_iter()
                                     .map(|p| match p.display_name {

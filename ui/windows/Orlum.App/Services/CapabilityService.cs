@@ -42,9 +42,9 @@ public sealed partial class CapabilityService : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool HasZoneResize { get; private set; }
 
-    /// <summary>True when the daemon announced <see cref="Capabilities.SceneMeta"/> (<c>profiles.set_meta</c>, scene previews).</summary>
+    /// <summary>True when the daemon announced <see cref="Capabilities.ProfileMeta"/> (<c>profiles.set_meta</c>, profile previews).</summary>
     [ObservableProperty]
-    public partial bool HasSceneMeta { get; private set; }
+    public partial bool HasProfileMeta { get; private set; }
 
     /// <summary>True when the daemon announced <see cref="Capabilities.Properties"/> (<c>properties.*</c>, <c>property.changed</c>).</summary>
     [ObservableProperty]
@@ -77,7 +77,7 @@ public sealed partial class CapabilityService : ObservableObject, IDisposable
     public void RequireProperties() => Require(Capabilities.Properties, "device settings and readings");
 
     /// <summary>Guard before calling <c>profiles.set_meta</c>.</summary>
-    public void RequireSceneMeta() => Require(Capabilities.SceneMeta, "scene names, icons and order");
+    public void RequireProfileMeta() => Require(Capabilities.ProfileMeta, "profile names, icons and order");
 
     /// <summary>Guard before showing or calling zone resize features.</summary>
     public void RequireZoneResize() => Require(Capabilities.ZoneResize, "zone resizing");
@@ -94,7 +94,7 @@ public sealed partial class CapabilityService : ObservableObject, IDisposable
         }
         _capabilities = next;
         HasZoneResize = next.Contains(Capabilities.ZoneResize);
-        HasSceneMeta = next.Contains(Capabilities.SceneMeta);
+        HasProfileMeta = next.Contains(Capabilities.ProfileMeta);
         HasProperties = next.Contains(Capabilities.Properties);
         Changed?.Invoke(this, EventArgs.Empty);
     }
