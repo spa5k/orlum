@@ -367,8 +367,8 @@ mod tests {
     use orlum_core::{ErrorCode, Paths};
     use orlum_proto::RequestHandler;
     use orlum_proto::types::{
-        ClientInfo, ClientKind, HueBridgesResult, HueDiscoverParams, HueForarParams, HueListParams,
-        HuePairParams, Request, Response,
+        ClientInfo, ClientKind, HueBridgesResult, HueDiscoverParams, HueForgetParams,
+        HueListParams, HuePairParams, Request, Response,
     };
 
     use super::*;
@@ -793,7 +793,7 @@ mod tests {
         let forget = |id: &str| {
             handle(
                 &engine,
-                Request::HueForget(HueForarParams {
+                Request::HueForget(HueForgetParams {
                     bridge_id: id.to_owned(),
                 }),
             )

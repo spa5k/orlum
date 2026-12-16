@@ -2,20 +2,12 @@
 //! JSON-RPC 2.0 envelope, two-stage request decoder, and error mapping.
 
 use orlum_core::{Error, ErrorCode};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 use crate::PROTOCOL_VERSION;
-use crate::types::{
-    ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
-    HelloParams, HueDiscoverParams, HueForarParams, HueListParams, HuePairParams, Notification,
-    OffParams, ProfilesDeleteParams, ProfilesListParams, ProfilesLoadParams, ProfilesSaveParams,
-    ProfilesSetMetaParams, PropertiesGetParams, PropertiesSetParams, Request, ResizeZoneParams,
-    Response, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, StatusParams,
-    SubscribeParams,
-};
+use crate::types::{Notification, Request, Response};
 
 /// JSON-RPC protocol version string.
 pub const JSONRPC_VERSION: &str = "2.0";
@@ -156,18 +148,6 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
     }
 }
 
-fn decode_params<T: DeserializeOwned>(
-    method: &str,
-    raw: Option<Box<RawValue>>,
-) -> Result<T, Error> {
-    let json = match raw.as_deref() {
-        Some(rv) => rv.get(),
-        None => "{}",
-    };
-    serde_json::from_str(json)
-        .map_err(|e| Error::invalid_params(format!("invalid params for '{method}': {e}")))
-}
-
 /// Two-stage JSON-RPC 2.0 request decoder.
 ///
 /// Stage 1 parses the raw envelope so that errors in Stage 2 can echo the request `id`.
@@ -211,75 +191,10 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
     let method = raw.method;
     let params = raw.params;
 
-    let req = match method.as_str() {
-        "daemon.hello" => decode_params::<HelloParams>(&method, params).map(Request::Hello),
-        "daemon.status" => decode_params::<StatusParams>(&method, params).map(Request::Status),
-        "devices.list" => {
-            decode_params::<DevicesListParams>(&method, params).map(Request::DevicesList)
-        }
-        "devices.get" => {
-            decode_params::<DevicesGetParams>(&method, params).map(Request::DevicesGet)
-        }
-        "devices.rescan" => {
-            decode_params::<DevicesRescanParams>(&method, params).map(Request::DevicesRescan)
-        }
-        "devices.resize_zone" => {
-            decode_params::<ResizeZoneParams>(&method, params).map(Request::DevicesResizeZone)
-        }
-        "state.get" => decode_params::<StateGetParams>(&method, params).map(Request::StateGet),
-        "state.set_color" => {
-            decode_params::<SetColorParams>(&method, params).map(Request::StateSetColor)
-        }
-        "state.set_mode" => {
-            decode_params::<SetModeParams>(&method, params).map(Request::StateSetMode)
-        }
-        "state.set_effect" => {
-            decode_params::<SetEffectParams>(&method, params).map(Request::StateSetEffect)
-        }
-        "state.off" => decode_params::<OffParams>(&method, params).map(Request::StateOff),
-        "effects.list" => {
-            decode_params::<EffectsListParams>(&method, params).map(Request::EffectsList)
-        }
-        "profiles.list" => {
-            decode_params::<ProfilesListParams>(&method, params).map(Request::ProfilesList)
-        }
-        "profiles.load" => {
-            decode_params::<ProfilesLoadParams>(&method, params).map(Request::ProfilesLoad)
-        }
-        "profiles.save" => {
-            decode_params::<ProfilesSaveParams>(&method, params).map(Request::ProfilesSave)
-        }
-        "profiles.delete" => {
-            decode_params::<ProfilesDeleteParams>(&method, params).map(Request::ProfilesDelete)
-        }
-        "profiles.set_meta" => {
-            decode_params::<ProfilesSetMetaParams>(&method, params).map(Request::ProfilesSetMeta)
-        }
-        "events.subscribe" => {
-            decode_params::<SubscribeParams>(&method, params).map(Request::EventsSubscribe)
-        }
-        "diagnostics.conflicts" => {
-            decode_params::<ConflictsParams>(&method, params).map(Request::DiagnosticsConflicts)
-        }
-        "properties.get" => {
-            decode_params::<PropertiesGetParams>(&method, params).map(Request::PropertiesGet)
-        }
-        "properties.set" => {
-            decode_params::<PropertiesSetParams>(&method, params).map(Request::PropertiesSet)
-        }
-        "hue.discover" => {
-            decode_params::<HueDiscoverParams>(&method, params).map(Request::HueDiscover)
-        }
-        "hue.pair" => decode_params::<HuePairParams>(&method, params).map(Request::HuePair),
-        "hue.list" => decode_params::<HueListParams>(&method, params).map(Request::HueList),
-        "hue.forget" => decode_params::<HueForarParams>(&method, params).map(Request::HueForget),
-        "bridge.config" => decode_params(&method, params).map(Request::BridgeConfig),
-        "bridge.attach" => decode_params(&method, params).map(Request::BridgeAttach),
-        "bridge.poll" => decode_params(&method, params).map(Request::BridgePoll),
-        "bridge.status" => decode_params(&method, params).map(Request::BridgeStatus),
-        _ => Err(Error::unsupported(format!("unknown method '{method}'"))
-            .with_reason("method_not_found")),
-    };
+    let req = Request::decode_params(&method, params.as_deref()).unwrap_or_else(|| {
+        Err(Error::unsupported(format!("unknown method '{method}'"))
+            .with_reason("method_not_found"))
+    });
 
     match req {
         Ok(r) => Ok((id, r)),
