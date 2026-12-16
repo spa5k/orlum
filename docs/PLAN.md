@@ -555,7 +555,7 @@ prompt plus our CLI:
       GPL-2.0-or-later` header upstream. Files without that tag are not ported.
 
   Windows CI also builds the WinUI app.
-- **GitHub** (`spa5k/lightsmith`):
+- **GitHub** (`spa5k/orlum`):
   - Branch protection on `main`, with PRs requiring green CI.
   - Issue templates: bug, device request (asks for VID/PID + `orlum --json
     devices` output + USB capture), driver contribution. Phase 2 extends the device
@@ -681,7 +681,7 @@ All deps must pass `cargo deny` against GPL-2.0-or-later compatibility.
   - Name: **Orlum**.
   - License: **GPL-2.0-or-later**, so OpenRGB controller code may be ported with
     attribution.
-  - Hosting: **GitHub** (`spa5k/lightsmith`).
+  - Hosting: **GitHub** (`spa5k/orlum`).
   - Own daemon and protocol first. OpenRGB compat is secondary (server + import).
   - Windows is the first platform.
   - The CLI has a `--standalone` mode.
@@ -1084,17 +1084,37 @@ app icon. `orlumd install` migrates an install made under the old name.
 Not done yet:
 
 - registering the domains and the GitHub organisation (owner);
-- renaming the GitHub repository (owner); links still point at the old address;
+- ~~renaming the GitHub repository~~ done: `spa5k/orlum`, and every link points at it;
 - a formal trademark search (USPTO, EUIPO);
-- retaking the screenshots in `docs/images/`, which still show the old name.
+- ~~retaking the screenshots in `docs/images/`~~ done (`472cf2d`).
 
-## 19. Open questions
+## 18k. Strict linting and the code-health plan (2026-12-15)
+
+Owner request: a code-quality pass, strict linting, and a plan to make future work easier.
+
+- **Lint policy:** clippy `pedantic` plus picked `nursery` and `restriction` lints are enforced
+  (`-D warnings` in CI). Lints the code does not meet yet are **ratcheted**: counted per crate
+  against `tools/lint-baseline.json` by `tools/lint-ratchet.ps1`, and the counts may only go
+  down. The first baseline is 2,531 violations, down from 10,312 when everything was switched on
+  (the rest were auto-fixed, fixed by hand, exempted in tests, or turned off with a reason).
+- **ast-grep** rules (`sgconfig.yml`) enforce Orlum conventions clippy cannot see: no stdout in
+  library crates, no per-crate error types, no `process::exit` in libraries, no blocking sleep
+  in async code. Four more rules are ratcheted.
+- **C#:** .NET analyzers in `Recommended` mode with warnings as errors; the app now has a
+  global exception handler and no fire-and-forget task can end the process silently.
+- **Plan:** the refactors from the review (shared driver helpers, allocation-free frame path,
+  tracing spans, error sources, file splits, crate layering, app tests) are tasks in the
+  OpenSpec change `improve-code-health`. Details: `docs/linting.md`.
+
+
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
    scenes, art licensing~~ Answered: see §18e.
-3. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** not committed; delete locally
-   once no longer needed. (`Orlum.Design` stays as the reference.)
-4. **The repository slug** used by `support report` (`spa5k/lightsmith`): assumed correct.
+3. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** committed in `5d144b5` as design
+   references. They are not in `Orlum.sln` or the release; delete them once no longer needed.
+   (`Orlum.Design` stays as the reference.)
+4. ~~The repository slug used by `support report`~~ Answered (2026-12-15): the repository was
+   renamed to `spa5k/orlum` (GitHub redirects the old name); every link now uses it.
 5. **GitHub Actions** is not starting jobs (billing or spending limit on the account).
    CI has not run on GitHub since at least 2026-12-12.
 6. **Owner checks still open:** see the unchecked tasks in `add-zone-resize-cli`,
