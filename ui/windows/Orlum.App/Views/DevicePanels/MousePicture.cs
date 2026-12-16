@@ -37,7 +37,8 @@ internal sealed class MousePicture : IDisposable
     /// <param name="buttons">Every button the page lists.</param>
     /// <param name="sideButtons">Buttons under "Side buttons": they share the picture's one dot for the side grid.</param>
     /// <param name="artHeight">Height of the picture before it is scaled down to fit.</param>
-    public MousePicture(CatalogDevice? device, IReadOnlyCollection<int> buttons, IReadOnlyCollection<int> sideButtons, double artHeight)
+    /// <param name="card">On a card (beside the button rows), or on the page itself.</param>
+    public MousePicture(CatalogDevice? device, IReadOnlyCollection<int> buttons, IReadOnlyCollection<int> sideButtons, double artHeight, bool card)
     {
         _device = device;
         _artHeight = artHeight;
@@ -76,8 +77,11 @@ internal sealed class MousePicture : IDisposable
             CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius],
             MinHeight = 160,
         };
-        ThemeBrushes.Bind(Element, Border.BackgroundProperty, Res.Brush.Card);
-        ThemeBrushes.Bind(Element, Border.BorderBrushProperty, Res.Brush.CardStroke);
+        if (card)
+        {
+            ThemeBrushes.Bind(Element, Border.BackgroundProperty, Res.Brush.Card);
+            ThemeBrushes.Bind(Element, Border.BorderBrushProperty, Res.Brush.CardStroke);
+        }
         AutomationProperties.SetAccessibilityView(Element, AccessibilityView.Raw);
         Element.Loaded += (_, _) => Load();
         Element.ActualThemeChanged += (_, _) => Load();
