@@ -176,7 +176,8 @@ context: |
 
   Device ids:
   - Format: "<bus>:<vid4>:<pid4>:<discriminator>" (lowercase hex).
-  - The discriminator is the serial if present. Otherwise it is a hash of the
+  - The discriminator is the serial if present (completed from the USB instance id when
+    the device returns only a part of it). Otherwise it is a hash of the
     container ID or USB port chain, with "#<n>" (n >= 2) for identical siblings.
   - Multiple HID interfaces of one physical device merge into one device.
   - Network devices: `net:0000:0000:<mac12>` when discovered, or
@@ -424,6 +425,8 @@ context: |
   - config.toml section `[drivers]`: `experimental` (bool, default true; allow all
     experimental drivers), `enable` ([driver name]), `disable` ([driver name]; wins,
     and applies to verified drivers too), `user_packs` (bool, default true).
+  - Exception: the Windows service uses `adlx` (and with it AMD GPU lighting) only when
+    `enable` names it, because AMD's library crashes the service.
   - For a device that several drivers know, a verified driver or one named in `enable`
     comes before an experimental one that is on only by default.
   - A device that only a switched-off driver claims is published with status

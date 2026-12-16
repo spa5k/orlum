@@ -19,27 +19,47 @@ use orlum_proto::types::{
 use self::edit::{DriversEdit, write_drivers};
 use self::packs::Trial;
 use crate::config::DriversSection;
-use crate::engine::Engine;
+use crate::engine::{Engine, HostMode};
 use crate::events::lock;
 use crate::zones::resize_allowed;
+
+/// Drivers that the Windows service uses only when `enable` names them. AMD's `amdadlx64.dll`
+/// crashes it on a rescan or when the card is released (seen on 2026-12-17 with driver
+/// 32.0.21030.2001); the same calls in a signed-in user's process do not.
+const NOT_IN_SERVICE: &[&str] = &["adlx"];
+
+/// The gate for `[drivers]` in this kind of host.
+pub(crate) fn host_gate(section: &DriversSection, mode: HostMode) -> DriverGate {
+    let mut gate = section.gate();
+    if mode == HostMode::Service {
+        for name in NOT_IN_SERVICE {
+            if !gate.enable.contains(*name) {
+                gate.disable.insert((*name).to_owned());
+            }
+        }
+    }
+    gate
+}
 
 /// `[drivers]` as it is now, and the protocol pack on trial.
 pub(crate) struct DriversState {
     section: DriversSection,
+    mode: HostMode,
     trial: Option<Trial>,
 }
 
 impl DriversState {
-    pub(crate) const fn new(section: DriversSection) -> Self {
+    pub(crate) const fn new(section: DriversSection, mode: HostMode) -> Self {
         Self {
             section,
+            mode,
             trial: None,
         }
     }
 
     /// The gate for this state: `[drivers]`, plus the pack on trial.
     fn gate(&self) -> DriverGate {
-        let mut gate = self.section.gate();
+        let mut gate = host_gate(&self.section, self.mode);
         if let Some(t) = &self.trial {
             gate.disable.remove(&t.id);
             gate.enable.insert(t.id.clone());
@@ -215,7 +235,7 @@ impl Engine {
         let previous = driver.allowed_by(&self.gate.get());
         let edit = {
             let state = lock(&self.drivers);
-            plan_switch(&state.section, driver, p.enabled)
+            plan_switch(&state.section, state.mode, driver, p.enabled)
         };
         // Persist first: if config.toml cannot be written, nothing is applied.
         let path = self.paths.config_file();
@@ -240,7 +260,7 @@ impl Engine {
             warnings.push(Warning {
                 code: "restart_required".to_owned(),
                 message: format!("'{name}' takes full effect after Orlum restarts"),
-                hint: (self.mode == crate::engine::HostMode::Service).then(|| {
+                hint: (self.mode == HostMode::Service).then(|| {
                     "Run `orlumd stop`, then `orlumd start`, from an elevated terminal.".to_owned()
                 }),
             });
@@ -254,7 +274,12 @@ impl Engine {
 }
 
 /// The smallest change to `[drivers]` that makes `driver` enabled or not.
-fn plan_switch(section: &DriversSection, driver: Known, enabled: bool) -> DriversEdit {
+fn plan_switch(
+    section: &DriversSection,
+    mode: HostMode,
+    driver: Known,
+    enabled: bool,
+) -> DriversEdit {
     let name = driver.name().to_owned();
     let mut edit = DriversEdit::default();
     let mut after = section.clone();
@@ -262,13 +287,13 @@ fn plan_switch(section: &DriversSection, driver: Known, enabled: bool) -> Driver
         edit.disable_remove = Some(name.clone());
         edit.apply(&mut after);
         // By name also when it is on by default: then it goes before other untested drivers.
-        if !driver.chosen_in(&after.gate()) {
+        if !driver.chosen_in(&host_gate(&after, mode)) {
             edit.enable_add = Some(name);
         }
     } else {
         edit.enable_remove = Some(name.clone());
         edit.apply(&mut after);
-        if driver.allowed_by(&after.gate()) {
+        if driver.allowed_by(&host_gate(&after, mode)) {
             edit.disable_add = Some(name);
         }
     }

@@ -66,6 +66,8 @@ Things to know:
 - Orlum never sends save-to-flash, firmware or profile-store commands, so a wrong lighting
   packet is normally ignored by the device or fixed by replugging it. This is still untested
   code talking to your hardware, at your own risk.
+- AMD graphics cards are off in the Windows service, because AMD's library crashes it. To try
+  it anyway: `orlum driver enable adlx`. See [protocols/amd-adlx.md](protocols/amd-adlx.md).
 - The Corsair Commander Core, iCUE LINK hub and Hydro Platinum drivers talk to the controller
   that also runs fans and the pump. They send lighting only, never a fan or pump speed, but the two
   hubs switch to software mode while Orlum lights them. Watch your temperatures the first time,
@@ -336,7 +338,7 @@ If another RGB application holds a HID lighting interface exclusively, Orlum sti
 
 HID device ids use the format `hid:<vid4>:<pid4>:<discriminator>` (lowercase hex VID/PID). Orlum selects the discriminator from the first usable identifier in order:
 
-1. **USB serial number** (empty, whitespace-only, and all-zero serials are ignored; serials with unsafe characters are hashed to 12 hex digits).
+1. **USB serial number** (empty, whitespace-only, and all-zero serials are ignored; serials with unsafe characters are hashed to 12 hex digits). If a device answers with only a part of the serial that Windows saved for it, Orlum uses the whole one: some MSI boards do this now and then.
 2. **Windows device Container ID** (ignored if it equals the shared "this computer" container used by internal motherboard devices).
 3. **USB port chain** (`DEVPKEY_Device_LocationPaths`, hashed to 12 hex digits).
 

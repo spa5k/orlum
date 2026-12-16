@@ -191,7 +191,7 @@ impl Engine {
         virt.enabled = opts.virtual_override || opts.config.virtual_enabled();
         // A named test instance only ever sees the virtual bus.
         let mut drivers_cfg = DriversConfig::new().with_virtual(virt);
-        let gate = LiveGate::new(opts.config.drivers.gate());
+        let gate = LiveGate::new(crate::drivers::host_gate(&opts.config.drivers, opts.mode));
         drivers_cfg.gate = gate.clone();
         // `[hue]` plus the key store folder `<data_root>\hue`. Pairing (`hue.*`) works in
         // every mode and also while `enabled` is false.
@@ -270,7 +270,7 @@ impl Engine {
 
         let now = OffsetDateTime::now_utc();
         let zone_config = opts.config.zones.clone();
-        let drivers = crate::drivers::DriversState::new(opts.config.drivers.clone());
+        let drivers = crate::drivers::DriversState::new(opts.config.drivers.clone(), opts.mode);
         Arc::new_cyclic(|me| Self {
             me: me.clone(),
             mode: opts.mode,

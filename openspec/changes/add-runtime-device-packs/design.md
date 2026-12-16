@@ -104,6 +104,8 @@ should need a command line to see a device that Orlum knows.
   does `user_packs`. This includes graphics card, memory and motherboard bus, Corsair cooling
   controller and SDK bridge drivers. Sources that search the network or need another program (network
   lights, Hue, OpenRGB, SMBus) keep their own section in `config.toml`.
+- **One exception: AMD's ADLX in the Windows service.** It crashed the service on real hardware
+  (docs/protocols/amd-adlx.md), so there it needs `orlum driver enable adlx`.
 - **The app and the CLI say so.** `DeviceSummary.experimental` marks such a device; the app shows
   "Experimental" on it and a note on its page.
 - **The app can switch such a driver off and on** ("Experimental support" on the device's page), with
