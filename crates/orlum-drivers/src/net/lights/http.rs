@@ -72,9 +72,10 @@ impl UreqJsonHttp {
         }
         serde_json::from_str(text).map_err(|e| {
             Error::device_io(format!(
-                "invalid JSON from the {} light at {host}: {e}",
+                "invalid JSON from the {} light at {host}",
                 vendor.name()
             ))
+            .with_source(e)
         })
     }
 }

@@ -167,7 +167,9 @@ fn lighting_claim_honours_the_gate() {
     };
     // Switched off: the driver is named but nothing is claimed (and no I2C call follows).
     assert_eq!(
-        lighting_for(&nitro, &DriverGate::default()).unwrap_err(),
+        lighting_for(&nitro, &DriverGate::default())
+            .unwrap_err()
+            .name,
         "sapphire_nitro_glow"
     );
     let on = DriverGate {

@@ -41,18 +41,18 @@ pub(crate) fn classify_open(code: Option<i32>, what: &str, detail: &str) -> Erro
         Some(ERROR_SHARING_VIOLATION) => Error::device_io(format!(
             "{what} is held exclusively by another process: {detail}"
         ))
-        .with_reason("busy")
+        .with_reason(orlum_core::reason::BUSY)
         .with_hint("another application has this device open; close its vendor software"),
         Some(ERROR_ACCESS_DENIED) => {
             Error::permission_denied(format!("access to {what} was denied: {detail}"))
-                .with_reason("access_denied")
+                .with_reason(orlum_core::reason::ACCESS_DENIED)
                 .with_hint(
                     "Windows denied access to this HID interface; another application may own it, or run the Orlum service",
                 )
         }
         Some(ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_DEVICE_NOT_CONNECTED) => {
             Error::device_io(format!("{what} is no longer connected: {detail}"))
-                .with_reason("offline")
+                .with_reason(orlum_core::reason::OFFLINE)
                 .with_hint("the device was unplugged; it is picked up again when it reappears")
         }
         _ => Error::device_io(format!("failed to open {what}: {detail}"))
@@ -83,7 +83,7 @@ pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     // `HidApi::new_without_enumerate` panics once the bus scan has initialised hidapi with
     // discovery in this process, so pay for the enumeration on open instead.
     let api =
-        hidapi::HidApi::new().map_err(|e| Error::device_io(format!("hidapi init failed: {e}")))?;
+        hidapi::HidApi::new().map_err(|e| Error::device_io("hidapi init failed").with_source(e))?;
     let device = api
         .open_path(&cpath)
         .map_err(|e| classify_open(os_code(&e), what, &e.to_string()))?;
@@ -96,7 +96,7 @@ pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     let _ = path;
     Err(
         Error::unsupported(format!("HID devices are not supported on this OS ({what})"))
-            .with_reason("unsupported"),
+            .with_reason(orlum_core::reason::UNSUPPORTED),
     )
 }
 

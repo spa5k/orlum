@@ -150,7 +150,7 @@ fn serialize_file(
     };
 
     toml::to_string_pretty(&file)
-        .map_err(|err| Error::internal(format!("failed to serialize TOML: {err}")))
+        .map_err(|err| Error::internal("failed to serialize TOML").with_source(err))
 }
 
 /// Two-phase load: parse into `toml::Value`, require and validate integer `schema`, and run
@@ -276,10 +276,10 @@ fn parse_state_devices(
             Ok(entry) => {
                 snapshot.insert(device_id, entry);
             }
-            Err(reason) => {
+            Err(e) => {
                 skipped.push(SkippedEntry {
                     device_id: device_id.to_string(),
-                    reason,
+                    reason: e.message().to_owned(),
                 });
             }
         }
@@ -348,10 +348,9 @@ pub(crate) fn parse_profile_file(profile_name: &str, text: &str) -> Result<Parse
                 err.message()
             ))
         })?;
-        let entry = parse_entry(entry_val).map_err(|reason| {
-            Error::invalid_params(format!(
-                "profile '{profile_name}', device '{device_id}': {reason}"
-            ))
+        let entry = parse_entry(entry_val).map_err(|e| {
+            Error::invalid_params(format!("profile '{profile_name}', device '{device_id}'"))
+                .with_source(e)
         })?;
         snapshot.insert(device_id, entry);
     }
@@ -431,7 +430,7 @@ pub(crate) fn params_to_json(
     let mut out = BTreeMap::new();
     for (k, v) in params {
         let json_val = serde_json::to_value(v).map_err(|err| {
-            Error::invalid_params(format!("parameter '{k}' has invalid value: {err}"))
+            Error::invalid_params(format!("parameter '{k}' has invalid value")).with_source(err)
         })?;
         out.insert(k.clone(), json_val);
     }
@@ -588,39 +587,50 @@ fn validate_param(
     }
 }
 
-fn parse_entry(value: &toml::Value) -> std::result::Result<DesiredEntry, String> {
+fn parse_entry(value: &toml::Value) -> Result<DesiredEntry> {
     if !value.is_table() {
-        return Err(format!("expected a table, got {}", value.type_str()));
+        return Err(Error::invalid_params(format!(
+            "expected a table, got {}",
+            value.type_str()
+        )));
     }
-    let raw =
-        RawEntry::deserialize(value.clone()).map_err(|err| err.message().trim().to_owned())?;
+    let raw = RawEntry::deserialize(value.clone())
+        .map_err(|err| Error::invalid_params(err.message().trim()))?;
 
     if !raw.brightness.is_finite() || !(0.0..=1.0).contains(&raw.brightness) {
-        return Err(format!(
+        return Err(Error::invalid_params(format!(
             "brightness {} is out of range; expected 0.0–1.0",
             raw.brightness
-        ));
+        )));
     }
 
     match &raw.source {
         Source::Off => {}
         Source::Static { colors } => {
             if colors.is_empty() {
-                return Err("static source must contain at least one color".to_owned());
+                return Err(Error::invalid_params(
+                    "static source must contain at least one color",
+                ));
             }
         }
         Source::HardwareMode { mode_name, .. } => {
             if mode_name.trim().is_empty() {
-                return Err("hardware_mode source 'mode_name' cannot be empty".to_owned());
+                return Err(Error::invalid_params(
+                    "hardware_mode source 'mode_name' cannot be empty",
+                ));
             }
         }
         Source::Effect { effect_id, .. } => {
             if effect_id.trim().is_empty() {
-                return Err("effect source 'effect_id' cannot be empty".to_owned());
+                return Err(Error::invalid_params(
+                    "effect source 'effect_id' cannot be empty",
+                ));
             }
         }
         Source::External => {
-            return Err("external source is reserved and not supported".to_owned());
+            return Err(Error::invalid_params(
+                "external source is reserved and not supported",
+            ));
         }
     }
 

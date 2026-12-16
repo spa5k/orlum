@@ -162,14 +162,14 @@ pub fn status_error(code: i32, what: &str) -> Error {
         MLAPI_NO_IMPLEMENTED => Error::not_found(format!(
             "{what}: no supported MSI Mystic Light application was found"
         ))
-        .with_reason("app_missing")
+        .with_reason(orlum_core::reason::APP_MISSING)
         .with_hint("Install or update MSI Center with the Mystic Light module."),
         MLAPI_TIMEOUT => Error::device_io(format!("{what}: the MSI application did not answer"))
-            .with_reason("app_not_running")
+            .with_reason(orlum_core::reason::APP_NOT_RUNNING)
             .with_hint(NOT_RUNNING_HINT),
         MLAPI_NOT_INITIALIZED => {
             Error::device_io(format!("{what}: the Mystic Light SDK lost its session"))
-                .with_reason("app_not_running")
+                .with_reason(orlum_core::reason::APP_NOT_RUNNING)
                 .with_hint(NOT_RUNNING_HINT)
         }
         MLAPI_INVALID_ARGUMENT => Error::device_io(format!("{what}: invalid argument")),
@@ -265,12 +265,12 @@ impl SdkBackend for Mystic {
             return Err(Error::permission_denied(
                 "the MSI Mystic Light SDK needs administrator rights",
             )
-            .with_reason("elevation_required")
+            .with_reason(orlum_core::reason::ELEVATION_REQUIRED)
             .with_hint("Start `orlum bridge run --allow-elevated` from an administrator terminal to use sdk_mysticlight; autostart never elevates."));
         }
         let Some(path) = self.opts.library.clone() else {
             return Err(Error::not_found("the Mystic Light SDK library is not set")
-                .with_reason("app_missing")
+                .with_reason(orlum_core::reason::APP_MISSING)
                 .with_hint("Download the Mystic Light SDK from MSI and set `[bridges.mysticlight] library = 'C:\\...\\MysticLight_SDK_x64.dll'` in config.toml; Orlum does not ship MSI's library."));
         };
         self.api = Some((self.open)(&path)?);

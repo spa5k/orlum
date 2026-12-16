@@ -43,9 +43,9 @@ impl BridgeState {
     /// `sdk_disabled`); every other reason is `error`.
     pub fn from_reason(reason: Option<&str>) -> Self {
         match reason {
-            Some("app_missing") => Self::AppMissing,
-            Some("app_not_running") => Self::AppNotRunning,
-            Some("sdk_disabled") => Self::SdkDisabled,
+            Some(orlum_core::reason::APP_MISSING) => Self::AppMissing,
+            Some(orlum_core::reason::APP_NOT_RUNNING) => Self::AppNotRunning,
+            Some(orlum_core::reason::SDK_DISABLED) => Self::SdkDisabled,
             _ => Self::Error,
         }
     }

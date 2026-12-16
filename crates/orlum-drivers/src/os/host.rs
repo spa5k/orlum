@@ -43,7 +43,7 @@ fn system_times() -> Result<Times> {
             Some(&raw mut user),
         )
     }
-    .map_err(|e| Error::device_io(format!("GetSystemTimes failed: {e}")))?;
+    .map_err(|e| Error::device_io("GetSystemTimes failed").with_source(e))?;
     Ok(Times {
         idle: ft(idle),
         kernel: ft(kernel),
@@ -59,7 +59,7 @@ fn memory_load() -> Result<f64> {
     // SAFETY: `status` is a live MEMORYSTATUSEX with `dwLength` set to its size, as the API
     // requires; the call only writes into it.
     unsafe { GlobalMemoryStatusEx(&raw mut status) }
-        .map_err(|e| Error::device_io(format!("GlobalMemoryStatusEx failed: {e}")))?;
+        .map_err(|e| Error::device_io("GlobalMemoryStatusEx failed").with_source(e))?;
     Ok(f64::from(status.dwMemoryLoad.min(100)))
 }
 

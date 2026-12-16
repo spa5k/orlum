@@ -122,7 +122,7 @@ pub fn run_probe(
         return Err(Error::invalid_params(
             "refusing to read reports from the device without both `--read-reports` and `--yes`",
         )
-        .with_reason("consent_required")
+        .with_reason(orlum_core::reason::CONSENT_REQUIRED)
         .with_hint(
             "Pass `--read-reports --yes` to allow read-only HID GET_FEATURE / GET_INPUT requests \
              for report IDs declared in the descriptor (at most once per id, <= 10/s; never sends SET or output reports).",
@@ -196,10 +196,10 @@ pub fn run_probe(
     if let Some((dir, mut meta)) = session_ctx {
         let probe_path = dir.join("probe.json");
         let json = serde_json::to_string_pretty(&result)
-            .map_err(|e| Error::internal(format!("failed to serialize probe.json: {e}")))?;
+            .map_err(|e| Error::internal("failed to serialize probe.json").with_source(e))?;
         let redacted_json = redactor.redact_text(&json);
         std::fs::write(&probe_path, format!("{redacted_json}\n")).map_err(|e| {
-            Error::internal(format!("failed to write '{}': {e}", probe_path.display()))
+            Error::internal(format!("failed to write '{}'", probe_path.display())).with_source(e)
         })?;
         result.saved_path = Some(probe_path.display().to_string());
 

@@ -74,7 +74,7 @@ impl Detector for LampArrayDetector {
             .ok_or_else(|| Error::internal("lamparray: not a HID candidate"))?;
         let iface = h.lamparray_interface().ok_or_else(|| {
             Error::unsupported(format!("{} has no LampArray collection", h.id))
-                .with_reason("unsupported")
+                .with_reason(orlum_core::reason::UNSUPPORTED)
         })?;
         let transport = open_device(h, iface, "LampArray")?;
         let descriptor = transport.report_descriptor()?;

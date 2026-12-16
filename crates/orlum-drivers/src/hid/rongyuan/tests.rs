@@ -9,9 +9,7 @@ use std::time::Duration;
 use orlum_core::property::ids;
 use orlum_core::{DeviceKind, Direction, ErrorCode, ModeSettings, ParamValue, Rgb};
 
-use super::protocol::{
-    self, ALLOWED_OPCODES, PAYLOAD_LEN, REASON_IDENTIFY_FAILED, REPORT_ID, WIRE_LEN, cmd,
-};
+use super::protocol::{self, ALLOWED_OPCODES, PAYLOAD_LEN, REPORT_ID, WIRE_LEN, cmd};
 use super::{
     DETECTOR, DEVICES, DISPLAY_NAME, DRIVER, RongyuanConfig, RongyuanDetector, RongyuanDevice,
     VENDOR, VID, lookup_device, parse_vid_pid,
@@ -185,7 +183,7 @@ fn identify_failure_sends_nothing_further() {
     .err()
     .expect("must fail");
     assert_eq!(err.code(), ErrorCode::Unsupported);
-    assert_eq!(err.reason(), Some(REASON_IDENTIFY_FAILED));
+    assert_eq!(err.reason(), Some(orlum_core::reason::IDENTIFY_FAILED));
     assert_eq!(
         feature_sends(&rec),
         vec![expected_req.clone()],
@@ -204,7 +202,7 @@ fn identify_failure_sends_nothing_further() {
     .err()
     .expect("must fail");
     assert_eq!(err.code(), ErrorCode::Unsupported);
-    assert_eq!(err.reason(), Some(REASON_IDENTIFY_FAILED));
+    assert_eq!(err.reason(), Some(orlum_core::reason::IDENTIFY_FAILED));
     assert_eq!(feature_sends(&rec), vec![expected_req]);
 
     // Case 3: verbatim echo and ADX refusal echo are rejected.

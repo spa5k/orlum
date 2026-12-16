@@ -39,11 +39,12 @@ pub(crate) fn usable_serial(raw: Option<&str>) -> Option<String> {
 
 /// Enumerate and merge all present HID interfaces into candidates with stable ids.
 pub(crate) fn scan() -> Result<Vec<HidCandidate>> {
-    let api = hidapi::HidApi::new().map_err(|e| {
-        Error::device_io(format!("HID enumeration failed: {e}")).with_hint(
+    let api =
+        hidapi::HidApi::new().map_err(|e| {
+            Error::device_io("HID enumeration failed").with_source(e).with_hint(
             "Windows HID enumeration failed; check the Windows event log for driver problems",
         )
-    })?;
+        })?;
     let raws: Vec<RawInterface> = api
         .device_list()
         .map(|d| {

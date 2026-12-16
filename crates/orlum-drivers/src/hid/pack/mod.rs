@@ -552,7 +552,7 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
             "{} has no interface matching pack '{}'",
             h.id, pack.id
         ))
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
     })?;
     let transport = super::open_device(h, iface, &format!("'{}'", pack.id))?;
     let outputs = match transport.report_descriptor() {

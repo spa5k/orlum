@@ -127,7 +127,7 @@ pub fn generate(catalog: &Catalog) -> Result<Vec<(&'static str, String)>> {
         entries,
     };
     let mut json = serde_json::to_string_pretty(&index)
-        .map_err(|e| Error::internal(format!("cannot serialize the index: {e}")))?;
+        .map_err(|e| Error::internal("cannot serialize the index").with_source(e))?;
     json.push('\n');
 
     let mut md = String::new();

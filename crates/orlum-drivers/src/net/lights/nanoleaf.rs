@@ -39,7 +39,7 @@ pub const NON_LIGHT_SHAPES: &[u64] = &[1, 12, 16, 19, 20];
 /// Reason and hint of a Nanoleaf device without a token.
 pub fn missing_token(host: &str) -> Error {
     Error::permission_denied(format!("no token configured for the Nanoleaf at {host}"))
-        .with_reason("access_denied")
+        .with_reason(orlum_core::reason::ACCESS_DENIED)
         .with_hint(format!(
             "Nanoleaf needs a token. Hold the controller's power button for 5 to 7 seconds until \
              the lights flash, then within 30 seconds send `POST http://{host}:16021/api/v1/new`; \
@@ -169,7 +169,7 @@ impl NanoleafDevice {
         };
         let base = format!("/api/v1/{token}");
         let add_hint = |e: Error| {
-            if e.reason() == Some("access_denied") {
+            if e.reason() == Some(orlum_core::reason::ACCESS_DENIED) {
                 e.with_hint(
                     "The Nanoleaf refused the configured token. Pair again (hold the power \
                      button 5 to 7 seconds, then POST /api/v1/new) and update `token` in \
@@ -208,9 +208,10 @@ impl NanoleafDevice {
         };
         let socket = UdpSocket::bind(bind).map_err(|e| {
             Error::device_io(format!(
-                "failed to bind a UDP socket for the Nanoleaf at {}: {e}",
+                "failed to bind a UDP socket for the Nanoleaf at {}",
                 c.host
             ))
+            .with_source(e)
         })?;
         let str_of = |k: &str| {
             about[k]

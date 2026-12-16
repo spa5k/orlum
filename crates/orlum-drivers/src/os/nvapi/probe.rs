@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use orlum_core::{DeviceId, Result};
+use orlum_core::{DeviceId, Error, Result};
 
 use super::api::{GpuHandle, NvApi};
 use super::ffi::*;
@@ -85,7 +85,7 @@ pub(in crate::os) fn probe_board(api: &Arc<NvApi>, bus: u32, id: &DeviceId, illu
 }
 
 /// Read-only report of one physical GPU for `examples/nvapi-probe.rs`.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct NvapiGpuReport {
     pub name: Option<String>,
     pub pci_bus: Option<u32>,
@@ -94,9 +94,9 @@ pub struct NvapiGpuReport {
     /// The `model` the GPU device would get.
     pub model: Option<String>,
     /// One line per illumination device, or the error.
-    pub illum_devices: std::result::Result<Vec<String>, String>,
+    pub illum_devices: Result<Vec<String>>,
     /// One line per illumination zone (info and current control), or the error.
-    pub illum_zones: std::result::Result<Vec<String>, String>,
+    pub illum_zones: Result<Vec<String>>,
     /// The single-LED zones the driver would expose, by name.
     pub exposed: Vec<String>,
 }
@@ -176,28 +176,24 @@ pub fn probe() -> Result<Vec<NvapiGpuReport>> {
     let mut out = Vec::new();
     for gpu in api.gpus()? {
         let ids = api.pci_identifiers(gpu).ok();
-        let illum_devices = api
-            .illum_devices_info(gpu)
-            .map(|p| {
-                let n =
-                    (p.num_illum_devices as usize).min(NV_GPU_CLIENT_ILLUM_DEVICE_NUM_DEVICES_MAX);
-                p.devices[..n]
-                    .iter()
-                    .enumerate()
-                    .map(|(i, d)| {
-                        format!(
-                            "device {i}: {} (control mode mask {:#x})",
-                            device_type_name(d.device_type),
-                            d.ctrl_mode_mask
-                        )
-                    })
-                    .collect()
-            })
-            .map_err(|e| e.to_string());
+        let illum_devices = api.illum_devices_info(gpu).map(|p| {
+            let n = (p.num_illum_devices as usize).min(NV_GPU_CLIENT_ILLUM_DEVICE_NUM_DEVICES_MAX);
+            p.devices[..n]
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    format!(
+                        "device {i}: {} (control mode mask {:#x})",
+                        device_type_name(d.device_type),
+                        d.ctrl_mode_mask
+                    )
+                })
+                .collect()
+        });
         let info = api.illum_zones_info(gpu);
         let ctrl = api.illum_zones_control(gpu);
         let illum_zones = match (&info, &ctrl) {
-            (Err(a), Err(b)) => Err(format!("{a}; {b}")),
+            (Err(a), Err(b)) => Err(Error::new(a.code(), format!("{a}; {b}"))),
             _ => {
                 let n_info = info.as_ref().map_or(0, |i| i.num_illum_zones as usize);
                 let n_ctrl = ctrl

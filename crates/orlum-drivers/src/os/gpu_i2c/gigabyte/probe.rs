@@ -35,9 +35,6 @@ pub fn reply_ok(reply: &[u8; REPLY_LEN]) -> bool {
     reply[0] == 0x01 && matches!(reply[1], 0x01 | 0x02) && reply[2] == 0x01
 }
 
-/// Error reason of a handshake reply that does not match.
-pub const REASON_HANDSHAKE_REJECTED: &str = "handshake_rejected";
-
 /// The handshake: one 64-byte write of [`handshake_packet`], then a 4-byte read, checked with
 /// [`reply_ok`]. Sent only when the device is opened with the driver enabled. Changes no
 /// lighting.
@@ -50,7 +47,7 @@ pub fn handshake(bus: &mut dyn I2cBus) -> Result<[u8; REPLY_LEN]> {
             "the lighting controller at 0x{ADDRESS:02x} gave an unexpected handshake reply ({}); expected 01 01 01 xx or 01 02 01 xx",
             orlum_core::hex::encode_spaced(&reply)
         ))
-        .with_reason(REASON_HANDSHAKE_REJECTED));
+        .with_reason(orlum_core::reason::HANDSHAKE_REJECTED));
     }
     Ok(reply)
 }

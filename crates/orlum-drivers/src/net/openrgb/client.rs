@@ -39,7 +39,7 @@ impl std::fmt::Debug for Client {
 /// `device_io` error tagged `offline`.
 pub(crate) fn offline(message: impl Into<String>) -> Error {
     Error::device_io(message)
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
         .with_hint("Check that OpenRGB is running with its SDK server enabled.")
 }
 

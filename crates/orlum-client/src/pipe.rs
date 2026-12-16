@@ -141,7 +141,7 @@ impl Shared {
 /// Decode a JSON-RPC response value into its id and either the raw result or the mapped error.
 pub(crate) fn parse_response(value: Value) -> Result<(Option<RpcId>, Result<Value>)> {
     let resp: RpcResponse = serde_json::from_value(value)
-        .map_err(|e| Error::internal(format!("malformed response from the daemon: {e}")))?;
+        .map_err(|e| Error::internal("malformed response from the daemon").with_source(e))?;
     let result = match resp.error {
         Some(err) => Err(err.into_error()),
         None => Ok(resp.result.unwrap_or(Value::Null)),
@@ -152,20 +152,16 @@ pub(crate) fn parse_response(value: Value) -> Result<(Option<RpcId>, Result<Valu
 /// Serialize `request` as a JSON-RPC envelope with `id`, refusing payloads over 1 MiB.
 pub(crate) fn encode_request(id: i64, request: &Request) -> Result<Vec<u8>> {
     let mut envelope = serde_json::to_value(request).map_err(|e| {
-        Error::invalid_params(format!(
-            "cannot serialize {} request: {e}",
-            request.method()
-        ))
+        Error::invalid_params(format!("cannot serialize {} request", request.method()))
+            .with_source(e)
     })?;
     if let Value::Object(obj) = &mut envelope {
         obj.insert("jsonrpc".into(), Value::from(JSONRPC_VERSION));
         obj.insert("id".into(), Value::from(id));
     }
     let bytes = serde_json::to_vec(&envelope).map_err(|e| {
-        Error::invalid_params(format!(
-            "cannot serialize {} request: {e}",
-            request.method()
-        ))
+        Error::invalid_params(format!("cannot serialize {} request", request.method()))
+            .with_source(e)
     })?;
     if bytes.len() > MAX_FRAME {
         return Err(Error::invalid_params(format!(
@@ -173,7 +169,7 @@ pub(crate) fn encode_request(id: i64, request: &Request) -> Result<Vec<u8>> {
             request.method(),
             bytes.len()
         ))
-        .with_reason("frame_too_large"));
+        .with_reason(orlum_core::reason::FRAME_TOO_LARGE));
     }
     Ok(bytes)
 }
@@ -240,7 +236,7 @@ impl PipeConn {
                 "the daemon did not answer {method} within {} ms",
                 shared.request_timeout.as_millis()
             ))
-            .with_reason("timeout")
+            .with_reason(orlum_core::reason::TIMEOUT)
         };
         let deadline = tokio::time::Instant::now() + shared.request_timeout;
 
@@ -293,11 +289,11 @@ async fn reader_loop<R: AsyncRead + Unpin>(mut rd: R, shared: Arc<Shared>) {
         match read_frame_async(&mut rd).await {
             Ok(Some(buf)) => shared.dispatch(&buf),
             Ok(None) => break Closed::lost("the daemon closed the connection"),
-            Err(e) if e.reason() == Some("frame_too_large") => {
+            Err(e) if e.reason() == Some(orlum_core::reason::FRAME_TOO_LARGE) => {
                 break Closed {
                     code: ErrorCode::Internal,
                     message: format!("the daemon sent an oversized frame: {e}"),
-                    reason: Some("frame_too_large".into()),
+                    reason: Some(orlum_core::reason::FRAME_TOO_LARGE.into()),
                 };
             }
             Err(e) => break Closed::lost(format!("lost the connection to the daemon: {e}")),
@@ -339,7 +335,7 @@ pub(crate) async fn open(
                         "the daemon pipe {name} stayed busy for {} ms",
                         connect_timeout.as_millis()
                     ))
-                    .with_reason("busy")
+                    .with_reason(orlum_core::reason::BUSY)
                     .with_hint("the daemon is overloaded; retry in a moment"));
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
@@ -361,7 +357,7 @@ pub(crate) async fn open(
             }
             Err(e) => {
                 return Err(Error::daemon_unavailable(format!(
-                    "cannot open the daemon pipe {name}: {e}"
+                    "cannot open the daemon pipe {name}"
                 ))
                 .with_hint(unavailable_hint(instance))
                 .with_source(e));

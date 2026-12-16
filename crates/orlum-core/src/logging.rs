@@ -64,7 +64,7 @@ pub fn init(options: LogOptions) -> Result<LogGuard> {
         })?;
         std::fs::create_dir_all(logs_dir).map_err(|err| {
             Error::internal(format!(
-                "failed to create logs directory '{}': {err}",
+                "failed to create logs directory '{}'",
                 logs_dir.display()
             ))
             .with_source(err)
@@ -78,7 +78,7 @@ pub fn init(options: LogOptions) -> Result<LogGuard> {
             .build(logs_dir)
             .map_err(|err| {
                 Error::internal(format!(
-                    "failed to initialize rolling log appender in '{}': {err}",
+                    "failed to initialize rolling log appender in '{}'",
                     logs_dir.display()
                 ))
                 .with_source(err)
@@ -98,9 +98,7 @@ pub fn init(options: LogOptions) -> Result<LogGuard> {
         .with(console_layer)
         .with(file_layer)
         .try_init()
-        .map_err(|err| {
-            Error::internal(format!("failed to install tracing subscriber: {err}")).with_source(err)
-        })?;
+        .map_err(|err| Error::internal("failed to install tracing subscriber").with_source(err))?;
 
     if let Some((directive, err)) = bad_directive {
         tracing::warn!(

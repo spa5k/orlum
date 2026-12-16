@@ -54,10 +54,10 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 /// Lowercased image names of every running process (all sessions).
-pub(crate) fn process_names() -> Result<BTreeSet<String>, String> {
+pub(crate) fn process_names() -> orlum_core::Result<BTreeSet<String>> {
     // SAFETY: plain snapshot call; the returned handle is owned by `Handle`.
     let snap = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }
-        .map_err(|e| format!("process snapshot failed: {e}"))?;
+        .map_err(|e| orlum_core::Error::internal("process snapshot failed").with_source(e))?;
     let snap = Handle(snap);
     let mut names = BTreeSet::new();
     let mut entry = PROCESSENTRY32W {
@@ -80,11 +80,13 @@ pub(crate) fn process_names() -> Result<BTreeSet<String>, String> {
 }
 
 /// Lowercased names of every running Win32 service.
-pub(crate) fn active_services() -> Result<BTreeSet<String>, String> {
+pub(crate) fn active_services() -> orlum_core::Result<BTreeSet<String>> {
     // SAFETY: opens the local SCM with enumerate access only.
     let scm =
         unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ENUMERATE_SERVICE) }
-            .map_err(|e| format!("cannot open the service manager: {e}"))?;
+            .map_err(|e| {
+                orlum_core::Error::internal("cannot open the service manager").with_source(e)
+            })?;
     let mut names = BTreeSet::new();
     // u64 backing keeps the entry array suitably aligned.
     let mut buf: Vec<u64> = vec![0; 8 * 1024];
@@ -126,7 +128,9 @@ pub(crate) fn active_services() -> Result<BTreeSet<String>, String> {
                     buf = vec![0; want];
                 }
             }
-            Err(e) => break Err(format!("service enumeration failed: {e}")),
+            Err(e) => {
+                break Err(orlum_core::Error::internal("service enumeration failed").with_source(e));
+            }
         }
     };
     // SAFETY: closes the SCM handle opened above.

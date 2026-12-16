@@ -799,7 +799,7 @@ async fn serve(
                 }
                 Err(e) if lost(&e) => return Ok(Outcome::Lost),
                 // Another user is at the console (fast user switching): wait for our turn.
-                Err(e) if e.reason() == Some("bridge_not_console_session") => {
+                Err(e) if e.reason() == Some(orlum_core::reason::BRIDGE_NOT_CONSOLE_SESSION) => {
                     tracing::info!("this session is not the console session; waiting");
                     if pause(Duration::from_secs(5), stop).await {
                         return Ok(Outcome::Stop);
@@ -825,7 +825,7 @@ async fn serve(
         };
         match poll {
             Ok(p) => host.dispatch(p.commands, &mut results),
-            Err(e) if e.reason() == Some("bridge_not_attached") => {
+            Err(e) if e.reason() == Some(orlum_core::reason::BRIDGE_NOT_ATTACHED) => {
                 // Detached by the daemon (stale, console change): attach again.
                 attached = false;
                 host.dirty = true;
@@ -947,7 +947,7 @@ mod tests {
     #[test]
     fn bridge_thread_with_a_fake_backend() {
         let log = Arc::new(Mutex::new(Log {
-            fail_connect: Some("app_not_running"),
+            fail_connect: Some(orlum_core::reason::APP_NOT_RUNNING),
             ..Log::default()
         }));
         let inbox = Arc::new(Inbox::default());

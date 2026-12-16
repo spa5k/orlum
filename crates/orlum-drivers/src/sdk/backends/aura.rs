@@ -297,7 +297,7 @@ impl Aura {
         let offered = self.list()?;
         if offered.is_empty() {
             return Err(Error::not_found("the Aura SDK reports no device")
-                .with_reason("app_not_running")
+                .with_reason(orlum_core::reason::APP_NOT_RUNNING)
                 .with_hint("Start ASUS Armoury Crate (its Aura lighting service, LightingService) and check that an Aura Sync device is connected; the bridge retries on its own."));
         }
         // Give control back to Armoury Crate until the first frame.
@@ -660,7 +660,7 @@ mod ffi {
 
     fn not_installed(detail: &str) -> Error {
         Error::not_found(format!("the ASUS Aura SDK is not installed ({detail})"))
-            .with_reason("app_missing")
+            .with_reason(orlum_core::reason::APP_MISSING)
             .with_hint("Install ASUS Armoury Crate, or the Aura SDK \"Lighting Service\" with the HAL packages of your devices.")
     }
 
@@ -685,7 +685,7 @@ mod ffi {
             // Check path and signer before COM loads the server; the library stays loaded
             // for the life of the process (COM uses the same module).
             let lib = VendorLibrary::load(&path, SignerPolicy::Signed(SIGNERS)).map_err(|e| {
-                if e.reason() == Some("app_missing") {
+                if e.reason() == Some(orlum_core::reason::APP_MISSING) {
                     not_installed("its registered DLL is missing")
                 } else {
                     e
@@ -956,7 +956,7 @@ mod tests {
     #[test]
     fn missing_sdk_is_reported_by_open() {
         let mut b = Aura::new(Box::new(|| {
-            Err(Error::not_found("not installed").with_reason("app_missing"))
+            Err(Error::not_found("not installed").with_reason(orlum_core::reason::APP_MISSING))
         }));
         let e = b.connect().expect_err("missing");
         assert_eq!(

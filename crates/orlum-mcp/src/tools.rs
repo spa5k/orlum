@@ -236,7 +236,7 @@ pub(crate) fn fail(err: &Error, topic: Topic) -> ToolOutput {
 fn convert<T: serde::de::DeserializeOwned>(v: impl Serialize) -> Result<T> {
     serde_json::to_value(v)
         .and_then(serde_json::from_value)
-        .map_err(|e| Error::internal(format!("unexpected result shape: {e}")))
+        .map_err(|e| Error::internal("unexpected result shape").with_source(e))
 }
 
 pub(crate) fn outcomes(m: &MutationResult) -> Result<Vec<DeviceOutcomeOut>> {

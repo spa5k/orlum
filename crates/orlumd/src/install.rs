@@ -67,7 +67,7 @@ pub fn install(force: bool) -> Result<()> {
     }
 
     let exe = std::env::current_exe()
-        .map_err(|e| Error::internal(format!("cannot locate the running executable: {e}")))?;
+        .map_err(|e| Error::internal("cannot locate the running executable").with_source(e))?;
     let src_dir = exe
         .parent()
         .ok_or_else(|| Error::internal("the running executable has no parent folder"))?
@@ -271,7 +271,7 @@ fn require_elevated() -> Result<()> {
     } else {
         Err(
             Error::permission_denied("this command needs administrator rights")
-                .with_reason("not_elevated")
+                .with_reason(orlum_core::reason::NOT_ELEVATED)
                 .with_hint("rerun it from an elevated (Administrator) terminal"),
         )
     }
@@ -508,7 +508,7 @@ fn copy_binaries(
 ) -> Result<()> {
     if !install_dir.exists() {
         std::fs::create_dir_all(install_dir).map_err(|e| {
-            Error::internal(format!("cannot create {}: {e}", install_dir.display()))
+            Error::internal(format!("cannot create {}", install_dir.display())).with_source(e)
         })?;
         rollback.created_install_dir = true;
     }
@@ -525,10 +525,11 @@ fn copy_binaries(
         let existed = dst.exists();
         std::fs::copy(src, &dst).map_err(|e| {
             Error::internal(format!(
-                "cannot copy {} to {}: {e}",
+                "cannot copy {} to {}",
                 src.display(),
                 dst.display()
             ))
+            .with_source(e)
         })?;
         if !existed {
             rollback.copied.push(dst);
@@ -540,10 +541,11 @@ fn copy_binaries(
         let existed = dst.exists();
         std::fs::copy(&src_bridge, &dst).map_err(|e| {
             Error::internal(format!(
-                "cannot copy {} to {}: {e}",
+                "cannot copy {} to {}",
                 src_bridge.display(),
                 dst.display()
             ))
+            .with_source(e)
         })?;
         if !existed {
             rollback.copied.push(dst);
@@ -559,16 +561,18 @@ fn copy_binaries(
 fn create_data_dir(data_dir: &Path) -> Result<()> {
     for sub in ["profiles", "logs"] {
         let dir = data_dir.join(sub);
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| Error::internal(format!("cannot create {}: {e}", dir.display())))?;
+        std::fs::create_dir_all(&dir).map_err(|e| {
+            Error::internal(format!("cannot create {}", dir.display())).with_source(e)
+        })?;
     }
     // Folders with secrets exist from the start, so they never inherit the Users-readable
     // ACL: `apply_data_dir_acl` resets every child, so they are restricted again after it
     // (also on `install --force`, which runs this for an existing data directory).
     for sub in SECRET_DIRS {
         let dir = data_dir.join(sub);
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| Error::internal(format!("cannot create {}: {e}", dir.display())))?;
+        std::fs::create_dir_all(&dir).map_err(|e| {
+            Error::internal(format!("cannot create {}", dir.display())).with_source(e)
+        })?;
     }
     apply_data_dir_acl(data_dir)?;
     for sub in SECRET_DIRS {
@@ -712,7 +716,7 @@ fn open_env_key() -> Result<RegKey> {
     };
     status
         .ok()
-        .map_err(|e| Error::internal(format!("cannot open the machine environment key: {e}")))?;
+        .map_err(|e| Error::internal("cannot open the machine environment key").with_source(e))?;
     Ok(RegKey(key))
 }
 
@@ -737,7 +741,7 @@ fn read_path(key: &RegKey) -> Result<(String, REG_VALUE_TYPE)> {
     }
     status
         .ok()
-        .map_err(|e| Error::internal(format!("cannot read the machine Path: {e}")))?;
+        .map_err(|e| Error::internal("cannot read the machine Path").with_source(e))?;
     let mut buf = vec![0u16; (len as usize).div_ceil(2) + 1];
     let mut len = (buf.len() * 2) as u32;
     // SAFETY: `buf` has `len` writable bytes.
@@ -753,7 +757,7 @@ fn read_path(key: &RegKey) -> Result<(String, REG_VALUE_TYPE)> {
     };
     status
         .ok()
-        .map_err(|e| Error::internal(format!("cannot read the machine Path: {e}")))?;
+        .map_err(|e| Error::internal("cannot read the machine Path").with_source(e))?;
     let chars = (len as usize / 2).min(buf.len());
     let value = String::from_utf16_lossy(&buf[..chars]);
     Ok((value.trim_end_matches('\0').to_owned(), kind))
@@ -769,7 +773,7 @@ fn write_path(key: &RegKey, value: &str, kind: REG_VALUE_TYPE) -> Result<()> {
     let status = unsafe { RegSetValueExW(key.0, PCWSTR(name.as_ptr()), None, kind, Some(&data)) };
     status
         .ok()
-        .map_err(|e| Error::internal(format!("cannot write the machine Path: {e}")))
+        .map_err(|e| Error::internal("cannot write the machine Path").with_source(e))
 }
 
 fn normalize_entry(entry: &str) -> String {

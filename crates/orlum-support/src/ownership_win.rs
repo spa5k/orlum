@@ -50,7 +50,7 @@ impl HardwareOwnerGuard {
                 // SAFETY: `handle` is valid and closed once.
                 let _ = unsafe { CloseHandle(handle) };
             })
-            .map_err(|e| Error::internal(format!("cannot spawn ownership mutex thread: {e}")))?;
+            .map_err(|e| Error::internal("cannot spawn ownership mutex thread").with_source(e))?;
 
         match result_rx.recv() {
             Ok(Ok(())) => Ok(Self {
@@ -92,7 +92,8 @@ fn try_acquire_mutex() -> Result<HANDLE> {
             // SAFETY: `wide` is a NUL-terminated UTF-16 string alive for the call.
             unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(wide.as_ptr())) }
                 .map_err(|err| {
-                    Error::internal(format!("cannot open ownership mutex {MUTEX_NAME}: {err}"))
+                    Error::internal(format!("cannot open ownership mutex {MUTEX_NAME}"))
+                        .with_source(err)
                 })?
         }
         Err(e) => {

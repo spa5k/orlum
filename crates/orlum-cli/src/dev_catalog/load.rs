@@ -95,14 +95,15 @@ pub fn load(root: &Path, report: &mut Report) -> Result<Catalog> {
 
 fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
     let read = std::fs::read_dir(dir)
-        .map_err(|e| Error::internal(format!("cannot read {}: {e}", dir.display())))?;
+        .map_err(|e| Error::internal(format!("cannot read {}", dir.display())).with_source(e))?;
     for item in read {
-        let item =
-            item.map_err(|e| Error::internal(format!("cannot read {}: {e}", dir.display())))?;
+        let item = item.map_err(|e| {
+            Error::internal(format!("cannot read {}", dir.display())).with_source(e)
+        })?;
         let path = item.path();
-        let ty = item
-            .file_type()
-            .map_err(|e| Error::internal(format!("cannot read {}: {e}", path.display())))?;
+        let ty = item.file_type().map_err(|e| {
+            Error::internal(format!("cannot read {}", path.display())).with_source(e)
+        })?;
         if ty.is_dir() {
             walk(root, &path, out)?;
         } else {

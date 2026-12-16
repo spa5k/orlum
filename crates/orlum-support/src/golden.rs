@@ -66,10 +66,11 @@ pub fn export_pcap2golden(
         );
     }
     let raw = std::fs::read_to_string(&analysis_path).map_err(|e| {
-        Error::internal(format!("failed to read '{}': {e}", analysis_path.display()))
+        Error::internal(format!("failed to read '{}'", analysis_path.display())).with_source(e)
     })?;
-    let analysis: AnalysisDoc = serde_json::from_str(&raw)
-        .map_err(|e| Error::internal(format!("corrupted '{}': {e}", analysis_path.display())))?;
+    let analysis: AnalysisDoc = serde_json::from_str(&raw).map_err(|e| {
+        Error::internal(format!("corrupted '{}'", analysis_path.display())).with_source(e)
+    })?;
 
     export_from_analysis(&analysis, out_dir, force)
 }
@@ -137,15 +138,17 @@ pub fn export_from_analysis(
 
     std::fs::create_dir_all(out_dir).map_err(|e| {
         Error::internal(format!(
-            "failed to create output directory '{}': {e}",
+            "failed to create output directory '{}'",
             out_dir.display()
         ))
+        .with_source(e)
     })?;
 
     let mut written_files = Vec::with_capacity(planned.len());
     for (filename, path, content) in planned {
-        std::fs::write(&path, content.as_bytes())
-            .map_err(|e| Error::internal(format!("failed to write '{}': {e}", path.display())))?;
+        std::fs::write(&path, content.as_bytes()).map_err(|e| {
+            Error::internal(format!("failed to write '{}'", path.display())).with_source(e)
+        })?;
         written_files.push(filename);
     }
 

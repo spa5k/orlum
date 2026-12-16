@@ -1,0 +1,19 @@
+id: no-literal-reason
+valid:
+  - 'fn f() -> Error { Error::device_io("gone").with_reason(orlum_core::reason::OFFLINE) }'
+  - 'fn f(e: &Error) -> bool { e.reason() == Some(reason::QUEUE_FULL) }'
+  - 'fn f(e: &Error) -> u8 { match e.reason() { Some(reason::BUSY) => 1, _ => 0 } }'
+  - 'fn f(x: Option<&str>) -> u8 { match x { Some("turn") => 1, _ => 0 } }'
+  - 'fn f(e: &Error) -> bool { matches!(e.reason(), Some(reason::FRAME_TOO_LARGE | reason::EMPTY_FRAME)) }'
+  - 'fn t(e: &Error) { assert_eq!(e.reason(), Some("offline")); }'
+  # A field that happens to be called `reason` is not an error reason.
+  - 'fn f(c: &Link) -> &str { match (c.level, c.reason) { (None, "category") => "kind", _ => "other" } }'
+invalid:
+  - 'fn f() -> Error { Error::device_io("gone").with_reason("offline") }'
+  - 'fn f(e: &Error) -> bool { e.reason() == Some("queue_full") }'
+  - 'fn f(e: &Error) -> bool { e.reason() != Some("queue_full") }'
+  - 'fn f(reason: Option<String>) -> bool { reason.as_deref() == Some("protocol_version") }'
+  - 'fn f(e: &Error) -> u8 { match e.reason() { Some("busy") => 1, _ => 0 } }'
+  - 'fn f(e: &Error) -> u8 { match e.reason()? { "busy" => 1, _ => 0 } }'
+  - 'fn f(reason: &str) -> u8 { match reason { "busy" => 1, _ => 0 } }'
+  - 'fn f(e: &Error) -> bool { matches!(e.reason(), Some("frame_too_large" | "empty_frame")) }'

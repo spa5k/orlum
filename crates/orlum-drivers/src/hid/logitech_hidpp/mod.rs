@@ -105,7 +105,7 @@ impl Detector for LogitechHidppDetector {
             .ok_or_else(|| Error::internal("logitech_hidpp: not a HID candidate"))?;
         let iface = long_interface(h).ok_or_else(|| {
             Error::unsupported(format!("{} has no HID++ long-report collection", h.id))
-                .with_reason("unsupported")
+                .with_reason(orlum_core::reason::UNSUPPORTED)
         })?;
         let transport = open_device(h, iface, "HID++")?;
         let device = HidppDevice::open(Box::new(transport), &Meta::from_candidate(h))?;

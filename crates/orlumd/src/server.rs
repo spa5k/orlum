@@ -50,12 +50,12 @@ impl PipeListener {
                 Error::permission_denied(format!(
                     "the pipe name {name} is already taken by another process"
                 ))
-                .with_reason("pipe_name_taken")
+                .with_reason(orlum_core::reason::PIPE_NAME_TAKEN)
                 .with_hint(
                     "another process created the Orlum pipe; stop it and start the daemon again",
                 )
             } else {
-                Error::internal(format!("cannot create the pipe {name}: {e}")).with_source(e)
+                Error::internal(format!("cannot create the pipe {name}")).with_source(e)
             }
         })?;
         Ok((listener, first))
@@ -151,7 +151,7 @@ pub async fn accept_loop(
 
 async fn reject(mut pipe: NamedPipeServer) {
     let err = Error::internal("too many clients are connected to the daemon")
-        .with_reason("too_many_clients");
+        .with_reason(orlum_core::reason::TOO_MANY_CLIENTS);
     let _ = write_frame_async(&mut pipe, &encode_response(None, &Err(err))).await;
     // Dropping closes the handle; the client can still read the buffered response.
 }
@@ -200,7 +200,7 @@ async fn serve(
             frame = frx.recv() => match frame {
                 None | Some(Ok(None)) => Step::Close,
                 Some(Err(e)) => {
-                    if matches!(e.reason(), Some("frame_too_large" | "empty_frame")) {
+                    if matches!(e.reason(), Some(orlum_core::reason::FRAME_TOO_LARGE | orlum_core::reason::EMPTY_FRAME)) {
                         tracing::debug!(reason = e.reason(), "frame error; closing connection");
                         let _ = write_frame_async(&mut wr, &encode_response(None, &Err(e))).await;
                     }
@@ -249,7 +249,12 @@ async fn handle_frame(
         Ok((Some(id), req)) => (Some(id), req),
         // Client notifications (no id) are ignored.
         Ok((None, _)) => return Step::Ignore,
-        Err((None, e)) if !matches!(e.reason(), Some("parse_error" | "invalid_request")) => {
+        Err((None, e))
+            if !matches!(
+                e.reason(),
+                Some(orlum_core::reason::PARSE_ERROR | orlum_core::reason::INVALID_REQUEST)
+            ) =>
+        {
             return Step::Ignore;
         }
         Err((id, e)) => return Step::Reply(encode_response(id, &Err(e))),

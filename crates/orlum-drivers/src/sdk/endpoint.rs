@@ -57,7 +57,7 @@ pub fn require_loopback(address: &str) -> Result<()> {
         _ => Err(Error::invalid_params(
             "the vendor application named an address that is not on this computer; nothing was sent",
         )
-        .with_reason("not_loopback")
+        .with_reason(orlum_core::reason::NOT_LOOPBACK)
         .with_hint("Restart the vendor application. Orlum talks to vendor SDKs on this computer only.")),
     }
 }
@@ -67,9 +67,6 @@ pub fn require_loopback(address: &str) -> Result<()> {
 pub const CONNECT_TIMEOUT: Duration = Duration::from_millis(1000);
 /// Overall timeout of one [`LocalHttp`] request (connect, send, answer).
 pub const REQUEST_TIMEOUT: Duration = Duration::from_millis(2500);
-
-/// Reason of a [`LocalHttp`] error where nothing answered (refused, reset or timed out).
-pub const UNREACHABLE: &str = "unreachable";
 
 /// HTTP method of a [`LocalHttp`] request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,9 +91,7 @@ impl Reply {
             return Ok(serde_json::Value::Null);
         }
         serde_json::from_str(&self.body).map_err(|e| {
-            Error::device_io(format!(
-                "the vendor application answered with invalid JSON: {e}"
-            ))
+            Error::device_io("the vendor application answered with invalid JSON").with_source(e)
         })
     }
 }
@@ -144,7 +139,7 @@ impl LocalHttp {
             return Err(Error::invalid_params(format!(
                 "the vendor service URL {url} is not plain http on this computer"
             ))
-            .with_reason("not_loopback"));
+            .with_reason(orlum_core::reason::NOT_LOOPBACK));
         }
         let text = body.map(serde_json::Value::to_string);
         let result = match (method, text) {
@@ -174,7 +169,8 @@ impl LocalHttp {
 }
 
 fn unreachable(url: &str, e: &ureq::Error) -> Error {
-    Error::device_io(format!("no answer from {url}: {e}")).with_reason(UNREACHABLE)
+    Error::device_io(format!("no answer from {url}: {e}"))
+        .with_reason(orlum_core::reason::UNREACHABLE)
 }
 
 /// A scripted HTTP/1.1 server on 127.0.0.1 with an OS-assigned port, for the HTTP
@@ -300,7 +296,7 @@ mod tests {
         let e = http
             .call(Method::Get, &format!("http://127.0.0.1:{port}/"), None)
             .expect_err("closed");
-        assert_eq!(e.reason(), Some(UNREACHABLE));
+        assert_eq!(e.reason(), Some(orlum_core::reason::UNREACHABLE));
     }
 
     #[test]

@@ -374,7 +374,7 @@ const ELEVATED_HINT: &str = " This bridge host runs as administrator: iCUE must 
 
 fn session_lost(what: &str) -> Error {
     Error::device_io(format!("{what}: the iCUE session was lost"))
-        .with_reason("app_not_running")
+        .with_reason(orlum_core::reason::APP_NOT_RUNNING)
         .with_hint("iCUE disconnects SDK programs while Windows is locked, over Remote Desktop, when iCUE closes, and when only one of iCUE and the bridge runs as administrator. The bridge reconnects on its own.")
 }
 
@@ -393,12 +393,12 @@ pub fn check(code: i32, what: &str) -> Result<()> {
         CE_NO_CONTROL => Err(Error::device_io(format!(
             "{what}: another program has exclusive lighting control in iCUE"
         ))
-        .with_reason("icue_no_control")
+        .with_reason(orlum_core::reason::ICUE_NO_CONTROL)
         .with_hint("Close the other program that controls Corsair lighting; the bridge retries on its own.")),
         CE_INCOMPATIBLE_PROTOCOL => Err(Error::unsupported(format!(
             "{what}: iCUE and the iCUE SDK library speak different protocol versions"
         ))
-        .with_reason("sdk_version")
+        .with_reason(orlum_core::reason::SDK_VERSION)
         .with_hint("Update iCUE, and use iCUESDK.x64_2019.dll from the latest iCUE SDK v4 package.")),
         other => Err(Error::device_io(format!("{what} failed: {}", error_name(other)))),
     }
@@ -427,7 +427,7 @@ pub fn check_versions(d: &CorsairSessionDetails) -> Result<()> {
             "iCUE SDK library version {} is not supported; this bridge speaks iCUE SDK v4",
             version_text(d.client_version)
         ))
-        .with_reason("sdk_version")
+        .with_reason(orlum_core::reason::SDK_VERSION)
         .with_hint(
             "Set `[bridges.icue] library` to iCUESDK.x64_2019.dll from an iCUE SDK v4 package.",
         ));
@@ -438,7 +438,7 @@ pub fn check_versions(d: &CorsairSessionDetails) -> Result<()> {
             "iCUE {} is older than 4.31, the first version with SDK v4 support",
             version_text(host)
         ))
-        .with_reason("sdk_version")
+        .with_reason(orlum_core::reason::SDK_VERSION)
         .with_hint("Update Corsair iCUE."));
     }
     Ok(())
@@ -499,7 +499,7 @@ impl Icue {
             hint.push_str(ELEVATED_HINT);
         }
         Error::device_io(message)
-            .with_reason("app_not_running")
+            .with_reason(orlum_core::reason::APP_NOT_RUNNING)
             .with_hint(hint)
     }
 
@@ -510,7 +510,7 @@ impl Icue {
                 return Err(Error::permission_denied(
                     "iCUE refused the connection: third-party control is switched off",
                 )
-                .with_reason("sdk_disabled")
+                .with_reason(orlum_core::reason::SDK_DISABLED)
                 .with_hint("Turn on \"Enable SDK\" (third-party control) in the iCUE settings."));
             }
             CSS_TIMEOUT => {
@@ -598,11 +598,11 @@ impl SdkBackend for Icue {
         self.disconnect();
         let Some(path) = self.opts.library.clone() else {
             return Err(Error::not_found("the iCUE SDK library is not set")
-                .with_reason("app_missing")
+                .with_reason(orlum_core::reason::APP_MISSING)
                 .with_hint("Download the iCUE SDK v4 from Corsair (github.com/CorsairOfficial/cue-sdk) and set `[bridges.icue] library = 'C:\\...\\iCUESDK.x64_2019.dll'` in config.toml; Orlum does not ship Corsair's library."));
         };
         let mut api = (self.open)(&path).map_err(|e| {
-            if e.reason() == Some("app_missing") && e.hint().is_none() {
+            if e.reason() == Some(orlum_core::reason::APP_MISSING) && e.hint().is_none() {
                 e.with_hint("Check `[bridges.icue] library` in config.toml: it must name iCUESDK.x64_2019.dll from the iCUE SDK v4 package.")
             } else {
                 e

@@ -30,7 +30,7 @@ impl Engine {
             return Err(Error::permission_denied(
                 "changing a zone's LED count needs an elevated Administrators terminal while Orlum runs as a service",
             )
-            .with_reason("not_elevated")
+            .with_reason(orlum_core::reason::NOT_ELEVATED)
             .with_hint("Run this from an elevated terminal (Run as administrator)."));
         }
 
@@ -74,7 +74,7 @@ impl Engine {
                         range.start(),
                         range.end()
                     ))
-                    .with_reason("out_of_range")
+                    .with_reason(orlum_core::reason::OUT_OF_RANGE)
                     .with_hint(format!(
                         "Zone '{name}' takes {} to {} LEDs.",
                         range.start(),
@@ -156,7 +156,7 @@ impl Engine {
                         hint: None,
                     }),
                 },
-                Err(e) if e.reason() == Some("queue_full") => return Err(e),
+                Err(e) if e.reason() == Some(orlum_core::reason::QUEUE_FULL) => return Err(e),
                 Err(_) => warnings.push(offline()),
             }
         }

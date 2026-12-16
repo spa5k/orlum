@@ -132,7 +132,7 @@ fn run_service() -> Result<()> {
         }
     };
     let handle = service_control_handler::register(SERVICE_NAME, handler).map_err(|e| {
-        Error::internal(format!("cannot register the service control handler: {e}"))
+        Error::internal("cannot register the service control handler").with_source(e)
     })?;
     report(
         &handle,

@@ -216,13 +216,11 @@ pub fn analyze_session(
             .map_err(|e| Error::internal(format!("failed to serialize analysis.json: {e}")))?
     );
     std::fs::write(&analysis_path, analysis_json.as_bytes()).map_err(|e| {
-        Error::internal(format!(
-            "failed to write '{}': {e}",
-            analysis_path.display()
-        ))
+        Error::internal(format!("failed to write '{}'", analysis_path.display())).with_source(e)
     })?;
-    std::fs::write(&notes_path, notes_md.as_bytes())
-        .map_err(|e| Error::internal(format!("failed to write '{}': {e}", notes_path.display())))?;
+    std::fs::write(&notes_path, notes_md.as_bytes()).map_err(|e| {
+        Error::internal(format!("failed to write '{}'", notes_path.display())).with_source(e)
+    })?;
 
     Ok(AnalyzeResult {
         session_id: meta.session_id,
