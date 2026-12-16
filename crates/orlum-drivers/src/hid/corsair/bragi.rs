@@ -816,7 +816,7 @@ impl Drop for BragiDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hid::corsair::test_util::{Shared, candidate, hid as hid_of, report};
+    use crate::test_util::{Shared, candidate, hid as hid_of, report};
 
     fn rgb(r: u8, g: u8, b: u8) -> Rgb {
         Rgb { r, g, b }

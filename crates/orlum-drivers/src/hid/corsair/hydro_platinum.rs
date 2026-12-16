@@ -511,7 +511,7 @@ impl Drop for HydroPlatinumDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hid::corsair::test_util::{Shared, candidate, hid as hid_of, report};
+    use crate::test_util::{Shared, candidate, hid as hid_of, report};
 
     /// A 64-byte reply (no report id); firmware 1.1.15 in bytes 2..4.
     fn reply() -> Vec<u8> {

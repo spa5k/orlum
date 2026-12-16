@@ -483,7 +483,7 @@ impl Drop for CommanderCoreDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hid::corsair::test_util::{Shared, candidate, hid as hid_of, report};
+    use crate::test_util::{Shared, candidate, hid as hid_of, report};
 
     /// A 96-byte reply (no report id) echoing `cmd` with `data` from byte 3.
     fn reply(cmd: u8, data: &[u8]) -> Vec<u8> {
