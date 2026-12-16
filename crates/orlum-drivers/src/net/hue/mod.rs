@@ -247,7 +247,7 @@ pub(crate) struct HueScan {
     opts: NetOpts,
     cache: Mutex<HashMap<String, Vec<HueCandidate>>>,
     unreachable: Mutex<HashSet<String>>,
-    _mdns: Option<discovery::MdnsWatch>,
+    _mdns: Option<crate::net::mdns::Browse>,
 }
 
 impl HueScan {

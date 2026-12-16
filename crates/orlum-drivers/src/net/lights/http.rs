@@ -9,6 +9,7 @@ use orlum_core::{Error, Result};
 use serde_json::Value;
 
 use super::{Vendor, offline};
+use crate::net::http_util;
 
 /// Timeout of each request.
 pub const HTTP_TIMEOUT: Duration = Duration::from_secs(2);
@@ -51,25 +52,16 @@ pub struct UreqJsonHttp {
 
 impl UreqJsonHttp {
     pub fn new() -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(HTTP_TIMEOUT))
-            .build();
         Self {
-            agent: config.into(),
+            agent: http_util::agent(HTTP_TIMEOUT),
         }
     }
 
     fn map_err(vendor: Vendor, host: &str, err: ureq::Error) -> Error {
         match err {
-            ureq::Error::StatusCode(code @ (401 | 403)) => Error::permission_denied(format!(
-                "{} light at {host} refused the request (HTTP {code})",
-                vendor.name()
-            ))
-            .with_reason("access_denied"),
-            ureq::Error::StatusCode(code) => Error::device_io(format!(
-                "{} light at {host} returned HTTP status {code}",
-                vendor.name()
-            )),
+            ureq::Error::StatusCode(code) => {
+                http_util::auth_status_error(&format!("{} light at {host}", vendor.name()), code)
+            }
             other => offline(vendor, host, other),
         }
     }

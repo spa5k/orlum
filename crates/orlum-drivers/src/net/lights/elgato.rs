@@ -15,9 +15,9 @@ use orlum_core::{
 use serde_json::{Value, json};
 
 use super::http::JsonHttp;
-use super::mdns::host_of;
 use super::{BUS, Found, NetLightCandidate, RateLimiter, Vendor, pick_name, ten_per_second};
 use crate::net::http::normalize_mac;
+use crate::net::mdns::host_of;
 use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "elgato";
