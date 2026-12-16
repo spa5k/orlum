@@ -108,7 +108,7 @@ public sealed partial class DeviceHeader : UserControl
         var (title, value) = status != DeviceStatus.Ok ? ("Status", DeviceNotice.StatusWords(status, device.Kind, id))
             : linkDown ? (DeviceWording.OffWords(device.Kind), "Receiver connected")
             : ("Connected", connection is { HasValue: true } ? connection.DisplayValue : "Ready to use");
-        SetFact("status", status == DeviceStatus.Ok ? "" : Glyphs.Warning, title, value,
+        SetFact("status", status != DeviceStatus.Ok ? Glyphs.Warning : linkDown ? Glyphs.Power : "", title, value,
             linkDown ? StatusKind.Neutral : DeviceNotice.StatusKindFor(status));
 
         var battery = App.Properties.GetEntry(id, PropertyIds.BatteryLevel);
