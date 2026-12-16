@@ -221,10 +221,9 @@ impl Engine {
             warnings.push(Warning {
                 code: "restart_required".to_owned(),
                 message: format!("'{name}' takes full effect after Orlum restarts"),
-                hint: Some(
-                    "Run `Restart-Service Orlum` in an elevated PowerShell, or restart Windows."
-                        .to_owned(),
-                ),
+                hint: (self.mode == crate::engine::HostMode::Service).then(|| {
+                    "Run `orlumd stop`, then `orlumd start`, from an elevated terminal.".to_owned()
+                }),
             });
         }
         Ok(DriversSetResult {

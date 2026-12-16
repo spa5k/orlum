@@ -41,7 +41,14 @@ when it was written from protocol notes only. Experimental drivers never open a 
 you switch them on. Until then, a device one of them recognises is listed with status
 `unsupported` and a hint that names the driver; nothing is sent to it.
 
-Switch drivers on in `config.toml` and restart Orlum:
+Switch one on from an elevated terminal. It works at once, without a restart:
+
+```sh
+orlum driver enable razer_chroma_ext
+orlum driver disable razer_chroma_ext
+```
+
+The choice is saved in `config.toml`. You can also edit it there and restart Orlum:
 
 ```toml
 [drivers]
@@ -89,18 +96,18 @@ the memory, where a wrong write can damage a module. Orlum therefore:
   `pawnio_modules_missing` with a hint and does nothing. Orlum never installs PawnIO;
 - scans with reads only, at the addresses known for lighting controllers, and never writes
   to SPD or paging addresses, nor to DDR5 module ranges unless the machine is positively DDR4;
-- opens a controller only for a driver you list by name under `[drivers] enable`;
+- opens a controller only for a driver you switch on by name (`orlum driver enable ene_smbus`);
   `experimental = true` does not switch SMBus drivers on;
 - refuses to write while another lighting or SMBus tool is running.
 
 ```toml
 [smbus]
-enabled = true          # read-only scan; add the driver name under [drivers] enable to light
+enabled = true          # read-only scan; then `orlum driver enable <driver>` to light
 # allow_remap = false   # let ene_smbus give each module its own address (DDR4 only)
 # piix4_aux_port = false
 
 [hue]
-enabled = true          # also needs "hue" under [drivers] enable
+enabled = true          # also needs `orlum driver enable hue`
 # [[hue.bridge]]
 # host = "192.168.1.20"
 ```
@@ -120,7 +127,7 @@ bridge host, does it: run `orlum bridge run`, or `orlum bridge autostart enable`
 See [cli.md](cli.md#sdk-bridges) for the steps.
 
 **None of the bridges has been tested against the vendor software yet.** All are experimental
-and off until their driver is listed under `[drivers] enable`.
+and off until you switch their driver on with `orlum driver enable <driver>` and restart Orlum.
 
 | Driver | Vendor app that must be running | Extra setup | Devices you get |
 | --- | --- | --- | --- |

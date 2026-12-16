@@ -54,7 +54,7 @@ impl BridgeSpec {
         match state {
             BridgeState::Ok => None,
             BridgeState::Disabled => Some(format!(
-                "Add \"{driver}\" to `[drivers] enable` in config.toml and restart Orlum to use the {name} bridge."
+                "Run `orlum driver enable {driver}` as administrator and restart Orlum to use the {name} bridge."
             )),
             BridgeState::NoHost => Some(NO_HOST_HINT.to_owned()),
             BridgeState::AppMissing => Some(format!(
@@ -226,7 +226,7 @@ mod tests {
         let icue = spec("icue", false).expect("icue");
         assert!(
             icue.hint(BridgeState::Disabled)
-                .is_some_and(|h| h.contains("\"sdk_icue\""))
+                .is_some_and(|h| h.contains("orlum driver enable sdk_icue"))
         );
         assert!(
             icue.hint(BridgeState::AppMissing)

@@ -733,6 +733,14 @@ orlum zone resize <device-id> "<zone>" --default   # back to the driver default
 A non-elevated call against the service fails with `permission_denied`, reason
 `not_elevated` (exit 5). The new count applies immediately and is saved in `config.toml`.
 
+## Switch a driver or add a device
+
+`orlum driver enable <name>` switches on a driver that is off, and `orlum pack try <file>` runs a
+protocol pack for ten minutes. Both work without a restart. There is **no MCP tool** for them, on
+purpose: they let untested code talk to hardware, and against the Windows service they need an
+elevated terminal. Give the user the command. The `orlum-add-device` skill (`orlum skill install`)
+has the whole path; the commands are in [cli.md](cli.md#drivers-and-protocol-packs).
+
 ## Troubleshooting
 
 - **Service not running (`daemon_unavailable`, exit `4`):** Run `orlum daemon status` to check connectivity. Ask the user to start the service (`orlumd start`) or install it (`orlumd install`) from an elevated prompt. If no service is installed, use `--standalone` (`orlum mcp --standalone`), or `orlumd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`).

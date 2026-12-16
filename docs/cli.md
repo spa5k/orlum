@@ -279,6 +279,48 @@ driver default. A count is chosen in this order: `[zones."<device-id>"]`, the ol
 `[hid.msi_mysticlight]` section, the driver default, then what the controller reports. A saved
 count outside the zone's range is clamped and `daemon status` shows a `config_invalid` warning.
 
+## Drivers and protocol packs
+
+Orlum has drivers that nobody has tried on the real device yet. They are off until you switch
+them on.
+
+| Command | Effect |
+| --- | --- |
+| `driver list [--all]` | The drivers of your connected devices and whether each is on; `--all` lists every driver of the buses that are on |
+| `driver enable <name>` | Switch a driver on |
+| `driver disable <name>` | Switch a driver off and release its devices |
+| `pack check [<path>]` | Validate [protocol pack](protocol-packs.md) files and compare their `[[example]]` vectors; needs no daemon |
+| `pack list` | Your own packs: the one on trial, then the ones you kept |
+| `pack list --built-in` | The packs built into this version, with every `vid:pid` they cover; needs no daemon |
+| `pack show <id>` | Print a built-in pack, as a starting point for a similar one; needs no daemon |
+| `pack try <file>` | Run a pack on the connected device for ten minutes |
+| `pack keep <id>` | Store the pack on trial; it loads at every start |
+| `pack remove <id>` | End a trial, or delete a kept pack |
+| `pack share <file or id>` | Write the text of an issue or pull request with the pack; sends nothing |
+
+- Changes apply at once. Only devices whose driver changes are closed and opened; the others,
+  and their effects, go on. A few drivers (Hue, network lights, SDK bridges) answer with a
+  `restart_required` warning.
+- `driver enable|disable` and `pack keep|remove` save to `[drivers]` in `config.toml`. Comments
+  and other settings in the file are kept.
+- **Elevation:** against the Windows service, `driver enable|disable` and `pack
+  try|keep|remove` need an elevated terminal, otherwise they exit 5 (`permission_denied`, reason
+  `not_elevated`) and change nothing.
+- An unknown driver or pack exits 3. `pack try` exits 2 for a pack with a problem (also when it
+  would send a report that the device does not declare), 3 when no connected device matches, and
+  9 when a driver that is on already drives the device or the id is taken. Nothing is sent in any
+  of these cases. See [Try a pack](protocol-packs.md#try-a-pack).
+- `pack try|keep|remove` need the service or `orlumd run`; with `--standalone` they exit 2 or 8.
+
+```sh
+orlum driver enable aula_sc900
+# aula_sc900 is on
+#   SC900 Pro: ok
+orlum pack try my_keyboard.toml
+orlum color "name:My Keyboard" "#ff0000"
+orlum pack keep my_keyboard
+```
+
 ## Device properties
 
 Battery, connection, pointer, button, audio and sensor settings are device properties
@@ -427,12 +469,11 @@ device.
 Every bridge is experimental and off by default. None has been confirmed against the vendor's
 software yet. To turn one on:
 
-1. Add its driver to `config.toml` and restart Orlum:
+1. Switch its driver on (`sdk_icue`, `sdk_chroma`, `sdk_logitech`, `sdk_gamesense`, `sdk_aura`
+   or `sdk_mysticlight`) from an elevated terminal with `orlum driver enable sdk_chroma`, and
+   restart Orlum. iCUE and Mystic Light also need a line in `config.toml`:
 
    ```toml
-   [drivers]
-   enable = ["sdk_chroma"]      # sdk_icue, sdk_chroma, sdk_logitech, sdk_gamesense, sdk_aura, sdk_mysticlight
-
    # Only iCUE and Mystic Light: the SDK DLL comes with the vendor's SDK download.
    # [bridges.icue]
    # library = 'C:\path\to\iCUESDK.x64_2019.dll'
@@ -476,6 +517,8 @@ offers.
 | `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names the Windows setting |
 | `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
 | `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is not allowed in `[drivers]`; the hint names the lines to add |
+| `restart_required` | `driver enable\|disable`, `pack keep\|remove` | Saved, but this driver takes full effect after a restart; the hint says how |
+| `driver_switched_off` | `pack try` | A built-in driver that is off knows this device; try that one first |
 | `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
 | `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled but no bridge host is attached; the hint names `orlum bridge run` |
 | `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
@@ -517,7 +560,7 @@ See [docs/device-support/README.md](device-support/README.md) for the user guide
 
 | Command | Level | Effect |
 | --- | --- | --- |
-| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices with the Orlum driver that matches and its status (`experimental` drivers are off until allowed in `[drivers]`), or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
+| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices with the Orlum driver that matches and its status (`experimental` drivers are off until `orlum driver enable`), or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
 | `support probe [<device> \| --vid H --pid H] [--session S] --read-reports --yes` | 1 Read | Issue read-only HID `GET_FEATURE` / `GET_INPUT` for declared report IDs only, once each, ≤ 10/s; saves `probe.json` |
 | `support session start [<device> \| --vid H --pid H] [--name SLUG]` | 0 Passive | Create a session folder with `session.json` (random per-session redaction salt) and redacted `enumerate.json` |
 | `support session list` | 0 Passive | List local support sessions and their status |
@@ -538,9 +581,7 @@ See [docs/device-support/README.md](device-support/README.md) for the user guide
 
 | Command | Effect |
 | --- | --- |
-| `dev pack check [<path>]` | Validate protocol pack files and compare their `[[example]]` vectors (see [protocol-packs.md](protocol-packs.md)); works anywhere |
-| `dev pack list` | The protocol packs built into this version, with every `vid:pid` they cover; works anywhere |
-| `dev pack show <id>` | Print a built-in pack, as a starting point for a similar one; works anywhere |
+| `dev pack check\|list\|show` | Older name of `pack check`, `pack list --built-in` and `pack show` |
 | `dev pcap2golden <session> --out <dir> [--force]` | Export one `orlum.golden.v1` file per `normal` mark (skips `save`/`firmware` marks with warnings; refuses traversal or overwrite without `--force`) |
 | `dev new-driver <name> --from <session> --repo <checkout> [--force]` | Scaffold a draft HID driver under `crates/orlum-drivers/src/hid/<name>/` and `docs/protocols/<vendor>-<model>.md` with SPDX headers, `// CANDIDATE:` markers, `unsupported` status, and `HID_DETECTORS` untouched |
 

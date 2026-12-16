@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use orlum_core::{Error, Result};
+use orlum_drivers::Bus;
 use orlum_drivers::hid::HidCandidate;
 use orlum_drivers::hid::pack::{self, Pack, PackTable};
-use orlum_drivers::{Bus, Candidate};
 use orlum_proto::session::CallerPrivilege;
 use orlum_proto::types::{
     ClientInfo, PackEntry, PackResult, PackState, PacksListResult, PacksRemoveResult, Warning,
@@ -62,7 +62,11 @@ impl Engine {
             .find_map(|b| b.packs().map(|t| (b.as_ref(), t)))
             .ok_or_else(|| {
                 Error::unsupported("the HID bus is off, so protocol packs cannot run").with_hint(
-                    "Remove `hid = false` under `[buses]` in config.toml and restart Orlum.",
+                    if self.instance.is_some() {
+                        "A test instance sees no USB devices. Run the command without --instance."
+                    } else {
+                        "Remove `hid = false` under `[buses]` in config.toml and restart Orlum."
+                    },
                 )
             })
     }
@@ -213,7 +217,7 @@ impl Engine {
             switched_off: Vec::new(),
         };
         for cand in bus.scan()? {
-            let Candidate::Hid(h) = &cand else {
+            let Some(h) = cand.as_hid() else {
                 continue;
             };
             if new.find(h).is_none() {
@@ -312,7 +316,7 @@ impl Engine {
         };
         if let Err(e) = write_drivers(&self.paths.config_file(), &edit) {
             // Without the entry in config.toml the file would lie there unused.
-            let _ = std::fs::remove_file(&file);
+            std::fs::remove_file(&file).ok();
             return Err(e);
         }
         {
@@ -436,7 +440,7 @@ impl Engine {
     }
 
     fn start_trial_timer(&self, ends_at: Instant, stop: Receiver<()>) {
-        let weak = self.me.clone();
+        let weak = std::sync::Weak::clone(&self.me);
         let spawned = std::thread::Builder::new()
             .name("orlum-pack-trial".to_owned())
             .spawn(move || {

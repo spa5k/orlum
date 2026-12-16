@@ -1,6 +1,6 @@
 # Design
 
-## What happens today
+## What happened before
 
 "Add support for my keyboard", on an installed Orlum:
 
@@ -16,7 +16,7 @@ restart and three administrator steps; no for anything that needs code.
 
 ## D1. Reload without a restart
 
-`HidBus` holds `&'static [&'static dyn Detector]`, built once, and `GatedBus` holds a fixed
+`HidBus` held `&'static [&'static dyn Detector]`, built once, and `GatedBus` a fixed
 `DriverGate`. Both move behind an `RwLock` and gain one method that replaces them. The table is
 leaked today, and a reload leaks one more small table; that is bounded by what a person does by
 hand. Only packs that changed are rebuilt.
@@ -91,6 +91,25 @@ Made by the owner on 2026-12-16:
 
 Still a recommendation: a pack must name its source in `notes`. The text cannot be checked, so
 Orlum shows it to the user without pretending to verify it.
+
+## As built
+
+Where the code differs from the plan above, and why:
+
+- **The bootloader list is in `orlum-core`**, not `orlum-drivers`: `orlum-support` uses the drivers
+  only on Windows, and it needs the list everywhere.
+- **Any driver that is on refuses a trial**, not only a verified one. Two drivers on one device is
+  wrong whatever their status, and the way out is one command (`orlum driver disable`).
+- **`drivers.list` and `packs.list` were added.** Without them neither an agent nor the app can
+  show what is on.
+- **Built-in packs come before user packs** in the table, so a kept pack cannot take over a device
+  when a later version of Orlum supports it.
+- **Some drivers still need a restart** for full effect: Hue, Govee, Elgato, Nanoleaf and the SDK
+  bridges start background work from the configuration. `drivers.set` saves the choice and answers with the
+  warning `restart_required`.
+- **The app runs only the `orlum.exe` of its own installation** as administrator, never one from
+  `PATH`, where any program could have put it. Without one it shows the command to copy.
+- **Standalone mode has no trial** (`unsupported`): the process ends right after the command.
 
 ## Risks
 

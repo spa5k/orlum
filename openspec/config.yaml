@@ -422,8 +422,7 @@ context: |
     experimental drivers), `enable` ([driver name]), `disable` ([driver name]; wins,
     and applies to verified drivers too), `user_packs` (bool, default false).
   - A device that only a switched-off driver claims is published with status
-    `unsupported` and a hint naming the driver and the `[drivers]` line that enables
-    it. It is never opened. The open error reason is `experimental_disabled`.
+    `unsupported` and a hint naming the driver and the command that enables it. It is never opened. The open error reason is `experimental_disabled`.
   - A new driver whose protocol is unverified on real hardware MUST be experimental.
 
   Protocol packs:
@@ -432,7 +431,25 @@ context: |
   - The pack `id` is the driver name. User packs: `<data_root>\protocols\*.toml`,
     read only with `[drivers] user_packs = true`, always experimental.
   - Packs never contain save-to-flash, firmware or bootloader packets.
-  - CLI: `orlum dev pack check [path]` (hidden developer tool).
+  - CLI: `orlum pack check [path]` (`orlum dev pack` is the older name).
+
+  Drivers and packs at run time (add-runtime-device-packs):
+  - Methods: drivers.list {} ; drivers.set {name, enabled} returns {driver, previous,
+    warnings?} ; packs.list {} ; packs.try {content} and packs.keep {id} return {pack,
+    warnings?} ; packs.remove {id} returns {id, state}. Pack states: trial | kept.
+    Capabilities: `drivers`, `packs`.
+  - drivers.set, packs.try, packs.keep and packs.remove need elevation like
+    devices.resize_zone. packs.try takes the pack's text, never a path.
+  - They write only `[drivers]` in config.toml and `<data_root>\protocols\<id>.toml`. A
+    trial is in memory only: ten minutes, or three failed writes in a row.
+  - Only devices whose claim changed are reopened.
+  - A user pack may send only reports the matched interface declares (same id and length),
+    never to a known bootloader (`orlum_core::is_known_bootloader`), and not to a device
+    that a driver which is on already drives.
+  - Warning codes: `restart_required`, `driver_switched_off`.
+  - CLI: `orlum driver list [--all] | enable <name> | disable <name>` ; `orlum pack check |
+    list [--built-in] | show | try <file> | keep <id> | remove <id> | share <file|id>`.
+  - No MCP tools for them.
 
   Buses and config sections (broad device support):
   - New bus name `openrgb` (devices an OpenRGB SDK server exposes):

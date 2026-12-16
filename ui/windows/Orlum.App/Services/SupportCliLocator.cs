@@ -3,7 +3,7 @@
 namespace Orlum.App.Services;
 
 /// <summary>
-/// Read-only helpers for locating the installed <c>orlum</c> CLI (never executes it) and project links
+/// Read-only helpers for locating the installed <c>orlum</c> CLI (never executes it itself) and project links
 /// derived from the repository metadata in <c>Cargo.toml</c>.
 /// </summary>
 public static class SupportCliLocator
@@ -24,17 +24,9 @@ public static class SupportCliLocator
     /// </summary>
     public static string? FindCliPath()
     {
-        var baseDir = AppContext.BaseDirectory;
-        if (TryProbe(baseDir, out var beside))
+        if (FindInstalledCliPath() is { } installed)
         {
-            return beside;
-        }
-
-        var trimmed = baseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var parent = Directory.GetParent(trimmed)?.FullName;
-        if (!string.IsNullOrEmpty(parent) && TryProbe(parent, out var inParent))
-        {
-            return inParent;
+            return installed;
         }
 
         var pathEnv = Environment.GetEnvironmentVariable("PATH");
@@ -48,6 +40,25 @@ public static class SupportCliLocator
                     return onPath;
                 }
             }
+        }
+
+        return null;
+    }
+
+    /// <summary><c>orlum.exe</c> beside the app or in its install folder, never from <c>PATH</c>; otherwise null.</summary>
+    public static string? FindInstalledCliPath()
+    {
+        var baseDir = AppContext.BaseDirectory;
+        if (TryProbe(baseDir, out var beside))
+        {
+            return beside;
+        }
+
+        var trimmed = baseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parent = Directory.GetParent(trimmed)?.FullName;
+        if (!string.IsNullOrEmpty(parent) && TryProbe(parent, out var inParent))
+        {
+            return inParent;
         }
 
         return null;

@@ -19,7 +19,8 @@ namespace Orlum.App.Views;
 /// Add a device, like Windows Settings' "Add a device": one obvious "Look again" card that shows its progress and its
 /// result, then only what helps. Devices Orlum found but can't control say why and what to do; apps that get in the way
 /// are listed only when there are some; "My device isn't listed" has the things to try, and asking for support keeps
-/// its commands to copy inside an expander. Never runs a command itself.
+/// its commands to copy inside an expander. The only commands it runs are Keep and Remove for a device that was added
+/// on this PC (<c>AddDevicePage.Packs.cs</c>).
 /// </summary>
 public sealed partial class AddDevicePage : ShellPage
 {
@@ -78,6 +79,8 @@ public sealed partial class AddDevicePage : ShellPage
         _scan.Content = action;
         Body.Children.Add(_scan);
 
+        BuildPacks();
+
         AutomationProperties.SetName(_attentionList, "Found, but Orlum can't control them");
         _attention.Children.Add(new SectionHeader { Title = "Found, but Orlum can't control them" });
         _attention.Children.Add(_attentionList);
@@ -103,6 +106,7 @@ public sealed partial class AddDevicePage : ShellPage
     {
         base.OnNavigatedTo(e);
         PageLayout.RegisterSection("look-again", "Look again", _scan);
+        PageLayout.RegisterSection("added", "Added on this PC", _packsSection);
         PageLayout.RegisterSection("uncontrollable", "Found, but Orlum can't control them", _attention);
         PageLayout.RegisterSection("conflicts", "Apps that get in the way", _conflictsSection);
         PageLayout.RegisterSection("not-listed", "My device isn't listed", _notListed);
@@ -116,12 +120,14 @@ public sealed partial class AddDevicePage : ShellPage
 
         RebuildAttention();
         UpdateScan();
+        StartPacks();
         CheckConflictsAsync().SafeFireAndForget("Checking for other lighting apps");
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        StopPacks();
         App.Store.Devices.CollectionChanged -= OnDevicesChanged;
         App.Store.Refreshed -= OnRefreshed;
         App.Properties.DescriptorsChanged -= OnDescriptorsChanged;
@@ -256,6 +262,7 @@ public sealed partial class AddDevicePage : ShellPage
     private void OnCapabilitiesChanged(object? sender, EventArgs e)
     {
         Refresh();
+        LoadPacks();
         CheckConflictsAsync().SafeFireAndForget("Checking for other lighting apps");
     }
 
@@ -275,6 +282,7 @@ public sealed partial class AddDevicePage : ShellPage
         }
         RebuildAttention();
         UpdateScan();
+        LoadPacks();
     }
 
     private void RebuildAttention()

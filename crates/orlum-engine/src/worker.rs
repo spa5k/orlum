@@ -231,7 +231,7 @@ impl WorkerShared {
     }
 
     pub(crate) fn set_claim(&self, claim: ClaimId) {
-        let _ = self.claim.set(claim);
+        self.claim.set(claim).ok();
     }
 
     /// Whether `claim` is the one the device was published with.

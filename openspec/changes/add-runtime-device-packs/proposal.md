@@ -1,7 +1,8 @@
 # Proposal
 
 > Status: the owner agreed on 2026-12-16 to packs written by an agent and to keeping the
-> administrator step. Nothing here is built yet.
+> administrator step. Built the same day; not tried on a real device yet (task 4.1). What turned out
+> different from the plan is in `design.md`, "As built".
 
 ## Why
 

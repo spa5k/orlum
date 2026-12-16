@@ -895,6 +895,15 @@ impl Engine {
         self.scan_cv.notify_all();
     }
 
+    /// Drop the marks a fresh candidate got when its open told its id (`known` has its own).
+    fn forget_opening(&self, known: Option<&DeviceId>, id: &DeviceId) {
+        if known != Some(id) {
+            let mut scan = lock(&self.scan);
+            scan.opening.remove(id);
+            scan.opening_native.remove(id);
+        }
+    }
+
     /// Open one candidate; on success (or a classified failure) publish it and run its
     /// worker on this thread.
     fn open_and_run(
@@ -1018,21 +1027,13 @@ impl Engine {
                     let _ = dev.close();
                 }
                 self.finish_open(known.as_ref());
-                if known.as_ref() != Some(&id) {
-                    let mut scan = lock(&self.scan);
-                    scan.opening.remove(&id);
-                    scan.opening_native.remove(&id);
-                }
+                self.forget_opening(known.as_ref(), &id);
                 send_report(None);
                 return false;
             }
             devices.insert(id.clone(), Arc::clone(&shared));
         }
-        if known.as_ref() != Some(&id) {
-            let mut scan = lock(&self.scan);
-            scan.opening.remove(&id);
-            scan.opening_native.remove(&id);
-        }
+        self.forget_opening(known.as_ref(), &id);
         self.events.publish(Notification::DeviceAdded {
             device: shared.summary(),
         });

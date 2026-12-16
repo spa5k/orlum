@@ -5,7 +5,8 @@
 ### Requirement: Switch a driver without a restart
 `drivers.set {name, enabled}` and `orlum driver enable|disable <name>` SHALL save the choice in
 `[drivers]` of `config.toml` and apply it while the service runs. Only devices whose driver
-changes SHALL be closed or opened.
+changes SHALL be closed or opened. A driver that cannot take full effect while Orlum runs SHALL
+answer with the warning `restart_required`.
 
 #### Scenario: Turn on an experimental driver
 - **WHEN** an elevated administrator enables the driver of a device that is `unsupported`
@@ -31,13 +32,13 @@ called for it.
 
 ### Requirement: A pack may send only what the device declares
 Orlum SHALL refuse a pack when a report it can send is not declared by the matched interface with
-the same report id and length, when a verified driver claims the device, or when its `vid:pid` is
-a known bootloader. It SHALL refuse before anything is sent.
+the same report id and length, when a driver that is switched on claims the device, or when its
+`vid:pid` is a known bootloader. It SHALL refuse before anything is sent.
 
 #### Scenario: Undeclared report
 - **WHEN** a pack has a 65-byte output report and the interface declares only 33 bytes
 - **THEN** `packs.try` fails with `invalid_params`, names the report, and sends nothing
 
 #### Scenario: Device that already works
-- **WHEN** a pack names the `vid:pid` of a device with a verified driver
+- **WHEN** a pack names the `vid:pid` of a device whose driver is switched on
 - **THEN** `packs.try` fails with `already_exists` and names the driver
