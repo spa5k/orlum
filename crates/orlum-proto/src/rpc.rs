@@ -2,20 +2,12 @@
 //! JSON-RPC 2.0 envelope, two-stage request decoder, and error mapping.
 
 use orlum_core::{Error, ErrorCode};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 use crate::PROTOCOL_VERSION;
-use crate::types::{
-    ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
-    HelloParams, HueDiscoverParams, HueForarParams, HueListParams, HuePairParams, Notification,
-    OffParams, ProfilesDeleteParams, ProfilesListParams, ProfilesLoadParams, ProfilesSaveParams,
-    ProfilesSetMetaParams, PropertiesGetParams, PropertiesSetParams, Request, ResizeZoneParams,
-    Response, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, StatusParams,
-    SubscribeParams,
-};
+use crate::types::{Notification, Request, Response};
 
 /// JSON-RPC protocol version string.
 pub const JSONRPC_VERSION: &str = "2.0";
@@ -99,8 +91,8 @@ pub struct RpcNotification {
 /// Client-local errors (`daemon_unavailable`, `untrusted_server`) are never encoded on the wire
 /// and are mapped defensively to `internal` (-32603).
 pub fn rpc_error_from(err: &Error) -> RpcError {
-    let is_client_local =
-        err.code() == ErrorCode::DaemonUnavailable || err.reason() == Some("untrusted_server");
+    let is_client_local = err.code() == ErrorCode::DaemonUnavailable
+        || err.reason() == Some(orlum_core::reason::UNTRUSTED_SERVER);
 
     let wire_code = if is_client_local {
         ErrorCode::Internal
@@ -115,11 +107,14 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
     };
 
     let numeric = match reason.as_deref() {
-        Some("parse_error") => -32700,
-        Some("invalid_request" | "handshake_required" | "frame_too_large" | "empty_frame") => {
-            -32600
-        }
-        Some("method_not_found") => -32601,
+        Some(orlum_core::reason::PARSE_ERROR) => -32700,
+        Some(
+            orlum_core::reason::INVALID_REQUEST
+            | orlum_core::reason::HANDSHAKE_REQUIRED
+            | orlum_core::reason::FRAME_TOO_LARGE
+            | orlum_core::reason::EMPTY_FRAME,
+        ) => -32600,
+        Some(orlum_core::reason::METHOD_NOT_FOUND) => -32601,
         _ => match wire_code {
             ErrorCode::InvalidParams | ErrorCode::Usage => -32602,
             ErrorCode::NotFound => -32001,
@@ -134,7 +129,9 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
     };
 
     let mut extra = Map::new();
-    if wire_code == ErrorCode::Unsupported && reason.as_deref() == Some("protocol_version") {
+    if wire_code == ErrorCode::Unsupported
+        && reason.as_deref() == Some(orlum_core::reason::PROTOCOL_VERSION)
+    {
         extra.insert(
             "supported".to_owned(),
             serde_json::json!({
@@ -146,7 +143,8 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
 
     RpcError {
         code: numeric,
-        message: err.message().to_owned(),
+        // Display: the message and its attached cause (`message: cause`).
+        message: err.to_string(),
         data: RpcErrorData {
             code: wire_code,
             hint: err.hint().map(str::to_owned),
@@ -154,18 +152,6 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
             extra,
         },
     }
-}
-
-fn decode_params<T: DeserializeOwned>(
-    method: &str,
-    raw: Option<Box<RawValue>>,
-) -> Result<T, Error> {
-    let json = match raw.as_deref() {
-        Some(rv) => rv.get(),
-        None => "{}",
-    };
-    serde_json::from_str(json)
-        .map_err(|e| Error::invalid_params(format!("invalid params for '{method}': {e}")))
 }
 
 /// Two-stage JSON-RPC 2.0 request decoder.
@@ -178,7 +164,8 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
     let value: Value = serde_json::from_slice(bytes).map_err(|e| {
         (
             None,
-            Error::invalid_params(format!("invalid JSON: {e}")).with_reason("parse_error"),
+            Error::invalid_params(format!("invalid JSON: {e}"))
+                .with_reason(orlum_core::reason::PARSE_ERROR),
         )
     })?;
 
@@ -188,7 +175,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
             Error::invalid_params(
                 "expected a JSON-RPC 2.0 request object (batch arrays are not supported)",
             )
-            .with_reason("invalid_request"),
+            .with_reason(orlum_core::reason::INVALID_REQUEST),
         ));
     }
 
@@ -196,14 +183,15 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         (
             None,
             Error::invalid_params(format!("invalid JSON-RPC request: {e}"))
-                .with_reason("invalid_request"),
+                .with_reason(orlum_core::reason::INVALID_REQUEST),
         )
     })?;
 
     if raw.jsonrpc != JSONRPC_VERSION {
         return Err((
             raw.id,
-            Error::invalid_params("jsonrpc field must be \"2.0\"").with_reason("invalid_request"),
+            Error::invalid_params("jsonrpc field must be \"2.0\"")
+                .with_reason(orlum_core::reason::INVALID_REQUEST),
         ));
     }
 
@@ -211,75 +199,10 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
     let method = raw.method;
     let params = raw.params;
 
-    let req = match method.as_str() {
-        "daemon.hello" => decode_params::<HelloParams>(&method, params).map(Request::Hello),
-        "daemon.status" => decode_params::<StatusParams>(&method, params).map(Request::Status),
-        "devices.list" => {
-            decode_params::<DevicesListParams>(&method, params).map(Request::DevicesList)
-        }
-        "devices.get" => {
-            decode_params::<DevicesGetParams>(&method, params).map(Request::DevicesGet)
-        }
-        "devices.rescan" => {
-            decode_params::<DevicesRescanParams>(&method, params).map(Request::DevicesRescan)
-        }
-        "devices.resize_zone" => {
-            decode_params::<ResizeZoneParams>(&method, params).map(Request::DevicesResizeZone)
-        }
-        "state.get" => decode_params::<StateGetParams>(&method, params).map(Request::StateGet),
-        "state.set_color" => {
-            decode_params::<SetColorParams>(&method, params).map(Request::StateSetColor)
-        }
-        "state.set_mode" => {
-            decode_params::<SetModeParams>(&method, params).map(Request::StateSetMode)
-        }
-        "state.set_effect" => {
-            decode_params::<SetEffectParams>(&method, params).map(Request::StateSetEffect)
-        }
-        "state.off" => decode_params::<OffParams>(&method, params).map(Request::StateOff),
-        "effects.list" => {
-            decode_params::<EffectsListParams>(&method, params).map(Request::EffectsList)
-        }
-        "profiles.list" => {
-            decode_params::<ProfilesListParams>(&method, params).map(Request::ProfilesList)
-        }
-        "profiles.load" => {
-            decode_params::<ProfilesLoadParams>(&method, params).map(Request::ProfilesLoad)
-        }
-        "profiles.save" => {
-            decode_params::<ProfilesSaveParams>(&method, params).map(Request::ProfilesSave)
-        }
-        "profiles.delete" => {
-            decode_params::<ProfilesDeleteParams>(&method, params).map(Request::ProfilesDelete)
-        }
-        "profiles.set_meta" => {
-            decode_params::<ProfilesSetMetaParams>(&method, params).map(Request::ProfilesSetMeta)
-        }
-        "events.subscribe" => {
-            decode_params::<SubscribeParams>(&method, params).map(Request::EventsSubscribe)
-        }
-        "diagnostics.conflicts" => {
-            decode_params::<ConflictsParams>(&method, params).map(Request::DiagnosticsConflicts)
-        }
-        "properties.get" => {
-            decode_params::<PropertiesGetParams>(&method, params).map(Request::PropertiesGet)
-        }
-        "properties.set" => {
-            decode_params::<PropertiesSetParams>(&method, params).map(Request::PropertiesSet)
-        }
-        "hue.discover" => {
-            decode_params::<HueDiscoverParams>(&method, params).map(Request::HueDiscover)
-        }
-        "hue.pair" => decode_params::<HuePairParams>(&method, params).map(Request::HuePair),
-        "hue.list" => decode_params::<HueListParams>(&method, params).map(Request::HueList),
-        "hue.forget" => decode_params::<HueForarParams>(&method, params).map(Request::HueForget),
-        "bridge.config" => decode_params(&method, params).map(Request::BridgeConfig),
-        "bridge.attach" => decode_params(&method, params).map(Request::BridgeAttach),
-        "bridge.poll" => decode_params(&method, params).map(Request::BridgePoll),
-        "bridge.status" => decode_params(&method, params).map(Request::BridgeStatus),
-        _ => Err(Error::unsupported(format!("unknown method '{method}'"))
-            .with_reason("method_not_found")),
-    };
+    let req = Request::decode_params(&method, params.as_deref()).unwrap_or_else(|| {
+        Err(Error::unsupported(format!("unknown method '{method}'"))
+            .with_reason(orlum_core::reason::METHOD_NOT_FOUND))
+    });
 
     match req {
         Ok(r) => Ok((id, r)),
@@ -333,4 +256,27 @@ pub fn encode_notification(notification: &Notification) -> Vec<u8> {
         notification,
     })
     .expect("Notification serialization cannot fail")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wire_message_carries_an_attached_cause() {
+        let err = Error::internal("cannot start the async runtime")
+            .with_source(std::io::Error::other("out of handles"))
+            .with_reason(orlum_core::reason::BUSY);
+        let rpc = rpc_error_from(&err);
+        assert_eq!(
+            rpc.message,
+            "cannot start the async runtime: out of handles"
+        );
+        assert_eq!(rpc.data.reason.as_deref(), Some("busy"));
+        let back = rpc.into_error();
+        assert_eq!(
+            back.to_string(),
+            "cannot start the async runtime: out of handles"
+        );
+    }
 }

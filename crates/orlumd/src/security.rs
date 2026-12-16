@@ -125,7 +125,7 @@ fn sddl_to_sd(sddl: &str) -> Result<PSECURITY_DESCRIPTOR> {
             None,
         )
     }
-    .map_err(|e| Error::internal(format!("invalid security descriptor {sddl:?}: {e}")))?;
+    .map_err(|e| Error::internal(format!("invalid security descriptor {sddl:?}")).with_source(e))?;
     Ok(sd)
 }
 
@@ -137,7 +137,7 @@ impl Token {
         let mut h = HANDLE::default();
         // SAFETY: GetCurrentProcess returns a pseudo handle; `h` is a valid out pointer.
         unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut h) }
-            .map_err(|e| Error::internal(format!("cannot open the process token: {e}")))?;
+            .map_err(|e| Error::internal("cannot open the process token").with_source(e))?;
         Ok(Self(h))
     }
 
@@ -161,7 +161,7 @@ impl Token {
                 &raw mut len,
             )
         }
-        .map_err(|e| Error::internal(format!("cannot query the process token: {e}")))?;
+        .map_err(|e| Error::internal("cannot query the process token").with_source(e))?;
         Ok(buf)
     }
 }
@@ -185,11 +185,11 @@ fn sid_to_string(sid: PSID) -> Result<String> {
     let mut out = PWSTR::null();
     // SAFETY: `sid` is a valid SID; `out` receives a LocalAlloc'd string freed below.
     unsafe { ConvertSidToStringSidW(sid, &raw mut out) }
-        .map_err(|e| Error::internal(format!("cannot format SID: {e}")))?;
+        .map_err(|e| Error::internal("cannot format SID").with_source(e))?;
     // SAFETY: `out` is a valid NUL-terminated string returned above.
     let s = unsafe { out.to_string() };
     free_local(out.0.cast());
-    s.map_err(|e| Error::internal(format!("invalid SID string: {e}")))
+    s.map_err(|e| Error::internal("invalid SID string").with_source(e))
 }
 
 /// Whether the process token is elevated and a member of the Administrators group.
@@ -296,7 +296,7 @@ pub fn is_admin_owned(path: &Path) -> Result<bool> {
         )
     };
     status.ok().map_err(|e| {
-        Error::internal(format!("cannot read the owner of {}: {e}", path.display()))
+        Error::internal(format!("cannot read the owner of {}", path.display())).with_source(e)
     })?;
     // SAFETY: `owner` is a valid SID inside `sd`, which is still alive.
     let trusted = unsafe {
@@ -328,7 +328,7 @@ fn apply_tree_acl(path: &Path, sddl: &str) -> Result<()> {
             )
         })
     }
-    .map_err(|e| Error::internal(format!("cannot read the data-directory descriptor: {e}")))?;
+    .map_err(|e| Error::internal("cannot read the data-directory descriptor").with_source(e))?;
 
     let path_w: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: `path_w` is NUL-terminated; `owner` and `dacl` point inside `sd`, which outlives
@@ -352,8 +352,9 @@ fn apply_tree_acl(path: &Path, sddl: &str) -> Result<()> {
     };
     status.ok().map_err(|e| {
         Error::internal(format!(
-            "cannot set the access control list on {}: {e}",
+            "cannot set the access control list on {}",
             path.display()
         ))
+        .with_source(e)
     })
 }

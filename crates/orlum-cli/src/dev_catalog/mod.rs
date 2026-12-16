@@ -26,13 +26,13 @@ use crate::output::{Output, SCHEMA_VERSION};
 const DEFAULT_DIR: &str = "assets/devices";
 
 #[derive(Debug, Args)]
-pub struct CatalogArgs {
+pub(crate) struct CatalogArgs {
     #[command(subcommand)]
     pub command: CatalogCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum CatalogCommand {
+pub(crate) enum CatalogCommand {
     /// Validate every entry, file and rule of a catalog or asset pack.
     Check {
         /// Catalog or pack folder (default: `assets/devices` in this checkout).
@@ -75,7 +75,7 @@ pub enum CatalogCommand {
 
 /// One problem (or warning) found in a catalog: `{entry, file?, field?, rule, message}`.
 #[derive(Debug, Clone, Serialize)]
-pub struct Problem {
+pub(crate) struct Problem {
     pub entry: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
@@ -103,13 +103,13 @@ impl Problem {
 
 /// Problems (fail) and warnings (pass) collected during one run.
 #[derive(Debug, Default)]
-pub struct Report {
+pub(crate) struct Report {
     pub problems: Vec<Problem>,
     pub warnings: Vec<Problem>,
 }
 
 impl Report {
-    pub fn problem(
+    pub(crate) fn problem(
         &mut self,
         entry: &str,
         file: Option<&str>,
@@ -126,7 +126,7 @@ impl Report {
         });
     }
 
-    pub fn warn(
+    pub(crate) fn warn(
         &mut self,
         entry: &str,
         file: Option<&str>,
@@ -171,14 +171,14 @@ struct IndexResult {
 }
 
 /// Run a `dev catalog` subcommand.
-pub fn run(args: CatalogArgs, out: &Output) -> Result<()> {
+pub(crate) fn run(args: CatalogArgs, out: &Output) -> Result<()> {
     match args.command {
         CatalogCommand::Check { dir } => {
             let dir = catalog_dir(dir)?;
             let mut report = Report::default();
             let catalog = load::load(&dir, &mut report)?;
             check::check(&catalog, &mut report);
-            finish_check(out, &report)?;
+            finish_check(out, &report);
             let result = CheckResult {
                 dir: display(&dir),
                 pack: catalog.pack.is_some(),
@@ -200,7 +200,7 @@ pub fn run(args: CatalogArgs, out: &Output) -> Result<()> {
             let mut report = Report::default();
             let catalog = load::load(&dir, &mut report)?;
             check::check(&catalog, &mut report);
-            finish_check(out, &report)?;
+            finish_check(out, &report);
             let files = index::generate(&catalog)?;
             let mut written = Vec::new();
             let mut unchanged = Vec::new();
@@ -220,13 +220,13 @@ pub fn run(args: CatalogArgs, out: &Output) -> Result<()> {
                     stale.problem("(catalog)", Some(name), None, "index_stale", why);
                 } else {
                     std::fs::write(&path, content).map_err(|e| {
-                        Error::internal(format!("cannot write {}: {e}", path.display()))
+                        Error::internal(format!("cannot write {}", path.display())).with_source(e)
                     })?;
                     written.push((*name).to_owned());
                 }
             }
             stale.warnings = report.warnings;
-            finish_check(out, &stale)?;
+            finish_check(out, &stale);
             let result = IndexResult {
                 dir: display(&dir),
                 written,
@@ -268,9 +268,9 @@ pub fn run(args: CatalogArgs, out: &Output) -> Result<()> {
 
 /// Print the problems and exit 2 (`invalid_params`) when there are any. With `--json` the
 /// failure envelope carries them in `error.problems`.
-fn finish_check(out: &Output, report: &Report) -> Result<()> {
+fn finish_check(out: &Output, report: &Report) {
     if report.problems.is_empty() {
-        return Ok(());
+        return;
     }
     let n = report.problems.len();
     let message = format!(
@@ -339,7 +339,7 @@ fn catalog_dir(arg: Option<PathBuf>) -> Result<PathBuf> {
         return Ok(dir);
     }
     let cwd = std::env::current_dir()
-        .map_err(|e| Error::internal(format!("cannot read the current folder: {e}")))?;
+        .map_err(|e| Error::internal("cannot read the current folder").with_source(e))?;
     for base in cwd.ancestors() {
         let candidate = base.join(DEFAULT_DIR);
         if candidate.join("catalog.schema.json").is_file() {

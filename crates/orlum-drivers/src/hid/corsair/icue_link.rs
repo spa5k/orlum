@@ -29,48 +29,49 @@
 use std::time::Duration;
 
 use orlum_core::{
-    DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings, Result, Rgb, Zone,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings,
+    Result, Rgb, Zone,
 };
 
-use super::{VID, direct_caps, find_interface, hid, traffic_lock, unsupported, with_device};
-use crate::hid::{HidCandidate, HidInterface};
+use super::{VID, direct_caps, find_interface, traffic_lock, unsupported, with_device};
+use crate::hid::{HidCandidate, HidInterface, open_device};
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len};
+use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_icue_link";
+pub(crate) const DRIVER: &str = "corsair_icue_link";
 /// iCUE LINK System Hub PID.
-pub const PID: u16 = 0x0C3F;
+pub(crate) const PID: u16 = 0x0C3F;
 /// USB interface of the vendor collection.
-pub const INTERFACE: i32 = 0;
+pub(crate) const INTERFACE: i32 = 0;
 /// Vendor usage page.
-pub const USAGE_PAGE: u16 = 0xFF42;
+pub(crate) const USAGE_PAGE: u16 = 0xFF42;
 /// Vendor usage.
-pub const USAGE: u16 = 0x0001;
+pub(crate) const USAGE: u16 = 0x0001;
 
 /// Output report length (report id included).
-pub const WRITE_LEN: usize = 513;
+pub(crate) const WRITE_LEN: usize = 513;
 /// Input report length.
-pub const READ_LEN: usize = 512;
+pub(crate) const READ_LEN: usize = 512;
 /// Largest payload chunk per write command.
-pub const MAX_CHUNK: usize = 508;
+pub(crate) const MAX_CHUNK: usize = 508;
 
-pub const CMD_OPEN_ENDPOINT: [u8; 2] = [0x0D, 0x01];
-pub const CMD_OPEN_COLOR_ENDPOINT: [u8; 2] = [0x0D, 0x00];
-pub const CMD_CLOSE_ENDPOINT: [u8; 3] = [0x05, 0x01, 0x01];
-pub const CMD_FIRMWARE: [u8; 2] = [0x02, 0x13];
-pub const CMD_SOFTWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x02];
-pub const CMD_HARDWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x01];
-pub const CMD_WRITE_COLOR: [u8; 2] = [0x06, 0x00];
-pub const CMD_WRITE_COLOR_NEXT: [u8; 2] = [0x07, 0x00];
-pub const CMD_READ: [u8; 2] = [0x08, 0x01];
+pub(crate) const CMD_OPEN_ENDPOINT: [u8; 2] = [0x0D, 0x01];
+pub(crate) const CMD_OPEN_COLOR_ENDPOINT: [u8; 2] = [0x0D, 0x00];
+pub(crate) const CMD_CLOSE_ENDPOINT: [u8; 3] = [0x05, 0x01, 0x01];
+pub(crate) const CMD_FIRMWARE: [u8; 2] = [0x02, 0x13];
+pub(crate) const CMD_SOFTWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x02];
+pub(crate) const CMD_HARDWARE_MODE: [u8; 4] = [0x01, 0x03, 0x00, 0x01];
+pub(crate) const CMD_WRITE_COLOR: [u8; 2] = [0x06, 0x00];
+pub(crate) const CMD_WRITE_COLOR_NEXT: [u8; 2] = [0x07, 0x00];
+pub(crate) const CMD_READ: [u8; 2] = [0x08, 0x01];
 
 /// Child enumeration endpoint and its data type.
-pub const ENDPOINT_DEVICES: u8 = 0x36;
-pub const DATA_TYPE_DEVICES: [u8; 2] = [0x21, 0x00];
+pub(crate) const ENDPOINT_DEVICES: u8 = 0x36;
+pub(crate) const DATA_TYPE_DEVICES: [u8; 2] = [0x21, 0x00];
 /// Colour endpoint and its data type.
-pub const ENDPOINT_COLORS: u8 = 0x22;
-pub const DATA_TYPE_COLORS: [u8; 2] = [0x12, 0x00];
+pub(crate) const ENDPOINT_COLORS: u8 = 0x22;
+pub(crate) const DATA_TYPE_COLORS: [u8; 2] = [0x12, 0x00];
 
 /// Child type of the pump LCD ring, placed after its AIO's zone.
 const TYPE_PUMP_LCD: u8 = 0x06;
@@ -81,13 +82,13 @@ const REPLY_TIMEOUT: Duration = Duration::from_millis(1000);
 const READ_RETRIES: usize = 5;
 
 /// Several 513-byte reports with replies per frame.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 /// Upstream re-sends colours after 5 s without a frame.
-pub const KEEPALIVE: Duration = Duration::from_secs(3);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(3);
 
 /// One known child type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ChildType {
+pub(crate) struct ChildType {
     pub kind: u8,
     pub model: u8,
     pub name: &'static str,
@@ -111,7 +112,7 @@ const fn child(kind: u8, model: u8, name: &'static str, leds: u16) -> ChildType 
 /// out (OpenRGB says 0 LEDs and asks for reports, OpenLinkHub says 22), and the XC7 ELITE
 /// model 1, the Commander DUO and the HX PSUs are added from OpenLinkHub's device database
 /// (protocol facts only).
-pub static CHILD_TYPES: &[ChildType] = &[
+pub(crate) static CHILD_TYPES: &[ChildType] = &[
     child(0x05, 0x02, "iCUE LINK 5000T RGB", 160),
     child(0x05, 0x01, "iCUE LINK 9000D RGB AIRFLOW", 22),
     child(0x05, 0x00, "iCUE LINK ADAPTER", 0),
@@ -152,7 +153,7 @@ pub static CHILD_TYPES: &[ChildType] = &[
 ];
 
 /// The known type for a child, if any.
-pub fn child_type(kind: u8, model: u8) -> Option<&'static ChildType> {
+pub(crate) fn child_type(kind: u8, model: u8) -> Option<&'static ChildType> {
     CHILD_TYPES
         .iter()
         .find(|c| c.kind == kind && c.model == model)
@@ -160,7 +161,7 @@ pub fn child_type(kind: u8, model: u8) -> Option<&'static ChildType> {
 
 /// One child the hub reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Child {
+pub(crate) struct Child {
     /// Channel on the hub, from 1.
     pub channel: usize,
     pub kind: u8,
@@ -168,7 +169,7 @@ pub struct Child {
 }
 
 /// Parse the reply to a read of the device endpoint (the whole 512-byte input report).
-pub fn parse_children(reply: &[u8]) -> Result<Vec<Child>> {
+pub(crate) fn parse_children(reply: &[u8]) -> Result<Vec<Child>> {
     if reply.len() < 7 || reply[4..6] != DATA_TYPE_DEVICES {
         return Err(Error::device_io(
             "the iCUE LINK hub did not answer the device list request",
@@ -205,14 +206,14 @@ pub fn parse_children(reply: &[u8]) -> Result<Vec<Child>> {
 
 /// One zone of the hub: name and LED count, in wire order.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ZonePlan {
+pub(crate) struct ZonePlan {
     pub name: String,
     pub leds: u16,
 }
 
 /// Zones for `children` in wire order. Children without LEDs get none; a pump LCD follows
 /// the first AIO's zone (and gets none without an AIO); an unknown type ends the plan.
-pub fn plan_zones(children: &[Child]) -> Vec<ZonePlan> {
+pub(crate) fn plan_zones(children: &[Child]) -> Vec<ZonePlan> {
     let zone = |c: &Child, t: &ChildType| ZonePlan {
         name: format!("{} #{}", t.name, c.channel),
         leds: t.leds,
@@ -258,20 +259,20 @@ pub fn plan_zones(children: &[Child]) -> Vec<ZonePlan> {
 }
 
 /// Colour payload: length + 2 (LE), two zero bytes, data type, RGB triplets.
-pub fn color_payload(colors: &[Rgb]) -> Result<Vec<u8>> {
+pub(crate) fn color_payload(colors: &[Rgb]) -> Result<Vec<u8>> {
     let len = u16::try_from(colors.len() * 3 + 2)
         .map_err(|_| Error::invalid_params("iCUE LINK colour payload too long"))?;
     let mut out = Vec::with_capacity(6 + colors.len() * 3);
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(&[0x00, 0x00]);
     out.extend_from_slice(&DATA_TYPE_COLORS);
-    out.extend(colors.iter().flat_map(|c| [c.r, c.g, c.b]));
+    out.extend(ChannelOrder::Rgb.pack_all(colors));
     Ok(out)
 }
 
 /// Protocol state of an opened hub.
 #[derive(Debug, Default)]
-pub struct Session {
+pub(crate) struct Session {
     pub firmware: (u8, u8, u16),
     pub children: Vec<Child>,
 }
@@ -306,7 +307,7 @@ fn read_endpoint(t: &mut dyn Transport, endpoint: u8, data_type: [u8; 2]) -> Res
 
 impl Session {
     /// Run the open sequence: firmware, software mode, child list.
-    pub fn open(t: &mut dyn Transport) -> Result<Self> {
+    pub(crate) fn open(t: &mut dyn Transport) -> Result<Self> {
         let _guard = traffic_lock();
         let fw = command(t, &CMD_FIRMWARE, &[])?;
         let mut session = Self {
@@ -320,7 +321,7 @@ impl Session {
     }
 
     /// Send one frame of colours in zone order.
-    pub fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
+    pub(crate) fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
         let payload = color_payload(colors)?;
         let _guard = traffic_lock();
         command(t, &CMD_CLOSE_ENDPOINT, &[ENDPOINT_COLORS])?;
@@ -338,7 +339,7 @@ impl Session {
     }
 
     /// Hand lighting back to the hub.
-    pub fn close(t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn close(t: &mut dyn Transport) -> Result<()> {
         let _guard = traffic_lock();
         command(t, &CMD_HARDWARE_MODE, &[])?;
         Ok(())
@@ -346,13 +347,13 @@ impl Session {
 }
 
 /// The iCUE LINK detector.
-pub static DETECTOR: ICueLinkDetector = ICueLinkDetector;
+pub(crate) static DETECTOR: ICueLinkDetector = ICueLinkDetector;
 
 /// Claims `1b1c:0c3f` on interface 0, usage page `0xFF42` usage 1.
-pub struct ICueLinkDetector;
+pub(crate) struct ICueLinkDetector;
 
 /// The vendor collection of `h`, if any.
-pub fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
     find_interface(h, INTERFACE, USAGE_PAGE, Some(USAGE))
 }
 
@@ -366,41 +367,31 @@ impl Detector for ICueLinkDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("corsair_icue_link: not a HID candidate"))?;
-        open_hid(h)
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("corsair_icue_link: not a HID candidate"))?;
+        let iface = vendor_interface(h).ok_or_else(|| {
+            unsupported(
+                format!("{} has no iCUE LINK vendor collection", h.id),
+                "expected HID interface 0, usage page 0xFF42 usage 1",
+            )
+        })?;
+        let transport = Box::new(open_device(h, iface, "iCUE LINK")?);
+        Ok(Box::new(ICueLinkDevice::open(transport, h)?))
     }
 }
 
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = vendor_interface(h).ok_or_else(|| {
-        unsupported(
-            format!("{} has no iCUE LINK vendor collection", h.id),
-            "expected HID interface 0, usage page 0xFF42 usage 1",
-        )
-    })?;
-    let transport = super::open_transport(iface, &format!("iCUE LINK interface of {}", h.id))?;
-    Ok(Box::new(ICueLinkDevice::open(transport, h)?))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "the Corsair iCUE LINK hub is only supported on Windows",
-    ))
-}
-
 /// An opened iCUE LINK System Hub.
-pub struct ICueLinkDevice {
+pub(crate) struct ICueLinkDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -409,7 +400,7 @@ pub struct ICueLinkDevice {
 
 impl ICueLinkDevice {
     /// Run the open sequence on `transport` and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         let opened = Session::open(transport.as_mut()).and_then(|session| {
             let zones = plan_zones(&session.children)
                 .into_iter()
@@ -426,22 +417,20 @@ impl ICueLinkDevice {
             }
         };
         let (major, minor, patch) = session.firmware;
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::FanHub,
-            vendor: "Corsair".into(),
-            name: "Corsair iCUE LINK System Hub".into(),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps: direct_caps(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: None,
-            firmware_version: Some(format!("{major}.{minor}.{patch}")),
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            DeviceKind::FanHub,
+            "Corsair",
+            "Corsair iCUE LINK System Hub",
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(direct_caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_firmware_version(Some(format!("{major}.{minor}.{patch}")));
         info.validate()?;
         tracing::info!(
             device_id = %h.id,
@@ -458,16 +447,6 @@ impl ICueLinkDevice {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for ICueLinkDevice {
@@ -476,7 +455,7 @@ impl Device for ICueLinkDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -487,7 +466,7 @@ impl Device for ICueLinkDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params("the iCUE LINK hub takes RGB frames"));
@@ -532,7 +511,7 @@ impl Drop for ICueLinkDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hid::corsair::test_util::{Shared, candidate, hid as hid_of, report};
+    use crate::test_util::{Shared, candidate, hid as hid_of, report};
 
     fn out(bytes: &[u8]) -> Vec<u8> {
         let mut w = vec![0x00, 0x00, 0x01];

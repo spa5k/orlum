@@ -7,61 +7,25 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use orlum_core::property::ids;
-use orlum_core::{
-    DeviceId, DeviceKind, Direction, ErrorCode, ModeSettings, ParamValue, Result, Rgb,
-};
+use orlum_core::{DeviceKind, Direction, ErrorCode, ModeSettings, ParamValue, Rgb};
 
-use super::protocol::{
-    self, ALLOWED_OPCODES, PAYLOAD_LEN, REASON_IDENTIFY_FAILED, REPORT_ID, WIRE_LEN, cmd,
-};
+use super::protocol::{self, ALLOWED_OPCODES, PAYLOAD_LEN, REPORT_ID, WIRE_LEN, cmd};
 use super::{
     DETECTOR, DEVICES, DISPLAY_NAME, DRIVER, RongyuanConfig, RongyuanDetector, RongyuanDevice,
     VENDOR, VID, lookup_device, parse_vid_pid,
 };
+use crate::hid::HidCandidate;
 use crate::hid::descriptor::ReportDescriptor;
-use crate::hid::{HidCandidate, HidInterface};
-use crate::transport::{RecordingTransport, Transport, TransportOp};
+use crate::test_util::{self, Shared};
+use crate::transport::{RecordingTransport, TransportOp};
 use crate::{Candidate, Detector, Device, Frame, Stability};
-
-/// Shares a [`RecordingTransport`] between the test and the opened device.
-struct Shared(Arc<Mutex<RecordingTransport>>);
-
-impl Transport for Shared {
-    fn write(&mut self, data: &[u8]) -> Result<usize> {
-        self.0.lock().expect("lock").write(data)
-    }
-    fn send_feature_report(&mut self, data: &[u8]) -> Result<()> {
-        self.0.lock().expect("lock").send_feature_report(data)
-    }
-    fn get_feature_report(&mut self, buf: &mut [u8]) -> Result<usize> {
-        self.0.lock().expect("lock").get_feature_report(buf)
-    }
-    fn read_timeout(&mut self, buf: &mut [u8], timeout: Duration) -> Result<usize> {
-        self.0.lock().expect("lock").read_timeout(buf, timeout)
-    }
-}
 
 fn hid_candidate(vid: u16, pid: u16, interfaces: &[(i32, u16, u16)]) -> HidCandidate {
     HidCandidate {
-        id: DeviceId::new("hid", vid, pid, "test").expect("id"),
-        vid,
-        pid,
         manufacturer: Some("Rongyuan".to_owned()),
         product: Some("Gaming Keyboard".to_owned()),
-        serial: None,
-        instance_id: "TEST".to_owned(),
         location: "port0".to_owned(),
-        interfaces: interfaces
-            .iter()
-            .map(|&(n, page, usage)| HidInterface {
-                path: format!("path-{n}-{page:04x}-{usage:04x}"),
-                interface_number: n,
-                usage_page: page,
-                usage,
-                input_reports: Vec::new(),
-                output_reports: Vec::new(),
-            })
-            .collect(),
+        ..test_util::hid_candidate(vid, pid, interfaces)
     }
 }
 
@@ -219,7 +183,7 @@ fn identify_failure_sends_nothing_further() {
     .err()
     .expect("must fail");
     assert_eq!(err.code(), ErrorCode::Unsupported);
-    assert_eq!(err.reason(), Some(REASON_IDENTIFY_FAILED));
+    assert_eq!(err.reason(), Some(orlum_core::reason::IDENTIFY_FAILED));
     assert_eq!(
         feature_sends(&rec),
         vec![expected_req.clone()],
@@ -238,7 +202,7 @@ fn identify_failure_sends_nothing_further() {
     .err()
     .expect("must fail");
     assert_eq!(err.code(), ErrorCode::Unsupported);
-    assert_eq!(err.reason(), Some(REASON_IDENTIFY_FAILED));
+    assert_eq!(err.reason(), Some(orlum_core::reason::IDENTIFY_FAILED));
     assert_eq!(feature_sends(&rec), vec![expected_req]);
 
     // Case 3: verbatim echo and ADX refusal echo are rejected.

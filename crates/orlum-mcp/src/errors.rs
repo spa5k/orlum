@@ -9,22 +9,22 @@ use crate::text::{COLOR_HINT, SELECTOR_HINT};
 
 /// What the failing call was about, to pick a fitting default hint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Topic {
+pub(crate) enum Topic {
     General,
     Color,
     Effect,
     Profile,
 }
 
-pub const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`.";
+pub(crate) const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`.";
 
-pub const UNTRUSTED_SERVER_HINT: &str = "The Orlum pipe is served by a process that is neither the Orlum service nor the current user, so nothing was sent to it. Ask the user to check for a rogue process and reinstall the service (`orlumd install --force` from an elevated prompt).";
+pub(crate) const UNTRUSTED_SERVER_HINT: &str = "The Orlum pipe is served by a process that is neither the Orlum service nor the current user, so nothing was sent to it. Ask the user to check for a rogue process and reinstall the service (`orlumd install --force` from an elevated prompt).";
 
 /// Build the JSON error object `{"ok":false,"error":{code,message,hint,...}}`.
 ///
 /// `extra_hint` (computed by the tool, e.g. the list of profiles) wins over the error's own hint,
 /// which wins over the per-code default.
-pub fn error_json(err: &Error, topic: Topic, extra_hint: Option<String>) -> Value {
+pub(crate) fn error_json(err: &Error, topic: Topic, extra_hint: Option<String>) -> Value {
     let code = err.code();
     // The CLI's usage code maps to invalid_params for agents (same exit code).
     let wire_code = if code == ErrorCode::Usage {
@@ -35,7 +35,7 @@ pub fn error_json(err: &Error, topic: Topic, extra_hint: Option<String>) -> Valu
     let hint = extra_hint.unwrap_or_else(|| hint_for(err, topic));
     let mut obj = Map::new();
     obj.insert("code".into(), json!(wire_code.as_str()));
-    obj.insert("message".into(), json!(err.message()));
+    obj.insert("message".into(), json!(err.to_string()));
     obj.insert("hint".into(), json!(hint));
     if let Some(reason) = err.reason() {
         obj.insert("reason".into(), json!(reason));
@@ -51,11 +51,11 @@ fn hint_for(err: &Error, topic: Topic) -> String {
     let own = err.hint().map(str::to_owned);
     match err.code() {
         ErrorCode::DaemonUnavailable => match err.reason() {
-            Some("timeout") => "The Orlum service is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start` from an elevated prompt.".to_owned(),
-            Some("busy") => own.unwrap_or_else(|| "The service is busy; retry in a moment.".into()),
+            Some(orlum_core::reason::TIMEOUT) => "The Orlum service is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start` from an elevated prompt.".to_owned(),
+            Some(orlum_core::reason::BUSY) => own.unwrap_or_else(|| "The service is busy; retry in a moment.".into()),
             _ => DAEMON_UNAVAILABLE_HINT.to_owned(),
         },
-        ErrorCode::PermissionDenied if err.reason() == Some("untrusted_server") => {
+        ErrorCode::PermissionDenied if err.reason() == Some(orlum_core::reason::UNTRUSTED_SERVER) => {
             UNTRUSTED_SERVER_HINT.to_owned()
         }
         ErrorCode::PermissionDenied => own.unwrap_or_else(|| {

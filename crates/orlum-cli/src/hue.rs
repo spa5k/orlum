@@ -13,7 +13,7 @@ use clap::{Args, Subcommand};
 use orlum_client::Client;
 use orlum_core::{Error, Result};
 use orlum_proto::types::{
-    HueBridge, HueDiscoverParams, HuePairParams, HuePairResult, find_hue_bridge, hue_reasons,
+    HueBridge, HueDiscoverParams, HuePairParams, HuePairResult, find_hue_bridge,
     select_unpaired_hue_bridge,
 };
 
@@ -23,13 +23,13 @@ use crate::output::Output;
 const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Args)]
-pub struct HueArgs {
+pub(crate) struct HueArgs {
     #[command(subcommand)]
     pub command: HueCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum HueCommand {
+pub(crate) enum HueCommand {
     /// Look for Philips Hue bridges on the local network.
     Discover,
 
@@ -63,7 +63,7 @@ pub enum HueCommand {
 }
 
 /// Validate arguments before anything is contacted.
-pub fn check(args: &HueArgs) -> Result<()> {
+pub(crate) fn check(args: &HueArgs) -> Result<()> {
     match &args.command {
         HueCommand::Pair { host, bridge, .. } => {
             for (flag, value) in [("host", host), ("bridge", bridge)] {
@@ -82,7 +82,7 @@ pub fn check(args: &HueArgs) -> Result<()> {
             }
             if !yes {
                 return Err(Error::invalid_params("refusing to forget a Hue bridge without --yes")
-                    .with_reason("consent_required")
+                    .with_reason(orlum_core::reason::CONSENT_REQUIRED)
                     .with_hint(
                         "Re-run with --yes. Orlum then needs a new pairing (`orlum hue pair`) before it controls this bridge again.",
                     ));
@@ -94,7 +94,7 @@ pub fn check(args: &HueArgs) -> Result<()> {
 }
 
 /// Run a `hue` subcommand against an open session.
-pub async fn run(args: HueArgs, client: &Client, out: &Output) -> Result<()> {
+pub(crate) async fn run(args: HueArgs, client: &Client, out: &Output) -> Result<()> {
     match args.command {
         HueCommand::Discover => {
             let found = client.hue_discover(HueDiscoverParams::default()).await?;
@@ -139,7 +139,8 @@ async fn pair(
     };
     if wait == 0 {
         let result = client.hue_pair(params).await?;
-        return emit_pair(&result, out);
+        emit_pair(&result, out);
+        return Ok(());
     }
 
     // Without an address, every attempt would start with a new discovery. Name the bridge
@@ -163,10 +164,13 @@ async fn pair(
     loop {
         let began = Instant::now();
         match client.hue_pair(params.clone()).await {
-            Ok(result) => return emit_pair(&result, out),
+            Ok(result) => {
+                emit_pair(&result, out);
+                return Ok(());
+            }
             // Every other failure (no bridge, ambiguity, a daemon that cannot be reached)
             // ends the command at once.
-            Err(e) if e.reason() == Some(hue_reasons::LINK_BUTTON) => {
+            Err(e) if e.reason() == Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED) => {
                 let next = began.checked_add(RETRY_INTERVAL).unwrap_or(began);
                 let wake = match deadline {
                     Some(d) if next < d => next,
@@ -192,12 +196,15 @@ fn gave_up(e: Error, wait: u64) -> Error {
         hint = format!("{own} {hint}");
     }
     Error::new(e.code(), e.message())
-        .with_reason(e.reason().unwrap_or(hue_reasons::LINK_BUTTON))
+        .with_reason(
+            e.reason()
+                .unwrap_or(orlum_core::reason::LINK_BUTTON_NOT_PRESSED),
+        )
         .with_hint(hint)
 }
 
 /// The `hue.pair` result: the envelope in `--json` mode, or one line plus its warnings.
-fn emit_pair(result: &HuePairResult, out: &Output) -> Result<()> {
+fn emit_pair(result: &HuePairResult, out: &Output) {
     out.emit(result, &result.warnings, || {
         let b = &result.bridge;
         match &b.name {
@@ -208,7 +215,6 @@ fn emit_pair(result: &HuePairResult, out: &Output) -> Result<()> {
             None => println!("Paired with Hue bridge {} at {}.", b.bridge_id, b.host),
         }
     });
-    Ok(())
 }
 
 /// `BRIDGE ID  HOST  MODEL  PAIRED  NAME`, or `empty` when there is no bridge.

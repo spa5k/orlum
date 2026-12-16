@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Dedicated OS thread hosting effect groups and pushing linear frames into engine workers
-//! (designs D1 and D2).
+//! (mvp-04-effects-profiles designs D1 and D2). The effects themselves live in
+//! `orlum-effects`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -12,11 +13,15 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use orlum_core::{DeviceId, DeviceInfo, EffectInfo, Error, LedPos, LinearRgb, ParamValue, Result};
-use orlum_engine::{EffectProvider, EffectTarget, FrameSink};
+use orlum_effects::layout::{self, Layout};
+use orlum_effects::{Effect, Registry};
 use serde_json::Value;
 
-use crate::layout::{self, Layout};
-use crate::{Effect, Registry};
+use crate::{EffectProvider, EffectTarget, FrameSink};
+
+pub mod config;
+
+pub use self::config::host_from_config;
 
 /// Default render tick rate in frames per second.
 pub const DEFAULT_FPS: u32 = 60;
@@ -96,18 +101,20 @@ impl EffectHost {
 
     /// Update the render tick rate (`1..=240`, falling back to `60` if out of range).
     pub fn set_fps(&self, fps: u32) {
-        let _ = self.cmd_tx.send(Command::SetFps(fps));
+        self.cmd_tx.send(Command::SetFps(fps)).unwrap_or_default();
     }
 
     /// Update the device layout order and rebuild all active group layouts.
     pub fn set_layout_order(&self, layout_order: Vec<DeviceId>) {
-        let _ = self.cmd_tx.send(Command::SetLayoutOrder(layout_order));
+        self.cmd_tx
+            .send(Command::SetLayoutOrder(layout_order))
+            .unwrap_or_default();
     }
 
     /// Stop the host thread and wait for it to exit. Safe to call more than once.
     pub fn shutdown(&self) {
         if !self.shutdown_requested.swap(true, Ordering::SeqCst) {
-            let _ = self.cmd_tx.send(Command::Shutdown);
+            self.cmd_tx.send(Command::Shutdown).unwrap_or_default();
         }
         let handle = self
             .thread
@@ -117,7 +124,8 @@ impl EffectHost {
         if let Some(handle) = handle
             && handle.thread().id() != std::thread::current().id()
         {
-            let _ = handle.join();
+            // A panic on the host thread was already reported by the panic hook.
+            handle.join().unwrap_or_default();
         }
     }
 
@@ -154,7 +162,7 @@ impl EffectProvider for EffectHost {
         let Some(info) = self.registry.info(effect_id) else {
             return Err(self.unknown_effect_error(effect_id));
         };
-        crate::validate(info, params)
+        orlum_effects::validate(info, params)
     }
 
     fn start(
@@ -211,7 +219,7 @@ impl EffectProvider for EffectHost {
         for (key, value) in params {
             raw.insert(key.clone(), serde_json::to_value(value).ok()?);
         }
-        let normalized = crate::validate(info, &raw).ok()?;
+        let normalized = orlum_effects::validate(info, &raw).ok()?;
         let mut effect = self.registry.create(effect_id, &normalized).ok()?;
         let samples = samples.max(1);
         let span = (samples - 1).max(1) as f32;
@@ -230,7 +238,9 @@ impl EffectProvider for EffectHost {
         if devices.is_empty() {
             return;
         }
-        let _ = self.cmd_tx.send(Command::Stop(devices.to_vec()));
+        self.cmd_tx
+            .send(Command::Stop(devices.to_vec()))
+            .unwrap_or_default();
     }
 }
 
@@ -331,11 +341,49 @@ impl EffectGroup {
             *pixel = clamp_linear(*pixel);
         }
         for (device_id, range) in &self.layout.ranges {
-            if let Some(member) = self.members.get(device_id) {
-                member.sink.submit(self.buf[range.clone()].to_vec());
+            if let Some(member) = self.members.get(device_id)
+                && let Some(colors) = self.buf.get(range.clone())
+            {
+                // The worker hands spent frames back, so this reuses their allocations.
+                let mut frame = member.sink.take_buffer();
+                frame.extend_from_slice(colors);
+                member.sink.submit(frame);
             }
         }
         render_count.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Bench support: one effect group over the given devices, rendered a tick at a time by
+/// [`TickBench::tick`] exactly as the host thread renders it. Not part of the API.
+#[doc(hidden)]
+pub struct TickBench {
+    group: EffectGroup,
+    render_count: AtomicU64,
+    at: Instant,
+}
+
+impl TickBench {
+    /// A group running `effect` over `targets`, laid out in the order given.
+    pub fn new(effect: Box<dyn Effect>, targets: Vec<(DeviceInfo, FrameSink)>) -> Self {
+        let now = Instant::now();
+        let order: Vec<DeviceId> = targets.iter().map(|(info, _)| info.id.clone()).collect();
+        let mut group = EffectGroup::new(effect, now);
+        for (info, sink) in targets {
+            group.members.insert(info.id.clone(), Member { info, sink });
+        }
+        group.rebuild_layout(&order);
+        Self {
+            group,
+            render_count: AtomicU64::new(0),
+            at: now,
+        }
+    }
+
+    /// Render the next tick (1/60 s after the last) and submit it to every device.
+    pub fn tick(&mut self) {
+        self.at += period_for_fps(DEFAULT_FPS);
+        self.group.render_at(self.at, &self.render_count);
     }
 }
 
@@ -378,7 +426,7 @@ impl HostLoop {
             if now < target {
                 let remaining = target - now;
                 if remaining > LONG_WAIT_THRESHOLD {
-                    let coarse_until = target.checked_sub(HIGH_RES_LEAD).unwrap();
+                    let coarse_until = target.checked_sub(HIGH_RES_LEAD).unwrap_or(now);
                     match self.cmd_rx.recv_deadline(coarse_until) {
                         Ok(cmd) => {
                             if self.handle_command(cmd, &mut deadline) {
@@ -445,7 +493,7 @@ impl HostLoop {
                 effect,
                 targets,
             } => {
-                self.handle_start(key, effect, targets);
+                self.handle_start(&key, effect, targets);
                 false
             }
             Command::Stop(devices) => {
@@ -472,7 +520,12 @@ impl HostLoop {
         }
     }
 
-    fn handle_start(&mut self, key: GroupKey, effect: Box<dyn Effect>, targets: Vec<EffectTarget>) {
+    fn handle_start(
+        &mut self,
+        key: &GroupKey,
+        effect: Box<dyn Effect>,
+        targets: Vec<EffectTarget>,
+    ) {
         let now = Instant::now();
         let mut departed_groups = BTreeSet::new();
         let mut fresh_members = Vec::with_capacity(targets.len());
@@ -480,7 +533,7 @@ impl HostLoop {
         for target in targets {
             let id = target.info.id.clone();
             if let Some(old_key) = self.device_to_group.get(&id)
-                && *old_key != key
+                && old_key != key
             {
                 let old_key = old_key.clone();
                 if let Some(old_group) = self.groups.get_mut(&old_key) {
@@ -512,12 +565,12 @@ impl HostLoop {
             group.members.insert(id, member);
         }
 
-        self.prune_group_inactive(&key);
-        let Some(group) = self.groups.get_mut(&key) else {
+        self.prune_group_inactive(key);
+        let Some(group) = self.groups.get_mut(key) else {
             return;
         };
         if group.members.is_empty() {
-            self.groups.remove(&key);
+            self.groups.remove(key);
             return;
         }
 
@@ -584,12 +637,18 @@ impl HostLoop {
             return false;
         }
         for id in &stale {
-            group.members.remove(id);
+            let Some(member) = group.members.remove(id) else {
+                continue;
+            };
             if self.device_to_group.get(id) == Some(key) {
                 self.device_to_group.remove(id);
             }
+            // An effect-group event, not a device event: the host knows no bus or driver.
+            // ast-grep-ignore: device-event-fields
             tracing::debug!(
                 device_id = %id,
+                bus = member.sink.bus(),
+                driver = member.sink.driver(),
                 effect_id = %key.effect_id,
                 "removed inactive device from effect group"
             );
@@ -637,7 +696,7 @@ fn normalize_fps(fps: u32) -> u32 {
 
 fn period_for_fps(fps: u32) -> Duration {
     let nanos = (1_000_000_000u128 + u128::from(fps) / 2) / u128::from(fps);
-    Duration::from_nanos(nanos as u64)
+    Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
 }
 
 fn advance_deadline(deadline: Instant, period: Duration, now: Instant) -> Instant {

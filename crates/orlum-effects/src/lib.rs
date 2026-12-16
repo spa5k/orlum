@@ -4,8 +4,6 @@
 
 mod builtin;
 mod color_math;
-pub mod config;
-pub mod host;
 pub mod layout;
 mod registry;
 mod validate;
@@ -14,7 +12,6 @@ use std::collections::BTreeMap;
 
 use orlum_core::{EffectInfo, LedPos, LinearRgb, ParamValue, Result};
 
-pub use host::EffectHost;
 pub use layout::Layout;
 pub use registry::Registry;
 pub use validate::validate;

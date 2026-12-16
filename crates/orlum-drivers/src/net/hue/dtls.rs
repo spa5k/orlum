@@ -33,7 +33,7 @@ use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
 
 /// `TLS_PSK_WITH_AES_128_GCM_SHA256`.
-pub const CIPHER_SUITE: u16 = 0x00a8;
+pub(crate) const CIPHER_SUITE: u16 = 0x00a8;
 /// `TLS_EMPTY_RENEGOTIATION_INFO_SCSV` (RFC 5746): offered, so the server may confirm that it
 /// will not renegotiate.
 pub(crate) const SCSV_RENEGOTIATION: u16 = 0x00ff;
@@ -288,10 +288,10 @@ impl Drop for Protection {
 }
 
 impl Protection {
-    pub(crate) fn new(key: &[u8; 16], iv: &[u8; 4]) -> Self {
+    pub(crate) fn new(key: &[u8; 16], iv: [u8; 4]) -> Self {
         Self {
             aead: Aes128Gcm::new_from_slice(key).expect("AES-128 takes a 16-byte key"),
-            iv: *iv,
+            iv,
         }
     }
 
@@ -608,14 +608,13 @@ fn protocol(msg: impl fmt::Display) -> Error {
 /// The error for an alert from the peer.
 pub(crate) fn alert_error(level: u8, desc: u8) -> Error {
     match desc {
-        ALERT_CLOSE_NOTIFY => {
-            Error::device_io("the peer closed the DTLS connection").with_reason("offline")
-        }
+        ALERT_CLOSE_NOTIFY => Error::device_io("the peer closed the DTLS connection")
+            .with_reason(orlum_core::reason::OFFLINE),
         ALERT_BAD_RECORD_MAC | ALERT_DECRYPT_ERROR | ALERT_UNKNOWN_PSK_IDENTITY => {
             Error::permission_denied(format!(
                 "the peer rejected the pre-shared key (DTLS alert {desc})"
             ))
-            .with_reason("access_denied")
+            .with_reason(orlum_core::reason::ACCESS_DENIED)
         }
         ALERT_HANDSHAKE_FAILURE => Error::device_io(
             "the peer ended the DTLS handshake (handshake_failure: no shared cipher suite?)",
@@ -625,14 +624,14 @@ pub(crate) fn alert_error(level: u8, desc: u8) -> Error {
 }
 
 fn io_error(what: &str, e: &std::io::Error) -> Error {
-    Error::device_io(format!("DTLS {what} failed: {e}")).with_reason("offline")
+    Error::device_io(format!("DTLS {what} failed: {e}")).with_reason(orlum_core::reason::OFFLINE)
 }
 
 // ---- Client -----------------------------------------------------------------------------
 
 /// Handshake timing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DtlsConfig {
+pub(crate) struct DtlsConfig {
     /// First retransmission timeout; doubles on each retransmission up to 60 s.
     pub initial_timeout: Duration,
     /// Give up on the handshake after this long.
@@ -759,7 +758,8 @@ impl Handshake<'_> {
                  stopped)"
             }
         };
-        Error::device_io(format!("DTLS handshake timed out: {what}")).with_reason("offline")
+        Error::device_io(format!("DTLS handshake timed out: {what}"))
+            .with_reason(orlum_core::reason::OFFLINE)
     }
 
     fn send_flight(&mut self) -> Result<()> {
@@ -815,8 +815,8 @@ impl Handshake<'_> {
             session_hash.as_deref(),
         );
         let kb = key_block(&self.master, &self.client_random, &self.server_random);
-        self.write = Some(Protection::new(&kb.client_key, &kb.client_iv));
-        self.read = Some(Protection::new(&kb.server_key, &kb.server_iv));
+        self.write = Some(Protection::new(&kb.client_key, kb.client_iv));
+        self.read = Some(Protection::new(&kb.server_key, kb.server_iv));
 
         let vd = verify_data(&self.master, b"client finished", &self.transcript);
         let fin = handshake_message(HS_FINISHED, self.send_seq, &vd);
@@ -1002,7 +1002,7 @@ impl Handshake<'_> {
             return Err(Error::permission_denied(
                 "DTLS handshake failed: the server's Finished did not verify (different key)",
             )
-            .with_reason("access_denied"));
+            .with_reason(orlum_core::reason::ACCESS_DENIED));
         }
         Ok(true)
     }
@@ -1019,7 +1019,7 @@ fn on_alert(data: &[u8]) -> Result<()> {
 }
 
 /// An established DTLS 1.2 PSK connection that sends application data.
-pub struct DtlsClient {
+pub(crate) struct DtlsClient {
     socket: UdpSocket,
     write: Protection,
     read: Protection,
@@ -1040,7 +1040,7 @@ impl fmt::Debug for DtlsClient {
 impl DtlsClient {
     /// Run the handshake over `socket`, which must already be connected to the server.
     /// `identity` is the PSK identity, `psk` the raw pre-shared key.
-    pub fn connect(
+    pub(crate) fn connect(
         socket: UdpSocket,
         identity: &[u8],
         psk: &[u8],
@@ -1054,10 +1054,10 @@ impl DtlsClient {
         }
         socket
             .peer_addr()
-            .map_err(|e| Error::internal(format!("DTLS socket is not connected: {e}")))?;
+            .map_err(|e| Error::internal("DTLS socket is not connected").with_source(e))?;
         let mut client_random = [0u8; 32];
         getrandom::fill(&mut client_random)
-            .map_err(|e| Error::internal(format!("no random numbers for DTLS: {e}")))?;
+            .map_err(|e| Error::internal("no random numbers for DTLS").with_source(e))?;
         let mut hs = Handshake {
             socket: &socket,
             identity,
@@ -1102,9 +1102,10 @@ impl DtlsClient {
 
     /// Send one application data record. A datagram the OS cannot queue right now is dropped
     /// (the stream repeats frames anyway).
-    pub fn send(&mut self, data: &[u8]) -> Result<()> {
+    pub(crate) fn send(&mut self, data: &[u8]) -> Result<()> {
         if self.closed {
-            return Err(Error::device_io("the DTLS connection is closed").with_reason("offline"));
+            return Err(Error::device_io("the DTLS connection is closed")
+                .with_reason(orlum_core::reason::OFFLINE));
         }
         if self.write_seq >= MAX_SEQ {
             return Err(Error::device_io(
@@ -1124,9 +1125,10 @@ impl DtlsClient {
 
     /// Check, without blocking, whether the server ended the connection (close_notify, a
     /// fatal alert, or an ICMP "port unreachable").
-    pub fn poll(&mut self) -> Result<()> {
+    pub(crate) fn poll(&mut self) -> Result<()> {
         if self.closed {
-            return Err(Error::device_io("the DTLS connection is closed").with_reason("offline"));
+            return Err(Error::device_io("the DTLS connection is closed")
+                .with_reason(orlum_core::reason::OFFLINE));
         }
         let mut buf = [0u8; 2048];
         for _ in 0..16 {
@@ -1154,9 +1156,8 @@ impl DtlsClient {
                     ) =>
                 {
                     self.closed = true;
-                    return Err(
-                        Error::device_io("the peer is no longer listening").with_reason("offline")
-                    );
+                    return Err(Error::device_io("the peer is no longer listening")
+                        .with_reason(orlum_core::reason::OFFLINE));
                 }
                 Err(e) => return Err(io_error("receive", &e)),
             }
@@ -1165,7 +1166,7 @@ impl DtlsClient {
     }
 
     /// Send close_notify. Later sends fail.
-    pub fn close(&mut self) -> Result<()> {
+    pub(crate) fn close(&mut self) -> Result<()> {
         if self.closed {
             return Ok(());
         }
@@ -1230,7 +1231,7 @@ mod tests {
     fn record_protection_round_trip() {
         let key = [7u8; 16];
         let iv = [1, 2, 3, 4];
-        let p = Protection::new(&key, &iv);
+        let p = Protection::new(&key, iv);
         let rec = p.seal(CT_APPLICATION_DATA, 1, 5, b"hello").unwrap();
         assert_eq!(rec.len(), RECORD_HEADER_LEN + 8 + 5 + 16);
         assert_eq!(rec[0], CT_APPLICATION_DATA);
@@ -1252,7 +1253,7 @@ mod tests {
         let mut h = r.header;
         h.seq = 6;
         assert!(p.open(&h, r.fragment).is_none());
-        let other = Protection::new(&[8u8; 16], &iv);
+        let other = Protection::new(&[8u8; 16], iv);
         assert!(other.open(&r.header, r.fragment).is_none());
     }
 
@@ -1280,7 +1281,7 @@ mod tests {
 
     #[test]
     fn key_types_do_not_print_keys() {
-        let p = Protection::new(&[0x42; 16], &[0x43; 4]);
+        let p = Protection::new(&[0x42; 16], [0x43; 4]);
         let kb = key_block(&[0x44; 48], &[1; 32], &[2; 32]);
         let s = format!("{p:?} {kb:?}");
         assert!(s.contains("redacted"));

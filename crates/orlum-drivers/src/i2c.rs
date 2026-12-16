@@ -192,9 +192,6 @@ impl<B: I2cBus + ?Sized> I2cBus for Box<B> {
     }
 }
 
-/// Error reason of a write refused by [`ReadOnly`].
-pub const REASON_READ_ONLY_BUS: &str = "read_only_bus";
-
 /// A bus view that passes reads through and refuses every write before it is sent.
 /// Detection and probe code gets the bus only through this wrapper.
 pub struct ReadOnly<'a>(pub &'a mut dyn I2cBus);
@@ -205,7 +202,7 @@ impl ReadOnly<'_> {
             "refused a {what} to 0x{addr:02x} on {}: detection is read-only",
             self.0.label()
         ))
-        .with_reason(REASON_READ_ONLY_BUS)
+        .with_reason(orlum_core::reason::READ_ONLY_BUS)
     }
 }
 
@@ -504,7 +501,8 @@ impl FakeI2c {
             .get_mut(&addr)
             .and_then(|h| h(&op))
             .ok_or_else(|| {
-                Error::device_io(format!("no acknowledge from 0x{addr:02x}")).with_reason("nack")
+                Error::device_io(format!("no acknowledge from 0x{addr:02x}"))
+                    .with_reason(orlum_core::reason::NACK)
             })
     }
 }
@@ -633,7 +631,7 @@ mod tests {
                 ro.write_block_data(0x58, 1, &[2]).unwrap_err(),
                 ro.i2c_write(0x58, &[1]).unwrap_err(),
             ] {
-                assert_eq!(e.reason(), Some(REASON_READ_ONLY_BUS));
+                assert_eq!(e.reason(), Some(orlum_core::reason::READ_ONLY_BUS));
             }
         }
         assert!(bus.writes().is_empty());

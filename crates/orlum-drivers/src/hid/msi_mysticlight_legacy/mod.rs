@@ -22,13 +22,13 @@
 //! bytes of the driven zone records and always send save byte 0. Close sends nothing.
 //! Protocol notes: docs/protocols/msi.md, family 1.
 
-pub mod boards;
-pub mod device;
-pub mod protocol;
+pub(crate) mod boards;
+pub(crate) mod device;
+pub(crate) mod protocol;
 #[cfg(test)]
 mod tests;
 
-pub use protocol::{Area, Board, Layout};
+pub(crate) use protocol::Layout;
 
 use orlum_core::{DeviceId, Error, Result};
 
@@ -37,31 +37,23 @@ use super::{HidCandidate, HidInterface};
 use crate::{Candidate, Detector, Device, Stability};
 
 /// Driver name.
-pub const DRIVER: &str = "msi_mysticlight_legacy";
+pub(crate) const DRIVER: &str = "msi_mysticlight_legacy";
 
 /// The detector (registered before [`msi_mysticlight::DETECTOR`]).
-pub static DETECTOR: LegacyDetector = LegacyDetector;
+pub(crate) static DETECTOR: LegacyDetector = LegacyDetector;
 
 /// Claims the legacy Mystic Light controllers; see the module docs.
-pub struct LegacyDetector;
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
+pub(crate) struct LegacyDetector;
 
 /// The collection upstream registers the legacy boards on: usage page `0x0001`, usage `0x00`.
-pub fn legacy_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn legacy_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces
         .iter()
         .find(|i| i.usage_page == 0x0001 && i.usage == 0x00)
 }
 
 /// Whether `h` is the common `0db0:0076` controller the verified driver also claims.
-pub fn is_common(h: &HidCandidate) -> bool {
+pub(crate) fn is_common(h: &HidCandidate) -> bool {
     h.vid == msi_mysticlight::VID && h.pid == msi_mysticlight::PID
 }
 
@@ -82,7 +74,7 @@ impl Detector for LegacyDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| {
+        c.as_hid().is_some_and(|h| {
             if legacy_interface(h).is_none() {
                 return false;
             }
@@ -95,23 +87,23 @@ impl Detector for LegacyDetector {
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h =
-            hid(c).ok_or_else(|| Error::internal("msi_mysticlight_legacy: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("msi_mysticlight_legacy: not a HID candidate"))?;
         open_hid(c, h)
     }
 }
 
 fn unsupported(message: String, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
         .with_hint(hint)
 }
 
-#[cfg(windows)]
 fn open_hid(c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
     use crate::hid::descriptor::ReportDescriptor;
     use msi_mysticlight::protocol::Variant;
@@ -122,8 +114,7 @@ fn open_hid(c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
             "the legacy Mystic Light controllers use HID usage page 0x0001 usage 0x00",
         )
     })?;
-    let what = format!("Mystic Light interface of {}", h.id);
-    let transport = crate::hid::transport::open_interface(&iface.path, &what)?;
+    let transport = super::open_device(h, iface, "Mystic Light")?;
     let variant =
         Variant::from_descriptor(&ReportDescriptor::parse(&transport.report_descriptor()?));
     let layout = match variant {
@@ -184,12 +175,4 @@ fn open_hid(c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
         "MSI Mystic Light (legacy) opened (read-only)"
     );
     Ok(Box::new(dev))
-}
-
-#[cfg(not(windows))]
-fn open_hid(_c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "MSI Mystic Light is only supported on Windows",
-    ))
 }

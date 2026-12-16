@@ -111,7 +111,7 @@ fn clean_note(s: Option<&str>) -> Option<String> {
 }
 
 fn invalid(msg: String) -> Error {
-    Error::invalid_params(msg).with_reason("bridge_limits")
+    Error::invalid_params(msg).with_reason(orlum_core::reason::BRIDGE_LIMITS)
 }
 
 /// Clean a required text field and check its length.
@@ -266,22 +266,18 @@ fn device(spec: &'static BridgeSpec, dev: &BridgeDevice, id: DeviceId) -> Result
     let mut caps = Caps::default();
     caps.direct = true;
     caps.per_led = true;
-    let info = DeviceInfo {
+    let info = DeviceInfo::new(
         id,
         kind,
         vendor,
         name,
-        location: format!("{} SDK, device {key}", spec.name),
-        serial,
-        zones: zones(dev, &key)?,
-        modes: Vec::new(),
-        caps,
-        min_frame_interval: Duration::from_millis(interval),
-        keepalive_interval: None,
-        model,
-        firmware_version: None,
-        properties: Vec::new(),
-    };
+        format!("{} SDK, device {key}", spec.name),
+    )
+    .with_serial(serial)
+    .with_zones(zones(dev, &key)?)
+    .with_caps(caps)
+    .with_min_frame_interval(Duration::from_millis(interval))
+    .with_model(model);
     info.validate()
         .map_err(|e| invalid(e.message().to_owned()))?;
     Ok(SdkDevice {

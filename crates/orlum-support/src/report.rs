@@ -105,7 +105,7 @@ impl BrowserOpener for SystemBrowserOpener {
         let status = Command::new("xdg-open").arg(url).status();
 
         let status = status
-            .map_err(|e| Error::unsupported(format!("failed to launch default browser: {e}")))?;
+            .map_err(|e| Error::unsupported("failed to launch default browser").with_source(e))?;
         if !status.success() {
             return Err(Error::unsupported(format!(
                 "default browser launcher exited with status {status}"
@@ -156,9 +156,11 @@ impl GhRunner for SystemGhRunner {
             .arg(body_file)
             .output()
             .map_err(|e| {
-                Error::unsupported(format!("failed to execute `gh issue create`: {e}")).with_hint(
-                    "Use `--open --yes` instead to open the prefilled issue in your browser.",
-                )
+                Error::unsupported("failed to execute `gh issue create`")
+                    .with_source(e)
+                    .with_hint(
+                        "Use `--open --yes` instead to open the prefilled issue in your browser.",
+                    )
             })?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr);
@@ -187,14 +189,14 @@ pub fn render_report_draft(
     let bundle_dir = dir.join("bundle");
 
     let manifest_bytes = std::fs::read(bundle_dir.join("manifest.json"))
-        .map_err(|e| Error::internal(format!("failed to read manifest.json: {e}")))?;
+        .map_err(|e| Error::internal("failed to read manifest.json").with_source(e))?;
     let manifest: BundleManifest = serde_json::from_slice(&manifest_bytes)
-        .map_err(|e| Error::internal(format!("corrupted manifest.json: {e}")))?;
+        .map_err(|e| Error::internal("corrupted manifest.json").with_source(e))?;
 
     let enum_text = std::fs::read_to_string(bundle_dir.join("enumerate.json"))
-        .map_err(|e| Error::internal(format!("failed to read bundle/enumerate.json: {e}")))?;
+        .map_err(|e| Error::internal("failed to read bundle/enumerate.json").with_source(e))?;
     let enum_doc: DeviceEnumerateDoc = serde_json::from_str(&enum_text)
-        .map_err(|e| Error::internal(format!("corrupted bundle/enumerate.json: {e}")))?;
+        .map_err(|e| Error::internal("corrupted bundle/enumerate.json").with_source(e))?;
 
     let notes_text = std::fs::read_to_string(bundle_dir.join("notes.md")).unwrap_or_default();
 
@@ -269,7 +271,7 @@ pub fn submit_report_open(
     if !yes {
         return Err(
             Error::invalid_params("refusing to open a browser to submit a report without --yes")
-                .with_reason("consent_required")
+                .with_reason(orlum_core::reason::CONSENT_REQUIRED)
                 .with_hint(
                     "Pass `--open --yes` after reviewing and approving the bundle to open the prefilled GitHub issue page.",
                 ),
@@ -320,7 +322,7 @@ pub fn submit_report_gh(
     if !yes {
         return Err(
             Error::invalid_params("refusing to create a GitHub issue with `gh` without --yes")
-                .with_reason("consent_required")
+                .with_reason(orlum_core::reason::CONSENT_REQUIRED)
                 .with_hint(
                     "Pass `--gh --yes` after reviewing and approving the bundle to create the issue via GitHub CLI.",
                 ),
@@ -334,9 +336,10 @@ pub fn submit_report_gh(
     let body_file = dir.join("report-body.md");
     std::fs::write(&body_file, draft.body.as_bytes()).map_err(|e| {
         Error::internal(format!(
-            "failed to write temporary body file '{}': {e}",
+            "failed to write temporary body file '{}'",
             body_file.display()
         ))
+        .with_source(e)
     })?;
 
     let issue_url = gh.create_issue(&draft.repo, &draft.title, &body_file)?;

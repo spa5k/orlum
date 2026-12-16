@@ -12,23 +12,23 @@ use std::net::IpAddr;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent};
+use mdns_sd::{ResolvedService, ServiceEvent};
 use orlum_core::{Error, Result};
 use serde_json::{Value, json};
 
 use super::clip::{BridgeConfig, Clip, HTTP_TIMEOUT, NetOpts, resolve_private};
 use super::keystore::{Secret, StoredBridge, normalize_bridge_id, valid_client_key};
-use super::{BridgeInfo, DRIVER, HueConfig, KeyStore, REASON_LINK_BUTTON, REASON_NO_BRIDGE};
+use super::{BridgeInfo, DRIVER, HueConfig, KeyStore};
 use crate::net::lights::BUS;
 
 /// mDNS service of Hue bridges.
 pub const MDNS_SERVICE: &str = "_hue._tcp.local.";
 /// Bridge error type: link button not pressed.
-pub const ERROR_LINK_BUTTON: u64 = 101;
+pub(super) const ERROR_LINK_BUTTON: u64 = 101;
 /// Application name part of `devicetype`.
-pub const APP_NAME: &str = "orlum";
+pub(super) const APP_NAME: &str = "orlum";
 /// Longest device name part of `devicetype` (CLIP v1 limit: 19 characters).
-pub const MAX_DEVICE_NAME: usize = 19;
+pub(super) const MAX_DEVICE_NAME: usize = 19;
 
 /// A bridge announced over mDNS.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,68 +38,22 @@ pub(crate) struct MdnsBridge {
 }
 
 pub(crate) fn from_mdns(r: &ResolvedService) -> Option<MdnsBridge> {
-    let ip = r
-        .get_addresses_v4()
-        .into_iter()
-        .min()
-        .map(IpAddr::V4)
-        .or_else(|| {
-            r.get_addresses()
-                .iter()
-                .next()
-                .map(mdns_sd::ScopedIp::to_ip_addr)
-        })?;
+    let ip = crate::net::mdns::address_of(r)?;
     let bridge_id = r
         .get_property_val_str("bridgeid")
         .and_then(normalize_bridge_id);
     Some(MdnsBridge { ip, bridge_id })
 }
 
-/// Keeps an mDNS browse running; shuts the daemon down on drop.
-pub(crate) struct MdnsWatch {
-    daemon: ServiceDaemon,
-}
-
-impl Drop for MdnsWatch {
-    fn drop(&mut self) {
-        let _ = self.daemon.shutdown();
-    }
-}
-
 /// Browse `_hue._tcp` and call `on_found` for every resolved bridge, on a thread.
-pub(crate) fn watch(on_found: Box<dyn Fn(MdnsBridge) + Send>) -> Option<MdnsWatch> {
-    let daemon = match ServiceDaemon::new() {
-        Ok(d) => d,
-        Err(err) => {
-            tracing::warn!(bus = BUS, driver = DRIVER, %err, "failed to start mDNS daemon; Hue discovery off");
-            return None;
+pub(crate) fn watch(on_found: Box<dyn Fn(MdnsBridge) + Send>) -> Option<crate::net::mdns::Browse> {
+    crate::net::mdns::browse(MDNS_SERVICE, BUS, DRIVER, move |event| {
+        if let ServiceEvent::ServiceResolved(r) = event
+            && let Some(found) = from_mdns(&r)
+        {
+            on_found(found);
         }
-    };
-    let receiver = match daemon.browse(MDNS_SERVICE) {
-        Ok(rx) => rx,
-        Err(err) => {
-            tracing::warn!(bus = BUS, driver = DRIVER, %err, "failed to browse for Hue bridges");
-            let _ = daemon.shutdown();
-            return None;
-        }
-    };
-    let spawned = std::thread::Builder::new()
-        .name("orlum-hue-mdns".to_owned())
-        .spawn(move || {
-            while let Ok(event) = receiver.recv() {
-                if let ServiceEvent::ServiceResolved(r) = event
-                    && let Some(found) = from_mdns(&r)
-                {
-                    on_found(found);
-                }
-            }
-        });
-    if let Err(err) = spawned {
-        tracing::warn!(bus = BUS, driver = DRIVER, %err, "failed to spawn Hue mDNS thread");
-        let _ = daemon.shutdown();
-        return None;
-    }
-    Some(MdnsWatch { daemon })
+    })
 }
 
 /// Browse `_hue._tcp` for `duration`.
@@ -138,7 +92,7 @@ pub(crate) fn discover_with(
     store: &KeyStore,
     timeout: Duration,
     opts: &NetOpts,
-) -> Result<Vec<BridgeInfo>> {
+) -> Vec<BridgeInfo> {
     let start = Instant::now();
     let stored = store.load_all().unwrap_or_else(|err| {
         tracing::warn!(bus = BUS, driver = DRIVER, %err, "cannot read the Hue key store");
@@ -225,7 +179,7 @@ pub(crate) fn discover_with(
                 paired: store.is_paired(&c.bridge_id),
             });
     }
-    Ok(found.into_values().collect())
+    found.into_values().collect()
 }
 
 /// `orlum#<client name>`: the client name keeps letters, digits, space, `-`, `_` and
@@ -252,7 +206,7 @@ pub(crate) fn parse_pair_response(host: &str, v: &Value) -> Result<(Secret, Opti
             return Err(Error::permission_denied(format!(
                 "the Hue bridge at {host} wants its link button pressed before it pairs"
             ))
-            .with_reason(REASON_LINK_BUTTON)
+            .with_reason(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
             .with_hint(
                 "Press the round link button on top of the Hue bridge, then run the pairing \
                  command again within 30 seconds.",
@@ -301,7 +255,7 @@ pub(crate) fn pair_with(
     let config = clip.config().map_err(|e| {
         if e.code() == orlum_core::ErrorCode::DeviceIo {
             Error::not_found(format!("no Hue bridge answers at {host}: {}", e.message()))
-                .with_reason(REASON_NO_BRIDGE)
+                .with_reason(orlum_core::reason::NO_BRIDGE)
                 .with_hint(
                     "Check the bridge's address in the Hue app (Settings > Bridges) and that \
                      this computer is on the same network.",

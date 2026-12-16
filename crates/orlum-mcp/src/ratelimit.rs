@@ -6,22 +6,22 @@ use std::sync::Mutex;
 
 use tokio::time::Instant;
 
-pub const CAPACITY: f64 = 10.0;
-pub const REFILL_PER_SEC: f64 = 10.0;
+pub(crate) const CAPACITY: f64 = 10.0;
+pub(crate) const REFILL_PER_SEC: f64 = 10.0;
 
-pub struct RateLimiter {
+pub(crate) struct RateLimiter {
     state: Mutex<(f64, Instant)>,
 }
 
 impl RateLimiter {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             state: Mutex::new((CAPACITY, Instant::now())),
         }
     }
 
     /// Take one token, or return how many milliseconds until one is available.
-    pub fn try_acquire(&self) -> Result<(), u64> {
+    pub(crate) fn try_acquire(&self) -> Result<(), u64> {
         let mut guard = self
             .state
             .lock()

@@ -6,11 +6,13 @@
 //! precedence or parentheses. A term is a decimal or `0x` literal or a variable (an optional
 //! `$` prefix, then letters, digits, `_` and `.`). Arithmetic is 64-bit and wrapping.
 
+use orlum_core::{Error, Result};
+
 use super::schema::{ChecksumAlgo, TokenDef};
 
 /// Binary operator of an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Op {
+pub(crate) enum Op {
     Add,
     Sub,
     Mul,
@@ -23,7 +25,7 @@ pub enum Op {
 
 /// One term of an expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Term {
+pub(crate) enum Term {
     Lit(i64),
     Var(String),
 }
@@ -45,7 +47,7 @@ fn is_name_char(c: char) -> bool {
 
 impl Expr {
     /// Parse `text`. The error is a plain description for the caller to place.
-    pub fn parse(text: &str) -> Result<Self, String> {
+    pub fn parse(text: &str) -> Result<Self> {
         let chars: Vec<char> = text.chars().collect();
         let mut i = 0;
         let skip_ws = |i: &mut usize| {
@@ -53,13 +55,13 @@ impl Expr {
                 *i += 1;
             }
         };
-        let term = |i: &mut usize| -> Result<Term, String> {
+        let term = |i: &mut usize| -> Result<Term> {
             skip_ws(i);
             let start = *i;
             let Some(&c) = chars.get(*i) else {
-                return Err(format!(
+                return Err(Error::invalid_params(format!(
                     "expression '{text}' ends where a value is expected"
-                ));
+                )));
             };
             if c.is_ascii_digit() {
                 while *i < chars.len() && chars[*i].is_ascii_alphanumeric() {
@@ -72,9 +74,9 @@ impl Expr {
                     } else {
                         lit.parse::<i64>()
                     };
-                value
-                    .map(Term::Lit)
-                    .map_err(|_| format!("'{lit}' is not a number in expression '{text}'"))
+                value.map(Term::Lit).map_err(|_| {
+                    Error::invalid_params(format!("'{lit}' is not a number in expression '{text}'"))
+                })
             } else if is_name_start(c) {
                 if c == '$' {
                     *i += 1;
@@ -85,13 +87,15 @@ impl Expr {
                 }
                 let name: String = chars[name_start..*i].iter().collect();
                 if name.is_empty() || !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
-                    return Err(format!("bad variable name in expression '{text}'"));
+                    return Err(Error::invalid_params(format!(
+                        "bad variable name in expression '{text}'"
+                    )));
                 }
                 Ok(Term::Var(name))
             } else {
-                Err(format!(
+                Err(Error::invalid_params(format!(
                     "unexpected '{c}' in expression '{text}' (a number or variable is expected)"
-                ))
+                )))
             }
         };
         let first = term(&mut i)?;
@@ -112,9 +116,9 @@ impl Expr {
                 ('&', _) => (Op::And, 1),
                 ('^', _) => (Op::Xor, 1),
                 (c, _) => {
-                    return Err(format!(
+                    return Err(Error::invalid_params(format!(
                         "unexpected '{c}' in expression '{text}' (an operator + - * | & ^ << >> is expected)"
-                    ));
+                    )));
                 }
             };
             i += width;
@@ -135,10 +139,11 @@ impl Expr {
 
     /// Evaluate with `lookup` for variables. An unknown variable is an error (validation
     /// prevents it for loaded packs).
-    pub fn eval(&self, lookup: &dyn Fn(&str) -> Option<i64>) -> Result<i64, String> {
+    pub fn eval(&self, lookup: &dyn Fn(&str) -> Option<i64>) -> Result<i64> {
         let value = |t: &Term| match t {
             Term::Lit(v) => Ok(*v),
-            Term::Var(name) => lookup(name).ok_or_else(|| format!("unknown variable '{name}'")),
+            Term::Var(name) => lookup(name)
+                .ok_or_else(|| Error::invalid_params(format!("unknown variable '{name}'"))),
         };
         let mut acc = value(&self.first)?;
         for (op, t) in &self.rest {
@@ -196,20 +201,22 @@ pub enum Token {
 }
 
 /// Largest `color_bytes` offset.
-pub const MAX_COLOR_BYTES_OFFSET: usize = 65535;
+pub(crate) const MAX_COLOR_BYTES_OFFSET: usize = 65535;
 
-fn count_suffix(text: &str, prefix: &str, max: usize) -> Option<Result<usize, String>> {
+fn count_suffix(text: &str, prefix: &str, max: usize) -> Option<Result<usize>> {
     let rest = text.strip_prefix(prefix)?;
     Some(
         rest.trim()
             .parse::<usize>()
             .ok()
             .filter(|n| (1..=max).contains(n))
-            .ok_or_else(|| format!("'{text}': the count after ':' must be 1 to {max}")),
+            .ok_or_else(|| {
+                Error::invalid_params(format!("'{text}': the count after ':' must be 1 to {max}"))
+            }),
     )
 }
 
-fn color_bytes(text: &str) -> Option<Result<Token, String>> {
+fn color_bytes(text: &str) -> Option<Result<Token>> {
     let rest = text.strip_prefix("color_bytes:")?;
     let parsed = rest.split_once(':').and_then(|(o, l)| {
         let offset = o.trim().parse::<usize>().ok()?;
@@ -218,20 +225,20 @@ fn color_bytes(text: &str) -> Option<Result<Token, String>> {
             .then_some(Token::ColorBytes { offset, len })
     });
     Some(parsed.ok_or_else(|| {
-        format!(
+        Error::invalid_params(format!(
             "'{text}': expected color_bytes:OFFSET:LEN with OFFSET 0 to {MAX_COLOR_BYTES_OFFSET} and LEN 1 to 4096"
-        )
+        ))
     }))
 }
 
 impl Token {
     /// Compile one token of a `data` array.
-    pub fn parse(def: &TokenDef) -> Result<Self, String> {
+    pub fn parse(def: &TokenDef) -> Result<Self> {
         let text = match def {
             TokenDef::Int(v) => {
                 return u8::try_from(*v)
                     .map(Token::Byte)
-                    .map_err(|_| format!("byte {v} is outside 0..=255"));
+                    .map_err(|_| Error::invalid_params(format!("byte {v} is outside 0..=255")));
             }
             TokenDef::Text(s) => s.trim(),
         };
@@ -275,9 +282,9 @@ impl Token {
         }
         for (prefix, big_endian) in [("u16le(", false), ("u16be(", true)] {
             if let Some(inner) = text.strip_prefix(prefix) {
-                let inner = inner
-                    .strip_suffix(')')
-                    .ok_or_else(|| format!("'{text}' is missing its closing ')'"))?;
+                let inner = inner.strip_suffix(')').ok_or_else(|| {
+                    Error::invalid_params(format!("'{text}' is missing its closing ')'"))
+                })?;
                 return Ok(Self::U16 {
                     expr: Expr::parse(inner)?,
                     big_endian,
@@ -454,13 +461,16 @@ mod tests {
 
     #[test]
     fn tokens() {
-        assert_eq!(Token::parse(&TokenDef::Int(0x22)), Ok(Token::Byte(0x22)));
+        assert_eq!(
+            Token::parse(&TokenDef::Int(0x22)).ok(),
+            Some(Token::Byte(0x22))
+        );
         assert!(Token::parse(&TokenDef::Int(256)).is_err());
         assert!(Token::parse(&TokenDef::Int(-1)).is_err());
         let t = |s: &str| Token::parse(&TokenDef::Text(s.to_owned()));
-        assert_eq!(t("colors"), Ok(Token::Colors(None)));
-        assert_eq!(t("colors:20"), Ok(Token::Colors(Some(20))));
-        assert_eq!(t("greens:8"), Ok(Token::Channel(Channel::Green, 8)));
+        assert_eq!(t("colors").ok(), Some(Token::Colors(None)));
+        assert_eq!(t("colors:20").ok(), Some(Token::Colors(Some(20))));
+        assert_eq!(t("greens:8").ok(), Some(Token::Channel(Channel::Green, 8)));
         assert!(t("colors:0").is_err());
         assert!(t("reds:x").is_err());
         assert!(matches!(
@@ -472,10 +482,10 @@ mod tests {
         ));
         assert!(t("u16le(start").is_err());
         assert!(matches!(t("row"), Ok(Token::Expr(_))));
-        assert_eq!(t("colors:4").map(|t| t.width(9)), Ok(12));
-        assert_eq!(t("colors").map(|t| t.width(9)), Ok(27));
-        assert_eq!(t("blues:5").map(|t| t.width(9)), Ok(5));
-        assert_eq!(t("u16le(1)").map(|t| t.width(9)), Ok(2));
+        assert_eq!(t("colors:4").map(|t| t.width(9)).ok(), Some(12));
+        assert_eq!(t("colors").map(|t| t.width(9)).ok(), Some(27));
+        assert_eq!(t("blues:5").map(|t| t.width(9)).ok(), Some(5));
+        assert_eq!(t("u16le(1)").map(|t| t.width(9)).ok(), Some(2));
     }
 
     fn sum(algo: ChecksumAlgo, value: u8, init: u8, bytes: &[u8]) -> u16 {

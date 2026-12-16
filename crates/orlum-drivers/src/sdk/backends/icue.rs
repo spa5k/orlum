@@ -53,51 +53,51 @@ use crate::sdk::backend::{BackendOptions, SdkBackend};
 use crate::sdk::device::{MAX_DEVICES_PER_BRIDGE, MAX_LEDS_PER_DEVICE, MAX_ZONES};
 
 /// How long `connect` waits for iCUE to answer. Well under the host's 10 s call watchdog.
-pub const CONNECT_WAIT: Duration = Duration::from_secs(5);
+pub(super) const CONNECT_WAIT: Duration = Duration::from_secs(5);
 
 /// Signer of `iCUESDK.x64_2019.dll` (docs/protocols/sdk-bridges.md §1b).
-pub const SIGNERS: &[&str] = &["Corsair Memory, Inc."];
+pub(super) const SIGNERS: &[&str] = &["Corsair Memory, Inc."];
 
 // ----- SDK declarations (from the documented header values) -----------------------------
 
-pub const CORSAIR_STRING_SIZE_M: usize = 128;
-pub const CORSAIR_DEVICE_COUNT_MAX: usize = 64;
-pub const CORSAIR_DEVICE_LEDCOUNT_MAX: usize = 512;
+pub(super) const CORSAIR_STRING_SIZE_M: usize = 128;
+pub(super) const CORSAIR_DEVICE_COUNT_MAX: usize = 64;
+pub(super) const CORSAIR_DEVICE_LEDCOUNT_MAX: usize = 512;
 
 // CorsairError
-pub const CE_SUCCESS: i32 = 0;
-pub const CE_NOT_CONNECTED: i32 = 1;
-pub const CE_NO_CONTROL: i32 = 2;
-pub const CE_INCOMPATIBLE_PROTOCOL: i32 = 3;
-pub const CE_INVALID_ARGUMENTS: i32 = 4;
-pub const CE_INVALID_OPERATION: i32 = 5;
-pub const CE_DEVICE_NOT_FOUND: i32 = 6;
-pub const CE_NOT_ALLOWED: i32 = 7;
+pub(super) const CE_SUCCESS: i32 = 0;
+pub(super) const CE_NOT_CONNECTED: i32 = 1;
+pub(super) const CE_NO_CONTROL: i32 = 2;
+pub(super) const CE_INCOMPATIBLE_PROTOCOL: i32 = 3;
+pub(super) const CE_INVALID_ARGUMENTS: i32 = 4;
+pub(super) const CE_INVALID_OPERATION: i32 = 5;
+pub(super) const CE_DEVICE_NOT_FOUND: i32 = 6;
+pub(super) const CE_NOT_ALLOWED: i32 = 7;
 
 // CorsairSessionState
-pub const CSS_CLOSED: i32 = 1;
-pub const CSS_CONNECTING: i32 = 2;
-pub const CSS_TIMEOUT: i32 = 3;
-pub const CSS_CONNECTION_REFUSED: i32 = 4;
-pub const CSS_CONNECTION_LOST: i32 = 5;
-pub const CSS_CONNECTED: i32 = 6;
+pub(super) const CSS_CLOSED: i32 = 1;
+pub(super) const CSS_CONNECTING: i32 = 2;
+pub(super) const CSS_TIMEOUT: i32 = 3;
+pub(super) const CSS_CONNECTION_REFUSED: i32 = 4;
+pub(super) const CSS_CONNECTION_LOST: i32 = 5;
+pub(super) const CSS_CONNECTED: i32 = 6;
 
 // CorsairDeviceType
-pub const CDT_KEYBOARD: i32 = 0x0001;
-pub const CDT_MOUSE: i32 = 0x0002;
-pub const CDT_MOUSEMAT: i32 = 0x0004;
-pub const CDT_HEADSET: i32 = 0x0008;
-pub const CDT_FAN_LED_CONTROLLER: i32 = 0x0020;
-pub const CDT_LED_CONTROLLER: i32 = 0x0040;
-pub const CDT_MEMORY_MODULE: i32 = 0x0080;
-pub const CDT_COOLER: i32 = 0x0100;
-pub const CDT_MOTHERBOARD: i32 = 0x0200;
-pub const CDT_GRAPHICS_CARD: i32 = 0x0400;
+pub(super) const CDT_KEYBOARD: i32 = 0x0001;
+pub(super) const CDT_MOUSE: i32 = 0x0002;
+pub(super) const CDT_MOUSEMAT: i32 = 0x0004;
+pub(super) const CDT_HEADSET: i32 = 0x0008;
+pub(super) const CDT_FAN_LED_CONTROLLER: i32 = 0x0020;
+pub(super) const CDT_LED_CONTROLLER: i32 = 0x0040;
+pub(super) const CDT_MEMORY_MODULE: i32 = 0x0080;
+pub(super) const CDT_COOLER: i32 = 0x0100;
+pub(super) const CDT_MOTHERBOARD: i32 = 0x0200;
+pub(super) const CDT_GRAPHICS_CARD: i32 = 0x0400;
 /// `CDT_All` (`0xFFFFFFFF` in an `int` enum).
-pub const CDT_ALL: i32 = -1;
+pub(super) const CDT_ALL: i32 = -1;
 
 // CorsairAccessLevel
-pub const CAL_EXCLUSIVE_LIGHTING_CONTROL: i32 = 1;
+pub(super) const CAL_EXCLUSIVE_LIGHTING_CONTROL: i32 = 1;
 
 // CorsairLedGroup values of the three DIY channels.
 const CLG_DIY_CHANNEL1: u32 = 11;
@@ -106,7 +106,7 @@ const CLG_DIY_CHANNEL3: u32 = 13;
 /// `CorsairVersion`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct CorsairVersion {
+pub(super) struct CorsairVersion {
     pub major: i32,
     pub minor: i32,
     pub patch: i32,
@@ -115,7 +115,7 @@ pub struct CorsairVersion {
 /// `CorsairSessionDetails`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct CorsairSessionDetails {
+pub(super) struct CorsairSessionDetails {
     pub client_version: CorsairVersion,
     pub server_version: CorsairVersion,
     pub server_host_version: CorsairVersion,
@@ -124,7 +124,7 @@ pub struct CorsairSessionDetails {
 /// `CorsairSessionStateChanged`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct CorsairSessionStateChanged {
+pub(super) struct CorsairSessionStateChanged {
     pub state: i32,
     pub details: CorsairSessionDetails,
 }
@@ -132,7 +132,7 @@ pub struct CorsairSessionStateChanged {
 /// `CorsairDeviceInfo`. The strings are NUL-terminated `char` arrays.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CorsairDeviceInfo {
+pub(super) struct CorsairDeviceInfo {
     pub device_type: i32,
     pub id: [u8; CORSAIR_STRING_SIZE_M],
     pub serial: [u8; CORSAIR_STRING_SIZE_M],
@@ -142,7 +142,7 @@ pub struct CorsairDeviceInfo {
 }
 
 impl CorsairDeviceInfo {
-    pub const fn zeroed() -> Self {
+    pub(super) const fn zeroed() -> Self {
         Self {
             device_type: 0,
             id: [0; CORSAIR_STRING_SIZE_M],
@@ -157,7 +157,7 @@ impl CorsairDeviceInfo {
 /// `CorsairLedPosition` (only `id` is used).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct CorsairLedPosition {
+pub(super) struct CorsairLedPosition {
     pub id: u32,
     pub cx: f64,
     pub cy: f64,
@@ -166,14 +166,14 @@ pub struct CorsairLedPosition {
 /// `CorsairDeviceFilter`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct CorsairDeviceFilter {
+pub(super) struct CorsairDeviceFilter {
     pub device_type_mask: i32,
 }
 
 /// `CorsairLedColor` (alpha 255 = opaque).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct CorsairLedColor {
+pub(super) struct CorsairLedColor {
     pub id: u32,
     pub r: u8,
     pub g: u8,
@@ -195,7 +195,7 @@ fn c_text(field: &[u8]) -> String {
 
 /// The iCUE SDK calls this backend makes. The real implementation is [`ffi::Sdk`]; tests
 /// use a fake. Codes are `CorsairError` values.
-pub trait IcueApi {
+pub(super) trait IcueApi {
     /// `CorsairConnect`, then wait up to `wait` for a final session state
     /// (`CSS_Connected`, `CSS_Timeout` or `CSS_ConnectionRefused`); returns the state at the
     /// end of the wait.
@@ -216,12 +216,12 @@ pub trait IcueApi {
 }
 
 /// Opens the SDK library at a path.
-pub type OpenIcue = Box<dyn FnMut(&Path) -> Result<Box<dyn IcueApi>>>;
+pub(super) type OpenIcue = Box<dyn FnMut(&Path) -> Result<Box<dyn IcueApi>>>;
 
 // ----- pure mapping ----------------------------------------------------------------------
 
 /// The Orlum kind of a `CorsairDeviceType` (docs/protocols/sdk-bridges.md §1g).
-pub fn kind_for(device_type: i32) -> &'static str {
+pub(super) fn kind_for(device_type: i32) -> &'static str {
     match device_type {
         CDT_KEYBOARD => "keyboard",
         CDT_MOUSE => "mouse",
@@ -258,7 +258,7 @@ fn diy_channel(led: u32) -> Option<u32> {
 
 /// Linear zones over `leds` in order: one per run of LEDs on the same DIY channel, one for
 /// each run of other LEDs. More than [`MAX_ZONES`] runs collapse into one zone.
-pub fn zones_for(kind: &str, leds: &[u32]) -> Vec<BridgeZone> {
+pub(super) fn zones_for(kind: &str, leds: &[u32]) -> Vec<BridgeZone> {
     let mut runs: Vec<(Option<u32>, u32)> = Vec::new();
     for &led in leds {
         let ch = diy_channel(led);
@@ -284,7 +284,7 @@ pub fn zones_for(kind: &str, leds: &[u32]) -> Vec<BridgeZone> {
 
 /// One SDK device as this backend offers it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Mapped {
+pub(super) struct Mapped {
     pub device: BridgeDevice,
     /// The SDK device id, for the calls.
     pub id: CString,
@@ -294,7 +294,7 @@ pub struct Mapped {
 
 /// Map SDK devices and their LED ids to offered devices. Devices without an id or LEDs are
 /// left out; at most 64 devices, at most 4096 LEDs each.
-pub fn map_devices(list: &[(CorsairDeviceInfo, Vec<u32>)]) -> Vec<Mapped> {
+pub(super) fn map_devices(list: &[(CorsairDeviceInfo, Vec<u32>)]) -> Vec<Mapped> {
     let mut out: Vec<Mapped> = list
         .iter()
         .filter_map(|(info, leds)| {
@@ -342,7 +342,7 @@ pub fn map_devices(list: &[(CorsairDeviceInfo, Vec<u32>)]) -> Vec<Mapped> {
 }
 
 /// The `CorsairLedColor` buffer of one frame.
-pub fn led_buffer(leds: &[u32], colors: &[Rgb], alpha: u8) -> Vec<CorsairLedColor> {
+pub(super) fn led_buffer(leds: &[u32], colors: &[Rgb], alpha: u8) -> Vec<CorsairLedColor> {
     leds.iter()
         .zip(colors)
         .map(|(&id, c)| CorsairLedColor {
@@ -374,7 +374,7 @@ const ELEVATED_HINT: &str = " This bridge host runs as administrator: iCUE must 
 
 fn session_lost(what: &str) -> Error {
     Error::device_io(format!("{what}: the iCUE session was lost"))
-        .with_reason("app_not_running")
+        .with_reason(orlum_core::reason::APP_NOT_RUNNING)
         .with_hint("iCUE disconnects SDK programs while Windows is locked, over Remote Desktop, when iCUE closes, and when only one of iCUE and the bridge runs as administrator. The bridge reconnects on its own.")
 }
 
@@ -386,19 +386,19 @@ fn code_error(code: i32, what: &str) -> Error {
 }
 
 /// Turn a `CorsairError` into a result.
-pub fn check(code: i32, what: &str) -> Result<()> {
+pub(super) fn check(code: i32, what: &str) -> Result<()> {
     match code {
         CE_SUCCESS => Ok(()),
         CE_NOT_CONNECTED => Err(session_lost(what)),
         CE_NO_CONTROL => Err(Error::device_io(format!(
             "{what}: another program has exclusive lighting control in iCUE"
         ))
-        .with_reason("icue_no_control")
+        .with_reason(orlum_core::reason::ICUE_NO_CONTROL)
         .with_hint("Close the other program that controls Corsair lighting; the bridge retries on its own.")),
         CE_INCOMPATIBLE_PROTOCOL => Err(Error::unsupported(format!(
             "{what}: iCUE and the iCUE SDK library speak different protocol versions"
         ))
-        .with_reason("sdk_version")
+        .with_reason(orlum_core::reason::SDK_VERSION)
         .with_hint("Update iCUE, and use iCUESDK.x64_2019.dll from the latest iCUE SDK v4 package.")),
         other => Err(Error::device_io(format!("{what} failed: {}", error_name(other)))),
     }
@@ -421,13 +421,13 @@ fn version_text(v: CorsairVersion) -> String {
 }
 
 /// Accept the session's versions: SDK client v4, iCUE 4.31 or later (when iCUE reports one).
-pub fn check_versions(d: &CorsairSessionDetails) -> Result<()> {
+pub(super) fn check_versions(d: &CorsairSessionDetails) -> Result<()> {
     if d.client_version.major != 4 {
         return Err(Error::unsupported(format!(
             "iCUE SDK library version {} is not supported; this bridge speaks iCUE SDK v4",
             version_text(d.client_version)
         ))
-        .with_reason("sdk_version")
+        .with_reason(orlum_core::reason::SDK_VERSION)
         .with_hint(
             "Set `[bridges.icue] library` to iCUESDK.x64_2019.dll from an iCUE SDK v4 package.",
         ));
@@ -438,7 +438,7 @@ pub fn check_versions(d: &CorsairSessionDetails) -> Result<()> {
             "iCUE {} is older than 4.31, the first version with SDK v4 support",
             version_text(host)
         ))
-        .with_reason("sdk_version")
+        .with_reason(orlum_core::reason::SDK_VERSION)
         .with_hint("Update Corsair iCUE."));
     }
     Ok(())
@@ -452,7 +452,7 @@ enum Control {
     Shared,
 }
 
-pub struct Icue {
+pub(super) struct Icue {
     opts: BackendOptions,
     open: OpenIcue,
     api: Option<Box<dyn IcueApi>>,
@@ -476,7 +476,7 @@ fn open_library(_path: &Path) -> Result<Box<dyn IcueApi>> {
 }
 
 impl Icue {
-    pub fn new(opts: BackendOptions, open: OpenIcue) -> Self {
+    pub(super) fn new(opts: BackendOptions, open: OpenIcue) -> Self {
         Self {
             opts,
             open,
@@ -499,7 +499,7 @@ impl Icue {
             hint.push_str(ELEVATED_HINT);
         }
         Error::device_io(message)
-            .with_reason("app_not_running")
+            .with_reason(orlum_core::reason::APP_NOT_RUNNING)
             .with_hint(hint)
     }
 
@@ -510,7 +510,7 @@ impl Icue {
                 return Err(Error::permission_denied(
                     "iCUE refused the connection: third-party control is switched off",
                 )
-                .with_reason("sdk_disabled")
+                .with_reason(orlum_core::reason::SDK_DISABLED)
                 .with_hint("Turn on \"Enable SDK\" (third-party control) in the iCUE settings."));
             }
             CSS_TIMEOUT => {
@@ -598,11 +598,11 @@ impl SdkBackend for Icue {
         self.disconnect();
         let Some(path) = self.opts.library.clone() else {
             return Err(Error::not_found("the iCUE SDK library is not set")
-                .with_reason("app_missing")
+                .with_reason(orlum_core::reason::APP_MISSING)
                 .with_hint("Download the iCUE SDK v4 from Corsair (github.com/CorsairOfficial/cue-sdk) and set `[bridges.icue] library = 'C:\\...\\iCUESDK.x64_2019.dll'` in config.toml; Orlum does not ship Corsair's library."));
         };
         let mut api = (self.open)(&path).map_err(|e| {
-            if e.reason() == Some("app_missing") && e.hint().is_none() {
+            if e.reason() == Some(orlum_core::reason::APP_MISSING) && e.hint().is_none() {
                 e.with_hint("Check `[bridges.icue] library` in config.toml: it must name iCUESDK.x64_2019.dll from the iCUE SDK v4 package.")
             } else {
                 e
@@ -774,7 +774,7 @@ mod ffi {
         SHARED.cv.notify_all();
     }
 
-    pub struct Sdk {
+    pub(super) struct Sdk {
         connect: ConnectFn,
         get_session_details: GetSessionDetailsFn,
         disconnect: DisconnectFn,
@@ -790,7 +790,7 @@ mod ffi {
     impl Sdk {
         /// Load and resolve the library. It is never unloaded: the SDK keeps its own
         /// threads (reconnects, callbacks) that must not outlive its code.
-        pub fn load(path: &Path) -> Result<Self> {
+        pub(super) fn load(path: &Path) -> Result<Self> {
             let lib = VendorLibrary::load(path, SignerPolicy::Signed(SIGNERS))?;
             // SAFETY: each type is the documented signature of the named export (x64 has
             // one C calling convention); the library is leaked below, so the pointers never

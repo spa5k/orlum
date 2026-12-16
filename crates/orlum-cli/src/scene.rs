@@ -27,13 +27,13 @@ use crate::output::Output;
 const RESTORE_PROFILE: &str = "starter-restore-tmp";
 
 #[derive(Debug, Args)]
-pub struct SceneArgs {
+pub(crate) struct SceneArgs {
     #[command(subcommand)]
     pub command: SceneCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum SceneCommand {
+pub(crate) enum SceneCommand {
     /// List saved scenes (a scene is a saved profile).
     List,
 
@@ -89,7 +89,7 @@ pub enum SceneCommand {
 
 /// `--display-name`, `--icon` and `--order`.
 #[derive(Debug, Args)]
-pub struct MetaFlags {
+pub(crate) struct MetaFlags {
     /// Human-readable scene name, 1-48 characters (e.g. "Movie night").
     #[arg(long, value_name = "TEXT")]
     pub display_name: Option<String>,
@@ -120,7 +120,7 @@ impl MetaFlags {
 
 /// A metadata field for `scene edit --clear`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum MetaField {
+pub(crate) enum MetaField {
     DisplayName,
     Icon,
     Order,
@@ -172,7 +172,7 @@ const STARTERS: [Starter; 4] = [
 ];
 
 /// Validate arguments before connecting. `standalone` is the global `--standalone` flag.
-pub fn check(args: &SceneArgs, standalone: bool) -> Result<()> {
+pub(crate) fn check(args: &SceneArgs, standalone: bool) -> Result<()> {
     match &args.command {
         SceneCommand::Save { selector, meta, .. } => {
             if standalone {
@@ -213,7 +213,7 @@ pub fn check(args: &SceneArgs, standalone: bool) -> Result<()> {
 
 /// Run a `scene` subcommand against an open session. `engine` is the in-process engine in
 /// `--standalone` mode.
-pub async fn run(
+pub(crate) async fn run(
     args: SceneArgs,
     client: &Client,
     engine: Option<&Engine>,

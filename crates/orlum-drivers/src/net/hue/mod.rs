@@ -23,12 +23,12 @@
 //! contacted.
 
 mod clip;
-pub mod device;
+pub(crate) mod device;
 mod discovery;
-pub mod dtls;
+pub(crate) mod dtls;
 mod keystore;
-pub mod model;
-pub mod stream;
+pub(crate) mod model;
+pub(crate) mod stream;
 #[cfg(test)]
 mod test_server;
 #[cfg(test)]
@@ -52,12 +52,6 @@ use clip::{Clip, NetOpts, resolve_private};
 
 /// Driver name in `[drivers]`.
 pub const DRIVER: &str = "hue";
-
-/// Error reason when the bridge refuses pairing because its link button was not pressed
-/// (bridge error type 101). The error code is `permission_denied`.
-pub const REASON_LINK_BUTTON: &str = "link_button_not_pressed";
-/// Error reason when no bridge is found or the named bridge is not known (`not_found`).
-pub const REASON_NO_BRIDGE: &str = "no_bridge";
 
 /// One `[[hue.bridge]]` entry of config.toml.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -137,12 +131,17 @@ impl KeyStore {
 /// and the bridges already in `store`. Sends nothing but discovery queries and an
 /// unauthenticated config read.
 pub fn discover(cfg: &HueConfig, store: &KeyStore, timeout: Duration) -> Result<Vec<BridgeInfo>> {
-    discovery::discover_with(cfg, store, timeout, &NetOpts::default())
+    Ok(discovery::discover_with(
+        cfg,
+        store,
+        timeout,
+        &NetOpts::default(),
+    ))
 }
 
 /// One pairing attempt with the bridge at `host`: asks the bridge for an application key
 /// and stores it. `client_name` is shown in the Hue app's list of linked applications.
-/// Fails with `permission_denied` / [`REASON_LINK_BUTTON`] until the user has pressed the
+/// Fails with `permission_denied` / [`orlum_core::reason::LINK_BUTTON_NOT_PRESSED`] until the user has pressed the
 /// button on the bridge; the caller retries. `host` must be a private or link-local address
 /// or a name that resolves to one.
 pub fn pair(store: &KeyStore, host: &str, client_name: &str) -> Result<BridgeInfo> {
@@ -247,7 +246,7 @@ pub(crate) struct HueScan {
     opts: NetOpts,
     cache: Mutex<HashMap<String, Vec<HueCandidate>>>,
     unreachable: Mutex<HashSet<String>>,
-    _mdns: Option<discovery::MdnsWatch>,
+    _mdns: Option<crate::net::mdns::Browse>,
 }
 
 impl HueScan {
@@ -439,7 +438,7 @@ fn follow_address(
 pub(crate) struct HueDetector;
 
 impl HueDetector {
-    fn candidate<'a>(&self, c: &'a Candidate) -> Option<&'a HueCandidate> {
+    fn candidate(c: &Candidate) -> Option<&HueCandidate> {
         #[allow(unreachable_patterns)]
         match c {
             Candidate::Hue(h) => Some(h),
@@ -458,17 +457,15 @@ impl Detector for HueDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        self.candidate(c).is_some()
+        Self::candidate(c).is_some()
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        self.candidate(c).map(|h| h.id.clone())
+        Self::candidate(c).map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = self
-            .candidate(c)
-            .ok_or_else(|| Error::internal("hue: wrong candidate"))?;
+        let h = Self::candidate(c).ok_or_else(|| Error::internal("hue: wrong candidate"))?;
         match &h.resource {
             HueResource::Area(a) => Ok(Box::new(device::AreaDevice::open(
                 h.id.clone(),
@@ -483,7 +480,7 @@ impl Detector for HueDetector {
             HueResource::Placeholder => Err(Error::unsupported(
                 "the Hue driver is switched off; this bridge's devices are not read",
             )
-            .with_reason("unsupported")),
+            .with_reason(orlum_core::reason::UNSUPPORTED)),
         }
     }
 }

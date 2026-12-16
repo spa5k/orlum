@@ -25,17 +25,38 @@
 //! - The scan result is cached: rescans do not touch the bus again, except after an opt-in
 //!   ENE remap (`[smbus] allow_remap = true`), which moves controllers to new addresses.
 
-pub mod backend;
-pub mod conflicts;
-pub mod corsair;
-pub mod ene;
-pub mod fury;
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "used by the PawnIO backend, which is Windows only"
+    )
+)]
+pub(crate) mod backend;
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "used by the PawnIO backend, which is Windows only"
+    )
+)]
+pub(crate) mod conflicts;
+pub(crate) mod corsair;
+pub(crate) mod ene;
+pub(crate) mod fury;
 pub mod guard;
-pub mod host;
+pub(crate) mod host;
 #[cfg(windows)]
 pub mod pawnio;
 pub mod probe;
-pub mod xfer;
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "used by the PawnIO backend, which is Windows only"
+    )
+)]
+pub(crate) mod xfer;
 
 #[cfg(test)]
 mod tests;
@@ -53,18 +74,6 @@ use probe::{HostEvidence, SpdSlot};
 
 /// Bus name.
 pub const BUS: &str = "smbus";
-
-/// Scan error reason: PawnIO is not installed, cannot be loaded, or the process lacks the
-/// rights it needs (Administrator / the Orlum service).
-pub const REASON_PAWNIO_MISSING: &str = "pawnio_missing";
-/// Scan error reason: PawnIO is installed but the SMBus module files were not found.
-pub const REASON_PAWNIO_MODULES_MISSING: &str = "pawnio_modules_missing";
-/// Scan error reason: this OS has no SMBus backend.
-pub const REASON_NO_BACKEND: &str = "no_smbus_backend";
-/// Open error reason: the read-back signature no longer matches.
-pub const REASON_SIGNATURE_MISMATCH: &str = "signature_mismatch";
-/// Open error reason: an unknown controller id, model code or config table.
-pub const REASON_UNKNOWN_CONTROLLER: &str = "unknown_controller";
 
 /// Where users get PawnIO. Orlum never installs it.
 pub const PAWNIO_URL: &str = "https://pawnio.eu";
@@ -392,7 +401,7 @@ fn default_backend(_: &SmbusConfig) -> Box<dyn Backend> {
         fn hosts(&self) -> Result<Vec<Host>> {
             Err(
                 Error::unsupported("no SMBus backend exists for this operating system")
-                    .with_reason(REASON_NO_BACKEND)
+                    .with_reason(orlum_core::reason::NO_SMBUS_BACKEND)
                     .with_hint("The smbus bus is implemented only on Windows, through PawnIO."),
             )
         }
@@ -410,10 +419,6 @@ pub(crate) fn caps(per_led: bool, hardware_brightness: bool) -> orlum_core::Caps
     caps
 }
 
-pub(crate) fn closed_error(id: &DeviceId) -> Error {
-    Error::device_io(format!("device '{id}' is closed"))
-}
-
 /// Name of mode `index` after validating `settings` against it.
 pub(crate) fn mode_at(info: &DeviceInfo, index: usize, settings: &ModeSettings) -> Result<String> {
     let mode = info.modes.get(index).ok_or_else(|| {
@@ -426,16 +431,8 @@ pub(crate) fn mode_at(info: &DeviceInfo, index: usize, settings: &ModeSettings) 
     Ok(mode.name.clone())
 }
 
-fn smbus_candidate(c: &Candidate) -> Option<&SmbusCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Smbus(s) => Some(s),
-        _ => None,
-    }
-}
-
 fn candidate_for<'a>(c: &'a Candidate, driver: &str) -> Result<&'a SmbusCandidate> {
-    smbus_candidate(c).ok_or_else(|| {
+    c.as_smbus().ok_or_else(|| {
         Error::unsupported(format!("the {driver} driver only opens smbus candidates"))
     })
 }
@@ -453,10 +450,11 @@ impl Detector for EneDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Ene { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Ene { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
@@ -481,7 +479,7 @@ impl Detector for EneDetector {
                 return Err(Error::unsupported(format!(
                     "the ENE DIMM controllers at 0x77 were moved to {moved:02x?}; they appear as separate devices after the rescan"
                 ))
-                .with_reason(ene::REASON_REMAPPED));
+                .with_reason(orlum_core::reason::REMAPPED));
             }
         }
         let dev = ene::open_ene(Arc::clone(&s.host), s.id.clone(), addr, s.label())?;
@@ -503,10 +501,11 @@ impl Detector for XtreemDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Xtreem { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Xtreem { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
@@ -533,10 +532,11 @@ impl Detector for FuryDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Fury { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Fury { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
@@ -554,7 +554,7 @@ impl Detector for FuryDetector {
             return Err(Error::unsupported(format!(
                 "no FURY signature was read at 0x{addr:02x} without a write; it is left alone"
             ))
-            .with_reason(REASON_SIGNATURE_MISMATCH));
+            .with_reason(orlum_core::reason::SIGNATURE_MISMATCH));
         }
         let dev = fury::open(
             Arc::clone(&s.host),
@@ -581,10 +581,11 @@ impl Detector for CorsairDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Corsair { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Corsair { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;

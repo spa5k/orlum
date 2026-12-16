@@ -1,6 +1,6 @@
 [package]
 name = "orlum-effects"
-description = "The Effect trait, the built-in effects and the effect host."
+description = "The Effect trait and the built-in effects."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,11 +11,18 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Criterion's options are not the libtest bench harness's: `cargo bench -- <opts>` runs
+# only the criterion benches.
+[lib]
+bench = false
+
 [dependencies]
-crossbeam-channel.workspace = true
 orlum-core.workspace = true
-orlum-engine.workspace = true
-orlum-proto.workspace = true
-toml.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "render"
+harness = false

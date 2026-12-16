@@ -33,7 +33,7 @@ pub fn run(args: RunArgs) -> Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(|e| Error::internal(format!("cannot start the async runtime: {e}")))?;
+        .map_err(|e| Error::internal("cannot start the async runtime").with_source(e))?;
 
     let result = runtime.block_on(async move {
         let daemon = Daemon::start(DaemonOptions {

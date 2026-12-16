@@ -13,13 +13,13 @@ use crate::model::is_vendor_usage_page;
 use crate::replay::{ReplayOp, ReplayTransport};
 
 /// Windows HID transport cache keyed by USB interface number for one replayed device.
-pub struct WindowsReplayTransport {
+pub(crate) struct WindowsReplayTransport {
     target: RawEnumeratedDevice,
     handles: BTreeMap<i32, HidTransport>,
 }
 
 impl WindowsReplayTransport {
-    pub fn new(target: RawEnumeratedDevice) -> Self {
+    pub(crate) fn new(target: RawEnumeratedDevice) -> Self {
         Self {
             target,
             handles: BTreeMap::new(),

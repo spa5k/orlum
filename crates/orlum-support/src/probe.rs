@@ -13,12 +13,13 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::enumerate::{DeviceEnumerator, RawEnumeratedDevice, find_matching_device};
-use crate::model::{DeviceSelection, SUPPORT_SCHEMA, ToolMeta, hex_bytes, hex4};
+use crate::model::{DeviceSelection, SUPPORT_SCHEMA, ToolMeta, hex4};
 use crate::redact::{HostIdentity, LocalSecrets, Redactor};
 use crate::session::{ProbeRecord, SupportStore, now_utc_rfc3339};
 
@@ -121,7 +122,7 @@ pub fn run_probe(
         return Err(Error::invalid_params(
             "refusing to read reports from the device without both `--read-reports` and `--yes`",
         )
-        .with_reason("consent_required")
+        .with_reason(orlum_core::reason::CONSENT_REQUIRED)
         .with_hint(
             "Pass `--read-reports --yes` to allow read-only HID GET_FEATURE / GET_INPUT requests \
              for report IDs declared in the descriptor (at most once per id, <= 10/s; never sends SET or output reports).",
@@ -195,10 +196,10 @@ pub fn run_probe(
     if let Some((dir, mut meta)) = session_ctx {
         let probe_path = dir.join("probe.json");
         let json = serde_json::to_string_pretty(&result)
-            .map_err(|e| Error::internal(format!("failed to serialize probe.json: {e}")))?;
+            .map_err(|e| Error::internal("failed to serialize probe.json").with_source(e))?;
         let redacted_json = redactor.redact_text(&json);
         std::fs::write(&probe_path, format!("{redacted_json}\n")).map_err(|e| {
-            Error::internal(format!("failed to write '{}': {e}", probe_path.display()))
+            Error::internal(format!("failed to write '{}'", probe_path.display())).with_source(e)
         })?;
         result.saved_path = Some(probe_path.display().to_string());
 
@@ -264,7 +265,7 @@ fn probe_device_reports(
                     if pace && let Some(prev) = last_req {
                         let elapsed = prev.elapsed();
                         if elapsed < MIN_PROBE_INTERVAL {
-                            std::thread::sleep(MIN_PROBE_INTERVAL.checked_sub(elapsed).unwrap());
+                            std::thread::sleep(MIN_PROBE_INTERVAL.saturating_sub(elapsed));
                         }
                     }
                     last_req = Some(Instant::now());
@@ -283,7 +284,7 @@ fn probe_device_reports(
                             report_id: r.id,
                             declared_bytes: r.bytes,
                             ok: true,
-                            bytes_hex: Some(hex_bytes(&bytes)),
+                            bytes_hex: Some(hex::encode_spaced(&bytes)),
                             error: None,
                         }),
                         Err(e) => results.push(ProbedReport {

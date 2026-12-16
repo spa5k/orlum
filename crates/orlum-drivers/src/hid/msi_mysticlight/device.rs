@@ -24,18 +24,18 @@ use super::protocol::{
     SetupReport, ZONE_SET1,
 };
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver default LED count of each ARGB header (`JAF`, `JARGB 1..3`), used when nothing is
 /// configured. The per-LED report has a fixed size, so a count above the real strip costs
 /// nothing on the wire (openspec change add-zone-resize-cli, design D4).
-pub const DEFAULT_LEDS: usize = 60;
+pub(crate) const DEFAULT_LEDS: usize = 60;
 
 /// Feature reports are slow control transfers; up to four 727-byte reports per frame.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Static description handed to [`MysticLightDevice::new`].
-pub struct DeviceMeta {
+pub(crate) struct DeviceMeta {
     pub id: DeviceId,
     pub name: String,
     pub location: String,
@@ -45,7 +45,7 @@ pub struct DeviceMeta {
 }
 
 /// An opened 761-variant controller.
-pub struct MysticLightDevice {
+pub(crate) struct MysticLightDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     headers: Vec<Header>,
@@ -59,7 +59,7 @@ pub struct MysticLightDevice {
 impl MysticLightDevice {
     /// Build the device from a setup report already read and validated by the caller.
     /// Sends nothing.
-    pub fn new(
+    pub(crate) fn new(
         meta: DeviceMeta,
         transport: Box<dyn Transport>,
         shadow: SetupReport,
@@ -86,22 +86,19 @@ impl MysticLightDevice {
         caps.hardware_brightness = false;
         caps.save_to_flash = false;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: meta.id,
-            kind: DeviceKind::Motherboard,
-            vendor: "MSI".into(),
-            name: meta.name,
-            location: meta.location,
-            serial: meta.serial,
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: meta.model,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            meta.id,
+            DeviceKind::Motherboard,
+            "MSI",
+            meta.name,
+            meta.location,
+        )
+        .with_serial(meta.serial)
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_model(meta.model);
         info.validate()?;
         let last_sent = vec![None; headers.len()];
         Ok(Self {
@@ -154,16 +151,6 @@ impl MysticLightDevice {
         self.last_sent.iter_mut().for_each(|s| *s = None);
         Ok(())
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for MysticLightDevice {
@@ -172,7 +159,7 @@ impl Device for MysticLightDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -185,7 +172,7 @@ impl Device for MysticLightDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(
@@ -212,7 +199,7 @@ impl Device for MysticLightDevice {
     }
 
     fn resize_zone(&mut self, zone: &str, len: usize) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let id = self.info.id.clone();
         let idx = self
             .headers

@@ -65,6 +65,8 @@ pcap-file = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde_path_to_error = "0.1"
 roxmltree = "0.21"
+# Benches only (dev-dependency).
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Build-time only: the Windows icon resource of the executables.
 embed-resource = "3"
 
@@ -86,8 +88,8 @@ meta_variable_misuse = "warn"
 non_ascii_idents = "warn"
 unused_import_braces = "warn"
 unit_bindings = "warn"
-# ratchet: items that are `pub` but only used inside their crate hide dead code.
-unreachable_pub = "allow"
+# `pub` items that are not reachable from outside their crate hide dead code.
+unreachable_pub = "warn"
 # off: c_char is i8 on x86 and u8 on ARM, so `0 as c_char` is not trivial everywhere.
 trivial_numeric_casts = "allow"
 
@@ -126,11 +128,13 @@ redundant_type_annotations = "warn"
 needless_raw_strings = "warn"
 infinite_loop = "warn"
 self_named_module_files = "warn"
+# Promoted from the ratchet once they reached zero.
+unwrap_used = "warn"
+panic = "warn"
+unnecessary_wraps = "warn"
 
 # ratchet: panics and silent truncation on device input.
-unwrap_used = "allow"
 expect_used = "allow"
-panic = "allow"
 indexing_slicing = "allow"
 string_slice = "allow"
 let_underscore_must_use = "allow"
@@ -146,7 +150,6 @@ too_many_lines = "allow"
 needless_pass_by_value = "allow"
 trivially_copy_pass_by_ref = "allow"
 unused_self = "allow"
-unnecessary_wraps = "allow"
 clone_on_ref_ptr = "allow"
 
 # off: noise for an internal workspace that publishes no crates.

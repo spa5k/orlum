@@ -33,7 +33,7 @@ impl KillOnCloseJob {
     pub fn new() -> Result<Self> {
         // SAFETY: an anonymous job with default security.
         let job = unsafe { CreateJobObjectW(None, PCWSTR::null()) }
-            .map_err(|e| Error::internal(format!("cannot create a job object: {e}")))?;
+            .map_err(|e| Error::internal("cannot create a job object").with_source(e))?;
         let job = Self(job);
         let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -46,7 +46,7 @@ impl KillOnCloseJob {
                 size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
             )
         }
-        .map_err(|e| Error::internal(format!("cannot configure the job object: {e}")))?;
+        .map_err(|e| Error::internal("cannot configure the job object").with_source(e))?;
         Ok(job)
     }
 
@@ -54,7 +54,7 @@ impl KillOnCloseJob {
     pub fn assign(&self, child: &std::process::Child) -> Result<()> {
         // SAFETY: both handles are valid for the call; `child` owns its process handle.
         unsafe { AssignProcessToJobObject(self.0, HANDLE(child.as_raw_handle())) }
-            .map_err(|e| Error::internal(format!("cannot assign the worker to the job: {e}")))
+            .map_err(|e| Error::internal("cannot assign the worker to the job").with_source(e))
     }
 }
 

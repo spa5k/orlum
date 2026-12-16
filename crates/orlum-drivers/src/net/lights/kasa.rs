@@ -27,18 +27,18 @@ use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "kasa";
 /// TCP (control) and UDP (discovery) port of the legacy protocol.
-pub const PORT: u16 = 9999;
+pub(crate) const PORT: u16 = 9999;
 /// First key of the autokey cipher.
-pub const INITIAL_KEY: u8 = 171;
+pub(crate) const INITIAL_KEY: u8 = 171;
 /// Read and write timeout.
-pub const TIMEOUT: Duration = Duration::from_millis(1500);
+pub(crate) const TIMEOUT: Duration = Duration::from_millis(1500);
 /// Connect timeout. Windows retries a refused connection for about two seconds before it
 /// reports it, so this is longer than that, or a KLAP-only device would look offline.
-pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// Frames at most every 200 ms (no published limit; Kasa bulbs are slow to answer).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(200);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(200);
 /// Re-apply interval, so a frame held back by the rate limit is sent later.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 /// Largest reply Orlum reads.
 const MAX_REPLY: usize = 64 * 1024;
 
@@ -46,7 +46,7 @@ const BULB_SERVICE: &str = "smartlife.iot.smartbulb.lightingservice";
 const STRIP_SERVICE: &str = "smartlife.iot.lightStrip";
 
 /// XOR autokey: each output byte is the input byte XOR the previous output byte.
-pub fn encrypt(plain: &[u8]) -> Vec<u8> {
+pub(crate) fn encrypt(plain: &[u8]) -> Vec<u8> {
     let mut key = INITIAL_KEY;
     plain
         .iter()
@@ -58,7 +58,7 @@ pub fn encrypt(plain: &[u8]) -> Vec<u8> {
 }
 
 /// Inverse of [`encrypt`].
-pub fn decrypt(cipher: &[u8]) -> Vec<u8> {
+pub(crate) fn decrypt(cipher: &[u8]) -> Vec<u8> {
     let mut key = INITIAL_KEY;
     cipher
         .iter()
@@ -71,7 +71,7 @@ pub fn decrypt(cipher: &[u8]) -> Vec<u8> {
 }
 
 /// A TCP message: 4-byte big-endian plaintext length, then the encrypted JSON.
-pub fn frame_tcp(json: &str) -> Vec<u8> {
+pub(crate) fn frame_tcp(json: &str) -> Vec<u8> {
     let len = u32::try_from(json.len()).unwrap_or(u32::MAX);
     let mut out = len.to_be_bytes().to_vec();
     out.extend(encrypt(json.as_bytes()));
@@ -79,13 +79,13 @@ pub fn frame_tcp(json: &str) -> Vec<u8> {
 }
 
 /// `get_sysinfo` request.
-pub fn get_sysinfo() -> Value {
+pub(crate) fn get_sysinfo() -> Value {
     json!({"system": {"get_sysinfo": {}}})
 }
 
 /// HSV as Kasa wants it: hue 0-360, saturation and brightness 0-100.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-pub fn kasa_hsv(c: Rgb) -> (u16, u8, u8) {
+pub(crate) fn kasa_hsv(c: Rgb) -> (u16, u8, u8) {
     let (h, s, v) = rgb_to_hsv(c);
     let hue = (h.round() as u16) % 360;
     let sat = (s * 100.0).round() as u8;
@@ -98,13 +98,13 @@ pub fn kasa_hsv(c: Rgb) -> (u16, u8, u8) {
 
 /// Which lighting service a device has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Bulb,
     Strip,
 }
 
 /// The light-state command for `c` (black turns the light off).
-pub fn light_state(kind: Kind, c: Rgb) -> Value {
+pub(crate) fn light_state(kind: Kind, c: Rgb) -> Value {
     let (hue, sat, bri) = kasa_hsv(c);
     match kind {
         Kind::Bulb if bri == 0 => json!({BULB_SERVICE: {"transition_light_state": {
@@ -126,7 +126,7 @@ pub fn light_state(kind: Kind, c: Rgb) -> Value {
 
 /// What `get_sysinfo` says about a device.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SysInfo {
+pub(crate) struct SysInfo {
     pub kind: Option<Kind>,
     pub is_color: bool,
     pub mac: Option<String>,
@@ -136,7 +136,7 @@ pub struct SysInfo {
 }
 
 /// Parse a `get_sysinfo` reply.
-pub fn parse_sysinfo(v: &Value) -> Option<SysInfo> {
+pub(crate) fn parse_sysinfo(v: &Value) -> Option<SysInfo> {
     let s = v.get("system")?.get("get_sysinfo")?;
     let text = |k: &str| {
         s.get(k)
@@ -199,11 +199,11 @@ pub(crate) fn start_discovery(
 }
 
 /// The error for a device that refuses port 9999.
-pub fn klap_only(host: &str) -> Error {
+pub(crate) fn klap_only(host: &str) -> Error {
     Error::unsupported(format!(
         "the TP-Link device at {host} does not accept the legacy protocol on port 9999"
     ))
-    .with_reason("unsupported")
+    .with_reason(orlum_core::reason::UNSUPPORTED)
     .with_hint(
         "Newer Kasa firmware (KLAP) and Tapo devices only accept commands signed with a TP-Link \
          cloud account. Orlum does not use account credentials, so these devices are not \
@@ -238,7 +238,7 @@ fn connect(addr: SocketAddr) -> std::io::Result<TcpStream> {
 }
 
 /// One Kasa colour bulb or light strip (one colour).
-pub struct KasaDevice {
+pub(crate) struct KasaDevice {
     info: DeviceInfo,
     host: String,
     addr: SocketAddr,
@@ -251,7 +251,7 @@ pub struct KasaDevice {
 
 impl KasaDevice {
     /// Open a candidate: connect to TCP 9999 and read `get_sysinfo`.
-    pub fn open(c: &NetLightCandidate) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate) -> Result<Self> {
         let addr = resolve(Vendor::Kasa, &c.host, PORT)?;
         Self::open_at(c, addr)
     }
@@ -278,7 +278,7 @@ impl KasaDevice {
                 "the Kasa device at {} is not a colour light",
                 c.host
             ))
-            .with_reason("unsupported")
+            .with_reason(orlum_core::reason::UNSUPPORTED)
             .with_hint("Orlum drives Kasa colour bulbs and light strips only."));
         };
         if let Some(mac) = &si.mac {
@@ -292,22 +292,20 @@ impl KasaDevice {
             .model
             .as_deref()
             .map_or_else(|| "Kasa light".to_owned(), |m| format!("Kasa {m}"));
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "TP-Link".to_owned(),
-            name: pick_name(c, si.alias.as_deref(), &fallback),
-            location: c.host.clone(),
-            serial: si.mac.clone(),
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: si.model.clone().or_else(|| c.model.clone()),
-            firmware_version: si.sw_ver,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "TP-Link",
+            pick_name(c, si.alias.as_deref(), &fallback),
+            c.host.clone(),
+        )
+        .with_serial(si.mac.clone())
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(si.model.clone().or_else(|| c.model.clone()))
+        .with_firmware_version(si.sw_ver);
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

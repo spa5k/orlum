@@ -1,0 +1,15 @@
+id: use-candidate-as-hid
+valid:
+  - 'fn f(c: &Candidate) -> bool { c.as_hid().is_some_and(|h| h.vid == VID) }'
+  - 'fn f(h: HidCandidate) -> Candidate { Candidate::Hid(h) }'
+  - 'fn f(c: &Candidate) -> Option<&HueCandidate> { match c { Candidate::Hue(h) => Some(h), _ => None } }'
+invalid:
+  - |
+    fn hid(c: &Candidate) -> Option<&HidCandidate> {
+        match c {
+            Candidate::Hid(h) => Some(h),
+            _ => None,
+        }
+    }
+  - 'fn f(c: &Candidate) { if let Candidate::Hid(h) = c { use_it(h); } }'
+  - 'fn f(c: &Candidate) -> Option<&SmbusCandidate> { let Candidate::Smbus(s) = c else { return None }; Some(s) }'

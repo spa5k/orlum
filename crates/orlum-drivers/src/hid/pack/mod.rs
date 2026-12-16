@@ -10,10 +10,10 @@
 //!
 //! Everything here except opening the HID interface is portable.
 
-pub mod device;
-pub mod expr;
-pub mod render;
-pub mod schema;
+pub(crate) mod device;
+pub(crate) mod expr;
+pub(crate) mod render;
+pub(crate) mod schema;
 mod validate;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,9 +22,10 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use orlum_core::hex;
 use orlum_core::{
-    Caps, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec, Result,
-    Rgb,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec,
+    Result, Rgb,
 };
 
 use self::expr::{Checksum, Expr, Token};
@@ -88,8 +89,8 @@ pub struct Drain {
 /// `[direct]`, compiled.
 #[derive(Debug, Clone)]
 pub struct Direct {
-    /// Source channel (0 = r, 1 = g, 2 = b) of each output byte.
-    pub order: [usize; 3],
+    /// Wire order of the colour channels.
+    pub order: ChannelOrder,
     pub scope: ScopeKind,
     pub chunk: Option<usize>,
     pub by_row: bool,
@@ -390,7 +391,7 @@ pub fn check_examples(pack: &Pack) -> Vec<PackProblem> {
                 packets.len(),
                 packets
                     .iter()
-                    .map(|p| hex(&p.bytes))
+                    .map(|p| hex::encode_spaced(&p.bytes))
                     .collect::<Vec<_>>()
                     .join(" | ")
             )));
@@ -407,23 +408,14 @@ pub fn check_examples(pack: &Pack) -> Vec<PackProblem> {
             if !ok {
                 out.push(problem(format!(
                     "packet {j} differs: expected {}{}, rendered {}",
-                    hex(&want.bytes),
+                    hex::encode_spaced(&want.bytes),
                     if want.rest_is_padding { " .." } else { "" },
-                    hex(&got.bytes)
+                    hex::encode_spaced(&got.bytes)
                 )));
             }
         }
     }
     out
-}
-
-/// Bytes as lower-case hex pairs separated by spaces.
-pub fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// Load `dir/*.toml` as user packs (forced experimental). Files that fail validation, or
@@ -504,14 +496,6 @@ impl PackDetector {
     }
 }
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 impl Detector for PackDetector {
     fn name(&self) -> &'static str {
         self.pack.id.as_str()
@@ -522,59 +506,55 @@ impl Detector for PackDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| self.pack.find(h).is_some())
+        c.as_hid().is_some_and(|h| self.pack.find(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn known_kind(&self, c: &Candidate) -> Option<DeviceKind> {
-        let (index, _) = self.pack.find(hid(c)?)?;
+        let (index, _) = self.pack.find(c.as_hid()?)?;
         self.pack.devices.get(index).map(|d| d.kind)
     }
 
     /// The pack names the device even before it opens. No zones or properties: those come
     /// from the open device.
     fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
-        let h = hid(c)?;
+        let h = c.as_hid()?;
         let (index, _) = self.pack.find(h)?;
         let d = self.pack.devices.get(index)?;
-        Some(DeviceInfo {
-            id: h.id.clone(),
-            kind: d.kind,
-            vendor: d.vendor.clone(),
-            name: d.name.clone(),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: Vec::new(),
-            modes: Vec::new(),
-            caps: Caps::default(),
-            min_frame_interval: self.pack.min_frame_interval,
-            keepalive_interval: None,
-            model: d.model.clone(),
-            firmware_version: None,
-            properties: Vec::new(),
-        })
+        Some(
+            DeviceInfo::new(
+                h.id.clone(),
+                d.kind,
+                d.vendor.clone(),
+                d.name.clone(),
+                format!("HID: {}", h.location),
+            )
+            .with_serial(h.serial.clone())
+            .with_min_frame_interval(self.pack.min_frame_interval)
+            .with_model(d.model.clone()),
+        )
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("pack driver: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("pack driver: not a HID candidate"))?;
         open_hid(self.pack, h)
     }
 }
 
-#[cfg(windows)]
 fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
     let (index, iface) = pack.find(h).ok_or_else(|| {
         Error::unsupported(format!(
             "{} has no interface matching pack '{}'",
             h.id, pack.id
         ))
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
     })?;
-    let what = format!("'{}' interface of {}", pack.id, h.id);
-    let transport = crate::hid::transport::open_interface(&iface.path, &what)?;
+    let transport = super::open_device(h, iface, &format!("'{}'", pack.id))?;
     let outputs = match transport.report_descriptor() {
         Ok(bytes) => {
             let desc = super::descriptor::ReportDescriptor::parse(&bytes);
@@ -611,19 +591,6 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
         "protocol pack device opened"
     );
     Ok(Box::new(dev))
-}
-
-#[cfg(not(windows))]
-fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported")
-    .with_hint(format!(
-        "the '{}' protocol pack is only supported on Windows",
-        pack.id
-    )))
 }
 
 /// Build a detector table: code detectors, then one [`PackDetector`] per pack in id order

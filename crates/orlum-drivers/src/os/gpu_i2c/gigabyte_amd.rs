@@ -16,7 +16,7 @@ use crate::Stability;
 use crate::i2c::{I2cBus, ReadOnly};
 
 /// The registry entry.
-pub static DRIVER: GpuI2cDriver = GpuI2cDriver {
+pub(crate) static DRIVER: GpuI2cDriver = GpuI2cDriver {
     name: gigabyte::DRIVER,
     stability: Stability::Experimental,
     addresses: &[gigabyte::ADDRESS],

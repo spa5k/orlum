@@ -42,17 +42,18 @@ use crate::errors::{Topic, error_json};
 use crate::tools::ToolOutput;
 
 /// Embedded copy of `docs/agents/device-support.md`, version-matched to the binary.
-pub const DEVICE_SUPPORT_PLAYBOOK: &str = include_str!("../../../docs/agents/device-support.md");
+pub(crate) const DEVICE_SUPPORT_PLAYBOOK: &str =
+    include_str!("../../../docs/agents/device-support.md");
 
 /// Prompt name exposed via MCP `prompts/list` and `prompts/get`.
-pub const DEVICE_SUPPORT_PROMPT_NAME: &str = "device_support";
+pub(crate) const DEVICE_SUPPORT_PROMPT_NAME: &str = "device_support";
 
 // -----------------------------------------------------------------------------------------------
 // Tool argument & result schemas
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportEnumerateArgs {
+pub(crate) struct SupportEnumerateArgs {
     /// Optional Orlum device id (or `<vid4>:<pid4>`). Omit to list all connected USB HID devices.
     #[serde(default)]
     pub device: Option<String>,
@@ -66,14 +67,14 @@ pub struct SupportEnumerateArgs {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
-pub enum SupportEnumerateOut {
+pub(crate) enum SupportEnumerateOut {
     Device(Box<orlum_support::DeviceEnumerateDoc>),
     Summary(orlum_support::EnumerateSummary),
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportStartSessionArgs {
+pub(crate) struct SupportStartSessionArgs {
     /// Optional Orlum device id (or `<vid4>:<pid4>`). Specify either `device` or `vid`+`pid`.
     #[serde(default)]
     pub device: Option<String>,
@@ -90,14 +91,14 @@ pub struct SupportStartSessionArgs {
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportStatusArgs {
+pub(crate) struct SupportStatusArgs {
     /// Optional session id to inspect in detail (defaults to the most recently started session if any).
     #[serde(default)]
     pub session: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct ActiveSessionStatus {
+pub(crate) struct ActiveSessionStatus {
     pub session_id: String,
     pub created_utc: String,
     pub device: SessionDeviceKey,
@@ -110,7 +111,7 @@ pub struct ActiveSessionStatus {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct SupportStatusOut {
+pub(crate) struct SupportStatusOut {
     pub sessions: SessionListResult,
     pub capture_check: CaptureCheckResult,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -119,7 +120,7 @@ pub struct SupportStatusOut {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportMarkArgs {
+pub(crate) struct SupportMarkArgs {
     /// Short human label describing the single change just confirmed by the user (e.g. `"DPI 1600"`).
     pub label: String,
     /// Optional session id (defaults to the most recently started session).
@@ -132,7 +133,7 @@ pub struct SupportMarkArgs {
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportAnalyzeArgs {
+pub(crate) struct SupportAnalyzeArgs {
     /// Optional session id (defaults to the most recently started session).
     #[serde(default)]
     pub session: Option<String>,
@@ -143,7 +144,7 @@ pub struct SupportAnalyzeArgs {
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportBundleArgs {
+pub(crate) struct SupportBundleArgs {
     /// Optional session id (defaults to the most recently started session).
     #[serde(default)]
     pub session: Option<String>,
@@ -157,7 +158,7 @@ pub struct SupportBundleArgs {
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SupportReportDraftArgs {
+pub(crate) struct SupportReportDraftArgs {
     /// Optional session id (defaults to the most recently started session).
     #[serde(default)]
     pub session: Option<String>,
@@ -172,6 +173,10 @@ pub struct SupportReportDraftArgs {
 // -----------------------------------------------------------------------------------------------
 // Tool & prompt definitions
 
+#[expect(
+    clippy::panic,
+    reason = "the schemas are derived from Rust types: a bad one is a bug caught by the first start"
+)]
 fn def<I: JsonSchema + 'static, O: JsonSchema + 'static>(
     name: &'static str,
     title: &str,
@@ -201,7 +206,7 @@ fn local_write(title: &str, idempotent: bool) -> ToolAnnotations {
 }
 
 /// Build definitions for the seven allowed device-support MCP tools.
-pub fn tool_defs() -> Vec<Tool> {
+pub(crate) fn tool_defs() -> Vec<Tool> {
     vec![
         def::<SupportEnumerateArgs, SupportEnumerateOut>(
             "support_enumerate",
@@ -249,7 +254,7 @@ pub fn tool_defs() -> Vec<Tool> {
 }
 
 /// Prompt list served by `prompts/list`.
-pub fn prompt_defs() -> Vec<Prompt> {
+pub(crate) fn prompt_defs() -> Vec<Prompt> {
     vec![
         Prompt::new(
             DEVICE_SUPPORT_PROMPT_NAME,
@@ -268,7 +273,7 @@ pub fn prompt_defs() -> Vec<Prompt> {
 }
 
 /// Serve `prompts/get` for `device_support`.
-pub fn get_prompt(request: GetPromptRequestParams) -> Result<GetPromptResponse, ErrorData> {
+pub(crate) fn get_prompt(request: GetPromptRequestParams) -> Result<GetPromptResponse, ErrorData> {
     if request.name != DEVICE_SUPPORT_PROMPT_NAME {
         return Err(ErrorData::invalid_params(
             format!("unknown prompt '{}'", request.name),
@@ -302,7 +307,7 @@ pub fn get_prompt(request: GetPromptRequestParams) -> Result<GetPromptResponse, 
 // Tool dispatch
 
 /// Returns `true` if `name` is one of the seven support tools.
-pub fn is_support_tool(name: &str) -> bool {
+pub(crate) fn is_support_tool(name: &str) -> bool {
     matches!(
         name,
         "support_enumerate"
@@ -336,7 +341,7 @@ fn fail(err: &Error) -> ToolOutput {
 }
 
 /// Dispatch one support MCP tool call locally (no daemon connection required).
-pub fn call_support_tool(
+pub(crate) fn call_support_tool(
     name: &str,
     args: Option<serde_json::Map<String, Value>>,
 ) -> Result<ToolOutput, ErrorData> {

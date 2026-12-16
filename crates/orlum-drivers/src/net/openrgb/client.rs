@@ -13,14 +13,14 @@ use super::proto::{
 };
 
 /// Connect, read and write timeout.
-pub const IO_TIMEOUT: Duration = Duration::from_secs(2);
+pub(crate) const IO_TIMEOUT: Duration = Duration::from_secs(2);
 /// Name this client announces to the server.
-pub const CLIENT_NAME: &str = "Orlum";
+pub(crate) const CLIENT_NAME: &str = "Orlum";
 /// Unsolicited packets skipped while waiting for one reply before giving up.
 const MAX_SKIPPED: usize = 1024;
 
 /// One connection to an OpenRGB SDK server.
-pub struct Client {
+pub(crate) struct Client {
     stream: TcpStream,
     version: u32,
     list_updated: bool,
@@ -39,7 +39,7 @@ impl std::fmt::Debug for Client {
 /// `device_io` error tagged `offline`.
 pub(crate) fn offline(message: impl Into<String>) -> Error {
     Error::device_io(message)
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
         .with_hint("Check that OpenRGB is running with its SDK server enabled.")
 }
 
@@ -53,10 +53,6 @@ fn is_timeout(e: &std::io::Error) -> bool {
 
 impl Client {
     /// Connect to `host:port`, negotiate the protocol version and send the client name.
-    pub fn connect(host: &str, port: u16) -> Result<Self> {
-        Self::connect_with(host, port, IO_TIMEOUT)
-    }
-
     pub(crate) fn connect_with(host: &str, port: u16, timeout: Duration) -> Result<Self> {
         let addrs: Vec<SocketAddr> = (host, port)
             .to_socket_addrs()
@@ -129,17 +125,17 @@ impl Client {
     }
 
     /// Negotiated protocol version.
-    pub fn version(&self) -> u32 {
+    pub(crate) fn version(&self) -> u32 {
         self.version
     }
 
     /// Whether a `DEVICE_LIST_UPDATED` arrived since the last call (clears the flag).
-    pub fn take_list_updated(&mut self) -> bool {
+    pub(crate) fn take_list_updated(&mut self) -> bool {
         std::mem::take(&mut self.list_updated)
     }
 
     /// Number of controllers on the server.
-    pub fn controller_count(&mut self) -> Result<u32> {
+    pub(crate) fn controller_count(&mut self) -> Result<u32> {
         self.send(
             &proto::request_controller_count(),
             "requesting the controller count",
@@ -160,7 +156,7 @@ impl Client {
     }
 
     /// Controller data of controller `index`.
-    pub fn controller_data(&mut self, index: u32) -> Result<ControllerData> {
+    pub(crate) fn controller_data(&mut self, index: u32) -> Result<ControllerData> {
         self.send(
             &proto::request_controller_data(index, self.version),
             "requesting controller data",
@@ -170,13 +166,13 @@ impl Client {
     }
 
     /// Switch controller `index` to its direct (custom) mode.
-    pub fn set_custom_mode(&mut self, index: u32) -> Result<()> {
+    pub(crate) fn set_custom_mode(&mut self, index: u32) -> Result<()> {
         self.check_open()?;
         self.send(&proto::set_custom_mode(index), "selecting direct mode")
     }
 
     /// Send one frame of colours to controller `index`.
-    pub fn update_leds(&mut self, index: u32, colors: &[[u8; 3]]) -> Result<()> {
+    pub(crate) fn update_leds(&mut self, index: u32, colors: &[[u8; 3]]) -> Result<()> {
         self.check_open()?;
         let pkt = proto::update_leds(index, colors)?;
         self.send(&pkt, "sending LED colours")

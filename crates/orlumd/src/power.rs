@@ -48,7 +48,7 @@ struct Context {
 }
 
 /// Active registrations; unregistered on drop.
-pub struct PowerNotifications {
+pub(crate) struct PowerNotifications {
     // Kept alive (and at a stable address) while registered.
     _ctx: Box<Context>,
     _params: Box<DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS>,
@@ -95,7 +95,7 @@ unsafe extern "system" fn callback(
 
 /// Register for suspend/resume and display-state callbacks. Failures are logged and the
 /// daemon continues without them.
-pub fn register(tx: HostEventSender) -> PowerNotifications {
+pub(crate) fn register(tx: HostEventSender) -> PowerNotifications {
     let ctx = Box::new(Context {
         tx,
         display: DisplayTracker::new(),

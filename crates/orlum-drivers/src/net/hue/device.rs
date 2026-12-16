@@ -23,17 +23,17 @@ use crate::net::lights::BUS;
 use crate::{Device, Frame, check_frame_len};
 
 /// Vendor name of Hue devices.
-pub const VENDOR: &str = "Philips Hue";
+pub(crate) const VENDOR: &str = "Philips Hue";
 /// Shortest interval between streamed frames (50 Hz; the bridge forwards 25 Hz to Zigbee).
-pub const AREA_FRAME_INTERVAL: Duration = Duration::from_millis(20);
+pub(crate) const AREA_FRAME_INTERVAL: Duration = Duration::from_millis(20);
 /// The last frame is repeated this often while nothing changes: lost datagrams are repaired
 /// quickly and the bridge does not end the stream for lack of data (it does after ~10 s).
-pub const AREA_KEEPALIVE: Duration = Duration::from_millis(100);
+pub(crate) const AREA_KEEPALIVE: Duration = Duration::from_millis(100);
 /// Shortest interval between REST writes to one light.
-pub const LIGHT_FRAME_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const LIGHT_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 
 fn with_repair_hint(e: Error) -> Error {
-    if e.reason() == Some("access_denied") && e.hint().is_none() {
+    if e.reason() == Some(orlum_core::reason::ACCESS_DENIED) && e.hint().is_none() {
         e.with_hint(REPAIR_HINT)
     } else {
         e
@@ -103,25 +103,20 @@ impl AreaDevice {
             return Err(Error::unsupported(
                 "the Hue bridge was paired without a client key; streaming is not available",
             )
-            .with_reason("unsupported")
+            .with_reason(orlum_core::reason::UNSUPPORTED)
             .with_hint(REPAIR_HINT));
         }
-        let info = DeviceInfo {
+        let info = DeviceInfo::new(
             id,
-            kind: DeviceKind::Light,
-            vendor: VENDOR.to_owned(),
-            name: area.name.clone(),
-            location: bridge.host.clone(),
-            serial: None,
-            zones: vec![area_zone(area)?],
-            modes: Vec::new(),
-            caps: caps(),
-            min_frame_interval: AREA_FRAME_INTERVAL,
-            keepalive_interval: Some(AREA_KEEPALIVE),
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            DeviceKind::Light,
+            VENDOR.to_owned(),
+            area.name.clone(),
+            bridge.host.clone(),
+        )
+        .with_zones(vec![area_zone(area)?])
+        .with_caps(caps())
+        .with_min_frame_interval(AREA_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(AREA_KEEPALIVE));
         info.validate()?;
         let clip = bridge.clip();
         tracing::info!(
@@ -175,10 +170,11 @@ impl AreaDevice {
             .and_then(|s| s.connect(addr).map(|()| s))
             .map_err(|e| {
                 Error::device_io(format!(
-                    "cannot open a UDP socket to the Hue bridge at {}: {e}",
+                    "cannot open a UDP socket to the Hue bridge at {}",
                     self.bridge.ip
                 ))
-                .with_reason("offline")
+                .with_source(e)
+                .with_reason(orlum_core::reason::OFFLINE)
             })?;
         match DtlsClient::connect(
             socket,
@@ -270,7 +266,7 @@ impl Device for AreaDevice {
 }
 
 /// CIE 1931 xy of an sRGB colour (D65), for CLIP `color.xy`.
-pub fn rgb_to_xy(c: Rgb) -> (f64, f64) {
+pub(crate) fn rgb_to_xy(c: Rgb) -> (f64, f64) {
     fn lin(v: u8) -> f64 {
         let v = f64::from(v) / 255.0;
         if v <= 0.040_45 {
@@ -293,7 +289,7 @@ pub fn rgb_to_xy(c: Rgb) -> (f64, f64) {
 }
 
 /// The CLIP v2 light update for one colour.
-pub fn light_body(light: &Light, c: Rgb) -> Value {
+pub(crate) fn light_body(light: &Light, c: Rgb) -> Value {
     let max = c.r.max(c.g).max(c.b);
     if max == 0 {
         return json!({"on": {"on": false}});
@@ -335,26 +331,20 @@ impl LightDevice {
         bridge: &BridgeHandle,
         light: &Light,
     ) -> Result<Self> {
-        let info = DeviceInfo {
+        let info = DeviceInfo::new(
             id,
-            kind: DeviceKind::Light,
-            vendor: VENDOR.to_owned(),
-            name: if light.name.is_empty() {
+            DeviceKind::Light,
+            VENDOR.to_owned(),
+            if light.name.is_empty() {
                 "Hue light".to_owned()
             } else {
                 light.name.clone()
             },
-            location: bridge.host.clone(),
-            serial: None,
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps: caps(),
-            min_frame_interval: LIGHT_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            bridge.host.clone(),
+        )
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps())
+        .with_min_frame_interval(LIGHT_FRAME_INTERVAL);
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

@@ -25,7 +25,7 @@ use crate::daemon::{Daemon, DaemonMode, DaemonOptions, HostEvent, host_events};
 use crate::power::DisplayTracker;
 
 /// Registered service name.
-pub const SERVICE_NAME: &str = "Orlum";
+pub(crate) const SERVICE_NAME: &str = "Orlum";
 
 /// `ERROR_FAILED_SERVICE_CONTROLLER_CONNECT`: the process was not started by the SCM.
 const ERROR_FAILED_SERVICE_CONTROLLER_CONNECT: i32 = 1063;
@@ -34,7 +34,7 @@ define_windows_service!(ffi_service_main, service_entry);
 
 /// `orlumd service`: hand the process to the service dispatcher. Returns when the service
 /// has stopped. Run from a console, it fails with `usage` (exit 2).
-pub fn dispatch() -> Result<()> {
+pub(crate) fn dispatch() -> Result<()> {
     match service_dispatcher::start(SERVICE_NAME, ffi_service_main) {
         Ok(()) => Ok(()),
         Err(windows_service::Error::Winapi(e))
@@ -132,7 +132,7 @@ fn run_service() -> Result<()> {
         }
     };
     let handle = service_control_handler::register(SERVICE_NAME, handler).map_err(|e| {
-        Error::internal(format!("cannot register the service control handler: {e}"))
+        Error::internal("cannot register the service control handler").with_source(e)
     })?;
     report(
         &handle,

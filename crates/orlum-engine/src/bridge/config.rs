@@ -12,6 +12,8 @@ use orlum_drivers::sdk::loader::check_library_path;
 use orlum_drivers::sdk::spec;
 use orlum_proto::types::Warning;
 
+use crate::config::field::{invalid, unknown, warning as warn};
+
 /// Which writer wins when a native driver and a bridge reach the same brand (design D4).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Prefer {
@@ -44,31 +46,6 @@ pub struct BridgePrefs {
 
 /// Every `[bridges.<name>]` table, by bridge name. Absent names use the defaults.
 pub type BridgesConfig = BTreeMap<String, BridgePrefs>;
-
-fn warn(code: &str, message: String) -> Warning {
-    Warning {
-        code: code.to_owned(),
-        message,
-        hint: None,
-    }
-}
-
-fn invalid(key: &str, value: &toml::Value, expected: &str, default: &str) -> Warning {
-    warn(
-        "config_invalid",
-        format!(
-            "{key}: expected {expected}, got {} {value}; using default {default}",
-            value.type_str()
-        ),
-    )
-}
-
-fn unknown(key: &str) -> Warning {
-    warn(
-        "config_unknown_key",
-        format!("unknown config key '{key}' ignored"),
-    )
-}
 
 fn globs(key: &str, v: &toml::Value, warnings: &mut Vec<Warning>) -> Vec<NameGlob> {
     let parsed = v.as_array().and_then(|a| {

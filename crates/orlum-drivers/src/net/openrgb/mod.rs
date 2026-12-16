@@ -7,8 +7,8 @@
 //! `offline` and the next scan reconnects. A timer thread asks the engine to rescan every
 //! 30 s while the bus exists.
 
-pub mod client;
-pub mod proto;
+pub(crate) mod client;
+pub(crate) mod proto;
 #[cfg(test)]
 mod tests;
 
@@ -26,7 +26,9 @@ use serde::{Deserialize, Serialize};
 
 use self::client::{Client, offline};
 use self::proto::{ControllerData, MATRIX_NO_LED, zone_type};
-use crate::{Bus, Candidate, Detector, Device, DriverGate, Frame, Stability, check_frame_len};
+use crate::{
+    Bus, Candidate, Detector, Device, DriverGate, Frame, Stability, check_frame_len, ensure_open,
+};
 
 /// Bus and driver name.
 pub const NAME: &str = "openrgb";
@@ -506,12 +508,12 @@ fn build_info(id: &DeviceId, link: &Link, index: u32, c: &ControllerData) -> Res
     caps.per_led = true;
     caps.output_format = OutputFormat::Rgb;
     let non_empty = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
-    let info = DeviceInfo {
-        id: id.clone(),
-        kind: kind_from_type(c.device_type),
-        vendor: non_empty(&c.vendor).unwrap_or_else(|| "OpenRGB".to_owned()),
-        name: non_empty(&c.name).unwrap_or_else(|| format!("OpenRGB controller {index}")),
-        location: format!(
+    let info = DeviceInfo::new(
+        id.clone(),
+        kind_from_type(c.device_type),
+        non_empty(&c.vendor).unwrap_or_else(|| "OpenRGB".to_owned()),
+        non_empty(&c.name).unwrap_or_else(|| format!("OpenRGB controller {index}")),
+        format!(
             "openrgb://{}:{}/{index} {}",
             link.host,
             link.port,
@@ -519,16 +521,14 @@ fn build_info(id: &DeviceId, link: &Link, index: u32, c: &ControllerData) -> Res
         )
         .trim_end()
         .to_owned(),
-        serial: non_empty(&c.serial),
-        zones: build_zones(c)?,
-        modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-        caps,
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: non_empty(&c.description),
-        firmware_version: non_empty(&c.version),
-        properties: Vec::new(),
-    };
+    )
+    .with_serial(non_empty(&c.serial))
+    .with_zones(build_zones(c)?)
+    .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+    .with_caps(caps)
+    .with_min_frame_interval(MIN_FRAME_INTERVAL)
+    .with_model(non_empty(&c.description))
+    .with_firmware_version(non_empty(&c.version));
     info.validate()?;
     Ok(info)
 }
@@ -589,16 +589,6 @@ impl OpenRgbDevice {
         })
     }
 
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
-
     fn send_frame(&mut self) -> Result<()> {
         let mut st = lock(&self.link.state);
         if st.generation != self.generation {
@@ -641,7 +631,7 @@ impl Device for OpenRgbDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -655,7 +645,7 @@ impl Device for OpenRgbDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params("OpenRGB devices take RGB frames"));
@@ -663,7 +653,7 @@ impl Device for OpenRgbDevice {
         // Zones with no LEDs are not published, so the frame covers every LED.
         debug_assert_eq!(colors.len(), self.led_count);
         self.buf.clear();
-        self.buf.extend(colors.iter().map(|c| [c.r, c.g, c.b]));
+        self.buf.extend(colors.iter().map(|c| c.to_array()));
         self.send_frame()
     }
 

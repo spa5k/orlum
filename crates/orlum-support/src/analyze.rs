@@ -11,13 +11,14 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::marks::{MarkEntry, MarkKind, read_marks};
 use crate::model::{
-    DeviceEnumerateDoc, ToolMeta, hex_bytes, is_standard_input_collection, is_vendor_usage_page,
+    DeviceEnumerateDoc, ToolMeta, is_standard_input_collection, is_vendor_usage_page,
 };
 use crate::session::SupportStore;
 use crate::usbpcap::{
@@ -215,13 +216,11 @@ pub fn analyze_session(
             .map_err(|e| Error::internal(format!("failed to serialize analysis.json: {e}")))?
     );
     std::fs::write(&analysis_path, analysis_json.as_bytes()).map_err(|e| {
-        Error::internal(format!(
-            "failed to write '{}': {e}",
-            analysis_path.display()
-        ))
+        Error::internal(format!("failed to write '{}'", analysis_path.display())).with_source(e)
     })?;
-    std::fs::write(&notes_path, notes_md.as_bytes())
-        .map_err(|e| Error::internal(format!("failed to write '{}': {e}", notes_path.display())))?;
+    std::fs::write(&notes_path, notes_md.as_bytes()).map_err(|e| {
+        Error::internal(format!("failed to write '{}'", notes_path.display())).with_source(e)
+    })?;
 
     Ok(AnalyzeResult {
         session_id: meta.session_id,
@@ -781,7 +780,7 @@ fn build_segment(
             interface_class: e.interface_class,
             transfer: e.transfer,
             report_id: e.report_id,
-            bytes_hex: hex_bytes(&e.bytes),
+            bytes_hex: hex::encode_spaced(&e.bytes),
         })
         .collect();
 
@@ -837,7 +836,7 @@ fn aggregate_reports(
                 report_id,
                 byte_len: bytes.len(),
                 count,
-                bytes_hex: hex_bytes(&bytes),
+                bytes_hex: hex::encode_spaced(&bytes),
                 echo_of_prev,
             }
         })
@@ -924,7 +923,7 @@ fn compute_candidate_diffs(segments: &[SegmentAnalysis]) -> Vec<CandidateDiff> {
                 notes.push(format!(
                     "candidate constant header: bytes 0..{} ({})",
                     constant_header_len,
-                    hex_bytes(&first[..constant_header_len])
+                    hex::encode_spaced(&first[..constant_header_len])
                 ));
             }
 
@@ -976,7 +975,7 @@ fn compute_candidate_diffs(segments: &[SegmentAnalysis]) -> Vec<CandidateDiff> {
                 );
             }
 
-            let constant_header_hex = hex_bytes(&first[..constant_header_len]);
+            let constant_header_hex = hex::encode_spaced(&first[..constant_header_len]);
             let labels: Vec<String> = samples.into_iter().map(|(l, _)| l).collect();
             diffs.push(CandidateDiff {
                 group: group_name.clone(),

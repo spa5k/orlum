@@ -4,8 +4,8 @@
 //!
 //! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
 
-pub mod by_relay;
-pub mod corsair;
+pub(crate) mod by_relay;
+pub(crate) mod corsair;
 pub mod descriptor;
 #[cfg(windows)]
 mod devnode;
@@ -13,14 +13,13 @@ mod devnode;
 mod enumerate;
 #[cfg(windows)]
 mod hotplug;
-pub mod lamparray;
-pub mod logitech_hidpp;
+pub(crate) mod lamparray;
+pub(crate) mod logitech_hidpp;
 pub mod msi_mysticlight;
-pub mod msi_mysticlight_legacy;
+pub(crate) mod msi_mysticlight_legacy;
 pub mod pack;
-pub mod qmk_via;
+pub(crate) mod qmk_via;
 pub mod rongyuan;
-#[cfg(windows)]
 pub mod transport;
 
 use serde::{Deserialize, Serialize};
@@ -141,6 +140,16 @@ impl HidCandidate {
         self.interfaces_on_page(LIGHTING_PAGE)
             .find(|i| i.usage == LAMPARRAY_USAGE)
     }
+}
+
+/// Open the HID collection `iface` of `h` read/write for a driver. `label` names it in
+/// errors as "<label> interface of <device id>". Fails with `unsupported` off Windows.
+pub fn open_device(
+    h: &HidCandidate,
+    iface: &HidInterface,
+    label: &str,
+) -> Result<transport::HidTransport> {
+    transport::open_interface(&iface.path, &format!("{label} interface of {}", h.id))
 }
 
 /// Code (Rust) detectors for one specific device family, alphabetical. Add a new one here,

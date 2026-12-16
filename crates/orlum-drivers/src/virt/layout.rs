@@ -293,26 +293,19 @@ pub(crate) fn build_device_info(
         .unwrap_or_else(|| default_device_name(spec.kind, ordinal));
     let location = id.to_string();
 
-    let info = DeviceInfo {
-        id,
-        kind: spec.kind.device_kind(),
-        vendor: "Orlum".to_owned(),
-        name,
-        location,
-        serial: Some(serial),
-        zones,
-        modes: if lit {
+    let info = DeviceInfo::new(id, spec.kind.device_kind(), "Orlum", name, location)
+        .with_serial(Some(serial))
+        .with_zones(zones)
+        .with_modes(if lit {
             build_modes(spec.kind, direct)
         } else {
             Vec::new()
-        },
-        caps,
-        min_frame_interval: Duration::from_millis(spec.min_frame_interval_ms),
-        keepalive_interval: spec.keepalive_ms.map(Duration::from_millis),
-        model: None,
-        firmware_version: super::props::firmware_for(spec.kind),
-        properties: super::props::specs_for(spec.kind, spec.button_count()).0,
-    };
+        })
+        .with_caps(caps)
+        .with_min_frame_interval(Duration::from_millis(spec.min_frame_interval_ms))
+        .with_keepalive_interval(spec.keepalive_ms.map(Duration::from_millis))
+        .with_firmware_version(super::props::firmware_for(spec.kind))
+        .with_properties(super::props::specs_for(spec.kind, spec.button_count()).0);
 
     info.validate()?;
     Ok(info)

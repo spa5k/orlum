@@ -12,6 +12,7 @@ use orlum_core::{
 
 use super::descriptor::{Field, Report, ReportDescriptor, ReportKind, read_field, write_field};
 use super::{HidCandidate, LIGHTING_PAGE};
+use crate::hid::open_device;
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, check_frame_len};
 
@@ -48,18 +49,10 @@ const UPDATE_COMPLETE: u32 = 0x01;
 const MIN_FRAME_INTERVAL_FLOOR: Duration = Duration::from_millis(16);
 
 /// The generic LampArray detector (registered last in `HID_DETECTORS`).
-pub static DETECTOR: LampArrayDetector = LampArrayDetector;
+pub(crate) static DETECTOR: LampArrayDetector = LampArrayDetector;
 
 /// Claims candidates exposing a usage page 0x59 LampArray top-level collection.
-pub struct LampArrayDetector;
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
+pub(crate) struct LampArrayDetector;
 
 impl Detector for LampArrayDetector {
     fn name(&self) -> &'static str {
@@ -67,46 +60,34 @@ impl Detector for LampArrayDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.lamparray_interface().is_some())
+        c.as_hid()
+            .is_some_and(|h| h.lamparray_interface().is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("lamparray: not a HID candidate"))?;
-        open_hid(h)
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("lamparray: not a HID candidate"))?;
+        let iface = h.lamparray_interface().ok_or_else(|| {
+            Error::unsupported(format!("{} has no LampArray collection", h.id))
+                .with_reason(orlum_core::reason::UNSUPPORTED)
+        })?;
+        let transport = open_device(h, iface, "LampArray")?;
+        let descriptor = transport.report_descriptor()?;
+        let layout = Layout::from_descriptor(&ReportDescriptor::parse(&descriptor))
+            .map_err(|e| e.with_hint("this device's LampArray report descriptor is incomplete"))?;
+        let device = LampArrayDevice::acquire(Box::new(transport), layout, h)?;
+        Ok(Box::new(device))
     }
-}
-
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = h.lamparray_interface().ok_or_else(|| {
-        Error::unsupported(format!("{} has no LampArray collection", h.id))
-            .with_reason("unsupported")
-    })?;
-    let what = format!("LampArray interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
-    let descriptor = transport.report_descriptor()?;
-    let layout = Layout::from_descriptor(&ReportDescriptor::parse(&descriptor))
-        .map_err(|e| e.with_hint("this device's LampArray report descriptor is incomplete"))?;
-    let device = LampArrayDevice::acquire(Box::new(transport), layout, h)?;
-    Ok(Box::new(device))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported"))
 }
 
 /// Report layouts the driver needs, found in the report descriptor.
 #[derive(Debug, Clone)]
-pub struct Layout {
+pub(crate) struct Layout {
     attributes: Report,
     request: Report,
     response: Report,
@@ -134,7 +115,7 @@ fn find_report(desc: &ReportDescriptor, collection: u16, marker: u16) -> Option<
 
 impl Layout {
     /// Locate the LampArray reports in a parsed descriptor.
-    pub fn from_descriptor(desc: &ReportDescriptor) -> Result<Self> {
+    pub(crate) fn from_descriptor(desc: &ReportDescriptor) -> Result<Self> {
         let need = |collection: u16, marker: u16, name: &str| {
             find_report(desc, collection, marker).ok_or_else(|| {
                 Error::device_io(format!("LampArray descriptor has no {name} report"))
@@ -210,7 +191,7 @@ struct Lamp {
 }
 
 /// An acquired LampArray device.
-pub struct LampArrayDevice {
+pub(crate) struct LampArrayDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     layout: Layout,
@@ -277,35 +258,26 @@ impl LampArrayDevice {
     }
 
     /// Acquire: attributes, per-lamp attributes, autonomous mode off.
-    pub fn acquire(
+    pub(crate) fn acquire(
         transport: Box<dyn Transport>,
         layout: Layout,
         cand: &HidCandidate,
     ) -> Result<Self> {
         let id = cand.id.clone();
         let mut dev = Self {
-            info: DeviceInfo {
-                id: id.clone(),
-                kind: DeviceKind::Other,
-                vendor: cand
-                    .manufacturer
+            info: DeviceInfo::new(
+                id.clone(),
+                DeviceKind::Other,
+                cand.manufacturer
                     .clone()
                     .unwrap_or_else(|| "Unknown".into()),
-                name: cand
-                    .product
+                cand.product
                     .clone()
                     .unwrap_or_else(|| format!("LampArray {:04x}:{:04x}", cand.vid, cand.pid)),
-                location: format!("HID: {}", cand.location),
-                serial: cand.serial.clone(),
-                zones: Vec::new(),
-                modes: Vec::new(),
-                caps: Caps::default(),
-                min_frame_interval: MIN_FRAME_INTERVAL_FLOOR,
-                keepalive_interval: None,
-                model: None,
-                firmware_version: None,
-                properties: Vec::new(),
-            },
+                format!("HID: {}", cand.location),
+            )
+            .with_serial(cand.serial.clone())
+            .with_min_frame_interval(MIN_FRAME_INTERVAL_FLOOR),
             transport,
             layout,
             lamps: Vec::new(),

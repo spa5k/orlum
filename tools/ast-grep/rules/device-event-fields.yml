@@ -1,11 +1,13 @@
 id: device-event-fields
 language: rust
-severity: warning
+severity: error
 message: A device event must carry `device_id`, `bus` and `driver` together.
 note: |
   AGENTS.md, Logging Conventions: "Device events must include structured fields device_id,
-  bus, and driver." An event with one of them should have all three (or run inside a span
-  that carries them).
+  bus, and driver." An event with one of them should have all three. Inside a device span
+  (`worker::run`, `Engine::open_and_run`) the span carries them: leave all three out.
+  An event that names a device but is not about one (an effect group member, say) may be
+  marked `// ast-grep-ignore: device-event-fields` with a comment saying why.
 rule:
   kind: macro_invocation
   all:

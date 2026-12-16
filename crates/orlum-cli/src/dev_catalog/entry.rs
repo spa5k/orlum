@@ -9,15 +9,15 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 /// The only `schema` value this tool understands.
-pub const ENTRY_SCHEMA: u32 = 1;
+pub(super) const ENTRY_SCHEMA: u32 = 1;
 
 /// A normalized `[x, y]` position in the hero image box.
-pub type Point = [f64; 2];
+pub(super) type Point = [f64; 2];
 
 /// One `device.json`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Entry {
+pub(super) struct Entry {
     /// Editor hint (`"$schema": "../../catalog.schema.json"`); ignored.
     #[serde(rename = "$schema", default)]
     #[allow(dead_code)]
@@ -55,7 +55,7 @@ pub struct Entry {
 /// One `match` key: `{bus, vid, pid, model?}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MatchKey {
+pub(super) struct MatchKey {
     pub bus: String,
     pub vid: String,
     pub pid: String,
@@ -65,7 +65,7 @@ pub struct MatchKey {
 
 impl Entry {
     /// `(field, set)` for every declared image: `images.<role>` and `images_by_fans.<n>.<role>`.
-    pub fn image_sets(&self) -> Vec<(String, &ImageSet)> {
+    pub(super) fn image_sets(&self) -> Vec<(String, &ImageSet)> {
         let plain = self
             .images
             .roles()
@@ -84,7 +84,7 @@ impl Entry {
 /// Image roles.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Images {
+pub(super) struct Images {
     #[serde(default)]
     pub hero: Option<ImageSet>,
     #[serde(default)]
@@ -93,7 +93,7 @@ pub struct Images {
 
 impl Images {
     /// `(role, set)` for every declared role.
-    pub fn roles(&self) -> Vec<(&'static str, &ImageSet)> {
+    pub(super) fn roles(&self) -> Vec<(&'static str, &ImageSet)> {
         let mut out = Vec::new();
         if let Some(h) = &self.hero {
             out.push(("hero", h));
@@ -108,7 +108,7 @@ impl Images {
 /// How an image takes its colours.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Tint {
+pub(super) enum Tint {
     /// Token colours, recoloured to the theme (design D5).
     Theme,
     /// Full-colour art drawn as is.
@@ -118,7 +118,7 @@ pub enum Tint {
 /// One image role: aspect, tint and theme variants.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ImageSet {
+pub(super) struct ImageSet {
     pub aspect: f64,
     pub tint: Tint,
     pub light: Variant,
@@ -128,7 +128,7 @@ pub struct ImageSet {
 
 impl ImageSet {
     /// `(theme, variant)` for every declared variant.
-    pub fn variants(&self) -> Vec<(&'static str, &Variant)> {
+    pub(super) fn variants(&self) -> Vec<(&'static str, &Variant)> {
         let mut out = vec![("light", &self.light)];
         if let Some(d) = &self.dark {
             out.push(("dark", d));
@@ -140,7 +140,7 @@ impl ImageSet {
 /// One theme variant: an SVG and/or PNGs per scale.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Variant {
+pub(super) struct Variant {
     #[serde(default)]
     pub svg: Option<String>,
     #[serde(default)]
@@ -150,7 +150,7 @@ pub struct Variant {
 /// PNG files per display scale.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PngSet {
+pub(super) struct PngSet {
     #[serde(rename = "1x", default)]
     pub x1: Option<String>,
     #[serde(rename = "2x", default)]
@@ -161,7 +161,7 @@ pub struct PngSet {
 
 impl PngSet {
     /// `(scale key, file)` for every declared scale.
-    pub fn files(&self) -> Vec<(&'static str, &str)> {
+    pub(super) fn files(&self) -> Vec<(&'static str, &str)> {
         [("1x", &self.x1), ("2x", &self.x2), ("4x", &self.x4)]
             .into_iter()
             .filter_map(|(k, v)| v.as_deref().map(|f| (k, f)))
@@ -172,7 +172,7 @@ impl PngSet {
 /// Which side of the anchor a label sits on.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Side {
+pub(super) enum Side {
     Left,
     Right,
     Top,
@@ -182,7 +182,7 @@ pub enum Side {
 /// Connector types (design D3).
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ConnectorType {
+pub(super) enum ConnectorType {
     ArgbHeader,
     RgbHeader,
     FanHeader,
@@ -193,7 +193,7 @@ pub enum ConnectorType {
 /// A motherboard or hub connector.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Connector {
+pub(super) struct Connector {
     pub id: String,
     #[serde(default)]
     pub zone: Option<String>,
@@ -209,7 +209,7 @@ pub struct Connector {
 /// Per-zone presentation data.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ZoneEntry {
+pub(super) struct ZoneEntry {
     /// Daemon zone name (case-insensitive), or `*` for the generic layout used for any zone
     /// the entry does not name.
     pub zone: String,
@@ -225,7 +225,7 @@ pub struct ZoneEntry {
 /// Where a zone's lights are drawn.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Layout {
+pub(super) enum Layout {
     /// One position per LED.
     Points { leds: Vec<Point> },
     /// LEDs spread evenly along a polyline.
@@ -242,7 +242,7 @@ pub enum Layout {
 /// A labelled leader line from a point on the art.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Callout {
+pub(super) struct Callout {
     pub id: String,
     pub label: String,
     pub anchor: Point,
@@ -255,7 +255,7 @@ pub struct Callout {
 /// Licence record (design D7; enforcement deferred, so problems only warn).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct License {
+pub(super) struct License {
     pub spdx: String,
     pub author: String,
     pub source: String,
@@ -266,7 +266,7 @@ pub struct License {
 /// `pack.json` (design D9).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Pack {
+pub(super) struct Pack {
     #[serde(rename = "$schema", default)]
     #[allow(dead_code)]
     pub json_schema: Option<String>,

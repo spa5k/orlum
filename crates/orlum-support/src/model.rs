@@ -287,19 +287,6 @@ pub fn hex4(v: u16) -> String {
     format!("{v:04x}")
 }
 
-/// Format a byte slice as space-separated lowercase hex.
-pub fn hex_bytes(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len().saturating_mul(3));
-    for (i, b) in bytes.iter().enumerate() {
-        if i > 0 {
-            out.push(' ');
-        }
-        use std::fmt::Write as _;
-        let _ = write!(out, "{b:02x}");
-    }
-    out
-}
-
 /// Parse space-separated (or contiguous) hex bytes.
 pub fn parse_hex_bytes(s: &str) -> Result<Vec<u8>> {
     let cleaned: String = s.chars().filter(|c| !c.is_whitespace()).collect();

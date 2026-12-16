@@ -16,13 +16,13 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Interface, PCWSTR};
 
-pub const UI_DIR: &str = "ui";
-pub const UI_EXE: &str = "Orlum.UI.exe";
+pub(crate) const UI_DIR: &str = "ui";
+pub(crate) const UI_EXE: &str = "Orlum.UI.exe";
 const SHORTCUT_NAME: &str = "Orlum.lnk";
 const SHORTCUT_DESCRIPTION: &str = "Orlum RGB lighting control";
 
 #[derive(Default)]
-pub struct UiInstallOutcome {
+pub(crate) struct UiInstallOutcome {
     pub created_ui_dir: bool,
     pub created_shortcut: Option<PathBuf>,
     pub ui_present: bool,
@@ -30,7 +30,11 @@ pub struct UiInstallOutcome {
 
 /// Copy `<src_dir>\ui\` to `<install_dir>\ui\` if present, and create the all-users Start Menu
 /// shortcut when `<install_dir>\ui\Orlum.UI.exe` exists.
-pub fn install_ui(src_dir: &Path, install_dir: &Path, force: bool) -> Result<UiInstallOutcome> {
+pub(crate) fn install_ui(
+    src_dir: &Path,
+    install_dir: &Path,
+    force: bool,
+) -> Result<UiInstallOutcome> {
     let mut outcome = UiInstallOutcome::default();
     let src_ui = src_dir.join(UI_DIR);
     let src_exe = src_ui.join(UI_EXE);
@@ -55,7 +59,8 @@ pub fn install_ui(src_dir: &Path, install_dir: &Path, force: bool) -> Result<UiI
                 }
             } else {
                 copy_dir_recursive(&src_ui, &dst_ui).map_err(|e| {
-                    Error::internal(format!("cannot copy UI files to {}: {e}", dst_ui.display()))
+                    Error::internal(format!("cannot copy UI files to {}", dst_ui.display()))
+                        .with_source(e)
                 })?;
             }
         } else {
@@ -95,12 +100,12 @@ pub fn install_ui(src_dir: &Path, install_dir: &Path, force: bool) -> Result<UiI
 }
 
 /// Remove the all-users Start Menu shortcut if it exists.
-pub fn remove_shortcut() {
+pub(crate) fn remove_shortcut() {
     remove_shortcut_named(SHORTCUT_NAME);
 }
 
 /// Remove the all-users Start Menu shortcut `name` if it exists.
-pub fn remove_shortcut_named(name: &str) {
+pub(crate) fn remove_shortcut_named(name: &str) {
     let Ok(lnk) = common_programs_dir().map(|dir| dir.join(name)) else {
         return;
     };
@@ -149,11 +154,11 @@ fn common_programs_dir() -> Result<PathBuf> {
     // below via CoTaskMemFree.
     let pwstr = unsafe { SHGetKnownFolderPath(&FOLDERID_CommonPrograms, KF_FLAG_DEFAULT, None) }
         .map_err(|e| {
-            Error::internal(format!("SHGetKnownFolderPath(CommonPrograms) failed: {e}"))
+            Error::internal("SHGetKnownFolderPath(CommonPrograms) failed").with_source(e)
         })?;
     // SAFETY: `pwstr` is a valid NUL-terminated UTF-16 string allocated by SHGetKnownFolderPath.
     let path_str = unsafe { pwstr.to_string() }
-        .map_err(|e| Error::internal(format!("invalid UTF-16 in CommonPrograms path: {e}")));
+        .map_err(|e| Error::internal("invalid UTF-16 in CommonPrograms path").with_source(e));
     // SAFETY: `pwstr.0` was allocated by SHGetKnownFolderPath and must be freed with CoTaskMemFree.
     unsafe { CoTaskMemFree(Some(pwstr.0.cast())) };
     Ok(PathBuf::from(path_str?))
@@ -195,7 +200,7 @@ fn create_shortcut(
 
     // SAFETY: COM is initialized on this thread and ShellLink is a standard in-proc shell CLSID.
     let link: IShellLinkW = unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }
-        .map_err(|e| Error::internal(format!("cannot create ShellLink COM object: {e}")))?;
+        .map_err(|e| Error::internal("cannot create ShellLink COM object").with_source(e))?;
 
     let target_w = to_wide(target);
     let work_w = to_wide(working_dir);
@@ -203,26 +208,27 @@ fn create_shortcut(
     // SAFETY: all wide buffers are NUL-terminated and outlive the COM method calls.
     unsafe {
         link.SetPath(PCWSTR(target_w.as_ptr()))
-            .map_err(|e| Error::internal(format!("IShellLinkW::SetPath failed: {e}")))?;
+            .map_err(|e| Error::internal("IShellLinkW::SetPath failed").with_source(e))?;
         link.SetWorkingDirectory(PCWSTR(work_w.as_ptr()))
             .map_err(|e| {
-                Error::internal(format!("IShellLinkW::SetWorkingDirectory failed: {e}"))
+                Error::internal("IShellLinkW::SetWorkingDirectory failed").with_source(e)
             })?;
         link.SetDescription(PCWSTR(desc_w.as_ptr()))
-            .map_err(|e| Error::internal(format!("IShellLinkW::SetDescription failed: {e}")))?;
+            .map_err(|e| Error::internal("IShellLinkW::SetDescription failed").with_source(e))?;
     }
 
     let persist: IPersistFile = link
         .cast()
-        .map_err(|e| Error::internal(format!("cannot query IPersistFile: {e}")))?;
+        .map_err(|e| Error::internal("cannot query IPersistFile").with_source(e))?;
     let lnk_w = to_wide(lnk_path);
     // SAFETY: `lnk_w` is a NUL-terminated UTF-16 path that outlives the Save call.
     unsafe {
         persist.Save(PCWSTR(lnk_w.as_ptr()), true).map_err(|e| {
             Error::internal(format!(
-                "IPersistFile::Save failed for {}: {e}",
+                "IPersistFile::Save failed for {}",
                 lnk_path.display()
             ))
+            .with_source(e)
         })?;
     }
     Ok(())

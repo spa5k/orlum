@@ -18,6 +18,7 @@
 
 use std::time::{Duration, Instant};
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,9 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::analyze::{AnalysisDoc, HidTransferType};
 use crate::enumerate::{DeviceEnumerator, find_matching_device};
 use crate::marks::MarkKind;
-use crate::model::{
-    DeviceEnumerateDoc, DeviceSelection, hex_bytes, hex4, parse_hex_bytes, parse_vid_pid,
-};
+use crate::model::{DeviceEnumerateDoc, DeviceSelection, hex4, parse_hex_bytes, parse_vid_pid};
 use crate::session::SupportStore;
 
 /// Maximum number of host-to-device reports allowed in a single replay run.
@@ -261,7 +260,7 @@ where
         return Err(Error::invalid_params(
             "refusing to replay captured reports without both `--accept-risk` and `--yes`",
         )
-        .with_reason("consent_required")
+        .with_reason(orlum_core::reason::CONSENT_REQUIRED)
         .with_hint(
             "Pass `--confirm-device <vid4>:<pid4> --accept-risk --yes` to replay byte-identical \
              host-to-device reports captured under this `normal` mark.",
@@ -282,10 +281,11 @@ where
         );
     }
     let analysis_raw = std::fs::read_to_string(&analysis_path).map_err(|e| {
-        Error::internal(format!("failed to read '{}': {e}", analysis_path.display()))
+        Error::internal(format!("failed to read '{}'", analysis_path.display())).with_source(e)
     })?;
-    let analysis: AnalysisDoc = serde_json::from_str(&analysis_raw)
-        .map_err(|e| Error::internal(format!("corrupted '{}': {e}", analysis_path.display())))?;
+    let analysis: AnalysisDoc = serde_json::from_str(&analysis_raw).map_err(|e| {
+        Error::internal(format!("corrupted '{}'", analysis_path.display())).with_source(e)
+    })?;
 
     // 3. Run the pure planner (enforces device match, DFU/bootloader check, mark kind/flags,
     //    HID-only, <= 64 reports).
@@ -323,7 +323,7 @@ where
         {
             let elapsed = prev.elapsed();
             if elapsed < MIN_REPLAY_INTERVAL {
-                std::thread::sleep(MIN_REPLAY_INTERVAL.checked_sub(elapsed).unwrap());
+                std::thread::sleep(MIN_REPLAY_INTERVAL.saturating_sub(elapsed));
             }
         }
         last_send = Some(Instant::now());
@@ -334,7 +334,7 @@ where
             pid = %hex4(plan.pid),
             interface = op.interface,
             report_id = op.report_id,
-            bytes = %hex_bytes(&op.bytes),
+            bytes = %hex::encode_spaced(&op.bytes),
             "replayed captured HID report"
         );
     }
@@ -382,6 +382,13 @@ pub fn execute_replay(
     )
 }
 
+#[cfg_attr(
+    not(windows),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "only the Windows hardware owner lock can fail"
+    )
+)]
 fn acquire_system_owner() -> Result<Box<dyn std::any::Any>> {
     #[cfg(windows)]
     {
@@ -395,6 +402,13 @@ fn acquire_system_owner() -> Result<Box<dyn std::any::Any>> {
     }
 }
 
+#[cfg_attr(
+    windows,
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "replay is unsupported on other OSes, where this returns an error"
+    )
+)]
 fn open_system_replay_transport(
     target: &crate::enumerate::RawEnumeratedDevice,
 ) -> Result<Box<dyn ReplayTransport>> {

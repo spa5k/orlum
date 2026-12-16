@@ -17,19 +17,19 @@ use crate::net::http::{WledHttp, WledSegment, offline_error};
 use crate::{Device, Frame, check_frame_len};
 
 /// Default minimum frame interval for WLED DDP streaming (~60 fps).
-pub const DEFAULT_MIN_FRAME_INTERVAL: Duration = Duration::from_millis(16);
+pub(crate) const DEFAULT_MIN_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 /// Default keepalive interval (1 s, well under WLED's 2.5 s realtime timeout).
-pub const DEFAULT_KEEPALIVE_MS: u64 = 1000;
+pub(crate) const DEFAULT_KEEPALIVE_MS: u64 = 1000;
 
 /// Interval between HTTP `/json/info` health checks while streaming.
-pub const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(10);
+pub(crate) const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 
 /// Number of consecutive health-check failures before marking the device offline.
-pub const MAX_HEALTH_FAILURES: u32 = 3;
+pub(crate) const MAX_HEALTH_FAILURES: u32 = 3;
 
 /// Live WLED controller driven over UDP DDP and configured over HTTP JSON API.
-pub struct WledDevice {
+pub(crate) struct WledDevice {
     info: DeviceInfo,
     host: String,
     udp_addr: SocketAddr,
@@ -47,7 +47,7 @@ pub struct WledDevice {
 
 impl WledDevice {
     /// Probe, introspect, and acquire a WLED controller from `candidate`.
-    pub fn open(candidate: &NetCandidate, http: Arc<dyn WledHttp>) -> Result<Self> {
+    pub(crate) fn open(candidate: &NetCandidate, http: Arc<dyn WledHttp>) -> Result<Self> {
         let host = &candidate.host;
 
         let info_resp = http.get_info(host)?;
@@ -101,22 +101,18 @@ impl WledDevice {
         caps.per_led = true;
         caps.output_format = output_format;
 
-        let device_info = DeviceInfo {
-            id: candidate.id.clone(),
-            kind: DeviceKind::LedStrip,
-            vendor: "WLED".to_owned(),
+        let device_info = DeviceInfo::new(
+            candidate.id.clone(),
+            DeviceKind::LedStrip,
+            "WLED",
             name,
-            location: host.clone(),
-            serial: mac.or_else(|| candidate.mac.clone()),
-            zones,
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: DEFAULT_MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(Duration::from_millis(keepalive_ms)),
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            host.clone(),
+        )
+        .with_serial(mac.or_else(|| candidate.mac.clone()))
+        .with_zones(zones)
+        .with_caps(caps)
+        .with_min_frame_interval(DEFAULT_MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(Duration::from_millis(keepalive_ms)));
         device_info.validate()?;
 
         let udp_addr = resolve_ddp_addr(host)?;
@@ -126,7 +122,7 @@ impl WledDevice {
             "0.0.0.0:0"
         };
         let socket = UdpSocket::bind(bind_addr).map_err(|e| {
-            Error::device_io(format!("failed to bind UDP socket for WLED at {host}: {e}"))
+            Error::device_io(format!("failed to bind UDP socket for WLED at {host}")).with_source(e)
         })?;
 
         // Acquire: record original on/bri and set on=true, bri=255 only if they differ.
@@ -290,7 +286,7 @@ impl Drop for WledDevice {
 ///
 /// Falls back to a single `"Strip"` zone covering `0..led_count` when there are no valid
 /// segments or when any two segments overlap.
-pub fn build_zones(
+pub(crate) fn build_zones(
     led_count: usize,
     segments: &[WledSegment],
 ) -> Result<(Vec<Zone>, Vec<Range<usize>>)> {

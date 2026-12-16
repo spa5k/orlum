@@ -12,11 +12,11 @@ use orlum_proto::types::{
 use serde::Serialize;
 
 /// Schema tag emitted in every `--json` envelope and `watch` NDJSON line.
-pub const SCHEMA_VERSION: &str = "orlum.v1";
+pub(crate) const SCHEMA_VERSION: &str = "orlum.v1";
 
 /// Output renderer shared by every CLI command.
 #[derive(Debug, Clone, Copy)]
-pub struct Output {
+pub(crate) struct Output {
     pub json: bool,
     stdout_color: bool,
     stderr_color: bool,
@@ -24,7 +24,7 @@ pub struct Output {
 
 impl Output {
     /// Colors are used only on a terminal and only when `NO_COLOR` is unset and `--json` is off.
-    pub fn new(json: bool) -> Self {
+    pub(crate) fn new(json: bool) -> Self {
         let no_color = std::env::var_os("NO_COLOR").is_some();
         let color = !json && !no_color;
         Self {
@@ -36,7 +36,7 @@ impl Output {
 
     /// Success: the JSON envelope on `stdout` (with `warnings` only when non-empty), or the
     /// human output followed by `warning:` lines on `stderr`.
-    pub fn emit<T: Serialize>(&self, data: &T, warnings: &[Warning], human: impl FnOnce()) {
+    pub(crate) fn emit<T: Serialize>(&self, data: &T, warnings: &[Warning], human: impl FnOnce()) {
         if self.json {
             let env = SuccessEnvelope {
                 schema: SCHEMA_VERSION,
@@ -61,15 +61,17 @@ impl Output {
     }
 
     /// Failure: the JSON error envelope on `stderr`, or `error:` / `hint:` lines. Nothing on stdout.
-    pub fn error(&self, err: &Error) {
+    pub(crate) fn error(&self, err: &Error) {
         let mut stderr = io::stderr().lock();
+        // Display: the message and its attached cause (`message: cause`).
+        let message = err.to_string();
         if self.json {
             let env = ErrorEnvelope {
                 schema: SCHEMA_VERSION,
                 ok: false,
                 error: ErrorBody {
                     code: err.code(),
-                    message: err.message(),
+                    message: &message,
                     hint: err.hint(),
                     reason: err.reason(),
                 },
@@ -85,7 +87,7 @@ impl Output {
                 stderr,
                 "{} {}",
                 self.stderr_style("1;31", "error:"),
-                err.message()
+                message
             );
             if let Some(hint) = err.hint() {
                 let _ = writeln!(stderr, "{} {hint}", self.stderr_style("1;36", "hint:"));
@@ -97,7 +99,7 @@ impl Output {
     /// One plain line on `stderr` in human mode, and nothing with `--json` (stdout holds
     /// only the envelope, stderr only errors). For progress notes such as "press the
     /// button now".
-    pub fn note(&self, line: &str) {
+    pub(crate) fn note(&self, line: &str) {
         if self.json {
             return;
         }
@@ -107,7 +109,7 @@ impl Output {
     }
 
     /// `warning:` / `hint:` lines on `stderr` (human mode only; JSON puts them in the envelope).
-    pub fn print_warnings(&self, warnings: &[Warning]) {
+    pub(crate) fn print_warnings(&self, warnings: &[Warning]) {
         if self.json || warnings.is_empty() {
             return;
         }
@@ -127,7 +129,7 @@ impl Output {
     }
 
     /// One `watch` NDJSON line `{"schema","event","data"}`, flushed immediately.
-    pub fn watch_event(&self, notification: &Notification) -> io::Result<()> {
+    pub(crate) fn watch_event(&self, notification: &Notification) -> io::Result<()> {
         let value = serde_json::to_value(notification).unwrap_or(serde_json::Value::Null);
         let env = WatchEnvelope {
             schema: SCHEMA_VERSION,
@@ -185,7 +187,7 @@ impl Output {
         self.stdout_style(code, text)
     }
 
-    pub fn render_devices(&self, result: &DevicesListResult) {
+    pub(crate) fn render_devices(&self, result: &DevicesListResult) {
         let mut out = io::stdout().lock();
         if result.devices.is_empty() {
             let _ = writeln!(out, "No devices found.");
@@ -235,7 +237,7 @@ impl Output {
         }
     }
 
-    pub fn render_info(&self, devices: &[DeviceDetail]) {
+    pub(crate) fn render_info(&self, devices: &[DeviceDetail]) {
         let mut out = io::stdout().lock();
         for (idx, detail) in devices.iter().enumerate() {
             if idx > 0 {
@@ -298,7 +300,7 @@ impl Output {
         }
     }
 
-    pub fn render_state(&self, result: &StateGetResult) {
+    pub(crate) fn render_state(&self, result: &StateGetResult) {
         let mut out = io::stdout().lock();
         if let Some(profile) = &result.active_profile {
             let _ = writeln!(out, "Active profile: {profile}");
@@ -339,7 +341,7 @@ impl Output {
         }
     }
 
-    pub fn render_status(&self, s: &StatusResult) {
+    pub(crate) fn render_status(&self, s: &StatusResult) {
         let mut out = io::stdout().lock();
         let _ = writeln!(
             out,
@@ -404,7 +406,7 @@ impl Output {
         }
     }
 
-    pub fn render_mutation(&self, result: &MutationResult) {
+    pub(crate) fn render_mutation(&self, result: &MutationResult) {
         let mut out = io::stdout().lock();
         if result.devices.is_empty() {
             let _ = writeln!(out, "No devices affected.");
@@ -430,7 +432,7 @@ impl Output {
         }
     }
 
-    pub fn render_effects_list(&self, result: &EffectsListResult) {
+    pub(crate) fn render_effects_list(&self, result: &EffectsListResult) {
         let mut out = io::stdout().lock();
         if result.effects.is_empty() {
             let _ = writeln!(out, "No effects available.");
@@ -457,7 +459,7 @@ impl Output {
         }
     }
 
-    pub fn render_profiles_list(&self, result: &ProfilesListResult) {
+    pub(crate) fn render_profiles_list(&self, result: &ProfilesListResult) {
         let mut out = io::stdout().lock();
         if result.profiles.is_empty() {
             let _ = writeln!(out, "No profiles saved.");
@@ -480,7 +482,7 @@ impl Output {
         }
     }
 
-    pub fn render_profile_saved(&self, result: &ProfilesSaveResult) {
+    pub(crate) fn render_profile_saved(&self, result: &ProfilesSaveResult) {
         let mut out = io::stdout().lock();
         let verb = if result.overwritten {
             "overwritten"
@@ -490,7 +492,7 @@ impl Output {
         let _ = writeln!(out, "Profile '{}' {verb}.", result.name);
     }
 
-    pub fn render_profile_deleted(&self, name: &str) {
+    pub(crate) fn render_profile_deleted(&self, name: &str) {
         let mut out = io::stdout().lock();
         let _ = writeln!(out, "Profile '{name}' deleted.");
     }

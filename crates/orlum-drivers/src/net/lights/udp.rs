@@ -21,9 +21,10 @@ pub(crate) fn bind_for(vendor: Vendor, peer: SocketAddr) -> Result<UdpSocket> {
     };
     UdpSocket::bind(bind).map_err(|e| {
         Error::device_io(format!(
-            "failed to bind a UDP socket for {} at {peer}: {e}",
+            "failed to bind a UDP socket for {} at {peer}",
             vendor.name()
         ))
+        .with_source(e)
     })
 }
 
