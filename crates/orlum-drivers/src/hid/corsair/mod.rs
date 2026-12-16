@@ -31,7 +31,6 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use orlum_core::{Caps, Error, OutputFormat};
 
 use super::{HidCandidate, HidInterface};
-use crate::Candidate;
 #[cfg(windows)]
 use crate::transport::Transport;
 
@@ -44,14 +43,6 @@ static TRAFFIC: Mutex<()> = Mutex::new(());
 /// whole transaction (an open sequence, one frame, a close), never nested.
 pub fn traffic_lock() -> MutexGuard<'static, ()> {
     TRAFFIC.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
 }
 
 /// First interface of `h` with this USB interface number and usage page (and usage, when
@@ -190,7 +181,7 @@ pub(crate) mod test_util {
     }
 
     pub fn hid(c: &Candidate) -> &HidCandidate {
-        super::hid(c).expect("hid candidate")
+        c.as_hid().expect("hid candidate")
     }
 
     /// A zeroed report of `len` bytes with `bytes` copied in at `offset`.

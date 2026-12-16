@@ -17,7 +17,7 @@ use super::schema::{ReadKind, ScopeKind, WriteKind};
 use super::validate::mode_params;
 use super::{Decode, Pack, PackDevice, PropertyRead, ZoneShapeSpec, ZoneSpec};
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// How often volatile pack properties are polled while watched.
 const PROPERTY_POLL: Duration = Duration::from_secs(5);
@@ -174,16 +174,6 @@ impl PackHidDevice {
         Layout::new(self.spec(), &lens)
     }
 
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
-
     fn send(&mut self, p: &Packet) -> Result<()> {
         self.touched = true;
         match p.write {
@@ -302,7 +292,7 @@ impl Device for PackHidDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -333,7 +323,7 @@ impl Device for PackHidDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let direct = self.pack.direct.as_ref().ok_or_else(|| {
             Error::unsupported(format!(
                 "device '{}' has no direct mode; use a hardware mode",
@@ -383,7 +373,7 @@ impl Device for PackHidDevice {
     }
 
     fn resize_zone(&mut self, zone: &str, len: usize) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let id = self.info.id.clone();
         let target = self
             .info
@@ -412,7 +402,7 @@ impl Device for PackHidDevice {
     }
 
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let wanted: Vec<&'static PropertyRead> = self
             .pack
             .properties

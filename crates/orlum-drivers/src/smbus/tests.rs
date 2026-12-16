@@ -281,12 +281,12 @@ fn corsair_regs() -> Vec<(u8, u8)> {
 fn candidate(cands: &[Candidate], addr: u8) -> &Candidate {
     cands
         .iter()
-        .find(|c| smbus_candidate(c).is_some_and(|s| s.target.addr() == addr))
+        .find(|c| c.as_smbus().is_some_and(|s| s.target.addr() == addr))
         .unwrap_or_else(|| panic!("no candidate at 0x{addr:02x} in {cands:?}"))
 }
 
 fn target(c: &Candidate) -> Target {
-    smbus_candidate(c).unwrap().target
+    c.as_smbus().unwrap().target
 }
 
 fn open(bus: &SmbusBus, c: &Candidate) -> Result<Box<dyn Device>> {
@@ -470,7 +470,7 @@ fn scan_is_read_only_and_stays_on_the_allow_lists() {
 
     let ids: Vec<String> = cands
         .iter()
-        .map(|c| smbus_candidate(c).unwrap().id.to_string())
+        .map(|c| c.as_smbus().unwrap().id.to_string())
         .collect();
     assert!(
         ids.contains(&"smbus:1022:790b:p0-a77".to_owned()),
@@ -1274,7 +1274,7 @@ fn ene_remap_with_opt_in_moves_dimms_and_rescans() {
     let cands = bus.scan().unwrap();
     let ids: Vec<String> = cands
         .iter()
-        .map(|c| smbus_candidate(c).unwrap().id.to_string())
+        .map(|c| c.as_smbus().unwrap().id.to_string())
         .collect();
     assert_eq!(
         ids,

@@ -44,9 +44,9 @@ use orlum_core::{
 use super::guard::{ENE_DRAM_ADDRESSES, ENE_MOBO_ADDRESSES, ENE_REMAP_TARGETS, Guard};
 use super::host::Host;
 use super::probe::{ADDRESS_DELAY, ene_mirror, xtreem_mirror};
-use super::{REASON_SIGNATURE_MISMATCH, REASON_UNKNOWN_CONTROLLER, closed_error, mode_at};
+use super::{REASON_SIGNATURE_MISMATCH, REASON_UNKNOWN_CONTROLLER, mode_at};
 use crate::i2c::{I2cBus, grouped};
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver name of ENE motherboard and DIMM controllers.
 pub const ENE_DRIVER: &str = "ene_smbus";
@@ -604,9 +604,7 @@ impl Device for EneDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        if self.closed {
-            return Err(closed_error(&self.info.id));
-        }
+        ensure_open(self.closed, &self.info.id)?;
         let mode = mode_at(&self.info, index, settings)?;
         let result = if mode == "Direct" {
             self.set_direct(true)
@@ -621,9 +619,7 @@ impl Device for EneDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        if self.closed {
-            return Err(closed_error(&self.info.id));
-        }
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(

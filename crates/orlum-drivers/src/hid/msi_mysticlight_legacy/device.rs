@@ -23,7 +23,7 @@ use super::DRIVER;
 use super::boards;
 use super::protocol::{Board, Layout, REPORT_ID, Report};
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Feature reports are slow control transfers; the 185 variant sends three per frame.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
@@ -173,16 +173,6 @@ impl LegacyDevice {
     pub fn board(&self) -> &Board {
         &self.board
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for LegacyDevice {
@@ -191,7 +181,7 @@ impl Device for LegacyDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -203,7 +193,7 @@ impl Device for LegacyDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(

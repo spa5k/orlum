@@ -159,17 +159,54 @@ pub enum Candidate {
 }
 
 impl Candidate {
+    /// The HID candidate inside, if this is one.
+    #[cfg(feature = "hid")]
+    pub const fn as_hid(&self) -> Option<&hid::HidCandidate> {
+        match self {
+            Self::Hid(h) => Some(h),
+            // Only when another variant is compiled in; a HID-only build has none.
+            #[cfg(any(
+                feature = "virtual",
+                feature = "net",
+                feature = "smbus",
+                feature = "sdk",
+                all(windows, feature = "os-sensors")
+            ))]
+            _ => None,
+        }
+    }
+
+    /// The SMBus candidate inside, if this is one.
+    #[cfg(feature = "smbus")]
+    pub const fn as_smbus(&self) -> Option<&smbus::SmbusCandidate> {
+        match self {
+            Self::Smbus(s) => Some(s),
+            // Only when another variant is compiled in; an SMBus-only build has none.
+            #[cfg(any(
+                feature = "virtual",
+                feature = "hid",
+                feature = "net",
+                feature = "sdk",
+                all(windows, feature = "os-sensors")
+            ))]
+            _ => None,
+        }
+    }
+
     /// The product name the device itself reports during enumeration, if it has one.
     pub fn product_name(&self) -> Option<&str> {
-        match self {
-            #[cfg(feature = "hid")]
-            Self::Hid(c) => c
+        #[cfg(feature = "hid")]
+        {
+            self.as_hid()?
                 .product
                 .as_deref()
                 .map(str::trim)
-                .filter(|p| !p.is_empty()),
-            #[allow(unreachable_patterns)]
-            _ => None,
+                .filter(|p| !p.is_empty())
+        }
+        #[cfg(not(feature = "hid"))]
+        {
+            let _ = self;
+            None
         }
     }
 
@@ -533,6 +570,14 @@ pub fn check_frame_len(info: &DeviceInfo, frame: &Frame<'_>) -> Result<()> {
         )));
     }
 
+    Ok(())
+}
+
+/// Fail with `device_io` ("device '<id>' is closed") once a device has been closed.
+pub fn ensure_open(closed: bool, id: &DeviceId) -> Result<()> {
+    if closed {
+        return Err(Error::device_io(format!("device '{id}' is closed")));
+    }
     Ok(())
 }
 

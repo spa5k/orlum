@@ -33,7 +33,7 @@ use orlum_core::{
 
 use super::{HidCandidate, HidInterface};
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability};
+use crate::{Candidate, Detector, Device, Frame, Stability, ensure_open};
 use protocol::{LedConfig, MAX_SPEED_GEN2, MAX_SPEED_YC500, MODES, REPLY_DELAY, USAGE, USAGE_PAGE};
 
 /// Stable driver name (used in `[drivers] enable` and logs).
@@ -336,14 +336,6 @@ impl Default for RongyuanDetector {
     }
 }
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 /// The Rongyuan vendor configuration collection (`usage_page = 0xFFFF`, `usage = 0x0002`), if any.
 pub fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces
@@ -361,16 +353,18 @@ impl Detector for RongyuanDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c)
+        c.as_hid()
             .is_some_and(|h| lookup_device(h.vid, h.pid).is_some() && vendor_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("rongyuan_keyboard: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("rongyuan_keyboard: not a HID candidate"))?;
         open_hid(h, &self.config)
     }
 }
@@ -540,16 +534,6 @@ impl RongyuanDevice {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for RongyuanDevice {
@@ -558,7 +542,7 @@ impl Device for RongyuanDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode_info = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -580,7 +564,7 @@ impl Device for RongyuanDevice {
     }
 
     fn write_frame(&mut self, _frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         Err(Error::unsupported(format!(
             "device '{}' has no direct mode; use a hardware mode",
             self.info.id
@@ -595,7 +579,7 @@ impl Device for RongyuanDevice {
     }
 
     fn read_properties(&mut self, wanted: &[&str]) -> Result<Vec<(String, ParamValue)>> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         if !self.has_gen2_battery {
             return Ok(Vec::new());
         }
