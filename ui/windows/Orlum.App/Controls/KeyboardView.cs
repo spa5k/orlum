@@ -15,10 +15,11 @@ namespace Orlum.App.Controls;
 
 /// <summary>
 /// A drawn keyboard (add-per-key-lighting): one keycap per key of a <see cref="KeyboardForm"/>, each coloured with its
-/// light's preview colour. Keys the device does not report are drawn faint and cannot be chosen. When
-/// <see cref="IsPaintable"/> is set, keys are chosen by click, by dragging across them, or from the keyboard (arrows
-/// move, Space or Enter chooses, Ctrl+A chooses all, Esc clears); <see cref="SelectionChanged"/> reports the change.
-/// The whole drawing is one tab stop with a name that says what is chosen.
+/// light's preview colour and labelled in dark or white, whichever reads better on it. Keys the device does not report
+/// are drawn faint and cannot be chosen. The arrow keys move from key to key and say each key's name and colour. When
+/// <see cref="IsPaintable"/> is set, keys are chosen by click, by dragging across them, or from the keyboard (Space or
+/// Enter chooses, Ctrl+A chooses all, Esc clears, Ctrl+Z asks to undo); <see cref="SelectionChanged"/> reports the
+/// change. The whole drawing is one tab stop with a name that says what is chosen.
 /// </summary>
 public sealed partial class KeyboardView : UserControl
 {
@@ -41,6 +42,7 @@ public sealed partial class KeyboardView : UserControl
         public required SolidColorBrush TopBrush;
         public required SolidColorBrush LegendBrush;
         public Color? Light;
+        public string? Status;
     }
 
     private readonly Canvas _canvas = new();
@@ -72,8 +74,11 @@ public sealed partial class KeyboardView : UserControl
     /// <summary>The selection changed (by pointer, keyboard or code).</summary>
     public event EventHandler? SelectionChanged;
 
-    /// <summary>Text for a screen reader after a keyboard action ("W, chosen").</summary>
+    /// <summary>Text for a screen reader after a keyboard action ("W, red, chosen").</summary>
     public event EventHandler<string>? Spoken;
+
+    /// <summary>Ctrl+Z on the drawing while keys can be painted.</summary>
+    public event EventHandler? UndoRequested;
 
     public KeyboardForm Form { get; private set; }
 
@@ -93,6 +98,7 @@ public sealed partial class KeyboardView : UserControl
             foreach (var k in _keys)
             {
                 k.Ring.Visibility = value && _selection.Contains(k.Id) ? Visibility.Visible : Visibility.Collapsed;
+                UpdateStatus(k);
             }
             UpdateName();
         }
@@ -153,6 +159,8 @@ public sealed partial class KeyboardView : UserControl
             Margin = new Thickness(cap.W >= 1.5 ? 7 : 6, 4, 2, 0),
             TextTrimming = TextTrimming.Clip,
         };
+        // Screen readers find every key by its name, with its colour (and whether it is chosen) as its status.
+        AutomationProperties.SetName(legend, KeyboardLayouts.SpokenName(id));
         var top = new Border { Background = topBrush, CornerRadius = new CornerRadius(6), Margin = new Thickness(3, 2, 3, 7), Child = legend };
         var side = new Border { Background = sideBrush, CornerRadius = new CornerRadius(7) };
         var ring = new Border
@@ -221,9 +229,11 @@ public sealed partial class KeyboardView : UserControl
             k.Cursor.Stroke = primary;
             if (k.Light is { } c && Lum(c) > 0.02)
             {
-                k.TopBrush.Color = Mix(capTop, c, dark ? 0.6 : 0.5);
-                k.SideBrush.Color = Mix(capSide, c, 0.35);
-                k.LegendBrush.Color = dark ? Mix(c, Microsoft.UI.Colors.White, 0.55) : Mix(c, Microsoft.UI.Colors.Black, 0.55);
+                // Close to the light itself, so the picture shows what the keyboard shows.
+                var top = Mix(capTop, c, 0.82);
+                k.TopBrush.Color = top;
+                k.SideBrush.Color = Mix(capSide, c, 0.45);
+                k.LegendBrush.Color = KeyPainting.DarkInk(top.R, top.G, top.B) ? C(0x1a, 0x1a, 0x1a) : C(0xff, 0xff, 0xff);
             }
             else
             {
@@ -231,6 +241,22 @@ public sealed partial class KeyboardView : UserControl
                 k.SideBrush.Color = capSide;
                 k.LegendBrush.Color = text;
             }
+            UpdateStatus(k);
+        }
+    }
+
+    private void UpdateStatus(KeyVisual k)
+    {
+        var status = !k.Available ? "no light"
+            : k.Light is { } c && Lum(c) > 0.02 ? ColorNames.Describe(c.R, c.G, c.B) : "Off";
+        if (_paintable && _selection.Contains(k.Id))
+        {
+            status += ", chosen";
+        }
+        if (status != k.Status)
+        {
+            k.Status = status;
+            AutomationProperties.SetItemStatus(k.Legend, status);
         }
     }
 
@@ -277,6 +303,7 @@ public sealed partial class KeyboardView : UserControl
         foreach (var k in _keys)
         {
             k.Ring.Visibility = _paintable && _selection.Contains(k.Id) ? Visibility.Visible : Visibility.Collapsed;
+            UpdateStatus(k);
         }
         UpdateName();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
@@ -284,13 +311,21 @@ public sealed partial class KeyboardView : UserControl
 
     private void UpdateName()
     {
-        var form = KeyboardLayouts.FormName(Form);
-        var name = !_paintable ? $"{form} keyboard preview"
-            : _selection.Count == 0 ? $"{form} keyboard. No keys chosen"
-            : _selection.Count <= 6 ? $"{form} keyboard. Chosen: {string.Join(", ", _selection.Select(KeyboardLayouts.SpokenName))}"
-            : $"{form} keyboard. {_selection.Count} keys chosen";
+        var name = !_paintable ? "Keyboard lights"
+            : _selection.Count == 0 ? "Keys to paint. None chosen"
+            : _selection.Count <= 6 ? $"Keys to paint. Chosen: {string.Join(", ", _selection.Select(KeyboardLayouts.SpokenName))}"
+            : $"Keys to paint. {_selection.Count} chosen";
         AutomationProperties.SetName(this, name);
-        AutomationProperties.SetHelpText(this, _paintable ? "Arrow keys move, Space chooses a key, Ctrl+A chooses all, Escape clears." : "");
+        AutomationProperties.SetHelpText(this, _paintable
+            ? "Arrow keys move and say each key's colour, Space chooses a key, Ctrl+A chooses all, Escape clears, Ctrl+Z undoes."
+            : "Arrow keys move and say each key's colour.");
+    }
+
+    /// <summary>What a screen reader says for a key: its name, its colour now and whether it is chosen.</summary>
+    private string Describe(KeyVisual k)
+    {
+        var colour = k.Light is { } c && Lum(c) > 0.02 ? ColorNames.Describe(c.R, c.G, c.B).ToLowerInvariant() : "no light";
+        return $"{KeyboardLayouts.SpokenName(k.Id)}, {colour}{(_paintable && _selection.Contains(k.Id) ? ", chosen" : "")}";
     }
 
     private KeyVisual? KeyAt(Point p) => _keys.FirstOrDefault(k => k.Bounds.Contains(p));
@@ -328,7 +363,7 @@ public sealed partial class KeyboardView : UserControl
         }
         foreach (var k in _keys)
         {
-            k.Cursor.Visibility = show && _paintable && k == _cursor ? Visibility.Visible : Visibility.Collapsed;
+            k.Cursor.Visibility = show && k == _cursor ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -340,29 +375,39 @@ public sealed partial class KeyboardView : UserControl
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
+        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (e.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down)
+        {
+            if (_cursor is null || _cursor.Cursor.Visibility != Visibility.Visible)
+            {
+                ShowCursor(true);
+                if (_cursor is not null)
+                {
+                    Spoken?.Invoke(this, Describe(_cursor));
+                }
+            }
+            else if (Neighbour(_cursor, e.Key) is { } next)
+            {
+                MoveCursor(next, show: true);
+                Spoken?.Invoke(this, Describe(next));
+            }
+            e.Handled = true;
+            return;
+        }
         if (!_paintable)
         {
             base.OnKeyDown(e);
             return;
         }
-        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         switch (e.Key)
         {
-            case VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down:
-                if (_cursor is null)
-                {
-                    ShowCursor(true);
-                }
-                else if (Neighbour(_cursor, e.Key) is { } next)
-                {
-                    MoveCursor(next, show: true);
-                    Spoken?.Invoke(this, $"{KeyboardLayouts.SpokenName(next.Id)}{(_selection.Contains(next.Id) ? ", chosen" : "")}");
-                }
-                break;
             case VirtualKey.Space or VirtualKey.Enter when _cursor is not null:
                 var on = !_selection.Contains(_cursor.Id);
                 SetSelected(_cursor, on);
                 Spoken?.Invoke(this, $"{KeyboardLayouts.SpokenName(_cursor.Id)}, {(on ? "chosen" : "not chosen")}");
+                break;
+            case VirtualKey.Z when ctrl:
+                UndoRequested?.Invoke(this, EventArgs.Empty);
                 break;
             case VirtualKey.A when ctrl:
                 Select(AvailableKeys);

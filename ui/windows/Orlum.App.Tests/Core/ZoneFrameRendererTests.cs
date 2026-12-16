@@ -75,17 +75,19 @@ public sealed class PreviewTextCacheTests
     public void ReusesTheTextUntilCountSourceOrEffectNameChange()
     {
         var cache = new PreviewTextCache();
-        var source = Effect(EffectPreview.RainbowWaveId);
-        var effects = new List<EffectInfo> { new() { Id = EffectPreview.RainbowWaveId, Name = "Rainbow wave" } };
+        // Effects the app knows get its own words; others keep the name the service gives them.
+        Assert.Equal("Preview: 10 lights, rainbow wave", cache.Get(10, Effect(EffectPreview.RainbowWaveId), null));
 
+        var source = Effect("twinkle");
+        var effects = new List<EffectInfo> { new() { Id = "twinkle", Name = "Twinkle" } };
         var first = cache.Get(10, source, effects);
-        Assert.Equal("Preview: 10 lights, rainbow wave", first);
+        Assert.Equal("Preview: 10 lights, twinkle", first);
         Assert.Same(first, cache.Get(10, source, effects));
 
         // The store updates its effects list in place.
-        effects[0] = effects[0] with { Name = "Rainbow" };
-        Assert.Equal("Preview: 10 lights, rainbow", cache.Get(10, source, effects));
-        Assert.Equal("Preview: 1 light, rainbow", cache.Get(1, source, effects));
+        effects[0] = effects[0] with { Name = "Night sky" };
+        Assert.Equal("Preview: 10 lights, night sky", cache.Get(10, source, effects));
+        Assert.Equal("Preview: 1 light, night sky", cache.Get(1, source, effects));
         Assert.Equal("Preview: 1 light, off", cache.Get(1, new OffSource(), effects));
     }
 }

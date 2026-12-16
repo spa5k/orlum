@@ -225,7 +225,7 @@ public static class PropertySections
             IsTabStop = false,
         };
         var caption = bands.Any(b => b.Spec.Persistence == PropertyPersistence.Device) ? SavedOn(deviceKind) : null;
-        var row = new SettingsRow { Header = "Bands", Description = caption ?? "Lower or raise each range of sounds.", StackBelowWidth = 10000 };
+        var row = new SettingsRow { Header = "Bands", Description = caption ?? "Lower or raise each range of sounds.", ContentAlignment = CommunityToolkit.WinUI.Controls.ContentAlignment.Vertical };
         row.Content = scroll;
         return row;
     }
@@ -271,7 +271,7 @@ public static class PropertySections
                 pill.Visibility = isCharging ? Visibility.Visible : Visibility.Collapsed;
                 row.Description = v is < 15 && !isCharging ? "Low battery. Charge it soon."
                     : level.Reading is null && deviceKind == DeviceKinds.Mouse ? "The mouse reports this while it moves."
-                    : null;
+                    : null!;
                 AutomationProperties.SetName(row, $"Battery {text.Text}{(isCharging ? ", charging" : "")}");
             }
             bindings.Track(level, Update);
@@ -472,7 +472,7 @@ public static class PropertySections
         PropertyIds.AudioSidetoneLevel => ("How loud", null, null),
         PropertyIds.MicGain => ("Microphone volume", "", null),
         PropertyIds.MicMute => ("Mute microphone", "", null),
-        PropertyIds.MicMonitor => ("Hear yourself", null, "Play your microphone through the headset."),
+        PropertyIds.MicMonitor => ("Hear my voice", null, "Play your microphone through the headset."),
         PropertyIds.PowerAutoOffMinutes => (deviceKind == DeviceKinds.Mouse ? "Go to sleep when not used" : "Turn off when not used", "", null),
         PropertyIds.BatteryCharging => ("Charging", Glyphs.Plug, null),
         _ when PropertyIds.IsButtonAction(spec.Id) => (spec.Label, null, null),

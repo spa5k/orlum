@@ -2,10 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Settings (task 4.10, design D4, D10): General (Start with Windows, Keep running in the tray), Appearance
-    (Theme: Use Windows setting / Light / Dark), Notifications (low battery only when a device reports
-    battery.level; device disconnected always), Service & diagnostics (daemon status, warnings, clients and
-    last changes with attribution), and About (version, licence, source code and catalog artwork credits).
+    Settings, laid out like Windows 11 Settings (Personalisation > Colours, System > Notifications): App theme, Start with
+    Windows and Keep running in the tray; notifications (low battery only when a device reports a battery); About (a
+    closed card with the version, its rows the licence, source code and picture credits); and last, one closed
+    "Service & diagnostics" card that holds everything technical (versions, pipe, folders, warnings, apps, changes).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.SettingsPage"
@@ -13,256 +13,66 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
-    <controls:PageScaffold
-        x:Name="PageLayout"
-        Title="Settings"
-        Subtitle="How Orlum looks, starts and connects to your devices.">
-        <StackPanel Spacing="0">
-            <!-- General -->
-            <StackPanel x:Name="GeneralSection">
-                <controls:SectionHeader Title="General" Margin="0,0,0,12" />
-                <controls:SettingsGroup AutomationProperties.Name="General">
-                    <controls:SettingsRow
-                        Header="Start with Windows"
-                        Description="Opens Orlum quietly in the notification area when you sign in."
-                        Glyph="&#xE7E8;">
-                        <ToggleSwitch
-                            x:Name="StartWithWindowsSwitch"
-                            OnContent=""
-                            OffContent=""
-                            MinWidth="0"
-                            AutomationProperties.Name="Start with Windows"
-                            Toggled="OnStartWithWindowsToggled" />
-                    </controls:SettingsRow>
-                    <controls:SettingsRow
-                        Header="Keep running in the tray"
-                        Description="Keep Orlum in the notification area when you close the window."
-                        Glyph="&#xE768;">
-                        <ToggleSwitch
-                            x:Name="KeepInTraySwitch"
-                            OnContent=""
-                            OffContent=""
-                            MinWidth="0"
-                            AutomationProperties.Name="Keep running in the tray"
-                            Toggled="OnKeepInTrayToggled" />
-                    </controls:SettingsRow>
-                </controls:SettingsGroup>
-            </StackPanel>
+    <controls:PageScaffold x:Name="PageLayout" Title="Settings">
+        <StackPanel>
+            <controls:SettingsGroup AutomationProperties.Name="General">
+                <controls:SettingsRow x:Name="ThemeRow" Header="App theme" Glyph="&#xE790;">
+                    <ComboBox x:Name="ThemeCombo" MinWidth="200" SelectionChanged="OnThemeSelectionChanged">
+                        <x:String>Light</x:String>
+                        <x:String>Dark</x:String>
+                        <x:String>Use Windows setting</x:String>
+                    </ComboBox>
+                </controls:SettingsRow>
+                <controls:SettingsRow
+                    x:Name="StartupRow"
+                    Header="Start with Windows"
+                    Description="Opens Orlum in the notification area when you sign in"
+                    Glyph="&#xE7E8;">
+                    <ToggleSwitch x:Name="StartWithWindowsSwitch" Toggled="OnStartWithWindowsToggled" />
+                </controls:SettingsRow>
+                <controls:SettingsRow
+                    x:Name="TrayRow"
+                    Header="Keep running in the tray"
+                    Description="Closing the window leaves Orlum in the notification area"
+                    Glyph="&#xE73F;">
+                    <ToggleSwitch x:Name="KeepInTraySwitch" Toggled="OnKeepInTrayToggled" />
+                </controls:SettingsRow>
+            </controls:SettingsGroup>
 
-            <!-- Appearance -->
-            <StackPanel x:Name="AppearanceSection">
-                <controls:SectionHeader Title="Appearance" />
-                <controls:SettingsGroup AutomationProperties.Name="Appearance">
-                    <controls:SettingsRow
-                        Header="Theme"
-                        Description="Choose light, dark, or match your Windows setting."
-                        Glyph="&#xE790;"
-                        StackBelowWidth="760">
-                        <controls:SegmentedControl
-                            x:Name="ThemeSegmented"
-                            AutomationProperties.Name="Theme"
-                            SelectionChanged="OnThemeSelectionChanged">
-                            <x:String>Use Windows setting</x:String>
-                            <x:String>Light</x:String>
-                            <x:String>Dark</x:String>
-                        </controls:SegmentedControl>
-                    </controls:SettingsRow>
-                </controls:SettingsGroup>
-            </StackPanel>
-
-            <!-- Notifications -->
             <StackPanel x:Name="NotificationsSection">
                 <controls:SectionHeader Title="Notifications" />
                 <controls:SettingsGroup AutomationProperties.Name="Notifications">
                     <controls:SettingsRow
                         x:Name="LowBatteryRow"
                         Header="Low battery"
-                        Description="Let you know when a wireless device drops below 15%."
+                        Description="When a wireless device drops below 15%"
                         Glyph="&#xE83F;"
                         Visibility="Collapsed">
-                        <ToggleSwitch
-                            x:Name="LowBatterySwitch"
-                            OnContent=""
-                            OffContent=""
-                            MinWidth="0"
-                            AutomationProperties.Name="Low battery notification"
-                            Toggled="OnLowBatteryToggled" />
+                        <ToggleSwitch x:Name="LowBatterySwitch" Toggled="OnLowBatteryToggled" />
                     </controls:SettingsRow>
                     <controls:SettingsRow
-                        x:Name="DeviceDisconnectedRow"
                         Header="Device disconnected"
-                        Description="Let you know when a device is unplugged or goes out of range."
+                        Description="When a device is unplugged or goes out of range"
                         Glyph="&#xEA8F;">
-                        <ToggleSwitch
-                            x:Name="DeviceDisconnectedSwitch"
-                            OnContent=""
-                            OffContent=""
-                            MinWidth="0"
-                            AutomationProperties.Name="Device disconnected notification"
-                            Toggled="OnDeviceDisconnectedToggled" />
+                        <ToggleSwitch x:Name="DeviceDisconnectedSwitch" Toggled="OnDeviceDisconnectedToggled" />
                     </controls:SettingsRow>
                 </controls:SettingsGroup>
             </StackPanel>
 
-            <!-- Service & diagnostics -->
-            <StackPanel x:Name="DiagnosticsSection">
-                <controls:SectionHeader
-                    Title="Service &amp; diagnostics"
-                    Caption="Details from the background service that talks to your devices.">
-                    <controls:SectionHeader.Action>
-                        <Button
-                            x:Name="RefreshDiagnosticsButton"
-                            AutomationProperties.Name="Refresh service status and diagnostics"
-                            ToolTipService.ToolTip="Refresh service status and diagnostics now"
-                            Click="OnRefreshDiagnosticsClicked">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <ProgressRing
-                                    x:Name="RefreshSpinner"
-                                    Width="14"
-                                    Height="14"
-                                    IsActive="False"
-                                    Visibility="Collapsed"
-                                    AutomationProperties.AccessibilityView="Raw" />
-                                <FontIcon
-                                    x:Name="RefreshIcon"
-                                    Glyph="&#xE72C;"
-                                    FontSize="14"
-                                    AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Text="Refresh" />
-                            </StackPanel>
-                        </Button>
-                    </controls:SectionHeader.Action>
-                </controls:SectionHeader>
-
-                <StackPanel Spacing="12">
-                    <!-- Service warnings -->
-                    <StackPanel x:Name="WarningsPanel" Spacing="8" Visibility="Collapsed" />
-
-                    <!-- Daemon status overview -->
-                    <controls:Card AutomationProperties.Name="Background service">
-                        <StackPanel Spacing="14">
-                            <Grid ColumnSpacing="12" RowSpacing="6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <TextBlock Text="Background service" Style="{StaticResource OrlumBodyStrongTextStyle}" VerticalAlignment="Center" />
-                                    <controls:StatusPill x:Name="ConnectionPill" Text="Disconnected" Kind="Neutral" />
-                                </StackPanel>
-                                <TextBlock
-                                    x:Name="LastUpdatedText"
-                                    Grid.Column="1"
-                                    Style="{StaticResource OrlumSmallTextStyle}"
-                                    VerticalAlignment="Center" />
-                            </Grid>
-
-                            <Grid x:Name="ServiceDetailsGrid" ColumnSpacing="24" RowSpacing="10" />
-
-                            <Border Height="1" Background="{ThemeResource OrlumDividerBrush}" />
-
-                            <StackPanel Spacing="8">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Data folder" Style="{StaticResource OrlumCaptionTextStyle}" />
-                                    <TextBlock
-                                        x:Name="DataDirText"
-                                        Text="—"
-                                        FontFamily="Cascadia Mono, Consolas"
-                                        FontSize="12"
-                                        TextWrapping="Wrap"
-                                        IsTextSelectionEnabled="True" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Logs folder" Style="{StaticResource OrlumCaptionTextStyle}" />
-                                    <TextBlock
-                                        x:Name="LogDirText"
-                                        Text="—"
-                                        FontFamily="Cascadia Mono, Consolas"
-                                        FontSize="12"
-                                        TextWrapping="Wrap"
-                                        IsTextSelectionEnabled="True" />
-                                </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-                    </controls:Card>
-
-                    <!-- Connected clients -->
-                    <controls:Card AutomationProperties.Name="Connected clients">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Connected clients" Style="{StaticResource OrlumBodyStrongTextStyle}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="ClientsCountText" Grid.Column="1" Text="None" Style="{StaticResource OrlumCaptionTextStyle}" VerticalAlignment="Center" />
-                            </Grid>
-                            <StackPanel x:Name="ClientsList" Spacing="8" />
-                        </StackPanel>
-                    </controls:Card>
-
-                    <!-- Last changes with attribution -->
-                    <controls:Card AutomationProperties.Name="Last changes">
-                        <StackPanel Spacing="10">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="Last changes" Style="{StaticResource OrlumBodyStrongTextStyle}" />
-                                <TextBlock Text="Which app, command or AI tool last changed each device." Style="{StaticResource OrlumCaptionTextStyle}" />
-                            </StackPanel>
-                            <StackPanel x:Name="ChangesList" Spacing="10" />
-                        </StackPanel>
-                    </controls:Card>
-                </StackPanel>
-            </StackPanel>
-
-            <!-- About -->
             <StackPanel x:Name="AboutSection">
                 <controls:SectionHeader Title="About" />
                 <controls:SettingsGroup AutomationProperties.Name="About">
-                    <Grid Padding="20,16,20,16" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Image
-                            Source="ms-appx:///Assets/Orlum.png"
-                            Width="44"
-                            Height="44"
-                            VerticalAlignment="Center"
-                            AutomationProperties.AccessibilityView="Raw" />
-                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Orlum" Style="{StaticResource OrlumSectionTitleTextStyle}" />
-                            <TextBlock
-                                x:Name="AboutVersionText"
-                                Style="{StaticResource OrlumCaptionTextStyle}"
-                                IsTextSelectionEnabled="True" />
-                        </StackPanel>
-                    </Grid>
-                    <controls:SettingsRow
-                        Header="Free and open source"
-                        Description="Licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later)."
-                        Glyph="&#xE8D7;" />
-                    <controls:SettingsRow
-                        Header="Source code"
-                        Description="Read the code, report a problem or suggest a device."
-                        Glyph="&#xE943;"
-                        StackBelowWidth="540">
-                        <HyperlinkButton
-                            x:Name="SourceCodeLink"
-                            Content="github.com/spa5k/orlum"
-                            Padding="6,4,6,4"
-                            AutomationProperties.Name="Open Orlum source code on GitHub" />
-                    </controls:SettingsRow>
-                    <controls:SettingsRow
-                        Header="Artwork credits"
-                        Description="Where the device illustrations in the installed catalog come from."
-                        Glyph="&#xEB9F;"
-                        StackBelowWidth="540">
-                        <Button
-                            x:Name="ArtworkCreditsButton"
-                            Content="View credits"
-                            AutomationProperties.Name="View artwork credits"
-                            Click="OnViewArtworkCreditsClicked" />
-                    </controls:SettingsRow>
+                    <controls:SettingsExpanderRow x:Name="AboutExpander" Header="Orlum">
+                        <controls:SettingsExpanderRow.HeaderIcon>
+                            <ImageIcon Source="ms-appx:///Assets/Orlum.png" />
+                        </controls:SettingsExpanderRow.HeaderIcon>
+                    </controls:SettingsExpanderRow>
+                    <controls:SettingsExpanderRow
+                        x:Name="ServiceExpander"
+                        Header="Service &amp; diagnostics"
+                        Glyph="&#xE9D9;"
+                        Expanded="OnServiceExpanded"
+                        Collapsed="OnServiceCollapsed" />
                 </controls:SettingsGroup>
             </StackPanel>
         </StackPanel>

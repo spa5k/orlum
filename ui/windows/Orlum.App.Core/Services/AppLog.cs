@@ -11,7 +11,31 @@ namespace Orlum.App.Services;
 public static class AppLog
 {
     /// <summary>Record an unexpected exception while doing <paramref name="what"/>.</summary>
-    public static void Error(string what, Exception? ex) => Trace.WriteLine($"[orlum-ui] {what} failed: {ex}");
+    public static void Error(string what, Exception? ex)
+    {
+        var line = $"[orlum-ui] {what} failed: {ex}";
+        Trace.WriteLine(line);
+        WriteTestLog(line);
+    }
+
+    /// <summary>A test copy of the app (<c>ORLUM_INSTANCE</c>) also keeps its errors in <c>%ORLUM_HOME%\ui\app.log</c>.</summary>
+    private static void WriteTestLog(string line)
+    {
+        var home = Environment.GetEnvironmentVariable("ORLUM_HOME");
+        if (string.IsNullOrEmpty(home) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ORLUM_INSTANCE")))
+        {
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(home, "ui"));
+            File.AppendAllText(Path.Combine(home, "ui", "app.log"), $"{DateTime.Now:HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.WriteLine($"[orlum-ui] writing the test log failed: {e}");
+        }
+    }
 }
 
 /// <summary>Helpers for tasks started from UI events.</summary>

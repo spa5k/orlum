@@ -2,18 +2,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Orlum theme (redesign design D10, task 3.1): neutral surfaces over Mica, one ink-blue accent
-    (#2F6BD9 light / #7AA7F2 dark), status colours, and the type ramp of the design sample (Orlum.Design/Ui.cs).
+    Orlum theme: the surfaces, text colours and type ramp of the Windows 11 Settings app, over Mica. The accent is the
+    user's own Windows accent colour: these brushes pick the same light and dark shades WinUI's accent controls use
+    (SystemAccentColorDark1 in light, SystemAccentColorLight2 in dark), so nothing here names an accent colour.
     Every brush has a HighContrast entry that maps to a system colour; the accent is ignored there.
 
-    Contrast (WCAG 2.x, checked for task 3.1):
-      light  OrlumAccentBrush #2F6BD9 on white 4.97:1, on cards (#FBFBFB) 4.80:1; on the bare page (#F3F3F3) 4.48:1,
-             so text on the page uses OrlumAccentTextBrush #2459BC (5.9:1 on #F3F3F3).
-             OrlumOnAccentBrush white on #2F6BD9 4.97:1.
-             OrlumTextTertiaryBrush (#8F000000, renders ~#6B6B6B on #F3F3F3) 4.8:1.
-      dark   OrlumAccentBrush #7AA7F2 on #202020 6.7:1, on cards (#2B2B2B) 5.8:1.
-             OrlumOnAccentBrush #0B1B36 on #7AA7F2 7.1:1.
-             OrlumTextTertiaryBrush (#87FFFFFF, renders ~#969696 on #202020) 5.5:1.
+    Contrast (WCAG 2.x): OrlumTextTertiaryBrush is darker than WinUI's tertiary text so captions stay readable:
+    light #8F000000 on #F3F3F3 4.8:1, dark #87FFFFFF on #202020 5.5:1.
     Use: {ThemeResource OrlumAccentBrush}, {StaticResource OrlumPageTitleTextStyle}, ...
 -->
 <ResourceDictionary
@@ -22,10 +17,9 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-            <Color x:Key="OrlumAccentColor">#FF2F6BD9</Color>
-            <SolidColorBrush x:Key="OrlumAccentBrush" Color="#FF2F6BD9" />
-            <SolidColorBrush x:Key="OrlumAccentTextBrush" Color="#FF2459BC" />
-            <SolidColorBrush x:Key="OrlumAccentSoftBrush" Color="#1A2F6BD9" />
+            <SolidColorBrush x:Key="OrlumAccentBrush" Color="{ThemeResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="OrlumAccentTextBrush" Color="{ThemeResource SystemAccentColorDark2}" />
+            <SolidColorBrush x:Key="OrlumAccentSoftBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.1" />
             <SolidColorBrush x:Key="OrlumOnAccentBrush" Color="#FFFFFFFF" />
 
             <SolidColorBrush x:Key="OrlumTextPrimaryBrush" Color="#E4000000" />
@@ -33,7 +27,7 @@
             <SolidColorBrush x:Key="OrlumTextTertiaryBrush" Color="#8F000000" />
 
             <SolidColorBrush x:Key="OrlumCardBrush" Color="#B3FFFFFF" />
-            <SolidColorBrush x:Key="OrlumCardStrokeBrush" Color="#12000000" />
+            <SolidColorBrush x:Key="OrlumCardStrokeBrush" Color="#0F000000" />
             <SolidColorBrush x:Key="OrlumDividerBrush" Color="#0D000000" />
             <SolidColorBrush x:Key="OrlumHoverBrush" Color="#08000000" />
             <SolidColorBrush x:Key="OrlumInsetBrush" Color="#0C000000" />
@@ -54,18 +48,17 @@
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
-            <Color x:Key="OrlumAccentColor">#FF7AA7F2</Color>
-            <SolidColorBrush x:Key="OrlumAccentBrush" Color="#FF7AA7F2" />
-            <SolidColorBrush x:Key="OrlumAccentTextBrush" Color="#FF7AA7F2" />
-            <SolidColorBrush x:Key="OrlumAccentSoftBrush" Color="#2E7AA7F2" />
-            <SolidColorBrush x:Key="OrlumOnAccentBrush" Color="#FF0B1B36" />
+            <SolidColorBrush x:Key="OrlumAccentBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="OrlumAccentTextBrush" Color="{ThemeResource SystemAccentColorLight3}" />
+            <SolidColorBrush x:Key="OrlumAccentSoftBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.18" />
+            <SolidColorBrush x:Key="OrlumOnAccentBrush" Color="#FF000000" />
 
             <SolidColorBrush x:Key="OrlumTextPrimaryBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="OrlumTextSecondaryBrush" Color="#C5FFFFFF" />
             <SolidColorBrush x:Key="OrlumTextTertiaryBrush" Color="#87FFFFFF" />
 
             <SolidColorBrush x:Key="OrlumCardBrush" Color="#0DFFFFFF" />
-            <SolidColorBrush x:Key="OrlumCardStrokeBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="OrlumCardStrokeBrush" Color="#19000000" />
             <SolidColorBrush x:Key="OrlumDividerBrush" Color="#12FFFFFF" />
             <SolidColorBrush x:Key="OrlumHoverBrush" Color="#0BFFFFFF" />
             <SolidColorBrush x:Key="OrlumInsetBrush" Color="#12FFFFFF" />
@@ -85,7 +78,6 @@
 
         <!-- High contrast: system colours only; no accent, no translucency. -->
         <ResourceDictionary x:Key="HighContrast">
-            <StaticResource x:Key="OrlumAccentColor" ResourceKey="SystemColorHighlightColor" />
             <SolidColorBrush x:Key="OrlumAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="OrlumAccentTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
             <SolidColorBrush x:Key="OrlumAccentSoftBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -115,21 +107,13 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- The one accent for switches, sliders and selection (system controls), as in the design sample. -->
-    <Color x:Key="SystemAccentColor">#FF2F6BD9</Color>
-    <Color x:Key="SystemAccentColorLight1">#FF4C84E6</Color>
-    <Color x:Key="SystemAccentColorLight2">#FF7AA7F2</Color>
-    <Color x:Key="SystemAccentColorLight3">#FFA6C5F8</Color>
-    <Color x:Key="SystemAccentColorDark1">#FF2459BC</Color>
-    <Color x:Key="SystemAccentColorDark2">#FF1B479B</Color>
-    <Color x:Key="SystemAccentColorDark3">#FF12357A</Color>
-
     <!-- Layout -->
-    <CornerRadius x:Key="OrlumCardCornerRadius">8</CornerRadius>
-    <Thickness x:Key="OrlumCardPadding">20</Thickness>
+    <CornerRadius x:Key="OrlumCardCornerRadius">4</CornerRadius>
+    <Thickness x:Key="OrlumCardPadding">16</Thickness>
     <Thickness x:Key="OrlumPagePadding">36,24,36,36</Thickness>
-    <x:Double x:Key="OrlumPageContentMaxWidth">1000</x:Double>
-    <Thickness x:Key="OrlumSectionHeaderMargin">0,32,0,12</Thickness>
+    <x:Double x:Key="OrlumPageContentMaxWidth">1072</x:Double>
+    <!-- The gap between two setting cards. -->
+    <Thickness x:Key="OrlumSectionHeaderMargin">1,28,0,6</Thickness>
 
     <!-- Type ramp (Segoe UI Variable; display cut for titles and big numbers) -->
     <FontFamily x:Key="OrlumDisplayFontFamily">Segoe UI Variable Display</FontFamily>
@@ -151,7 +135,7 @@
     </Style>
 
     <Style x:Key="OrlumSectionTitleTextStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource OrlumTextPrimaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />

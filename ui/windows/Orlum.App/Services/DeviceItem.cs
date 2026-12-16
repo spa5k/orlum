@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Orlum contributors
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Orlum.App.Models;
 using Orlum.Client;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Media;
@@ -17,6 +18,9 @@ public sealed partial class DeviceItem : ObservableObject
 {
     /// <summary>Neutral swatch for unmanaged / off / effects without a fixed colour.</summary>
     public static readonly Color NeutralSwatch = Color.FromArgb(255, 0x80, 0x80, 0x80);
+
+    private DeviceSummary? _namedSummary;
+    private string _name = "";
 
     public DeviceItem(DeviceSummary summary)
     {
@@ -34,7 +38,22 @@ public sealed partial class DeviceItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(Name), nameof(Kind), nameof(Vendor), nameof(Status), nameof(Hint), nameof(HasHint), nameof(Zones), nameof(Modes))]
     public partial DeviceSummary Summary { get; private set; }
 
-    public string Name => DeviceWording.DisplayName(Summary.Name, Summary.Kind);
+    /// <summary>The name shown everywhere (<see cref="DeviceWording.FriendlyName"/>).</summary>
+    public string Name
+    {
+        get
+        {
+            if (!ReferenceEquals(_namedSummary, Summary))
+            {
+                var known = CatalogService.Shared.ResolveDevice(Id, Summary.Model, Summary.Kind);
+                var product = known.MatchedBy is CatalogMatchKind.Model or CatalogMatchKind.VidPid ? known.DisplayName : null;
+                _name = DeviceWording.FriendlyName(DeviceWording.DisplayName(Summary.Name, Summary.Kind), product);
+                _namedSummary = Summary;
+            }
+            return _name;
+        }
+    }
+
     public string Kind => Summary.Kind;
     public string Vendor => Summary.Vendor;
     public DeviceStatus Status => Summary.Status;

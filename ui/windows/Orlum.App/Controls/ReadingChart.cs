@@ -14,11 +14,12 @@ using Windows.Foundation;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// A lightweight 60-second time-series chart drawn with plain XAML shapes (grid lines, area polygon, polyline and
-/// live point dot — no chart library, no animations). Colours come strictly from <c>Orlum*Brush</c> theme resources so
-/// light, dark and high-contrast themes work automatically. Keyboard focusable with a UI Automation
-/// <see cref="IValueProvider"/> text alternative describing the current value and 1-minute range (design D11).
-/// Periodic updates never raise live-region announcements.
+/// A small time-series chart drawn with plain XAML shapes (grid lines, a soft area, the line and a dot at Now; no chart
+/// library, no animations). Colours come from the app's theme brushes, so light, dark and contrast themes work. With
+/// <see cref="FitToHistory"/> the time axis covers only the history there is (whole minutes, up to
+/// <see cref="WindowSeconds"/>), so a chart soon after the app opened is not a sliver at the right edge. Keyboard
+/// focusable, with a UI Automation <see cref="IValueProvider"/> text alternative (<see cref="SummaryText"/>). Updates
+/// never raise announcements.
 /// </summary>
 public sealed partial class ReadingChart : UserControl
 {
@@ -54,6 +55,14 @@ public sealed partial class ReadingChart : UserControl
 
     /// <summary>Length of the plotted window in seconds (60 unless set; the window passed to <see cref="Update"/> must match).</summary>
     public double WindowSeconds { get; set; } = SensorHistory.WindowSeconds;
+
+    /// <summary>Show only the history there is (whole minutes) instead of the whole window.</summary>
+    public bool FitToHistory { get; set; }
+
+    /// <summary>Seconds the time axis covers now (see <see cref="FitToHistory"/>).</summary>
+    public double ShownSeconds => FitToHistory && _window.Points.Count > 0
+        ? ReadingWords.ChartSpan(_window.Points[0].OffsetSeconds, WindowSeconds)
+        : WindowSeconds;
 
     /// <summary>Accessible name of the chart (e.g. "Processor load chart").</summary>
     public string AccessibleName
@@ -93,7 +102,7 @@ public sealed partial class ReadingChart : UserControl
         Redraw();
     }
 
-    /// <summary>Update the plotted 60-second window and text alternative without triggering animations or announcements.</summary>
+    /// <summary>Update the plotted window and text alternative without triggering animations or announcements.</summary>
     public void Update(SensorWindow window, string summaryText)
     {
         _window = window;
@@ -126,8 +135,11 @@ public sealed partial class ReadingChart : UserControl
             MakeAxisText(FormatAxis(yMid), smallStyle),
             MakeAxisText(FormatAxis(yMin), smallStyle),
         };
-        var minutes = (int)Math.Round(WindowSeconds / 60.0);
-        var agoLabel = MakeAxisText(minutes <= 1 ? "1 minute ago" : $"{minutes} minutes ago", smallStyle);
+        var shown = ShownSeconds;
+        var hidden = WindowSeconds - shown;
+        var minutes = (int)Math.Round(shown / 60.0);
+        // A chart that has less history than its window starts at the first reading.
+        var agoLabel = MakeAxisText(hidden > 1 ? "First reading" : minutes <= 1 ? "1 minute ago" : $"{minutes} minutes ago", smallStyle);
         var nowLabel = MakeAxisText("Now", smallStyle);
 
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
@@ -163,7 +175,7 @@ public sealed partial class ReadingChart : UserControl
         }
 
         double X(double offsetSeconds) =>
-            left + plotW * Math.Clamp(offsetSeconds / WindowSeconds, 0.0, 1.0);
+            left + plotW * Math.Clamp((offsetSeconds - hidden) / shown, 0.0, 1.0);
 
         // Horizontal grid lines and Y-axis labels (top = max, middle = mid, bottom = min).
         var gridValues = new[] { yMax, yMid, yMin };
@@ -187,12 +199,14 @@ public sealed partial class ReadingChart : UserControl
             _canvas.Children.Add(label);
         }
 
-        // X-axis labels ("1 minute ago" and "Now"). Hide "1 minute ago" only if labels would collide on extreme zoom.
+        // X-axis labels ("2 minutes ago" and "Now"). Hide the first only if the labels would collide.
         var xLabelTop = top + plotH + 4.0;
         var nowX = Math.Max(left, left + plotW - nowLabel.DesiredSize.Width);
-        if (left + agoLabel.DesiredSize.Width + 8.0 <= nowX)
+        // "First reading" stands under the first point (the line starts there when history is only seconds old).
+        var agoX = hidden > 1 && _window.Points.Count > 0 ? Math.Max(left, X(_window.Points[0].OffsetSeconds)) : left;
+        if (agoX + agoLabel.DesiredSize.Width + 8.0 <= nowX)
         {
-            Canvas.SetLeft(agoLabel, left);
+            Canvas.SetLeft(agoLabel, agoX);
             Canvas.SetTop(agoLabel, xLabelTop);
             _canvas.Children.Add(agoLabel);
         }
@@ -203,7 +217,7 @@ public sealed partial class ReadingChart : UserControl
         var pts = _window.Points;
         if (pts.Count == 0)
         {
-            var waiting = MakeAxisText("Waiting for reading…", smallStyle);
+            var waiting = MakeAxisText("Waiting for a reading", smallStyle);
             waiting.Measure(inf);
             Canvas.SetLeft(waiting, left + Math.Max(0, (plotW - waiting.DesiredSize.Width) / 2.0));
             Canvas.SetTop(waiting, top + Math.Max(0, (plotH - waiting.DesiredSize.Height) / 2.0));
@@ -285,7 +299,7 @@ public sealed partial class ReadingChart : UserControl
 
     /// <summary>
     /// Automation peer exposing the chart as a focusable control with <see cref="IValueProvider"/> so screen readers
-    /// read the current reading and 60-second range on demand without announcing every periodic tick.
+    /// read the current reading and its range on demand without announcing every periodic tick.
     /// </summary>
     private sealed partial class ReadingChartPeer(ReadingChart owner) : FrameworkElementAutomationPeer(owner), IValueProvider
     {
