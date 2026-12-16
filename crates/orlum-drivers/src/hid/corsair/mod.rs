@@ -31,8 +31,6 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use orlum_core::{Caps, Error, OutputFormat};
 
 use super::{HidCandidate, HidInterface};
-#[cfg(windows)]
-use crate::transport::Transport;
 
 /// Corsair USB vendor id.
 pub const VID: u16 = 0x1B1C;
@@ -89,12 +87,6 @@ fn unsupported(message: String, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
         .with_reason("unsupported")
         .with_hint(hint)
-}
-
-#[cfg(windows)]
-fn open_transport(iface: &HidInterface, what: &str) -> orlum_core::Result<Box<dyn Transport>> {
-    let t = super::transport::open_interface(&iface.path, what)?;
-    Ok(Box::new(t))
 }
 
 #[cfg(test)]

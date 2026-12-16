@@ -1,21 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `HidTransport`: the driver [`Transport`] over a hidapi device, plus open-failure
 //! classification (design D5).
+//!
+//! HID I/O is Windows-only. Elsewhere [`open_interface`] fails with `unsupported` and a
+//! [`HidTransport`] can never exist, so drivers need no per-OS open code.
 
+#[cfg(windows)]
 use std::ffi::CString;
 use std::time::Duration;
 
+#[cfg(windows)]
 use hidapi::{HidDevice, HidError};
 use orlum_core::{Error, Result};
 
 use crate::transport::Transport;
 
+#[cfg(windows)]
 const ERROR_FILE_NOT_FOUND: i32 = 2;
+#[cfg(windows)]
 const ERROR_PATH_NOT_FOUND: i32 = 3;
+#[cfg(windows)]
 const ERROR_ACCESS_DENIED: i32 = 5;
+#[cfg(windows)]
 const ERROR_SHARING_VIOLATION: i32 = 32;
+#[cfg(windows)]
 const ERROR_DEVICE_NOT_CONNECTED: i32 = 1167;
 
+#[cfg(windows)]
 fn os_code(e: &HidError) -> Option<i32> {
     match e {
         HidError::IoError { error } => error.raw_os_error(),
@@ -24,6 +35,7 @@ fn os_code(e: &HidError) -> Option<i32> {
 }
 
 /// Map an OS error code from opening a HID interface onto a classified [`Error`] (D5).
+#[cfg(windows)]
 pub(crate) fn classify_open(code: Option<i32>, what: &str, detail: &str) -> Error {
     match code {
         Some(ERROR_SHARING_VIOLATION) => Error::device_io(format!(
@@ -53,6 +65,7 @@ pub(crate) fn classify_open(code: Option<i32>, what: &str, detail: &str) -> Erro
 /// hidapi silently falls back to a no-access handle when a read/write open fails, which
 /// would hide sharing violations. A plain read/write `CreateFileW` probe first gives the
 /// real Win32 error for classification.
+#[cfg(windows)]
 pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     use std::os::windows::fs::OpenOptionsExt;
     const FILE_SHARE_READ_WRITE: u32 = 0x1 | 0x2;
@@ -77,11 +90,64 @@ pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     Ok(HidTransport { device })
 }
 
+/// Open the HID interface at `path` read/write: HID devices are not supported on this OS.
+#[cfg(not(windows))]
+pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
+    let _ = path;
+    Err(
+        Error::unsupported(format!("HID devices are not supported on this OS ({what})"))
+            .with_reason("unsupported"),
+    )
+}
+
 /// [`Transport`] over one opened HID interface. Errors keep the Win32 code in the message.
+#[cfg(windows)]
 pub struct HidTransport {
     device: HidDevice,
 }
 
+/// [`Transport`] over one opened HID interface; uninhabited on this OS.
+#[cfg(not(windows))]
+pub struct HidTransport {
+    never: std::convert::Infallible,
+}
+
+#[cfg(not(windows))]
+impl HidTransport {
+    /// Raw report descriptor.
+    pub fn report_descriptor(&self) -> Result<Vec<u8>> {
+        match self.never {}
+    }
+}
+
+// Drivers drop the transport explicitly to close the device early, as on Windows.
+#[cfg(not(windows))]
+impl Drop for HidTransport {
+    fn drop(&mut self) {
+        match self.never {}
+    }
+}
+
+#[cfg(not(windows))]
+impl Transport for HidTransport {
+    fn write(&mut self, _data: &[u8]) -> Result<usize> {
+        match self.never {}
+    }
+
+    fn send_feature_report(&mut self, _data: &[u8]) -> Result<()> {
+        match self.never {}
+    }
+
+    fn get_feature_report(&mut self, _buf: &mut [u8]) -> Result<usize> {
+        match self.never {}
+    }
+
+    fn read_timeout(&mut self, _buf: &mut [u8], _timeout: Duration) -> Result<usize> {
+        match self.never {}
+    }
+}
+
+#[cfg(windows)]
 impl HidTransport {
     /// Raw report descriptor (reconstructed from preparsed data on Windows).
     pub fn report_descriptor(&self) -> Result<Vec<u8>> {
@@ -95,6 +161,7 @@ impl HidTransport {
     }
 }
 
+#[cfg(windows)]
 fn io_error(op: &str, e: &HidError) -> Error {
     let err = Error::device_io(format!("HID {op} failed: {e}"));
     match os_code(e) {
@@ -105,6 +172,7 @@ fn io_error(op: &str, e: &HidError) -> Error {
     }
 }
 
+#[cfg(windows)]
 impl Transport for HidTransport {
     fn write(&mut self, data: &[u8]) -> Result<usize> {
         self.device.write(data).map_err(|e| io_error("write", &e))

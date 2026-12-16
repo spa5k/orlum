@@ -33,7 +33,7 @@ use orlum_core::{
 };
 
 use super::{VID, direct_caps, find_interface, traffic_lock, unsupported, with_device};
-use crate::hid::{HidCandidate, HidInterface};
+use crate::hid::{HidCandidate, HidInterface, open_device};
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
@@ -378,28 +378,15 @@ impl Detector for ICueLinkDetector {
         let h = c
             .as_hid()
             .ok_or_else(|| Error::internal("corsair_icue_link: not a HID candidate"))?;
-        open_hid(h)
+        let iface = vendor_interface(h).ok_or_else(|| {
+            unsupported(
+                format!("{} has no iCUE LINK vendor collection", h.id),
+                "expected HID interface 0, usage page 0xFF42 usage 1",
+            )
+        })?;
+        let transport = Box::new(open_device(h, iface, "iCUE LINK")?);
+        Ok(Box::new(ICueLinkDevice::open(transport, h)?))
     }
-}
-
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = vendor_interface(h).ok_or_else(|| {
-        unsupported(
-            format!("{} has no iCUE LINK vendor collection", h.id),
-            "expected HID interface 0, usage page 0xFF42 usage 1",
-        )
-    })?;
-    let transport = super::open_transport(iface, &format!("iCUE LINK interface of {}", h.id))?;
-    Ok(Box::new(ICueLinkDevice::open(transport, h)?))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "the Corsair iCUE LINK hub is only supported on Windows",
-    ))
 }
 
 /// An opened iCUE LINK System Hub.

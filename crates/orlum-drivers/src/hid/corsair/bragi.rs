@@ -36,7 +36,7 @@ use orlum_core::{
 };
 
 use super::{VID, direct_caps, find_interface, traffic_lock, unsupported, with_device};
-use crate::hid::{HidCandidate, HidInterface};
+use crate::hid::{HidCandidate, HidInterface, open_device};
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
@@ -683,28 +683,15 @@ impl Detector for BragiDetector {
         let h = c
             .as_hid()
             .ok_or_else(|| Error::internal("corsair_bragi: not a HID candidate"))?;
-        open_hid(h)
+        let iface = lighting_interface(h).ok_or_else(|| {
+            unsupported(
+                format!("{} has no Bragi lighting collection", h.id),
+                "expected HID interface 1, usage page 0xFF42",
+            )
+        })?;
+        let transport = Box::new(open_device(h, iface, "Bragi")?);
+        Ok(Box::new(BragiDevice::open(transport, h)?))
     }
-}
-
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = lighting_interface(h).ok_or_else(|| {
-        unsupported(
-            format!("{} has no Bragi lighting collection", h.id),
-            "expected HID interface 1, usage page 0xFF42",
-        )
-    })?;
-    let transport = super::open_transport(iface, &format!("Bragi interface of {}", h.id))?;
-    Ok(Box::new(BragiDevice::open(transport, h)?))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "Corsair Bragi devices are only supported on Windows",
-    ))
 }
 
 /// An opened Bragi device.

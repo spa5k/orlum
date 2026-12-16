@@ -12,6 +12,7 @@ use orlum_core::{
 
 use super::descriptor::{Field, Report, ReportDescriptor, ReportKind, read_field, write_field};
 use super::{HidCandidate, LIGHTING_PAGE};
+use crate::hid::open_device;
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, check_frame_len};
 
@@ -71,32 +72,17 @@ impl Detector for LampArrayDetector {
         let h = c
             .as_hid()
             .ok_or_else(|| Error::internal("lamparray: not a HID candidate"))?;
-        open_hid(h)
+        let iface = h.lamparray_interface().ok_or_else(|| {
+            Error::unsupported(format!("{} has no LampArray collection", h.id))
+                .with_reason("unsupported")
+        })?;
+        let transport = open_device(h, iface, "LampArray")?;
+        let descriptor = transport.report_descriptor()?;
+        let layout = Layout::from_descriptor(&ReportDescriptor::parse(&descriptor))
+            .map_err(|e| e.with_hint("this device's LampArray report descriptor is incomplete"))?;
+        let device = LampArrayDevice::acquire(Box::new(transport), layout, h)?;
+        Ok(Box::new(device))
     }
-}
-
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = h.lamparray_interface().ok_or_else(|| {
-        Error::unsupported(format!("{} has no LampArray collection", h.id))
-            .with_reason("unsupported")
-    })?;
-    let what = format!("LampArray interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
-    let descriptor = transport.report_descriptor()?;
-    let layout = Layout::from_descriptor(&ReportDescriptor::parse(&descriptor))
-        .map_err(|e| e.with_hint("this device's LampArray report descriptor is incomplete"))?;
-    let device = LampArrayDevice::acquire(Box::new(transport), layout, h)?;
-    Ok(Box::new(device))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported"))
 }
 
 /// Report layouts the driver needs, found in the report descriptor.

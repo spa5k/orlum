@@ -20,6 +20,7 @@ use orlum_core::{
 };
 
 use super::{HidCandidate, HidInterface};
+use crate::hid::open_device;
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 pub use session::{Session, Target};
@@ -63,29 +64,14 @@ impl Detector for QmkViaDetector {
         let h = c
             .as_hid()
             .ok_or_else(|| Error::internal("qmk_via: not a HID candidate"))?;
-        open_hid(h)
+        let iface = via_interface(h).ok_or_else(|| {
+            Error::unsupported(format!("{} has no VIA raw HID collection", h.id))
+                .with_reason("unsupported")
+        })?;
+        let transport = open_device(h, iface, "VIA")?;
+        let device = QmkViaDevice::open(Box::new(transport), h)?;
+        Ok(Box::new(device))
     }
-}
-
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = via_interface(h).ok_or_else(|| {
-        Error::unsupported(format!("{} has no VIA raw HID collection", h.id))
-            .with_reason("unsupported")
-    })?;
-    let what = format!("VIA interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
-    let device = QmkViaDevice::open(Box::new(transport), h)?;
-    Ok(Box::new(device))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported"))
 }
 
 /// An opened VIA keyboard.

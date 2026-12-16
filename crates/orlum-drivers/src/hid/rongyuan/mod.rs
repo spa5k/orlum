@@ -369,7 +369,6 @@ impl Detector for RongyuanDetector {
     }
 }
 
-#[cfg(windows)]
 fn open_hid(h: &HidCandidate, config: &RongyuanConfig) -> Result<Box<dyn Device>> {
     let entry = lookup_device(h.vid, h.pid).ok_or_else(|| {
         Error::unsupported(format!(
@@ -385,8 +384,7 @@ fn open_hid(h: &HidCandidate, config: &RongyuanConfig) -> Result<Box<dyn Device>
         ))
         .with_reason("unsupported")
     })?;
-    let what = format!("Rongyuan interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
+    let transport = super::open_device(h, iface, "Rongyuan")?;
     match transport.report_descriptor() {
         Ok(bytes) => {
             let desc = super::descriptor::ReportDescriptor::parse(&bytes);
@@ -413,16 +411,6 @@ fn open_hid(h: &HidCandidate, config: &RongyuanConfig) -> Result<Box<dyn Device>
     }
     let dev = RongyuanDevice::open(Box::new(transport), h, &entry, config)?;
     Ok(Box::new(dev))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate, _config: &RongyuanConfig) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported")
-    .with_hint("rongyuan_keyboard is only supported on Windows"))
 }
 
 /// An opened Rongyuan / YZW keyboard.
