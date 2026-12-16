@@ -495,7 +495,9 @@ public sealed partial class DevicePage : ShellPage
     private void OnArtItemInvoked(object? sender, DeviceArtItemEventArgs e)
     {
         Art.SelectedItemId = e.Id;
-        if (e.Binds is not { } binds || _panel?.SelectFromPicture(binds) == true)
+        // A connector stands for its zone.
+        var binds = e.Binds ?? (e.Zone is { } zone ? "zone:" + zone : null);
+        if (binds is null || _panel?.SelectFromPicture(binds) == true)
         {
             return;
         }
