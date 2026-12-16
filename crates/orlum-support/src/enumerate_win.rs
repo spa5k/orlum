@@ -434,8 +434,10 @@ fn extract_reports(
 
     // When a single report ID exists in this collection for this direction, Windows'
     // `HIDP_CAPS.*ReportByteLength` includes any trailing constant padding bits verbatim.
-    if bits_by_id.len() == 1 && max_byte_len > 0 {
-        let (&id, _) = bits_by_id.iter().next().unwrap();
+    if bits_by_id.len() == 1
+        && max_byte_len > 0
+        && let Some((&id, _)) = bits_by_id.iter().next()
+    {
         return vec![ReportEntry {
             id,
             bytes: max_byte_len,

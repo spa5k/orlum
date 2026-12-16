@@ -709,6 +709,10 @@ mod tests {
         }
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "has the signature of the library loader"
+    )]
     fn recorder() -> Result<Box<dyn LedApi>> {
         log("load".into());
         Ok(Box::new(Recorder))

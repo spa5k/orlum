@@ -566,8 +566,7 @@ fn discovery_checks_configured_hosts() {
     let dir = TempDir::new("discover");
     let store = dir.store();
     let cfg = hue_cfg(&dir);
-    let found =
-        discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100)).unwrap();
+    let found = discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100));
     assert_eq!(
         found,
         vec![BridgeInfo {
@@ -579,8 +578,7 @@ fn discovery_checks_configured_hosts() {
         }]
     );
     let store = paired(&bridge, &dir);
-    let found =
-        discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100)).unwrap();
+    let found = discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100));
     assert_eq!(found.len(), 1);
     assert!(found[0].paired);
     // Only unauthenticated config reads and the pairing POST were sent.

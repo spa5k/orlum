@@ -581,7 +581,9 @@ fn replace_ascii_ci_inner(
                 continue;
             }
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -659,7 +661,9 @@ fn redact_sids(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -704,7 +708,9 @@ fn redact_emails(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -768,7 +774,9 @@ fn redact_macs(text: &str) -> (String, usize) {
             i += 17;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -808,7 +816,9 @@ fn redact_ipv4(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -861,7 +871,9 @@ fn redact_ipv6(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }

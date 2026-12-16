@@ -92,7 +92,7 @@ pub(crate) fn discover_with(
     store: &KeyStore,
     timeout: Duration,
     opts: &NetOpts,
-) -> Result<Vec<BridgeInfo>> {
+) -> Vec<BridgeInfo> {
     let start = Instant::now();
     let stored = store.load_all().unwrap_or_else(|err| {
         tracing::warn!(bus = BUS, driver = DRIVER, %err, "cannot read the Hue key store");
@@ -179,7 +179,7 @@ pub(crate) fn discover_with(
                 paired: store.is_paired(&c.bridge_id),
             });
     }
-    Ok(found.into_values().collect())
+    found.into_values().collect()
 }
 
 /// `orlum#<client name>`: the client name keeps letters, digits, space, `-`, `_` and

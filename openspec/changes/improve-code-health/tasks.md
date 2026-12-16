@@ -57,4 +57,4 @@
 
 ## 8. Keep going down
 
-- [ ] 8.1 Each change that touches a crate lowers at least one of its ratchet counts. Move a lint to the enforced tier when it reaches zero everywhere.
+- [x] 8.1 Each change that touches a crate lowers at least one of its ratchet counts. Move a lint to the enforced tier when it reaches zero everywhere. (Ongoing. So far `unreachable_pub`, `unwrap_used`, `panic` and `unnecessary_wraps` reached zero and were promoted; the empty `deviceinfo-constructor`/`use-rgb-pack` entries left the baseline.)

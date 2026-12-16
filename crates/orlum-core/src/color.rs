@@ -549,7 +549,7 @@ pub fn parse_color(input: &str) -> Result<Rgb> {
 
     // 4. Bare 6-digit hex (bare 3-digit hex is deliberately rejected)
     if lower.len() == 6 && lower.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return parse_hex6(&lower);
+        return Ok(parse_hex6(&lower));
     }
 
     // 5. Functional forms: rgb(), rgba(), hsl(), hsla()
@@ -572,7 +572,7 @@ pub(crate) fn parse_strict_hex6(s: &str) -> Option<Rgb> {
     if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    parse_hex6(hex).ok()
+    Some(parse_hex6(hex))
 }
 
 fn is_kelvin_literal(prefix: &str) -> bool {
@@ -638,19 +638,19 @@ fn parse_prefixed_hex(hex: &str, original: &str) -> Result<Rgb> {
             let b = hex_nibble(bytes[2]) * 17;
             Ok(Rgb { r, g, b })
         }
-        6 => parse_hex6(hex),
+        6 => Ok(parse_hex6(hex)),
         _ => Err(
             Error::invalid_params(format!("invalid hex color '{original}'")).with_hint(COLOR_HINT),
         ),
     }
 }
 
-fn parse_hex6(hex: &str) -> Result<Rgb> {
+fn parse_hex6(hex: &str) -> Rgb {
     let bytes = hex.as_bytes();
     let r = (hex_nibble(bytes[0]) << 4) | hex_nibble(bytes[1]);
     let g = (hex_nibble(bytes[2]) << 4) | hex_nibble(bytes[3]);
     let b = (hex_nibble(bytes[4]) << 4) | hex_nibble(bytes[5]);
-    Ok(Rgb { r, g, b })
+    Rgb { r, g, b }
 }
 
 fn hex_nibble(b: u8) -> u8 {

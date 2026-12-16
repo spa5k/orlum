@@ -28,11 +28,12 @@ Install ast-grep with `npm i -g @ast-grep/cli` (or `cargo install ast-grep --loc
 Every lint in `Cargo.toml` is in one of three tiers, and the comment above it says which and why.
 
 - **Enforced:** level `warn`. CI runs clippy with `-D warnings`, so a hit fails the build. That
-  covers the whole `pedantic` group, a hand-picked set from `nursery` and `restriction`, and
+  covers the whole `pedantic` group, a hand-picked set from `nursery` and `restriction`
+  (including `unwrap_used` and `panic`, promoted from the ratchet when they reached zero), and
   rustc's `rust_2018_idioms` plus a few rustc lints such as `unused_qualifications` and
   `unreachable_pub` (an item only its own crate uses is `pub(crate)`, so dead code shows up).
 - **Ratchet:** level `allow` in `Cargo.toml`, counted per crate by `tools/lint-ratchet.ps1`.
-  These are lints worth meeting that the code does not meet yet (`unwrap_used`,
+  These are lints worth meeting that the code does not meet yet (`expect_used`,
   `indexing_slicing`, `cast_possible_truncation`, ...).
 - **Off:** level `allow`, each with the reason it does not fit this codebase.
 
@@ -52,7 +53,7 @@ The ratchet lets us turn on strict lints without fixing thousands of existing si
 Each ratcheted lint has a count per crate in `tools/lint-baseline.json`:
 
 - If a count **rises**, CI fails and lists the lint and crate. Fix the new code. To see every
-  site of a lint, run `pwsh tools/lint-ratchet.ps1 -Show clippy::unwrap_used`.
+  site of a lint, run `pwsh tools/lint-ratchet.ps1 -Show clippy::expect_used`.
 - If a count **falls**, CI also fails until you run `pwsh tools/lint-ratchet.ps1 -Update` and
   commit the lower baseline. A fix therefore stays fixed: nobody can spend the slack later.
 - `-Update` refuses to raise a count. `-AllowIncrease` exists for a reviewed exception and

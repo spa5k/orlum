@@ -8,7 +8,7 @@
 #
 #   pwsh tools/lint-ratchet.ps1            # check (CI)
 #   pwsh tools/lint-ratchet.ps1 -Update    # write the lower counts after fixing violations
-#   pwsh tools/lint-ratchet.ps1 -Show clippy::unwrap_used   # list the current sites of one lint
+#   pwsh tools/lint-ratchet.ps1 -Show clippy::expect_used   # list the current sites of one lint
 
 [CmdletBinding()]
 param(
