@@ -50,6 +50,20 @@ public static partial class WindowsMicrophoneList
         },
     ];
 
+    /// <summary>The same for a microphone that tells when its own mute button is used.</summary>
+    private static readonly IReadOnlyList<PropertySpec> WithButton =
+    [
+        .. Properties,
+        new()
+        {
+            Id = MuteButton.PropertyId,
+            Group = PropertyGroup.Microphone,
+            Label = "Muted on the microphone",
+            Access = PropertyAccess.Read,
+            Type = PropertyType.Bool,
+        },
+    ];
+
     /// <summary>
     /// The microphones to list: the ones plugged in by USB. Those built into the PC are left out, and so are those of a
     /// device the service lists already (<paramref name="serviceIds"/>), such as a headset with its own page. The id is
@@ -68,12 +82,7 @@ public static partial class WindowsMicrophoneList
         foreach (var mic in found.OrderBy(m => m.EndpointId, StringComparer.Ordinal))
         {
             if (!Microphones.Contains(mic.FormFactor) || mic.Container == ThisPc
-                || UsbId().Match(mic.HardwareId ?? "") is not { Success: true } usb)
-            {
-                continue;
-            }
-            var key = $"{usb.Groups[1].Value}:{usb.Groups[2].Value}".ToLowerInvariant();
-            if (taken.Contains(key))
+                || UsbIdOf(mic) is not { } key || taken.Contains(key))
             {
                 continue;
             }
@@ -85,11 +94,17 @@ public static partial class WindowsMicrophoneList
                 Kind = DeviceKinds.Microphone,
                 Name = MicLevel.FriendlyName(mic.Name),
                 Status = DeviceStatus.Ok,
-                Properties = Properties,
+                Properties = MuteButton.IsReported(key) ? WithButton : Properties,
             }));
         }
         return list;
     }
+
+    /// <summary><c>vid:pid</c> of a microphone on USB, else null.</summary>
+    public static string? UsbIdOf(WindowsMicrophone microphone) =>
+        UsbId().Match(microphone.HardwareId ?? "") is { Success: true } m
+            ? $"{m.Groups[1].Value}:{m.Groups[2].Value}".ToLowerInvariant()
+            : null;
 
     [GeneratedRegex(@"USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UsbId();

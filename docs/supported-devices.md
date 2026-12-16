@@ -224,6 +224,7 @@ The Windows app lists USB microphones, with a page to mute them, set their volum
 - The service and the command line don't know these microphones. Their volume belongs to the signed-in user's Windows session, and the service runs outside of it.
 - Not listed: the motherboard's own microphone and line-in sockets, "Stereo Mix", virtual microphones (voice changers), and the microphone of a device that has a page already, such as a headset.
 - Checked on real hardware with a Razer Seiren V3 Mini (`1532:056a`): it has no lighting to control, only a red and green mute light.
+- Many microphones have a mute button that works inside the microphone, and Windows isn't told. The app can show that mute for the Seiren V3 Mini, from the first tap after the app started or the microphone was plugged in. For other microphones the page says that it can't see it.
 
 ## Virtual devices (`virtual` bus)
 
