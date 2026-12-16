@@ -588,6 +588,8 @@ impl HostLoop {
             if self.device_to_group.get(id) == Some(key) {
                 self.device_to_group.remove(id);
             }
+            // An effect-group event, not a device event: the host knows no bus or driver.
+            // ast-grep-ignore: device-event-fields
             tracing::debug!(
                 device_id = %id,
                 effect_id = %key.effect_id,

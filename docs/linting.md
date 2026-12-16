@@ -76,7 +76,7 @@ These rules encode conventions from `AGENTS.md` that clippy cannot know about.
 | `no-string-error-result` | ratchet | Return `orlum_core::Result<T>`, not `Result<T, String>` |
 | `keep-error-source` | ratchet | Attach the cause with `.with_source(e)` instead of formatting it into the message |
 | `no-narrowing-len-cast` | ratchet | `len() as u8` silently wraps; check it |
-| `device-event-fields` | ratchet | Device events carry `device_id`, `bus` and `driver` together |
+| `device-event-fields` | error | Device events carry `device_id`, `bus` and `driver` together, or run inside a `device` span that does |
 | `use-candidate-as-hid` | error | Use `Candidate::as_hid()`/`as_smbus()`, not a match on the variant |
 | `deviceinfo-constructor` | ratchet | Build a `DeviceInfo` with `DeviceInfo::new(..)` and `with_*` setters |
 | `use-rgb-pack` | ratchet | Use `Rgb::to_array()` or `ChannelOrder`, not a hand-written channel array |

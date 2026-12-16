@@ -233,14 +233,14 @@ impl Engine {
             }
         }
         if fx.remove_native {
-            let ids: Vec<DeviceId> = self
+            let natives: Vec<(DeviceId, &'static str, &'static str)> = self
                 .read_devices()
-                .keys()
-                .filter(|id| self.bridge.blocks_native(id))
-                .cloned()
+                .iter()
+                .filter(|(id, _)| self.bridge.blocks_native(id))
+                .map(|(id, shared)| (id.clone(), shared.bus, shared.driver))
                 .collect();
-            for id in ids {
-                tracing::info!(device_id = %id, "native device handed to its SDK bridge");
+            for (id, bus, driver) in natives {
+                tracing::info!(device_id = %id, bus, driver, "native device handed to its SDK bridge");
                 self.remove_device(&id);
             }
         }

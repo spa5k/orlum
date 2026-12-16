@@ -1,10 +1,6 @@
 {
   "$comment": "Lint ratchet baseline: violations per lint per crate. Counts may only go down. Written by `pwsh tools/lint-ratchet.ps1 -Update`; see docs/linting.md.",
   "lints": {
-    "ast-grep/device-event-fields": {
-      "orlum-effects": 1,
-      "orlum-engine": 1
-    },
     "ast-grep/deviceinfo-constructor": {
       "orlum-drivers": 1
     },
