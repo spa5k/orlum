@@ -35,6 +35,9 @@ public sealed class LightingEditorOptions
 
     /// <summary>Leave out the Lights switch (the page has its own).</summary>
     public bool HideSwitch { get; init; }
+
+    /// <summary>Leave out "Apply to" under a solid colour (the page gives each part its own colour).</summary>
+    public bool HideZoneChoice { get; init; }
 }
 
 /// <summary>A choice a page adds to the effect list.</summary>
@@ -416,7 +419,7 @@ public sealed class LightingEditor : IDisposable
         var id = key[EffectPrefix.Length..];
         if (id == EffectPreview.StaticId)
         {
-            if (_devices is [{ Zones.Count: > 1 } device])
+            if (!_options.HideZoneChoice && _devices is [{ Zones.Count: > 1 } device])
             {
                 rows.Add(ZoneRow(device));
             }

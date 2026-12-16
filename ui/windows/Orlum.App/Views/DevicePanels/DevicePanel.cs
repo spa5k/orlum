@@ -94,7 +94,7 @@ internal sealed class DevicePanelContext : IDisposable
     public LightingEditor? Lighting { get; private set; }
 
     /// <summary>Make this build's lighting settings, for every device of the page.</summary>
-    public LightingEditor CreateLighting(LightingChoice? custom = null, Func<float, CancellationToken, Task>? setBrightness = null, Func<bool, Task>? setOn = null)
+    public LightingEditor CreateLighting(LightingChoice? custom = null, Func<float, CancellationToken, Task>? setBrightness = null, Func<bool, Task>? setOn = null, bool hideZoneChoice = false)
     {
         Lighting?.Dispose();
         Lighting = new LightingEditor(Devices, string.Join(",", Devices.Select(d => d.Id)), new LightingEditorOptions
@@ -104,6 +104,7 @@ internal sealed class DevicePanelContext : IDisposable
             Custom = custom,
             SetBrightness = setBrightness,
             SetOn = setOn,
+            HideZoneChoice = hideZoneChoice,
         });
         return Lighting;
     }
