@@ -11,6 +11,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Criterion's options are not the libtest bench harness's: `cargo bench -- <opts>` runs
+# only the criterion benches.
+[lib]
+bench = false
+
 [dependencies]
 crossbeam-channel.workspace = true
 orlum-core.workspace = true
@@ -19,3 +24,14 @@ orlum-proto.workspace = true
 toml.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "render"
+harness = false
+
+[[bench]]
+name = "tick"
+harness = false

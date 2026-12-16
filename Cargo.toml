@@ -65,6 +65,8 @@ pcap-file = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde_path_to_error = "0.1"
 roxmltree = "0.21"
+# Benches only (dev-dependency).
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Build-time only: the Windows icon resource of the executables.
 embed-resource = "3"
 
