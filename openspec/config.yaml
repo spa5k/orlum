@@ -185,7 +185,8 @@ context: |
     mvp-01.
   - Device kinds and enums serialize as snake_case.
   - The Windows app lists USB microphones itself, as `hid:<vid4>:<pid4>:<container ID>`
-    with mic.mute and mic.gain. The service does not know these ids.
+    with mic.mute and mic.gain, and mic.mute_button (read, bool) where the microphone
+    reports its own button. The service knows neither these ids nor mic.mute_button.
 
   Selectors (resolved only by the engine): `all`, an exact device id,
   `kind:<kind>`, `name:<glob>`, `zone:<device-id>/<zone-name>`,

@@ -22,10 +22,40 @@ public sealed class WindowsMicrophoneListTests
         Assert.Equal("hid:1532:056a:ca48796a-f8a9-11f1-89d9-c4137505090e", device.Id);
         Assert.Equal("Razer Seiren V3 Mini", device.Name);
         Assert.Equal(DeviceKinds.Microphone, device.Kind);
-        Assert.Equal([PropertyIds.MicMute, PropertyIds.MicGain], device.Properties.Select(p => p.Id));
-        Assert.All(device.Properties, p => Assert.True(p.IsWritable));
+        Assert.Equal([PropertyIds.MicMute, PropertyIds.MicGain, MuteButton.PropertyId], device.Properties.Select(p => p.Id));
+        Assert.Equal([true, true, false], device.Properties.Select(p => p.IsWritable));
         Assert.Equal(DevicePageMode.Controls, DeviceSectionPlanner.Plan(device).Mode);
     }
+
+    [Fact]
+    public void Build_OtherModel_HasNoMuteButton()
+    {
+        var other = Seiren with { HardwareId = @"{1}.USB\VID_0D8C&PID_0014&MI_00\7&1&0&0000" };
+
+        var (_, device) = Assert.Single(WindowsMicrophoneList.Build([other], []));
+
+        Assert.Equal([PropertyIds.MicMute, PropertyIds.MicGain], device.Properties.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void MuteButton_ReadsOnlyItsOwnReport()
+    {
+        Assert.True(MuteButton.Read([0x05, 0x11, 0x01, 0x00]));
+        Assert.False(MuteButton.Read([0x05, 0x11, 0x00, 0x00]));
+        Assert.Null(MuteButton.Read([0x05, 0x12, 0x01, 0x00]));
+        Assert.Null(MuteButton.Read([0x01, 0x11, 0x01]));
+        Assert.Null(MuteButton.Read([0x05]));
+    }
+
+    [Theory]
+    [InlineData(false, true, false, "On. Apps")]
+    [InlineData(false, true, true, "Muted on the microphone itself.")]
+    [InlineData(true, true, true, "Muted in Windows and")]
+    [InlineData(true, true, false, "Muted. Nobody")]
+    [InlineData(false, true, null, "On in Windows.")]
+    [InlineData(false, false, null, "On in Windows.")]
+    public void SwitchWords_SayHeardOnlyWhenKnown(bool muted, bool hasButton, bool? button, string start) =>
+        Assert.StartsWith(start, SoundWording.SwitchWords(muted, hasButton, button), StringComparison.Ordinal);
 
     [Fact]
     public void Build_LeavesOutWhatIsNoPluggedInMicrophone()

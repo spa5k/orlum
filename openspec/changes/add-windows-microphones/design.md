@@ -17,6 +17,10 @@ already existed, but no driver offers `mic.mute` or `mic.gain` for a plain USB m
   Left out: the PC's own container (motherboard sockets), and any VID:PID that the service lists already.
 - **Windows calls on the thread pool.** The Core Audio objects can't be handed to the UI thread. Our own changes carry a
   context GUID and are not echoed, so a slider doesn't move while it is dragged.
+- **The microphone's own button.** Windows isn't told when the Seiren V3 Mini is muted by a tap. Four taps on the real
+  device gave the HID input report `05 11 01` (muted) and `05 11 00` (not muted) on its consumer-control collection
+  (`000c/0001`), without any command from us. The app reads that collection passively. The microphone doesn't answer
+  GET_REPORT for report 5, so the state is unknown until the first tap, and the page says so instead of guessing.
 - **Nothing listens.** Reading and setting the volume doesn't open the microphone. Only "Test my microphone" does.
 
 ## Risks
