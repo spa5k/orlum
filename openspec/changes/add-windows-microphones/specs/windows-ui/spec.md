@@ -12,6 +12,14 @@ the user runs "Test my microphone".
 - **WHEN** the user turns the switch on the microphone's page off
 - **THEN** the microphone is muted in Windows and the page says that nobody can hear them
 
+#### Scenario: Muted with its own button
+- **WHEN** the user mutes a Seiren V3 Mini by tapping it
+- **THEN** the page shows it as muted and says to tap it to be heard
+
+#### Scenario: Own button unknown
+- **WHEN** the app doesn't know whether the microphone's own button muted it
+- **THEN** the page doesn't say that the user can be heard
+
 #### Scenario: Changed elsewhere
 - **WHEN** the microphone is muted or its volume is changed in Windows Settings while its page is open
 - **THEN** the page shows the new state without being reopened

@@ -53,7 +53,8 @@ internal sealed class HeadsetPanel : DevicePanel
         || id.StartsWith("connection.", StringComparison.Ordinal)
         || id.StartsWith("audio.sidetone", StringComparison.Ordinal)
         || IsEqualizer(id)
-        || id is PropertyIds.MicGain or PropertyIds.MicMute or PropertyIds.MicMonitor or PropertyIds.PowerAutoOffMinutes;
+        || id is PropertyIds.MicGain or PropertyIds.MicMute or PropertyIds.MicMonitor or PropertyIds.PowerAutoOffMinutes
+            or MuteButton.PropertyId;
 
     protected override bool Build(DevicePagePlan plan)
     {
@@ -85,7 +86,7 @@ internal sealed class HeadsetPanel : DevicePanel
         var ownSwitch = Kind == DeviceKinds.Microphone && mute is { Spec.IsWritable: true, Spec.Type: PropertyType.Bool };
         if (ownSwitch)
         {
-            micRows.Add(MicrophoneSwitchRow(mute!));
+            micRows.Add(MicrophoneSwitchRow(mute!, Entry(MuteButton.PropertyId)));
         }
         if (gain is not null || (mute is not null && !ownSwitch))
         {
@@ -217,22 +218,32 @@ internal sealed class HeadsetPanel : DevicePanel
 
     // ------------------------------------------------------------------ microphone
 
-    /// <summary>A microphone's own switch: on, or muted.</summary>
-    private SettingsRow MicrophoneSwitchRow(PropertyEntry mute)
+    /// <summary>
+    /// A microphone's own switch: on, or muted. A mute by the button on the microphone (<paramref name="button"/>) shows
+    /// as muted too, and only that button can undo it.
+    /// </summary>
+    private SettingsRow MicrophoneSwitchRow(PropertyEntry mute, PropertyEntry? button)
     {
         var toggle = new ToggleSwitch { OnContent = "On", OffContent = "Muted", MinWidth = 0 };
         AutomationProperties.SetName(toggle, "Microphone");
         var row = new SettingsRow { Header = "Microphone", Glyph = MicGlyph, Content = toggle, Tag = mute.Id };
         var updating = false;
-        Context.Bindings.Track(mute, () =>
+        void Update()
         {
             var muted = mute.BoolValue == true;
+            var onDevice = button?.BoolValue == true;
             updating = true;
-            toggle.IsOn = !muted;
+            toggle.IsOn = !muted && !onDevice;
             updating = false;
-            row.Description = SoundWording.SwitchWords(muted);
-            row.Glyph = muted ? MicOffGlyph : MicGlyph;
-        });
+            toggle.IsEnabled = muted || !onDevice;
+            row.Description = SoundWording.SwitchWords(muted, button is not null, button?.BoolValue);
+            row.Glyph = muted || onDevice ? MicOffGlyph : MicGlyph;
+        }
+        Context.Bindings.Track(mute, Update);
+        if (button is not null)
+        {
+            Context.Bindings.Track(button, Update);
+        }
         toggle.Toggled += (_, _) =>
         {
             if (!updating)

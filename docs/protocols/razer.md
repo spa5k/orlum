@@ -563,7 +563,7 @@ Needs real code (small, isolated):
 - Chroma ARGB controller (1532:0f1f): second HID handle on interface 1 and the 320-byte frame format + channel-size configuration; worth a dedicated driver since it unlocks a whole accessory ecosystem.
 - Kraken classic/V3/V4 headsets and Hanbo Chroma: each has its own tiny protocol; implement later, per family.
 - Response polling for receiver-relayed devices (wait for status != busy) as a shared helper.
-- Seiren V3 Mini (1532:056a): enumerate and expose mute state only; no lighting driver.
+- Seiren V3 Mini (1532:056a): enumerate and expose mute state only; no lighting driver. Seen on the owner's device (2026-12-17): each tap sends input report `05 11 01` (muted) or `05 11 00` (not muted), padded to 64 bytes, on interface 2; Windows' own mute doesn't change. GET_REPORT for input report 5 fails. The Windows app reads this (`MuteButton.cs`).
 
 ## Corrections found while writing the packs (round 3)
 

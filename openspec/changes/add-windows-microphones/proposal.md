@@ -9,7 +9,9 @@ are standard Windows sound controls that need no protocol work. The same is true
 
 - The Windows app lists every USB microphone as a device of kind `microphone`.
 - Its page has a switch (on or muted), the volume, and the existing "Test my microphone".
-- Changes made elsewhere (Windows Settings, another app, the microphone's own button if it tells Windows) show at once.
+- Changes made elsewhere (Windows Settings, another app) show at once.
+- The mute button of the Seiren V3 Mini works inside the microphone, but the microphone reports it over USB. The page
+  shows it. For other microphones the page says that Orlum can't see such a mute.
 
 ### Out of scope
 

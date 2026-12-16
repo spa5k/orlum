@@ -9,8 +9,8 @@ namespace Orlum.App.Services;
 
 /// <summary>
 /// USB microphones as devices of the app: on or muted, and their volume, through the volume control of Windows. They
-/// follow changes made elsewhere (Windows Settings, another app, a button on the microphone that tells Windows) and
-/// being plugged in or out. No microphone is opened: nothing here listens. Lives as long as the app; its members belong
+/// follow changes made elsewhere (Windows Settings, another app, the mute button of a <see cref="MuteButton"/> microphone)
+/// and being plugged in or out. No microphone is opened: nothing here listens. Lives as long as the app; its members belong
 /// to the UI thread, and every Windows call runs on the thread pool.
 /// </summary>
 public sealed class WindowsMicrophones : ILocalProperties
@@ -119,7 +119,7 @@ public sealed class WindowsMicrophones : ILocalProperties
         }
         foreach (var gone in known.Except(list))
         {
-            gone.Forget();
+            gone.Dispose();
         }
         return list;
     }
@@ -152,8 +152,9 @@ public sealed class WindowsMicrophones : ILocalProperties
     private void OnDevicesChanged() => _dispatcher.TryEnqueue(_changed.Start);
 
     /// <summary>One microphone and its volume control.</summary>
-    private sealed class Endpoint : CoreAudio.IAudioEndpointVolumeCallback
+    private sealed class Endpoint : CoreAudio.IAudioEndpointVolumeCallback, IDisposable
     {
+        private readonly MuteButtonReader? _button;
         private readonly WindowsMicrophones _owner;
         private readonly CoreAudio.IAudioEndpointVolume _volume;
         private volatile float _level;
@@ -172,6 +173,10 @@ public sealed class WindowsMicrophones : ILocalProperties
             _level = _volume.GetMasterVolumeLevelScalar();
             _muted = _volume.GetMute();
             _volume.RegisterControlChangeNotify(this);
+            if (WindowsMicrophoneList.UsbIdOf(About) is { } usbId && MuteButton.IsReported(usbId))
+            {
+                _button = new MuteButtonReader(usbId, About.Container, () => _owner.OnVolumeChanged(this));
+            }
         }
 
         public WindowsMicrophone About { get; }
@@ -180,6 +185,7 @@ public sealed class WindowsMicrophones : ILocalProperties
         {
             [PropertyIds.MicMute] = JsonSerializer.SerializeToElement(_muted),
             [PropertyIds.MicGain] = JsonSerializer.SerializeToElement(Math.Round(_level * 100.0)),
+            [MuteButton.PropertyId] = JsonSerializer.SerializeToElement(_button?.Muted),
         };
 
         public void Set(string propertyId, JsonElement value)
@@ -198,8 +204,9 @@ public sealed class WindowsMicrophones : ILocalProperties
         }
 
         /// <summary>The microphone is gone: stop listening for changes.</summary>
-        public void Forget()
+        public void Dispose()
         {
+            _button?.Dispose();
             try
             {
                 _volume.UnregisterControlChangeNotify(this);
