@@ -472,7 +472,7 @@ public static class PropertySections
         PropertyIds.AudioSidetoneLevel => ("How loud", null, null),
         PropertyIds.MicGain => ("Microphone volume", "", null),
         PropertyIds.MicMute => ("Mute microphone", "", null),
-        PropertyIds.MicMonitor => ("Hear yourself", null, "Play your microphone through the headset."),
+        PropertyIds.MicMonitor => ("Hear my voice", null, "Play your microphone through the headset."),
         PropertyIds.PowerAutoOffMinutes => (deviceKind == DeviceKinds.Mouse ? "Go to sleep when not used" : "Turn off when not used", "", null),
         PropertyIds.BatteryCharging => ("Charging", Glyphs.Plug, null),
         _ when PropertyIds.IsButtonAction(spec.Id) => (spec.Label, null, null),

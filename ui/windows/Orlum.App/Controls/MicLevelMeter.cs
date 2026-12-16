@@ -16,19 +16,22 @@ using Windows.Media.Render;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// "Test my microphone": a live level from a Windows microphone, as a row of bars. The microphone is opened only while
-/// the test runs (the user starts it; it stops on Stop, when the control unloads, or after two minutes). Nothing is
-/// recorded or kept. The list names every microphone; the one whose name matches the device is chosen first.
+/// The control of the "Test my microphone" row: a level meter and a Start test button (and <see cref="Picker"/>, the
+/// Windows microphones, for a row of its own). The meter is flat and grey until the user starts a test; the
+/// microphone is opened only while the test runs (it stops on Stop test, when the control unloads, or after two
+/// minutes). Nothing is recorded or kept. What the test finds is in <see cref="Status"/>, for the row's description.
 /// </summary>
 public sealed partial class MicLevelMeter : UserControl
 {
-    private const int Bars = 34;
+    private const int Bars = 20;
+    private const double BarHeight = 8;
     private static readonly TimeSpan MaxRun = TimeSpan.FromMinutes(2);
+    private const string IdleWords = "Press Start test and talk. Nothing is recorded.";
 
     private readonly List<Rectangle> _bars = [];
-    private readonly ComboBox _picker = new() { MinWidth = 220, MaxWidth = 320 };
-    private readonly Button _start = new() { Content = "Test my microphone", MinWidth = 160 };
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly ComboBox _picker = new() { MinWidth = 200, MaxWidth = 320, Visibility = Visibility.Collapsed };
+    private readonly Button _start = new() { Content = "Start test", MinWidth = 120, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _meter = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private AudioGraph? _graph;
     private AudioFrameOutputNode? _output;
@@ -37,66 +40,50 @@ public sealed partial class MicLevelMeter : UserControl
     private int _frames;     // audio blocks read since the test started (audio thread)
     private string? _error;  // why reading the audio failed (audio thread)
     private double _shown;   // decays smoothly
-    private string _hint = "";
+    private bool _ran;       // a test ran since the control was made
 
     public MicLevelMeter()
     {
-        var meter = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Height = 34, VerticalAlignment = VerticalAlignment.Bottom };
-        AutomationProperties.SetAccessibilityView(meter, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        IsTabStop = false;
+        AutomationProperties.SetAccessibilityView(_meter, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         for (var i = 0; i < Bars; i++)
         {
-            var bar = new Rectangle { Width = 7, Height = BarHeight(i), RadiusX = 2, RadiusY = 2, VerticalAlignment = VerticalAlignment.Bottom };
+            var bar = new Rectangle { Width = 6, Height = BarHeight, RadiusX = 1.5, RadiusY = 1.5 };
             _bars.Add(bar);
-            meter.Children.Add(bar);
+            _meter.Children.Add(bar);
         }
-        _status.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
-        ThemeBrushes.Bind(_status, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        var label = new TextBlock { Text = "LEVEL", Style = (Style)Application.Current.Resources[Res.TextStyle.Small], FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, Res.Brush.TextTertiary);
         AutomationProperties.SetName(_picker, "Microphone to test");
+        AutomationProperties.SetName(_start, "Start test");
 
-        var left = new StackPanel { Spacing = 8 };
-        left.Children.Add(label);
-        left.Children.Add(meter);
-        left.Children.Add(_status);
-        var right = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(_picker);
-        right.Children.Add(_start);
-        _start.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var grid = new Grid { ColumnSpacing = 20 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(left);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(right);
-        Content = grid;
-        AutomationProperties.SetName(this, "Microphone level");
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        row.Children.Add(_meter);
+        row.Children.Add(_start);
+        Content = row;
 
         _start.Click += (_, _) => ToggleAsync().SafeFireAndForget("Toggle");
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) => FillPickerAsync().SafeFireAndForget("FillPicker");
         Unloaded += (_, _) => Stop();
-        ActualThemeChanged += (_, _) => Paint(0);
-        Paint(0);
-        SetStatus("Press Test and talk. Nothing is recorded.");
+        ActualThemeChanged += (_, _) => Paint();
+        Paint();
     }
+
+    /// <summary>
+    /// The list of Windows microphones, for a row of its own: visible only when Windows has several and none is named
+    /// like the device.
+    /// </summary>
+    public ComboBox Picker => _picker;
+
+    /// <summary>What the test says now (the row's description): how to start it, the advice while it runs, or what went wrong.</summary>
+    public string Status { get; private set; } = IdleWords;
+
+    /// <summary>Raised when <see cref="Status"/> changes.</summary>
+    public event EventHandler? StatusChanged;
 
     /// <summary>Words in the device's name that pick its microphone first (e.g. the headset's name and maker).</summary>
     public IReadOnlyList<string> PreferredNames { get; set; } = [];
 
     public bool IsRunning => _graph is not null;
-
-    /// <summary>Start the test (no-op while it runs).</summary>
-    public async Task StartAsync()
-    {
-        await FillPickerAsync();
-        if (!IsRunning)
-        {
-            await ToggleAsync();
-        }
-    }
-
-    private static double BarHeight(int i) => 12 + 22 * Math.Abs(Math.Sin(i * 0.9));
 
     private Task? _fill;
 
@@ -109,19 +96,22 @@ public sealed partial class MicLevelMeter : UserControl
         {
             var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioCaptureSelector());
             var defaultId = MediaDevice.GetDefaultAudioCaptureId(AudioDeviceRole.Communications);
-            ComboBoxItem? pick = null;
-            foreach (var d in devices.Where(d => d.IsEnabled))
+            var items = devices.Where(d => d.IsEnabled).Select(d => new ComboBoxItem { Content = MicLevel.FriendlyName(d.Name), Tag = d }).ToList();
+            foreach (var item in items)
             {
-                var item = new ComboBoxItem { Content = d.Name, Tag = d };
                 _picker.Items.Add(item);
-                if (PreferredNames.Any(n => n.Length > 2 && d.Name.Contains(n, StringComparison.OrdinalIgnoreCase)))
-                {
-                    pick ??= item;
-                }
             }
-            pick ??= _picker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => ((DeviceInformation)i.Tag).Id == defaultId)
-                ?? _picker.Items.OfType<ComboBoxItem>().FirstOrDefault();
+            // The device's own microphone when one is named like it (the first name that matches wins).
+            var named = PreferredNames
+                .Where(n => n.Length > 3)
+                .Select(n => items.FirstOrDefault(i => ((DeviceInformation)i.Tag).Name.Contains(n, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(i => i is not null);
+            var pick = named
+                ?? items.FirstOrDefault(i => ((DeviceInformation)i.Tag).Id == defaultId)
+                ?? items.FirstOrDefault();
             _picker.SelectedItem = pick;
+            // Only ask which microphone when Windows has several and none is named like this device.
+            _picker.Visibility = named is null && items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (pick is null)
             {
                 _start.IsEnabled = false;
@@ -176,8 +166,10 @@ public sealed partial class MicLevelMeter : UserControl
             _frames = 0;
             _error = null;
             _timer.Start();
-            _start.Content = "Stop";
+            _ran = true;
+            SetButton("Stop test");
             _picker.IsEnabled = false;
+            Paint();
             SetStatus("Talk normally. Nothing is recorded.");
         }
         catch (Exception ex)
@@ -204,13 +196,19 @@ public sealed partial class MicLevelMeter : UserControl
         _output = null;
         _peak = 0;
         _shown = 0;
-        _start.Content = "Test my microphone";
+        SetButton("Start test");
         _picker.IsEnabled = true;
-        Paint(0);
-        if (_hint.Length > 0)
+        Paint();
+        if (_ran)
         {
-            SetStatus("Test stopped. Press Test and talk to try again.");
+            SetStatus("Test stopped. Press Start test to try again.");
         }
+    }
+
+    private void SetButton(string text)
+    {
+        _start.Content = text;
+        AutomationProperties.SetName(_start, text);
     }
 
     private void OnQuantum(AudioGraph sender, object args)
@@ -263,21 +261,9 @@ public sealed partial class MicLevelMeter : UserControl
         }
         var peak = _peak;
         _peak = 0;
-        // -54 dB .. 0 dB onto 0..1, falling back slowly so speech reads as a steady level.
-        var level = peak <= 0 ? 0 : Math.Clamp((20 * Math.Log10(peak) + 54) / 54, 0, 1);
-        _shown = Math.Max(level, _shown - 0.04);
-        Paint(_shown);
-        var words = _shown switch
-        {
-            < 0.15 => "Can't hear you yet. Talk, or check the microphone isn't muted.",
-            < 0.45 => "Quiet. Talk a little louder or raise the microphone volume.",
-            < 0.9 => "Good level.",
-            _ => "Too loud. Lower the microphone volume.",
-        };
-        if (words != _hint)
-        {
-            SetStatus(words);
-        }
+        _shown = MicLevel.Smooth(_shown, MicLevel.FromPeak(peak));
+        Paint();
+        SetStatus(MicLevel.Words(_shown));
         if (DateTime.UtcNow - _started > MaxRun)
         {
             Stop();
@@ -286,19 +272,26 @@ public sealed partial class MicLevelMeter : UserControl
 
     private void SetStatus(string text)
     {
-        _hint = IsRunning ? text : "";
-        _status.Text = text;
+        if (text == Status)
+        {
+            return;
+        }
+        Status = text;
         AutomationProperties.SetHelpText(this, text);
+        AutomationProperties.SetItemStatus(_start, IsRunning ? text : "");
+        StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void Paint(double level)
+    /// <summary>Grey and flat while no test runs; while it runs, the bars up to the level light up.</summary>
+    private void Paint()
     {
-        var lit = (int)Math.Round(level * Bars);
-        var on = ThemeBrushes.Resolve(this, level >= 0.9 ? Res.Brush.Warn : Res.Brush.Good);
-        var off = ThemeBrushes.Resolve(this, Res.Brush.Well);
+        var lit = MicLevel.LitBars(_shown, Bars, IsRunning);
+        var on = ThemeBrushes.Resolve(this, _shown >= MicLevel.TooLoud ? Res.Brush.Warn : Res.Brush.Good);
+        var off = ThemeBrushes.Resolve(this, Res.Brush.TextTertiary);
         for (var i = 0; i < _bars.Count; i++)
         {
             _bars[i].Fill = i < lit ? on : off;
+            _bars[i].Opacity = i < lit ? 1 : 0.3;
         }
     }
 
