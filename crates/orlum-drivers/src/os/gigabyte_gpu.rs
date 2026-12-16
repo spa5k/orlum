@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use orlum_core::{DeviceId, Result};
+use orlum_core::{DeviceId, Result, hex};
 
 use super::nvapi::i2c::NvapiI2c;
 use super::nvapi::{GpuHandle, NvApi};
@@ -133,7 +133,7 @@ pub(super) fn attach(
                 i2c = %label,
                 layout = card.layout.name(),
                 layout_source = ?card.source,
-                reply = %gigabyte::hex(&c.handshake_reply()),
+                reply = %hex::encode_spaced(&c.handshake_reply()),
                 "Gigabyte GPU lighting controller opened"
             );
             Attached {
@@ -187,7 +187,7 @@ impl I2cBus for Recording<'_> {
         self.log.push(format!(
             "write to 0x{addr:02x}, {} bytes: {} -> {}",
             data.len(),
-            gigabyte::hex(data),
+            hex::encode_spaced(data),
             r.as_ref()
                 .map_or_else(|e| e.message().to_owned(), |()| "ok".to_owned())
         ));
@@ -200,7 +200,7 @@ impl I2cBus for Recording<'_> {
             "read from 0x{addr:02x}, {} bytes -> {}",
             buf.len(),
             r.as_ref()
-                .map_or_else(|e| e.message().to_owned(), |()| gigabyte::hex(buf))
+                .map_or_else(|e| e.message().to_owned(), |()| hex::encode_spaced(buf))
         ));
         r
     }

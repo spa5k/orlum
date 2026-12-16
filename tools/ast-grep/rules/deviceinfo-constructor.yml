@@ -1,6 +1,6 @@
 id: deviceinfo-constructor
 language: rust
-severity: warning
+severity: error
 message: Build a `DeviceInfo` with `DeviceInfo::new(..)` and the `with_*` setters, not a struct literal.
 note: |
   With the constructor a new `DeviceInfo` field changes one place in orlum-core instead of

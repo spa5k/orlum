@@ -230,32 +230,34 @@ impl AmdGpuDevice {
             }
         }
 
-        let info = DeviceInfo {
+        let name = gpu
+            .info
+            .name
+            .clone()
+            .unwrap_or_else(|| format!("AMD GPU {index}"));
+        let info = DeviceInfo::new(
             id,
-            kind: DeviceKind::Gpu,
-            vendor: "AMD".to_owned(),
-            name: gpu
-                .info
-                .name
-                .clone()
-                .unwrap_or_else(|| format!("AMD GPU {index}")),
-            location: format!("ADLX GPU {index}"),
-            serial: None,
-            zones: layout.as_ref().map_or_default(|l| l.zones.clone()),
-            modes: layout.as_ref().map_or_default(|l| l.modes.clone()),
-            caps: layout.as_ref().map_or_default(|l| l.caps),
-            min_frame_interval: layout
+            DeviceKind::Gpu,
+            "AMD",
+            name,
+            format!("ADLX GPU {index}"),
+        )
+        .with_zones(layout.as_ref().map_or_default(|l| l.zones.clone()))
+        .with_modes(layout.as_ref().map_or_default(|l| l.modes.clone()))
+        .with_caps(layout.as_ref().map_or_default(|l| l.caps))
+        .with_min_frame_interval(
+            layout
                 .as_ref()
                 .map_or(Duration::from_secs(1), |l| l.min_frame_interval),
-            keepalive_interval: None,
-            model,
-            firmware_version: gpu
-                .info
+        )
+        .with_model(model)
+        .with_firmware_version(
+            gpu.info
                 .vbios_version
                 .as_ref()
                 .map(|v| format!("VBIOS {v}")),
-            properties,
-        };
+        )
+        .with_properties(properties);
         info.validate()?;
         Ok(Self {
             gpu,

@@ -5,9 +5,6 @@
       "orlum-effects": 1,
       "orlum-engine": 3
     },
-    "ast-grep/deviceinfo-constructor": {
-      "orlum-drivers": 1
-    },
     "ast-grep/keep-error-source": {
       "orlum-cli": 13,
       "orlum-client": 4,
@@ -24,9 +21,6 @@
     "ast-grep/no-string-error-result": {
       "orlum-drivers": 22,
       "orlum-engine": 7
-    },
-    "ast-grep/use-rgb-pack": {
-      "orlum-drivers": 2
     },
     "clippy::allow_attributes": {
       "orlum-cli": 10,

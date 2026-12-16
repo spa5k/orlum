@@ -98,9 +98,7 @@ fn zone_packet(
     p[2] = mode;
     p[3] = speed;
     p[4] = brightness;
-    p[5] = first.r;
-    p[6] = first.g;
-    p[7] = first.b;
+    p[5..8].copy_from_slice(&first.to_array());
     p[9] = zone;
     if leds.iter().any(|&c| c != first) {
         if leds.len() > MAX_PACKET_COLORS {
@@ -112,7 +110,7 @@ fn zone_packet(
         p[10] = leds.len() as u8;
         for (i, c) in leds.iter().enumerate() {
             let at = colour_offset + 3 * i;
-            p[at..at + 3].copy_from_slice(&[c.r, c.g, c.b]);
+            p[at..at + 3].copy_from_slice(&c.to_array());
         }
     }
     Ok(p)

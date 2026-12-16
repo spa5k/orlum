@@ -35,15 +35,6 @@ pub fn reply_ok(reply: &[u8; REPLY_LEN]) -> bool {
     reply[0] == 0x01 && matches!(reply[1], 0x01 | 0x02) && reply[2] == 0x01
 }
 
-/// Hex bytes separated by spaces.
-pub fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 /// Error reason of a handshake reply that does not match.
 pub const REASON_HANDSHAKE_REJECTED: &str = "handshake_rejected";
 
@@ -57,7 +48,7 @@ pub fn handshake(bus: &mut dyn I2cBus) -> Result<[u8; REPLY_LEN]> {
     if !reply_ok(&reply) {
         return Err(Error::device_io(format!(
             "the lighting controller at 0x{ADDRESS:02x} gave an unexpected handshake reply ({}); expected 01 01 01 xx or 01 02 01 xx",
-            hex(&reply)
+            orlum_core::hex::encode_spaced(&reply)
         ))
         .with_reason(REASON_HANDSHAKE_REJECTED));
     }

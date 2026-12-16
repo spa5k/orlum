@@ -1,6 +1,6 @@
 id: use-rgb-pack
 language: rust
-severity: warning
+severity: error
 message: Use `c.to_array()` or `ChannelOrder::<order>.pack(c)` instead of spelling out the channels.
 note: |
   `Rgb::to_array()` gives `[r, g, b]`; `ChannelOrder` (orlum_core::color) packs any other wire
