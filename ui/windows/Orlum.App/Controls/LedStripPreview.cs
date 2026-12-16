@@ -18,7 +18,7 @@ namespace Orlum.App.Controls;
 public sealed partial class LedStripPreview : UserControl
 {
     /// <summary>At most this many lights are drawn; longer strips are sampled.</summary>
-    public const int MaxLights = 60;
+    public const int MaxLights = 24;
 
     private readonly Grid _grid = new() { ColumnSpacing = 2 };
     private readonly List<SolidColorBrush> _brushes = [];
