@@ -1,0 +1,6 @@
+id: no-process-exit-in-libs
+valid:
+  - 'fn f() -> Result<()> { Err(Error::internal("x")) }'
+invalid:
+  - 'fn f() { std::process::exit(1); }'
+  - 'fn f() { process::exit(2) }'

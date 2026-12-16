@@ -560,8 +560,8 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
     }
     let raw_max = (mask.unwrap_or(if v.len == 1 { 0xff } else { 0xffff }) >> v.shift) as f64;
     let (a, b) = (v.add, raw_max * v.mul + v.add);
-    let min = v.min.unwrap_or(a.min(b));
-    let max = v.max.unwrap_or(a.max(b));
+    let min = v.min.unwrap_or_else(|| a.min(b));
+    let max = v.max.unwrap_or_else(|| a.max(b));
     if !(min.is_finite() && max.is_finite() && min <= max) {
         return bad(&vf, "min must not be above max");
     }
@@ -900,7 +900,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 Some([a, b]) if a > b => {
                     bad(format!("{field}.{name}"), "min must not be above max")
                 }
-                Some([a, b]) => Ok(Some((a, b))),
+                Some(pair) => Ok(Some(pair.into())),
                 None => Ok(None),
             }
         };

@@ -90,14 +90,10 @@ impl Detector for WledDetector {
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        #[allow(unreachable_patterns)]
-        let nc = match c {
-            Candidate::Net(nc) => nc,
-            _ => {
-                return Err(Error::unsupported(
-                    "WLED detector only opens network candidates",
-                ));
-            }
+        let Candidate::Net(nc) = c else {
+            return Err(Error::unsupported(
+                "WLED detector only opens network candidates",
+            ));
         };
 
         let http = Arc::new(UreqWledHttp::new());

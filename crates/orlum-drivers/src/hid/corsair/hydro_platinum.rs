@@ -626,7 +626,7 @@ mod tests {
             ]
         );
         assert_eq!(dev.info().kind, DeviceKind::Cooler);
-        let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
         assert_eq!(names, ["Pump", "Fans"]);
         assert_eq!(dev.info().led_count(), 24);
         assert_eq!(dev.info().firmware_version.as_deref(), Some("1.1.15"));

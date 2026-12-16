@@ -57,9 +57,7 @@ fn exit_code(code: i32) -> ExitCode {
 
 /// `ORLUM_LOG` opts into `tracing` logs on stderr (stdout stays reserved for output).
 fn init_logging() {
-    let requested = std::env::var("ORLUM_LOG")
-        .ok()
-        .is_some_and(|v| !v.trim().is_empty());
+    let requested = std::env::var("ORLUM_LOG").is_ok_and(|v| !v.trim().is_empty());
     if requested {
         let _ = logging::init(LogOptions {
             app: "orlum",
@@ -121,7 +119,7 @@ fn usage_error(err: &clap::Error) -> Error {
             }
             continue;
         };
-        message = text.to_owned();
+        text.clone_into(&mut message);
     }
     for line in plain.lines().map(str::trim) {
         if let Some(tip) = line.strip_prefix("tip:") {
@@ -129,7 +127,7 @@ fn usage_error(err: &clap::Error) -> Error {
         }
     }
     if message.is_empty() {
-        message = "invalid command-line arguments".to_owned();
+        "invalid command-line arguments".clone_into(&mut message);
     }
     let mut hint = String::from("Run `orlum --help` for usage.");
     if !tips.is_empty() {

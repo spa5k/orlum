@@ -206,7 +206,7 @@ fn verified_path_unchanged_while_legacy_driver_is_off() {
     // Switched on (by name or with every experimental driver), the X870 collection still
     // goes to the verified driver.
     let by_name = DriverGate {
-        enable: [DRIVER.to_owned()].into_iter().collect(),
+        enable: std::iter::once(DRIVER.to_owned()).collect(),
         ..DriverGate::default()
     };
     for on in [by_name, DriverGate::allow_all()] {
@@ -259,7 +259,12 @@ fn golden_112() {
             response: read.clone()
         }]
     );
-    let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+    let names: Vec<&str> = dev
+        .info()
+        .zones
+        .iter()
+        .map(orlum_core::Zone::name)
+        .collect();
     assert_eq!(names, ["JRGB 1", "JRAINBOW 1", "JCORSAIR", "Onboard"]);
     assert_eq!(dev.info().zones[3].leds().len(), 6);
 
@@ -267,7 +272,7 @@ fn golden_112() {
     frame.extend((0..6).map(|k| rgb(0x10 + k, 0x20 + k, 0x30 + k)));
     dev.write_frame(Frame::Rgb(&frame)).expect("frame");
 
-    let mut want = read.clone();
+    let mut want = read;
     put(&mut want, 1, (1, 2, 3), 0x91); // JRGB 1
     put(&mut want, 11, (4, 5, 6), 0x91); // JRAINBOW 1
     put(&mut want, 21, (7, 8, 9), 0x91); // JCORSAIR
@@ -298,7 +303,12 @@ fn golden_162_with_jrainbow2_on_onboard_slot_10() {
     read.push(0xEE); // one byte more than the report, as some hidapi backends return
     let (mut dev, t) = open(0x7B50, Layout::L162, vec![read.clone()]);
     t.take_ops();
-    let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+    let names: Vec<&str> = dev
+        .info()
+        .zones
+        .iter()
+        .map(orlum_core::Zone::name)
+        .collect();
     assert_eq!(
         names,
         ["JRGB 1", "JRGB 2", "JRAINBOW 1", "JRAINBOW 2", "Onboard"]
@@ -361,7 +371,7 @@ fn golden_185_firmware_check_and_double_send() {
 
     let mut old = current;
     old[184] = 0;
-    let mut want = read.clone();
+    let mut want = read;
     put(&mut want, 1, (1, 2, 3), 0x91); // JRGB 1
     put(&mut want, 31, (4, 5, 6), 0x91); // JRAINBOW 1 (byte 41, the LED count, kept)
     put(&mut want, 42, (7, 8, 9), 0x91); // JRAINBOW 2 (byte 52 kept)
@@ -406,7 +416,7 @@ fn golden_185_mixed_mode_without_onboard_leds() {
     let frame = [rgb(1, 0, 0), rgb(2, 0, 0), rgb(3, 0, 0), rgb(4, 0, 0)];
     t.push_read(read.clone());
     dev.write_frame(Frame::Rgb(&frame)).expect("frame");
-    let mut want = read.clone();
+    let mut want = read;
     put(&mut want, 1, (1, 0, 0), 0x91);
     put(&mut want, 134, (2, 0, 0), 0x91);
     put(&mut want, 31, (3, 0, 0), 0x91);

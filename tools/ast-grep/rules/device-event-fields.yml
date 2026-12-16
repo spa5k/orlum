@@ -1,0 +1,17 @@
+id: device-event-fields
+language: rust
+severity: warning
+message: A device event must carry `device_id`, `bus` and `driver` together.
+note: |
+  AGENTS.md, Logging Conventions: "Device events must include structured fields device_id,
+  bus, and driver." An event with one of them should have all three (or run inside a span
+  that carries them).
+rule:
+  kind: macro_invocation
+  all:
+    - regex: '^(tracing::)?(trace|debug|info|warn|error)!'
+    - regex: '\bdevice_id\b'
+    - not:
+        all:
+          - regex: '\bbus\b'
+          - regex: '\bdriver\b'

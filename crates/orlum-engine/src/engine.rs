@@ -102,7 +102,7 @@ pub(crate) struct ScanState {
 /// The device engine. Shared by the daemon and standalone mode through
 /// [`orlum_proto::session::RequestHandler`].
 pub struct Engine {
-    pub(crate) me: Weak<Engine>,
+    pub(crate) me: Weak<Self>,
     pub(crate) mode: HostMode,
     pub(crate) paths: Paths,
     /// What each HID device was when it last opened.
@@ -148,7 +148,7 @@ pub struct Engine {
 
 impl Engine {
     /// Build an engine. Performs no I/O; call [`Engine::start`] to restore and scan.
-    pub fn new(opts: EngineOptions) -> Arc<Engine> {
+    pub fn new(opts: EngineOptions) -> Arc<Self> {
         let mut caps = vec![
             capabilities::DEVICES.to_owned(),
             capabilities::STATE_STATIC.to_owned(),
@@ -243,7 +243,7 @@ impl Engine {
 
         let now = OffsetDateTime::now_utc();
         let zone_config = opts.config.zones.clone();
-        Arc::new_cyclic(|me| Engine {
+        Arc::new_cyclic(|me| Self {
             me: me.clone(),
             mode: opts.mode,
             identities: Identities::new(opts.paths.root().join(identity::FILE_NAME)),
@@ -868,7 +868,7 @@ impl Engine {
                     } else {
                         None
                     }
-                    .unwrap_or_else(|| e.hint().unwrap_or(e.message()).to_owned());
+                    .unwrap_or_else(|| e.hint().unwrap_or_else(|| e.message()).to_owned());
                     if allowed {
                         tracing::warn!(device_id = %id, bus, driver, candidate = %label, status = %status, error = %e, "device open failed; will retry");
                     } else {
@@ -1120,7 +1120,7 @@ impl Engine {
                 Some(p) if info.caps.direct => {
                     let epoch = shared.bump_epoch();
                     let target = EffectTarget {
-                        info: info.clone(),
+                        info,
                         sink: shared.sink(epoch),
                     };
                     let r = p.start(effect_id, params, vec![target]);

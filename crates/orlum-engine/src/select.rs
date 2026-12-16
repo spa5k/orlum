@@ -46,7 +46,9 @@ pub(crate) fn resolve(
                     return Err(Error::not_found("selector 'all' matched no devices")
                         .with_hint("No devices are available. Run `orlum devices` to check, or enable a bus in config.toml."));
                 }
-                devices.keys().for_each(|id| whole(id, false));
+                for id in devices.keys() {
+                    whole(id, false);
+                }
                 true
             }
             Selector::Device(id) => {

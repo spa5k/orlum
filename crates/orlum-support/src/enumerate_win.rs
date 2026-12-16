@@ -63,7 +63,7 @@ pub fn host_info() -> HostInfo {
 
 fn reg_sz(subkey: PCWSTR, value: PCWSTR) -> Option<String> {
     let mut buf = [0u16; 128];
-    let mut size = u32::try_from(std::mem::size_of_val(&buf)).unwrap_or(0);
+    let mut size = u32::try_from(size_of_val(&buf)).unwrap_or(0);
     // SAFETY: `buf` is a writable UTF-16 buffer of `size` bytes; `subkey` and `value` are
     // NUL-terminated static wide strings.
     let status = unsafe {
@@ -74,7 +74,7 @@ fn reg_sz(subkey: PCWSTR, value: PCWSTR) -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if status.is_err() {
@@ -106,17 +106,20 @@ fn inspect_candidate(cand: &HidCandidate) -> RawEnumeratedDevice {
                 .next()
         })
         .or_else(|| {
-            if cand.location != cand.instance_id {
-                Some(cand.location.clone())
-            } else {
+            if cand.location == cand.instance_id {
                 None
+            } else {
+                Some(cand.location.clone())
             }
         });
-    let driver = phys_dn.map(read_driver_binding).unwrap_or(DriverBinding {
-        service: None,
-        provider: None,
-        inf: None,
-    });
+    let driver = phys_dn.map_or(
+        DriverBinding {
+            service: None,
+            provider: None,
+            inf: None,
+        },
+        read_driver_binding,
+    );
     let usb_class = phys_dn.and_then(read_usb_device_class);
 
     // Passive match against Orlum's registered HID detectors (never calls `open`).
@@ -276,7 +279,7 @@ impl PreparsedGuard {
     fn load(handle: &QueryHandle) -> Option<Self> {
         let mut pp = PHIDP_PREPARSED_DATA::default();
         // SAFETY: `handle.0` is a valid HID query handle and `pp` is a valid out pointer.
-        let ok = unsafe { HidD_GetPreparsedData(handle.0, &mut pp) };
+        let ok = unsafe { HidD_GetPreparsedData(handle.0, &raw mut pp) };
         (ok != 0 && pp.0 != 0).then_some(Self(pp))
     }
 }
@@ -304,7 +307,7 @@ fn query_collection_passive(path: &str) -> PassiveCollectionQuery {
         ..Default::default()
     };
     // SAFETY: `handle.0` is valid and `attrs.Size` is set to the struct size.
-    let bcd_device = if unsafe { HidD_GetAttributes(handle.0, &mut attrs) } != 0 {
+    let bcd_device = if unsafe { HidD_GetAttributes(handle.0, &raw mut attrs) } != 0 {
         Some(hex4(attrs.VersionNumber))
     } else {
         None
@@ -320,7 +323,7 @@ fn query_collection_passive(path: &str) -> PassiveCollectionQuery {
 
     let mut caps = HIDP_CAPS::default();
     // SAFETY: `pp.0` is valid preparsed data and `caps` is a valid out pointer.
-    if unsafe { HidP_GetCaps(pp.0, &mut caps) } != HIDP_STATUS_SUCCESS {
+    if unsafe { HidP_GetCaps(pp.0, &raw mut caps) } != HIDP_STATUS_SUCCESS {
         return PassiveCollectionQuery {
             bcd_device,
             reports: ReportSet::default(),
@@ -382,7 +385,7 @@ fn extract_reports(
         let mut len = num_buttons;
         let mut buf = vec![HIDP_BUTTON_CAPS::default(); usize::from(num_buttons)];
         // SAFETY: `buf` has space for `len` entries and `pp` is valid preparsed data.
-        let status = unsafe { HidP_GetButtonCaps(kind, buf.as_mut_ptr(), &mut len, pp) };
+        let status = unsafe { HidP_GetButtonCaps(kind, buf.as_mut_ptr(), &raw mut len, pp) };
         if status == HIDP_STATUS_SUCCESS {
             for cap in &buf[..usize::from(len).min(buf.len())] {
                 let count = if cap.IsRange != 0 {
@@ -401,7 +404,7 @@ fn extract_reports(
         let mut len = num_values;
         let mut buf = vec![HIDP_VALUE_CAPS::default(); usize::from(num_values)];
         // SAFETY: `buf` has space for `len` entries and `pp` is valid preparsed data.
-        let status = unsafe { HidP_GetValueCaps(kind, buf.as_mut_ptr(), &mut len, pp) };
+        let status = unsafe { HidP_GetValueCaps(kind, buf.as_mut_ptr(), &raw mut len, pp) };
         if status == HIDP_STATUS_SUCCESS {
             for cap in &buf[..usize::from(len).min(buf.len())] {
                 let count = if cap.IsRange != 0 {
@@ -527,7 +530,7 @@ fn devnode_property(dn: DevInst, key: &DEVPROPKEY) -> Option<Vec<u8>> {
     read_property(|buf, size| {
         // SAFETY: `key`, `ty`, and `size` are valid locals; `buf` is either None (size query)
         // or a writable slice of `*size` bytes.
-        unsafe { CM_Get_DevNode_PropertyW(dn, key, &mut ty, buf, size, 0) }
+        unsafe { CM_Get_DevNode_PropertyW(dn, key, &raw mut ty, buf, size, 0) }
     })
 }
 
@@ -553,9 +556,7 @@ fn devnode_string(dn: DevInst, key: &DEVPROPKEY) -> Option<String> {
 }
 
 fn devnode_multi_string(dn: DevInst, key: &DEVPROPKEY) -> Vec<String> {
-    devnode_property(dn, key)
-        .map(|b| utf16_strings(&b))
-        .unwrap_or_default()
+    devnode_property(dn, key).map_or_default(|b| utf16_strings(&b))
 }
 
 fn locate_devnode(instance_id: &str) -> Option<DevInst> {
@@ -563,14 +564,14 @@ fn locate_devnode(instance_id: &str) -> Option<DevInst> {
     let mut dn: DevInst = 0;
     // SAFETY: `dn` is a valid out pointer and `id_w` is NUL-terminated.
     let ret =
-        unsafe { CM_Locate_DevNodeW(&mut dn, PCWSTR(id_w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) };
+        unsafe { CM_Locate_DevNodeW(&raw mut dn, PCWSTR(id_w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) };
     (ret == CR_SUCCESS).then_some(dn)
 }
 
 fn parent_devnode(dn: DevInst) -> Option<DevInst> {
     let mut p: DevInst = 0;
     // SAFETY: `p` is a valid out pointer.
-    let ret = unsafe { CM_Get_Parent(&mut p, dn, 0) };
+    let ret = unsafe { CM_Get_Parent(&raw mut p, dn, 0) };
     (ret == CR_SUCCESS).then_some(p)
 }
 
@@ -594,7 +595,7 @@ fn interface_instance_id(path: &str) -> Option<String> {
             CM_Get_Device_Interface_PropertyW(
                 PCWSTR(path_w.as_ptr()),
                 &DEVPKEY_Device_InstanceId,
-                &mut ty,
+                &raw mut ty,
                 buf,
                 size,
                 0,
@@ -710,6 +711,6 @@ pub fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
 pub fn qpc_now() -> u64 {
     let mut counter: i64 = 0;
     // SAFETY: `counter` is a valid out pointer.
-    let _ = unsafe { QueryPerformanceCounter(&mut counter) };
+    let _ = unsafe { QueryPerformanceCounter(&raw mut counter) };
     counter.max(0) as u64
 }

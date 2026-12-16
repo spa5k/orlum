@@ -188,7 +188,7 @@ impl<B: I2cBus + ?Sized> I2cBus for Box<B> {
         (**self).begin_group()
     }
     fn end_group(&mut self) {
-        (**self).end_group()
+        (**self).end_group();
     }
 }
 
@@ -247,7 +247,7 @@ impl I2cBus for ReadOnly<'_> {
         self.0.begin_group()
     }
     fn end_group(&mut self) {
-        self.0.end_group()
+        self.0.end_group();
     }
 }
 
@@ -344,7 +344,7 @@ impl I2cBus for Recorder<'_> {
         self.inner.begin_group()
     }
     fn end_group(&mut self) {
-        self.inner.end_group()
+        self.inner.end_group();
     }
 }
 

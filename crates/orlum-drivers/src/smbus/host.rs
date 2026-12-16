@@ -176,7 +176,9 @@ impl Host {
     /// Exclusive access to the bus for one register operation or one frame. Every write is
     /// checked against the host's [`WritePolicy`] before it reaches the backend.
     pub(crate) fn lock(&self) -> MutexGuard<'_, PolicyBus> {
-        self.bus.lock().unwrap_or_else(|e| e.into_inner())
+        self.bus
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Exclusive, read-only access for tools: every write is refused before the bus.
@@ -250,7 +252,7 @@ impl I2cBus for PolicyBus {
         self.inner.begin_group()
     }
     fn end_group(&mut self) {
-        self.inner.end_group()
+        self.inner.end_group();
     }
 }
 

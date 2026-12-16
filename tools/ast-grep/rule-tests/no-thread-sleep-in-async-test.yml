@@ -1,0 +1,9 @@
+id: no-thread-sleep-in-async
+valid:
+  - 'fn f() { std::thread::sleep(d); }'
+  - 'async fn f() { tokio::time::sleep(d).await; }'
+  - 'async fn f() { std::thread::spawn(move || { std::thread::sleep(d); }); }'
+invalid:
+  - 'async fn f() { std::thread::sleep(d); }'
+  - 'pub async fn f() { thread::sleep(d); }'
+  - 'fn f() -> impl Future { async move { std::thread::sleep(d); } }'

@@ -43,7 +43,12 @@ pub(crate) fn from_mdns(r: &ResolvedService) -> Option<MdnsBridge> {
         .into_iter()
         .min()
         .map(IpAddr::V4)
-        .or_else(|| r.get_addresses().iter().next().map(|a| a.to_ip_addr()))?;
+        .or_else(|| {
+            r.get_addresses()
+                .iter()
+                .next()
+                .map(mdns_sd::ScopedIp::to_ip_addr)
+        })?;
     let bridge_id = r
         .get_property_val_str("bridgeid")
         .and_then(normalize_bridge_id);
@@ -163,7 +168,7 @@ pub(crate) fn discover_with(
         .saturating_sub(start.elapsed())
         .clamp(Duration::from_millis(300), HTTP_TIMEOUT);
     let results: Vec<(String, Result<BridgeConfig>)> = std::thread::scope(|s| {
-        let handles: Vec<_> = hosts
+        hosts
             .iter()
             .map(|host| {
                 s.spawn(move || {
@@ -173,8 +178,8 @@ pub(crate) fn discover_with(
                     (host.clone(), r)
                 })
             })
-            .collect();
-        handles.into_iter().filter_map(|h| h.join().ok()).collect()
+            .filter_map(|h| h.join().ok())
+            .collect()
     });
 
     let ok: Vec<(String, BridgeConfig)> = results
@@ -294,15 +299,15 @@ pub(crate) fn pair_with(
     let ip = resolve_private(host, opts.allow_loopback)?;
     let clip = Clip::new(opts.target(ip), None, &ip.to_string());
     let config = clip.config().map_err(|e| {
-        if e.code() != orlum_core::ErrorCode::DeviceIo {
-            e
-        } else {
+        if e.code() == orlum_core::ErrorCode::DeviceIo {
             Error::not_found(format!("no Hue bridge answers at {host}: {}", e.message()))
                 .with_reason(REASON_NO_BRIDGE)
                 .with_hint(
                     "Check the bridge's address in the Hue app (Settings > Bridges) and that \
                      this computer is on the same network.",
                 )
+        } else {
+            e
         }
     })?;
     let body = json!({"devicetype": devicetype(client_name), "generateclientkey": true});

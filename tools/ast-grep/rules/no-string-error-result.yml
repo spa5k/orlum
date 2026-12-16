@@ -1,0 +1,8 @@
+id: no-string-error-result
+language: rust
+severity: warning
+message: Return `orlum_core::Result<T>`, not `Result<T, String>`.
+note: Every crate uses `orlum_core::Error` with an `ErrorCode` (AGENTS.md, Error Codes).
+rule:
+  kind: generic_type
+  regex: '^(std::result::)?Result<.+,\s*(String|&str|&''static str)>$'

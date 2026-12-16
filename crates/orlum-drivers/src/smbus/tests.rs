@@ -85,7 +85,7 @@ impl I2cBus for SharedBus {
         self.0.lock().unwrap().begin_group()
     }
     fn end_group(&mut self) {
-        self.0.lock().unwrap().end_group()
+        self.0.lock().unwrap().end_group();
     }
 }
 
@@ -996,9 +996,14 @@ fn ene_motherboard_v2_zones_and_colour_registers() {
     let cands = bus.scan().unwrap();
     fake.take_ops();
     let mut dev = open(&bus, candidate(&cands, 0x40)).unwrap();
-    let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+    let names: Vec<&str> = dev
+        .info()
+        .zones
+        .iter()
+        .map(orlum_core::Zone::name)
+        .collect();
     assert_eq!(names, ["Back I/O", "RGB Header"]);
-    assert_eq!(dev.info().kind, orlum_core::DeviceKind::Motherboard);
+    assert_eq!(dev.info().kind, DeviceKind::Motherboard);
     fake.take_ops();
     let colors = rgb_frame(3, |_| Rgb::new(1, 2, 3));
     dev.write_frame(Frame::Rgb(&colors)).unwrap();
@@ -1256,7 +1261,7 @@ fn ene_remap_with_opt_in_moves_dimms_and_rescans() {
     };
     let steps: Vec<Vec<I2cOp>> = groups
         .into_iter()
-        .filter(|g| g.iter().any(|o| o.is_write()))
+        .filter(|g| g.iter().any(I2cOp::is_write))
         .filter(|g| g.len() > 2)
         .collect();
     assert_eq!(steps.len(), 2, "{steps:?}");

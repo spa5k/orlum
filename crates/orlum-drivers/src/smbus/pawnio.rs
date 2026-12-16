@@ -93,7 +93,7 @@ fn install_hint() -> String {
 /// Read a string value of the PawnIO uninstall key.
 fn uninstall_value(name: PCWSTR) -> Option<String> {
     let mut buf = [0u16; 512];
-    let mut size = u32::try_from(std::mem::size_of_val(&buf)).unwrap_or(0);
+    let mut size = u32::try_from(size_of_val(&buf)).unwrap_or(0);
     // SAFETY: `buf` is a writable buffer of `size` bytes; key and value names are
     // NUL-terminated; RegGetValueW writes at most `size` bytes and updates `size`.
     let status = unsafe {
@@ -104,7 +104,7 @@ fn uninstall_value(name: PCWSTR) -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if status.is_err() {
@@ -135,7 +135,7 @@ pub fn is_elevated() -> bool {
     let mut token = HANDLE::default();
     // SAFETY: the pseudo handle of the current process is always valid; `token` is a valid
     // out pointer.
-    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.is_err() {
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }.is_err() {
         return false;
     }
     let mut elevation = TOKEN_ELEVATION::default();
@@ -146,8 +146,8 @@ pub fn is_elevated() -> bool {
             token,
             TokenElevation,
             Some((&raw mut elevation).cast::<c_void>()),
-            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
-            &mut len,
+            size_of::<TOKEN_ELEVATION>() as u32,
+            &raw mut len,
         )
     }
     .is_ok();
@@ -260,14 +260,14 @@ impl Drop for Lib {
 unsafe fn sym<T: Copy>(module: HMODULE, name: &CStr) -> Option<T> {
     // SAFETY: `module` is loaded (caller contract) and `name` is NUL-terminated.
     let f = unsafe { GetProcAddress(module, PCSTR(name.as_ptr().cast())) }?;
-    debug_assert_eq!(std::mem::size_of::<T>(), std::mem::size_of_val(&f));
+    debug_assert_eq!(size_of::<T>(), size_of_val(&f));
     // SAFETY: `f` is a non-null function pointer and the caller guarantees `T` is the
     // export's function pointer type (same size as a code pointer).
     Some(unsafe { std::mem::transmute_copy::<_, T>(&f) })
 }
 
 impl Lib {
-    fn load(dir: &Path) -> Result<Lib> {
+    fn load(dir: &Path) -> Result<Self> {
         let path = dir.join("PawnIOLib.dll");
         let wide: Vec<u16> = path.as_os_str().encode_wide_nul();
         // SAFETY: `wide` is a NUL-terminated absolute path; dependencies resolve only from the
@@ -289,7 +289,7 @@ impl Lib {
         // the symbol looked up.
         let lib = unsafe {
             (|| {
-                Some(Lib {
+                Some(Self {
                     module,
                     version: sym(module, c"pawnio_version")?,
                     open: sym(module, c"pawnio_open")?,
@@ -312,7 +312,7 @@ impl Lib {
     fn version(&self) -> Result<u32> {
         let mut v = 0u32;
         // SAFETY: `v` is a valid out pointer.
-        let hr = unsafe { (self.version)(&mut v) };
+        let hr = unsafe { (self.version)(&raw mut v) };
         if hr < 0 {
             return Err(missing(
                 format!("pawnio_version failed (0x{hr:08x}); the PawnIO driver is not running"),
@@ -346,22 +346,22 @@ unsafe impl Send for Executor {}
 
 impl ModuleExec for Executor {
     fn execute(&mut self, name: &CStr, input: &[u64], out: &mut [u64]) -> Result<usize> {
-        Executor::execute(self, name, input, out)
+        Self::execute(self, name, input, out)
     }
 }
 
 impl Executor {
-    fn open(lib: &Arc<Lib>, blob: &[u8]) -> Result<Executor> {
+    fn open(lib: &Arc<Lib>, blob: &[u8]) -> Result<Self> {
         let mut handle: *mut c_void = std::ptr::null_mut();
         // SAFETY: `handle` is a valid out pointer.
-        let hr = unsafe { (lib.open)(&mut handle) };
+        let hr = unsafe { (lib.open)(&raw mut handle) };
         if hr < 0 || handle.is_null() {
             return Err(missing(
                 format!("pawnio_open failed (0x{hr:08x})"),
                 install_hint(),
             ));
         }
-        let exec = Executor {
+        let exec = Self {
             lib: Arc::clone(lib),
             handle,
         };
@@ -388,7 +388,7 @@ impl Executor {
                 input.len(),
                 out.as_mut_ptr(),
                 out.len(),
-                &mut returned,
+                &raw mut returned,
             )
         };
         if hr < 0 {
@@ -417,14 +417,14 @@ struct SmbusMutex(HANDLE);
 unsafe impl Send for SmbusMutex {}
 
 impl SmbusMutex {
-    fn open() -> Result<SmbusMutex> {
+    fn open() -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; default security attributes.
         let h = unsafe { CreateMutexW(None, false, SMBUS_MUTEX) }.map_err(|e| {
             Error::permission_denied(format!(
                 "cannot open the SMBus mutex Global\\Access_SMBUS.HTP.Method: {e}"
             ))
         })?;
-        Ok(SmbusMutex(h))
+        Ok(Self(h))
     }
 }
 
@@ -549,7 +549,7 @@ impl PawnIoBackend {
         *self
             .loaded_version
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -605,7 +605,7 @@ impl Backend for PawnIoBackend {
         *self
             .loaded_version
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some(version);
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(version);
         tracing::info!(bus = super::BUS, driver = "pawnio", version = format_args!("0x{version:08x}"), dir = %dir.display(), "PawnIO loaded");
 
         let mut hosts = Vec::new();

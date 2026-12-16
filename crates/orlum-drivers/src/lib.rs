@@ -38,7 +38,7 @@ pub enum Frame<'a> {
     Rgbw(&'a [Rgbw]),
 }
 
-impl<'a> Frame<'a> {
+impl Frame<'_> {
     /// Number of LEDs in this frame.
     pub const fn len(&self) -> usize {
         match self {

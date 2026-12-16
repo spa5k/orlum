@@ -19,7 +19,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 rust-version = "1.100"
 publish = false
-repository = "https://github.com/spa5k/lightsmith"
+repository = "https://github.com/spa5k/orlum"
 
 # Shared dependency table. Crates reference these with `workspace = true`.
 [workspace.dependencies]
@@ -37,9 +37,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 toml = "1"
 toml_edit = "0.25"
-serde_ignored = "0.1"
 thiserror = "2"
-anyhow = "1"
 csscolorparser = "0.9"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -55,7 +53,6 @@ windows-service = "0.8"
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 ureq = { version = "3", features = ["json"] }
 mdns-sd = "0.22"
-palette = "0.7"
 rmcp = "3"
 schemars = "1"
 sha2 = "0.11"
@@ -71,8 +68,120 @@ roxmltree = "0.21"
 # Build-time only: the Windows icon resource of the executables.
 embed-resource = "3"
 
+# Lint policy (docs/linting.md). Three tiers:
+#   enforced  - "warn" here; CI runs clippy with `-D warnings`, so any hit fails the build.
+#   ratchet   - "allow" here and counted per crate by `tools/lint-ratchet.ps1` against
+#               tools/lint-baseline.json: counts may only go down. Marked "ratchet" below.
+#   off       - "allow" with the reason it does not fit this codebase.
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unused_qualifications = "warn"
+unused_lifetimes = "warn"
+redundant_lifetimes = "warn"
+single_use_lifetimes = "warn"
+explicit_outlives_requirements = "warn"
+unused_macro_rules = "warn"
+meta_variable_misuse = "warn"
+non_ascii_idents = "warn"
+unused_import_braces = "warn"
+unit_bindings = "warn"
+# ratchet: items that are `pub` but only used inside their crate hide dead code.
+unreachable_pub = "allow"
+# off: c_char is i8 on x86 and u8 on ARM, so `0 as c_char` is not trivial everywhere.
+trivial_numeric_casts = "allow"
 
 [workspace.lints.clippy]
 undocumented_unsafe_blocks = "deny"
+pedantic = { level = "warn", priority = -1 }
+
+# Picked from `nursery` (the group itself has too many false positives).
+or_fun_call = "warn"
+needless_collect = "warn"
+trait_duplication_in_bounds = "warn"
+useless_let_if_seq = "warn"
+iter_on_single_items = "warn"
+tuple_array_conversions = "warn"
+equatable_if_let = "warn"
+redundant_clone = "warn"
+debug_assert_with_mut_call = "warn"
+
+# Picked from `restriction`.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+get_unwrap = "warn"
+rc_buffer = "warn"
+lossy_float_literal = "warn"
+string_lit_chars_any = "warn"
+empty_drop = "warn"
+unnecessary_self_imports = "warn"
+try_err = "warn"
+verbose_file_reads = "warn"
+unneeded_field_pattern = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+fn_to_numeric_cast_any = "warn"
+suspicious_xor_used_as_pow = "warn"
+redundant_type_annotations = "warn"
+needless_raw_strings = "warn"
+infinite_loop = "warn"
+self_named_module_files = "warn"
+
+# ratchet: panics and silent truncation on device input.
+unwrap_used = "allow"
+expect_used = "allow"
+panic = "allow"
+indexing_slicing = "allow"
+string_slice = "allow"
+let_underscore_must_use = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+multiple_unsafe_ops_per_block = "allow"
+# ratchet: suppressions should be `#[expect(.., reason = "..")]` so stale ones surface.
+allow_attributes = "allow"
+allow_attributes_without_reason = "allow"
+# ratchet: design smells, fixed as code is touched.
+too_many_lines = "allow"
+needless_pass_by_value = "allow"
+trivially_copy_pass_by_ref = "allow"
+unused_self = "allow"
+unnecessary_wraps = "allow"
+clone_on_ref_ptr = "allow"
+
+# off: noise for an internal workspace that publishes no crates.
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+doc_markdown = "allow"
+module_name_repetitions = "allow"
+# off: protocol tables are written the way the vendor documents them.
+unreadable_literal = "allow"
+match_same_arms = "allow"
+similar_names = "allow"
+many_single_char_names = "allow"
+# off: style preferences that would churn the code for no safety gain.
+single_match_else = "allow"
+items_after_statements = "allow"
+struct_excessive_bools = "allow"
+struct_field_names = "allow"
+needless_continue = "allow"
+cast_precision_loss = "allow"
+float_cmp = "allow"
+# off: `Option<Option<T>>` is the "absent / null / value" shape of JSON patch fields.
+option_option = "allow"
+ref_option = "allow"
+# off: `assert!(x.is_empty())` reads better than `assert_eq!(x, [] as [T; 0])`.
+assert_is_empty = "allow"
+# off: string building outside hot paths; `write!` would add noise for no measurable gain.
+format_push_string = "allow"
+format_collect = "allow"
+# off: Debug impls leave out OS handles, DLL tables and secrets on purpose.
+missing_fields_in_debug = "allow"
+# off: trait methods (rmcp, RequestHandler) are async because the trait says so.
+unused_async_trait_impl = "allow"
+# off: RAII guards are held in `_guard` fields on purpose.
+used_underscore_binding = "allow"
+# off: `use super::*` in test modules.
+wildcard_imports = "allow"

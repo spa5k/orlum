@@ -286,7 +286,7 @@ pub fn parse_device_chain(p: &[u8]) -> Option<Vec<Tile>> {
     Some(
         (0..count)
             .map(|i| {
-                let t = &p[1 + i * TILE..1 + (i + 1) * TILE];
+                let t = &p[(1 + i * TILE)..=((i + 1) * TILE)];
                 Tile {
                     width: t[16],
                     height: t[17],

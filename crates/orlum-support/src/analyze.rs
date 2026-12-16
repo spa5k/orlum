@@ -304,9 +304,7 @@ pub fn build_analysis(
     };
     let mut buckets: Vec<Vec<&ClassifiedEvent>> = vec![Vec::new(); segment_count];
     for ev in &events {
-        let idx = if !use_marks {
-            0
-        } else {
+        let idx = if use_marks {
             let mut chosen = 0usize;
             for (i, (mt, _)) in shifted_marks.iter().enumerate() {
                 if ev.timestamp_ns >= *mt {
@@ -316,6 +314,8 @@ pub fn build_analysis(
                 }
             }
             chosen
+        } else {
+            0
         };
         buckets[idx].push(ev);
     }
@@ -529,12 +529,14 @@ fn classify_events(
                     continue;
                 }
                 let ep_meta = endpoint_map.get(&pkt.endpoint).copied();
-                let iface_num = ep_meta
-                    .map(|m| m.interface_number)
-                    .unwrap_or_else(|| infer_interface_for_endpoint(pkt.endpoint, enumerate_doc));
-                let iface_class = ep_meta
-                    .map(|m| m.class)
-                    .unwrap_or_else(|| interface_class_for(iface_num, endpoint_map, enumerate_doc));
+                let iface_num = ep_meta.map_or_else(
+                    || infer_interface_for_endpoint(pkt.endpoint, enumerate_doc),
+                    |m| m.interface_number,
+                );
+                let iface_class = ep_meta.map_or_else(
+                    || interface_class_for(iface_num, endpoint_map, enumerate_doc),
+                    |m| m.class,
+                );
                 let is_in = (pkt.endpoint & 0x80) != 0;
 
                 // Host -> Device interrupt OUT (`!from_device && !is_in`)

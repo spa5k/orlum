@@ -1,0 +1,10 @@
+id: no-narrowing-len-cast
+language: rust
+severity: warning
+message: A length cast to u8/u16 silently wraps; check it.
+note: |
+  Device reports carry lengths in one or two bytes. Use `u8::try_from(x.len())` and return
+  `invalid_params`/`device_io` on overflow, or clamp first and say so in a comment.
+rule:
+  kind: type_cast_expression
+  regex: '\.len\(\)\s+as\s+(u8|u16|i8|i16)$'

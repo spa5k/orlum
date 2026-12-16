@@ -64,7 +64,7 @@ pub struct Client {
 
 impl Client {
     /// Connect to `\\.\pipe\orlum[-instance]`, verify the server, then run `daemon.hello`.
-    pub async fn connect(opts: ConnectOptions) -> Result<Client> {
+    pub async fn connect(opts: ConnectOptions) -> Result<Self> {
         let instance = match opts.instance.clone() {
             Some(i) => {
                 crate::pipe_name::validate_instance(&i)?;
@@ -76,7 +76,7 @@ impl Client {
     }
 
     #[cfg(windows)]
-    async fn connect_pipe(instance: Option<String>, opts: ConnectOptions) -> Result<Client> {
+    async fn connect_pipe(instance: Option<String>, opts: ConnectOptions) -> Result<Self> {
         let pipe = crate::pipe::open(instance.as_deref(), opts.connect_timeout).await?;
         let conn = PipeConn::start(pipe, opts.request_timeout);
         let hello = Request::Hello(orlum_proto::types::HelloParams {
@@ -95,7 +95,7 @@ impl Client {
             .with_reason("protocol_version")
             .with_hint("install matching versions of the Orlum CLI and daemon"));
         }
-        Ok(Client {
+        Ok(Self {
             backend: Backend::Pipe(Arc::new(conn)),
             hello,
         })
@@ -110,9 +110,13 @@ impl Client {
     }
 
     /// Run an in-process session against `handler` (standalone mode) and perform the hello.
-    pub async fn embedded(handler: Arc<dyn RequestHandler>, client: ClientInfo) -> Result<Client> {
+    #[expect(
+        clippy::unused_async,
+        reason = "kept async so callers treat both backends alike (`connect` awaits the pipe)"
+    )]
+    pub async fn embedded(handler: Arc<dyn RequestHandler>, client: ClientInfo) -> Result<Self> {
         let (embedded, hello) = Embedded::start(handler, client)?;
-        Ok(Client {
+        Ok(Self {
             backend: Backend::Embedded(embedded),
             hello,
         })

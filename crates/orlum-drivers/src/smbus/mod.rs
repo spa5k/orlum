@@ -135,11 +135,14 @@ struct Shared {
 impl Shared {
     /// Forget the cached scan and ask the engine for a rescan (after a remap).
     fn invalidate(&self) {
-        *self.cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let notify = self
             .notify
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         if let Some(n) = notify {
             n();
@@ -271,7 +274,10 @@ impl SmbusBus {
     /// Bind the hosts on the allow-list, read every host's SPD type bytes (stage 1, read
     /// only) and fix the machine's memory generation in every host's write policy. Done once.
     fn bind(&self) -> Result<Bound> {
-        let mut guard = self.bound.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .bound
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(b) = guard.as_ref() {
             return Ok(b.clone());
         }
@@ -327,7 +333,7 @@ impl Bus for SmbusBus {
             .shared
             .cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
         {
             return Ok(c.clone());
@@ -339,13 +345,17 @@ impl Bus for SmbusBus {
                 let mut bus = host.lock();
                 let pacer = Arc::clone(host.pacer());
                 probe::probe_host(&mut *bus, host.info(), spd, bound.generation, &move |d| {
-                    pacer(d)
+                    pacer(d);
                 })
             };
             tracing::debug!(bus = BUS, host = %host.info().label(), evidence = ?ev, "SMBus scan evidence");
             out.extend(candidates_from(host, &ev, &self.shared)?);
         }
-        *self.shared.cache.lock().unwrap_or_else(|e| e.into_inner()) = Some(out.clone());
+        *self
+            .shared
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(out.clone());
         Ok(out)
     }
 
@@ -354,7 +364,11 @@ impl Bus for SmbusBus {
     }
 
     fn set_change_notifier(&self, notify: Arc<dyn Fn() + Send + Sync>) {
-        *self.shared.notify.lock().unwrap_or_else(|e| e.into_inner()) = Some(notify);
+        *self
+            .shared
+            .notify
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(notify);
     }
 }
 

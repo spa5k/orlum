@@ -143,11 +143,7 @@ impl RequestHandler for Engine {
             Request::StateSetEffect(p) => self.set_effect(client, p).map(Response::Mutation),
             Request::StateOff(p) => self.off(client, p).map(Response::Mutation),
             Request::EffectsList(_) => Ok(Response::EffectsList(EffectsListResult {
-                effects: self
-                    .effect_provider
-                    .as_ref()
-                    .map(|p| p.list())
-                    .unwrap_or_default(),
+                effects: self.effect_provider.as_ref().map_or_default(|p| p.list()),
             })),
             Request::ProfilesList(_)
             | Request::ProfilesLoad(_)
@@ -590,7 +586,7 @@ impl Engine {
             for p in &planned {
                 let id = p.shared.id.clone();
                 let entry = store.entries.entry(id.clone()).or_default();
-                entry.source = p.source.clone();
+                entry.source.clone_from(&p.source);
                 if let Some(b) = p.brightness.or(brightness) {
                     entry.brightness = b;
                 }
@@ -694,7 +690,7 @@ impl Engine {
                         id: shared.id.clone(),
                         outcome: Outcome::Failed,
                         code: Some(ErrorCode::PermissionDenied),
-                        message: Some(status.hint.clone().unwrap_or_else(|| {
+                        message: Some(status.hint.unwrap_or_else(|| {
                             format!("access to device '{}' was denied", shared.id)
                         })),
                     };

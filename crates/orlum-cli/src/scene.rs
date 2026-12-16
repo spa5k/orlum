@@ -529,11 +529,7 @@ fn render_list(list: &ProfilesListResult, active: Option<&str>) {
             Some(_) => "lights off",
             None => "invalid",
         };
-        let icon = p
-            .icon
-            .as_deref()
-            .map(|i| format!("  [{i}]"))
-            .unwrap_or_default();
+        let icon = p.icon.as_deref().map_or_default(|i| format!("  [{i}]"));
         println!("{marker} {title}  {lights}{icon}");
         if let Some(err) = &p.error {
             println!("    error: {err}");
@@ -556,10 +552,7 @@ fn render_saved(r: &ProfilesSaveResult) {
 fn render_edited(s: &ProfileSummary) {
     let display = s.display_name.as_deref().unwrap_or("-");
     let icon = s.icon.as_deref().unwrap_or("-");
-    let order = s
-        .order
-        .map(|o| o.to_string())
-        .unwrap_or_else(|| "-".to_owned());
+    let order = s.order.map_or_else(|| "-".to_owned(), |o| o.to_string());
     println!(
         "Scene '{}' updated: display name {display}, icon {icon}, order {order}.",
         s.name

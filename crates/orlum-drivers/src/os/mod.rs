@@ -176,10 +176,13 @@ impl OsBus {
     /// `gigabyte_gpu` with `[sensors] nvapi` on).
     fn nvapi(&self) -> Option<Arc<nvapi::NvApi>> {
         let policy = gpu_policy(&self.config, &self.gate);
-        if !policy.illum && !(policy.gigabyte.enabled && policy.gigabyte.nvapi) {
+        if !(policy.illum || (policy.gigabyte.enabled && policy.gigabyte.nvapi)) {
             return None;
         }
-        let mut guard = self.nvapi.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .nvapi
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard
             .get_or_insert_with(|| match nvapi::NvApi::load() {
                 Ok(n) => {
@@ -198,7 +201,10 @@ impl OsBus {
         if !adlx::allowed(self.config.adlx, &self.gate) {
             return None;
         }
-        let mut guard = self.adlx.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .adlx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard
             .get_or_insert_with(|| match adlx::Adlx::load() {
                 Ok(a) => {
@@ -262,7 +268,10 @@ impl OsBus {
         if !self.config.nvml {
             return None;
         }
-        let mut guard = self.nvml.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .nvml
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard
             .get_or_insert_with(|| match nvml::Nvml::load() {
                 Ok(n) => {
@@ -320,7 +329,7 @@ impl Bus for OsBus {
                     }
                 }
                 Err(e) => {
-                    tracing::info!(bus = "os", driver = "nvml", error = %e, "NVML GPU enumeration failed")
+                    tracing::info!(bus = "os", driver = "nvml", error = %e, "NVML GPU enumeration failed");
                 }
             }
         }

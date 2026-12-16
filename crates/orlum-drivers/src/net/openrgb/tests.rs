@@ -405,7 +405,7 @@ fn natively_driven_controller_is_skipped() {
             .scan()
             .expect("scan")
             .iter()
-            .map(|c| c.label())
+            .map(Candidate::label)
             .collect()
     };
     let allowed = names(DriverGate::allow_all());

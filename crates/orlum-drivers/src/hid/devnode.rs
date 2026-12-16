@@ -43,7 +43,7 @@ fn devnode_property(dn: DevInst, key: &DEVPROPKEY) -> Option<Vec<u8>> {
     read_property(|buf, size| {
         // SAFETY: `key`, `ty` and `size` are valid for the call; `buf` is either None (size
         // query) or a writable buffer of exactly `*size` bytes owned by `read_property`.
-        unsafe { CM_Get_DevNode_PropertyW(dn, key, &mut ty, buf, size, 0) }
+        unsafe { CM_Get_DevNode_PropertyW(dn, key, &raw mut ty, buf, size, 0) }
     })
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn interface_instance_id(path: &str) -> Option<String> {
             CM_Get_Device_Interface_PropertyW(
                 PCWSTR(path_w.as_ptr()),
                 &DEVPKEY_Device_InstanceId,
-                &mut ty,
+                &raw mut ty,
                 buf,
                 size,
                 0,
@@ -89,7 +89,7 @@ pub(crate) fn locate(instance_id: &str) -> Option<DevInst> {
     let mut dn: DevInst = 0;
     // SAFETY: `dn` is a valid out pointer and `id_w` a NUL-terminated UTF-16 string.
     let ret =
-        unsafe { CM_Locate_DevNodeW(&mut dn, PCWSTR(id_w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) };
+        unsafe { CM_Locate_DevNodeW(&raw mut dn, PCWSTR(id_w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) };
     (ret == CR_SUCCESS).then_some(dn)
 }
 
@@ -97,14 +97,14 @@ pub(crate) fn locate(instance_id: &str) -> Option<DevInst> {
 pub(crate) fn root() -> Option<DevInst> {
     let mut dn: DevInst = 0;
     // SAFETY: `dn` is a valid out pointer; a null id locates the root devnode.
-    let ret = unsafe { CM_Locate_DevNodeW(&mut dn, PCWSTR::null(), CM_LOCATE_DEVNODE_NORMAL) };
+    let ret = unsafe { CM_Locate_DevNodeW(&raw mut dn, PCWSTR::null(), CM_LOCATE_DEVNODE_NORMAL) };
     (ret == CR_SUCCESS).then_some(dn)
 }
 
 pub(crate) fn parent(dn: DevInst) -> Option<DevInst> {
     let mut p: DevInst = 0;
     // SAFETY: `p` is a valid out pointer.
-    let ret = unsafe { CM_Get_Parent(&mut p, dn, 0) };
+    let ret = unsafe { CM_Get_Parent(&raw mut p, dn, 0) };
     (ret == CR_SUCCESS).then_some(p)
 }
 
@@ -136,9 +136,7 @@ pub(crate) fn container_id(dn: DevInst) -> Option<String> {
 
 /// `DEVPKEY_Device_LocationPaths` (port chain strings).
 pub(crate) fn location_paths(dn: DevInst) -> Vec<String> {
-    devnode_property(dn, &DEVPKEY_Device_LocationPaths)
-        .map(|b| utf16_strings(&b))
-        .unwrap_or_default()
+    devnode_property(dn, &DEVPKEY_Device_LocationPaths).map_or_default(|b| utf16_strings(&b))
 }
 
 /// Physical device of a HID devnode: the first ancestor `USB\VID_…` node without an `&MI_`

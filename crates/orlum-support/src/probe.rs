@@ -264,7 +264,7 @@ fn probe_device_reports(
                     if pace && let Some(prev) = last_req {
                         let elapsed = prev.elapsed();
                         if elapsed < MIN_PROBE_INTERVAL {
-                            std::thread::sleep(MIN_PROBE_INTERVAL - elapsed);
+                            std::thread::sleep(MIN_PROBE_INTERVAL.checked_sub(elapsed).unwrap());
                         }
                     }
                     last_req = Some(Instant::now());

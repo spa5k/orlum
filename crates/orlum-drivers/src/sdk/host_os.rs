@@ -42,7 +42,7 @@ impl KillOnCloseJob {
             SetInformationJobObject(
                 job.0,
                 JobObjectExtendedLimitInformation,
-                (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                (&raw const info).cast(),
                 size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
             )
         }
@@ -69,7 +69,7 @@ impl Drop for KillOnCloseJob {
 pub fn is_elevated() -> bool {
     let mut token = HANDLE::default();
     // SAFETY: GetCurrentProcess returns a pseudo handle; `token` is a valid out pointer.
-    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.is_err() {
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }.is_err() {
         return false;
     }
     let mut elevation = TOKEN_ELEVATION::default();
@@ -79,9 +79,9 @@ pub fn is_elevated() -> bool {
         GetTokenInformation(
             token,
             TokenElevation,
-            Some((&mut elevation as *mut TOKEN_ELEVATION).cast()),
+            Some((&raw mut elevation).cast()),
             size_of::<TOKEN_ELEVATION>() as u32,
-            &mut len,
+            &raw mut len,
         )
     }
     .is_ok();
@@ -118,7 +118,7 @@ pub fn run_value_get(name: &str) -> Result<Option<String>> {
             RRF_RT_REG_SZ,
             None,
             None,
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if rc == ERROR_FILE_NOT_FOUND {
@@ -138,7 +138,7 @@ pub fn run_value_get(name: &str) -> Result<Option<String>> {
             RRF_RT_REG_SZ,
             None,
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut bytes),
+            Some(&raw mut bytes),
         )
     };
     if rc == ERROR_FILE_NOT_FOUND {

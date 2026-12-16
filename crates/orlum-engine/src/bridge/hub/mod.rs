@@ -118,7 +118,7 @@ impl Effects {
             && !self.rescan_all
     }
 
-    fn merge(&mut self, other: Effects) {
+    fn merge(&mut self, other: Self) {
         self.link_lost.extend(other.link_lost);
         self.results.extend(other.results);
         self.remove_native |= other.remove_native;
@@ -178,7 +178,7 @@ struct State {
 
 /// The bridge hub. One per engine.
 pub struct Hub {
-    me: Weak<Hub>,
+    me: Weak<Self>,
     cfg: HubConfig,
     state: Mutex<State>,
     cv: Condvar,
@@ -188,8 +188,8 @@ pub struct Hub {
 }
 
 impl Hub {
-    pub fn new(cfg: HubConfig) -> Arc<Hub> {
-        Arc::new_cyclic(|me| Hub {
+    pub fn new(cfg: HubConfig) -> Arc<Self> {
+        Arc::new_cyclic(|me| Self {
             me: me.clone(),
             cfg,
             state: Mutex::new(State::default()),
@@ -218,8 +218,7 @@ impl Hub {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
-            .map(|f| f())
-            .unwrap_or_default()
+            .map_or_default(|f| f())
     }
 
     fn now(&self) -> Instant {

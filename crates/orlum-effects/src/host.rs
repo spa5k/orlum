@@ -56,7 +56,7 @@ impl fmt::Debug for EffectHost {
 impl EffectHost {
     /// Spawn the `orlum-effects` host thread at `fps` (`1..=240`, defaulting to `60` if
     /// out of range) with the given `layout_order`.
-    pub fn new(fps: u32, layout_order: Vec<DeviceId>) -> Arc<EffectHost> {
+    pub fn new(fps: u32, layout_order: Vec<DeviceId>) -> Arc<Self> {
         let fps = normalize_fps(fps);
         let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
         let render_count = Arc::new(AtomicU64::new(0));
@@ -378,7 +378,7 @@ impl HostLoop {
             if now < target {
                 let remaining = target - now;
                 if remaining > LONG_WAIT_THRESHOLD {
-                    let coarse_until = target - HIGH_RES_LEAD;
+                    let coarse_until = target.checked_sub(HIGH_RES_LEAD).unwrap();
                     match self.cmd_rx.recv_deadline(coarse_until) {
                         Ok(cmd) => {
                             if self.handle_command(cmd, &mut deadline) {
@@ -392,9 +392,8 @@ impl HostLoop {
                         Err(RecvTimeoutError::Timeout) => continue,
                         Err(RecvTimeoutError::Disconnected) => break,
                     }
-                } else {
-                    std::thread::sleep(remaining);
                 }
+                std::thread::sleep(remaining);
             }
 
             // 1. Drain any pending commands before rendering this tick.

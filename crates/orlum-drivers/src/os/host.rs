@@ -36,8 +36,14 @@ fn system_times() -> Result<Times> {
     );
     // SAFETY: the three pointers refer to live, writable FILETIME locals for the duration of
     // the call; GetSystemTimes only writes to them.
-    unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }
-        .map_err(|e| Error::device_io(format!("GetSystemTimes failed: {e}")))?;
+    unsafe {
+        GetSystemTimes(
+            Some(&raw mut idle),
+            Some(&raw mut kernel),
+            Some(&raw mut user),
+        )
+    }
+    .map_err(|e| Error::device_io(format!("GetSystemTimes failed: {e}")))?;
     Ok(Times {
         idle: ft(idle),
         kernel: ft(kernel),
@@ -47,12 +53,12 @@ fn system_times() -> Result<Times> {
 
 fn memory_load() -> Result<f64> {
     let mut status = MEMORYSTATUSEX {
-        dwLength: u32::try_from(std::mem::size_of::<MEMORYSTATUSEX>()).unwrap_or(0),
+        dwLength: u32::try_from(size_of::<MEMORYSTATUSEX>()).unwrap_or(0),
         ..Default::default()
     };
     // SAFETY: `status` is a live MEMORYSTATUSEX with `dwLength` set to its size, as the API
     // requires; the call only writes into it.
-    unsafe { GlobalMemoryStatusEx(&mut status) }
+    unsafe { GlobalMemoryStatusEx(&raw mut status) }
         .map_err(|e| Error::device_io(format!("GlobalMemoryStatusEx failed: {e}")))?;
     Ok(f64::from(status.dwMemoryLoad.min(100)))
 }
@@ -64,7 +70,7 @@ fn bios_value(name: &str) -> Option<String> {
 
     let value = HSTRING::from(name);
     let mut buf = [0u16; 256];
-    let mut size = u32::try_from(std::mem::size_of_val(&buf)).unwrap_or(0);
+    let mut size = u32::try_from(size_of_val(&buf)).unwrap_or(0);
     // SAFETY: `buf` is a valid writable buffer of `size` bytes and both strings are
     // NUL-terminated; RegGetValueW writes at most `size` bytes and updates `size`.
     let status = unsafe {
@@ -75,7 +81,7 @@ fn bios_value(name: &str) -> Option<String> {
             RRF_RT_REG_SZ,
             None,
             Some(buf.as_mut_ptr().cast()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if status.is_err() {

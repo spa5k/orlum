@@ -22,7 +22,10 @@ impl RateLimiter {
 
     /// Take one token, or return how many milliseconds until one is available.
     pub fn try_acquire(&self) -> Result<(), u64> {
-        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let now = Instant::now();
         let (tokens, last) = *guard;
         let elapsed = now.saturating_duration_since(last).as_secs_f64();

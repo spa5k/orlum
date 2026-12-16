@@ -6,8 +6,10 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+#[cfg(windows)]
+use std::sync::Weak;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use orlum_core::{DeviceId, DeviceStatus};
@@ -532,14 +534,14 @@ fn watch_loop(
     while alive() {
         retarget.store(false, Ordering::SeqCst);
         let sid = interactive_user_sid(mode);
-        *lock(watched) = sid.clone();
+        lock(watched).clone_from(&sid);
         let watch = sid
             .as_deref()
             .and_then(|s| super::win::Watch::open(&format!(r"{s}\{LIGHTING_KEY}")));
         match &watch {
             Some(_) => tracing::debug!(sid = ?sid, "watching Dynamic Lighting settings"),
             None => {
-                tracing::debug!(sid = ?sid, "Dynamic Lighting key not watchable; re-evaluating per request")
+                tracing::debug!(sid = ?sid, "Dynamic Lighting key not watchable; re-evaluating per request");
             }
         }
         loop {

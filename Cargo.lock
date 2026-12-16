@@ -1210,7 +1210,6 @@ dependencies = [
  "csscolorparser",
  "directories",
  "serde",
- "serde_json",
  "thiserror",
  "tracing",
  "tracing-appender",

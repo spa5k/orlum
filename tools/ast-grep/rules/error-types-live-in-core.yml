@@ -1,0 +1,18 @@
+id: error-types-live-in-core
+language: rust
+severity: error
+message: Do not add per-crate error enums; use `orlum_core::Error` and `ErrorCode`.
+note: |
+  AGENTS.md: "Do not add per-crate error enums." Map module-local failures straight to
+  `Error::new(ErrorCode::..)` with `.with_reason(..)` / `.with_source(..)`.
+rule:
+  any:
+    - kind: attribute_item
+      regex: 'derive\([^)]*\bError\b'
+    - kind: use_declaration
+      regex: '\bthiserror\b'
+    - all:
+        - kind: impl_item
+        - regex: '^impl(<[^>]*>)?\s+(std::)?(error::)?Error\s+for\s'
+ignores:
+  - crates/orlum-core/**

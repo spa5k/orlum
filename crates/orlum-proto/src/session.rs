@@ -282,7 +282,7 @@ mod tests {
 
     fn hello(kind: &str) -> Request {
         Request::Hello(HelloParams {
-            protocol: crate::PROTOCOL_VERSION,
+            protocol: PROTOCOL_VERSION,
             client: HelloClient {
                 name: "t".into(),
                 kind: kind.into(),

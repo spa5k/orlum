@@ -118,7 +118,9 @@ mod win {
     static CACHE: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
 
     pub(super) fn running_tool() -> Option<String> {
-        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = CACHE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((at, found)) = cache.as_ref()
             && at.elapsed() < CACHE_TTL
         {
@@ -152,11 +154,11 @@ mod win {
         let snap = Snapshot(snap);
         let mut names = Vec::new();
         let mut entry = PROCESSENTRY32W {
-            dwSize: u32::try_from(std::mem::size_of::<PROCESSENTRY32W>()).unwrap_or(0),
+            dwSize: u32::try_from(size_of::<PROCESSENTRY32W>()).unwrap_or(0),
             ..Default::default()
         };
         // SAFETY: `entry` is a valid, correctly sized PROCESSENTRY32W for the snapshot walk.
-        let mut ok = unsafe { Process32FirstW(snap.0, &mut entry) }.is_ok();
+        let mut ok = unsafe { Process32FirstW(snap.0, &raw mut entry) }.is_ok();
         while ok {
             let len = entry
                 .szExeFile
@@ -165,7 +167,7 @@ mod win {
                 .unwrap_or(entry.szExeFile.len());
             names.push(String::from_utf16_lossy(&entry.szExeFile[..len]));
             // SAFETY: as above.
-            ok = unsafe { Process32NextW(snap.0, &mut entry) }.is_ok();
+            ok = unsafe { Process32NextW(snap.0, &raw mut entry) }.is_ok();
         }
         Ok(names)
     }
@@ -179,7 +181,7 @@ mod tests {
     fn tools_are_found_case_insensitively() {
         let running = ["explorer.exe", "openrgb.exe"];
         assert_eq!(find_tool(running.iter().copied()).unwrap().name, "OpenRGB");
-        assert!(find_tool(["explorer.exe"].iter().copied()).is_none());
+        assert!(find_tool(std::iter::once(&"explorer.exe").copied()).is_none());
         let e = conflict_error("OpenRGB");
         assert_eq!(e.code(), orlum_core::ErrorCode::OwnershipConflict);
         assert_eq!(e.reason(), Some(REASON_SMBUS_TOOL_RUNNING));

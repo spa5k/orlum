@@ -305,7 +305,7 @@ impl KasaDevice {
             min_frame_interval: MIN_FRAME_INTERVAL,
             keepalive_interval: Some(KEEPALIVE),
             model: si.model.clone().or_else(|| c.model.clone()),
-            firmware_version: si.sw_ver.clone(),
+            firmware_version: si.sw_ver,
             properties: Vec::new(),
         };
         info.validate()?;

@@ -65,9 +65,10 @@ impl OwnershipGuard {
     }
 }
 
+// Only Windows holds an OS mutex; elsewhere the guard owns nothing to release.
+#[cfg(windows)]
 impl Drop for OwnershipGuard {
     fn drop(&mut self) {
-        #[cfg(windows)]
         if let Some(holder) = self.inner.take() {
             holder.release();
         }
@@ -207,7 +208,7 @@ mod imp {
                 };
                 // SAFETY: `attrs` points at a valid self-relative descriptor kept alive by `sd`
                 // for the duration of the call; `wide_name` is NUL-terminated.
-                unsafe { CreateMutexW(Some(&attrs), false, PCWSTR(wide_name.as_ptr())) }
+                unsafe { CreateMutexW(Some(&raw const attrs), false, PCWSTR(wide_name.as_ptr())) }
             }
         }
     }
@@ -249,7 +250,7 @@ mod imp {
                 ConvertStringSecurityDescriptorToSecurityDescriptorW(
                     PCWSTR(wide.as_ptr()),
                     SDDL_REVISION_1,
-                    &mut psd,
+                    &raw mut psd,
                     None,
                 )?;
             }

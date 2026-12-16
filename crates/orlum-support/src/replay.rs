@@ -121,20 +121,17 @@ pub fn plan_replay(
 
     if confirm_vid != session_vid || confirm_pid != session_pid {
         return Err(Error::invalid_params(format!(
-            "`--confirm-device {}` does not match session device {:04x}:{:04x}",
-            confirm_device, session_vid, session_pid
+            "`--confirm-device {confirm_device}` does not match session device {session_vid:04x}:{session_pid:04x}"
         ))
         .with_hint(format!(
-            "Pass `--confirm-device {:04x}:{:04x}` to confirm the target device.",
-            session_vid, session_pid
+            "Pass `--confirm-device {session_vid:04x}:{session_pid:04x}` to confirm the target device."
         )));
     }
 
     // Refuse bootloader VID/PIDs and any device exposing a DFU interface.
     if is_known_bootloader(session_vid, session_pid) {
         return Err(Error::unsupported(format!(
-            "refusing to replay to known bootloader/DFU device {:04x}:{:04x}",
-            session_vid, session_pid
+            "refusing to replay to known bootloader/DFU device {session_vid:04x}:{session_pid:04x}"
         )));
     }
     let has_dfu_iface = analysis.dfu_interface_detected
@@ -326,7 +323,7 @@ where
         {
             let elapsed = prev.elapsed();
             if elapsed < MIN_REPLAY_INTERVAL {
-                std::thread::sleep(MIN_REPLAY_INTERVAL - elapsed);
+                std::thread::sleep(MIN_REPLAY_INTERVAL.checked_sub(elapsed).unwrap());
             }
         }
         last_send = Some(Instant::now());

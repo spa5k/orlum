@@ -25,7 +25,7 @@ pub(crate) fn compute(
     for entry in snapshot.values() {
         let brightness = entry.brightness.clamp(0.0, 1.0);
         match &entry.source {
-            None | Some(Source::Off) | Some(Source::External) => {}
+            None | Some(Source::Off | Source::External) => {}
             Some(Source::Static { colors: list }) => {
                 colors.extend(list.iter().map(|c| scale(c.to_linear(), brightness)));
             }

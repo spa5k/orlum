@@ -367,8 +367,8 @@ mod tests {
     use orlum_core::{ErrorCode, Paths};
     use orlum_proto::RequestHandler;
     use orlum_proto::types::{
-        ClientInfo, ClientKind, HueBridgesResult, HueDiscoverParams, HueForarParams, HuePairParams,
-        Request, Response,
+        ClientInfo, ClientKind, HueBridgesResult, HueDiscoverParams, HueForarParams, HueListParams,
+        HuePairParams, Request, Response,
     };
 
     use super::*;
@@ -615,7 +615,7 @@ mod tests {
         let (code, reason, message, hint) = shape(&err);
         assert_eq!(code, ErrorCode::InvalidParams);
         assert_eq!(reason, Some(hue_reasons::AMBIGUOUS));
-        assert!(message.contains("2"), "{message}");
+        assert!(message.contains('2'), "{message}");
         // The hint lists the hosts to choose from, and only the unpaired ones.
         let hint = hint.expect("a hint");
         assert!(hint.contains(BT) && hint.contains(CT), "{hint}");
@@ -787,7 +787,7 @@ mod tests {
         .expect_err("a negative timeout is not a u64");
         assert_eq!(err.code(), ErrorCode::InvalidParams);
 
-        let result = bridges(handle(&engine, Request::HueList(Default::default())));
+        let result = bridges(handle(&engine, Request::HueList(HueListParams::default())));
         assert_eq!(result.bridges, wire_of(&[info(PAIRED, AT, true)]));
 
         let forget = |id: &str| {
@@ -821,7 +821,7 @@ mod tests {
             }
         );
         assert_eq!(fake.forgotten(), [PAIRED]);
-        let result = bridges(handle(&engine, Request::HueList(Default::default())));
+        let result = bridges(handle(&engine, Request::HueList(HueListParams::default())));
         assert!(result.bridges.is_empty());
     }
 

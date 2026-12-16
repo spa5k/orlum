@@ -58,13 +58,13 @@ pub const SERVER_NAME: &str = "orlum";
 
 pub struct OrlumServer {
     pub tools: Arc<Tools>,
-    defs: Arc<Vec<Tool>>,
+    defs: Arc<[Tool]>,
     version: String,
 }
 
 impl OrlumServer {
     pub fn new(tools: Arc<Tools>, version: String) -> Self {
-        let defs = Arc::new(tool_defs(&tools));
+        let defs: Arc<[Tool]> = tool_defs(&tools).into();
         Self {
             tools,
             defs,
@@ -201,7 +201,7 @@ impl ServerHandler for OrlumServer {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(self.defs.as_ref().clone()))
+        Ok(ListToolsResult::with_all_items(self.defs.to_vec()))
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {

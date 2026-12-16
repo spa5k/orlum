@@ -217,7 +217,7 @@ impl Engine {
                             device: d.summary(),
                         });
                         self.events.publish(Notification::DeviceError {
-                            id: id.clone(),
+                            id,
                             code: ErrorCode::DeviceIo,
                             message: m,
                         });
@@ -298,9 +298,7 @@ impl Engine {
         }
         let weak = self.me.clone();
         self.bridge.set_natives(Box::new(move || {
-            weak.upgrade()
-                .map(|e| e.bridge_natives())
-                .unwrap_or_default()
+            weak.upgrade().map_or_default(|e| e.bridge_natives())
         }));
         let weak = self.me.clone();
         let spawn = std::thread::Builder::new()

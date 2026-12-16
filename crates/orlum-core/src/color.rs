@@ -688,12 +688,10 @@ fn validate_rgb_components(inner: &str, original: &str) -> Result<()> {
     for &tok in &tokens[..3] {
         let valid = if let Some(pct) = tok.strip_suffix('%') {
             pct.parse::<f64>()
-                .ok()
-                .is_some_and(|v| v.is_finite() && (0.0..=100.0).contains(&v))
+                .is_ok_and(|v| v.is_finite() && (0.0..=100.0).contains(&v))
         } else {
             tok.parse::<f64>()
-                .ok()
-                .is_some_and(|v| v.is_finite() && (0.0..=255.0).contains(&v))
+                .is_ok_and(|v| v.is_finite() && (0.0..=255.0).contains(&v))
         };
         if !valid {
             return Err(Error::invalid_params(format!(

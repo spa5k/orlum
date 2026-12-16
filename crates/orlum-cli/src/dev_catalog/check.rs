@@ -145,7 +145,9 @@ pub fn check(catalog: &Catalog, report: &mut Report) {
                         continue;
                     };
                     let full = format!("{id}/{rel}");
-                    let want_svg = field.ends_with(".svg");
+                    let want_svg = std::path::Path::new(&field)
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"));
                     let ext_ok = if want_svg {
                         rel.to_ascii_lowercase().ends_with(".svg")
                     } else {

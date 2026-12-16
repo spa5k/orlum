@@ -528,11 +528,7 @@ impl TwinklyDevice {
     fn send(&mut self, frame: &Frame<'_>, now: Instant) -> Result<()> {
         self.ensure_rt(now)?;
         let data = self.pixels(frame);
-        let token = self
-            .session
-            .as_ref()
-            .map(|s| s.raw.clone())
-            .unwrap_or_default();
+        let token = self.session.as_ref().map_or_default(|s| s.raw.clone());
         for d in rt_datagrams(self.version, &token, self.leds, &data) {
             self.socket
                 .send_to(&d, self.addr)

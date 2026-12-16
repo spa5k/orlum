@@ -510,7 +510,7 @@ mod ffi {
                 RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND,
                 None,
                 Some(buf.as_mut_ptr().cast()),
-                Some(&mut size),
+                Some(&raw mut size),
             )
         };
         if rc != ERROR_SUCCESS {
@@ -576,7 +576,9 @@ mod ffi {
         fn sdk_version(&mut self) -> Option<(i32, i32, i32)> {
             let (mut major, mut minor, mut build) = (0, 0, 0);
             // SAFETY: three valid, writable ints that outlive the call.
-            let ok = unsafe { (self.get_sdk_version)(&mut major, &mut minor, &mut build) != 0 };
+            let ok = unsafe {
+                (self.get_sdk_version)(&raw mut major, &raw mut minor, &raw mut build) != 0
+            };
             ok.then_some((major, minor, build))
         }
 

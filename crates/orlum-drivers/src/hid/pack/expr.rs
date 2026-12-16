@@ -236,10 +236,10 @@ impl Token {
             TokenDef::Text(s) => s.trim(),
         };
         if text == "colors" {
-            return Ok(Token::Colors(None));
+            return Ok(Self::Colors(None));
         }
         if let Some(n) = count_suffix(text, "colors:", 1365) {
-            return n.map(|n| Token::Colors(Some(n)));
+            return n.map(|n| Self::Colors(Some(n)));
         }
         for (prefix, ch) in [
             ("reds:", Channel::Red),
@@ -247,28 +247,28 @@ impl Token {
             ("blues:", Channel::Blue),
         ] {
             if let Some(n) = count_suffix(text, prefix, 1365) {
-                return n.map(|n| Token::Channel(ch, n));
+                return n.map(|n| Self::Channel(ch, n));
             }
         }
         for (name, big_endian) in [("rgb565le", false), ("rgb565be", true)] {
             if text == name {
-                return Ok(Token::Rgb565 {
+                return Ok(Self::Rgb565 {
                     n: None,
                     big_endian,
                 });
             }
             if let Some(n) = count_suffix(text, &format!("{name}:"), 2048) {
-                return n.map(|n| Token::Rgb565 {
+                return n.map(|n| Self::Rgb565 {
                     n: Some(n),
                     big_endian,
                 });
             }
         }
         if text == "entries" {
-            return Ok(Token::Entries(None));
+            return Ok(Self::Entries(None));
         }
         if let Some(n) = count_suffix(text, "entries:", 4096) {
-            return n.map(|n| Token::Entries(Some(n)));
+            return n.map(|n| Self::Entries(Some(n)));
         }
         if let Some(t) = color_bytes(text) {
             return t;
@@ -278,7 +278,7 @@ impl Token {
                 let inner = inner
                     .strip_suffix(')')
                     .ok_or_else(|| format!("'{text}' is missing its closing ')'"))?;
-                return Ok(Token::U16 {
+                return Ok(Self::U16 {
                     expr: Expr::parse(inner)?,
                     big_endian,
                 });
@@ -297,26 +297,26 @@ impl Token {
     /// `direct.entry` is `entry_width` bytes.
     pub fn width_in(&self, max_chunk: usize, entry_width: usize) -> usize {
         match self {
-            Token::Byte(_) | Token::Expr(_) => 1,
-            Token::U16 { .. } => 2,
-            Token::Colors(Some(n)) => 3 * n,
-            Token::Colors(None) => 3 * max_chunk,
-            Token::Channel(_, n) => *n,
-            Token::Rgb565 { n: Some(n), .. } => 2 * n,
-            Token::Rgb565 { n: None, .. } => 2 * max_chunk,
-            Token::Entries(Some(n)) => entry_width * n,
-            Token::Entries(None) => entry_width * max_chunk,
-            Token::ColorBytes { len, .. } => *len,
+            Self::Byte(_) | Self::Expr(_) => 1,
+            Self::U16 { .. } => 2,
+            Self::Colors(Some(n)) => 3 * n,
+            Self::Colors(None) => 3 * max_chunk,
+            Self::Channel(_, n) => *n,
+            Self::Rgb565 { n: Some(n), .. } => 2 * n,
+            Self::Rgb565 { n: None, .. } => 2 * max_chunk,
+            Self::Entries(Some(n)) => entry_width * n,
+            Self::Entries(None) => entry_width * max_chunk,
+            Self::ColorBytes { len, .. } => *len,
         }
     }
 
     /// LEDs the token holds at most (`None`: as many as the chunk has, or no limit).
     pub fn capacity(&self) -> Option<usize> {
         match self {
-            Token::Colors(Some(n))
-            | Token::Channel(_, n)
-            | Token::Rgb565 { n: Some(n), .. }
-            | Token::Entries(Some(n)) => Some(*n),
+            Self::Colors(Some(n))
+            | Self::Channel(_, n)
+            | Self::Rgb565 { n: Some(n), .. }
+            | Self::Entries(Some(n)) => Some(*n),
             _ => None,
         }
     }
@@ -325,11 +325,11 @@ impl Token {
     pub fn is_color(&self) -> bool {
         matches!(
             self,
-            Token::Colors(_)
-                | Token::Channel(..)
-                | Token::Rgb565 { .. }
-                | Token::Entries(_)
-                | Token::ColorBytes { .. }
+            Self::Colors(_)
+                | Self::Channel(..)
+                | Self::Rgb565 { .. }
+                | Self::Entries(_)
+                | Self::ColorBytes { .. }
         )
     }
 
@@ -338,18 +338,18 @@ impl Token {
     pub fn fits_entry(&self) -> bool {
         matches!(
             self,
-            Token::Byte(_)
-                | Token::Expr(_)
-                | Token::U16 { .. }
-                | Token::Colors(None)
-                | Token::Rgb565 { n: None, .. }
+            Self::Byte(_)
+                | Self::Expr(_)
+                | Self::U16 { .. }
+                | Self::Colors(None)
+                | Self::Rgb565 { n: None, .. }
         )
     }
 
     /// Variables this token reads.
     pub fn vars(&self) -> Vec<&str> {
         match self {
-            Token::Expr(e) | Token::U16 { expr: e, .. } => e.vars().collect(),
+            Self::Expr(e) | Self::U16 { expr: e, .. } => e.vars().collect(),
             _ => Vec::new(),
         }
     }
@@ -403,10 +403,10 @@ impl Checksum {
         let value = self.compute(&buf[self.from..=self.to]);
         match self.algo {
             ChecksumAlgo::Sum16Le => {
-                buf[self.at..self.at + 2].copy_from_slice(&value.to_le_bytes())
+                buf[self.at..self.at + 2].copy_from_slice(&value.to_le_bytes());
             }
             ChecksumAlgo::Sum16Be => {
-                buf[self.at..self.at + 2].copy_from_slice(&value.to_be_bytes())
+                buf[self.at..self.at + 2].copy_from_slice(&value.to_be_bytes());
             }
             _ => buf[self.at] = value as u8,
         }

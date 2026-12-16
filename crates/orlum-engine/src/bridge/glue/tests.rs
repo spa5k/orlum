@@ -322,7 +322,7 @@ fn switched_off_native_devices_do_not_suppress_bridge_devices() {
         native_for_ownership(&corsair, "hid", DeviceStatus::Busy, None).expect("busy counts");
     assert_eq!(
         evaluate(&dev, &prefs, false, &[unknown]),
-        Ownership::Suppressed(corsair.clone())
+        Ownership::Suppressed(corsair)
     );
     // Bridge devices never count as native.
     let sdk_id: DeviceId = "sdk:0000:0000:icue-0123456789ab".parse().expect("id");

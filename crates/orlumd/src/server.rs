@@ -77,7 +77,7 @@ impl PipeListener {
                 Err(e) => {
                     tracing::error!(pipe = %self.name, error = %e, "cannot create a pipe instance");
                     tokio::select! {
-                        _ = tokio::time::sleep(Duration::from_millis(250)) => {}
+                        () = tokio::time::sleep(Duration::from_millis(250)) => {}
                         _ = stop.changed() => return None,
                     }
                 }
@@ -210,13 +210,10 @@ async fn serve(
                     handle_frame(&bytes, raw, &engine, &handler, &mut session, &mut sub, &notify).await
                 }
             },
-            _ = notify.notified(), if sub.is_some() => {
-                match drain(&mut wr, sub.as_deref()).await {
-                    true => Step::Ignore,
-                    false => Step::Close,
-                }
+            () = notify.notified(), if sub.is_some() => {
+                if drain(&mut wr, sub.as_deref()).await { Step::Ignore } else { Step::Close }
             }
-            _ = &mut hello_deadline, if !ready => {
+            () = &mut hello_deadline, if !ready => {
                 tracing::debug!("no daemon.hello within 5 s; closing connection");
                 Step::Close
             }
@@ -378,6 +375,6 @@ pub fn pipe_server_pid(pipe_name: &str) -> Option<u32> {
     let mut pid = 0u32;
     // SAFETY: `file` is an open pipe client handle for the duration of the call; `pid` is a
     // valid out pointer.
-    unsafe { GetNamedPipeServerProcessId(HANDLE(file.as_raw_handle()), &mut pid) }.ok()?;
+    unsafe { GetNamedPipeServerProcessId(HANDLE(file.as_raw_handle()), &raw mut pid) }.ok()?;
     (pid != 0).then_some(pid)
 }

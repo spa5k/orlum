@@ -115,7 +115,7 @@ impl PreparsedGuard {
     fn load(handle: &QueryHandle) -> Option<Self> {
         let mut pp = PHIDP_PREPARSED_DATA::default();
         // SAFETY: `handle.0` is a valid HID query handle and `pp` is a valid out pointer.
-        let ok = unsafe { HidD_GetPreparsedData(handle.0, &mut pp) };
+        let ok = unsafe { HidD_GetPreparsedData(handle.0, &raw mut pp) };
         (ok != 0 && pp.0 != 0).then_some(Self(pp))
     }
 }
@@ -138,7 +138,7 @@ fn query_reports_passive(path: &str) -> PassiveReports {
     };
     let mut caps = HIDP_CAPS::default();
     // SAFETY: `pp.0` is valid preparsed data and `caps` is a valid out pointer.
-    if unsafe { HidP_GetCaps(pp.0, &mut caps) } != HIDP_STATUS_SUCCESS {
+    if unsafe { HidP_GetCaps(pp.0, &raw mut caps) } != HIDP_STATUS_SUCCESS {
         return PassiveReports::default();
     }
     let input = extract_reports(
@@ -175,7 +175,7 @@ fn extract_reports(
         let mut len = num_buttons;
         let mut buf = vec![HIDP_BUTTON_CAPS::default(); usize::from(num_buttons)];
         // SAFETY: `buf` has space for `len` entries and `pp` is valid preparsed data.
-        let status = unsafe { HidP_GetButtonCaps(kind, buf.as_mut_ptr(), &mut len, pp) };
+        let status = unsafe { HidP_GetButtonCaps(kind, buf.as_mut_ptr(), &raw mut len, pp) };
         if status == HIDP_STATUS_SUCCESS {
             for cap in &buf[..usize::from(len).min(buf.len())] {
                 let count = if cap.IsRange != 0 {
@@ -194,7 +194,7 @@ fn extract_reports(
         let mut len = num_values;
         let mut buf = vec![HIDP_VALUE_CAPS::default(); usize::from(num_values)];
         // SAFETY: `buf` has space for `len` entries and `pp` is valid preparsed data.
-        let status = unsafe { HidP_GetValueCaps(kind, buf.as_mut_ptr(), &mut len, pp) };
+        let status = unsafe { HidP_GetValueCaps(kind, buf.as_mut_ptr(), &raw mut len, pp) };
         if status == HIDP_STATUS_SUCCESS {
             for cap in &buf[..usize::from(len).min(buf.len())] {
                 let count = if cap.IsRange != 0 {
@@ -302,9 +302,7 @@ fn merge(raws: Vec<RawInterface>) -> Vec<HidCandidate> {
             .devinst
             .and_then(devnode::container_id)
             .filter(|c| Some(c) != computer_container.as_ref());
-        let location = location_path
-            .clone()
-            .unwrap_or_else(|| g.instance_id.clone());
+        let location = location_path.unwrap_or_else(|| g.instance_id.clone());
         let disc_input = g
             .serial
             .clone()

@@ -388,12 +388,12 @@ pub async fn run(cli: Cli, out: &Output) -> Result<()> {
             FixCommand::DynamicLighting { yes } => fix_dynamic_lighting(yes),
         },
         Command::Support(args) => crate::support::run(args, out).await,
-        Command::Dev(args) => crate::dev::run(args, out).await,
+        Command::Dev(args) => crate::dev::run(args, out),
         Command::Bridge(args) => {
             let g = crate::bridge::Globals {
                 standalone: globals.standalone,
                 instance: globals.instance.clone(),
-                timeout: std::time::Duration::from_millis(globals.timeout),
+                timeout: Duration::from_millis(globals.timeout),
             };
             crate::bridge::run(args, g, out).await
         }
@@ -571,7 +571,7 @@ async fn watch(client: &Client, events: Option<Vec<String>>, out: &Output) -> Re
     loop {
         tokio::select! {
             signal = interrupt() => {
-                return signal.map_err(interrupt_error).map(|_| ());
+                return signal.map_err(interrupt_error);
             }
             next = stream.next() => match next {
                 Ok(notification) => {
@@ -641,7 +641,7 @@ pub(crate) fn mutation_exit(
                 message: format!(
                     "device '{}' was skipped ({}): {}",
                     d.id,
-                    d.code.map(|c| c.as_str()).unwrap_or("skipped"),
+                    d.code.map_or("skipped", orlum_core::ErrorCode::as_str),
                     d.message
                         .as_deref()
                         .unwrap_or("unsupported under this selector")

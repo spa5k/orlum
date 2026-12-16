@@ -85,10 +85,10 @@ impl Hotplug {
         // `on_event` matches `PCM_NOTIFY_CALLBACK`.
         let ret = unsafe {
             CM_Register_Notification(
-                &filter,
+                &raw const filter,
                 Some(context.cast_const().cast()),
                 Some(on_event),
-                &mut handle,
+                &raw mut handle,
             )
         };
         if ret != CR_SUCCESS {

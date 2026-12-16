@@ -1,0 +1,7 @@
+id: no-narrowing-len-cast
+valid:
+  - 'fn f(v: &[u8]) -> u32 { v.len() as u32 }'
+  - 'fn f(v: &[u8]) -> Result<u8, E> { u8::try_from(v.len()) }'
+invalid:
+  - 'fn f(v: &[u8]) -> u8 { v.len() as u8 }'
+  - 'fn f(v: &[u8]) -> u16 { v.len() as u16 }'

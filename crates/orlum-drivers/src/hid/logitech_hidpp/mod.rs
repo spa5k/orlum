@@ -203,18 +203,19 @@ impl HidppDevice {
         }
 
         let mut kind = meta.kind;
-        let mut name = None;
-        if features.device_name != 0 {
+        let name = if features.device_name == 0 {
+            None
+        } else {
             if let Some(k) = session::read_device_type(t, index, features.device_name)
                 .ok()
                 .and_then(kind_from_type)
             {
                 kind = k;
             }
-            name = session::read_name(t, index, features.device_name)
+            session::read_name(t, index, features.device_name)
                 .ok()
-                .filter(|n| !n.is_empty());
-        }
+                .filter(|n| !n.is_empty())
+        };
         let name = name
             .or_else(|| meta.product.clone())
             .unwrap_or_else(|| format!("Logitech device {:04x}:{:04x}", meta.vid, meta.pid));
@@ -254,8 +255,7 @@ impl HidppDevice {
 
         let zones = lighting
             .as_ref()
-            .map(zone_names)
-            .unwrap_or_default()
+            .map_or_default(zone_names)
             .into_iter()
             .map(Zone::single)
             .collect::<Result<Vec<_>>>()?;

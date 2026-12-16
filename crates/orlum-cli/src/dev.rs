@@ -59,7 +59,7 @@ pub enum DevCommand {
     },
 }
 
-pub async fn run(args: DevArgs, out: &Output) -> Result<()> {
+pub fn run(args: DevArgs, out: &Output) -> Result<()> {
     if let DevCommand::Catalog(args) = args.command {
         return crate::dev_catalog::run(args, out);
     }

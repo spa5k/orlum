@@ -458,14 +458,16 @@ mod tests {
                 charging: false,
             }
         );
-        let writes: Vec<&[u8]> = t
-            .ops()
-            .iter()
-            .filter_map(|op| match op {
-                TransportOp::Write(b) => Some(b.as_slice()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(writes.len(), 2);
+
+        assert_eq!(
+            t.ops()
+                .iter()
+                .filter_map(|op| match op {
+                    TransportOp::Write(b) => Some(b.as_slice()),
+                    _ => None,
+                })
+                .count(),
+            2
+        );
     }
 }

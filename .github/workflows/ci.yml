@@ -30,6 +30,20 @@ jobs:
       - name: Test workspace
         run: cargo test --workspace
 
+      - name: Install ast-grep
+        uses: taiki-e/install-action@v2
+        with:
+          tool: ast-grep
+
+      - name: Project rules (ast-grep)
+        run: |
+          ast-grep test --skip-snapshot-tests
+          ast-grep scan
+
+      - name: Lint ratchet
+        shell: pwsh
+        run: pwsh tools/lint-ratchet.ps1
+
       - name: Install cargo-deny
         uses: taiki-e/install-action@cargo-deny
 

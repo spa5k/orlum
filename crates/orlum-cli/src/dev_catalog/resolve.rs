@@ -70,7 +70,7 @@ pub fn resolve(dir: &Path, packs: &[PathBuf], q: &Query) -> Result<Resolution> {
             Ok(c) => roots.push(c),
             // A pack that cannot be read is skipped, never an error (design D9).
             Err(e) if p != dir => {
-                tracing::warn!(pack = %p.display(), error = %e, "skipping unreadable asset pack")
+                tracing::warn!(pack = %p.display(), error = %e, "skipping unreadable asset pack");
             }
             Err(e) => return Err(e),
         }
@@ -166,8 +166,7 @@ pub fn resolve(dir: &Path, packs: &[PathBuf], q: &Query) -> Result<Resolution> {
     };
     let display_name = roots[ri]
         .get(&first.entry)
-        .map(|e| e.display_name.clone())
-        .unwrap_or_default();
+        .map_or_default(|e| e.display_name.clone());
     Ok(Resolution {
         entry: first.entry.clone(),
         matched_by,

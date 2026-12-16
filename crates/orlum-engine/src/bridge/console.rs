@@ -32,8 +32,8 @@ impl ConsoleOracle for WtsConsole {
                 Some(WTS_CURRENT_SERVER_HANDLE),
                 session,
                 WTSUserName,
-                &mut buf,
-                &mut len,
+                &raw mut buf,
+                &raw mut len,
             )
         }
         .is_ok();

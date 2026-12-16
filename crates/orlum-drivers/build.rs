@@ -4,6 +4,7 @@
 //! add-broad-device-support, design D4) into `OUT_DIR/packs.rs` as `include_str!` entries.
 //! The folder may be missing or empty.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
@@ -47,15 +48,17 @@ fn main() {
     );
     for file in &files {
         println!("cargo:rerun-if-changed={}", file.display());
-        let rel = file
-            .strip_prefix(&root)
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_else(|_| file.to_string_lossy().into_owned());
+        let rel = file.strip_prefix(&root).map_or_else(
+            |_| file.to_string_lossy().into_owned(),
+            |p| p.to_string_lossy().replace('\\', "/"),
+        );
         let label = format!("assets/protocols/{rel}");
-        out.push_str(&format!(
-            "    ({label:?}, include_str!({:?})),\n",
+        writeln!(
+            out,
+            "    ({label:?}, include_str!({:?})),",
             file.to_string_lossy()
-        ));
+        )
+        .expect("writing to a String cannot fail");
     }
     out.push_str("];\n");
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));

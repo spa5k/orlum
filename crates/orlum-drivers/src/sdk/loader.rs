@@ -239,7 +239,7 @@ mod imp {
                         name.to_string_lossy()
                     ))
                 })?;
-            assert_eq!(std::mem::size_of::<T>(), std::mem::size_of_val(&f));
+            assert_eq!(size_of::<T>(), size_of_val(&f));
             // SAFETY: `f` is a non-null code pointer and the caller guarantees `T` is the
             // export's function pointer type (same size, checked above).
             Ok(unsafe { std::mem::transmute_copy::<_, T>(&f) })
@@ -259,7 +259,7 @@ mod imp {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         // SAFETY: `file` is an open file handle for the duration of the call; `info` is a
         // valid, writable structure.
-        unsafe { GetFileInformationByHandle(file, &mut info) }.ok()?;
+        unsafe { GetFileInformationByHandle(file, &raw mut info) }.ok()?;
         Some((
             info.dwVolumeSerialNumber,
             info.nFileIndexHigh,
@@ -294,7 +294,7 @@ mod imp {
             fdwRevocationChecks: WTD_REVOKE_NONE,
             dwUnionChoice: WTD_CHOICE_FILE,
             Anonymous: WINTRUST_DATA_0 {
-                pFile: &mut file_info,
+                pFile: &raw mut file_info,
             },
             dwStateAction: WTD_STATEACTION_VERIFY,
             dwProvFlags: WTD_CACHE_ONLY_URL_RETRIEVAL,
@@ -306,8 +306,8 @@ mod imp {
         let status = unsafe {
             WinVerifyTrust(
                 HWND(std::ptr::null_mut()),
-                &mut action,
-                (&mut data as *mut WINTRUST_DATA).cast::<c_void>(),
+                &raw mut action,
+                (&raw mut data).cast::<c_void>(),
             )
         };
         let result = if status == 0 {
@@ -327,8 +327,8 @@ mod imp {
         let _ = unsafe {
             WinVerifyTrust(
                 HWND(std::ptr::null_mut()),
-                &mut action,
-                (&mut data as *mut WINTRUST_DATA).cast::<c_void>(),
+                &raw mut action,
+                (&raw mut data).cast::<c_void>(),
             )
         };
         result
@@ -384,7 +384,7 @@ mod tests {
             r"\\server\share\sdk.dll",
             r"\\?\C:\Vendor\sdk.dll",
             r"\\.\pipe\x.dll",
-            r"C:sdk.dll",
+            "C:sdk.dll",
             r"C:\Vendor\..\Windows\sdk.dll",
             r"C:\Vendor\.\sdk.dll",
             r"C:\Vendor\\sdk.dll",

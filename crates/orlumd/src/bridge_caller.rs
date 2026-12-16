@@ -22,12 +22,12 @@ use windows::core::{PCWSTR, PWSTR};
 pub(crate) fn pipe_caller(pipe: HANDLE) -> BridgeCaller {
     let mut pid = 0u32;
     // SAFETY: `pipe` is a valid, connected named-pipe server handle; `pid` is a valid out pointer.
-    let pid = unsafe { GetNamedPipeClientProcessId(pipe, &mut pid) }
+    let pid = unsafe { GetNamedPipeClientProcessId(pipe, &raw mut pid) }
         .ok()
         .map(|()| pid);
     let mut session = 0u32;
     // SAFETY: as above.
-    let session = unsafe { GetNamedPipeClientSessionId(pipe, &mut session) }
+    let session = unsafe { GetNamedPipeClientSessionId(pipe, &raw mut session) }
         .ok()
         .map(|()| session);
     BridgeCaller {
@@ -56,7 +56,7 @@ fn client_user(pipe: HANDLE) -> Option<String> {
     let mut token = HANDLE::default();
     // SAFETY: GetCurrentThread returns a pseudo handle; `token` is a valid out pointer.
     // `OpenAsSelf` checks access against the daemon's own token, not the client's.
-    let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &mut token) };
+    let opened = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, true, &raw mut token) };
     // SAFETY: ends the impersonation started above on this thread.
     if let Err(e) = unsafe { RevertToSelf() } {
         // Continuing would run this thread as the client; stop instead.
@@ -68,7 +68,7 @@ fn client_user(pipe: HANDLE) -> Option<String> {
 
     let mut len = 0u32;
     // SAFETY: size query without a buffer; the expected failure is ignored.
-    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut len) };
+    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &raw mut len) };
     let mut buf = vec![0u64; (len as usize).div_ceil(8).max(1)];
     // SAFETY: `buf` provides at least `len` writable, aligned bytes.
     unsafe {
@@ -77,12 +77,12 @@ fn client_user(pipe: HANDLE) -> Option<String> {
             TokenUser,
             Some(buf.as_mut_ptr().cast()),
             len,
-            &mut len,
+            &raw mut len,
         )
     }
     .ok()?;
     // SAFETY: `buf` holds a TOKEN_USER written above; its SID points into `buf`.
-    let sid = unsafe { (*(buf.as_ptr() as *const TOKEN_USER)).User.Sid };
+    let sid = unsafe { (*buf.as_ptr().cast::<TOKEN_USER>()).User.Sid };
 
     let mut name = [0u16; 256];
     let mut domain = [0u16; 256];
@@ -95,10 +95,10 @@ fn client_user(pipe: HANDLE) -> Option<String> {
             PCWSTR::null(),
             sid,
             Some(PWSTR(name.as_mut_ptr())),
-            &mut name_len,
+            &raw mut name_len,
             Some(PWSTR(domain.as_mut_ptr())),
-            &mut domain_len,
-            &mut use_,
+            &raw mut domain_len,
+            &raw mut use_,
         )
     }
     .ok()?;

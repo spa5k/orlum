@@ -659,7 +659,7 @@ mod tests {
             ]
         );
         assert_eq!(dev.info().firmware_version.as_deref(), Some("2.7.300"));
-        let names: Vec<&str> = dev.info().zones.iter().map(|z| z.name()).collect();
+        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
         assert_eq!(
             names,
             [

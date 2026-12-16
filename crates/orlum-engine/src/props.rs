@@ -451,8 +451,7 @@ impl Engine {
         let stored = lock(&self.store)
             .entries
             .get(&shared.id)
-            .map(|e| e.properties.clone())
-            .unwrap_or_default();
+            .map_or_default(|e| e.properties.clone());
         if stored.is_empty() {
             return;
         }

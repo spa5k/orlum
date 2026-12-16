@@ -61,11 +61,11 @@ pub(crate) fn process_names() -> Result<BTreeSet<String>, String> {
     let snap = Handle(snap);
     let mut names = BTreeSet::new();
     let mut entry = PROCESSENTRY32W {
-        dwSize: u32::try_from(std::mem::size_of::<PROCESSENTRY32W>()).unwrap_or(0),
+        dwSize: u32::try_from(size_of::<PROCESSENTRY32W>()).unwrap_or(0),
         ..Default::default()
     };
     // SAFETY: `entry` is a valid, correctly sized PROCESSENTRY32W for the snapshot walk.
-    let mut ok = unsafe { Process32FirstW(snap.0, &mut entry) }.is_ok();
+    let mut ok = unsafe { Process32FirstW(snap.0, &raw mut entry) }.is_ok();
     while ok {
         let len = entry
             .szExeFile
@@ -74,7 +74,7 @@ pub(crate) fn process_names() -> Result<BTreeSet<String>, String> {
             .unwrap_or(entry.szExeFile.len());
         names.insert(String::from_utf16_lossy(&entry.szExeFile[..len]).to_lowercase());
         // SAFETY: as above.
-        ok = unsafe { Process32NextW(snap.0, &mut entry) }.is_ok();
+        ok = unsafe { Process32NextW(snap.0, &raw mut entry) }.is_ok();
     }
     Ok(names)
 }
@@ -103,9 +103,9 @@ pub(crate) fn active_services() -> Result<BTreeSet<String>, String> {
                 SERVICE_WIN32,
                 SERVICE_ACTIVE,
                 Some(view),
-                &mut needed,
-                &mut count,
-                Some(&mut resume),
+                &raw mut needed,
+                &raw mut count,
+                Some(&raw mut resume),
                 PCWSTR::null(),
             )
         };
@@ -137,7 +137,7 @@ pub(crate) fn active_services() -> Result<BTreeSet<String>, String> {
 fn token_sid(token: HANDLE) -> Option<String> {
     let mut len = 0u32;
     // SAFETY: size query with no buffer.
-    let _ = unsafe { GetTokenInformation(token, TokenUser, None, 0, &mut len) };
+    let _ = unsafe { GetTokenInformation(token, TokenUser, None, 0, &raw mut len) };
     if len == 0 {
         return None;
     }
@@ -149,7 +149,7 @@ fn token_sid(token: HANDLE) -> Option<String> {
             TokenUser,
             Some(buf.as_mut_ptr().cast::<c_void>()),
             len,
-            &mut len,
+            &raw mut len,
         )
     }
     .ok()?;
@@ -157,7 +157,7 @@ fn token_sid(token: HANDLE) -> Option<String> {
     let sid = unsafe { (*buf.as_ptr().cast::<TOKEN_USER>()).User.Sid };
     let mut s = PWSTR::null();
     // SAFETY: valid SID; on success `s` is a LocalAlloc'd string freed below.
-    unsafe { ConvertSidToStringSidW(sid, &mut s) }.ok()?;
+    unsafe { ConvertSidToStringSidW(sid, &raw mut s) }.ok()?;
     // SAFETY: `s` is a valid NUL-terminated string from the call above.
     let out = unsafe { s.to_string() }.ok();
     // SAFETY: frees the string allocated by ConvertSidToStringSidW.
@@ -174,7 +174,7 @@ pub(crate) fn console_user_sid() -> Option<String> {
     }
     let mut token = HANDLE::default();
     // SAFETY: valid out-pointer; LocalSystem holds SE_TCB_NAME. Fails when nobody is signed in.
-    unsafe { WTSQueryUserToken(session, &mut token) }.ok()?;
+    unsafe { WTSQueryUserToken(session, &raw mut token) }.ok()?;
     let token = Handle(token);
     token_sid(token.0)
 }
@@ -183,7 +183,7 @@ pub(crate) fn console_user_sid() -> Option<String> {
 pub(crate) fn current_user_sid() -> Option<String> {
     let mut token = HANDLE::default();
     // SAFETY: pseudo-handle of the current process and a valid out-pointer.
-    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.ok()?;
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }.ok()?;
     let token = Handle(token);
     token_sid(token.0)
 }
@@ -208,7 +208,7 @@ fn reg_get(
             flags,
             None,
             Some(data.as_mut_ptr().cast::<c_void>()),
-            Some(&mut size),
+            Some(&raw mut size),
         )
     };
     if rc == ERROR_SUCCESS {
@@ -254,19 +254,26 @@ pub(crate) struct Watch {
 
 impl Watch {
     /// Open `HKEY_USERS\<subkey>` and arm a subtree value-change notification.
-    pub(crate) fn open(subkey: &str) -> Option<Watch> {
+    pub(crate) fn open(subkey: &str) -> Option<Self> {
         let sub = wide(subkey);
         let mut key = HKEY::default();
         // SAFETY: NUL-terminated subkey and a valid out-pointer; notify access only.
-        let rc =
-            unsafe { RegOpenKeyExW(HKEY_USERS, PCWSTR(sub.as_ptr()), None, KEY_NOTIFY, &mut key) };
+        let rc = unsafe {
+            RegOpenKeyExW(
+                HKEY_USERS,
+                PCWSTR(sub.as_ptr()),
+                None,
+                KEY_NOTIFY,
+                &raw mut key,
+            )
+        };
         if rc != ERROR_SUCCESS {
             return None;
         }
         let key = Key(key);
         // SAFETY: anonymous auto-reset event with default security.
         let event = unsafe { CreateEventW(None, false, false, PCWSTR::null()) }.ok()?;
-        let watch = Watch {
+        let watch = Self {
             _key: key,
             event: Handle(event),
         };

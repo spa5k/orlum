@@ -767,7 +767,10 @@ mod ffi {
         // SAFETY: the SDK passes a valid event for the duration of the callback.
         let state = unsafe { (*event).state };
         SHARED.state.store(state, Ordering::SeqCst);
-        let _guard = SHARED.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = SHARED
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         SHARED.cv.notify_all();
     }
 
@@ -820,7 +823,10 @@ mod ffi {
             super::check(code, "connecting to iCUE")?;
             self.connected = true;
             let deadline = Instant::now() + wait;
-            let mut guard = SHARED.lock.lock().unwrap_or_else(|e| e.into_inner());
+            let mut guard = SHARED
+                .lock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             loop {
                 let s = SHARED.state.load(Ordering::SeqCst);
                 let now = Instant::now();
@@ -832,7 +838,7 @@ mod ffi {
                 guard = SHARED
                     .cv
                     .wait_timeout(guard, deadline - now)
-                    .unwrap_or_else(|e| e.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .0;
             }
         }
@@ -844,7 +850,7 @@ mod ffi {
         fn session_details(&mut self) -> std::result::Result<CorsairSessionDetails, i32> {
             let mut d = CorsairSessionDetails::default();
             // SAFETY: `d` is a writable, correctly laid out CorsairSessionDetails.
-            match unsafe { (self.get_session_details)(&mut d) } {
+            match unsafe { (self.get_session_details)(&raw mut d) } {
                 0 => Ok(d),
                 c => Err(c),
             }
@@ -859,10 +865,10 @@ mod ffi {
             // SAFETY: `list` has room for `CORSAIR_DEVICE_COUNT_MAX` entries, as passed.
             let code = unsafe {
                 (self.get_devices)(
-                    &filter,
+                    &raw const filter,
                     CORSAIR_DEVICE_COUNT_MAX as i32,
                     list.as_mut_ptr(),
-                    &mut size,
+                    &raw mut size,
                 )
             };
             if code != 0 {
@@ -881,7 +887,7 @@ mod ffi {
                     device.as_ptr(),
                     CORSAIR_DEVICE_LEDCOUNT_MAX as i32,
                     list.as_mut_ptr(),
-                    &mut size,
+                    &raw mut size,
                 )
             };
             if code != 0 {

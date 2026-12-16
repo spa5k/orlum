@@ -20,7 +20,7 @@ use orlum_core::{
 };
 
 use super::DRIVER;
-use super::boards::{self, BoardRow};
+use super::boards;
 use super::protocol::{Board, Layout, REPORT_ID, Report};
 use crate::transport::Transport;
 use crate::{Device, Frame, check_frame_len};
@@ -80,9 +80,8 @@ pub fn open(
     layout: Layout,
     board_id: u16,
 ) -> Result<LegacyDevice> {
-    let row: BoardRow = boards::board_row(layout, board_id);
-    let mut firmware = None;
-    if row.min_firmware > 0 {
+    let row = boards::board_row(layout, board_id);
+    let firmware = if row.min_firmware > 0 {
         let version = read_firmware(transport.as_mut())?;
         if version < row.min_firmware {
             return Err(Error::unsupported(format!(
@@ -96,8 +95,10 @@ pub fn open(
             .with_reason("unsupported")
             .with_hint("update the board's Mystic Light firmware (MSI Center) first; nothing was written to it"));
         }
-        firmware = Some(format!("{}.{}", version >> 4, version & 0x0F));
-    }
+        Some(format!("{}.{}", version >> 4, version & 0x0F))
+    } else {
+        None
+    };
     let shadow = read_report(transport.as_mut(), layout)?;
     LegacyDevice::new(
         meta,

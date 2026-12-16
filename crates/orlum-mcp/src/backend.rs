@@ -53,7 +53,10 @@ impl Backend {
 
     /// Fix the session identity (first caller wins; reconnects reuse it).
     pub fn set_client_name(&self, raw: Option<&str>) -> String {
-        let mut guard = self.name.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard
             .get_or_insert_with(|| sanitize_client_name(raw))
             .clone()
@@ -62,7 +65,7 @@ impl Backend {
     fn client_name(&self) -> String {
         self.name
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
             .unwrap_or_else(|| "unknown".to_owned())
     }
