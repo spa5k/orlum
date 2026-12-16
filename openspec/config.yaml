@@ -424,6 +424,8 @@ context: |
   - config.toml section `[drivers]`: `experimental` (bool, default true; allow all
     experimental drivers), `enable` ([driver name]), `disable` ([driver name]; wins,
     and applies to verified drivers too), `user_packs` (bool, default true).
+  - Exception: the Windows service uses `adlx` (and with it AMD GPU lighting) only when
+    `enable` names it, because AMD's library crashes the service.
   - For a device that several drivers know, a verified driver or one named in `enable`
     comes before an experimental one that is on only by default.
   - A device that only a switched-off driver claims is published with status
