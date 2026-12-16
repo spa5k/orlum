@@ -14,9 +14,6 @@ use std::sync::Arc;
 
 use orlum_core::Error;
 
-/// Error reason: a known lighting / SMBus program is running.
-pub const REASON_SMBUS_TOOL_RUNNING: &str = "smbus_tool_running";
-
 /// Returns the display name of a running conflicting program, if any.
 pub type ConflictCheck = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
@@ -80,7 +77,7 @@ pub fn conflict_error(name: &str) -> Error {
     Error::ownership_conflict(format!(
         "{name} is running and also drives SMBus lighting controllers; Orlum sent nothing"
     ))
-    .with_reason(REASON_SMBUS_TOOL_RUNNING)
+    .with_reason(orlum_core::reason::SMBUS_TOOL_RUNNING)
     .with_hint(format!(
         "Quit {name} (and stop its background service) before Orlum writes to DRAM or motherboard lighting: two programs moving the same ENE register pointer can write a colour byte into the wrong register."
     ))
@@ -147,10 +144,10 @@ mod win {
     }
 
     /// Image names of every running process.
-    fn process_names() -> Result<Vec<String>, String> {
+    fn process_names() -> orlum_core::Result<Vec<String>> {
         // SAFETY: plain snapshot call; the returned handle is owned by `Snapshot`.
         let snap = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }
-            .map_err(|e| format!("process snapshot failed: {e}"))?;
+            .map_err(|e| orlum_core::Error::internal("process snapshot failed").with_source(e))?;
         let snap = Snapshot(snap);
         let mut names = Vec::new();
         let mut entry = PROCESSENTRY32W {
@@ -184,7 +181,7 @@ mod tests {
         assert!(find_tool(std::iter::once(&"explorer.exe").copied()).is_none());
         let e = conflict_error("OpenRGB");
         assert_eq!(e.code(), orlum_core::ErrorCode::OwnershipConflict);
-        assert_eq!(e.reason(), Some(REASON_SMBUS_TOOL_RUNNING));
+        assert_eq!(e.reason(), Some(orlum_core::reason::SMBUS_TOOL_RUNNING));
         assert!(e.hint().unwrap().contains("Quit OpenRGB"));
     }
 }

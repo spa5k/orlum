@@ -53,12 +53,6 @@ use clip::{Clip, NetOpts, resolve_private};
 /// Driver name in `[drivers]`.
 pub const DRIVER: &str = "hue";
 
-/// Error reason when the bridge refuses pairing because its link button was not pressed
-/// (bridge error type 101). The error code is `permission_denied`.
-pub const REASON_LINK_BUTTON: &str = "link_button_not_pressed";
-/// Error reason when no bridge is found or the named bridge is not known (`not_found`).
-pub const REASON_NO_BRIDGE: &str = "no_bridge";
-
 /// One `[[hue.bridge]]` entry of config.toml.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HueBridgeConfig {
@@ -142,7 +136,7 @@ pub fn discover(cfg: &HueConfig, store: &KeyStore, timeout: Duration) -> Result<
 
 /// One pairing attempt with the bridge at `host`: asks the bridge for an application key
 /// and stores it. `client_name` is shown in the Hue app's list of linked applications.
-/// Fails with `permission_denied` / [`REASON_LINK_BUTTON`] until the user has pressed the
+/// Fails with `permission_denied` / [`orlum_core::reason::LINK_BUTTON_NOT_PRESSED`] until the user has pressed the
 /// button on the bridge; the caller retries. `host` must be a private or link-local address
 /// or a name that resolves to one.
 pub fn pair(store: &KeyStore, host: &str, client_name: &str) -> Result<BridgeInfo> {
@@ -483,7 +477,7 @@ impl Detector for HueDetector {
             HueResource::Placeholder => Err(Error::unsupported(
                 "the Hue driver is switched off; this bridge's devices are not read",
             )
-            .with_reason("unsupported")),
+            .with_reason(orlum_core::reason::UNSUPPORTED)),
         }
     }
 }

@@ -58,7 +58,7 @@ pub fn review_bundle(
     }
 
     let manifest_bytes = std::fs::read(&manifest_path).map_err(|e| {
-        Error::internal(format!("failed to read '{}': {e}", manifest_path.display()))
+        Error::internal(format!("failed to read '{}'", manifest_path.display())).with_source(e)
     })?;
     let current_manifest_sha = sha256_hex(&manifest_bytes);
     if current_manifest_sha != bundle_rec.manifest_sha256 {
@@ -71,10 +71,12 @@ pub fn review_bundle(
         );
     }
 
-    let manifest: BundleManifest = serde_json::from_slice(&manifest_bytes)
-        .map_err(|e| Error::internal(format!("corrupted '{}': {e}", manifest_path.display())))?;
-    let review_markdown = std::fs::read_to_string(&review_path)
-        .map_err(|e| Error::internal(format!("failed to read '{}': {e}", review_path.display())))?;
+    let manifest: BundleManifest = serde_json::from_slice(&manifest_bytes).map_err(|e| {
+        Error::internal(format!("corrupted '{}'", manifest_path.display())).with_source(e)
+    })?;
+    let review_markdown = std::fs::read_to_string(&review_path).map_err(|e| {
+        Error::internal(format!("failed to read '{}'", review_path.display())).with_source(e)
+    })?;
     let zip_path = dir.join(&bundle_rec.zip_filename);
     if !zip_path.is_file() {
         return Err(Error::not_found(format!(
@@ -86,8 +88,9 @@ pub fn review_bundle(
         )));
     }
 
-    let zip_bytes = std::fs::read(&zip_path)
-        .map_err(|e| Error::internal(format!("failed to read '{}': {e}", zip_path.display())))?;
+    let zip_bytes = std::fs::read(&zip_path).map_err(|e| {
+        Error::internal(format!("failed to read '{}'", zip_path.display())).with_source(e)
+    })?;
     let current_zip_sha = sha256_hex(&zip_bytes);
     if current_zip_sha != bundle_rec.zip_sha256 {
         return Err(Error::invalid_params(
@@ -141,7 +144,7 @@ pub fn require_approved_bundle(store: &SupportStore, session_id: &str) -> Result
         return Err(Error::invalid_params(format!(
             "bundle for session '{session_id}' has not been reviewed and approved"
         ))
-        .with_reason("not_reviewed")
+        .with_reason(orlum_core::reason::NOT_REVIEWED)
         .with_hint(format!(
             "Inspect the bundle with `orlum support review {session_id}` and approve it with `orlum support review {session_id} --approve` first."
         )));

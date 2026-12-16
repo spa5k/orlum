@@ -517,7 +517,7 @@ fn paired_pid(t: &mut dyn Transport) -> Result<u16> {
         }
     }
     Err(Error::device_io("the receiver reported no paired device")
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
         .with_hint("switch the wireless device on and wait until it is paired"))
 }
 

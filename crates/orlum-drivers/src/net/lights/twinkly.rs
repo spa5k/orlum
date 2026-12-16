@@ -70,8 +70,9 @@ impl UreqTwinklyHttp {
         if text.trim().is_empty() {
             return Ok(Value::Null);
         }
-        serde_json::from_str(text)
-            .map_err(|e| Error::device_io(format!("invalid JSON from Twinkly at {host}: {e}")))
+        serde_json::from_str(text).map_err(|e| {
+            Error::device_io(format!("invalid JSON from Twinkly at {host}")).with_source(e)
+        })
     }
 }
 
@@ -360,7 +361,7 @@ impl TwinklyDevice {
                 "Twinkly at {} has {} LEDs, more than version 1 frames can carry",
                 c.host, g.leds
             ))
-            .with_reason("unsupported"));
+            .with_reason(orlum_core::reason::UNSUPPORTED));
         }
         if let Some(mac) = &g.mac {
             c.record_mac(mac);

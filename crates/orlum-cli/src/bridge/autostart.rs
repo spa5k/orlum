@@ -94,7 +94,7 @@ pub fn run(action: AutostartAction, out: &Output) -> Result<()> {
     let status = match action {
         AutostartAction::Enable => {
             let cli = std::env::current_exe().map_err(|e| {
-                Error::internal(format!("cannot locate the running executable: {e}"))
+                Error::internal("cannot locate the running executable").with_source(e)
             })?;
             let launcher = launcher_path(&cli);
             if !launcher.is_file() {

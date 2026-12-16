@@ -608,14 +608,13 @@ fn protocol(msg: impl fmt::Display) -> Error {
 /// The error for an alert from the peer.
 pub(crate) fn alert_error(level: u8, desc: u8) -> Error {
     match desc {
-        ALERT_CLOSE_NOTIFY => {
-            Error::device_io("the peer closed the DTLS connection").with_reason("offline")
-        }
+        ALERT_CLOSE_NOTIFY => Error::device_io("the peer closed the DTLS connection")
+            .with_reason(orlum_core::reason::OFFLINE),
         ALERT_BAD_RECORD_MAC | ALERT_DECRYPT_ERROR | ALERT_UNKNOWN_PSK_IDENTITY => {
             Error::permission_denied(format!(
                 "the peer rejected the pre-shared key (DTLS alert {desc})"
             ))
-            .with_reason("access_denied")
+            .with_reason(orlum_core::reason::ACCESS_DENIED)
         }
         ALERT_HANDSHAKE_FAILURE => Error::device_io(
             "the peer ended the DTLS handshake (handshake_failure: no shared cipher suite?)",
@@ -625,7 +624,7 @@ pub(crate) fn alert_error(level: u8, desc: u8) -> Error {
 }
 
 fn io_error(what: &str, e: &std::io::Error) -> Error {
-    Error::device_io(format!("DTLS {what} failed: {e}")).with_reason("offline")
+    Error::device_io(format!("DTLS {what} failed: {e}")).with_reason(orlum_core::reason::OFFLINE)
 }
 
 // ---- Client -----------------------------------------------------------------------------
@@ -759,7 +758,8 @@ impl Handshake<'_> {
                  stopped)"
             }
         };
-        Error::device_io(format!("DTLS handshake timed out: {what}")).with_reason("offline")
+        Error::device_io(format!("DTLS handshake timed out: {what}"))
+            .with_reason(orlum_core::reason::OFFLINE)
     }
 
     fn send_flight(&mut self) -> Result<()> {
@@ -1002,7 +1002,7 @@ impl Handshake<'_> {
             return Err(Error::permission_denied(
                 "DTLS handshake failed: the server's Finished did not verify (different key)",
             )
-            .with_reason("access_denied"));
+            .with_reason(orlum_core::reason::ACCESS_DENIED));
         }
         Ok(true)
     }
@@ -1054,10 +1054,10 @@ impl DtlsClient {
         }
         socket
             .peer_addr()
-            .map_err(|e| Error::internal(format!("DTLS socket is not connected: {e}")))?;
+            .map_err(|e| Error::internal("DTLS socket is not connected").with_source(e))?;
         let mut client_random = [0u8; 32];
         getrandom::fill(&mut client_random)
-            .map_err(|e| Error::internal(format!("no random numbers for DTLS: {e}")))?;
+            .map_err(|e| Error::internal("no random numbers for DTLS").with_source(e))?;
         let mut hs = Handshake {
             socket: &socket,
             identity,
@@ -1104,7 +1104,8 @@ impl DtlsClient {
     /// (the stream repeats frames anyway).
     pub fn send(&mut self, data: &[u8]) -> Result<()> {
         if self.closed {
-            return Err(Error::device_io("the DTLS connection is closed").with_reason("offline"));
+            return Err(Error::device_io("the DTLS connection is closed")
+                .with_reason(orlum_core::reason::OFFLINE));
         }
         if self.write_seq >= MAX_SEQ {
             return Err(Error::device_io(
@@ -1126,7 +1127,8 @@ impl DtlsClient {
     /// fatal alert, or an ICMP "port unreachable").
     pub fn poll(&mut self) -> Result<()> {
         if self.closed {
-            return Err(Error::device_io("the DTLS connection is closed").with_reason("offline"));
+            return Err(Error::device_io("the DTLS connection is closed")
+                .with_reason(orlum_core::reason::OFFLINE));
         }
         let mut buf = [0u8; 2048];
         for _ in 0..16 {
@@ -1154,9 +1156,8 @@ impl DtlsClient {
                     ) =>
                 {
                     self.closed = true;
-                    return Err(
-                        Error::device_io("the peer is no longer listening").with_reason("offline")
-                    );
+                    return Err(Error::device_io("the peer is no longer listening")
+                        .with_reason(orlum_core::reason::OFFLINE));
                 }
                 Err(e) => return Err(io_error("receive", &e)),
             }

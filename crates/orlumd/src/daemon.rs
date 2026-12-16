@@ -167,8 +167,7 @@ impl Daemon {
                 tracing::error!(
                     code = ?e.code(),
                     hint = e.hint().unwrap_or(""),
-                    "startup failed: {}",
-                    e.message()
+                    "startup failed: {e}"
                 );
                 Err(e)
             }
@@ -338,9 +337,8 @@ fn resolve_instance(flag: Option<&str>) -> Result<Option<String>> {
         None => orlum_client::pipe_name::instance_from_env()?,
     };
     if let Some(i) = &instance {
-        config::validate_instance(i).map_err(|e| {
-            Error::usage(e.message().to_owned()).with_hint(e.hint().unwrap_or_default())
-        })?;
+        config::validate_instance(i)
+            .map_err(|e| Error::usage(e.to_string()).with_hint(e.hint().unwrap_or_default()))?;
     }
     Ok(instance)
 }

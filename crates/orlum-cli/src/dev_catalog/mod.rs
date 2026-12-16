@@ -220,7 +220,7 @@ pub fn run(args: CatalogArgs, out: &Output) -> Result<()> {
                     stale.problem("(catalog)", Some(name), None, "index_stale", why);
                 } else {
                     std::fs::write(&path, content).map_err(|e| {
-                        Error::internal(format!("cannot write {}: {e}", path.display()))
+                        Error::internal(format!("cannot write {}", path.display())).with_source(e)
                     })?;
                     written.push((*name).to_owned());
                 }
@@ -339,7 +339,7 @@ fn catalog_dir(arg: Option<PathBuf>) -> Result<PathBuf> {
         return Ok(dir);
     }
     let cwd = std::env::current_dir()
-        .map_err(|e| Error::internal(format!("cannot read the current folder: {e}")))?;
+        .map_err(|e| Error::internal("cannot read the current folder").with_source(e))?;
     for base in cwd.ancestors() {
         let candidate = base.join(DEFAULT_DIR);
         if candidate.join("catalog.schema.json").is_file() {

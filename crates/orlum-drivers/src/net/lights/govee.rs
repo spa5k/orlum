@@ -273,9 +273,10 @@ impl GoveeDevice {
         };
         let socket = UdpSocket::bind(bind).map_err(|e| {
             Error::device_io(format!(
-                "failed to bind a UDP socket for Govee at {}: {e}",
+                "failed to bind a UDP socket for Govee at {}",
                 c.host
             ))
+            .with_source(e)
         })?;
         let mut caps = Caps::default();
         caps.direct = true;

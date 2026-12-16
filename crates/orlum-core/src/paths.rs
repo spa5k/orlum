@@ -185,7 +185,7 @@ pub fn normalize_profile_name(name: &str) -> Result<String> {
 }
 
 fn map_io_error(path: &Path, err: io::Error) -> Error {
-    let msg = format!("failed to create directory '{}': {err}", path.display());
+    let msg = format!("failed to create directory '{}'", path.display());
     if err.kind() == io::ErrorKind::PermissionDenied {
         Error::permission_denied(msg).with_source(err)
     } else {

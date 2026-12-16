@@ -78,7 +78,7 @@ impl Adlx {
     pub(super) fn load_named(name: PCWSTR) -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-            .map_err(|e| Error::unsupported(format!("amdadlx64.dll is not available: {e}")))?;
+            .map_err(|e| Error::unsupported("amdadlx64.dll is not available").with_source(e))?;
         // SAFETY: `module` is loaded and each target type is the export's prototype in ADLX.h.
         let (init, terminate, full, ver) = unsafe {
             (
@@ -306,7 +306,8 @@ impl AdlxGpu {
                 ((*(*self.api.system).vtbl).get_i2c)(self.api.system, self.ptr, &raw mut i2c)
             };
             if !succeeded(rc) || i2c.is_null() {
-                return Err(adlx_err("IADLXSystem::GetI2C", rc).with_reason("unsupported"));
+                return Err(adlx_err("IADLXSystem::GetI2C", rc)
+                    .with_reason(orlum_core::reason::UNSUPPORTED));
             }
             i2c
         };
@@ -443,7 +444,7 @@ impl AdlxI2c {
         if succeeded(rc) {
             Ok(())
         } else {
-            Err(adlx_err("IADLXI2C::Read", rc).with_reason("nack"))
+            Err(adlx_err("IADLXI2C::Read", rc).with_reason(orlum_core::reason::NACK))
         }
     }
 

@@ -1,26 +1,11 @@
 {
   "$comment": "Lint ratchet baseline: violations per lint per crate. Counts may only go down. Written by `pwsh tools/lint-ratchet.ps1 -Update`; see docs/linting.md.",
   "lints": {
-    "ast-grep/device-event-fields": {
-      "orlum-engine": 3
-    },
-    "ast-grep/keep-error-source": {
-      "orlum-cli": 13,
-      "orlum-client": 4,
-      "orlum-drivers": 35,
-      "orlum-engine": 2,
-      "orlum-mcp": 1,
-      "orlum-proto": 3,
-      "orlum-support": 42,
-      "orlumd": 19
-    },
+    "ast-grep/deviceinfo-constructor": {},
     "ast-grep/no-narrowing-len-cast": {
       "orlum-drivers": 16
     },
-    "ast-grep/no-string-error-result": {
-      "orlum-drivers": 22,
-      "orlum-engine": 7
-    },
+    "ast-grep/use-rgb-pack": {},
     "clippy::allow_attributes": {
       "orlum-cli": 10,
       "orlum-drivers": 22,
@@ -153,7 +138,7 @@
       "orlum-cli": 171,
       "orlum-core": 4,
       "orlum-drivers": 261,
-      "orlum-engine": 2,
+      "orlum-engine": 1,
       "orlum-mcp": 73,
       "orlum-support": 13,
       "orlumd": 18

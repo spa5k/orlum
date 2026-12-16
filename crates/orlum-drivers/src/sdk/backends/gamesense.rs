@@ -34,7 +34,7 @@ use orlum_proto::bridge::{BridgeDevice, BridgeState, BridgeZone};
 use serde_json::{Map, Value, json};
 
 use crate::sdk::backend::{BackendOptions, SdkBackend};
-use crate::sdk::endpoint::{LocalHttp, Method, UNREACHABLE, require_loopback};
+use crate::sdk::endpoint::{LocalHttp, Method, require_loopback};
 use crate::sdk::spec;
 
 /// Game name registered with Engine (`A-Z`, `0-9`, `-`, `_` only).
@@ -279,7 +279,7 @@ fn default_core_props() -> Option<PathBuf> {
 fn read_core_props(path: Option<&Path>) -> Result<String> {
     let missing = || {
         Error::not_found("SteelSeries GG (Engine) is not installed")
-            .with_reason("app_missing")
+            .with_reason(orlum_core::reason::APP_MISSING)
             .with_hint(
                 "Install SteelSeries GG; the gamesense bridge talks to its GameSense service.",
             )
@@ -295,7 +295,7 @@ fn read_core_props(path: Option<&Path>) -> Result<String> {
                 "SteelSeries GG (Engine) is not running ({} does not exist)",
                 path.display()
             ))
-            .with_reason("app_not_running")
+            .with_reason(orlum_core::reason::APP_NOT_RUNNING)
             .with_hint(hint(BridgeState::AppNotRunning)));
         }
         Err(e) => {
@@ -410,11 +410,11 @@ impl SdkBackend for GameSense {
         self.base = Some(base.clone());
         if let Err(e) = self.post("/game_metadata", &metadata_body()) {
             self.base = None;
-            if e.reason() == Some(UNREACHABLE) {
+            if e.reason() == Some(orlum_core::reason::UNREACHABLE) {
                 return Err(Error::device_io(format!(
                     "SteelSeries GG (Engine) is not running ({base} does not answer)"
                 ))
-                .with_reason("app_not_running")
+                .with_reason(orlum_core::reason::APP_NOT_RUNNING)
                 .with_hint(hint(BridgeState::AppNotRunning)));
             }
             return Err(e.with_hint("Restart SteelSeries GG; the bridge retries on its own."));
@@ -471,7 +471,7 @@ impl SdkBackend for GameSense {
             for t in self.targets.iter().filter(|t| events.contains(&t.event)) {
                 if let Err(e) = self.post("/remove_game_event", &remove_event_body(t)) {
                     tracing::debug!(error = %e, "GameSense remove_game_event failed");
-                    if e.reason() == Some(UNREACHABLE) {
+                    if e.reason() == Some(orlum_core::reason::UNREACHABLE) {
                         break;
                     }
                 }

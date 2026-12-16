@@ -2,6 +2,10 @@ id: device-event-fields
 valid:
   - 'fn f() { tracing::warn!(device_id = %id, bus = "hid", driver = "x", "lost"); }'
   - 'fn f() { tracing::info!("no device here"); }'
+  # Inside a device span the span carries the three fields.
+  - 'fn f() { let _s = tracing::info_span!("device", device_id = %id, bus, driver).entered(); tracing::info!(zone = z, "zone resized"); }'
+  - 'fn f() { tracing::info!(device_id = %id, bus, driver, "native device handed to its SDK bridge"); }'
 invalid:
   - 'fn f() { tracing::warn!(device_id = %id, "lost"); }'
   - 'fn f() { warn!(device_id = %id, bus = "hid", "lost"); }'
+  - 'fn f() { tracing::debug!(device_id = %id, error = %e, "close failed"); }'

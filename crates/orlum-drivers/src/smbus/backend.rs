@@ -30,9 +30,6 @@ use super::host::HostInfo;
 use super::xfer::{self, BlockLayout, XFER_IN, XFER_OUT, Xfer};
 use crate::i2c::{I2cBus, check_addr};
 
-/// Error reason: a module file whose SHA-256 is not on [`KNOWN_MODULES`].
-pub const REASON_MODULE_UNVERIFIED: &str = "pawnio_module_unverified";
-
 /// A PawnIO module build whose `ioctl_smbus_xfer` / `ioctl_identity` /
 /// `ioctl_piix4_port_sel` argument layout was checked against its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,7 +102,7 @@ pub fn verify_module(file: &str, blob: &[u8]) -> Result<&'static KnownModule> {
             Err(Error::unsupported(format!(
                 "the PawnIO module {file} (SHA-256 {hash}) is not a build Orlum has verified; it was not loaded"
             ))
-            .with_reason(REASON_MODULE_UNVERIFIED)
+            .with_reason(orlum_core::reason::PAWNIO_MODULE_UNVERIFIED)
             .with_hint(format!(
                 "Use {file} from the official PawnIO.Modules release (https://github.com/namazso/PawnIO.Modules/releases), one of: {}. A newer build is accepted once its argument layout has been checked and its hash added to KNOWN_MODULES in crates/orlum-drivers/src/smbus/backend.rs.",
                 if known.is_empty() {
@@ -378,7 +375,7 @@ impl<E: ModuleExec, L: SystemLock> I2cBus for ModuleBus<E, L> {
 mod tests {
     use super::*;
     use crate::i2c::grouped;
-    use crate::smbus::guard::{MemoryGeneration, REASON_PROTECTED_ADDRESS};
+    use crate::smbus::guard::MemoryGeneration;
 
     /// Everything the fakes saw, in order.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -497,7 +494,11 @@ mod tests {
                 b.write_word_data(addr, 0, 0).unwrap_err(),
                 b.write_block_data(addr, 0, &[0]).unwrap_err(),
             ] {
-                assert_eq!(e.reason(), Some(REASON_PROTECTED_ADDRESS), "0x{addr:02x}");
+                assert_eq!(
+                    e.reason(),
+                    Some(orlum_core::reason::PROTECTED_ADDRESS),
+                    "0x{addr:02x}"
+                );
             }
         }
         // Refused before the mutex: the lock was never taken, no port was selected.
@@ -628,7 +629,10 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         let e = verify_module("SmbusPIIX4.bin", b"not the module").unwrap_err();
-        assert_eq!(e.reason(), Some(REASON_MODULE_UNVERIFIED));
+        assert_eq!(
+            e.reason(),
+            Some(orlum_core::reason::PAWNIO_MODULE_UNVERIFIED)
+        );
         assert!(e.hint().unwrap().contains("0.2.12"));
         let m = known_module("smbuspiix4.bin", KNOWN_MODULES[0].sha256).unwrap();
         assert_eq!(m.layout, BlockLayout::Piix4);

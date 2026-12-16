@@ -299,7 +299,7 @@ impl WorkerShared {
                 "command queue of device '{}' is full",
                 self.id
             ))
-            .with_reason("queue_full")
+            .with_reason(orlum_core::reason::QUEUE_FULL)
             .with_hint("The device is not keeping up; retry later.")),
             Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
                 "worker of device '{}' has stopped",
@@ -418,7 +418,7 @@ impl WorkerShared {
                 "command queue of device '{}' is full",
                 self.id
             ))
-            .with_reason("queue_full")
+            .with_reason(orlum_core::reason::QUEUE_FULL)
             .with_hint("The device is not keeping up; retry later.")),
             Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
                 "worker of device '{}' has stopped",
@@ -439,7 +439,7 @@ impl WorkerShared {
                 "command queue of device '{}' is full",
                 self.id
             ))
-            .with_reason("queue_full")
+            .with_reason(orlum_core::reason::QUEUE_FULL)
             .with_hint("The device is not keeping up; retry later.")),
             Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
                 "worker of device '{}' has stopped",
@@ -731,7 +731,17 @@ pub(crate) struct Worker {
 }
 
 /// Run the worker loop on the current thread until it is stopped.
+///
+/// Every event the worker emits runs inside a `device` span that carries `device_id`, `bus`
+/// and `driver` (AGENTS.md, Logging Conventions), so the events themselves do not repeat them.
 pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
+    let _span = tracing::info_span!(
+        "device",
+        device_id = %ctx.shared.id,
+        bus = ctx.shared.bus,
+        driver = ctx.shared.driver
+    )
+    .entered();
     let mut w = Worker::new(ctx, dev);
     if w.dev.is_none() {
         let offline = w.shared().status().status == DeviceStatus::Offline;
@@ -846,9 +856,6 @@ impl Worker {
                         let r = self.write_props(values);
                         if let Err(e) = &r {
                             tracing::warn!(
-                                device_id = %self.ctx.shared.id,
-                                bus = self.ctx.shared.bus,
-                                driver = self.ctx.shared.driver,
                                 error = %e,
                                 "property write failed"
                             );
@@ -941,14 +948,7 @@ impl Worker {
         {
             *colors = crate::zones::refit_zone_colors(colors, range, len);
         }
-        tracing::info!(
-            device_id = %info.id,
-            bus = self.ctx.shared.bus,
-            driver = self.ctx.shared.driver,
-            zone,
-            len,
-            "zone resized"
-        );
+        tracing::info!(zone, len, "zone resized");
         self.ctx.shared.set_info(info.clone());
         self.forget_encoded();
         if matches!(self.current, Some(Current::Frame(_))) {
@@ -965,7 +965,7 @@ impl Worker {
                 "device '{}' is not available",
                 self.ctx.shared.id
             ))
-            .with_reason("offline"));
+            .with_reason(orlum_core::reason::OFFLINE));
         };
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         match dev.read_properties(&refs) {
@@ -981,7 +981,7 @@ impl Worker {
                 Ok(got)
             }
             Err(e) => {
-                self.read_failed(e.message());
+                self.read_failed(&e.to_string());
                 Err(e)
             }
         }
@@ -994,13 +994,10 @@ impl Worker {
                 "device '{}' is not available",
                 self.ctx.shared.id
             ))
-            .with_reason("offline"));
+            .with_reason(orlum_core::reason::OFFLINE));
         };
         dev.write_properties(&values)?;
         tracing::info!(
-            device_id = %self.ctx.shared.id,
-            bus = self.ctx.shared.bus,
-            driver = self.ctx.shared.driver,
             properties = %values.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(","),
             "properties written"
         );
@@ -1110,9 +1107,6 @@ impl Worker {
     fn read_failed(&mut self, msg: &str) {
         self.read_failures = self.read_failures.saturating_add(1);
         tracing::debug!(
-            device_id = %self.ctx.shared.id,
-            bus = self.ctx.shared.bus,
-            driver = self.ctx.shared.driver,
             failures = self.read_failures,
             error = msg,
             "property read failed"
@@ -1122,13 +1116,7 @@ impl Worker {
             && self.shared().status().status == DeviceStatus::Ok
         {
             self.read_error = true;
-            tracing::warn!(
-                device_id = %self.ctx.shared.id,
-                bus = self.ctx.shared.bus,
-                driver = self.ctx.shared.driver,
-                error = msg,
-                "property reads keep failing"
-            );
+            tracing::warn!(error = msg, "property reads keep failing");
             let status = StatusInfo::new(DeviceStatus::Error).with_hint(format!(
                 "Readings failed {READ_STRIKES} times in a row ({msg}). They recover on the next successful read; if not, check the device or its driver."
             ));
@@ -1290,20 +1278,17 @@ impl Worker {
     fn fail(&mut self, e: &Error) {
         let id = self.shared().id.clone();
         tracing::warn!(
-            device_id = %id,
-            bus = self.shared().bus,
-            driver = self.shared().driver,
             error = %e,
             "device write failed; reopening"
         );
-        self.shared().mark_failed(self.dirty_seq, e.message());
+        self.shared().mark_failed(self.dirty_seq, &e.to_string());
         // A bridge device that is unreachable for now (host gone, vendor app stopped) is
         // `offline` with the hint and no `device.error` event (add-sdk-bridges D3). Other
         // buses keep reporting `error`.
         let offline = self.shared().bus == orlum_drivers::sdk::BUS
             && classify_open_error(e) == Some(DeviceStatus::Offline);
         if offline {
-            let hint = e.hint().unwrap_or_else(|| e.message());
+            let hint = e.hint().map_or_else(|| e.to_string(), str::to_owned);
             if self
                 .shared()
                 .set_status(StatusInfo::new(DeviceStatus::Offline).with_hint(hint))
@@ -1314,14 +1299,14 @@ impl Worker {
             }
         } else {
             self.shared()
-                .set_status(StatusInfo::new(DeviceStatus::Error).with_hint(e.message()));
+                .set_status(StatusInfo::new(DeviceStatus::Error).with_hint(e.to_string()));
         }
         if !self.error_episode && !offline {
             self.error_episode = true;
             self.ctx.events.publish(Notification::DeviceError {
                 id,
                 code: orlum_core::ErrorCode::DeviceIo,
-                message: e.message().to_owned(),
+                message: e.to_string(),
             });
         }
         if let Some(mut dev) = self.dev.take() {
@@ -1335,12 +1320,7 @@ impl Worker {
         match (self.ctx.reopen)() {
             Ok(dev) => {
                 let info = published_info(dev.as_ref());
-                tracing::info!(
-                    device_id = %info.id,
-                    bus = self.shared().bus,
-                    driver = self.shared().driver,
-                    "device reopened"
-                );
+                tracing::info!("device reopened");
                 self.shared().set_info(info);
                 self.shared()
                     .set_poll_interval(dev.property_poll_interval());
@@ -1363,9 +1343,6 @@ impl Worker {
             }
             Err(e) => {
                 tracing::debug!(
-                    device_id = %self.shared().id,
-                    bus = self.shared().bus,
-                    driver = self.shared().driver,
                     error = %e,
                     "reopen failed"
                 );
@@ -1376,17 +1353,19 @@ impl Worker {
                             .engine
                             .upgrade()
                             .and_then(|eng| eng.conflict_hint(&self.ctx.shared.id, s))
-                            .unwrap_or_else(|| e.hint().unwrap_or_else(|| e.message()).to_owned());
+                            .unwrap_or_else(|| {
+                                e.hint().map_or_else(|| e.to_string(), str::to_owned)
+                            });
                         StatusInfo::new(s).with_hint(hint)
                     }
                     None if self.shared().status().status != DeviceStatus::Ok => {
                         let mut s = self.shared().status();
                         if s.status != DeviceStatus::Error && s.hint.is_none() {
-                            s.hint = Some(e.message().to_owned());
+                            s.hint = Some(e.to_string());
                         }
                         s
                     }
-                    None => StatusInfo::new(DeviceStatus::Error).with_hint(e.message()),
+                    None => StatusInfo::new(DeviceStatus::Error).with_hint(e.to_string()),
                 };
                 let offline = status.status == DeviceStatus::Offline;
                 if self.shared().set_status(status) {
@@ -1396,9 +1375,6 @@ impl Worker {
                 }
                 let delay = self.backoff.next_for(offline);
                 tracing::debug!(
-                    device_id = %self.shared().id,
-                    bus = self.shared().bus,
-                    driver = self.shared().driver,
                     retry_in_ms = delay.as_millis() as u64,
                     "next reopen scheduled"
                 );
@@ -1412,7 +1388,6 @@ impl Worker {
         let action = lock(&self.shared().exit_action).take();
         let next_frame = self.next_frame_at();
         let brightness = self.shared().brightness();
-        let id = self.shared().id.clone();
         let Some(dev) = self.dev.as_mut() else {
             return;
         };
@@ -1461,10 +1436,10 @@ impl Worker {
             _ => Ok(()),
         };
         if let Err(e) = result {
-            tracing::warn!(device_id = %id, error = %e, "on-exit action failed");
+            tracing::warn!(error = %e, "on-exit action failed");
         }
         if let Err(e) = dev.close() {
-            tracing::debug!(device_id = %id, error = %e, "close failed");
+            tracing::debug!(error = %e, "close failed");
         }
         self.dev = None;
     }

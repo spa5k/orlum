@@ -665,7 +665,7 @@ impl Engine {
                     }
                     Err(e) => {
                         outcome = failed(&shared.id, &e);
-                        if e.reason() == Some("queue_full") {
+                        if e.reason() == Some(orlum_core::reason::QUEUE_FULL) {
                             queue_full = Some(e);
                         }
                     }

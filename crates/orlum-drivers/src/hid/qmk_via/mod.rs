@@ -66,7 +66,7 @@ impl Detector for QmkViaDetector {
             .ok_or_else(|| Error::internal("qmk_via: not a HID candidate"))?;
         let iface = via_interface(h).ok_or_else(|| {
             Error::unsupported(format!("{} has no VIA raw HID collection", h.id))
-                .with_reason("unsupported")
+                .with_reason(orlum_core::reason::UNSUPPORTED)
         })?;
         let transport = open_device(h, iface, "VIA")?;
         let device = QmkViaDevice::open(Box::new(transport), h)?;

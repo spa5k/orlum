@@ -71,7 +71,7 @@ pub fn write_filtered_pcapng(
     let mut serial_string_irps: HashSet<u64> = HashSet::new();
 
     let out_file = File::create(out_pcapng).map_err(|e| {
-        Error::internal(format!("failed to create '{}': {e}", out_pcapng.display()))
+        Error::internal(format!("failed to create '{}'", out_pcapng.display())).with_source(e)
     })?;
     let shb = SectionHeaderBlock {
         endianness: Endianness::Little,
@@ -81,7 +81,7 @@ pub fn write_filtered_pcapng(
         options: vec![],
     };
     let mut writer = PcapNgWriter::with_section_header(out_file, shb).map_err(|e| {
-        Error::internal(format!("failed to initialize filtered pcapng writer: {e}"))
+        Error::internal("failed to initialize filtered pcapng writer").with_source(e)
     })?;
     writer
         .write_pcapng_block(InterfaceDescriptionBlock {
@@ -89,7 +89,7 @@ pub fn write_filtered_pcapng(
             snaplen: 65535,
             options: vec![],
         })
-        .map_err(|e| Error::internal(format!("failed to write pcapng IDB: {e}")))?;
+        .map_err(|e| Error::internal("failed to write pcapng IDB").with_source(e))?;
 
     let mut kept_packets = 0usize;
     let mut dropped_firmware = 0usize;
@@ -166,7 +166,7 @@ pub fn write_filtered_pcapng(
         };
         writer
             .write_pcapng_block(epb)
-            .map_err(|e| Error::internal(format!("failed to write filtered packet: {e}")))?;
+            .map_err(|e| Error::internal("failed to write filtered packet").with_source(e))?;
         kept_packets += 1;
     }
 

@@ -131,16 +131,6 @@ pub fn split_message(command: u8, flags: u8, body: &[u8]) -> Result<Vec<[u8; REP
     Ok(out)
 }
 
-/// Reason a raw 20-byte input report failed structural validation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PacketError {
-    WrongLength,
-    WrongReportId,
-    BadChecksum,
-    InvalidBodyLen,
-    InvalidIndex,
-}
-
 /// A structurally valid, checksum-verified report `0x13` reply packet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedPacket {
@@ -158,25 +148,36 @@ pub struct ParsedPacket {
     pub body: Vec<u8>,
 }
 
-/// Validate and parse a raw 20-byte report `0x13` input packet.
-pub fn parse_packet(raw: &[u8]) -> std::result::Result<ParsedPacket, PacketError> {
+/// Validate and parse a raw 20-byte report `0x13` input packet. A packet that fails
+/// structural validation is a `device_io` error naming what is wrong with it.
+pub fn parse_packet(raw: &[u8]) -> Result<ParsedPacket> {
     if raw.len() != REPORT_LEN {
-        return Err(PacketError::WrongLength);
+        return Err(Error::device_io(format!(
+            "reply packet is {} bytes, not {REPORT_LEN}",
+            raw.len()
+        )));
     }
-    if raw[0] != REPORT_ID {
-        return Err(PacketError::WrongReportId);
+    let report_id = raw[0];
+    if report_id != REPORT_ID {
+        return Err(Error::device_io(format!(
+            "reply packet has report id 0x{report_id:02X}, not 0x{REPORT_ID:02X}"
+        )));
     }
     if checksum(raw) != raw[CHECKSUM_INDEX] {
-        return Err(PacketError::BadChecksum);
+        return Err(Error::device_io("reply packet has a bad checksum"));
     }
     let body_len = usize::from(raw[4] & 0x0F);
     if body_len > MAX_BODY_LEN {
-        return Err(PacketError::InvalidBodyLen);
+        return Err(Error::device_io(format!(
+            "reply packet body length {body_len} is over {MAX_BODY_LEN}"
+        )));
     }
     let total = raw[2];
     let index = raw[3];
     if total == 0 || index >= total {
-        return Err(PacketError::InvalidIndex);
+        return Err(Error::device_io(format!(
+            "reply packet index {index} is outside a total of {total}"
+        )));
     }
     Ok(ParsedPacket {
         command: raw[1] & !ERROR_BIT,
@@ -199,15 +200,6 @@ pub enum PushOutcome {
     Complete,
 }
 
-/// Error raised while reassembling a reply message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReassembleError {
-    /// Reply matched the expected command but had error bit 7 set.
-    DeviceErrorBit(u8),
-    /// A later packet declared a different `total` than the first packet.
-    InconsistentTotal { expected: u8, got: u8 },
-}
-
 /// Reassembles a single- or multi-packet reply for one expected command.
 #[derive(Debug, Clone)]
 pub struct Reassembler {
@@ -228,13 +220,18 @@ impl Reassembler {
         }
     }
 
-    /// Feed one validated packet. Unrelated commands are ignored.
-    pub fn push(&mut self, pkt: ParsedPacket) -> std::result::Result<PushOutcome, ReassembleError> {
+    /// Feed one validated packet. Unrelated commands are ignored. A reply with error bit 7
+    /// set, or a later packet that declares a different total than the first, is a
+    /// `device_io` error.
+    pub fn push(&mut self, pkt: ParsedPacket) -> Result<PushOutcome> {
         if pkt.command != self.expected_command {
             return Ok(PushOutcome::Ignored);
         }
         if pkt.error {
-            return Err(ReassembleError::DeviceErrorBit(pkt.command | ERROR_BIT));
+            return Err(Error::device_io(format!(
+                "device flagged error bit on reply command 0x{:02X}",
+                pkt.command | ERROR_BIT
+            )));
         }
         match self.total {
             None => {
@@ -242,10 +239,10 @@ impl Reassembler {
                 self.slots = vec![None; usize::from(pkt.total)];
             }
             Some(expected) if expected != pkt.total => {
-                return Err(ReassembleError::InconsistentTotal {
-                    expected,
-                    got: pkt.total,
-                });
+                return Err(Error::device_io(format!(
+                    "inconsistent reply packet count (expected {expected}, got {})",
+                    pkt.total
+                )));
             }
             Some(_) => {}
         }
@@ -350,21 +347,29 @@ mod tests {
         let unsolicited = encode_packet(cmd::UNSOLICITED_STATUS, 1, 0, 0, &[1, 2]).expect("0a");
         let mut reasm = Reassembler::new(cmd::MODEL);
         assert_eq!(
-            reasm.push(parse_packet(&unsolicited).expect("parse 0a")),
-            Ok(PushOutcome::Ignored)
+            reasm
+                .push(parse_packet(&unsolicited).expect("parse 0a"))
+                .expect("push"),
+            PushOutcome::Ignored
         );
         assert_eq!(
-            reasm.push(parse_packet(&pkts[2]).expect("parse 2")),
-            Ok(PushOutcome::NeedMore)
+            reasm
+                .push(parse_packet(&pkts[2]).expect("parse 2"))
+                .expect("push"),
+            PushOutcome::NeedMore
         );
         assert_eq!(
-            reasm.push(parse_packet(&pkts[0]).expect("parse 0")),
-            Ok(PushOutcome::NeedMore)
+            reasm
+                .push(parse_packet(&pkts[0]).expect("parse 0"))
+                .expect("push"),
+            PushOutcome::NeedMore
         );
         assert!(!reasm.is_complete());
         assert_eq!(
-            reasm.push(parse_packet(&pkts[1]).expect("parse 1")),
-            Ok(PushOutcome::Complete)
+            reasm
+                .push(parse_packet(&pkts[1]).expect("parse 1"))
+                .expect("push"),
+            PushOutcome::Complete
         );
         assert_eq!(reasm.take_body(), Some(payload));
     }
@@ -380,37 +385,44 @@ mod tests {
         assert_eq!(parsed.body, vec![0x64, 0x01]);
 
         // Short packet.
-        assert_eq!(parse_packet(&good[..19]), Err(PacketError::WrongLength));
+        let msg = |raw: &[u8]| parse_packet(raw).expect_err("invalid").message().to_owned();
+        assert_eq!(msg(&good[..19]), "reply packet is 19 bytes, not 20");
 
         // Wrong report id.
         let mut bad_id = good;
         bad_id[0] = 0x08;
         bad_id[19] = checksum(&bad_id);
-        assert_eq!(parse_packet(&bad_id), Err(PacketError::WrongReportId));
+        assert_eq!(msg(&bad_id), "reply packet has report id 0x08, not 0x13");
 
         // Bad checksum.
         let mut bad_chk = good;
         bad_chk[19] ^= 0x01;
-        assert_eq!(parse_packet(&bad_chk), Err(PacketError::BadChecksum));
+        assert_eq!(msg(&bad_chk), "reply packet has a bad checksum");
 
         // Body length > 14 (low nibble = 15).
         let mut bad_len = good;
         bad_len[4] = 0x0F;
         bad_len[19] = checksum(&bad_len);
-        assert_eq!(parse_packet(&bad_len), Err(PacketError::InvalidBodyLen));
+        assert_eq!(msg(&bad_len), "reply packet body length 15 is over 14");
 
         // Index out of range (index == total) or total == 0.
         let mut bad_idx = good;
         bad_idx[2] = 1;
         bad_idx[3] = 1;
         bad_idx[19] = checksum(&bad_idx);
-        assert_eq!(parse_packet(&bad_idx), Err(PacketError::InvalidIndex));
+        assert_eq!(
+            msg(&bad_idx),
+            "reply packet index 1 is outside a total of 1"
+        );
 
         let mut zero_total = good;
         zero_total[2] = 0;
         zero_total[3] = 0;
         zero_total[19] = checksum(&zero_total);
-        assert_eq!(parse_packet(&zero_total), Err(PacketError::InvalidIndex));
+        assert_eq!(
+            msg(&zero_total),
+            "reply packet index 0 is outside a total of 0"
+        );
 
         // Error bit 7 set on command byte.
         let mut err_pkt = good;
@@ -420,9 +432,11 @@ mod tests {
         assert_eq!(parsed_err.command, cmd::BATTERY);
         assert!(parsed_err.error);
         let mut reasm = Reassembler::new(cmd::BATTERY);
+        let e = reasm.push(parsed_err).expect_err("error bit");
+        assert_eq!(e.code(), orlum_core::ErrorCode::DeviceIo);
         assert_eq!(
-            reasm.push(parsed_err),
-            Err(ReassembleError::DeviceErrorBit(cmd::BATTERY | ERROR_BIT))
+            e.message(),
+            "device flagged error bit on reply command 0xCA"
         );
     }
 
@@ -431,13 +445,10 @@ mod tests {
         let p0 = parse_packet(&encode_packet(cmd::MODEL, 2, 0, 0, &[1, 2]).expect("p0")).unwrap();
         let p1 = parse_packet(&encode_packet(cmd::MODEL, 3, 1, 0, &[3, 4]).expect("p1")).unwrap();
         let mut reasm = Reassembler::new(cmd::MODEL);
-        assert_eq!(reasm.push(p0), Ok(PushOutcome::NeedMore));
+        assert_eq!(reasm.push(p0).expect("p0"), PushOutcome::NeedMore);
         assert_eq!(
-            reasm.push(p1),
-            Err(ReassembleError::InconsistentTotal {
-                expected: 2,
-                got: 3,
-            })
+            reasm.push(p1).expect_err("inconsistent").message(),
+            "inconsistent reply packet count (expected 2, got 3)"
         );
     }
 }

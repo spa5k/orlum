@@ -92,7 +92,7 @@ pub fn open(
                 row.min_firmware >> 4,
                 row.min_firmware & 0x0F
             ))
-            .with_reason("unsupported")
+            .with_reason(orlum_core::reason::UNSUPPORTED)
             .with_hint("update the board's Mystic Light firmware (MSI Center) first; nothing was written to it"));
         }
         Some(format!("{}.{}", version >> 4, version & 0x0F))

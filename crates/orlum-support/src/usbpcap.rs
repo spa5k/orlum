@@ -188,7 +188,8 @@ pub fn read_all_usbpcap_packets(path: &Path, keep_raw: bool) -> Result<Vec<UsbPc
         let mut packets = Vec::new();
         while let Some(res) = reader.next_block() {
             let (block, _) = res.map_err(|e| {
-                Error::invalid_params(format!("failed reading pcapng '{}': {e}", path.display()))
+                Error::invalid_params(format!("failed reading pcapng '{}'", path.display()))
+                    .with_source(e)
             })?;
             match block {
                 Block::InterfaceDescription(idb) => {
@@ -223,7 +224,8 @@ pub fn read_all_usbpcap_packets(path: &Path, keep_raw: bool) -> Result<Vec<UsbPc
         let mut packets = Vec::new();
         while let Some(res) = reader.next_packet() {
             let pkt = res.map_err(|e| {
-                Error::invalid_params(format!("failed reading pcap '{}': {e}", path.display()))
+                Error::invalid_params(format!("failed reading pcap '{}'", path.display()))
+                    .with_source(e)
             })?;
             let ts_ns = i128::try_from(pkt.timestamp().as_nanos()).unwrap_or(0);
             if let Some(parsed) = parse_usbpcap_packet(ts_ns, pkt.data(), keep_raw) {

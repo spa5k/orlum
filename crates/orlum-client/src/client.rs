@@ -92,7 +92,7 @@ impl Client {
                 "the daemon negotiated protocol version {}, but this client supports only {PROTOCOL_VERSION}",
                 hello.protocol
             ))
-            .with_reason("protocol_version")
+            .with_reason(orlum_core::reason::PROTOCOL_VERSION)
             .with_hint("install matching versions of the Orlum CLI and daemon"));
         }
         Ok(Self {
@@ -323,5 +323,5 @@ impl EventStream {
 
 fn decode<R: DeserializeOwned>(value: Value) -> Result<R> {
     serde_json::from_value(value)
-        .map_err(|e| Error::internal(format!("unexpected result shape from the daemon: {e}")))
+        .map_err(|e| Error::internal("unexpected result shape from the daemon").with_source(e))
 }
