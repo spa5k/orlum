@@ -47,7 +47,7 @@ use super::backend::{
 use super::guard::WritePolicy;
 use super::host::{Host, HostInfo, host_allowed};
 use super::xfer::{self, BlockLayout};
-use super::{Backend, PAWNIO_URL, REASON_PAWNIO_MISSING, REASON_PAWNIO_MODULES_MISSING};
+use super::{Backend, PAWNIO_URL};
 
 /// Module file of the Intel PCH SMBus host (`i2c-i801` equivalent).
 pub const MODULE_I801: &str = "SmbusI801.bin";
@@ -80,7 +80,7 @@ type FnClose = unsafe extern "system" fn(*mut c_void) -> i32;
 
 fn missing(message: impl Into<String>, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
-        .with_reason(REASON_PAWNIO_MISSING)
+        .with_reason(orlum_core::reason::PAWNIO_MISSING)
         .with_hint(hint)
 }
 
@@ -441,7 +441,7 @@ impl SystemLock for SmbusMutex {
             Err(Error::device_io(
                 "the SMBus is busy (another program holds Global\\Access_SMBUS.HTP.Method); nothing was sent",
             )
-            .with_reason("busy"))
+            .with_reason(orlum_core::reason::BUSY))
         }
     }
 
@@ -566,7 +566,7 @@ impl Backend for PawnIoBackend {
                 .map(|d| d.display().to_string())
                 .collect();
             return Err(Error::unsupported("the PawnIO SMBus modules were not found")
-                .with_reason(REASON_PAWNIO_MODULES_MISSING)
+                .with_reason(orlum_core::reason::PAWNIO_MODULES_MISSING)
                 .with_hint(format!(
                     "Copy {MODULE_PIIX4} (AMD) and/or {MODULE_I801} (Intel) from the PawnIO.Modules release (https://github.com/namazso/PawnIO.Modules/releases) into one of: {}. Orlum does not download them.",
                     searched.join("; ")
@@ -597,7 +597,7 @@ impl Backend for PawnIoBackend {
         if verified.is_empty() {
             return Err(refused.unwrap_or_else(|| {
                 Error::unsupported("no PawnIO SMBus module could be read")
-                    .with_reason(REASON_PAWNIO_MODULES_MISSING)
+                    .with_reason(orlum_core::reason::PAWNIO_MODULES_MISSING)
             }));
         }
         let lib = Arc::new(Lib::load(&dir)?);

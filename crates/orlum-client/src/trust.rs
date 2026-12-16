@@ -79,7 +79,7 @@ pub fn verify_pipe_server(pipe: RawHandle, instance: Option<&str>) -> Result<()>
 }
 
 fn untrusted(message: impl Into<String>) -> Error {
-    Error::permission_denied(message).with_reason("untrusted_server")
+    Error::permission_denied(message).with_reason(orlum_core::reason::UNTRUSTED_SERVER)
 }
 
 fn server_pid(pipe: RawHandle) -> Result<u32> {

@@ -120,7 +120,7 @@ pub fn check_descriptor(desc: &ReportDescriptor, id: &DeviceId) -> Result<()> {
     Err(Error::unsupported(format!(
         "{id}: collection ff02:0002 does not declare 20-byte input and output report 0x13"
     ))
-    .with_reason("unsupported")
+    .with_reason(orlum_core::reason::UNSUPPORTED)
     .with_hint(
         "This receiver appears to use a different report class (such as the 17-byte report 0x08 variant); nothing was written to it.",
     ))
@@ -176,7 +176,7 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
             "{} has no 20-byte report 0x13 collection on ff02:0002",
             h.id
         ))
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
     })?;
     let transport = super::open_device(h, iface, "BY relay")?;
     let desc_bytes = transport.report_descriptor().map_err(|e| {
@@ -185,7 +185,7 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
             h.id,
             e.message()
         ))
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
         .with_hint(
             "Orlum refuses to write BY relay frames without confirming the collection declares 20-byte report 0x13.",
         )

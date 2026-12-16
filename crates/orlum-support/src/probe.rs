@@ -122,7 +122,7 @@ pub fn run_probe(
         return Err(Error::invalid_params(
             "refusing to read reports from the device without both `--read-reports` and `--yes`",
         )
-        .with_reason("consent_required")
+        .with_reason(orlum_core::reason::CONSENT_REQUIRED)
         .with_hint(
             "Pass `--read-reports --yes` to allow read-only HID GET_FEATURE / GET_INPUT requests \
              for report IDs declared in the descriptor (at most once per id, <= 10/s; never sends SET or output reports).",

@@ -12,13 +12,6 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::params::ParamValue;
 
-/// Error reason: the property cannot be written.
-pub const REASON_READ_ONLY: &str = "read_only";
-/// Error reason: a value is outside the descriptor's range, step or options.
-pub const REASON_OUT_OF_RANGE: &str = "out_of_range";
-/// Error reason: no matched device has the property (`not_found`).
-pub const REASON_UNKNOWN_PROPERTY: &str = "unknown_property";
-
 /// Well-known property ids from `openspec/config.yaml` ("Properties"). Drivers use these when
 /// the meaning matches and may add others under the same group prefixes.
 pub mod ids {
@@ -435,7 +428,7 @@ impl PropertySpec {
                 "property '{}' ({}) is read-only",
                 self.id, self.label
             ))
-            .with_reason(REASON_READ_ONLY)
+            .with_reason(crate::reason::READ_ONLY)
             .with_hint("Only properties with access `read_write` can be set."));
         }
         self.check_value(value)
@@ -453,7 +446,7 @@ impl PropertySpec {
         };
         let out_of_range = |what: String| {
             Error::invalid_params(format!("property '{}': {what}", self.id))
-                .with_reason(REASON_OUT_OF_RANGE)
+                .with_reason(crate::reason::OUT_OF_RANGE)
                 .with_hint(format!("{} accepts {}.", self.id, self.accepted()))
         };
         match (self.kind, &value) {

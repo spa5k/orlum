@@ -360,7 +360,7 @@ impl TwinklyDevice {
                 "Twinkly at {} has {} LEDs, more than version 1 frames can carry",
                 c.host, g.leds
             ))
-            .with_reason("unsupported"));
+            .with_reason(orlum_core::reason::UNSUPPORTED));
         }
         if let Some(mac) = &g.mac {
             c.record_mac(mac);

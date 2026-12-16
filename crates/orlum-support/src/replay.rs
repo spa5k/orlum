@@ -260,7 +260,7 @@ where
         return Err(Error::invalid_params(
             "refusing to replay captured reports without both `--accept-risk` and `--yes`",
         )
-        .with_reason("consent_required")
+        .with_reason(orlum_core::reason::CONSENT_REQUIRED)
         .with_hint(
             "Pass `--confirm-device <vid4>:<pid4> --accept-risk --yes` to replay byte-identical \
              host-to-device reports captured under this `normal` mark.",

@@ -225,7 +225,7 @@ fn hint(state: BridgeState) -> String {
 
 fn not_running() -> Error {
     Error::device_io("Logitech G HUB does not accept LED SDK clients (LogiLedInit failed)")
-        .with_reason("app_not_running")
+        .with_reason(orlum_core::reason::APP_NOT_RUNNING)
         .with_hint(
             "Start Logitech G HUB and keep it running, and allow programs to control lighting (LIGHTSYNC SDK) in its settings; the bridge retries on its own.",
         )
@@ -435,7 +435,7 @@ impl SdkBackend for Logitech {
 fn load_api() -> Result<Box<dyn LedApi>> {
     Err(
         Error::unsupported("the Logitech LED SDK exists only on Windows")
-            .with_reason("app_missing")
+            .with_reason(orlum_core::reason::APP_MISSING)
             .with_hint(hint(BridgeState::AppMissing)),
     )
 }
@@ -444,11 +444,11 @@ fn load_api() -> Result<Box<dyn LedApi>> {
 fn load_api() -> Result<Box<dyn LedApi>> {
     let path = ffi::engine_path().ok_or_else(|| {
         Error::not_found("the Logitech LED SDK engine is not registered")
-            .with_reason("app_missing")
+            .with_reason(orlum_core::reason::APP_MISSING)
             .with_hint(hint(BridgeState::AppMissing))
     })?;
     let api = ffi::DllApi::load(&path).map_err(|e| {
-        if e.reason() == Some("app_missing") {
+        if e.reason() == Some(orlum_core::reason::APP_MISSING) {
             e.with_hint(hint(BridgeState::AppMissing))
         } else {
             e
@@ -780,7 +780,7 @@ mod tests {
     fn missing_library_is_app_missing() {
         fn missing() -> Result<Box<dyn LedApi>> {
             Err(Error::not_found("no engine")
-                .with_reason("app_missing")
+                .with_reason(orlum_core::reason::APP_MISSING)
                 .with_hint(hint(BridgeState::AppMissing)))
         }
         let mut b = Logitech::new(missing, Duration::ZERO);

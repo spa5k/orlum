@@ -25,17 +25,6 @@ pub struct HueBridge {
     pub paired: bool,
 }
 
-/// `error.data.reason` values of the `hue.*` methods. Clients branch on these.
-pub mod hue_reasons {
-    /// `hue.pair`: the bridge's link button was not pressed (`permission_denied`). Each
-    /// call is one attempt; retry about once per second.
-    pub const LINK_BUTTON: &str = "link_button_not_pressed";
-    /// `not_found`: no bridge was found, or the bridge named by id is not known.
-    pub const NO_BRIDGE: &str = "no_bridge";
-    /// `invalid_params`: `hue.pair` named no bridge and several unpaired ones were found.
-    pub const AMBIGUOUS: &str = "ambiguous_bridge";
-}
-
 /// Parameters for `hue.discover`. `timeout_ms` defaults to 3000 and is clamped to 500..=10000.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HueDiscoverParams {
@@ -98,7 +87,7 @@ pub fn find_hue_bridge<'a>(
     hue_bridge_by_id(bridges, bridge_id).ok_or_else(|| {
         let wanted = bridge_id.trim();
         Error::not_found(format!("no Hue bridge with id '{wanted}' was found"))
-            .with_reason(hue_reasons::NO_BRIDGE)
+            .with_reason(orlum_core::reason::NO_BRIDGE)
             .with_hint(
                 "Run `orlum hue discover` to look for bridges on the network, or pair by address (`--host <host>`).",
             )
@@ -140,7 +129,7 @@ pub fn select_unpaired_hue_bridge(bridges: &[HueBridge]) -> orlum_core::Result<&
                 )
             };
             Err(Error::not_found(message)
-                .with_reason(hue_reasons::NO_BRIDGE)
+                .with_reason(orlum_core::reason::NO_BRIDGE)
                 .with_hint(hint))
         }
         many => {
@@ -149,7 +138,7 @@ pub fn select_unpaired_hue_bridge(bridges: &[HueBridge]) -> orlum_core::Result<&
                 "found {} Hue bridges that are not paired yet",
                 many.len()
             ))
-            .with_reason(hue_reasons::AMBIGUOUS)
+            .with_reason(orlum_core::reason::AMBIGUOUS_BRIDGE)
             .with_hint(format!(
                 "Name the one to pair with `--host <host>` (or `--bridge <id>`): {}.",
                 hosts.join(", ")
@@ -423,17 +412,23 @@ mod tests {
 
         // The link-button refusal keeps its code, reason and hint on the wire.
         let err = Error::permission_denied("the link button was not pressed")
-            .with_reason(hue_reasons::LINK_BUTTON)
+            .with_reason(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
             .with_hint("Press the button on the bridge.");
         let wire = rpc_error_from(&err);
         assert_eq!(wire.code, -32003);
         assert_eq!(wire.data.code, ErrorCode::PermissionDenied);
-        assert_eq!(wire.data.reason.as_deref(), Some(hue_reasons::LINK_BUTTON));
+        assert_eq!(
+            wire.data.reason.as_deref(),
+            Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
+        );
         assert_eq!(
             wire.data.hint.as_deref(),
             Some("Press the button on the bridge.")
         );
-        assert_eq!(wire.into_error().reason(), Some(hue_reasons::LINK_BUTTON));
+        assert_eq!(
+            wire.into_error().reason(),
+            Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
+        );
     }
 
     #[test]
@@ -472,7 +467,7 @@ mod tests {
         for bridges in [&[][..], &[a.clone(), a.clone()][..]] {
             let err = select_unpaired_hue_bridge(bridges).expect_err("nothing to pair");
             assert_eq!(err.code(), ErrorCode::NotFound);
-            assert_eq!(err.reason(), Some(hue_reasons::NO_BRIDGE));
+            assert_eq!(err.reason(), Some(orlum_core::reason::NO_BRIDGE));
         }
         let err = select_unpaired_hue_bridge(std::slice::from_ref(&a)).expect_err("already paired");
         assert!(
@@ -484,7 +479,7 @@ mod tests {
         // Several: the hint lists their hosts and only theirs.
         let err = select_unpaired_hue_bridge(&[a.clone(), b.clone(), c]).expect_err("ambiguous");
         assert_eq!(err.code(), ErrorCode::InvalidParams);
-        assert_eq!(err.reason(), Some(hue_reasons::AMBIGUOUS));
+        assert_eq!(err.reason(), Some(orlum_core::reason::AMBIGUOUS_BRIDGE));
         let hint = err.hint().expect("a hint");
         assert!(
             hint.contains("192.168.1.3") && hint.contains("192.168.1.4"),
@@ -501,7 +496,7 @@ mod tests {
             find_hue_bridge(std::slice::from_ref(&a), "dddddddddddddddd").expect_err("unknown");
         assert_eq!(
             (err.code(), err.reason()),
-            (ErrorCode::NotFound, Some(hue_reasons::NO_BRIDGE))
+            (ErrorCode::NotFound, Some(orlum_core::reason::NO_BRIDGE))
         );
     }
 }

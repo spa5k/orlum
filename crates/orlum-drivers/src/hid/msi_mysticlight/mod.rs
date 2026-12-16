@@ -72,7 +72,7 @@ impl Detector for MysticLightDetector {
 
 fn unsupported(message: String, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
         .with_hint(hint)
 }
 

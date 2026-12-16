@@ -251,7 +251,7 @@ pub fn plan_capture_start(
         return Err(Error::unsupported(
             "USBPcap is not installed on this machine",
         )
-        .with_reason("usbpcap_not_installed")
+        .with_reason(orlum_core::reason::USBPCAP_NOT_INSTALLED)
         .with_hint(format!(
             "Install USBPcap (bundled with Wireshark), or capture manually in Wireshark and import it with `orlum support capture import {session_id} <file.pcapng>`."
         )));
@@ -261,7 +261,7 @@ pub fn plan_capture_start(
         return Err(Error::permission_denied(
             "starting a USBPcap capture requires an elevated (Administrator) terminal",
         )
-        .with_reason("not_elevated")
+        .with_reason(orlum_core::reason::NOT_ELEVATED)
         .with_hint(format!(
             "Reopen a terminal as Administrator and re-run `orlum support capture start {session_id}`, or record in Wireshark and import with `orlum support capture import {session_id} <file.pcapng>`."
         )));

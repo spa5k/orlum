@@ -128,6 +128,6 @@ fn is_elevated() -> bool {
 /// The error shown when the daemon does not know bridges.
 pub fn too_old() -> Error {
     Error::unsupported("the Orlum service is older than this bridge host")
-        .with_reason("bridge_daemon_too_old")
+        .with_reason(orlum_core::reason::BRIDGE_DAEMON_TOO_OLD)
         .with_hint("Update the Orlum service (`orlumd install --force` from the same release as this `orlum.exe`).")
 }

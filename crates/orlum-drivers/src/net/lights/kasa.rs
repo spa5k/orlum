@@ -203,7 +203,7 @@ pub fn klap_only(host: &str) -> Error {
     Error::unsupported(format!(
         "the TP-Link device at {host} does not accept the legacy protocol on port 9999"
     ))
-    .with_reason("unsupported")
+    .with_reason(orlum_core::reason::UNSUPPORTED)
     .with_hint(
         "Newer Kasa firmware (KLAP) and Tapo devices only accept commands signed with a TP-Link \
          cloud account. Orlum does not use account credentials, so these devices are not \
@@ -278,7 +278,7 @@ impl KasaDevice {
                 "the Kasa device at {} is not a colour light",
                 c.host
             ))
-            .with_reason("unsupported")
+            .with_reason(orlum_core::reason::UNSUPPORTED)
             .with_hint("Orlum drives Kasa colour bulbs and light strips only."));
         };
         if let Some(mac) = &si.mac {

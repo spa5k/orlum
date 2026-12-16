@@ -51,11 +51,11 @@ fn hint_for(err: &Error, topic: Topic) -> String {
     let own = err.hint().map(str::to_owned);
     match err.code() {
         ErrorCode::DaemonUnavailable => match err.reason() {
-            Some("timeout") => "The Orlum service is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start` from an elevated prompt.".to_owned(),
-            Some("busy") => own.unwrap_or_else(|| "The service is busy; retry in a moment.".into()),
+            Some(orlum_core::reason::TIMEOUT) => "The Orlum service is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start` from an elevated prompt.".to_owned(),
+            Some(orlum_core::reason::BUSY) => own.unwrap_or_else(|| "The service is busy; retry in a moment.".into()),
             _ => DAEMON_UNAVAILABLE_HINT.to_owned(),
         },
-        ErrorCode::PermissionDenied if err.reason() == Some("untrusted_server") => {
+        ErrorCode::PermissionDenied if err.reason() == Some(orlum_core::reason::UNTRUSTED_SERVER) => {
             UNTRUSTED_SERVER_HINT.to_owned()
         }
         ErrorCode::PermissionDenied => own.unwrap_or_else(|| {

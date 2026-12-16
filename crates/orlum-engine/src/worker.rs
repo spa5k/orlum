@@ -282,7 +282,7 @@ impl WorkerShared {
                 "command queue of device '{}' is full",
                 self.id
             ))
-            .with_reason("queue_full")
+            .with_reason(orlum_core::reason::QUEUE_FULL)
             .with_hint("The device is not keeping up; retry later.")),
             Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
                 "worker of device '{}' has stopped",
@@ -391,7 +391,7 @@ impl WorkerShared {
                 "command queue of device '{}' is full",
                 self.id
             ))
-            .with_reason("queue_full")
+            .with_reason(orlum_core::reason::QUEUE_FULL)
             .with_hint("The device is not keeping up; retry later.")),
             Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
                 "worker of device '{}' has stopped",
@@ -412,7 +412,7 @@ impl WorkerShared {
                 "command queue of device '{}' is full",
                 self.id
             ))
-            .with_reason("queue_full")
+            .with_reason(orlum_core::reason::QUEUE_FULL)
             .with_hint("The device is not keeping up; retry later.")),
             Err(TrySendError::Disconnected(_)) => Err(Error::device_io(format!(
                 "worker of device '{}' has stopped",
@@ -861,7 +861,7 @@ impl Worker {
                 "device '{}' is not available",
                 self.ctx.shared.id
             ))
-            .with_reason("offline"));
+            .with_reason(orlum_core::reason::OFFLINE));
         };
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         match dev.read_properties(&refs) {
@@ -890,7 +890,7 @@ impl Worker {
                 "device '{}' is not available",
                 self.ctx.shared.id
             ))
-            .with_reason("offline"));
+            .with_reason(orlum_core::reason::OFFLINE));
         };
         dev.write_properties(&values)?;
         tracing::info!(

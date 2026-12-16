@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use super::clip::{BridgeConfig, Clip, HTTP_TIMEOUT, NetOpts, resolve_private};
 use super::keystore::{Secret, StoredBridge, normalize_bridge_id, valid_client_key};
-use super::{BridgeInfo, DRIVER, HueConfig, KeyStore, REASON_LINK_BUTTON, REASON_NO_BRIDGE};
+use super::{BridgeInfo, DRIVER, HueConfig, KeyStore};
 use crate::net::lights::BUS;
 
 /// mDNS service of Hue bridges.
@@ -206,7 +206,7 @@ pub(crate) fn parse_pair_response(host: &str, v: &Value) -> Result<(Secret, Opti
             return Err(Error::permission_denied(format!(
                 "the Hue bridge at {host} wants its link button pressed before it pairs"
             ))
-            .with_reason(REASON_LINK_BUTTON)
+            .with_reason(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
             .with_hint(
                 "Press the round link button on top of the Hue bridge, then run the pairing \
                  command again within 30 seconds.",
@@ -255,7 +255,7 @@ pub(crate) fn pair_with(
     let config = clip.config().map_err(|e| {
         if e.code() == orlum_core::ErrorCode::DeviceIo {
             Error::not_found(format!("no Hue bridge answers at {host}: {}", e.message()))
-                .with_reason(REASON_NO_BRIDGE)
+                .with_reason(orlum_core::reason::NO_BRIDGE)
                 .with_hint(
                     "Check the bridge's address in the Hue app (Settings > Bridges) and that \
                      this computer is on the same network.",

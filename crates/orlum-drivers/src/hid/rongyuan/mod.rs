@@ -375,14 +375,14 @@ fn open_hid(h: &HidCandidate, config: &RongyuanConfig) -> Result<Box<dyn Device>
             "{}: {:04x}:{:04x} is not in the Rongyuan device table",
             h.id, h.vid, h.pid
         ))
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
     })?;
     let iface = vendor_interface(h).ok_or_else(|| {
         Error::unsupported(format!(
             "{} has no Rongyuan vendor collection (0xFFFF:0x0002)",
             h.id
         ))
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
     })?;
     let transport = super::open_device(h, iface, "Rongyuan")?;
     match transport.report_descriptor() {
@@ -393,7 +393,7 @@ fn open_hid(h: &HidCandidate, config: &RongyuanConfig) -> Result<Box<dyn Device>
                     "{}: vendor collection does not declare a 64-byte feature report (id 0)",
                     h.id
                 ))
-                .with_reason("unsupported")
+                .with_reason(orlum_core::reason::UNSUPPORTED)
                 .with_hint(
                     "the 0xFFFF:0x0002 collection lacks a 64-byte feature report; nothing was sent",
                 ));

@@ -13,7 +13,7 @@ use clap::{Args, Subcommand};
 use orlum_client::Client;
 use orlum_core::{Error, Result};
 use orlum_proto::types::{
-    HueBridge, HueDiscoverParams, HuePairParams, HuePairResult, find_hue_bridge, hue_reasons,
+    HueBridge, HueDiscoverParams, HuePairParams, HuePairResult, find_hue_bridge,
     select_unpaired_hue_bridge,
 };
 
@@ -82,7 +82,7 @@ pub fn check(args: &HueArgs) -> Result<()> {
             }
             if !yes {
                 return Err(Error::invalid_params("refusing to forget a Hue bridge without --yes")
-                    .with_reason("consent_required")
+                    .with_reason(orlum_core::reason::CONSENT_REQUIRED)
                     .with_hint(
                         "Re-run with --yes. Orlum then needs a new pairing (`orlum hue pair`) before it controls this bridge again.",
                     ));
@@ -166,7 +166,7 @@ async fn pair(
             Ok(result) => return emit_pair(&result, out),
             // Every other failure (no bridge, ambiguity, a daemon that cannot be reached)
             // ends the command at once.
-            Err(e) if e.reason() == Some(hue_reasons::LINK_BUTTON) => {
+            Err(e) if e.reason() == Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED) => {
                 let next = began.checked_add(RETRY_INTERVAL).unwrap_or(began);
                 let wake = match deadline {
                     Some(d) if next < d => next,
@@ -192,7 +192,10 @@ fn gave_up(e: Error, wait: u64) -> Error {
         hint = format!("{own} {hint}");
     }
     Error::new(e.code(), e.message())
-        .with_reason(e.reason().unwrap_or(hue_reasons::LINK_BUTTON))
+        .with_reason(
+            e.reason()
+                .unwrap_or(orlum_core::reason::LINK_BUTTON_NOT_PRESSED),
+        )
         .with_hint(hint)
 }
 

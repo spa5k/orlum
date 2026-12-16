@@ -269,7 +269,7 @@ pub fn submit_report_open(
     if !yes {
         return Err(
             Error::invalid_params("refusing to open a browser to submit a report without --yes")
-                .with_reason("consent_required")
+                .with_reason(orlum_core::reason::CONSENT_REQUIRED)
                 .with_hint(
                     "Pass `--open --yes` after reviewing and approving the bundle to open the prefilled GitHub issue page.",
                 ),
@@ -320,7 +320,7 @@ pub fn submit_report_gh(
     if !yes {
         return Err(
             Error::invalid_params("refusing to create a GitHub issue with `gh` without --yes")
-                .with_reason("consent_required")
+                .with_reason(orlum_core::reason::CONSENT_REQUIRED)
                 .with_hint(
                     "Pass `--gh --yes` after reviewing and approving the bundle to create the issue via GitHub CLI.",
                 ),

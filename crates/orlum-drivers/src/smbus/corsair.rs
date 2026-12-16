@@ -19,8 +19,8 @@ use orlum_core::{
 
 use super::guard::Guard;
 use super::host::Host;
+use super::mode_at;
 use super::probe::corsair_signature;
-use super::{REASON_SIGNATURE_MISMATCH, mode_at};
 use crate::i2c::I2cBus;
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
@@ -132,7 +132,7 @@ pub fn open(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result
             return Err(Error::unsupported(format!(
                 "no Corsair Vengeance RGB controller at 0x{addr:02x} any more"
             ))
-            .with_reason(REASON_SIGNATURE_MISMATCH));
+            .with_reason(orlum_core::reason::SIGNATURE_MISMATCH));
         }
     }
     let info = DeviceInfo::new(

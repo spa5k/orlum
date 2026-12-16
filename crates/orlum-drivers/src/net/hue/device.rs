@@ -33,7 +33,7 @@ pub const AREA_KEEPALIVE: Duration = Duration::from_millis(100);
 pub const LIGHT_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 
 fn with_repair_hint(e: Error) -> Error {
-    if e.reason() == Some("access_denied") && e.hint().is_none() {
+    if e.reason() == Some(orlum_core::reason::ACCESS_DENIED) && e.hint().is_none() {
         e.with_hint(REPAIR_HINT)
     } else {
         e
@@ -103,7 +103,7 @@ impl AreaDevice {
             return Err(Error::unsupported(
                 "the Hue bridge was paired without a client key; streaming is not available",
             )
-            .with_reason("unsupported")
+            .with_reason(orlum_core::reason::UNSUPPORTED)
             .with_hint(REPAIR_HINT));
         }
         let info = DeviceInfo::new(
@@ -173,7 +173,7 @@ impl AreaDevice {
                     "cannot open a UDP socket to the Hue bridge at {}: {e}",
                     self.bridge.ip
                 ))
-                .with_reason("offline")
+                .with_reason(orlum_core::reason::OFFLINE)
             })?;
         match DtlsClient::connect(
             socket,
