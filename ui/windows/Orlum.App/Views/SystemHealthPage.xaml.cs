@@ -169,6 +169,16 @@ public sealed partial class SystemHealthPage : ShellPage
         UpdateReadings();
     }
 
+    /// <summary>Going to a part (search, or "Readings over time" on the graphics card page) also opens its chart.</summary>
+    public override bool NavigateToSection(string section)
+    {
+        if (_parts.FirstOrDefault(p => p.Key == section) is { Row: { } row })
+        {
+            row.IsExpanded = true;
+        }
+        return base.NavigateToSection(section);
+    }
+
     // ------------------------------------------------------------------ store & property events
 
     private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e)
