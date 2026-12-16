@@ -15,15 +15,15 @@ Open-source RGB lighting control, written in Rust. Orlum was formerly called Lig
 
 The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 
-![Home: a greeting, the Lights switch and one tile per device, with the scene switcher at the bottom of the sidebar](docs/images/ui-home.png)
+![Home: what your lights are doing, the scene, brightness for every light and your devices](docs/images/ui-home.png)
 
-| Mouse | Lighting |
+| Keyboard | Mouse |
 | --- | --- |
-| ![Mouse page: a picture of the mouse with what each button does, then the button, pointer and lighting settings](docs/images/ui-device.png) | ![Lighting page: one look for every device, or a different one per device, with effect settings and brightness](docs/images/ui-lighting.png) |
-| **Scenes** | **System health** |
-| ![Scenes page: saved scenes with a preview of their colours; the current one is marked "On now"](docs/images/ui-scenes.png) | ![System health page: temperature, load and fan readings, each with a chart of the last minute](docs/images/ui-system-health.png) |
-| **Settings** | |
-| ![Settings page: start with Windows, keep running in the tray, theme, notifications and service details](docs/images/ui-settings.png) | |
+| ![Keyboard page: the keyboard drawn key by key in its live colours, then its lighting settings](docs/images/ui-keyboard.png) | ![Mouse page: a picture of the mouse beside one row per button, then the pointer and lighting settings](docs/images/ui-device.png) |
+| **Lighting** | **Scenes** |
+| ![Lighting page: a tile for all devices and one per device in its live colours, then brightness and the effect](docs/images/ui-lighting.png) | ![Scenes page: the current scene on top, then your scenes as tiles in their colours](docs/images/ui-scenes.png) |
+| **System** | **Settings** |
+| ![System page: how the PC is doing in words, then load, temperature and fans, each with a chart](docs/images/ui-system.png) | ![Settings page: theme, start with Windows, keep running in the tray, notifications and service details](docs/images/ui-settings.png) |
 
 ## Install
 
@@ -96,19 +96,19 @@ The folder where you unzip the release does not matter (unzipping into `Download
 
 ## Windows app
 
-Orlum includes a native WinUI 3 desktop app (`Orlum.UI.exe`). The sidebar only lists what you have:
+Orlum includes a native WinUI 3 desktop app (`Orlum.UI.exe`) that looks and works like Windows 11 Settings. It uses your Windows accent colour and light or dark mode.
 
-- **Home:** a greeting, how many devices are connected, a **Lights** switch for everything, and one tile per device.
-- **Devices** (Mouse, Keyboard, Headset, Microphone, Graphics card, and one item per other kind such as Memory or Light strip): a picture of the device with its current values, then its settings (buttons, pointer, sound, battery, power) and its lighting. Several devices of one kind share a page with a device picker.
-- **This PC:** **Cooling & lights** (motherboard, coolers, fan hubs and their light strips) and **System health** (temperatures, load and fans, each with a chart of the last minute).
-- **Lighting:** one colour or effect for every device, or turn off **Sync all devices** to give each its own.
-- **Scenes:** saved looks for all your lights. Switch, save, rename, pick an icon, reorder (drag, or Alt+Up / Alt+Down) and delete. With no scenes yet, it offers starter scenes.
-- **Add a device:** look again for devices, see apps that get in the way, and what to do when a device isn't listed.
-- **Settings:** theme, **Start with Windows**, **Keep running in the tray**, notifications (low battery, device disconnected), service details and artwork credits.
+- **Home:** what your lights are doing, anything that needs attention, the scene, brightness for every light, and your devices.
+- **Devices:** everything connected. Each kind of device has its own page: a keyboard you paint key by key, a mouse with a setting beside each button, a headset's microphone and battery, a graphics card's temperature and fans, a motherboard's light connectors, memory stick by stick, a light strip in its live colours. Only what the device can do is shown.
+- **Add a device** (on Devices): look again for devices, see apps that get in the way, and what to do when a device isn't listed.
+- **Lighting:** one look for all devices, or pick a device to give it its own.
+- **Scenes:** saved looks for all your lights. Switch, save, update, rename, pick an icon, reorder (drag, or Alt+arrow keys) and delete. With no scenes yet, it offers starter scenes.
+- **System:** how warm and busy the PC is, with a chart of the last minutes for each reading.
+- **Settings:** theme, **Start with Windows**, **Keep running in the tray**, notifications (low battery, device disconnected), and service details and picture credits under **About**.
 
-The **scene switcher** at the bottom of the sidebar shows the current scene; click it, or press Ctrl+Shift+S, to switch to another or save the current lighting as a new scene. Ctrl+E searches every page and setting. The notification-area icon lists your scenes and has **Turn all lights off**; with **Keep running in the tray** on, closing the window keeps the app running there.
+Ctrl+E searches every page and setting. Ctrl+Shift+S goes to your scenes. The notification-area icon lists your scenes and has **Turn all lights off**; with **Keep running in the tray** on, closing the window keeps the app running there.
 
-The app shows how many lights each strip has but does not change it. If a strip has more or fewer lights than Orlum thinks (colours and effects don't line up), set the count from a terminal, elevated when Orlum runs as a service (**Cooling & lights → Wrong number of lights?** shows the command with your device and zone filled in):
+The app shows how many lights each strip has but does not change it. If a strip has more or fewer lights than Orlum thinks (colours and effects don't line up), set the count from a terminal, elevated when Orlum runs as a service (**Wrong number of lights?** on the strip's or motherboard's page shows the command with your device and zone filled in):
 
 ```pwsh
 orlum devices                                   # find the device id
