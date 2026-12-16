@@ -361,11 +361,4 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
     </Style>
-    <Style x:Key="OrlumGalleryTileItemStyle" TargetType="GridViewItem">
-        <Setter Property="Margin" Value="0,0,8,8" />
-        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
-    </Style>
 </ResourceDictionary>

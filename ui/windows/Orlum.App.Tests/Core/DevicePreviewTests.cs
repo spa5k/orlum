@@ -62,6 +62,7 @@ public sealed class DevicePreviewTests
     [Theory]
     [InlineData("#000000", "Off")]
     [InlineData("#ffffff", "White")]
+    [InlineData("#b0b0b0", "White")]
     [InlineData("#ff0000", "Red")]
     [InlineData("#0000ff", "Blue")]
     [InlineData("#00ff00", "Green")]

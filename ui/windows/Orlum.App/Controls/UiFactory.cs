@@ -189,24 +189,6 @@ public static class UiFactory
         return b;
     }
 
-    /// <summary>A filled round colour button (the lighting pages' quick colours).</summary>
-    public static Button FlatSwatch(string name, string hex, Action onClick)
-    {
-        var b = new Button
-        {
-            Width = 28,
-            Height = 28,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(14),
-            Background = new SolidColorBrush(Hex(hex)),
-        };
-        ThemeBrushes.Bind(b, Control.BorderBrushProperty, Res.Brush.CardStroke);
-        AutomationProperties.SetName(b, name);
-        ToolTipService.SetToolTip(b, name);
-        b.Click += (_, _) => onClick();
-        return b;
-    }
-
     /// <summary>Ring the swatch whose colour is <paramref name="current"/> (none when null) and say "In use".</summary>
     public static void MarkSwatches(IEnumerable<Button> swatches, string? current, FrameworkElement themeRoot)
     {
