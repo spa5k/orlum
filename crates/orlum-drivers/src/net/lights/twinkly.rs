@@ -52,23 +52,15 @@ pub struct UreqTwinklyHttp {
 
 impl UreqTwinklyHttp {
     pub fn new() -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(HTTP_TIMEOUT))
-            .http_status_as_error(true)
-            .build();
         Self {
-            agent: config.into(),
+            agent: crate::net::http_util::agent(HTTP_TIMEOUT),
         }
     }
 
     fn map_err(host: &str, err: ureq::Error) -> Error {
         match err {
-            ureq::Error::StatusCode(code @ (401 | 403)) => Error::permission_denied(format!(
-                "Twinkly at {host} refused the request (HTTP {code})"
-            ))
-            .with_reason("access_denied"),
             ureq::Error::StatusCode(code) => {
-                Error::device_io(format!("Twinkly at {host} returned HTTP status {code}"))
+                crate::net::http_util::auth_status_error(&format!("Twinkly at {host}"), code)
             }
             other => offline(Vendor::Twinkly, host, other),
         }

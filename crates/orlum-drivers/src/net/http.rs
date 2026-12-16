@@ -145,11 +145,8 @@ impl UreqWledHttp {
 
     /// Construct a new HTTP client with a custom timeout.
     pub fn with_timeout(timeout: Duration) -> Self {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(timeout))
-            .build();
         Self {
-            agent: config.into(),
+            agent: super::http_util::agent(timeout),
         }
     }
 
@@ -207,7 +204,7 @@ impl WledHttp for UreqWledHttp {
 fn map_ureq_error(host: &str, err: ureq::Error) -> Error {
     match err {
         ureq::Error::StatusCode(code) => {
-            Error::device_io(format!("WLED at {host} returned HTTP status {code}"))
+            super::http_util::status_error(&format!("WLED at {host}"), code)
         }
         other => offline_error(host, other),
     }

@@ -16,7 +16,6 @@ pub mod govee;
 pub mod http;
 pub mod kasa;
 pub mod lifx;
-mod mdns;
 pub mod nanoleaf;
 #[cfg(test)]
 mod tests;
@@ -347,6 +346,44 @@ impl LightTable {
 /// Something that keeps a discovery running until dropped.
 pub(crate) trait Discovery: Send + Sync {}
 
+impl Discovery for crate::net::mdns::Browse {}
+
+/// Browse `service` over mDNS and add what `extract` accepts to `table`.
+fn start_mdns(
+    service: &'static str,
+    table: Arc<LightTable>,
+    notifier: NotifierSlot,
+    extract: fn(&mdns_sd::ResolvedService) -> Option<Found>,
+) -> Option<Box<dyn Discovery>> {
+    let driver = table.vendor.name();
+    let browse = crate::net::mdns::browse(service, BUS, driver, move |event| {
+        let mdns_sd::ServiceEvent::ServiceResolved(resolved) = event else {
+            return;
+        };
+        match extract(&resolved) {
+            Some(found) => {
+                tracing::debug!(
+                    bus = BUS,
+                    driver,
+                    host = %found.host,
+                    mac = %found.mac,
+                    "discovered network light"
+                );
+                if table.upsert(found) {
+                    notify(&notifier);
+                }
+            }
+            None => tracing::debug!(
+                bus = BUS,
+                driver,
+                service = %resolved.get_fullname(),
+                "ignoring mDNS service"
+            ),
+        }
+    })?;
+    Some(Box::new(browse))
+}
+
 struct VendorLights {
     table: Arc<LightTable>,
     _discovery: Option<Box<dyn Discovery>>,
@@ -367,26 +404,25 @@ impl Lights {
                 continue;
             }
             let table = LightTable::from_config(vendor, c);
-            let discovery = if c.discovery
-                && gate.allows_named(vendor.name(), Stability::Experimental)
-            {
-                let n = Arc::clone(notifier);
-                let t = Arc::clone(&table);
-                match vendor {
-                    Vendor::Govee => govee::start_discovery(t, n),
-                    Vendor::Elgato => mdns::start(elgato::MDNS_SERVICE, t, n, elgato::from_mdns),
-                    Vendor::Nanoleaf => {
-                        mdns::start(nanoleaf::MDNS_SERVICE, t, n, nanoleaf::from_mdns)
+            let discovery =
+                if c.discovery && gate.allows_named(vendor.name(), Stability::Experimental) {
+                    let n = Arc::clone(notifier);
+                    let t = Arc::clone(&table);
+                    match vendor {
+                        Vendor::Govee => govee::start_discovery(t, n),
+                        Vendor::Elgato => start_mdns(elgato::MDNS_SERVICE, t, n, elgato::from_mdns),
+                        Vendor::Nanoleaf => {
+                            start_mdns(nanoleaf::MDNS_SERVICE, t, n, nanoleaf::from_mdns)
+                        }
+                        Vendor::Lifx => lifx::start_discovery(t, n),
+                        Vendor::Wiz => wiz::start_discovery(t, n),
+                        Vendor::Yeelight => yeelight::start_discovery(t, n),
+                        Vendor::Kasa => kasa::start_discovery(t, n),
+                        Vendor::Twinkly => twinkly::start_discovery(t, n),
                     }
-                    Vendor::Lifx => lifx::start_discovery(t, n),
-                    Vendor::Wiz => wiz::start_discovery(t, n),
-                    Vendor::Yeelight => yeelight::start_discovery(t, n),
-                    Vendor::Kasa => kasa::start_discovery(t, n),
-                    Vendor::Twinkly => twinkly::start_discovery(t, n),
-                }
-            } else {
-                None
-            };
+                } else {
+                    None
+                };
             tracing::info!(
                 bus = BUS,
                 driver = vendor.name(),

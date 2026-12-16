@@ -12,7 +12,7 @@ use std::net::IpAddr;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent};
+use mdns_sd::{ResolvedService, ServiceEvent};
 use orlum_core::{Error, Result};
 use serde_json::{Value, json};
 
@@ -38,68 +38,22 @@ pub(crate) struct MdnsBridge {
 }
 
 pub(crate) fn from_mdns(r: &ResolvedService) -> Option<MdnsBridge> {
-    let ip = r
-        .get_addresses_v4()
-        .into_iter()
-        .min()
-        .map(IpAddr::V4)
-        .or_else(|| {
-            r.get_addresses()
-                .iter()
-                .next()
-                .map(mdns_sd::ScopedIp::to_ip_addr)
-        })?;
+    let ip = crate::net::mdns::address_of(r)?;
     let bridge_id = r
         .get_property_val_str("bridgeid")
         .and_then(normalize_bridge_id);
     Some(MdnsBridge { ip, bridge_id })
 }
 
-/// Keeps an mDNS browse running; shuts the daemon down on drop.
-pub(crate) struct MdnsWatch {
-    daemon: ServiceDaemon,
-}
-
-impl Drop for MdnsWatch {
-    fn drop(&mut self) {
-        let _ = self.daemon.shutdown();
-    }
-}
-
 /// Browse `_hue._tcp` and call `on_found` for every resolved bridge, on a thread.
-pub(crate) fn watch(on_found: Box<dyn Fn(MdnsBridge) + Send>) -> Option<MdnsWatch> {
-    let daemon = match ServiceDaemon::new() {
-        Ok(d) => d,
-        Err(err) => {
-            tracing::warn!(bus = BUS, driver = DRIVER, %err, "failed to start mDNS daemon; Hue discovery off");
-            return None;
+pub(crate) fn watch(on_found: Box<dyn Fn(MdnsBridge) + Send>) -> Option<crate::net::mdns::Browse> {
+    crate::net::mdns::browse(MDNS_SERVICE, BUS, DRIVER, move |event| {
+        if let ServiceEvent::ServiceResolved(r) = event
+            && let Some(found) = from_mdns(&r)
+        {
+            on_found(found);
         }
-    };
-    let receiver = match daemon.browse(MDNS_SERVICE) {
-        Ok(rx) => rx,
-        Err(err) => {
-            tracing::warn!(bus = BUS, driver = DRIVER, %err, "failed to browse for Hue bridges");
-            let _ = daemon.shutdown();
-            return None;
-        }
-    };
-    let spawned = std::thread::Builder::new()
-        .name("orlum-hue-mdns".to_owned())
-        .spawn(move || {
-            while let Ok(event) = receiver.recv() {
-                if let ServiceEvent::ServiceResolved(r) = event
-                    && let Some(found) = from_mdns(&r)
-                {
-                    on_found(found);
-                }
-            }
-        });
-    if let Err(err) = spawned {
-        tracing::warn!(bus = BUS, driver = DRIVER, %err, "failed to spawn Hue mDNS thread");
-        let _ = daemon.shutdown();
-        return None;
-    }
-    Some(MdnsWatch { daemon })
+    })
 }
 
 /// Browse `_hue._tcp` for `duration`.
