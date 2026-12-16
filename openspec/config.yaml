@@ -176,7 +176,8 @@ context: |
 
   Device ids:
   - Format: "<bus>:<vid4>:<pid4>:<discriminator>" (lowercase hex).
-  - The discriminator is the serial if present. Otherwise it is a hash of the
+  - The discriminator is the serial if present (completed from the USB instance id when
+    the device returns only a part of it). Otherwise it is a hash of the
     container ID or USB port chain, with "#<n>" (n >= 2) for identical siblings.
   - Multiple HID interfaces of one physical device merge into one device.
   - Network devices: `net:0000:0000:<mac12>` when discovered, or

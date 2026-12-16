@@ -37,6 +37,24 @@ pub(crate) fn usable_serial(raw: Option<&str>) -> Option<String> {
     Some(s.to_owned())
 }
 
+/// The serial to identify a device by: `live`, or the one in its USB instance id when `live` is
+/// only a part of that. Some firmware drops a packet of its string descriptor now and then (MSI
+/// `0db0:0076` answers `240920A2` for `7E59240920A2`), and the device must keep its id.
+fn settled_serial(live: String, instance_id: &str) -> String {
+    match instance_id.rsplit_once('\\') {
+        // An `&` marks an id that Windows made up, not a serial.
+        Some((bus, whole))
+            if bus.to_ascii_uppercase().starts_with("USB\\")
+                && !whole.contains('&')
+                && whole.len() > live.len()
+                && whole.contains(&live) =>
+        {
+            whole.to_owned()
+        }
+        _ => live,
+    }
+}
+
 /// Enumerate and merge all present HID interfaces into candidates with stable ids.
 pub(crate) fn scan() -> Result<Vec<HidCandidate>> {
     let api =
@@ -270,10 +288,11 @@ fn merge(raws: Vec<RawInterface>) -> Vec<HidCandidate> {
         let physical = devnode::interface_instance_id(&raw.iface.path)
             .and_then(|id| devnode::locate(&id))
             .and_then(devnode::physical_device);
-        let (key, devinst) = match physical {
-            Some((dn, id)) => (id.to_ascii_uppercase(), Some(dn)),
-            None => (raw.iface.path.to_ascii_uppercase(), None),
+        let (instance_id, devinst) = match physical {
+            Some((dn, id)) => (id, Some(dn)),
+            None => (raw.iface.path.clone(), None),
         };
+        let key = instance_id.to_ascii_uppercase();
         let group = groups.entry(key.clone()).or_insert_with(|| Group {
             vid: raw.vid,
             pid: raw.pid,
@@ -285,7 +304,8 @@ fn merge(raws: Vec<RawInterface>) -> Vec<HidCandidate> {
             interfaces: Vec::new(),
         });
         if group.serial.is_none() {
-            group.serial = usable_serial(raw.serial.as_deref());
+            group.serial =
+                usable_serial(raw.serial.as_deref()).map(|live| settled_serial(live, &instance_id));
         }
         if group.manufacturer.is_none() {
             group.manufacturer = raw.manufacturer.filter(|s| !s.trim().is_empty());
@@ -362,4 +382,31 @@ fn merge(raws: Vec<RawInterface>) -> Vec<HidCandidate> {
     }
     out.sort_by_key(|c| c.id.to_string());
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::settled_serial;
+
+    #[test]
+    fn a_serial_that_was_read_in_part_is_completed_from_the_instance_id() {
+        let settle = |live: &str, id: &str| settled_serial(live.to_owned(), id);
+        let msi = r"USB\VID_0DB0&PID_0076\7E59240920A2";
+        assert_eq!(settle("240920A2", msi), "7E59240920A2");
+        assert_eq!(settle("7E592409", msi), "7E59240920A2");
+        assert_eq!(settle("7E59240920A2", msi), "7E59240920A2");
+    }
+
+    #[test]
+    fn any_other_serial_stays_as_the_device_reports_it() {
+        for (live, id) in [
+            ("12345678", r"USB\VID_0DB0&PID_0076\7E59240920A2"),
+            // Made up by Windows: no serial to compare with.
+            ("308493AA", r"USB\VID_0DB0&PID_CD0E\A&308493AA&0&17"),
+            ("240920A2", r"BTHLE\DEV_7E59\7E59240920A2"),
+            ("A2", "no instance id"),
+        ] {
+            assert_eq!(settled_serial(live.to_owned(), id), live);
+        }
+    }
 }
