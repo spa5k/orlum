@@ -1,6 +1,6 @@
 # Tasks
 
-Not started. The owner decides on the three questions in `design.md` first.
+Not started.
 
 ## 1. Drivers without a restart
 

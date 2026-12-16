@@ -1,6 +1,7 @@
 # Proposal
 
-> Status: proposed, waiting for the owner's decision. Nothing here is built.
+> Status: the owner agreed on 2026-12-16 to packs written by an agent and to keeping the
+> administrator step. Nothing here is built yet.
 
 ## Why
 

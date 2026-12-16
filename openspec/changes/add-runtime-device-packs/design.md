@@ -79,15 +79,18 @@ command with the administrator prompt.
 
 Recommendation: build step 1 and 2 together, then 3.
 
-## Decisions for the owner
+## Decisions
 
-1. **Is an agent-written pack allowed on a user's device at all?** The playbook forbids sending
-   anything but recorded reports. A pack goes beyond that: it sends the recorded layout with other
-   colors. Recommendation: yes, with a trial and the checks in D4.
-2. **Administrator step: keep it?** It is the only barrier between any program the user runs and
-   bytes sent to a device by LocalSystem. Recommendation: keep it.
-3. **Evidence: must a pack name a source?** `notes` is free text and cannot be checked.
-   Recommendation: require it and show it to the user, without pretending to verify it.
+Made by the owner on 2026-12-16:
+
+1. **An agent-written pack may run on a user's device**, with a trial and the checks in D4. The
+   playbook forbade sending anything but recorded reports; a pack goes beyond that, because it
+   sends the recorded layout with other colors.
+2. **The administrator step stays.** It is the only barrier between any program the user runs and
+   bytes sent to a device by LocalSystem.
+
+Still a recommendation: a pack must name its source in `notes`. The text cannot be checked, so
+Orlum shows it to the user without pretending to verify it.
 
 ## Risks
 
