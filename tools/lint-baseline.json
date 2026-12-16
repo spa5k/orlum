@@ -6,13 +6,13 @@
     },
     "clippy::allow_attributes": {
       "orlum-cli": 10,
-      "orlum-drivers": 22,
+      "orlum-drivers": 20,
       "orlum-engine": 1,
       "orlum-support": 1
     },
     "clippy::allow_attributes_without_reason": {
       "orlum-cli": 10,
-      "orlum-drivers": 22,
+      "orlum-drivers": 20,
       "orlum-engine": 1,
       "orlum-support": 1
     },

@@ -157,7 +157,13 @@ public sealed partial class DevicePage : ShellPage
     private List<DeviceItem> PageDevices() =>
         NavigationModel.GroupedKinds.Contains(_kind) ? DevicesOfKind() : _device is null ? [] : [_device];
 
-    private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => SelectDevice(_device?.Id);
+    private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_switching) // the device goes and comes back while its driver is switched
+        {
+            SelectDevice(_device?.Id);
+        }
+    }
 
     private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -260,7 +266,7 @@ public sealed partial class DevicePage : ShellPage
         var signature = string.Join("|", d.Status, d.Hint, d.Model, App.Capabilities.HasProperties,
             string.Join(",", d.Zones.Select(z => $"{z.Name}:{z.LedCount}")),
             string.Join(",", App.Properties.GetSpecs(d.Id).Select(p => $"{p.Id}:{p.Access}:{p.Type}:{p.Options.Count}")),
-            string.Join(",", PageDevices().Select(x => $"{x.Id}:{x.Status}")));
+            string.Join(",", PageDevices().Select(x => $"{x.Id}:{x.Status}:{x.Summary.Experimental}:{x.Summary.Driver}:{x.Summary.SwitchedOff}")));
         if (!force && signature == _signature)
         {
             UpdateHeader();
@@ -272,6 +278,7 @@ public sealed partial class DevicePage : ShellPage
         Sections.Children.Clear();
         PageLayout.ClearSections();
         About.Children.Clear();
+        BuildDriverSwitches();
         _build = new DevicePanelContext
         {
             Device = _device,
@@ -300,7 +307,11 @@ public sealed partial class DevicePage : ShellPage
 
         var plan = DeviceSectionPlanner.Plan(d, App.Capabilities.HasProperties,
             App.Properties.GetValues(d.Id), App.Properties.GetUnavailable(d.Id));
-        if (plan.Mode != DevicePageMode.Controls)
+        if (d.SwitchedOff && d.Status == DeviceStatus.Unsupported)
+        {
+            // The switch at the top says all there is to say.
+        }
+        else if (plan.Mode != DevicePageMode.Controls)
         {
             Sections.Children.Add(Spaced(DeviceNotice.Create(plan.EmptyOrStatusState!, plan.Mode, d.Status)));
         }
@@ -340,6 +351,7 @@ public sealed partial class DevicePage : ShellPage
         Stage.Visibility = Visibility.Collapsed;
         Sections.Children.Clear();
         About.Children.Clear();
+        Notice.Children.Clear();
         PageLayout.ClearSections();
         var card = DeviceNotice.Create(
             new DeviceStatusPresentation("Not connected", $"No {NavigationModel.KindNoun(_kind)} is connected right now.", null, ShowHelpLink: true),
@@ -497,6 +509,9 @@ public sealed partial class DevicePage : ShellPage
     {
         if (_device is null || _device.Zones.Count == 0)
         {
+            // Switched off or gone while its lights were drawn.
+            Art.ZoneColors = null;
+            Header.Art.ZoneColors = null;
             return;
         }
         // One of the two pictures is shown, or neither when the panel draws the device itself.

@@ -13,19 +13,19 @@ mod drivers_tests {
     use orlum_drivers::Stability;
 
     #[test]
-    fn defaults_allow_verified_only() {
+    fn defaults_allow_every_driver() {
         let (cfg, warnings) = load_str("");
         assert!(warnings.is_empty());
         let gate = cfg.drivers.gate();
         assert!(gate.allows_named("msi_mysticlight", Stability::Verified));
-        assert!(!gate.allows_named("razer_chroma", Stability::Experimental));
-        assert!(!cfg.drivers.user_packs);
+        assert!(gate.allows_named("razer_chroma", Stability::Experimental));
+        assert!(cfg.drivers.user_packs);
     }
 
     #[test]
     fn enable_disable_and_flags() {
         let (cfg, warnings) = load_str(
-            "[drivers]\nenable = [\"razer_chroma\", \" qmk_via \"]\ndisable = [\"lamparray\", \"qmk_via\"]\nuser_packs = true\n",
+            "[drivers]\nenable = [\"razer_chroma\", \" qmk_via \"]\ndisable = [\"lamparray\", \"qmk_via\"]\nexperimental = false\nuser_packs = false\n",
         );
         assert!(warnings.is_empty(), "{warnings:?}");
         let gate = cfg.drivers.gate();
@@ -33,7 +33,7 @@ mod drivers_tests {
         assert!(!gate.allows_named("qmk_via", Stability::Experimental));
         assert!(!gate.allows_named("lamparray", Stability::Verified));
         assert!(!gate.allows_named("nzxt_hue2", Stability::Experimental));
-        assert!(cfg.drivers.user_packs);
+        assert!(!cfg.drivers.user_packs);
         let (cfg, _) = load_str("[drivers]\nexperimental = true\n");
         assert!(
             cfg.drivers

@@ -2,6 +2,7 @@
 //! Shared device model, colors, selectors, errors, paths and logging.
 #![forbid(unsafe_code)]
 
+pub mod bootloader;
 pub mod color;
 pub mod device;
 pub mod error;
@@ -21,6 +22,7 @@ pub mod status;
 pub mod version;
 pub mod zone;
 
+pub use bootloader::is_known_bootloader;
 pub use color::{ChannelOrder, LinearRgb, OutputFormat, Rgb, Rgbw, parse_color};
 pub use device::{Caps, DeviceInfo};
 pub use error::{Error, ErrorCode, Result};

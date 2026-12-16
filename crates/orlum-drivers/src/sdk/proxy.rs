@@ -118,6 +118,11 @@ impl Detector for SdkDetector {
         Stability::Experimental
     }
 
+    /// The bridge hub decides at start which bridges the host loads.
+    fn needs_restart(&self) -> bool {
+        true
+    }
+
     fn matches(&self, c: &Candidate) -> bool {
         matches!(c, Candidate::Sdk(s) if s.device.bridge.name == self.bridge)
     }

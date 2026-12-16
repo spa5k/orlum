@@ -141,6 +141,12 @@ pub(crate) enum Command {
     /// List, read or change device properties (battery, DPI, sensors, ...).
     Prop(crate::prop::PropArgs),
 
+    /// List drivers and switch them on or off while Orlum runs.
+    Driver(crate::driver::DriverArgs),
+
+    /// Add a device with a protocol pack: check it, try it, keep it or remove it.
+    Pack(crate::pack::PackArgs),
+
     /// Find, pair with, list and forget Philips Hue bridges.
     Hue(crate::hue::HueArgs),
 

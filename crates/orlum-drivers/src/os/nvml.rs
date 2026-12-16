@@ -381,6 +381,8 @@ pub(super) struct GpuDevice {
     lighting: GpuLighting,
     /// Status hint (a switched-off lighting driver, an unknown layout, a failed handshake).
     hint: Option<String>,
+    /// The lighting driver that is switched off for this card, when nothing lights it.
+    switched_off: Option<&'static str>,
 }
 
 // SAFETY: `dev` is an opaque NVML handle that NVML allows to be used from any thread; the
@@ -430,6 +432,10 @@ impl GpuDevice {
                     None => (GpuLighting::None, a.hint),
                 }
             }
+        };
+        let switched_off = match &gpu_lighting {
+            GpuLighting::None => policy.switched_off(pci.as_ref().map(PciInfo::identity)),
+            _ => None,
         };
         let lighting = match &gpu_lighting {
             GpuLighting::Gigabyte(c) => {
@@ -539,6 +545,7 @@ impl GpuDevice {
             interval,
             lighting: gpu_lighting,
             hint,
+            switched_off,
         })
     }
 
@@ -566,6 +573,17 @@ impl GpuDevice {
 }
 
 impl Device for GpuDevice {
+    fn experimental(&self) -> bool {
+        !matches!(self.lighting, GpuLighting::None)
+    }
+
+    fn lighting_driver(&self) -> Option<(&'static str, bool)> {
+        match &self.lighting {
+            GpuLighting::None => self.switched_off.map(|name| (name, false)),
+            lit => Some((lit.driver(), true)),
+        }
+    }
+
     fn info(&self) -> &DeviceInfo {
         &self.info
     }

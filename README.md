@@ -225,7 +225,7 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
 - **Virtual devices** — opt-in demo set (strip, 104-key keyboard, 4 DRAM modules, mouse) for development and testing.
 - **Generic HID LampArray** — USB/Bluetooth devices exposing HID Usage Page `0x59` (compile-verified; no physical hardware test yet).
 - **WLED controllers** — networked strips over UDP DDP (`4048`), with automatic `_wled._tcp` mDNS discovery or manual `[[wled.device]]` hosts in `config.toml`.
-- **Experimental drivers (off until you turn them on)** — written from public protocol notes and not yet confirmed on real hardware:
+- **Experimental drivers** — on by default and marked "Experimental" in the app; written from public protocol notes and not yet confirmed on real hardware:
   - **Protocol packs:** 104 TOML-described HID drivers covering 564 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Thermaltake, Lenovo Legion, Alienware monitors, Wooting, Cooler Master, Roccat, Ducky, Gigabyte and ASRock boards, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
   - **Generic keyboards and mice:** QMK/VIA keyboards and Logitech HID++ devices.
   - **OpenRGB bridge:** devices from a running OpenRGB SDK server.
@@ -235,11 +235,11 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
   - **Network lights:** Govee (LAN control), Elgato Key Light, Nanoleaf, LIFX, WiZ, Yeelight, TP-Link Kasa, Twinkly.
   - **NVIDIA graphics card lighting** through the installed NVIDIA driver (NVAPI).
   - **Gigabyte and Sapphire graphics card lighting** over the card's I2C bus (NVAPI or AMD ADLX).
-  - **Memory and motherboard SMBus lighting** (ENE / ASUS Aura, T-Force Xtreem, Kingston FURY, Corsair Vengeance) through PawnIO, if you have installed it. Each driver is enabled by name.
+  - **Memory and motherboard SMBus lighting** (ENE / ASUS Aura, T-Force Xtreem, Kingston FURY, Corsair Vengeance) through PawnIO, if you have installed it and set `[smbus] enabled = true`.
   - **Philips Hue** through the bridge: `orlum hue pair`, then lights and entertainment areas.
   - **OEM wireless keyboards:** Aula F75 per-key lighting and battery on the Compx 2.4 GHz receiver; Akko / MonsGeek / Attack Shark / Epomaker boards of the Rongyuan family (hardware modes). See [docs/protocols/oem-keyboards.md](docs/protocols/oem-keyboards.md).
 
-  Enable one with `[drivers] enable = ["<driver>"]` in `config.toml`, or all with `experimental = true`.
+  Network lights, Hue, OpenRGB and SMBus need their section in `config.toml`. Switch a driver that misbehaves off with `orlum driver disable <driver>` from an administrator terminal; no restart needed.
 
 See [docs/supported-devices.md](docs/supported-devices.md) for details, conflict detection, and limitations.
 

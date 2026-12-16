@@ -23,7 +23,7 @@
 | `os` | `gigabyte_gpu` | Gigabyte graphics cards with RGB Fusion 2 at I2C address `0x75` (NVIDIA through `nvapi64.dll`, Radeon through ADLX); unknown Gigabyte subsystem ids get the all-zones layout | One colour per zone | Yes | No | — | **Experimental**: golden-byte tested only. Detection is a PCI id match plus one I2C read |
 | `os` | `adlx` | AMD GPUs through the driver's `amdadlx64.dll` (`[sensors] adlx`, default on) | — | — | — | Name and board partner as `model` | Enumeration run once on the owner's PC (integrated GPU); no lighting of its own |
 | `os` | `sapphire_nitro_glow` | Sapphire Nitro+ Radeon cards (Nitro Glow V1 at `0x55`, V3 at `0x28`) through ADLX I2C | One colour for the card | Yes | No | — | **Experimental**: golden-byte tested only |
-| `smbus` | `ene_smbus`, `tforce_xtreem_dram`, `kingston_fury_dram`, `corsair_vengeance_dram` | Memory modules and ASUS Aura motherboard controllers on the chipset SMBus, through PawnIO (off unless `[smbus] enabled = true`) | Per-LED where the controller has it | Yes | No | — | **Experimental**: fake-bus tested only. Each driver must be enabled by name; see "SMBus lighting" below |
+| `smbus` | `ene_smbus`, `tforce_xtreem_dram`, `kingston_fury_dram`, `corsair_vengeance_dram` | Memory modules and ASUS Aura motherboard controllers on the chipset SMBus, through PawnIO (off unless `[smbus] enabled = true`) | Per-LED where the controller has it | Yes | No | — | **Experimental**: fake-bus tested only. See "SMBus lighting" below |
 | `net` | `hue` | Philips Hue bridges (off unless `[hue] enabled = true`): lights over the local REST API, entertainment areas over the Entertainment API | One colour per light; per-channel streaming for entertainment areas | No | No | — | **Experimental**: fake-bridge and loopback DTLS tested only |
 | `hid` | `corsair_bragi`, `corsair_legacy` | Corsair keyboards, mice and mousepads: the current "Bragi" protocol (42 ids) and the older K/M-series protocol with the K55 RGB PRO XT (36 ids) | Yes (per-LED; keyboards as one `Keys` zone) | No | No | — | **Experimental**: golden-byte tested only. Returns the device to hardware mode on close |
 | `hid` | `corsair_commander_core`, `corsair_icue_link` | Corsair Commander Core / Core XT / ST (7 ids) and the iCUE LINK System Hub with 34 child device types | Yes (per-LED, one zone per port or child) | No | No | — | **Experimental**: golden-byte tested only. Lighting only: no fan or pump command is sent |
@@ -37,45 +37,59 @@
 ## Experimental drivers
 
 A driver is **verified** when someone has confirmed it on real hardware, and **experimental**
-when it was written from protocol notes only. Experimental drivers never open a device until
-you switch them on. Until then, a device one of them recognises is listed with status
-`unsupported` and a hint that names the driver; nothing is sent to it.
+when it was written from protocol notes only. Both are on: plug a device in and Orlum drives
+it. A device with an experimental driver is marked **Experimental** in the app and in
+`orlum devices`. Where two drivers know the same device, the verified one gets it.
 
-Switch drivers on in `config.toml` and restart Orlum:
+If an experimental driver misbehaves, switch it off: in the app with **Experimental support** on
+the device's page, or from an elevated terminal. That works at once, without a restart; the
+device stays in the list, so you can switch it on again:
+
+```sh
+orlum driver disable razer_chroma_ext
+orlum driver enable razer_chroma_ext
+```
+
+The choice is saved in `config.toml`. You can also edit it there and restart Orlum:
 
 ```toml
 [drivers]
-enable = ["razer_chroma_ext", "hyperx_cloud_alpha_wireless"]  # just these
-# experimental = true    # or: every experimental driver
-# disable = ["lamparray"]  # never use these drivers (verified ones too)
-# user_packs = true      # also load your own packs from <data root>\protocols\*.toml
+# disable = ["razer_chroma_ext"]  # never use these drivers (verified ones too)
+# experimental = false     # only verified drivers, and the ones named in `enable`
+# enable = ["aula_sc900"]  # use these, also before a verified driver for the same device
+# user_packs = false       # do not load your own packs from <data root>\protocols\*.toml
 ```
 
-Things to know before you try one:
+Things to know:
 
-- Try one driver at a time, with the vendor's own software closed.
+- Close the vendor's own software while Orlum drives the device.
 - Orlum never sends save-to-flash, firmware or profile-store commands, so a wrong lighting
   packet is normally ignored by the device or fixed by replugging it. This is still untested
-  code talking to your hardware: you opt in at your own risk.
+  code talking to your hardware, at your own risk.
+- The Corsair Commander Core, iCUE LINK hub and Hydro Platinum drivers talk to the controller
+  that also runs fans and the pump. They send lighting only, never a fan or pump speed, but the two
+  hubs switch to software mode while Orlum lights them. Watch your temperatures the first time,
+  or switch off `corsair_commander_core`, `corsair_icue_link` or `corsair_hydro_platinum`.
 - If it works, or does not, please report it (`docs/device-support/README.md`), so the driver
   can be promoted to verified or fixed.
 
-Other switches for the new device sources (all off by default):
+Sources that search your network or need another program have a switch of their own, off by
+default:
 
 ```toml
-[openrgb]            # devices of a running OpenRGB SDK server (also needs "openrgb" enabled above)
+[openrgb]            # devices of a running OpenRGB SDK server
 enabled = true
 host = "127.0.0.1"
 port = 6742
 
-[govee]              # also [elgato] and [nanoleaf]; each also needs its driver enabled above
+[govee]              # also [elgato] and [nanoleaf]
 enabled = true
 # [[nanoleaf.device]]
 # host = "192.168.1.50"
 # token = "<pairing token>"
 
 [sensors]
-nvapi = true         # default; NVIDIA illumination also needs "nvapi_illum" enabled above
+nvapi = true         # default; NVIDIA illumination and Gigabyte cards
 ```
 
 ### SMBus lighting
@@ -89,18 +103,18 @@ the memory, where a wrong write can damage a module. Orlum therefore:
   `pawnio_modules_missing` with a hint and does nothing. Orlum never installs PawnIO;
 - scans with reads only, at the addresses known for lighting controllers, and never writes
   to SPD or paging addresses, nor to DDR5 module ranges unless the machine is positively DDR4;
-- opens a controller only for a driver you list by name under `[drivers] enable`;
-  `experimental = true` does not switch SMBus drivers on;
+- does nothing until you set `[smbus] enabled = true`; then its drivers light what they know
+  (`orlum driver disable ene_smbus` keeps one away);
 - refuses to write while another lighting or SMBus tool is running.
 
 ```toml
 [smbus]
-enabled = true          # read-only scan; add the driver name under [drivers] enable to light
+enabled = true          # off by default
 # allow_remap = false   # let ene_smbus give each module its own address (DDR4 only)
 # piix4_aux_port = false
 
 [hue]
-enabled = true          # also needs "hue" under [drivers] enable
+enabled = true
 # [[hue.bridge]]
 # host = "192.168.1.20"
 ```
@@ -119,8 +133,8 @@ cannot load vendor SDKs (they need a signed-in Windows session), so a small user
 bridge host, does it: run `orlum bridge run`, or `orlum bridge autostart enable` once.
 See [cli.md](cli.md#sdk-bridges) for the steps.
 
-**None of the bridges has been tested against the vendor software yet.** All are experimental
-and off until their driver is listed under `[drivers] enable`.
+**None of the bridges has been tested against the vendor software yet.** All are experimental.
+They start with the bridge host; `orlum driver disable <driver>` keeps one out.
 
 | Driver | Vendor app that must be running | Extra setup | Devices you get |
 | --- | --- | --- | --- |
@@ -156,9 +170,6 @@ Five more families of network lights, each with its own section in `config.toml`
 experimental driver of the same name:
 
 ```toml
-[drivers]
-enable = ["lifx"]
-
 [lifx]                 # also: [wiz], [yeelight], [kasa], [twinkly]
 enabled = true
 discovery = true       # default; false: only the hosts listed below

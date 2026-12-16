@@ -58,10 +58,22 @@ pub struct DeviceSummary {
     /// Non-lighting property descriptors; empty for lighting-only devices.
     #[serde(default)]
     pub properties: Vec<PropertySpec>,
+    /// Its driver was written from protocol notes and has not been confirmed on real hardware.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub experimental: bool,
+    /// The driver behind it, as `drivers.set` takes it; for a graphics card the one of its
+    /// lights. Absent from older daemons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
+    /// `driver` is switched off: nothing is sent to the device (or, for a graphics card, to
+    /// its lights).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub switched_off: bool,
 }
 
 impl DeviceSummary {
-    /// Build a [`DeviceSummary`] from a core [`DeviceInfo`] and [`StatusInfo`].
+    /// Build a [`DeviceSummary`] from a core [`DeviceInfo`] and [`StatusInfo`]. The caller
+    /// sets `experimental`, `driver` and `switched_off`, which neither of them says.
     pub fn from_info(info: &DeviceInfo, status: &StatusInfo) -> Self {
         let zones = info
             .zones
@@ -100,6 +112,9 @@ impl DeviceSummary {
             model: info.model.clone(),
             firmware_version: info.firmware_version.clone(),
             properties: info.properties.clone(),
+            experimental: false,
+            driver: None,
+            switched_off: false,
         }
     }
 }

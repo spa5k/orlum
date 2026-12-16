@@ -27,7 +27,8 @@ use serde::{Deserialize, Serialize};
 use self::client::{Client, offline};
 use self::proto::{ControllerData, MATRIX_NO_LED, zone_type};
 use crate::{
-    Bus, Candidate, Detector, Device, DriverGate, Frame, Stability, check_frame_len, ensure_open,
+    Bus, Candidate, Detector, Device, DriverGate, Frame, LiveGate, Stability, check_frame_len,
+    ensure_open,
 };
 
 /// Bus and driver name.
@@ -275,7 +276,7 @@ pub static OPENRGB_DETECTORS: &[&dyn Detector] = &[&OPENRGB_DETECTOR];
 /// The `openrgb` bus.
 pub struct OpenRgbBus {
     link: Arc<Link>,
-    gate: DriverGate,
+    gate: LiveGate,
     reachable: AtomicBool,
     _timer: Option<Sender<()>>,
 }
@@ -283,13 +284,13 @@ pub struct OpenRgbBus {
 impl OpenRgbBus {
     /// Build the bus for `cfg` (whether enabled is the caller's decision). `gate` is the
     /// configured driver gate, used to skip controllers a native driver owns.
-    pub fn new(cfg: &OpenRgbConfig, gate: DriverGate) -> Self {
+    pub fn new(cfg: &OpenRgbConfig, gate: LiveGate) -> Self {
         Self::with_timing(cfg, gate, client::IO_TIMEOUT, RESCAN_INTERVAL)
     }
 
     pub(crate) fn with_timing(
         cfg: &OpenRgbConfig,
-        gate: DriverGate,
+        gate: LiveGate,
         timeout: Duration,
         rescan: Duration,
     ) -> Self {
@@ -357,9 +358,10 @@ impl Bus for OpenRgbBus {
             }
         };
         self.reachable.store(true, Ordering::SeqCst);
+        let gate = self.gate.get();
         let mut out = Vec::with_capacity(list.len());
         for (index, id, c) in list {
-            if natively_driven(&c, &self.gate) {
+            if natively_driven(&c, &gate) {
                 tracing::info!(
                     device_id = %id,
                     bus = NAME,
@@ -385,8 +387,8 @@ impl Bus for OpenRgbBus {
         OPENRGB_DETECTORS
     }
 
-    fn gate(&self) -> &DriverGate {
-        &self.gate
+    fn gate(&self) -> Arc<DriverGate> {
+        self.gate.get()
     }
 
     fn set_change_notifier(&self, notify: Arc<dyn Fn() + Send + Sync>) {
@@ -395,7 +397,7 @@ impl Bus for OpenRgbBus {
 }
 
 /// Build the `openrgb` bus.
-pub fn bus(cfg: &OpenRgbConfig, gate: DriverGate) -> Box<dyn Bus> {
+pub fn bus(cfg: &OpenRgbConfig, gate: LiveGate) -> Box<dyn Bus> {
     Box::new(OpenRgbBus::new(cfg, gate))
 }
 

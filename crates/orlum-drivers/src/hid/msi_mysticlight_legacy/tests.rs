@@ -100,8 +100,8 @@ impl Bus for GateBus {
     fn detectors(&self) -> &'static [&'static dyn Detector] {
         self.table
     }
-    fn gate(&self) -> &DriverGate {
-        &self.gate
+    fn gate(&self) -> std::sync::Arc<DriverGate> {
+        std::sync::Arc::new(self.gate.clone())
     }
 }
 
@@ -146,11 +146,16 @@ fn verified_path_unchanged_while_legacy_driver_is_off() {
         candidate(0x0DB0, 0x0076, &[(0xFF00, 0x01), (0x0001, 0x00)]),
         candidate(0x0DB0, 0x0076, &[(0x000C, 0x01)]),
     ];
-    for c in &common {
+    for c in common.iter().filter(|c| !DETECTOR.matches(c)) {
         assert_eq!(claim(full, &off, c), claim(without, &off, c));
     }
     assert_eq!(claim(full, &off, &common[0]), "open:msi_mysticlight");
-    assert_eq!(claim(full, &off, &common[1]), "open:msi_mysticlight");
+    assert_eq!(claim(full, &off, &common[2]), "open:msi_mysticlight");
+    // A legacy board is never handed to the driver for newer ones.
+    assert_eq!(
+        claim(full, &off, &common[1]),
+        "gated:msi_mysticlight_legacy"
+    );
     // A 1462 board was claimed by nothing before; now it is listed as switched off.
     let board = candidate(0x1462, 0x7C56, &[(0x0001, 0x00)]);
     assert_eq!(claim(without, &off, &board), "none");

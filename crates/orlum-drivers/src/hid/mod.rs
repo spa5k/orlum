@@ -80,6 +80,9 @@ pub struct HidInterface {
     /// (read passively from OS-cached preparsed data during enumeration; empty when unknown).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub output_reports: Vec<(u8, usize)>,
+    /// Declared feature reports as `(report_id, byte_len)`, as above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feature_reports: Vec<(u8, usize)>,
 }
 
 impl HidInterface {
@@ -177,7 +180,7 @@ pub static GENERIC_DETECTORS: &[&dyn Detector] = &[&logitech_hidpp::DETECTOR, &q
 /// per embedded protocol pack in id order, then [`GENERIC_DETECTORS`], then LampArray. Built
 /// on first use.
 pub static HID_DETECTORS: std::sync::LazyLock<&'static [&'static dyn Detector]> =
-    std::sync::LazyLock::new(|| pack::build_table(&[]));
+    std::sync::LazyLock::new(|| pack::build_table(&[], None, None));
 
 /// Enumerate and merge all present HID devices without opening them for I/O.
 pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
@@ -194,7 +197,7 @@ pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
 struct HidBus {
     #[cfg_attr(not(windows), allow(dead_code))]
     cfg: HidConfig,
-    detectors: &'static [&'static dyn Detector],
+    packs: pack::PackTable,
     #[cfg(windows)]
     hotplug: std::sync::Mutex<Option<hotplug::Hotplug>>,
 }
@@ -209,7 +212,11 @@ impl Bus for HidBus {
     }
 
     fn detectors(&self) -> &'static [&'static dyn Detector] {
-        self.detectors
+        self.packs.detectors()
+    }
+
+    fn packs(&self) -> Option<&pack::PackTable> {
+        Some(&self.packs)
     }
 
     fn set_change_notifier(&self, notify: std::sync::Arc<dyn Fn() + Send + Sync>) {
@@ -237,7 +244,7 @@ impl Bus for HidBus {
 pub fn bus(cfg: &HidConfig) -> Box<dyn Bus> {
     Box::new(HidBus {
         cfg: cfg.clone(),
-        detectors: pack::table_for_config(cfg),
+        packs: pack::PackTable::new(cfg),
         #[cfg(windows)]
         hotplug: std::sync::Mutex::new(None),
     })

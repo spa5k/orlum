@@ -6,6 +6,7 @@ pub mod bench;
 pub mod bridge;
 pub mod config;
 pub mod diagnostics;
+mod drivers;
 pub mod effect_host;
 mod engine;
 pub mod events;

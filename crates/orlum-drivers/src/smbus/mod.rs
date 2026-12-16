@@ -3,10 +3,8 @@
 //! The experimental `smbus` bus: DIMM and motherboard lighting controllers on the
 //! motherboard's SMBus, reached on Windows through PawnIO (docs/protocols/smbus-dram.md).
 //!
-//! Off unless `[smbus] enabled = true`; with only that, the bus is scan-only. Every driver
-//! here is `experimental` and opens devices only when named in `[drivers] enable`: the
-//! blanket `[drivers] experimental = true` does not switch on SMBus write drivers
-//! ([`crate::Detector::requires_enable_by_name`]). Safety model (docs/PLAN.md §5):
+//! Off unless `[smbus] enabled = true`. Every driver here is `experimental` and follows
+//! `[drivers]` like any other. Safety model (docs/PLAN.md §5):
 //!
 //! - Only hosts on the PCI allow-list ([`host::HOST_ALLOW_LIST`]) are bound; the AMD
 //!   auxiliary port only with `[smbus] piix4_aux_port = true`.
@@ -446,9 +444,6 @@ impl Detector for EneDetector {
     fn stability(&self) -> Stability {
         Stability::Experimental
     }
-    fn requires_enable_by_name(&self) -> bool {
-        true
-    }
     fn matches(&self, c: &Candidate) -> bool {
         c.as_smbus()
             .is_some_and(|s| matches!(s.target, Target::Ene { .. }))
@@ -497,9 +492,6 @@ impl Detector for XtreemDetector {
     fn stability(&self) -> Stability {
         Stability::Experimental
     }
-    fn requires_enable_by_name(&self) -> bool {
-        true
-    }
     fn matches(&self, c: &Candidate) -> bool {
         c.as_smbus()
             .is_some_and(|s| matches!(s.target, Target::Xtreem { .. }))
@@ -527,9 +519,6 @@ impl Detector for FuryDetector {
     }
     fn stability(&self) -> Stability {
         Stability::Experimental
-    }
-    fn requires_enable_by_name(&self) -> bool {
-        true
     }
     fn matches(&self, c: &Candidate) -> bool {
         c.as_smbus()
@@ -576,9 +565,6 @@ impl Detector for CorsairDetector {
     }
     fn stability(&self) -> Stability {
         Stability::Experimental
-    }
-    fn requires_enable_by_name(&self) -> bool {
-        true
     }
     fn matches(&self, c: &Candidate) -> bool {
         c.as_smbus()

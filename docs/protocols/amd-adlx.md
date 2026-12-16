@@ -31,14 +31,13 @@ the AMD display driver installs in System32.
 adlx = true                          # default true
 
 [drivers]
-enable = ["sapphire_nitro_glow"]     # lighting; also loads ADLX
-# enable = ["adlx"]                  # AMD GPU device (identity and sensors) only
-# experimental = true                # everything
+# disable = ["sapphire_nitro_glow"]  # no lighting; on by default
+# disable = ["adlx"]                 # no AMD GPU device at all, and ADLX is not loaded
 ```
 
 `amdadlx64.dll` is loaded only when `[sensors] adlx` is true **and** `[drivers]` allows `adlx`
-or any GPU I2C lighting driver (`disable = ["adlx"]` wins). With the default gate nothing is
-loaded and no AMD GPU device exists. A lighting driver that is switched off is never handed
+or any GPU I2C lighting driver (`disable = ["adlx"]` wins). Both are on
+by default. A lighting driver that is switched off is never handed
 the bus: the scan logs it and no I2C interface is requested.
 
 ## Devices

@@ -91,6 +91,7 @@ public static class SearchIndex
         (NavKeys.Settings, "about", "Picture credits", ["artwork", "credits", "images", "attribution"]),
         (NavKeys.Settings, "service", "Service & diagnostics", ["service", "daemon", "diagnostics", "logs", "pipe", "who changed my lights", "warnings"]),
         (NavKeys.AddDevice, "scan", "Look for devices", ["rescan", "scan", "refresh", "detect", "find devices", "look again"]),
+        (NavKeys.AddDevice, "added", "Devices added on this PC", ["protocol pack", "trial", "agent", "keep", "custom device"]),
         (NavKeys.AddDevice, "not-listed", "My device isn't listed", ["not listed", "missing", "not found", "unsupported", "add support"]),
         (NavKeys.AddDevice, "conflicts", "Other apps getting in the way", ["conflicts", "openrgb", "vendor app", "other software", "other lighting apps"]),
         (NavKeys.AddDevice, "troubleshooting", "Troubleshooting", ["problems", "not working", "help"]),

@@ -226,10 +226,15 @@ impl Output {
             // `DeviceId`'s Display ignores format width, so pad its text explicitly.
             let _ = writeln!(
                 out,
-                "{:<id_w$}  {:<kind_w$}  {status}{pad}  {leds:>4}  {}",
+                "{:<id_w$}  {:<kind_w$}  {status}{pad}  {leds:>4}  {}{}",
                 d.id.to_string(),
                 d.kind,
-                d.name
+                d.name,
+                if d.experimental {
+                    "  (experimental)"
+                } else {
+                    ""
+                }
             );
             if let Some(hint) = &d.hint {
                 let _ = writeln!(out, "  hint: {hint}");

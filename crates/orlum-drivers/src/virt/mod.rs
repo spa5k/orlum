@@ -148,7 +148,8 @@ impl Detector for VirtualDetector {
             vc.spec.write_latency_ms,
             vc.spec.fault,
             recorder,
-        );
+        )
+        .with_experimental(vc.spec.experimental);
 
         Ok(Box::new(device))
     }

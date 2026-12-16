@@ -307,13 +307,22 @@ async fn handle_frame(
     Step::Reply(encode_response(id, &result))
 }
 
-/// Caller privilege for one request (zone-resize design D3). Only `devices.resize_zone` and
-/// `bridge.status` (the host's pid and user, add-sdk-bridges D2) in service scope need it, so
-/// only then is the client's token checked. The `run` pipe is owner-only, so its caller is
+/// Caller privilege for one request (zone-resize design D3). Only `devices.resize_zone`, the
+/// methods that change drivers (add-runtime-device-packs D2) and `bridge.status` (the host's
+/// pid and user, add-sdk-bridges D2) in service scope need it, so only then is the client's
+/// token checked. The `run` pipe is owner-only, so its caller is
 /// the user who started the daemon.
 fn caller_privilege(mode: HostMode, raw_pipe: usize, request: &Request) -> CallerPrivilege {
     match (mode, request) {
-        (HostMode::Service, Request::DevicesResizeZone(_) | Request::BridgeStatus(_)) => {
+        (
+            HostMode::Service,
+            Request::DevicesResizeZone(_)
+            | Request::DriversSet(_)
+            | Request::PacksTry(_)
+            | Request::PacksKeep(_)
+            | Request::PacksRemove(_)
+            | Request::BridgeStatus(_),
+        ) => {
             let pipe = HANDLE(raw_pipe as *mut std::ffi::c_void);
             CallerPrivilege {
                 elevated: crate::security::pipe_client_is_elevated_admin(pipe),
