@@ -259,23 +259,16 @@ impl HidppDevice {
         } else {
             format!("HID: {}", meta.location)
         };
-        let info = DeviceInfo {
-            id: meta.id.clone(),
-            kind,
-            vendor: "Logitech".into(),
-            // Behind a receiver the VID/PID name the receiver, not the device.
-            model: receiver.then(|| name.clone()),
-            name,
-            location,
-            serial: meta.serial.clone(),
-            zones,
-            modes,
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            firmware_version: None,
-            properties,
-        };
+        // Behind a receiver the VID/PID name the receiver, not the device.
+        let model = receiver.then(|| name.clone());
+        let info = DeviceInfo::new(meta.id.clone(), kind, "Logitech", name, location)
+            .with_model(model)
+            .with_serial(meta.serial.clone())
+            .with_zones(zones)
+            .with_modes(modes)
+            .with_caps(caps)
+            .with_min_frame_interval(MIN_FRAME_INTERVAL)
+            .with_properties(properties);
         info.validate()?;
         tracing::info!(
             device_id = %meta.id,

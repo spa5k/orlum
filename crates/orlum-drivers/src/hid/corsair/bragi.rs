@@ -721,22 +721,20 @@ impl BragiDevice {
                 Some(row.name.to_owned()),
             ),
         };
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: row.kind,
-            vendor: "Corsair".into(),
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            row.kind,
+            "Corsair",
             name,
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: row.layout.zones()?,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps: direct_caps(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(row.layout.zones()?)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(direct_caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(model);
         info.validate()?;
         tracing::info!(
             device_id = %h.id,

@@ -106,22 +106,17 @@ impl AreaDevice {
             .with_reason("unsupported")
             .with_hint(REPAIR_HINT));
         }
-        let info = DeviceInfo {
+        let info = DeviceInfo::new(
             id,
-            kind: DeviceKind::Light,
-            vendor: VENDOR.to_owned(),
-            name: area.name.clone(),
-            location: bridge.host.clone(),
-            serial: None,
-            zones: vec![area_zone(area)?],
-            modes: Vec::new(),
-            caps: caps(),
-            min_frame_interval: AREA_FRAME_INTERVAL,
-            keepalive_interval: Some(AREA_KEEPALIVE),
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            DeviceKind::Light,
+            VENDOR.to_owned(),
+            area.name.clone(),
+            bridge.host.clone(),
+        )
+        .with_zones(vec![area_zone(area)?])
+        .with_caps(caps())
+        .with_min_frame_interval(AREA_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(AREA_KEEPALIVE));
         info.validate()?;
         let clip = bridge.clip();
         tracing::info!(
@@ -335,26 +330,20 @@ impl LightDevice {
         bridge: &BridgeHandle,
         light: &Light,
     ) -> Result<Self> {
-        let info = DeviceInfo {
+        let info = DeviceInfo::new(
             id,
-            kind: DeviceKind::Light,
-            vendor: VENDOR.to_owned(),
-            name: if light.name.is_empty() {
+            DeviceKind::Light,
+            VENDOR.to_owned(),
+            if light.name.is_empty() {
                 "Hue light".to_owned()
             } else {
                 light.name.clone()
             },
-            location: bridge.host.clone(),
-            serial: None,
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps: caps(),
-            min_frame_interval: LIGHT_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            bridge.host.clone(),
+        )
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps())
+        .with_min_frame_interval(LIGHT_FRAME_INTERVAL);
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

@@ -207,22 +207,20 @@ impl ElgatoDevice {
         caps.direct = true;
         caps.per_led = true;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Elgato".to_owned(),
-            name: pick_name(c, own.as_deref(), "Elgato light"),
-            location: c.host.clone(),
-            serial: str_of("serialNumber").or(mac).or_else(|| c.mac.clone()),
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: product,
-            firmware_version: str_of("firmwareVersion"),
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Elgato",
+            pick_name(c, own.as_deref(), "Elgato light"),
+            c.host.clone(),
+        )
+        .with_serial(str_of("serialNumber").or(mac).or_else(|| c.mac.clone()))
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(product)
+        .with_firmware_version(str_of("firmwareVersion"));
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

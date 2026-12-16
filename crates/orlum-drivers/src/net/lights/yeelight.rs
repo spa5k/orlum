@@ -164,34 +164,30 @@ impl YeelightDevice {
         let _ = control.set_nodelay(true);
         let _ = control.set_write_timeout(Some(TIMEOUT));
         let mut dev = Self {
-            info: DeviceInfo {
-                id: c.id.clone(),
-                kind: DeviceKind::Light,
-                vendor: "Yeelight".to_owned(),
-                name: pick_name(
+            info: DeviceInfo::new(
+                c.id.clone(),
+                DeviceKind::Light,
+                "Yeelight",
+                pick_name(
                     c,
                     None,
                     &c.model
                         .as_deref()
                         .map_or_else(|| "Yeelight".to_owned(), |m| format!("Yeelight {m}")),
                 ),
-                location: c.host.clone(),
-                serial: None,
-                zones: vec![Zone::single("Light")?],
-                modes: Vec::new(),
-                caps: {
-                    let mut caps = Caps::default();
-                    caps.direct = true;
-                    caps.per_led = true;
-                    caps.output_format = OutputFormat::Rgb;
-                    caps
-                },
-                min_frame_interval: QUOTA_FRAME_INTERVAL,
-                keepalive_interval: Some(KEEPALIVE),
-                model: c.model.clone(),
-                firmware_version: None,
-                properties: Vec::new(),
-            },
+                c.host.clone(),
+            )
+            .with_zones(vec![Zone::single("Light")?])
+            .with_caps({
+                let mut caps = Caps::default();
+                caps.direct = true;
+                caps.per_led = true;
+                caps.output_format = OutputFormat::Rgb;
+                caps
+            })
+            .with_min_frame_interval(QUOTA_FRAME_INTERVAL)
+            .with_keepalive_interval(Some(KEEPALIVE))
+            .with_model(c.model.clone()),
             host: c.host.clone(),
             control,
             music: None,

@@ -415,24 +415,23 @@ impl HydroPlatinumDevice {
             let _ = session.close(transport.as_mut());
             return Err(with_device(&h.id, &e));
         }
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::Cooler,
-            vendor: "Corsair".into(),
-            name: format!("Corsair {}", row.name),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: row.zones()?,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps: direct_caps(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: None,
-            firmware_version: session
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            DeviceKind::Cooler,
+            "Corsair",
+            format!("Corsair {}", row.name),
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(row.zones()?)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(direct_caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_firmware_version(
+            session
                 .firmware
                 .map(|[major, minor, patch]| format!("{major}.{minor}.{patch}")),
-            properties: Vec::new(),
-        };
+        );
         info.validate()?;
         tracing::info!(
             device_id = %h.id,

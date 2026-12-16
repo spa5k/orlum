@@ -104,30 +104,24 @@ impl QmkViaDevice {
         caps.save_to_flash = false;
         caps.hardware_modes = false;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::Keyboard,
-            vendor: h
-                .manufacturer
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            DeviceKind::Keyboard,
+            h.manufacturer
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| "Unknown".into()),
-            name: h
-                .product
+            h.product
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| format!("VIA keyboard {:04x}:{:04x}", h.vid, h.pid)),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: vec![Zone::single("Keyboard")?],
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(vec![Zone::single("Keyboard")?])
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL);
         info.validate()?;
         tracing::info!(
             device_id = %h.id,

@@ -482,22 +482,20 @@ impl RongyuanDevice {
         caps.output_format = OutputFormat::Rgb;
 
         let model = format!("model 0x{model_id:08x}");
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::Keyboard,
-            vendor: VENDOR.to_owned(),
-            name: DISPLAY_NAME.to_owned(),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: vec![Zone::single("Keyboard")?],
-            modes: protocol::mode_infos(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: Some(model.clone()),
-            firmware_version: None,
-            properties,
-        };
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            DeviceKind::Keyboard,
+            VENDOR.to_owned(),
+            DISPLAY_NAME.to_owned(),
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(vec![Zone::single("Keyboard")?])
+        .with_modes(protocol::mode_infos())
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_model(Some(model.clone()))
+        .with_properties(properties);
         info.validate()?;
 
         let led_config = LedConfig {

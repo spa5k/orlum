@@ -685,24 +685,24 @@ impl LegacyDevice {
                 return Err(e);
             }
         };
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: row.kind(),
-            vendor: "Corsair".into(),
-            name: format!("Corsair {}", row.name),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps: direct_caps(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: matches!(row.family, Family::K55ProXt).then_some(PRO_XT_KEEPALIVE),
-            model: None,
-            firmware_version: session
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            row.kind(),
+            "Corsair",
+            format!("Corsair {}", row.name),
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(direct_caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(matches!(row.family, Family::K55ProXt).then_some(PRO_XT_KEEPALIVE))
+        .with_firmware_version(
+            session
                 .firmware
                 .map(|f| format!("{}.{}", f.version.0, f.version.1)),
-            properties: Vec::new(),
-        };
+        );
         info.validate()?;
         tracing::info!(
             device_id = %h.id,

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::Sender;
 use orlum_core::paths::Paths;
 use orlum_core::{
-    Caps, DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
+    DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
 };
 use orlum_drivers::{
     Bus, Candidate, Claim, Detector, Device, DriversConfig, classify_open_error, find_claim,
@@ -1165,22 +1165,14 @@ fn user_pack_warnings(cfg: &DriversConfig) -> Vec<Warning> {
 /// The description of a device no driver can describe without opening it. The name is the
 /// product string, never `label`: that carries the id and the bus location.
 fn synthesized_info(id: DeviceId, product: Option<&str>, label: &str) -> DeviceInfo {
-    DeviceInfo {
+    DeviceInfo::new(
         id,
-        kind: DeviceKind::Other,
-        vendor: String::new(),
-        name: product.unwrap_or("Unknown device").to_owned(),
-        location: label.to_owned(),
-        serial: None,
-        zones: Vec::new(),
-        modes: Vec::new(),
-        caps: Caps::default(),
-        min_frame_interval: Duration::from_millis(16),
-        keepalive_interval: None,
-        model: None,
-        firmware_version: None,
-        properties: Vec::new(),
-    }
+        DeviceKind::Other,
+        String::new(),
+        product.unwrap_or("Unknown device").to_owned(),
+        label.to_owned(),
+    )
+    .with_min_frame_interval(Duration::from_millis(16))
 }
 
 /// Format a time as RFC 3339 UTC.

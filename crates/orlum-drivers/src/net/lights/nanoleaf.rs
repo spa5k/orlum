@@ -223,22 +223,19 @@ impl NanoleafDevice {
         caps.direct = true;
         caps.per_led = true;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Nanoleaf".to_owned(),
-            name: pick_name(c, str_of("name").as_deref(), "Nanoleaf"),
-            location: c.host.clone(),
-            serial: str_of("serialNo").or_else(|| c.mac.clone()),
-            zones: vec![panels_zone(&panels)?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: str_of("model").or_else(|| c.model.clone()),
-            firmware_version: str_of("firmwareVersion"),
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Nanoleaf",
+            pick_name(c, str_of("name").as_deref(), "Nanoleaf"),
+            c.host.clone(),
+        )
+        .with_serial(str_of("serialNo").or_else(|| c.mac.clone()))
+        .with_zones(vec![panels_zone(&panels)?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_model(str_of("model").or_else(|| c.model.clone()))
+        .with_firmware_version(str_of("firmwareVersion"));
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

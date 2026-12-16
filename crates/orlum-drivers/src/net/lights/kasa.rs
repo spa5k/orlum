@@ -292,22 +292,20 @@ impl KasaDevice {
             .model
             .as_deref()
             .map_or_else(|| "Kasa light".to_owned(), |m| format!("Kasa {m}"));
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "TP-Link".to_owned(),
-            name: pick_name(c, si.alias.as_deref(), &fallback),
-            location: c.host.clone(),
-            serial: si.mac.clone(),
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: si.model.clone().or_else(|| c.model.clone()),
-            firmware_version: si.sw_ver,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "TP-Link",
+            pick_name(c, si.alias.as_deref(), &fallback),
+            c.host.clone(),
+        )
+        .with_serial(si.mac.clone())
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(si.model.clone().or_else(|| c.model.clone()))
+        .with_firmware_version(si.sw_ver);
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

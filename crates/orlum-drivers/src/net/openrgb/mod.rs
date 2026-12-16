@@ -508,12 +508,12 @@ fn build_info(id: &DeviceId, link: &Link, index: u32, c: &ControllerData) -> Res
     caps.per_led = true;
     caps.output_format = OutputFormat::Rgb;
     let non_empty = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
-    let info = DeviceInfo {
-        id: id.clone(),
-        kind: kind_from_type(c.device_type),
-        vendor: non_empty(&c.vendor).unwrap_or_else(|| "OpenRGB".to_owned()),
-        name: non_empty(&c.name).unwrap_or_else(|| format!("OpenRGB controller {index}")),
-        location: format!(
+    let info = DeviceInfo::new(
+        id.clone(),
+        kind_from_type(c.device_type),
+        non_empty(&c.vendor).unwrap_or_else(|| "OpenRGB".to_owned()),
+        non_empty(&c.name).unwrap_or_else(|| format!("OpenRGB controller {index}")),
+        format!(
             "openrgb://{}:{}/{index} {}",
             link.host,
             link.port,
@@ -521,16 +521,14 @@ fn build_info(id: &DeviceId, link: &Link, index: u32, c: &ControllerData) -> Res
         )
         .trim_end()
         .to_owned(),
-        serial: non_empty(&c.serial),
-        zones: build_zones(c)?,
-        modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-        caps,
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: non_empty(&c.description),
-        firmware_version: non_empty(&c.version),
-        properties: Vec::new(),
-    };
+    )
+    .with_serial(non_empty(&c.serial))
+    .with_zones(build_zones(c)?)
+    .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+    .with_caps(caps)
+    .with_min_frame_interval(MIN_FRAME_INTERVAL)
+    .with_model(non_empty(&c.description))
+    .with_firmware_version(non_empty(&c.version));
     info.validate()?;
     Ok(info)
 }

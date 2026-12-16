@@ -23,8 +23,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
 use orlum_core::{
-    Caps, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec, Result,
-    Rgb,
+    DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec, Result, Rgb,
 };
 
 use self::expr::{Checksum, Expr, Token};
@@ -532,22 +531,18 @@ impl Detector for PackDetector {
         let h = c.as_hid()?;
         let (index, _) = self.pack.find(h)?;
         let d = self.pack.devices.get(index)?;
-        Some(DeviceInfo {
-            id: h.id.clone(),
-            kind: d.kind,
-            vendor: d.vendor.clone(),
-            name: d.name.clone(),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: Vec::new(),
-            modes: Vec::new(),
-            caps: Caps::default(),
-            min_frame_interval: self.pack.min_frame_interval,
-            keepalive_interval: None,
-            model: d.model.clone(),
-            firmware_version: None,
-            properties: Vec::new(),
-        })
+        Some(
+            DeviceInfo::new(
+                h.id.clone(),
+                d.kind,
+                d.vendor.clone(),
+                d.name.clone(),
+                format!("HID: {}", h.location),
+            )
+            .with_serial(h.serial.clone())
+            .with_min_frame_interval(self.pack.min_frame_interval)
+            .with_model(d.model.clone()),
+        )
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {

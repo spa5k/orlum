@@ -796,22 +796,12 @@ pub fn open_ene(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Re
         DeviceKind::Dram => ("ENE", format!("ENE DRAM ({})", ident.string)),
         _ => ("ASUS", format!("ASUS Aura motherboard ({})", ident.string)),
     };
-    let info = DeviceInfo {
-        id,
-        kind: ident.model.kind,
-        vendor: vendor.into(),
-        name,
-        location,
-        serial: None,
-        zones: ident.zones,
-        modes: modes(),
-        caps: caps(),
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: None,
-        firmware_version: Some(ident.string),
-        properties: Vec::new(),
-    };
+    let info = DeviceInfo::new(id, ident.model.kind, vendor, name, location)
+        .with_zones(ident.zones)
+        .with_modes(modes())
+        .with_caps(caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_firmware_version(Some(ident.string));
     info.validate()?;
     Ok(EneDevice {
         info,
@@ -843,22 +833,17 @@ pub fn open_xtreem(host: Arc<Host>, id: DeviceId, addr: u8, location: String) ->
             .with_reason(REASON_SIGNATURE_MISMATCH));
         }
     }
-    let info = DeviceInfo {
+    let info = DeviceInfo::new(
         id,
-        kind: DeviceKind::Dram,
-        vendor: "TeamGroup".into(),
-        name: "T-Force Xtreem ARGB".into(),
+        DeviceKind::Dram,
+        "TeamGroup",
+        "T-Force Xtreem ARGB",
         location,
-        serial: None,
-        zones: vec![Zone::linear("DRAM", XTREEM_LED_COUNT, None)?],
-        modes: modes(),
-        caps: caps(),
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: None,
-        firmware_version: None,
-        properties: Vec::new(),
-    };
+    )
+    .with_zones(vec![Zone::linear("DRAM", XTREEM_LED_COUNT, None)?])
+    .with_modes(modes())
+    .with_caps(caps())
+    .with_min_frame_interval(MIN_FRAME_INTERVAL);
     info.validate()?;
     Ok(EneDevice {
         info,
