@@ -88,15 +88,15 @@ pub(super) fn allowed(config_adlx: bool, gate: &DriverGate) -> bool {
                 .any(|d| gate.allows_named(d.name, d.stability)))
 }
 
-/// The lighting driver for a card, if its table lists the card and the gate allows it. Pure:
-/// no bus access.
+/// The lighting driver for a card, if its table lists the card and the gate allows it; `Err`
+/// is the driver that claims the card but is switched off. Pure: no bus access.
 pub(super) fn lighting_for(
     pci: &PciIds,
     gate: &DriverGate,
-) -> std::result::Result<Option<(&'static GpuI2cDriver, CardMatch)>, &'static str> {
+) -> std::result::Result<Option<(&'static GpuI2cDriver, CardMatch)>, &'static GpuI2cDriver> {
     match gpu_i2c::claim(pci) {
         Some((d, m)) if gate.allows_named(d.name, d.stability) => Ok(Some((d, m))),
-        Some((d, _)) => Err(d.name),
+        Some((d, _)) => Err(d),
         None => Ok(None),
     }
 }

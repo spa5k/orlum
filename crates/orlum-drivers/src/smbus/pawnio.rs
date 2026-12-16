@@ -157,18 +157,18 @@ pub fn is_elevated() -> bool {
 }
 
 /// A module file found on disk (read and hashed, never loaded by [`status`]).
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ModuleFile {
     pub name: String,
     pub path: PathBuf,
     /// SHA-256 (lowercase hex), or the read error.
-    pub sha256: std::result::Result<String, String>,
+    pub sha256: Result<String>,
     /// The allow-list entry, when the hash is a verified build.
     pub known: Option<&'static KnownModule>,
 }
 
 /// What is installed and found, without loading anything (for the probe example and hints).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct PawnIoStatus {
     /// Folder holding `PawnIOLib.dll`.
     pub install_dir: Option<PathBuf>,
@@ -205,9 +205,7 @@ pub fn status(extra_module_dirs: &[PathBuf]) -> PawnIoStatus {
         .iter()
         .filter_map(|name| {
             let path = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file())?;
-            let sha256 = read_module(&path)
-                .map(|b| backend::sha256_hex(&b))
-                .map_err(|e| e.to_string());
+            let sha256 = read_module(&path).map(|b| backend::sha256_hex(&b));
             let known = sha256
                 .as_ref()
                 .ok()

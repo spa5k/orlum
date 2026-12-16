@@ -428,7 +428,7 @@ fn put_tokens(
 ) -> Result<()> {
     let ev = |e: &Expr| {
         e.eval(lookup)
-            .map_err(|m| Error::invalid_params(format!("pack template: {m}")))
+            .map_err(|e| Error::invalid_params("pack template").with_source(e))
     };
     let colors = data.colors;
     let order = data.order;
@@ -549,7 +549,7 @@ pub fn render_template(
 ) -> Result<Option<Packet>> {
     if let Some(w) = &t.when
         && w.eval(lookup)
-            .map_err(|m| Error::invalid_params(format!("pack template: {m}")))?
+            .map_err(|e| Error::invalid_params("pack template").with_source(e))?
             == 0
     {
         return Ok(None);

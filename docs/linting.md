@@ -73,7 +73,7 @@ These rules encode conventions from `AGENTS.md` that clippy cannot know about.
 | `no-thread-sleep-in-async` | error | No blocking sleep on a Tokio worker |
 | `no-process-exit-in-libs` | error | Only binaries choose exit codes |
 | `error-types-live-in-core` | error | No per-crate error enums; use `orlum_core::Error` |
-| `no-string-error-result` | ratchet | Return `orlum_core::Result<T>`, not `Result<T, String>` |
+| `no-string-error-result` | error | Return `orlum_core::Result<T>`, not `Result<T, String>` |
 | `no-literal-reason` | error | Error reasons come from `orlum_core::reason`, never a string literal |
 | `keep-error-source` | error | Attach the cause with `.with_source(e)` instead of formatting it into the message (`Display` still shows `message: cause`) |
 | `no-narrowing-len-cast` | ratchet | `len() as u8` silently wraps; check it |

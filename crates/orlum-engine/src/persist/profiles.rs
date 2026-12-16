@@ -57,13 +57,13 @@ impl MetaPatch {
 }
 
 /// Cached result of parsing one profile file for `profiles.list`, keyed by mtime and size.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct CachedSummary {
     modified_at: Option<SystemTime>,
     len: u64,
     /// Whether effect previews were rendered with an effect provider.
     with_effects: bool,
-    parsed: std::result::Result<(usize, ProfileMeta, ScenePreview), String>,
+    parsed: Result<(usize, ProfileMeta, ScenePreview)>,
 }
 
 const ALLOWED_CHARS_DETAIL: &str =
@@ -171,7 +171,7 @@ impl ProfileStore {
                         p.meta,
                         preview::compute(&p.snapshot, effects),
                     )),
-                    Err(err) => Err(err.message().to_owned()),
+                    Err(err) => Err(err),
                 };
                 cache.insert(
                     name.clone(),
@@ -388,7 +388,7 @@ pub(crate) fn normalize_name(name: &str) -> Result<String> {
 fn summary_from(
     name: String,
     modified: String,
-    parsed: &std::result::Result<(usize, ProfileMeta, ScenePreview), String>,
+    parsed: &Result<(usize, ProfileMeta, ScenePreview)>,
 ) -> ProfileSummary {
     match parsed {
         Ok((device_count, meta, preview)) => ProfileSummary {
@@ -402,12 +402,12 @@ fn summary_from(
             order: meta.order,
             preview: Some(preview.clone()),
         },
-        Err(message) => ProfileSummary {
+        Err(err) => ProfileSummary {
             name,
             modified,
             device_count: None,
             valid: Some(false),
-            error: Some(message.clone()),
+            error: Some(err.to_string()),
             display_name: None,
             icon: None,
             order: None,
