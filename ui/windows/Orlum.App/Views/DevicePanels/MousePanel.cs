@@ -421,7 +421,7 @@ internal sealed class MousePanel : DevicePanel
             var text = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true };
             Context.Bindings.Track(entry, () =>
             {
-                text.Text = entry.HasValue ? entry.DisplayValue : entry.Reading ?? "";
+                text.Text = entry.HasValue ? entry.DisplayValue : entry.Reading ?? "Not known yet";
                 AutomationProperties.SetName(text, $"Polling rate: {text.Text}");
             });
             row.Content = text;
