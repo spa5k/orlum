@@ -126,7 +126,7 @@ public static class ColorNames
         var dim = max < 0.45 ? "Dim " : "";
         if (sat < 0.12)
         {
-            return max > 0.8 ? "White" : dim + "white";
+            return dim.Length > 0 ? dim + "white" : "White";
         }
         double h;
         var d = max - min;
