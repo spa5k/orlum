@@ -562,7 +562,7 @@ public sealed partial class HomePage : ShellPage
     /// <summary>The device's own temperature ("36 °C"), for a graphics card.</summary>
     private static string? Temperature(DeviceItem d) =>
         App.Properties.GetEntry(d.Id, "temp.gpu") is { HasValue: true, NumberValue: { } v }
-            ? string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{v:0} °C")
+            ? ReadingWords.Celsius(v)
             : null;
 
     // ------------------------------------------------------------------ master switch

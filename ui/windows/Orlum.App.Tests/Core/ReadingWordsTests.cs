@@ -24,7 +24,7 @@ public sealed class ReadingWordsTests
     {
         var v = ReadingWords.Verdict([new("graphics card", 84), new("processor", 81)], [new("processor", 95)], 2, 2);
         Assert.Equal("Running hot", v.Title);
-        Assert.StartsWith("The graphics card is at 84°C and the processor is at 81°C.", v.Detail, StringComparison.Ordinal);
+        Assert.StartsWith("The graphics card is at 84\u00A0°C and the processor is at 81\u00A0°C.", v.Detail, StringComparison.Ordinal);
         Assert.Equal(ReadingMood.Hot, v.Mood);
     }
 
