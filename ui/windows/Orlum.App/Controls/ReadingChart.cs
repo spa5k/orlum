@@ -202,9 +202,11 @@ public sealed partial class ReadingChart : UserControl
         // X-axis labels ("2 minutes ago" and "Now"). Hide the first only if the labels would collide.
         var xLabelTop = top + plotH + 4.0;
         var nowX = Math.Max(left, left + plotW - nowLabel.DesiredSize.Width);
-        if (left + agoLabel.DesiredSize.Width + 8.0 <= nowX)
+        // "First reading" stands under the first point (the line starts there when history is only seconds old).
+        var agoX = hidden > 1 && _window.Points.Count > 0 ? Math.Max(left, X(_window.Points[0].OffsetSeconds)) : left;
+        if (agoX + agoLabel.DesiredSize.Width + 8.0 <= nowX)
         {
-            Canvas.SetLeft(agoLabel, left);
+            Canvas.SetLeft(agoLabel, agoX);
             Canvas.SetTop(agoLabel, xLabelTop);
             _canvas.Children.Add(agoLabel);
         }
