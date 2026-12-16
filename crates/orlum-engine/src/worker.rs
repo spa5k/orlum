@@ -649,7 +649,17 @@ struct Worker {
 }
 
 /// Run the worker loop on the current thread until it is stopped.
+///
+/// Every event the worker emits runs inside a `device` span that carries `device_id`, `bus`
+/// and `driver` (AGENTS.md, Logging Conventions), so the events themselves do not repeat them.
 pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
+    let _span = tracing::info_span!(
+        "device",
+        device_id = %ctx.shared.id,
+        bus = ctx.shared.bus,
+        driver = ctx.shared.driver
+    )
+    .entered();
     let mut w = Worker {
         ctx,
         current: None,
@@ -737,9 +747,6 @@ impl Worker {
                         let r = self.write_props(values);
                         if let Err(e) = &r {
                             tracing::warn!(
-                                device_id = %self.ctx.shared.id,
-                                bus = self.ctx.shared.bus,
-                                driver = self.ctx.shared.driver,
                                 error = %e,
                                 "property write failed"
                             );
@@ -837,14 +844,7 @@ impl Worker {
         {
             *colors = crate::zones::refit_zone_colors(colors, range, len);
         }
-        tracing::info!(
-            device_id = %info.id,
-            bus = self.ctx.shared.bus,
-            driver = self.ctx.shared.driver,
-            zone,
-            len,
-            "zone resized"
-        );
+        tracing::info!(zone, len, "zone resized");
         self.ctx.shared.set_info(info.clone());
         self.last_encoded = None;
         if matches!(self.current, Some(Current::Frame(_))) {
@@ -894,9 +894,6 @@ impl Worker {
         };
         dev.write_properties(&values)?;
         tracing::info!(
-            device_id = %self.ctx.shared.id,
-            bus = self.ctx.shared.bus,
-            driver = self.ctx.shared.driver,
             properties = %values.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(","),
             "properties written"
         );
@@ -1006,9 +1003,6 @@ impl Worker {
     fn read_failed(&mut self, msg: &str) {
         self.read_failures = self.read_failures.saturating_add(1);
         tracing::debug!(
-            device_id = %self.ctx.shared.id,
-            bus = self.ctx.shared.bus,
-            driver = self.ctx.shared.driver,
             failures = self.read_failures,
             error = msg,
             "property read failed"
@@ -1018,13 +1012,7 @@ impl Worker {
             && self.shared().status().status == DeviceStatus::Ok
         {
             self.read_error = true;
-            tracing::warn!(
-                device_id = %self.ctx.shared.id,
-                bus = self.ctx.shared.bus,
-                driver = self.ctx.shared.driver,
-                error = msg,
-                "property reads keep failing"
-            );
+            tracing::warn!(error = msg, "property reads keep failing");
             let status = StatusInfo::new(DeviceStatus::Error).with_hint(format!(
                 "Readings failed {READ_STRIKES} times in a row ({msg}). They recover on the next successful read; if not, check the device or its driver."
             ));
@@ -1158,9 +1146,6 @@ impl Worker {
     fn fail(&mut self, e: &Error) {
         let id = self.shared().id.clone();
         tracing::warn!(
-            device_id = %id,
-            bus = self.shared().bus,
-            driver = self.shared().driver,
             error = %e,
             "device write failed; reopening"
         );
@@ -1203,12 +1188,7 @@ impl Worker {
         match (self.ctx.reopen)() {
             Ok(dev) => {
                 let info = published_info(dev.as_ref());
-                tracing::info!(
-                    device_id = %info.id,
-                    bus = self.shared().bus,
-                    driver = self.shared().driver,
-                    "device reopened"
-                );
+                tracing::info!("device reopened");
                 self.shared().set_info(info);
                 self.shared()
                     .set_poll_interval(dev.property_poll_interval());
@@ -1231,9 +1211,6 @@ impl Worker {
             }
             Err(e) => {
                 tracing::debug!(
-                    device_id = %self.shared().id,
-                    bus = self.shared().bus,
-                    driver = self.shared().driver,
                     error = %e,
                     "reopen failed"
                 );
@@ -1264,9 +1241,6 @@ impl Worker {
                 }
                 let delay = self.backoff.next_for(offline);
                 tracing::debug!(
-                    device_id = %self.shared().id,
-                    bus = self.shared().bus,
-                    driver = self.shared().driver,
                     retry_in_ms = delay.as_millis() as u64,
                     "next reopen scheduled"
                 );
@@ -1280,7 +1254,6 @@ impl Worker {
         let action = lock(&self.shared().exit_action).take();
         let next_frame = self.next_frame_at();
         let brightness = self.shared().brightness();
-        let id = self.shared().id.clone();
         let Some(dev) = self.dev.as_mut() else {
             return;
         };
@@ -1323,10 +1296,10 @@ impl Worker {
             _ => Ok(()),
         };
         if let Err(e) = result {
-            tracing::warn!(device_id = %id, error = %e, "on-exit action failed");
+            tracing::warn!(error = %e, "on-exit action failed");
         }
         if let Err(e) = dev.close() {
-            tracing::debug!(device_id = %id, error = %e, "close failed");
+            tracing::debug!(error = %e, "close failed");
         }
         self.dev = None;
     }

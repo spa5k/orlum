@@ -831,6 +831,15 @@ impl Engine {
     ) -> bool {
         let driver = detector.name();
         let label = cand.label();
+        // Events of the open run inside a `device` span (AGENTS.md, Logging Conventions). A
+        // fresh candidate has no id until it is open, so its span is replaced then rather than
+        // recorded into: `Span::record` is appended once per fmt layer, which doubles the field.
+        // The worker opens its own span.
+        let device_span = |id: Option<&DeviceId>| match id {
+            Some(id) => tracing::info_span!(parent: None, "device", device_id = %id, bus, driver),
+            None => tracing::info_span!(parent: None, "device", bus, driver),
+        };
+        let mut span = device_span(known.as_ref()).entered();
         let send_report = |id: Option<DeviceId>| {
             if let Some((idx, tx)) = &report {
                 let _ = tx.send((*idx, id));
@@ -846,7 +855,11 @@ impl Engine {
         };
         let (shared, dev) = match open(&cand, known.as_ref()) {
             Ok(mut dev) => {
-                self.fit_zone_counts(dev.as_mut(), bus, driver);
+                if known.as_ref() != Some(&dev.info().id) {
+                    drop(span);
+                    span = device_span(Some(&dev.info().id)).entered();
+                }
+                self.fit_zone_counts(dev.as_mut(), driver);
                 let info = worker::published_info(dev.as_ref());
                 if self.is_shutting_down() || self.read_devices().contains_key(&info.id) {
                     let mut dev = dev;
@@ -855,7 +868,7 @@ impl Engine {
                     send_report(None);
                     return false;
                 }
-                tracing::info!(device_id = %info.id, bus, driver, name = %info.name, "device opened");
+                tracing::info!(name = %info.name, "device opened");
                 let (shared, cmd_rx, wake_rx) =
                     WorkerShared::new(info, worker::ok_status(dev.as_ref()), true, bus, driver);
                 shared.set_poll_interval(dev.property_poll_interval());
@@ -870,9 +883,9 @@ impl Engine {
                     }
                     .unwrap_or_else(|| e.hint().unwrap_or_else(|| e.message()).to_owned());
                     if allowed {
-                        tracing::warn!(device_id = %id, bus, driver, candidate = %label, status = %status, error = %e, "device open failed; will retry");
+                        tracing::warn!(candidate = %label, status = %status, error = %e, "device open failed; will retry");
                     } else {
-                        tracing::info!(device_id = %id, bus, driver, candidate = %label, "device has a switched-off driver; published as unsupported");
+                        tracing::info!(candidate = %label, "device has a switched-off driver; published as unsupported");
                     }
                     // A bridge device keeps its real zones while it is offline (D3).
                     let mut info = detector.offline_info(&cand).unwrap_or_else(|| {
@@ -893,7 +906,7 @@ impl Engine {
                 }
                 _ => {
                     if allowed {
-                        tracing::warn!(device_id = "", bus, driver, candidate = %label, error = %e, "failed to open device; not published");
+                        tracing::warn!(candidate = %label, error = %e, "failed to open device; not published");
                     }
                     self.finish_open(known.as_ref());
                     send_report(None);
@@ -914,7 +927,9 @@ impl Engine {
             // hand-over: never two writers.
             if self.bridge.blocks_native(&id) {
                 drop(devices);
-                tracing::info!(device_id = %id, bus, driver, "native device handed to its SDK bridge while opening; not published");
+                tracing::info!(
+                    "native device handed to its SDK bridge while opening; not published"
+                );
                 if let Some(mut dev) = dev {
                     let _ = dev.close();
                 }
@@ -958,12 +973,13 @@ impl Engine {
                     }
                     let mut dev = detector.open(&cand)?;
                     if let Some(engine) = weak.upgrade() {
-                        engine.fit_zone_counts(dev.as_mut(), bus, driver);
+                        engine.fit_zone_counts(dev.as_mut(), driver);
                     }
                     Ok(dev)
                 })
             },
         };
+        drop(span);
         drop(self);
         worker::run(ctx, dev);
         true
@@ -974,7 +990,6 @@ impl Engine {
     pub(crate) fn resolve_zone_count(
         &self,
         id: &DeviceId,
-        bus: &str,
         driver: &str,
         zone: &orlum_core::Zone,
     ) -> Option<zone_counts::Resolved> {
@@ -991,9 +1006,6 @@ impl Engine {
         let key = format!("{id}/{}", zone.name());
         if configured.is_some() && legacy.is_some() && lock(&self.zone_warned).insert(key.clone()) {
             tracing::warn!(
-                device_id = %id,
-                bus,
-                driver,
                 zone = zone.name(),
                 "both [zones] and [hid.msi_mysticlight] set this zone's LED count; using [zones]"
             );
@@ -1014,7 +1026,7 @@ impl Engine {
                 )),
             };
             if lock(&self.zone_warned).insert(format!("{key}#clamped")) {
-                tracing::warn!(device_id = %id, bus, driver, zone = zone.name(), "{}", w.message);
+                tracing::warn!(zone = zone.name(), "{}", w.message);
             }
             self.add_warning(w);
         }
@@ -1023,10 +1035,10 @@ impl Engine {
 
     /// Apply the resolved LED count of every resizable zone to a freshly opened device.
     /// Sends nothing to the hardware: drivers only record the new length.
-    pub(crate) fn fit_zone_counts(&self, dev: &mut dyn Device, bus: &str, driver: &str) {
+    pub(crate) fn fit_zone_counts(&self, dev: &mut dyn Device, driver: &str) {
         let info = dev.info().clone();
         for zone in &info.zones {
-            let Some(r) = self.resolve_zone_count(&info.id, bus, driver, zone) else {
+            let Some(r) = self.resolve_zone_count(&info.id, driver, zone) else {
                 continue;
             };
             if r.count == zone.len() {
@@ -1034,9 +1046,6 @@ impl Engine {
             }
             match dev.resize_zone(zone.name(), r.count) {
                 Ok(()) => tracing::info!(
-                    device_id = %info.id,
-                    bus,
-                    driver,
                     zone = zone.name(),
                     from = zone.len(),
                     to = r.count,
@@ -1049,9 +1058,6 @@ impl Engine {
                     "zone LED count set"
                 ),
                 Err(e) => tracing::warn!(
-                    device_id = %info.id,
-                    bus,
-                    driver,
                     zone = zone.name(),
                     error = %e,
                     "could not set the zone LED count"

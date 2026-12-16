@@ -3,7 +3,7 @@
   "lints": {
     "ast-grep/device-event-fields": {
       "orlum-effects": 1,
-      "orlum-engine": 3
+      "orlum-engine": 1
     },
     "ast-grep/deviceinfo-constructor": {
       "orlum-drivers": 1
