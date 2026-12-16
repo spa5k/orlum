@@ -6,4 +6,5 @@
 - [x] 1.4 README, supported devices, plan and `openspec/config.yaml`.
 - [x] 1.5 Find out whether the microphone's own button can be seen. Verify with the owner tapping the real device: Windows isn't told, the HID report is sent.
 - [x] 1.6 Show that button's mute. Verify with unit tests.
-- [ ] 1.7 On the real microphone, by the owner: a tap moves the switch in the app; unplugging and plugging in.
+- [x] 1.7 On the real microphone, with the owner tapping it: a tap moves the switch in the app.
+- [ ] 1.8 By the owner: unplugging and plugging in.
