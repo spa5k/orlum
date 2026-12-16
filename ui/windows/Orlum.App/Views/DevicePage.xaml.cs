@@ -32,6 +32,8 @@ public sealed partial class DevicePage : ShellPage
     private DevicePanelContext? _build;
     private IDevicePanel? _panel;
     private PreviewTimer? _preview;
+    private readonly PreviewFrame _frame = new();
+    private readonly PreviewTextCache _previewText = new();
     private DeviceItem? _device;
     private string _kind = DeviceKinds.Other;
     private bool _pickerUpdating;
@@ -527,10 +529,26 @@ public sealed partial class DevicePage : ShellPage
         {
             return;
         }
-        Art.ZoneColors = PreviewColors.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
+        // A panel that draws the device itself hides the picture: render only what is shown.
+        if (_panel?.DrawsStage != true)
+        {
+            _frame.Render(_device.Zones, _device.Source, _device.Brightness, t);
+            if (ReferenceEquals(Art.ZoneColors, _frame.ByZone))
+            {
+                Art.RefreshPreview();
+            }
+            else
+            {
+                Art.ZoneColors = _frame.ByZone;
+            }
+        }
         _panel?.RenderPreview(t);
-        var lights = _device.Zones.Sum(z => z.LedCount);
-        var text = DevicePreview.PreviewText(lights, _device.Source, App.Store.Effects);
+        var lights = 0;
+        foreach (var z in _device.Zones)
+        {
+            lights += z.LedCount;
+        }
+        var text = _previewText.Get(lights, _device.Source, App.Store.Effects);
         if (Art.PreviewDescription != text)
         {
             Art.PreviewDescription = text;
