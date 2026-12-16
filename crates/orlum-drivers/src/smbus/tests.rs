@@ -1621,8 +1621,8 @@ impl Bus for WithGate {
     fn detectors(&self) -> &'static [&'static dyn Detector] {
         self.0.detectors()
     }
-    fn gate(&self) -> &DriverGate {
-        &self.1
+    fn gate(&self) -> Arc<DriverGate> {
+        Arc::new(self.1.clone())
     }
 }
 
@@ -1709,7 +1709,7 @@ fn blanket_experimental_does_not_open_smbus_drivers() {
     // `buses()` gives the smbus bus a gate without the blanket switch (nothing is loaded or
     // scanned by building it).
     let mut cfg = DriversConfig::new();
-    cfg.gate.experimental = true;
+    cfg.gate.set(DriverGate::allow_all());
     cfg.smbus = Some(smbus_config(false));
     let built = crate::buses(&cfg);
     let smbus = built.iter().find(|b| b.name() == BUS).unwrap();

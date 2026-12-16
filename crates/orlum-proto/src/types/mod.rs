@@ -6,6 +6,7 @@
 mod daemon;
 mod devices;
 mod diagnostics;
+mod drivers;
 mod hue;
 mod lighting;
 mod methods;
@@ -16,6 +17,7 @@ mod properties;
 pub use daemon::*;
 pub use devices::*;
 pub use diagnostics::*;
+pub use drivers::*;
 pub use hue::*;
 pub use lighting::*;
 pub use methods::*;
@@ -48,4 +50,9 @@ pub mod capabilities {
     /// `bridge.config`/`bridge.attach`/`bridge.poll`/`bridge.status` and client kind
     /// `bridge` are available (add-sdk-bridges).
     pub const BRIDGES: &str = "bridges";
+    /// `drivers.list` and `drivers.set` are available (add-runtime-device-packs).
+    pub const DRIVERS: &str = "drivers";
+    /// `packs.list`, `packs.try`, `packs.keep` and `packs.remove` are available
+    /// (add-runtime-device-packs).
+    pub const PACKS: &str = "packs";
 }

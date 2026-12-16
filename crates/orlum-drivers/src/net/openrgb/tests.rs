@@ -205,7 +205,12 @@ fn bus_with(port: u16, gate: DriverGate, rescan: Duration) -> OpenRgbBus {
         host: "127.0.0.1".to_owned(),
         port,
     };
-    OpenRgbBus::with_timing(&cfg, gate, Duration::from_millis(500), rescan)
+    OpenRgbBus::with_timing(
+        &cfg,
+        LiveGate::new(gate),
+        Duration::from_millis(500),
+        rescan,
+    )
 }
 
 fn bus(port: u16) -> OpenRgbBus {
@@ -413,7 +418,13 @@ fn natively_driven_controller_is_skipped() {
     assert!(allowed[0].contains("Other"));
     let mut gate = DriverGate::allow_all();
     gate.disable.insert("msi_mysticlight".to_owned());
-    assert_eq!(names(gate).len(), 2);
+    assert_eq!(names(gate.clone()).len(), 2);
+
+    // Switching the native driver off while the bus runs hands the controller over.
+    let live = bus(srv.port());
+    assert_eq!(live.scan().expect("scan").len(), 1);
+    live.gate.set(gate);
+    assert_eq!(live.scan().expect("scan").len(), 2);
 }
 
 #[test]

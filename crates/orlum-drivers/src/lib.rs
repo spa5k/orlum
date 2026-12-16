@@ -28,6 +28,7 @@ pub mod virt;
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use orlum_core::{
@@ -300,6 +301,29 @@ impl DriverGate {
     }
 }
 
+/// A [`DriverGate`] that can be replaced while the buses run (runtime-device-packs D1).
+/// Clones share the gate: the engine keeps one and every bus reads the current value.
+#[derive(Debug, Clone, Default)]
+pub struct LiveGate(Arc<RwLock<Arc<DriverGate>>>);
+
+impl LiveGate {
+    /// A gate that starts as `gate`.
+    pub fn new(gate: DriverGate) -> Self {
+        Self(Arc::new(RwLock::new(Arc::new(gate))))
+    }
+
+    /// The gate as it is now.
+    pub fn get(&self) -> Arc<DriverGate> {
+        Arc::clone(&self.0.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Replace the gate. Devices that are already open keep running until the next scan
+    /// compares their claim with the new gate.
+    pub fn set(&self, gate: DriverGate) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(gate);
+    }
+}
+
 /// The error a device is published with when only a switched-off driver claims it. Nothing
 /// was opened or written.
 pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
@@ -309,19 +333,19 @@ pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
         Stability::Experimental if detector.requires_enable_by_name() => (
             format!("the driver '{name}' for {what} is experimental and switched off"),
             format!(
-                "The '{name}' driver writes to the motherboard SMBus and has not been tested on real hardware. It must be enabled by name: `experimental = true` does not switch it on. To try it, add `enable = [\"{name}\"]` under `[drivers]` in config.toml and restart Orlum. Nothing was sent to the device."
+                "The '{name}' driver writes to the motherboard SMBus and has not been tested on real hardware. It must be enabled by name: `experimental = true` does not switch it on. To try it, run `orlum driver enable {name}` as administrator. Nothing was sent to the device."
             ),
         ),
         Stability::Experimental => (
             format!("the driver '{name}' for {what} is experimental and switched off"),
             format!(
-                "The '{name}' driver has not been tested on real hardware. To try it, add `enable = [\"{name}\"]` under `[drivers]` in config.toml and restart Orlum. Nothing was sent to the device."
+                "The '{name}' driver has not been tested on real hardware. To try it, run `orlum driver enable {name}` as administrator. Nothing was sent to the device."
             ),
         ),
         Stability::Verified => (
             format!("the driver '{name}' for {what} is disabled"),
             format!(
-                "The '{name}' driver is listed in `[drivers] disable` in config.toml. Remove it there and restart Orlum to use this device."
+                "The '{name}' driver was switched off. To use this device, run `orlum driver enable {name}` as administrator."
             ),
         ),
     };
@@ -374,9 +398,32 @@ pub trait Detector: Sync {
     fn known_kind(&self, c: &Candidate) -> Option<DeviceKind> {
         self.offline_info(c).map(|i| i.kind)
     }
+
+    /// What else decides how this detector opens `c`: an opaque value that the engine
+    /// remembers for the open device. When a later scan gives another value, the device is
+    /// closed and opened again (a protocol pack with the same id but other contents, a GPU
+    /// whose lighting driver was switched on).
+    fn claim_key(&self, c: &Candidate) -> u64 {
+        let _ = c;
+        0
+    }
+
+    /// Whether switching this driver on or off takes full effect only when Orlum starts
+    /// (its bus sets up background discovery or a host process from the configuration).
+    fn needs_restart(&self) -> bool {
+        false
+    }
 }
 
-/// Bus that enumerates [`Candidate`]s and exposes an ordered static table of [`Detector`]s.
+/// A driver that is not a [`Detector`] of its own but a part of another one's device, such
+/// as GPU lighting next to the GPU sensors. It has its own switch in `[drivers]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DriverPart {
+    pub name: &'static str,
+    pub stability: Stability,
+}
+
+/// Bus that enumerates [`Candidate`]s and exposes an ordered table of [`Detector`]s.
 pub trait Bus: Send + Sync {
     /// Bus name (e.g. `"virtual"`, `"hid"`, `"net"`).
     fn name(&self) -> &'static str;
@@ -384,23 +431,30 @@ pub trait Bus: Send + Sync {
     /// Enumerate all candidates currently visible on this bus.
     fn scan(&self) -> Result<Vec<Candidate>>;
 
-    /// Ordered static detector table; the first matching detector wins.
+    /// Ordered detector table; the first matching detector wins. The HID bus replaces its
+    /// table when a protocol pack is added or removed, so read it again for every scan.
     fn detectors(&self) -> &'static [&'static dyn Detector];
 
+    /// Drivers of this bus that are part of another driver's device (see [`DriverPart`]).
+    fn parts(&self) -> Vec<DriverPart> {
+        Vec::new()
+    }
+
+    /// The protocol packs of this bus that can change while it runs, if it uses packs.
+    #[cfg(feature = "hid")]
+    fn packs(&self) -> Option<&hid::pack::PackTable> {
+        None
+    }
+
     /// Which of this bus's drivers may open devices. Defaults to "verified drivers only".
-    fn gate(&self) -> &DriverGate {
-        static VERIFIED_ONLY: DriverGate = DriverGate {
-            experimental: false,
-            enable: BTreeSet::new(),
-            disable: BTreeSet::new(),
-        };
-        &VERIFIED_ONLY
+    fn gate(&self) -> Arc<DriverGate> {
+        Arc::default()
     }
 
     /// Give the bus a callback to invoke (from any thread, cheaply) when its
     /// candidate set may have changed (hotplug, network discovery). The engine
     /// answers with a rescan. Buses without change events ignore it.
-    fn set_change_notifier(&self, notify: std::sync::Arc<dyn Fn() + Send + Sync>) {
+    fn set_change_notifier(&self, notify: Arc<dyn Fn() + Send + Sync>) {
         let _ = notify;
     }
 }
@@ -601,8 +655,9 @@ pub fn classify_open_error(e: &Error) -> Option<DeviceStatus> {
 #[non_exhaustive]
 #[derive(Debug, Clone, Default)]
 pub struct DriversConfig {
-    /// Which drivers may open devices (`[drivers]`). The default allows verified drivers only.
-    pub gate: DriverGate,
+    /// Which drivers may open devices (`[drivers]`). The default allows verified drivers
+    /// only. The buses share it, so a later [`LiveGate::set`] reaches all of them.
+    pub gate: LiveGate,
     #[cfg(feature = "virtual")]
     pub virt: Option<virt::VirtualConfig>,
     /// `Some` enables the HID bus.
@@ -642,10 +697,13 @@ impl DriversConfig {
     }
 }
 
-/// A bus with the configured [`DriverGate`] attached.
+/// A bus with the configured [`LiveGate`] attached.
 struct GatedBus {
     inner: Box<dyn Bus>,
-    gate: DriverGate,
+    gate: LiveGate,
+    /// SMBus write drivers count only explicit `enable` entries (their detectors also say so
+    /// through `requires_enable_by_name`).
+    by_name_only: bool,
 }
 
 impl Bus for GatedBus {
@@ -661,11 +719,27 @@ impl Bus for GatedBus {
         self.inner.detectors()
     }
 
-    fn gate(&self) -> &DriverGate {
-        &self.gate
+    fn parts(&self) -> Vec<DriverPart> {
+        self.inner.parts()
     }
 
-    fn set_change_notifier(&self, notify: std::sync::Arc<dyn Fn() + Send + Sync>) {
+    #[cfg(feature = "hid")]
+    fn packs(&self) -> Option<&hid::pack::PackTable> {
+        self.inner.packs()
+    }
+
+    fn gate(&self) -> Arc<DriverGate> {
+        let gate = self.gate.get();
+        if self.by_name_only && gate.experimental {
+            return Arc::new(DriverGate {
+                experimental: false,
+                ..(*gate).clone()
+            });
+        }
+        gate
+    }
+
+    fn set_change_notifier(&self, notify: Arc<dyn Fn() + Send + Sync>) {
         self.inner.set_change_notifier(notify);
     }
 }
@@ -676,15 +750,15 @@ pub fn buses(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
     buses_ungated(cfg)
         .into_iter()
         .map(|inner| {
-            #[allow(unused_mut)]
-            let mut gate = cfg.gate.clone();
-            // SMBus write drivers count only explicit `enable` entries (their detectors also
-            // say so through `requires_enable_by_name`).
             #[cfg(feature = "smbus")]
-            if inner.name() == smbus::BUS {
-                gate.experimental = false;
-            }
-            Box::new(GatedBus { inner, gate }) as Box<dyn Bus>
+            let by_name_only = inner.name() == smbus::BUS;
+            #[cfg(not(feature = "smbus"))]
+            let by_name_only = false;
+            Box::new(GatedBus {
+                inner,
+                gate: cfg.gate.clone(),
+                by_name_only,
+            }) as Box<dyn Bus>
         })
         .collect()
 }
@@ -709,7 +783,7 @@ fn buses_ungated(cfg: &DriversConfig) -> Vec<Box<dyn Bus>> {
             cfg.wled.as_ref(),
             &cfg.lights,
             cfg.hue.as_ref(),
-            &cfg.gate,
+            &cfg.gate.get(),
         ));
     }
     #[cfg(feature = "net")]
@@ -777,7 +851,7 @@ mod gate_tests {
 
     struct FakeBus {
         table: &'static [&'static dyn Detector],
-        gate: DriverGate,
+        gate: LiveGate,
     }
 
     impl Bus for FakeBus {
@@ -790,8 +864,8 @@ mod gate_tests {
         fn detectors(&self) -> &'static [&'static dyn Detector] {
             self.table
         }
-        fn gate(&self) -> &DriverGate {
-            &self.gate
+        fn gate(&self) -> Arc<DriverGate> {
+            self.gate.get()
         }
     }
 
@@ -834,14 +908,17 @@ mod gate_tests {
         let c = candidate();
         let bus = FakeBus {
             table: TABLE,
-            gate: DriverGate::default(),
+            gate: LiveGate::default(),
         };
         assert!(matches!(find_claim(&bus, &c), Some(Claim::Open(d)) if d.name() == "ver"));
         let bus = FakeBus {
             table: TABLE,
-            gate: gate(false, &["exp"], &[]),
+            gate: LiveGate::new(gate(false, &["exp"], &[])),
         };
         assert!(matches!(find_claim(&bus, &c), Some(Claim::Open(d)) if d.name() == "exp"));
+        // A gate replaced later counts for the next claim.
+        bus.gate.set(DriverGate::default());
+        assert!(matches!(find_claim(&bus, &c), Some(Claim::Open(d)) if d.name() == "ver"));
     }
 
     #[test]
@@ -850,18 +927,21 @@ mod gate_tests {
         let c = candidate();
         let bus = FakeBus {
             table: TABLE,
-            gate: DriverGate::default(),
+            gate: LiveGate::default(),
         };
         assert!(matches!(find_claim(&bus, &c), Some(Claim::Gated(d)) if d.name() == "exp"));
         assert!(find_detector(&bus, &c).is_none());
         let e = gated_error(&EXP, None);
         assert_eq!(e.reason(), Some(orlum_core::reason::EXPERIMENTAL_DISABLED));
-        assert!(e.hint().is_some_and(|h| h.contains("enable = [\"exp\"]")));
+        assert!(
+            e.hint()
+                .is_some_and(|h| h.contains("orlum driver enable exp"))
+        );
         assert_eq!(classify_open_error(&e), Some(DeviceStatus::Unsupported));
         static NONE: &[&dyn Detector] = &[&OTHER];
         let bus = FakeBus {
             table: NONE,
-            gate: DriverGate::default(),
+            gate: LiveGate::default(),
         };
         assert!(find_claim(&bus, &c).is_none());
     }

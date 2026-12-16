@@ -164,6 +164,22 @@ pub(crate) struct WorkerShared {
     /// The kind the detector knew before any open (published without a handle), for the SDK
     /// bridge ownership rules.
     detected_kind: OnceLock<DeviceKind>,
+    /// How the device was claimed when it was published (add-runtime-device-packs D1).
+    claim: OnceLock<ClaimId>,
+    /// Set when the worker has closed the device and returned.
+    closed: Mutex<bool>,
+    closed_cv: Condvar,
+}
+
+/// Which driver claimed a device, and how. A later scan that finds another claim closes the
+/// device and opens it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ClaimId {
+    pub driver: &'static str,
+    /// The gate let the driver open the device.
+    pub allowed: bool,
+    /// [`orlum_drivers::Detector::claim_key`].
+    pub key: u64,
 }
 
 impl WorkerShared {
@@ -202,6 +218,9 @@ impl WorkerShared {
             props: Mutex::new(PropState::default()),
             link_error: Mutex::new(None),
             detected_kind: OnceLock::new(),
+            claim: OnceLock::new(),
+            closed: Mutex::new(false),
+            closed_cv: Condvar::new(),
         });
         (shared, cmd_rx, wake_rx)
     }
@@ -209,6 +228,29 @@ impl WorkerShared {
     /// Record the kind the detector knows without opening the device.
     pub(crate) fn set_detected_kind(&self, kind: DeviceKind) {
         let _ = self.detected_kind.set(kind);
+    }
+
+    pub(crate) fn set_claim(&self, claim: ClaimId) {
+        let _ = self.claim.set(claim);
+    }
+
+    /// Whether `claim` is the one the device was published with.
+    pub(crate) fn is_claimed_as(&self, claim: ClaimId) -> bool {
+        self.claim.get().is_none_or(|c| *c == claim)
+    }
+
+    fn mark_closed(&self) {
+        *lock(&self.closed) = true;
+        self.closed_cv.notify_all();
+    }
+
+    /// Wait until the stopped worker has closed its device, at most `bound`.
+    pub(crate) fn wait_closed(&self, bound: Duration) -> bool {
+        let (closed, _) = self
+            .closed_cv
+            .wait_timeout_while(lock(&self.closed), bound, |closed| !*closed)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *closed
     }
 
     /// The device's kind for the SDK bridge ownership rules: the real kind once a handle has
@@ -728,6 +770,8 @@ pub(crate) struct Worker {
     read_failures: u32,
     /// The current `error` status was set by failed reads (cleared by the next good read).
     read_error: bool,
+    /// Consecutive failed writes.
+    write_failures: u32,
 }
 
 /// Run the worker loop on the current thread until it is stopped.
@@ -748,6 +792,7 @@ pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
         w.next_reopen = Some(Instant::now() + w.backoff.next_for(offline));
     }
     w.run();
+    w.shared().mark_closed();
 }
 
 impl Worker {
@@ -772,6 +817,7 @@ impl Worker {
             last_volatile_emit: None,
             read_failures: 0,
             read_error: false,
+            write_failures: 0,
             dev,
         }
     }
@@ -1194,6 +1240,7 @@ impl Worker {
             Ok(()) => {
                 self.dirty = false;
                 self.force = false;
+                self.write_failures = 0;
                 self.shared().mark_applied(self.dirty_seq);
                 if self.recovering {
                     self.recovered();
@@ -1267,6 +1314,7 @@ impl Worker {
         match dev.write_frame(enc.as_frame()) {
             Ok(()) => {
                 self.last_write = Some(Instant::now());
+                self.write_failures = 0;
                 if self.recovering {
                     self.recovered();
                 }
@@ -1314,6 +1362,10 @@ impl Worker {
         }
         self.dirty = self.current.is_some();
         self.next_reopen = Some(Instant::now() + self.backoff.next());
+        self.write_failures = self.write_failures.saturating_add(1);
+        if let Some(engine) = self.ctx.engine.upgrade() {
+            engine.device_write_failed(self.shared().driver, self.write_failures);
+        }
     }
 
     fn try_reopen(&mut self) {
