@@ -99,7 +99,7 @@ The folder where you unzip the release does not matter (unzipping into `Download
 Orlum includes a native WinUI 3 desktop app (`Orlum.UI.exe`) that looks and works like Windows 11 Settings. It uses your Windows accent colour and light or dark mode.
 
 - **Home:** what your lights are doing, anything that needs attention, the scene, brightness for every light, and your devices.
-- **Devices:** everything connected. Each kind of device has its own page: a keyboard you paint key by key, a mouse with a setting beside each button, a headset's microphone and battery, a graphics card's temperature and fans, a motherboard's light connectors, memory stick by stick, a light strip in its live colours. Only what the device can do is shown.
+- **Devices:** everything connected. Each kind of device has its own page: a keyboard you paint key by key, a mouse with a setting beside each button, a headset's microphone and battery, a USB microphone you mute or make louder, a graphics card's temperature and fans, a motherboard's light connectors, memory stick by stick, a light strip in its live colours. Only what the device can do is shown.
 - **Add a device** (on Devices): look again for devices, see apps that get in the way, and what to do when a device isn't listed.
 - **Lighting:** one look for all devices, or pick a device to give it its own.
 - **Scenes:** saved looks for all your lights. Switch, save, update, rename, pick an icon, reorder (drag, or Alt+arrow keys) and delete. With no scenes yet, it offers starter scenes.

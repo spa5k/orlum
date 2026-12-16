@@ -16,6 +16,7 @@ public sealed partial class LightingStore : ObservableObject
     private readonly ConnectionService _connection;
     private readonly Generation _refreshes = new();
     private readonly Generation _profileLoads = new();
+    private IReadOnlyList<DeviceSummary> _local = [];
 
     public LightingStore(ConnectionService connection)
     {
@@ -24,7 +25,10 @@ public sealed partial class LightingStore : ObservableObject
         _connection.NotificationReceived += (_, n) => Apply(n);
     }
 
-    /// <summary>All devices, in <c>devices.list</c> order (added devices are appended).</summary>
+    /// <summary>
+    /// All devices, in <c>devices.list</c> order (added devices are appended), and the ones the app handles itself
+    /// (<see cref="SetLocalDevices"/>).
+    /// </summary>
     public ObservableCollection<DeviceItem> Devices { get; } = [];
 
     /// <summary>Saved profiles (<c>profiles.list</c>), refreshed on <c>profile.changed</c>.</summary>
@@ -52,11 +56,47 @@ public sealed partial class LightingStore : ObservableObject
     /// <summary>Raised after <see cref="RefreshAsync"/> completed successfully.</summary>
     public event EventHandler? Refreshed;
 
+    /// <summary>Raised when the devices the app handles itself changed.</summary>
+    public event EventHandler? LocalDevicesChanged;
+
     /// <summary>Raised for <c>device.error</c> notifications (e.g. to show an InfoBar).</summary>
     public event EventHandler<DeviceErrorNotification>? DeviceError;
 
     /// <summary>Find a device item by id (null if unknown).</summary>
     public DeviceItem? FindDevice(string id) => Devices.FirstOrDefault(d => d.Id == id);
+
+    /// <summary>Whether the app handles this device itself: the service doesn't know it.</summary>
+    public bool IsLocal(string id) => _local.Any(d => d.Id == id);
+
+    /// <summary>Replace the devices the app handles itself (<see cref="WindowsMicrophones"/>).</summary>
+    public void SetLocalDevices(IReadOnlyList<DeviceSummary> devices)
+    {
+        if (devices.SequenceEqual(_local))
+        {
+            return;
+        }
+        var gone = _local.Where(old => devices.All(d => d.Id != old.Id)).ToList();
+        _local = devices;
+        foreach (var old in gone)
+        {
+            if (FindDevice(old.Id) is { } item)
+            {
+                Devices.Remove(item);
+            }
+        }
+        foreach (var d in devices)
+        {
+            if (FindDevice(d.Id) is { } item)
+            {
+                item.UpdateSummary(d);
+            }
+            else
+            {
+                Devices.Add(new DeviceItem(d));
+            }
+        }
+        LocalDevicesChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Reload devices, state, profiles and effects from the daemon. When refreshes overlap (a reconnect while one is
@@ -83,7 +123,7 @@ public sealed partial class LightingStore : ObservableObject
                 return; // a newer refresh started meanwhile and applies its own results
             }
 
-            SyncDevices(devicesTask.Result);
+            SyncDevices([.. devicesTask.Result, .. _local]);
             ApplyState(stateTask.Result, applyActiveProfile: _profileLoads.IsCurrent(profilesTicket));
             if (_profileLoads.IsCurrent(profilesTicket))
             {

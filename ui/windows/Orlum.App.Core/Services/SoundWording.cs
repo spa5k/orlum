@@ -95,6 +95,9 @@ public static class SoundWording
         ? "Play this microphone in your headphones while you talk"
         : $"Hear yourself in the {NavigationModel.KindNoun(kind)} while you talk";
 
+    /// <summary>The line under a microphone's on/off switch.</summary>
+    public static string SwitchWords(bool muted) => muted ? "Muted. Nobody can hear you." : "On. Apps that use it can hear you.";
+
     /// <summary>The line under the microphone volume: null unless it is muted.</summary>
     public static string? MuteWords(bool muted, bool canUnmute, string kind) => !muted ? null
         : canUnmute ? "Muted. Nobody can hear you."
