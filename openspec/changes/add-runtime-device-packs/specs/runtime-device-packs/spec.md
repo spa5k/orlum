@@ -39,6 +39,11 @@ CLI SHALL show it. For a device that several drivers know, a verified driver or 
 - **WHEN** a user plugs in a device that only an experimental driver knows
 - **THEN** the app lists it as a working device with the label "Experimental", without any command
 
+#### Scenario: Switched off in the app
+- **WHEN** the user switches off "Experimental support" on the device's page and allows it
+- **THEN** Orlum releases the device, its page and name stay, and the same switch brings the device
+  and its lights back
+
 #### Scenario: Switched off
 - **WHEN** `[drivers] experimental` is false or `disable` names the driver
 - **THEN** the device is listed as `unsupported` and nothing is sent to it

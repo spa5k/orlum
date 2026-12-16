@@ -195,7 +195,10 @@ HID bus is off and in standalone mode.
   declare a report of the pack with that id and length; it is sent all the same).
 - **Defaults:** experimental drivers are on (`[drivers] experimental = true`); verified drivers and
   those in `enable` come first for a device that several know. `devices.list` and `devices.get`
-  carry `experimental: true` for a device whose driver is untested; the field is absent otherwise.
+  carry `experimental: true` for a device whose driver is untested, `driver` with the name that
+  `drivers.set` takes (for a graphics card the driver of its lights), and `switched_off: true` while
+  that driver is off. The two booleans are absent when false.
+- Switching off a pack on trial with `drivers.set` ends the trial; nothing is saved.
 
 ## Scenes (`profiles.set_meta`, scene metadata)
 

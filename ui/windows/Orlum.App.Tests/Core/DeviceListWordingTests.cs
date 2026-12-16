@@ -23,6 +23,24 @@ public sealed class DeviceListWordingTests
         Assert.Null(DeviceListWording.Row(name, kind, DeviceStatus.Ok, "virtual:1").Line);
 
     [Fact]
+    public void SwitchedOffIsNotTheSameAsUnsupported()
+    {
+        var off = DeviceListWording.Row("Aula F75", DeviceKinds.Keyboard, DeviceStatus.Unsupported, "hid:1", switchedOff: true);
+        Assert.Equal(DeviceListWording.SwitchedOff, off.Line);
+        Assert.Equal(DeviceRowTone.Resting, off.Tone);
+        // Only a graphics card's lights are off: the card itself goes on.
+        Assert.Equal("Graphics card", DeviceListWording.Row("RTX", DeviceKinds.Gpu, DeviceStatus.Ok, "os:1", switchedOff: true).Line);
+    }
+
+    [Fact]
+    public void TheSwitchNamesTheOtherDevicesItIsFor()
+    {
+        Assert.Equal(DeviceListWording.ExperimentalText, DeviceListWording.SwitchLine(on: true, lightsOnly: false, []));
+        Assert.Contains("lights alone", DeviceListWording.SwitchLine(on: false, lightsOnly: true, []), StringComparison.Ordinal);
+        Assert.EndsWith("also for K70, M65.", DeviceListWording.SwitchLine(on: false, lightsOnly: false, ["K70", "M65"]), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NeverSaysConnected()
     {
         foreach (var kind in DeviceKinds.All)

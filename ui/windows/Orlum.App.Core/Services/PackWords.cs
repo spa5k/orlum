@@ -36,8 +36,8 @@ public static class PackWords
         _ => $"ends in about {seconds / 60} minutes",
     };
 
-    /// <summary>What Orlum checked, and what it can't know.</summary>
-    public static string WhatItSends(PackEntry pack) => "Only messages that the device itself says it accepts, with your colours in them."
+    /// <summary>What goes to the device, and what Orlum can't know.</summary>
+    public static string WhatItSends(PackEntry pack) => "The messages that its file describes, with your colours in them."
         + (pack.IsTrial ? " Orlum can't tell what the device does with them, so this is not tested until you've looked." : "");
 
     /// <summary>Where the author says the messages come from. Orlum doesn't check it, and the words say so.</summary>
@@ -46,7 +46,7 @@ public static class PackWords
         : $"Its author says: {pack.Notes.Trim()}";
 
     /// <summary>
-    /// Whether <paramref name="id"/> has the form of a pack id (lower-case letters, digits and <c>_</c>). Checked before
+    /// Whether <paramref name="id"/> has the form of a pack id or driver name (lower-case letters, digits and <c>_</c>). Checked before
     /// the id goes on the command line of a program that runs as administrator.
     /// </summary>
     public static bool IsPackId(string id) =>

@@ -300,6 +300,10 @@ public sealed partial class AddDevicePage : ShellPage
             {
                 continue; // asleep is fine
             }
+            if (d.Summary.SwitchedOff && d.Status == DeviceStatus.Unsupported)
+            {
+                continue; // switched off on purpose; its page switches it on again
+            }
             if (d.Status != DeviceStatus.Ok)
             {
                 found.Add((d, DeviceListWording.Trouble(d.Kind, d.Status)));

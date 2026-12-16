@@ -323,6 +323,10 @@ public record DeviceSummary
     public IReadOnlyList<PropertySpec> Properties { get; init; } = [];
     /// <summary>Its driver was written from protocol notes and has not been confirmed on real hardware.</summary>
     public bool Experimental { get; init; }
+    /// <summary>The driver behind it (for a graphics card the one of its lights); null from an older service.</summary>
+    public string? Driver { get; init; }
+    /// <summary><see cref="Driver"/> is switched off: the service leaves the device (or a graphics card's lights) alone.</summary>
+    public bool SwitchedOff { get; init; }
 }
 
 /// <summary>Hardware mode parameter ranges (<c>ModeParams</c>).</summary>

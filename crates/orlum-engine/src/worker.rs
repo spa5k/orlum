@@ -12,7 +12,7 @@ use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, DeviceStatus, Error, LinearRgb, ModeSettings, OutputFormat,
     ParamValue, Result, Rgb, Rgbw, StatusInfo,
 };
-use orlum_drivers::{Device, Frame, classify_open_error};
+use orlum_drivers::{Detector, Device, Frame, Stability, classify_open_error};
 use orlum_proto::types::{DeviceSummary, Notification};
 use time::OffsetDateTime;
 
@@ -168,6 +168,8 @@ pub(crate) struct WorkerShared {
     claim: OnceLock<ClaimId>,
     /// The driver, or a part of the device, is untested.
     experimental: AtomicBool,
+    /// [`orlum_drivers::Device::lighting_driver`] of the open device.
+    lighting_driver: OnceLock<(&'static str, bool)>,
     /// Set when the worker has closed the device and returned.
     closed: Mutex<bool>,
     closed_cv: Condvar,
@@ -222,6 +224,7 @@ impl WorkerShared {
             detected_kind: OnceLock::new(),
             claim: OnceLock::new(),
             experimental: AtomicBool::new(false),
+            lighting_driver: OnceLock::new(),
             closed: Mutex::new(false),
             closed_cv: Condvar::new(),
         });
@@ -233,13 +236,33 @@ impl WorkerShared {
         let _ = self.detected_kind.set(kind);
     }
 
-    /// Mark the device as driven by untested code.
-    pub(crate) fn set_experimental(&self, yes: bool) {
-        self.experimental.store(yes, Ordering::SeqCst);
+    /// Record whether the device is driven by untested code, and which part of it drives its
+    /// lights. `dev` is the open device.
+    pub(crate) fn set_driver_of(&self, detector: &dyn Detector, dev: Option<&dyn Device>) {
+        self.experimental.store(
+            detector.stability() == Stability::Experimental
+                || dev.is_some_and(Device::experimental),
+            Ordering::SeqCst,
+        );
+        if let Some(part) = dev.and_then(Device::lighting_driver) {
+            self.lighting_driver.set(part).ok();
+        }
     }
 
-    pub(crate) fn is_experimental(&self) -> bool {
-        self.experimental.load(Ordering::SeqCst)
+    /// The driver a person switches for this device, and whether it is on.
+    pub(crate) fn driver_switch(&self) -> (&'static str, bool) {
+        self.lighting_driver
+            .get()
+            .copied()
+            .unwrap_or_else(|| (self.driver, self.claim.get().is_none_or(|c| c.allowed)))
+    }
+
+    /// Add what only the engine knows about the device's driver.
+    pub(crate) fn describe_driver(&self, summary: &mut DeviceSummary) {
+        let (driver, on) = self.driver_switch();
+        summary.experimental = self.experimental.load(Ordering::SeqCst);
+        summary.driver = Some(driver.to_owned());
+        summary.switched_off = !on;
     }
 
     pub(crate) fn set_claim(&self, claim: ClaimId) {
@@ -374,10 +397,9 @@ impl WorkerShared {
     }
 
     pub(crate) fn summary(&self) -> DeviceSummary {
-        DeviceSummary {
-            experimental: self.is_experimental(),
-            ..DeviceSummary::from_info(&self.info(), &self.status())
-        }
+        let mut summary = DeviceSummary::from_info(&self.info(), &self.status());
+        self.describe_driver(&mut summary);
+        summary
     }
 
     fn set_info(&self, info: DeviceInfo) {

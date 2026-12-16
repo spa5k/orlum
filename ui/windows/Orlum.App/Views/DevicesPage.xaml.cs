@@ -199,11 +199,13 @@ public sealed partial class DevicesPage : ShellPage
             App.Properties.GetValues(d.Id), App.Properties.GetUnavailable(d.Id));
         var receiverOnly = App.Properties.GetEntry(d.Id, PropertyIds.ConnectionLink)?.EnumValue == DeviceWording.LinkDown;
         var words = DeviceListWording.Row(name, d.Kind, d.Status, d.Id, receiverOnly,
-            canControl: d.Status != DeviceStatus.Ok || plan.Mode == DevicePageMode.Controls, count: entry.Count);
+            canControl: d.Status != DeviceStatus.Ok || plan.Mode == DevicePageMode.Controls, count: entry.Count,
+            switchedOff: d.Summary.SwitchedOff);
 
         SetIfChanged(entry.Row, SettingsCard.HeaderProperty, name);
         SetIfChanged(entry.Row, SettingsCard.DescriptionProperty, words.Line);
-        entry.Experimental.Visibility = d.Summary.Experimental ? Visibility.Visible : Visibility.Collapsed;
+        var experimental = d.Summary is { Experimental: true, SwitchedOff: false };
+        entry.Experimental.Visibility = experimental ? Visibility.Visible : Visibility.Collapsed;
         entry.Problem.Visibility = words.Tone == DeviceRowTone.Problem ? Visibility.Visible : Visibility.Collapsed;
         // Resting devices are drawn a little quieter, like a paired device that isn't connected in Windows.
         entry.Picture.Opacity = words.Tone == DeviceRowTone.Resting ? 0.55 : 1;
@@ -214,7 +216,7 @@ public sealed partial class DevicesPage : ShellPage
         var showBattery = reading is not null && words.Tone != DeviceRowTone.Problem;
         entry.BatteryIcon.Visibility = entry.BatteryText.Visibility = showBattery ? Visibility.Visible : Visibility.Collapsed;
         var help = words.Line ?? "";
-        if (d.Summary.Experimental)
+        if (experimental)
         {
             help = help.Length == 0 ? DeviceListWording.ExperimentalLabel : $"{DeviceListWording.ExperimentalLabel}. {help}";
         }

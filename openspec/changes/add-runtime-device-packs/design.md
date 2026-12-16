@@ -106,6 +106,9 @@ should need a command line to see a device that Orlum knows.
   lights, Hue, OpenRGB, SMBus) keep their own section in `config.toml`.
 - **The app and the CLI say so.** `DeviceSummary.experimental` marks such a device; the app shows
   "Experimental" on it and a note on its page.
+- **The app can switch such a driver off and on** ("Experimental support" on the device's page), with
+  the administrator prompt. A switched-off device keeps its name and its page, or nobody could
+  switch it on again. Switching off a pack on trial ends the trial.
 - **A verified driver comes first** for a device that several know, then one named in `enable`, then
   the untested ones. A driver named by a person is preferred over one that is on only by default.
 - **An undeclared report is a warning**, not a refusal. Windows rejects most of them anyway, and

@@ -30,3 +30,4 @@ Built on 2026-12-16. Open: 4.1, on real hardware.
 - [x] 5.2 Undeclared reports warn, no limit on failed writes, a pack takes over from an untested driver. Verify with engine tests.
 - [x] 5.3 `DeviceSummary.experimental`, shown by the CLI and the app. Verify in the running app.
 - [x] 5.4 Docs, skill and playbook.
+- [x] 5.5 "Experimental support", a switch on the device's page (`DeviceSummary.driver`, `switched_off`). Verify off and on in the running app: name, page and lights come back.
