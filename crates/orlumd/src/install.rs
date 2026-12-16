@@ -271,7 +271,7 @@ fn require_elevated() -> Result<()> {
     } else {
         Err(
             Error::permission_denied("this command needs administrator rights")
-                .with_reason("not_elevated")
+                .with_reason(orlum_core::reason::NOT_ELEVATED)
                 .with_hint("rerun it from an elevated (Administrator) terminal"),
         )
     }

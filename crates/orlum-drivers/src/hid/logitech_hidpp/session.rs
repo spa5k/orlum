@@ -203,7 +203,7 @@ pub fn find_device_index(t: &mut dyn Transport) -> Result<u8> {
     }
     Err(
         Error::device_io("no HID++ 2.0 device answered at device index 0xFF or 0x01")
-            .with_reason("offline")
+            .with_reason(orlum_core::reason::OFFLINE)
             .with_hint(
                 "if this is a receiver, its paired device is off, asleep or out of range; Orlum tries again later",
             ),

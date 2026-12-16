@@ -117,7 +117,7 @@ pub fn normalize_mac(raw: &str) -> Option<String> {
 /// Build the offline `device_io` error with the spec hint for an unreachable WLED host.
 pub fn offline_error(host: &str, detail: impl std::fmt::Display) -> Error {
     Error::device_io(format!("WLED at {host} is not reachable: {detail}"))
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
         .with_hint(format!(
             "WLED at {host} is not reachable; check power and network"
         ))

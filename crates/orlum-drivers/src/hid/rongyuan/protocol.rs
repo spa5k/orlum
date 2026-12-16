@@ -51,9 +51,6 @@ pub const FLAG_FIXED_DEFAULT: u8 = 0x07;
 /// Default options low nibble: rainbow / dazzle colour cycle.
 pub const FLAG_RAINBOW_DEFAULT: u8 = 0x08;
 
-/// Error `reason` tag returned when the `0x8F` identify query fails.
-pub const REASON_IDENTIFY_FAILED: &str = "identify_failed";
-
 /// Allowed Rongyuan command opcodes.
 pub mod cmd {
     /// Identify query (Bit7 checksum). Reply: `[0x8F, model_id u32 LE, ...]`.
@@ -203,7 +200,7 @@ pub fn identify(t: &mut dyn Transport, delay: Duration) -> Result<u32> {
 
 fn identify_failed(detail: impl Into<String>) -> Error {
     Error::unsupported(format!("Rongyuan identify failed: {}", detail.into()))
-        .with_reason(REASON_IDENTIFY_FAILED)
+        .with_reason(orlum_core::reason::IDENTIFY_FAILED)
         .with_hint(
             "the keyboard did not answer the Rongyuan 0x8F identify query; nothing else was sent",
         )

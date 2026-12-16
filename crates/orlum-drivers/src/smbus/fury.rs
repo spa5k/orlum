@@ -39,8 +39,8 @@ use orlum_core::{
 
 use super::guard::Guard;
 use super::host::Host;
+use super::mode_at;
 use super::probe::{FURY_DELAY, fury_signature};
-use super::{REASON_SIGNATURE_MISMATCH, REASON_UNKNOWN_CONTROLLER, mode_at};
 use crate::i2c::{I2cBus, ReadOnly, grouped};
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
@@ -222,7 +222,7 @@ pub fn verify(bus: &mut dyn I2cBus, addr: u8, ddr5: bool, pause: &dyn Fn(Duratio
         return Err(Error::unsupported(format!(
             "the controller at 0x{addr:02x} does not show the FURY signature without a write; it is left alone"
         ))
-        .with_reason(REASON_SIGNATURE_MISMATCH));
+        .with_reason(orlum_core::reason::SIGNATURE_MISMATCH));
     }
     let model = (f.read(REG_MODEL)? >> 8) as u8;
     let known = if ddr5 { MODELS_DDR5 } else { MODELS_DDR4 };
@@ -230,7 +230,7 @@ pub fn verify(bus: &mut dyn I2cBus, addr: u8, ddr5: bool, pause: &dyn Fn(Duratio
         return Err(Error::unsupported(format!(
             "unknown Kingston FURY model code 0x{model:02x} at 0x{addr:02x}; it is left alone"
         ))
-        .with_reason(REASON_UNKNOWN_CONTROLLER));
+        .with_reason(orlum_core::reason::UNKNOWN_CONTROLLER));
     }
     Ok(model)
 }

@@ -40,7 +40,7 @@ pub fn check_library_path(path: &Path) -> Result<()> {
         Err(Error::invalid_params(format!(
             "the SDK library path {text} is not allowed: {why}"
         ))
-        .with_reason("library_path")
+        .with_reason(orlum_core::reason::LIBRARY_PATH)
         .with_hint("Give the absolute path of the vendor's DLL on a local drive, for example C:\\Program Files\\Vendor\\sdk.dll."))
     };
     let b = text.as_bytes();
@@ -113,7 +113,7 @@ pub fn check_signer(policy: SignerPolicy, signer: Option<&str>) -> Result<()> {
 
 fn signature_error(msg: String) -> Error {
     Error::permission_denied(format!("{msg}; it was not loaded"))
-        .with_reason("signature")
+        .with_reason(orlum_core::reason::SIGNATURE)
         .with_hint("Reinstall the vendor application from the vendor's website.")
 }
 
@@ -171,7 +171,7 @@ mod imp {
                     "the SDK library {} does not exist",
                     path.display()
                 ))
-                .with_reason("app_missing"));
+                .with_reason(orlum_core::reason::APP_MISSING));
             }
             // Held until the library is loaded: no write or delete sharing.
             let file = std::fs::OpenOptions::new()
@@ -180,7 +180,7 @@ mod imp {
                 .open(path)
                 .map_err(|e| {
                     Error::device_io(format!("cannot open {}: {e}", path.display()))
-                        .with_reason("library_open")
+                        .with_reason(orlum_core::reason::LIBRARY_OPEN)
                 })?;
             let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
             let signer = verified_signer(&wide, HANDLE(file.as_raw_handle()))?;
@@ -196,7 +196,7 @@ mod imp {
             }
             .map_err(|e| {
                 Error::device_io(format!("cannot load {}: {e}", path.display()))
-                    .with_reason("library_load")
+                    .with_reason(orlum_core::reason::LIBRARY_LOAD)
             })?;
             // Unloaded on drop if the identity check below fails.
             let lib = Self {

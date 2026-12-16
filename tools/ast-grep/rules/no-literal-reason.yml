@@ -1,0 +1,49 @@
+id: no-literal-reason
+language: rust
+severity: error
+message: Use an `orlum_core::reason` constant, not a string literal, for an error reason.
+note: |
+  Reasons are wire contract (`error.data.reason`); clients branch on them. Every one lives in
+  `orlum_core::reason` with the error code it comes with. Add a constant there (and to
+  `openspec/config.yaml` when it is new on the wire). Tests may assert the literal value.
+rule:
+  any:
+    # .with_reason("x")
+    - kind: call_expression
+      all:
+        - has:
+            field: function
+            kind: field_expression
+            has:
+              field: field
+              regex: '^with_reason$'
+        - has:
+            field: arguments
+            has:
+              kind: string_literal
+    # e.reason() == Some("x") / != Some("x")
+    - kind: binary_expression
+      all:
+        - has:
+            kind: call_expression
+            regex: '\.reason\(\)$'
+        - has:
+            kind: call_expression
+            regex: '^Some\(\s*"'
+    # match e.reason() { Some("x") => .. }, and a match on a `reason` binding
+    - kind: match_arm
+      inside:
+        kind: match_block
+        inside:
+          kind: match_expression
+          has:
+            field: value
+            regex: '(\.reason\(\)\??|^reason)$'
+      has:
+        field: pattern
+        has:
+          kind: string_literal
+          stopBy: end
+    # matches!(e.reason(), Some("x"))
+    - kind: macro_invocation
+      regex: '^matches!\(\s*[^,]*\.reason\(\)[^,]*,[^)]*"'

@@ -21,11 +21,6 @@ use orlum_core::{Error, Result};
 
 use crate::i2c::{I2cBus, check_addr};
 
-/// Error reason: an address outside the driver's allow-list.
-pub const REASON_ADDRESS_NOT_ALLOWED: &str = "address_not_allowed";
-/// Error reason: a write to a protected address (SPD, SPD page select / write protect).
-pub const REASON_PROTECTED_ADDRESS: &str = "protected_address";
-
 /// Whether a write to `addr` is forbidden for every driver: `0x30`-`0x37` (DDR4 SPD page
 /// select `0x36`/`0x37` and the EE1004 write-protect commands) and `0x50`-`0x57` (SPD
 /// EEPROM, DDR5 SPD5 hub). Source: docs/protocols/smbus-dram.md "Risks and the safeguards".
@@ -99,34 +94,34 @@ impl WritePolicy {
 
     /// Refuse any transfer, reads included, to `0x30`-`0x37`: on DDR4 a read there starts
     /// with a write-addressed phase that acts as an SPD page select or write-protect
-    /// command (`internal`, reason [`REASON_PROTECTED_ADDRESS`]); nothing is sent.
+    /// command (`internal`, reason [`orlum_core::reason::PROTECTED_ADDRESS`]); nothing is sent.
     pub fn check_access(&self, addr: u8) -> Result<()> {
         check_addr(addr)?;
         if matches!(addr, 0x30..=0x37) {
             return Err(Error::internal(format!(
                 "refused a transfer to SMBus address 0x{addr:02x} (SPD page select / write protect range)"
             ))
-            .with_reason(REASON_PROTECTED_ADDRESS));
+            .with_reason(orlum_core::reason::PROTECTED_ADDRESS));
         }
         Ok(())
     }
 
     /// Refuse a write to `addr` that this policy forbids (`internal`, reason
-    /// [`REASON_PROTECTED_ADDRESS`]); nothing is sent.
+    /// [`orlum_core::reason::PROTECTED_ADDRESS`]); nothing is sent.
     pub fn check_write(&self, addr: u8) -> Result<()> {
         check_addr(addr)?;
         if is_write_protected(addr) {
             return Err(Error::internal(format!(
                 "refused a write to protected SMBus address 0x{addr:02x} (SPD / page select)"
             ))
-            .with_reason(REASON_PROTECTED_ADDRESS));
+            .with_reason(orlum_core::reason::PROTECTED_ADDRESS));
         }
         if is_ddr5_write_banned(addr) && self.generation() != Some(MemoryGeneration::Ddr4) {
             let generation = self.generation().unwrap_or(MemoryGeneration::Undetermined);
             return Err(Error::internal(format!(
                 "refused a write to SMBus address 0x{addr:02x}: the memory generation of this machine is {generation}, and that address may belong to a DDR5 module device"
             ))
-            .with_reason(REASON_PROTECTED_ADDRESS));
+            .with_reason(orlum_core::reason::PROTECTED_ADDRESS));
         }
         Ok(())
     }
@@ -209,14 +204,14 @@ impl<'a> Guard<'a> {
                 "{}: refused a write to protected SMBus address 0x{addr:02x} (SPD / page select)",
                 self.owner
             ))
-            .with_reason(REASON_PROTECTED_ADDRESS));
+            .with_reason(orlum_core::reason::PROTECTED_ADDRESS));
         }
         if !self.allowed.contains(&addr) {
             return Err(Error::internal(format!(
                 "{}: SMBus address 0x{addr:02x} is not on this driver's allow-list",
                 self.owner
             ))
-            .with_reason(REASON_ADDRESS_NOT_ALLOWED));
+            .with_reason(orlum_core::reason::ADDRESS_NOT_ALLOWED));
         }
         Ok(())
     }
@@ -296,7 +291,7 @@ mod tests {
                     g.write_block_data(addr, 0, &[0]).unwrap_err(),
                     g.i2c_write(addr, &[0]).unwrap_err(),
                 ] {
-                    assert_eq!(e.reason(), Some(REASON_PROTECTED_ADDRESS));
+                    assert_eq!(e.reason(), Some(orlum_core::reason::PROTECTED_ADDRESS));
                     assert_eq!(e.code(), orlum_core::ErrorCode::Internal);
                 }
             }
@@ -313,7 +308,7 @@ mod tests {
         {
             let mut g = Guard::new(&mut bus, &[0x77], "test");
             let e = g.read_byte_data(0x40, 0).unwrap_err();
-            assert_eq!(e.reason(), Some(REASON_ADDRESS_NOT_ALLOWED));
+            assert_eq!(e.reason(), Some(orlum_core::reason::ADDRESS_NOT_ALLOWED));
             assert!(g.write_byte_data(0x40, 0, 0).is_err());
         }
         assert!(bus.ops().is_empty());
@@ -325,7 +320,7 @@ mod tests {
         for a in [0x10, 0x17, 0x48, 0x4F, 0x58, 0x5F] {
             assert_eq!(
                 p.check_write(a).unwrap_err().reason(),
-                Some(REASON_PROTECTED_ADDRESS)
+                Some(orlum_core::reason::PROTECTED_ADDRESS)
             );
         }
         p.check_write(0x77).unwrap();

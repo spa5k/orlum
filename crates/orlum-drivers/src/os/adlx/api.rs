@@ -306,7 +306,8 @@ impl AdlxGpu {
                 ((*(*self.api.system).vtbl).get_i2c)(self.api.system, self.ptr, &raw mut i2c)
             };
             if !succeeded(rc) || i2c.is_null() {
-                return Err(adlx_err("IADLXSystem::GetI2C", rc).with_reason("unsupported"));
+                return Err(adlx_err("IADLXSystem::GetI2C", rc)
+                    .with_reason(orlum_core::reason::UNSUPPORTED));
             }
             i2c
         };
@@ -443,7 +444,7 @@ impl AdlxI2c {
         if succeeded(rc) {
             Ok(())
         } else {
-            Err(adlx_err("IADLXI2C::Read", rc).with_reason("nack"))
+            Err(adlx_err("IADLXI2C::Read", rc).with_reason(orlum_core::reason::NACK))
         }
     }
 

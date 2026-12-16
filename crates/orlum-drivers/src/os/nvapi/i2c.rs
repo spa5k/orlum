@@ -134,7 +134,7 @@ impl NvApi {
         // call; the register pointer is null with size 0; `unknown` is a valid out pointer.
         let rc = unsafe { f(gpu.0, &raw mut info, &raw mut unknown) };
         if rc != NVAPI_OK {
-            return Err(nvapi_err("NvAPI_I2CWriteEx", rc).with_reason("nack"));
+            return Err(nvapi_err("NvAPI_I2CWriteEx", rc).with_reason(orlum_core::reason::NACK));
         }
         Ok(())
     }
@@ -152,7 +152,7 @@ impl NvApi {
         // caller's buffer, which outlives the call, and `size` says so.
         let rc = unsafe { f(gpu.0, &raw mut info, &raw mut unknown) };
         if rc != NVAPI_OK {
-            return Err(nvapi_err("NvAPI_I2CReadEx", rc).with_reason("nack"));
+            return Err(nvapi_err("NvAPI_I2CReadEx", rc).with_reason(orlum_core::reason::NACK));
         }
         if info.size as usize != buf.len() {
             return Err(Error::device_io(format!(

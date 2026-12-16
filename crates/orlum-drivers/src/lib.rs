@@ -300,9 +300,6 @@ impl DriverGate {
     }
 }
 
-/// Reason tag of the error a switched-off driver's device is published with.
-pub const REASON_EXPERIMENTAL_DISABLED: &str = "experimental_disabled";
-
 /// The error a device is published with when only a switched-off driver claims it. Nothing
 /// was opened or written.
 pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
@@ -329,7 +326,7 @@ pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
         ),
     };
     Error::unsupported(why)
-        .with_reason(REASON_EXPERIMENTAL_DISABLED)
+        .with_reason(orlum_core::reason::EXPERIMENTAL_DISABLED)
         .with_hint(how)
 }
 
@@ -590,11 +587,12 @@ pub fn ensure_open(closed: bool, id: &DeviceId) -> Result<()> {
 /// Drivers set `Error::with_reason` to `"busy"`, `"access_denied"`, `"offline"`, or
 /// `"unsupported"` when they want a failed open published with a specific device status.
 pub fn classify_open_error(e: &Error) -> Option<DeviceStatus> {
+    use orlum_core::reason;
     match e.reason()? {
-        "busy" => Some(DeviceStatus::Busy),
-        "access_denied" => Some(DeviceStatus::AccessDenied),
-        "offline" => Some(DeviceStatus::Offline),
-        "unsupported" | REASON_EXPERIMENTAL_DISABLED => Some(DeviceStatus::Unsupported),
+        reason::BUSY => Some(DeviceStatus::Busy),
+        reason::ACCESS_DENIED => Some(DeviceStatus::AccessDenied),
+        reason::OFFLINE => Some(DeviceStatus::Offline),
+        reason::UNSUPPORTED | reason::EXPERIMENTAL_DISABLED => Some(DeviceStatus::Unsupported),
         _ => None,
     }
 }
@@ -857,7 +855,7 @@ mod gate_tests {
         assert!(matches!(find_claim(&bus, &c), Some(Claim::Gated(d)) if d.name() == "exp"));
         assert!(find_detector(&bus, &c).is_none());
         let e = gated_error(&EXP, None);
-        assert_eq!(e.reason(), Some(REASON_EXPERIMENTAL_DISABLED));
+        assert_eq!(e.reason(), Some(orlum_core::reason::EXPERIMENTAL_DISABLED));
         assert!(e.hint().is_some_and(|h| h.contains("enable = [\"exp\"]")));
         assert_eq!(classify_open_error(&e), Some(DeviceStatus::Unsupported));
         static NONE: &[&dyn Detector] = &[&OTHER];

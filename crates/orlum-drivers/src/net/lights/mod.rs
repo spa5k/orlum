@@ -565,7 +565,7 @@ pub(crate) fn pick_name(c: &NetLightCandidate, own: Option<&str>, fallback: &str
 pub(crate) fn offline(vendor: Vendor, host: &str, detail: impl std::fmt::Display) -> Error {
     let v = vendor.name();
     Error::device_io(format!("{v} light at {host} is not reachable: {detail}"))
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
         .with_hint(format!(
             "The {v} light at {host} is not reachable; check power and network."
         ))

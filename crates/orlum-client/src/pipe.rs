@@ -173,7 +173,7 @@ pub(crate) fn encode_request(id: i64, request: &Request) -> Result<Vec<u8>> {
             request.method(),
             bytes.len()
         ))
-        .with_reason("frame_too_large"));
+        .with_reason(orlum_core::reason::FRAME_TOO_LARGE));
     }
     Ok(bytes)
 }
@@ -240,7 +240,7 @@ impl PipeConn {
                 "the daemon did not answer {method} within {} ms",
                 shared.request_timeout.as_millis()
             ))
-            .with_reason("timeout")
+            .with_reason(orlum_core::reason::TIMEOUT)
         };
         let deadline = tokio::time::Instant::now() + shared.request_timeout;
 
@@ -293,11 +293,11 @@ async fn reader_loop<R: AsyncRead + Unpin>(mut rd: R, shared: Arc<Shared>) {
         match read_frame_async(&mut rd).await {
             Ok(Some(buf)) => shared.dispatch(&buf),
             Ok(None) => break Closed::lost("the daemon closed the connection"),
-            Err(e) if e.reason() == Some("frame_too_large") => {
+            Err(e) if e.reason() == Some(orlum_core::reason::FRAME_TOO_LARGE) => {
                 break Closed {
                     code: ErrorCode::Internal,
                     message: format!("the daemon sent an oversized frame: {e}"),
-                    reason: Some("frame_too_large".into()),
+                    reason: Some(orlum_core::reason::FRAME_TOO_LARGE.into()),
                 };
             }
             Err(e) => break Closed::lost(format!("lost the connection to the daemon: {e}")),
@@ -339,7 +339,7 @@ pub(crate) async fn open(
                         "the daemon pipe {name} stayed busy for {} ms",
                         connect_timeout.as_millis()
                     ))
-                    .with_reason("busy")
+                    .with_reason(orlum_core::reason::BUSY)
                     .with_hint("the daemon is overloaded; retry in a moment"));
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;

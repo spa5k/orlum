@@ -141,7 +141,7 @@ pub fn require_approved_bundle(store: &SupportStore, session_id: &str) -> Result
         return Err(Error::invalid_params(format!(
             "bundle for session '{session_id}' has not been reviewed and approved"
         ))
-        .with_reason("not_reviewed")
+        .with_reason(orlum_core::reason::NOT_REVIEWED)
         .with_hint(format!(
             "Inspect the bundle with `orlum support review {session_id}` and approve it with `orlum support review {session_id} --approve` first."
         )));

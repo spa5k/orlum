@@ -451,7 +451,7 @@ pub fn clean_sessions(
             return Err(Error::invalid_params(
                 "refusing to delete all support sessions without --yes",
             )
-            .with_reason("consent_required")
+            .with_reason(orlum_core::reason::CONSENT_REQUIRED)
             .with_hint(
                 "Pass `--all --yes` to permanently delete every support session folder and its raw captures.",
             ));

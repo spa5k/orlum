@@ -178,7 +178,7 @@ pub static DETECTORS: &[&dyn Detector] = &[
 /// The error of a device that cannot take frames now.
 pub fn offline_error(id: &DeviceId, hint: impl Into<String>) -> Error {
     Error::device_io(format!("bridge device '{id}' is not reachable right now"))
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
         .with_hint(hint)
 }
 

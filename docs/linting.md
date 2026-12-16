@@ -74,6 +74,7 @@ These rules encode conventions from `AGENTS.md` that clippy cannot know about.
 | `no-process-exit-in-libs` | error | Only binaries choose exit codes |
 | `error-types-live-in-core` | error | No per-crate error enums; use `orlum_core::Error` |
 | `no-string-error-result` | ratchet | Return `orlum_core::Result<T>`, not `Result<T, String>` |
+| `no-literal-reason` | error | Error reasons come from `orlum_core::reason`, never a string literal |
 | `keep-error-source` | ratchet | Attach the cause with `.with_source(e)` instead of formatting it into the message |
 | `no-narrowing-len-cast` | ratchet | `len() as u8` silently wraps; check it |
 | `device-event-fields` | error | Device events carry `device_id`, `bus` and `driver` together, or run inside a `device` span that does |

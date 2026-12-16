@@ -26,7 +26,7 @@ pub(crate) fn status_error(what: &str, code: u16) -> Error {
 pub(crate) fn auth_status_error(what: &str, code: u16) -> Error {
     match code {
         401 | 403 => Error::permission_denied(format!("{what} refused the request (HTTP {code})"))
-            .with_reason("access_denied"),
+            .with_reason(orlum_core::reason::ACCESS_DENIED),
         _ => status_error(what, code),
     }
 }

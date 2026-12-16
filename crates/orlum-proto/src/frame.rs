@@ -11,7 +11,7 @@ fn validate_incoming_len(len: u32) -> Result<usize> {
     if len == 0 {
         return Err(
             Error::invalid_params("frame length must be greater than zero")
-                .with_reason("empty_frame"),
+                .with_reason(orlum_core::reason::EMPTY_FRAME),
         );
     }
     let len = len as usize;
@@ -19,22 +19,21 @@ fn validate_incoming_len(len: u32) -> Result<usize> {
         return Err(Error::invalid_params(format!(
             "frame length {len} exceeds maximum of {MAX_FRAME} bytes"
         ))
-        .with_reason("frame_too_large"));
+        .with_reason(orlum_core::reason::FRAME_TOO_LARGE));
     }
     Ok(len)
 }
 
 fn validate_outgoing_len(len: usize) -> Result<u32> {
     if len == 0 {
-        return Err(
-            Error::invalid_params("frame payload cannot be empty").with_reason("empty_frame")
-        );
+        return Err(Error::invalid_params("frame payload cannot be empty")
+            .with_reason(orlum_core::reason::EMPTY_FRAME));
     }
     if len > MAX_FRAME {
         return Err(Error::invalid_params(format!(
             "frame length {len} exceeds maximum of {MAX_FRAME} bytes"
         ))
-        .with_reason("frame_too_large"));
+        .with_reason(orlum_core::reason::FRAME_TOO_LARGE));
     }
     Ok(len as u32)
 }
@@ -53,7 +52,7 @@ pub fn read_frame<R: Read>(reader: &mut R) -> Result<Option<Vec<u8>>> {
                     return Ok(None);
                 }
                 return Err(Error::device_io("connection closed mid-frame header")
-                    .with_reason("unexpected_eof"));
+                    .with_reason(orlum_core::reason::UNEXPECTED_EOF));
             }
             Ok(n) => read += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -69,7 +68,8 @@ pub fn read_frame<R: Read>(reader: &mut R) -> Result<Option<Vec<u8>>> {
     let mut buf = vec![0u8; len];
     reader.read_exact(&mut buf).map_err(|e| {
         if e.kind() == io::ErrorKind::UnexpectedEof {
-            Error::device_io("connection closed mid-frame").with_reason("unexpected_eof")
+            Error::device_io("connection closed mid-frame")
+                .with_reason(orlum_core::reason::UNEXPECTED_EOF)
         } else {
             Error::device_io(format!("failed to read frame payload: {e}")).with_source(e)
         }
@@ -108,7 +108,7 @@ pub async fn read_frame_async<R: tokio::io::AsyncRead + Unpin>(
                     return Ok(None);
                 }
                 return Err(Error::device_io("connection closed mid-frame header")
-                    .with_reason("unexpected_eof"));
+                    .with_reason(orlum_core::reason::UNEXPECTED_EOF));
             }
             Ok(n) => read += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -124,7 +124,8 @@ pub async fn read_frame_async<R: tokio::io::AsyncRead + Unpin>(
     let mut buf = vec![0u8; len];
     reader.read_exact(&mut buf).await.map_err(|e| {
         if e.kind() == io::ErrorKind::UnexpectedEof {
-            Error::device_io("connection closed mid-frame").with_reason("unexpected_eof")
+            Error::device_io("connection closed mid-frame")
+                .with_reason(orlum_core::reason::UNEXPECTED_EOF)
         } else {
             Error::device_io(format!("failed to read frame payload: {e}")).with_source(e)
         }

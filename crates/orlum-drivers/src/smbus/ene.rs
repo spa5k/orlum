@@ -43,8 +43,8 @@ use orlum_core::{
 
 use super::guard::{ENE_DRAM_ADDRESSES, ENE_MOBO_ADDRESSES, ENE_REMAP_TARGETS, Guard};
 use super::host::Host;
+use super::mode_at;
 use super::probe::{ADDRESS_DELAY, ene_mirror, xtreem_mirror};
-use super::{REASON_SIGNATURE_MISMATCH, REASON_UNKNOWN_CONTROLLER, mode_at};
 use crate::i2c::{I2cBus, grouped};
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
@@ -52,11 +52,6 @@ use crate::{Device, Frame, check_frame_len, ensure_open};
 pub const ENE_DRIVER: &str = "ene_smbus";
 /// Driver name of T-Force Xtreem ARGB modules.
 pub const XTREEM_DRIVER: &str = "tforce_xtreem_dram";
-
-/// Error reason: a "Micron" string marks a Crucial module (another family's silicon).
-pub const REASON_MICRON_FENCED: &str = "micron_fenced";
-/// Error reason: the controllers at the shared address were moved to their own addresses.
-pub const REASON_REMAPPED: &str = "remapped";
 
 // ENE register map (asus.md §13).
 pub const REG_DEVICE_NAME: u16 = 0x1000;
@@ -416,7 +411,7 @@ pub fn zones_from_config(model: &EneModel, cfg: &[u8]) -> Result<Vec<Zone>> {
             "ENE controller {} has a config table this driver does not trust: {why}",
             model.id
         ))
-        .with_reason(REASON_UNKNOWN_CONTROLLER)
+        .with_reason(orlum_core::reason::UNKNOWN_CONTROLLER)
     };
     if cfg.len() < 64 {
         return Err(bad("short read".into()));
@@ -737,7 +732,7 @@ pub fn identify(bus: &mut dyn I2cBus, addr: u8) -> Result<EneIdentity> {
         return Err(Error::unsupported(format!(
             "no ENE controller at 0x{addr:02x} any more (mirror test failed)"
         ))
-        .with_reason(REASON_SIGNATURE_MISMATCH));
+        .with_reason(orlum_core::reason::SIGNATURE_MISMATCH));
     }
     let mut ene = Ene::new(&mut g, addr);
     let micron = ene.read_n(REG_MICRON_CHECK, 16)?;
@@ -745,14 +740,14 @@ pub fn identify(bus: &mut dyn I2cBus, addr: u8) -> Result<EneIdentity> {
         return Err(Error::unsupported(format!(
             "the controller at 0x{addr:02x} is a Micron/Crucial module, not an ENE DIMM_LED"
         ))
-        .with_reason(REASON_MICRON_FENCED));
+        .with_reason(orlum_core::reason::MICRON_FENCED));
     }
     let string = device_string(&ene.read_n(REG_DEVICE_NAME, 16)?);
     let Some(model) = ENE_MODELS.iter().find(|m| m.id == string).copied() else {
         return Err(Error::unsupported(format!(
             "unknown ENE controller '{string}' at 0x{addr:02x}; it is left alone"
         ))
-        .with_reason(REASON_UNKNOWN_CONTROLLER)
+        .with_reason(orlum_core::reason::UNKNOWN_CONTROLLER)
         .with_hint("Only known ENE device strings are driven. Please report the string with `orlum` logs so it can be added after review."));
     };
     let addr_fits = match model.kind {
@@ -763,7 +758,7 @@ pub fn identify(bus: &mut dyn I2cBus, addr: u8) -> Result<EneIdentity> {
         return Err(Error::unsupported(format!(
             "ENE controller '{string}' answered at 0x{addr:02x}, an unexpected address for it"
         ))
-        .with_reason(REASON_UNKNOWN_CONTROLLER));
+        .with_reason(orlum_core::reason::UNKNOWN_CONTROLLER));
     }
     let cfg = ene.read_n(REG_CONFIG_TABLE, 64)?;
     // Leave the register pointer on a plain colour register, not inside the config table:
@@ -830,7 +825,7 @@ pub fn open_xtreem(host: Arc<Host>, id: DeviceId, addr: u8, location: String) ->
             return Err(Error::unsupported(format!(
                 "no T-Force Xtreem controller at 0x{addr:02x} any more (mirror test failed)"
             ))
-            .with_reason(REASON_SIGNATURE_MISMATCH));
+            .with_reason(orlum_core::reason::SIGNATURE_MISMATCH));
         }
     }
     let info = DeviceInfo::new(

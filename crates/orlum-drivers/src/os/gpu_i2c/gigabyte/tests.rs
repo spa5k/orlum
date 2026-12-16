@@ -7,7 +7,7 @@
 // Upstream: part of the OpenRGB project (no individual author line in these files).
 
 use super::*;
-use crate::i2c::{FakeI2c, I2cOp, REASON_READ_ONLY_BUS, ReadOnly};
+use crate::i2c::{FakeI2c, I2cOp, ReadOnly};
 
 fn fake(reply: [u8; 4]) -> FakeI2c {
     FakeI2c::new().with_device(
@@ -127,7 +127,7 @@ fn detection_sends_zero_writes() {
     // The read-only view refuses a write before it reaches the bus.
     let mut bus = fake([1, 1, 1, 0]);
     let err = ReadOnly(&mut bus).i2c_write(ADDRESS, &[0x10]).unwrap_err();
-    assert_eq!(err.reason(), Some(REASON_READ_ONLY_BUS));
+    assert_eq!(err.reason(), Some(orlum_core::reason::READ_ONLY_BUS));
     assert!(bus.ops().is_empty());
 }
 
@@ -160,7 +160,7 @@ fn handshake_replies() {
         let err = Controller::open(Box::new(bus.clone()), card_with(Layout::Gaming))
             .err()
             .expect("rejected");
-        assert_eq!(err.reason(), Some(REASON_HANDSHAKE_REJECTED));
+        assert_eq!(err.reason(), Some(orlum_core::reason::HANDSHAKE_REJECTED));
         // Only the handshake went out: one write, one read, no zone packet.
         assert_eq!(writes(&bus.take()), vec![pkt(&[0x10, 0x01])]);
     }

@@ -231,7 +231,7 @@ pub fn offline_error() -> Error {
         "no reply to the BY relay battery query within {} ms (asked twice)",
         REPLY_TIMEOUT.as_millis()
     ))
-    .with_reason("offline")
+    .with_reason(orlum_core::reason::OFFLINE)
     .with_hint(
         "The keyboard behind this 2.4 GHz receiver did not answer; it may be asleep, switched off, on its cable, or out of range. Orlum asks again every minute or so and opens it once it answers; pressing a key wakes it.",
     )

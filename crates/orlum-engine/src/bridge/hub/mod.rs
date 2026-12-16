@@ -297,7 +297,7 @@ impl Hub {
                 return Err(Error::permission_denied(
                     "only the user signed in at the console may attach a bridge host",
                 )
-                .with_reason("bridge_not_console_session")
+                .with_reason(orlum_core::reason::BRIDGE_NOT_CONSOLE_SESSION)
                 .with_hint("Start `orlum bridge run` in the session at the computer's own screen, not in a remote session."));
             }
         }
@@ -308,7 +308,7 @@ impl Hub {
             && h.connection != connection
         {
             return Err(Error::already_exists("a bridge host is already attached")
-                .with_reason("bridge_host_attached")
+                .with_reason(orlum_core::reason::BRIDGE_HOST_ATTACHED)
                 .with_hint("Stop the other `orlum bridge run` first; `orlum bridge status` from an elevated prompt shows its process id."));
         }
         while st
@@ -718,7 +718,7 @@ impl Hub {
             Some(h) if h.connection == connection => Ok(h),
             _ => Err(
                 Error::invalid_params("this connection has not attached a bridge host")
-                    .with_reason("bridge_not_attached")
+                    .with_reason(orlum_core::reason::BRIDGE_NOT_ATTACHED)
                     .with_hint("Call bridge.attach on this connection first."),
             ),
         }
@@ -1091,7 +1091,7 @@ fn check_protocol(protocol: u32) -> Result<()> {
         Err(Error::unsupported(format!(
             "bridge protocol {protocol} is not supported; this daemon speaks {BRIDGE_PROTOCOL}"
         ))
-        .with_reason("bridge_protocol")
+        .with_reason(orlum_core::reason::BRIDGE_PROTOCOL)
         .with_hint("Use the bridge host from the same Orlum version as the service."))
     }
 }

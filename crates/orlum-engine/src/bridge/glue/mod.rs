@@ -24,9 +24,6 @@ use crate::config::EngineConfig;
 use crate::engine::{Engine, HostMode, WAIT_SCAN_BOUND};
 use crate::events::lock;
 
-/// Reason of `bridge.attach` from a client whose kind is not `bridge` (design D2).
-pub const REASON_CLIENT_KIND: &str = "bridge_client_kind";
-
 /// How often the hub checks staleness, the console session and the R3 timers.
 const TICK: Duration = Duration::from_millis(200);
 
@@ -99,7 +96,7 @@ impl Engine {
             return Err(Error::invalid_params(
                 "bridge.attach is accepted only from a client of kind 'bridge'",
             )
-            .with_reason(REASON_CLIENT_KIND)
+            .with_reason(orlum_core::reason::BRIDGE_CLIENT_KIND)
             .with_hint("Only `orlum bridge run` attaches a bridge host."));
         }
         let (result, fx) = self.bridge.attach(client.connection, p)?;

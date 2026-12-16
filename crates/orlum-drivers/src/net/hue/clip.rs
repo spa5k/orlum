@@ -22,7 +22,6 @@ use std::time::{Duration, Instant};
 use orlum_core::{Error, Result};
 use serde_json::Value;
 
-use super::REASON_NO_BRIDGE;
 use super::dtls::DtlsConfig;
 use super::keystore::Secret;
 use crate::net::lights::lock;
@@ -159,7 +158,7 @@ pub(crate) fn resolve_private(host: &str, allow_loopback: bool) -> Result<IpAddr
         .to_socket_addrs()
         .map_err(|e| {
             Error::not_found(format!("cannot resolve the Hue bridge name '{h}': {e}"))
-                .with_reason(REASON_NO_BRIDGE)
+                .with_reason(orlum_core::reason::NO_BRIDGE)
         })?
         .map(|a| a.ip())
         .collect();
@@ -173,7 +172,7 @@ pub(crate) fn resolve_private(host: &str, allow_loopback: bool) -> Result<IpAddr
         .ok_or_else(|| match addrs.first() {
             Some(ip) => not_local(h, *ip),
             None => Error::not_found(format!("'{h}' did not resolve to any address"))
-                .with_reason(REASON_NO_BRIDGE),
+                .with_reason(orlum_core::reason::NO_BRIDGE),
         })
 }
 
@@ -315,7 +314,7 @@ impl Clip {
             "the Hue bridge at {} is not reachable: {e}",
             self.target.ip
         ))
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
     }
 
     fn request(&self, method: &str, path: &str, body: Option<&Value>) -> Result<(u16, Value)> {
@@ -376,13 +375,13 @@ impl Clip {
             401 | 403 => Error::permission_denied(format!(
                 "the Hue bridge at {ip} refused the request (HTTP {status}){detail}"
             ))
-            .with_reason("access_denied")
+            .with_reason(orlum_core::reason::ACCESS_DENIED)
             .with_hint(REPAIR_HINT),
             429 => Error::rate_limited(format!(
                 "the Hue bridge at {ip} is rate limiting requests{detail}"
             )),
             503 => Error::device_io(format!("the Hue bridge at {ip} is busy{detail}"))
-                .with_reason("busy"),
+                .with_reason(orlum_core::reason::BUSY),
             _ => Error::device_io(format!(
                 "the Hue bridge at {ip} answered HTTP {status} to {method} {path}{detail}"
             )),
@@ -439,7 +438,7 @@ impl Clip {
                 "the device at {} does not answer like a Hue bridge",
                 self.target.ip
             ))
-            .with_reason(REASON_NO_BRIDGE)
+            .with_reason(orlum_core::reason::NO_BRIDGE)
         })
     }
 }

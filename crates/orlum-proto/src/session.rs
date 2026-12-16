@@ -129,7 +129,7 @@ impl Session {
                     return Err(Error::invalid_params(
                         "daemon.hello must be the first request on a connection",
                     )
-                    .with_reason("handshake_required"));
+                    .with_reason(orlum_core::reason::HANDSHAKE_REQUIRED));
                 };
                 match other {
                     Request::EventsSubscribe(params) => Ok(handle_subscribe(params)),
@@ -158,7 +158,7 @@ impl Session {
                 "unsupported protocol version {}",
                 params.protocol
             ))
-            .with_reason("protocol_version")
+            .with_reason(orlum_core::reason::PROTOCOL_VERSION)
             .with_hint(format!(
                 "Supported protocol versions: min {PROTOCOL_VERSION}, max {PROTOCOL_VERSION}."
             )));
