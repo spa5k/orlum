@@ -30,6 +30,9 @@ internal sealed class MousePanel : DevicePanel
     /// <summary>Narrower than this, the picture goes above the button rows.</summary>
     private const double SideBySideWidth = 720;
 
+    /// <summary>The picture beside the rows grows with them up to this height.</summary>
+    private const double MaxPictureHeight = 372;
+
     private readonly Dictionary<int, SettingsRow> _buttonRows = [];
     private readonly Dictionary<int, PropertyEntry> _buttons = [];
     private MousePicture? _picture;
@@ -138,15 +141,15 @@ internal sealed class MousePanel : DevicePanel
     {
         var (open, side) = MouseWording.SplitButtons(_buttons.Keys);
         _sideNumbers = side;
-        _picture = new MousePicture(Art.Device, _buttons.Keys.ToList(), side, open.Count + side.Count > 0 ? 260 : 170);
+        _picture = new MousePicture(Art.Device, _buttons.Keys.ToList(), side, _buttons.Count > 0 ? 260 : 180, card: _buttons.Count > 0);
         _picture.Hovered += OnDotHovered;
         _picture.Invoked += OnDotInvoked;
 
         if (_buttons.Count == 0)
         {
-            // Only the mouse to show: a calm picture to open the page with.
-            _picture.Element.Margin = new Thickness(0, 16, 0, 0);
-            _picture.Element.Height = 200;
+            // Only the mouse to show: the mouse itself opens the page, on the page and not in a box.
+            _picture.Element.Margin = new Thickness(0, 8, 0, 0);
+            _picture.Element.Height = 212;
             Context.Sections.Children.Add(_picture.Element);
             return;
         }
@@ -177,10 +180,14 @@ internal sealed class MousePanel : DevicePanel
             layout.ColumnSpacing = wide ? 4 : 0;
             Grid.SetColumn(group, wide ? 1 : 0);
             Grid.SetRow(group, wide ? 0 : 1);
-            // Beside the rows the picture is as tall as they are; above them it keeps a calm height.
-            _picture.Element.Height = wide ? double.NaN : 220;
-            _picture.Element.VerticalAlignment = wide ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+            FitPicture(wide);
         }
+        // Beside the rows the picture is as tall as they are, up to a calm height (open side buttons make the rows
+        // much taller); above them it keeps that calm height.
+        void FitPicture(bool wide) =>
+            _picture.Element.Height = wide ? Math.Clamp(group.ActualHeight, 220, MaxPictureHeight) : 220;
+        group.SizeChanged += (_, _) => FitPicture(layout.ActualWidth >= SideBySideWidth);
+        _picture.Element.VerticalAlignment = VerticalAlignment.Top;
         layout.SizeChanged += (_, e) =>
         {
             if ((e.NewSize.Width >= SideBySideWidth) != (e.PreviousSize.Width >= SideBySideWidth) || e.PreviousSize.Width == 0)
