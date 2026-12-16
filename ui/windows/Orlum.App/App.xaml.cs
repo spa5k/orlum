@@ -132,6 +132,7 @@ public partial class App : Application
         Settings = new SettingsService();
         Capabilities = new CapabilityService(Connection);
         Properties = new PropertyStore(Connection, Store, Capabilities);
+        new WindowsMicrophones(Store, Properties, _dispatcher).Start(); // the stores keep it alive
         _ = SensorHistory.Shared; // keep recent temperatures, loads and fan speeds for the charts from the start
 
         MainWindow = new MainWindow();

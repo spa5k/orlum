@@ -217,6 +217,14 @@ interval_ms = 2000
 A `ORLUM_INSTANCE` test run scans the `os` bus only when `[sensors] enabled = true` is set
 explicitly.
 
+## USB microphones (Windows app only)
+
+The Windows app lists USB microphones, with a page to mute them, set their volume and test them. It needs no driver: mute and volume are the standard Windows controls, so the page and Windows Settings always show the same.
+
+- The service and the command line don't know these microphones. Their volume belongs to the signed-in user's Windows session, and the service runs outside of it.
+- Not listed: the motherboard's own microphone and line-in sockets, "Stereo Mix", virtual microphones (voice changers), and the microphone of a device that has a page already, such as a headset.
+- Checked on real hardware with a Razer Seiren V3 Mini (`1532:056a`): it has no lighting to control, only a red and green mute light.
+
 ## Virtual devices (`virtual` bus)
 
 Virtual devices are **disabled by default** so production installs only show real hardware. Enable them for local development or testing in one of three ways:

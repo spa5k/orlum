@@ -17,6 +17,15 @@ public sealed record PropertyRejection(
     string Code,
     string? Reason);
 
+/// <summary>Settings of the devices the app handles itself instead of the service (<see cref="LightingStore.IsLocal"/>).</summary>
+public interface ILocalProperties
+{
+    bool Owns(string deviceId);
+
+    /// <summary>Change a setting; an <see cref="OrlumException"/> says why it didn't work.</summary>
+    Task SetAsync(string deviceId, string propertyId, JsonElement value);
+}
+
 /// <summary>Event payload raised by <see cref="PropertyStore.ValuesChanged"/> when one or more values update on a device.</summary>
 public sealed class PropertyValuesChangedEventArgs(string deviceId, IReadOnlyCollection<string> propertyIds) : EventArgs
 {
@@ -228,10 +237,17 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         _connection.Disconnected += OnDisconnected;
         _connection.NotificationReceived += OnNotificationReceived;
         _lightingStore.Refreshed += OnLightingStoreRefreshed;
+        _lightingStore.LocalDevicesChanged += OnLocalDevicesChanged;
         _capabilities.Changed += OnCapabilitiesChanged;
 
         SyncAllDescriptorsFromLightingStore();
     }
+
+    /// <summary>Takes the writes for the devices the app handles itself.</summary>
+    public ILocalProperties? Local { get; set; }
+
+    /// <summary>The current values of a device the app handles itself.</summary>
+    public void ApplyLocalValues(string deviceId, IReadOnlyDictionary<string, JsonElement> values) => ApplyPropertyChanged(deviceId, values);
 
     /// <summary>True while this store is subscribed to <c>property.changed</c> (volatile readings active).</summary>
     [ObservableProperty]
@@ -684,6 +700,10 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         {
             return false;
         }
+        if (Local?.Owns(key.DeviceId) == true)
+        {
+            return await SendLocalWriteAsync(Local, key, write);
+        }
         if (!_capabilities.HasProperties || _connection.Client is not { IsConnected: true } client)
         {
             RevertIfLatest(key, write.Version);
@@ -707,11 +727,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
             var outcome = result.Devices.FirstOrDefault(d => string.Equals(d.Id, key.DeviceId, StringComparison.Ordinal));
             if (outcome is { Outcome: Outcome.Applied or Outcome.Deferred })
             {
-                _confirmedValues[key] = write.Value.Clone();
-                if (IsLatestWrite(key, write.Version) && _entryIndex.TryGetValue(key, out var accepted))
-                {
-                    accepted.IsPendingWrite = false;
-                }
+                Accept(key, write);
                 return true;
             }
 
@@ -732,16 +748,45 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         }
         catch (OrlumException ex)
         {
-            RevertIfLatest(key, write.Version);
-            PropertyRejected?.Invoke(this, new PropertyRejection(
-                key.DeviceId,
-                key.PropertyId,
-                ex.Message,
-                ex.Hint,
-                ex.Code,
-                ex.Reason));
+            Reject(key, write, ex);
             return false;
         }
+    }
+
+    private async Task<bool> SendLocalWriteAsync(ILocalProperties local, PropKey key, PendingWrite write)
+    {
+        try
+        {
+            await local.SetAsync(key.DeviceId, key.PropertyId, write.Value);
+            Accept(key, write);
+            return true;
+        }
+        catch (OrlumException ex)
+        {
+            Reject(key, write, ex);
+            return false;
+        }
+    }
+
+    private void Accept(PropKey key, PendingWrite write)
+    {
+        _confirmedValues[key] = write.Value.Clone();
+        if (IsLatestWrite(key, write.Version) && _entryIndex.TryGetValue(key, out var accepted))
+        {
+            accepted.IsPendingWrite = false;
+        }
+    }
+
+    private void Reject(PropKey key, PendingWrite write, OrlumException ex)
+    {
+        RevertIfLatest(key, write.Version);
+        PropertyRejected?.Invoke(this, new PropertyRejection(
+            key.DeviceId,
+            key.PropertyId,
+            ex.Message,
+            ex.Hint,
+            ex.Code,
+            ex.Reason));
     }
 
     private long NextWriteVersion(PropKey key)
@@ -807,6 +852,8 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
             RefreshAllAsync().SafeFireAndForget("RefreshAll");
         }
     }
+
+    private void OnLocalDevicesChanged(object? sender, EventArgs e) => SyncAllDescriptorsFromLightingStore();
 
     private void OnNotificationReceived(object? sender, OrlumNotification notification)
     {
@@ -1021,6 +1068,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
         _connection.Disconnected -= OnDisconnected;
         _connection.NotificationReceived -= OnNotificationReceived;
         _lightingStore.Refreshed -= OnLightingStoreRefreshed;
+        _lightingStore.LocalDevicesChanged -= OnLocalDevicesChanged;
         _capabilities.Changed -= OnCapabilitiesChanged;
         foreach (var throttle in _throttles.Values)
         {
