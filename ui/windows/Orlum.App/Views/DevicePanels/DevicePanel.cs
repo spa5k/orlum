@@ -46,6 +46,9 @@ internal interface IDevicePanel : IDisposable
 
     /// <summary>Show a section the panel hides (a tab); true when handled.</summary>
     bool NavigateToSection(string section);
+
+    /// <summary>Change the header's facts after the page set them from the shown device (several devices on one page).</summary>
+    void UpdateHeader(DeviceHeader header);
 }
 
 /// <summary>What a panel builds into, for one device and one page build. Disposed with the build.</summary>
@@ -152,6 +155,9 @@ internal sealed class DevicePanelMemory
 
     /// <summary>The chosen keys, per device.</summary>
     public (string DeviceId, string[] Keys)? KeySelection { get; set; }
+
+    /// <summary>The memory stick changed on its own, or null for all sticks together.</summary>
+    public string? MemoryStick { get; set; }
 }
 
 /// <summary>Defaults for <see cref="IDevicePanel"/>: the small picture in the header, then the sections.</summary>
@@ -204,6 +210,10 @@ internal abstract class DevicePanel : IDevicePanel
     public virtual bool SelectFromPicture(string binds) => false;
 
     public virtual bool NavigateToSection(string section) => false;
+
+    public virtual void UpdateHeader(DeviceHeader header)
+    {
+    }
 
     public void Dispose()
     {

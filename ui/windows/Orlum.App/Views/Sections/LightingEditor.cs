@@ -35,6 +35,9 @@ public sealed class LightingEditorOptions
 
     /// <summary>Leave out the Lights switch (the page has its own).</summary>
     public bool HideSwitch { get; init; }
+
+    /// <summary>What the Effect card says while the devices show different looks; a sentence about devices by default.</summary>
+    public string? MixedLooks { get; init; }
 }
 
 /// <summary>A choice a page adds to the effect list.</summary>
@@ -188,6 +191,8 @@ public sealed class LightingEditor : IDisposable
                 _sync.Clear();
                 // A new list: the expander doesn't follow changes inside the one it has.
                 _effectRow.Items = Rows(key);
+                // An open card with nothing in it is a hole: open it only when the effect has settings.
+                _effectRow.IsExpanded = _effectRow.Items.Count > 0;
             }
             foreach (var sync in _sync)
             {
@@ -229,7 +234,7 @@ public sealed class LightingEditor : IDisposable
         {
             var looks = _devices.Where(IsLit).Select(d => KeyOf(d.Source)).Distinct().Count();
             return looks == 0 ? "The lights are off"
-                : looks > 1 ? "Each device has its own look. Choose one to use it on all of them."
+                : looks > 1 ? _options.MixedLooks ?? "Each device has its own look. Choose one to use it on all of them."
                 : shown.Source is ExternalSource ? "Another app set these lights"
                 : "Orlum hasn't set these lights yet";
         }
