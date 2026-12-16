@@ -587,6 +587,13 @@ public sealed partial class ScenesPage : ShellPage
         stack.Children.Add(nameRow);
 
         var item = new GridViewItem { Content = stack, Tag = scene };
+        if (isCurrent)
+        {
+            // Ringed in the accent colour as well as ticked, also when the keyboard focus is elsewhere.
+            ThemeBrushes.Bind(item, Control.BorderBrushProperty, Res.Brush.Accent);
+            item.BorderThickness = new Thickness(2);
+            stack.Margin = new Thickness(-1);
+        }
         item.ContextFlyout = BuildMenu(scene, index, count);
         ToolTipService.SetToolTip(item, name);
         var look = Describe(scene);
