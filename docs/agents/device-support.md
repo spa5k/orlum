@@ -53,13 +53,13 @@ Run:
 
 Show the user the connected USB HID devices (VID:PID, manufacturer/product, vendor-defined interfaces) and confirm which device they want to work on.
 
-If the device has `"vendor_interfaces": false` and is not a HID LampArray (`0x59`), tell the user that standard HID keyboards/mice without a vendor collection usually cannot be configured over USB HID and ask if they have another USB receiver or cable mode.
+If the device has `"vendor_interfaces": false` and is not a HID LampArray (`0x59`), look at its declared reports in the full detail below before you judge. Output or feature reports of 16 bytes or more in a standard collection (some headsets and microphones use a consumer-control collection, page `000c`) may be a control channel, so carry on. With none, tell the user that the device probably cannot be configured over USB HID. For a wireless device, ask whether it also has a cable or another receiver.
 
 Inspect the chosen device in full detail:
 - CLI: `orlum --json support enumerate --vid <vid4> --pid <pid4>`
 - MCP: `support_enumerate` with `{ "vid": "<vid4>", "pid": "<pid4>" }`
 
-Check `orlum.known`. If it is already `true`, inform the user which driver already handles it.
+Check `orlum.known` and `orlum.status`. If `known` is `true`, a capture is not needed: tell the user which driver handles the device. With `status` `"experimental"` that driver has never been tested on real hardware and is off until the user allows it by name in `[drivers] enable` of `config.toml` and restarts Orlum.
 
 ### Step 2 — Start a session
 

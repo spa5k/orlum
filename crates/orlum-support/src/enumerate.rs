@@ -316,7 +316,10 @@ pub fn render_summary_table(summary: &EnumerateSummary) -> String {
             .join(", ");
         let vendor = if d.vendor_interfaces { "yes" } else { "no" };
         let known = match (&d.orlum.known, &d.orlum.driver) {
-            (true, Some(drv)) => drv.clone(),
+            (true, Some(drv)) => match d.orlum.status.as_deref() {
+                Some("experimental") => format!("{drv} (experimental)"),
+                _ => drv.clone(),
+            },
             (true, None) => "yes".to_owned(),
             (false, _) => "no".to_owned(),
         };
@@ -376,9 +379,10 @@ pub fn render_device_human(doc: &DeviceEnumerateDoc) -> String {
     );
     let _ = writeln!(
         out,
-        "  orlum: known={} driver={}",
+        "  orlum: known={} driver={} status={}",
         doc.orlum.known,
-        doc.orlum.driver.as_deref().unwrap_or("none")
+        doc.orlum.driver.as_deref().unwrap_or("none"),
+        doc.orlum.status.as_deref().unwrap_or("none")
     );
     let _ = writeln!(out, "  vendor_if:  {}", doc.vendor_interfaces);
     for iface in &doc.interfaces {

@@ -465,7 +465,14 @@ impl Output {
             let _ = writeln!(out, "No profiles saved.");
             return;
         }
-        let _ = writeln!(out, "NAME  DEVICES  VALID  MODIFIED");
+        let name_w = result
+            .profiles
+            .iter()
+            .map(|p| p.name.len())
+            .max()
+            .unwrap_or(0)
+            .max(4);
+        let _ = writeln!(out, "{:<name_w$}  DEVICES  VALID  MODIFIED", "NAME");
         for p in &result.profiles {
             let count = p
                 .device_count
@@ -475,7 +482,11 @@ impl Output {
                 Some(false) => "no",
                 None => "-",
             };
-            let _ = writeln!(out, "{}  {count}  {valid}  {}", p.name, p.modified);
+            let _ = writeln!(
+                out,
+                "{:<name_w$}  {count:>7}  {valid:<5}  {}",
+                p.name, p.modified
+            );
             if let Some(err) = &p.error {
                 let _ = writeln!(out, "  error: {err}");
             }

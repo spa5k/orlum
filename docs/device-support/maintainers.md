@@ -14,6 +14,7 @@ This guide explains how Orlum maintainers triage device requests and capture sub
 | `protocol-notes` | Protocol layout is documented and accepted under `docs/protocols/<vendor>-<model>.md`. |
 | `driver-wanted` | Protocol notes are ready; waiting for a contributor to implement the driver. |
 | `driver-in-progress` | Someone is actively implementing or testing a driver PR for this device. |
+| `driver-report` | Someone tried an experimental driver on the real device. If it works, move it to `verified` (see [below](#driver-reports)). |
 | `legal-review` | Submission mentions decompilation/disassembly or includes vendor code, string tables, or firmware images; **do not use findings** until resolved (usually closed without use). |
 
 ### Creating labels on GitHub (repository setup)
@@ -27,6 +28,7 @@ gh label create "capture-submitted"  --color "1d76db" --description "Sanitized s
 gh label create "protocol-notes"     --color "5319e7" --description "Protocol documented under docs/protocols/" --force
 gh label create "driver-wanted"      --color "006b75" --description "Protocol documented; driver implementation wanted" --force
 gh label create "driver-in-progress" --color "c2e0c6" --description "Driver PR is actively underway" --force
+gh label create "driver-report"      --color "bfdadc" --description "Result of an experimental driver on real hardware" --force
 gh label create "legal-review"       --color "b60205" --description "Blocked: mentions decompilation or contains vendor code/firmware" --force
 ```
 
@@ -35,6 +37,16 @@ gh label create "legal-review"       --color "b60205" --description "Blocked: me
 1. **Request with only VID/PID (no capture):** Keep `device-request`, add `needs-capture`, and reply pointing the requester to [docs/device-support/README.md](README.md) (and [docs/agents/device-support.md](../agents/device-support.md) if they use an AI coding agent).
 2. **Capture submission missing required confirmations:** Ask the submitter to complete all five confirmations on the form before inspecting or using the submission.
 3. **Any mention of decompiling/disassembling or attached vendor code/firmware:** Immediately apply `legal-review`, remove or hide any uploaded vendor binary/firmware/decompiled output, and **do not use the findings** to write a driver. Orlum learns protocols strictly by observing vendor-app traffic on the user's own hardware (interoperability by observation).
+
+### Driver reports
+
+A report that everything works on a named model is what moves an experimental driver to verified:
+
+1. Check that the `vid:pid` and the driver name match, and that the reporter saw the right colours on the right lights.
+2. Change `status = "verified"` in the pack (or `stability()` in a Rust driver). This turns the driver **on by default for everyone** with a device it covers. When a driver covers several models and only one was tested, ask for a second report or split off the tested model.
+3. Run `python tools/gen-pack-docs.py`, credit the reporter by their GitHub handle, and close the issue.
+
+A report that something is wrong keeps the driver experimental. Link it from the protocol notes.
 
 ## 2. Verifying a submitted bundle
 

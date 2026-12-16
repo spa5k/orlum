@@ -2,6 +2,11 @@
 
 Guide for coding agents working in Orlum (GPL-3.0-or-later Rust RGB lighting controller for Windows 11).
 
+New here? The `orlum-contribute` skill (`.claude/skills/`, `.agents/skills/`) is the short path: which
+kind of change to make, how to test without hardware, and what a pull request needs. The skills
+in `skills/` are a product feature: they ship inside `orlum.exe` (`orlum skill`) for users' agents.
+Keep them true when you change a command they name.
+
 ## CI Commands (run in order)
 
 Run these commands in CI order before finishing a change:

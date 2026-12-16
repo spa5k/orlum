@@ -153,7 +153,12 @@ impl ModeParams {
         if count < min_colors || count > max_colors {
             return Err(Error::invalid_params(format!(
                 "mode requires between {min_colors} and {max_colors} colors, got {count}"
-            )));
+            ))
+            .with_hint(if max_colors == 0 {
+                "This mode takes no color; leave it out.".to_owned()
+            } else {
+                "Give each color with `--color`, for example `--color red`.".to_owned()
+            }));
         }
 
         if let Some(dir) = settings.direction {

@@ -6,7 +6,7 @@ Single reference for AI agents, MCP hosts, and scripts controlling Orlum on Wind
 
 Orlum exposes two machine-friendly interfaces over the same lighting engine:
 
-- **MCP server (`orlum mcp`)** — a stdio Model Context Protocol server with eight schema-described tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`, `get_properties`, `set_property`).
+- **MCP server (`orlum mcp`)** — a stdio Model Context Protocol server with 15 schema-described tools: eight for lighting and device settings (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`, `get_properties`, `set_property`) and seven for [device support](#device-support-tools-and-prompt).
 - **JSON CLI (`orlum --json`)** — deterministic JSON envelopes on stdout/stderr with stable exit codes `0`–`10` and zero interactive prompts.
 
 By default, both connect to the `Orlum` Windows service over the local named pipe `\\.\pipe\orlum`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:orlum-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
@@ -18,6 +18,26 @@ Recommended agent flow:
 3. Apply changes with `set_color`, `apply_effect`, or `load_profile`.
 4. Snapshot setups with `save_profile` (confirming with the user before passing `overwrite: true`).
 
+## Agent skills
+
+Orlum carries two skills (`SKILL.md` folders) that teach an agent the commands below without
+reading this whole page. They are built into `orlum.exe`, so they match the installed version
+and need no download:
+
+| Skill | For |
+| --- | --- |
+| `orlum` | Lights, scenes, device settings and readings |
+| `orlum-add-device` | A device Orlum does not light yet: turn on a driver, write a protocol pack, or record what the vendor app sends |
+
+```pwsh
+orlum skill install --agent claude     # %USERPROFILE%\.claude\skills
+orlum skill install --agent codex      # %USERPROFILE%\.agents\skills
+orlum skill install --dir <folder>     # any other agent's skills folder
+```
+
+Start a new agent session afterwards. The skills work with the MCP server and without it. After
+an Orlum update, run the same command with `--force`.
+
 ## Quick setup (MCP)
 
 ### Claude Code
@@ -28,7 +48,7 @@ With Orlum installed (`%ProgramFiles%\Orlum` on `PATH`):
 claude mcp add orlum -- orlum mcp
 ```
 
-Restart Claude Code after running this command; it will list the `orlum` server with eight tools.
+Restart Claude Code after running this command; it will list the `orlum` server with 15 tools.
 
 On a machine without the `Orlum` Windows service installed, use standalone mode instead:
 
@@ -195,7 +215,7 @@ Accepted color input forms (case-insensitive; transparency is rejected):
 
 ## MCP tools
 
-`orlum mcp` exposes **eight tools**: the six lighting tools from the MVP, unchanged, and the two property tools `get_properties` and `set_property`. Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
+These are the eight lighting and property tools; the seven `support_*` tools are [further down](#device-support-tools-and-prompt). Every tool input schema rejects unknown properties (`additionalProperties: false` → MCP protocol error). Every successful result provides both `structuredContent` (matching `outputSchema`) and a JSON text mirror in `content`. Tool errors return `isError: true` with JSON text `{"ok":false,"error":{"code","message","hint"}}` and no `structuredContent`.
 
 | Tool | Title | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 | --- | --- | --- | --- | --- | --- |
@@ -277,9 +297,9 @@ Built-in effects:
 Apply a saved lighting profile by name.
 
 - **Inputs:**
-  - `name` *(string, required)* — stored profile name.
+  - `name` *(string, required)* — stored profile name, or the scene's display name.
 - **Output:**
-  - `name`: profile name.
+  - `name`: the name you gave.
   - `devices`: per-device mutation outcomes `[{id, outcome, code?, message?}]` (disconnected devices are `absent`).
   - If `name` does not exist, fails with `not_found` and a hint listing existing profile names.
 
@@ -543,7 +563,7 @@ Stderr (exit `9`):
   "error": {
     "code": "already_exists",
     "message": "profile 'gaming' already exists",
-    "hint": "use --force or overwrite:true"
+    "hint": "Pick another name, or replace it: `--force` in the CLI, `overwrite: true` over IPC and MCP."
   }
 }
 ```
@@ -680,7 +700,6 @@ The following features are intentionally out of scope for the MVP and are not av
 - Undo / undo stack
 - MCP resources and MCP prompts (and additional tools such as `describe_layout`, `set_leds`, `set_mode`, `list_effects`, `set_effect_param`, `list_profiles`, `delete_profile`, `undo`, `rescan`)
 - `orlum schema`
-- Installable agent skill (`packaging/agent-skill/`)
 - `[agents]` policy configuration in `config.toml`
 - Streamable-HTTP (or any non-stdio) MCP transport
 
@@ -688,9 +707,8 @@ The following features are intentionally out of scope for the MVP and are not av
 
 The Orlum app and CLI call a saved profile a **scene**. They are the same thing: the
 `load_profile` and `save_profile` tools work on scenes, under the profile `name` (lowercase,
-`a-z 0-9 - _`). A scene can also have a display name ("Movie night"), an icon and an order. If
-the user names a scene by its display name and `load_profile` fails with `not_found`, the hint
-lists every profile as `name ("Display name")`; retry with the matching `name`. To list scenes
+`a-z 0-9 - _`). A scene can also have a display name ("Movie night"), an icon and an order. `load_profile` takes either name; a name wins over another scene's display name, and two
+scenes with the same display name are an error that lists their names. To list scenes
 with their display names from a shell, use `orlum --json scene list` (same output as
 `orlum --json profile list`). Changing a display name, icon or order is
 `orlum scene edit <name> --display-name "..." --icon <id> --order <n>`; there is no MCP
