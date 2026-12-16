@@ -465,34 +465,8 @@ public sealed partial class SceneSwitcher : Button
     }
 
     /// <summary>Ask for a scene name; null when cancelled.</summary>
-    private async Task<string?> AskSceneNameAsync()
-    {
-        var box = new TextBox { PlaceholderText = "For example: Movie night", MaxLength = 48 };
-        AutomationProperties.SetName(box, "Scene name");
-        var hint = new TextBlock
-        {
-            Text = "Saves how all your lights look right now.",
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
-        };
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(hint);
-        content.Children.Add(box);
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Save current lighting as a scene",
-            Content = content,
-            PrimaryButtonText = "Save",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = false,
-            RequestedTheme = ActualTheme,
-        };
-        box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
-        var result = await dialog.ShowAsync();
-        return result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text) ? box.Text.Trim() : null;
-    }
+    private Task<string?> AskSceneNameAsync() =>
+        SceneNameDialog.AskAsync(this, "Save current lighting as a scene", "Saves how all your lights look right now.", "", "Save", withHeader: false);
 
     private void SetBusy(bool busy)
     {

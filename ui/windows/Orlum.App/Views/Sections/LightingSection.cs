@@ -21,7 +21,6 @@ namespace Orlum.App.Views.Sections;
 /// </summary>
 public sealed class LightingSection : IDisposable
 {
-    private static readonly TimeSpan ThrottleInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(600);
 
     private readonly DeviceItem _device;
@@ -44,7 +43,7 @@ public sealed class LightingSection : IDisposable
         AutomationProperties.SetName(_target, "Apply to");
         AutomationProperties.SetName(_effects, "Effect");
         AutomationProperties.SetName(_modes, "Built-in effect");
-        _throttle = new LatestWinsThrottle<Func<CancellationToken, Task>>(ThrottleInterval, (work, ct) => work(ct), OnThrottleError);
+        _throttle = UiThrottle.ReportLightsErrors(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
         Element = Build(zoneNames);
         _device.PropertyChanged += OnDeviceChanged;
         SyncFromDevice();
@@ -93,21 +92,9 @@ public sealed class LightingSection : IDisposable
         var swatch = ParamEditor.CreateColorSwatchButton(CurrentColorHex(), OnColorPicked);
         AutomationProperties.SetName(swatch, "Pick a colour");
         var colours = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (name, hex) in QuickColours)
+        foreach (var (name, hex) in QuickColours.Standard)
         {
-            var b = new Button
-            {
-                Width = 28,
-                Height = 28,
-                Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(14),
-                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Parse(hex)),
-            };
-            ThemeBrushes.Bind(b, Control.BorderBrushProperty, "LsCardStrokeBrush");
-            AutomationProperties.SetName(b, name);
-            ToolTipService.SetToolTip(b, name);
-            b.Click += (_, _) => OnColorPicked(hex);
-            colours.Children.Add(b);
+            colours.Children.Add(UiFactory.FlatSwatch(name, hex, () => OnColorPicked(hex)));
         }
         colours.Children.Add(swatch);
         group.Items.Add(new SettingsRow { Header = "Colour", Glyph = "", Content = colours });
@@ -169,16 +156,6 @@ public sealed class LightingSection : IDisposable
         panel.Children.Add(group);
         return panel;
     }
-
-    private static readonly (string Name, string Hex)[] QuickColours =
-    [
-        ("Warm white", "#fff1dc"),
-        ("Red", "#ff0000"),
-        ("Orange", "#ff7a00"),
-        ("Green", "#00d04a"),
-        ("Blue", "#1f5bff"),
-        ("Purple", "#8a2be2"),
-    ];
 
     private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -326,16 +303,7 @@ public sealed class LightingSection : IDisposable
         }
     }
 
-    private void OnThrottleError(Exception ex)
-    {
-        if (ex is OrlumException le)
-        {
-            App.Shell.ShowError("Couldn't change the lights", le);
-        }
-    }
 
-    private static Windows.UI.Color Parse(string hex) =>
-        ColorUtil.TryParseHex(hex, out var r, out var g, out var b) ? Windows.UI.Color.FromArgb(255, r, g, b) : Microsoft.UI.Colors.White;
 
     public void Dispose()
     {

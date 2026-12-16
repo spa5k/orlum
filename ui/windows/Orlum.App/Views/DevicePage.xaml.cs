@@ -5,6 +5,7 @@ using System.ComponentModel;
 using Orlum.App.Controls;
 using Orlum.App.Models;
 using Orlum.App.Services;
+using Orlum.App.Views.DevicePanels;
 using Orlum.App.Views.Sections;
 using Orlum.Client;
 using Microsoft.UI.Xaml;
@@ -20,23 +21,27 @@ namespace Orlum.App.Views;
 /// <c>device:&lt;kind&gt;</c>; with several devices of that kind a picker at the top chooses one. The page shows the
 /// device's catalog picture (callouts bound to property values, the light preview at the catalog's positions), then
 /// the sections <see cref="DeviceSectionPlanner"/> decides from real data, or the shared notice when there is
-/// nothing to control. Everything rebuilds live on <c>device.*</c>, descriptor and capability changes.
+/// nothing to control. The sections come from one <see cref="IDevicePanel"/> per device kind (mouse, keyboard,
+/// headset, graphics card, light strip, or the generic layout). Everything rebuilds live on <c>device.*</c>,
+/// descriptor and capability changes.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; this page releases its disposables in OnNavigatedFrom.")]
 public sealed partial class DevicePage : ShellPage
 {
-    private readonly SectionBindings _bindings = new();
-    private SectionBindings _sectionBindings = new();
-    private LightingSection? _lighting;
+    private readonly DevicePanelMemory _memory;
+    private DevicePanelContext? _build;
+    private IDevicePanel? _panel;
     private PreviewTimer? _preview;
     private DeviceItem? _device;
     private string _kind = DeviceKinds.Other;
     private bool _pickerUpdating;
+    private bool _heroLayoutHooked;
     private string? _signature;
 
     public DevicePage()
     {
         InitializeComponent();
+        _memory = new DevicePanelMemory(new KeyboardKeyNames(DispatcherQueue, OnKeyNamesKnown, () => CancellationToken.None));
     }
 
     /// <summary>The device shown (null when no device of the kind is connected).</summary>
@@ -69,7 +74,6 @@ public sealed partial class DevicePage : ShellPage
         App.Store.PropertyChanged -= OnStoreChanged;
         Detach();
         _preview?.Dispose();
-        _bindings.Dispose();
     }
 
     public override void ApplyRequest(NavRequest request)
@@ -80,6 +84,10 @@ public sealed partial class DevicePage : ShellPage
         }
         base.ApplyRequest(request);
     }
+
+    /// <summary>A section inside a panel's tab opens that tab first.</summary>
+    public override bool NavigateToSection(string section) =>
+        _panel?.NavigateToSection(section) == true || base.NavigateToSection(section);
 
     // ------------------------------------------------------------------ which device
 
@@ -112,10 +120,17 @@ public sealed partial class DevicePage : ShellPage
         {
             _device.PropertyChanged -= OnDeviceChanged;
         }
-        _lighting?.Dispose();
-        _lighting = null;
-        _sectionBindings.Dispose();
-        DisposeMouse();
+        TearDownPanel();
+    }
+
+    /// <summary>Dispose the shown panel and its build (bindings, lighting section).</summary>
+    private void TearDownPanel()
+    {
+        _panel?.Dispose();
+        _panel = null;
+        _build?.Dispose();
+        _build = null;
+        HeroSide.Content = null;
     }
 
     private void UpdatePicker(List<DeviceItem> devices)
@@ -162,7 +177,7 @@ public sealed partial class DevicePage : ShellPage
                     _preview.Invalidate();
                 }
                 UpdatePills();
-                UpdateSidePanel();
+                _panel?.UpdateLook();
                 break;
         }
     }
@@ -177,12 +192,21 @@ public sealed partial class DevicePage : ShellPage
 
     private void OnCapabilitiesChanged(object? sender, EventArgs e) => Rebuild(force: true);
 
+    /// <summary>A keyboard's key names arrived: draw it key by key.</summary>
+    private void OnKeyNamesKnown(string deviceId)
+    {
+        if (_device?.Id == deviceId)
+        {
+            Rebuild(force: true);
+        }
+    }
+
     /// <summary>The lights panel names the scene that is on.</summary>
     private void OnStoreChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(LightingStore.ActiveProfile))
         {
-            UpdateSidePanel();
+            _panel?.UpdateLook();
         }
     }
 
@@ -216,6 +240,16 @@ public sealed partial class DevicePage : ShellPage
 
     // ------------------------------------------------------------------ building the page
 
+    private DevicePanel CreatePanel(DevicePanelContext build) => _kind switch
+    {
+        DeviceKinds.Mouse => new MousePanel(build),
+        DeviceKinds.Keyboard => new KeyboardPanel(build),
+        DeviceKinds.Headset => new HeadsetPanel(build),
+        DeviceKinds.LedStrip => new StripPanel(build),
+        DeviceKinds.Gpu => new GpuPanel(build),
+        _ => new GenericPanel(build),
+    };
+
     /// <summary>Rebuild the sections when what the page shows changed (zones, properties, status, capabilities).</summary>
     private void Rebuild(bool force = false)
     {
@@ -235,27 +269,28 @@ public sealed partial class DevicePage : ShellPage
         }
         _signature = signature;
 
-        _lighting?.Dispose();
-        _lighting = null;
-        _sectionBindings.Dispose();
-        _sectionBindings = new SectionBindings();
-        DisposeMouse();
+        TearDownPanel();
         Sections.Children.Clear();
         PageLayout.ClearSections();
         HeroCard.Visibility = Visibility.Visible;
+        _build = new DevicePanelContext
+        {
+            Device = _device,
+            Kind = _kind,
+            Owner = this,
+            Art = Art,
+            Layout = PageLayout,
+            Sections = Sections,
+            Stage = KeyboardHost,
+            HeroSide = HeroSide,
+            Memory = _memory,
+        };
+        _panel = CreatePanel(_build);
 
         var catalog = App.Catalog.ResolveDevice(d.Id, d.Model, d.Kind);
-        if (IsMouse)
+        if (_panel.CatalogShape(catalog) is { } shape)
         {
-            catalog = App.Catalog.WithShape(catalog, MouseShape());
-        }
-        else if (IsHeadset)
-        {
-            catalog = App.Catalog.WithShape(catalog, HeadsetShape);
-        }
-        else if (IsGpu)
-        {
-            catalog = App.Catalog.WithShape(catalog, GpuShape(catalog, d.Id));
+            catalog = App.Catalog.WithShape(catalog, shape);
         }
         Art.Device = catalog;
         Art.ZoneNames = ZoneNames(catalog);
@@ -269,43 +304,12 @@ public sealed partial class DevicePage : ShellPage
             Art.ShowCallouts = false;
             Sections.Children.Add(Spaced(DeviceNotice.Create(plan.EmptyOrStatusState!, plan.Mode, d.Status)));
         }
-        else if (IsMouse)
+        else if (!_panel.TryBuild(plan))
         {
-            Art.ShowCallouts = true;
-            BuildMouse(plan);
-        }
-        else if (KeyboardKeys() is { } keys)
-        {
-            BuildKeyboard(plan, keys);
-        }
-        else if (IsHeadset)
-        {
-            BuildHeadset(plan);
-        }
-        else if (IsStrip)
-        {
-            BuildStrip(plan);
-        }
-        else if (IsGpu)
-        {
-            BuildGpu(plan);
-        }
-        else
-        {
-            Art.ShowCallouts = true;
-            foreach (var section in plan.Sections)
-            {
-                if (section.Kind == DeviceSectionKind.Lighting)
-                {
-                    _lighting = new LightingSection(_device, Art.ZoneNames);
-                    Add(new BuiltSection("lighting", "Lighting", _lighting.Element));
-                    continue;
-                }
-                foreach (var built in PropertySections.Build(section, d.Id, _kind, _sectionBindings))
-                {
-                    Add(built);
-                }
-            }
+            // A keyboard whose keys aren't known (yet) is shown like any other device.
+            _panel.Dispose();
+            _panel = new GenericPanel(_build);
+            _panel.TryBuild(plan);
         }
 
         ApplyDeviceChrome();
@@ -316,12 +320,6 @@ public sealed partial class DevicePage : ShellPage
             _preview.IsAnimated = EffectPreview.IsSourceAnimated(_device.Source);
             _preview.Invalidate();
         }
-    }
-
-    private void Add(BuiltSection section)
-    {
-        Sections.Children.Add(section.Element);
-        PageLayout.RegisterSection(section.Key, section.Title, section.Element);
     }
 
     private static FrameworkElement Spaced(FrameworkElement e)
@@ -343,6 +341,54 @@ public sealed partial class DevicePage : ShellPage
             new DeviceStatusPresentation("Not connected", $"No {NavigationModel.KindNoun(_kind)} is connected right now.", null, ShowHelpLink: true),
             DevicePageMode.CantControlYet, DeviceStatus.Offline);
         Sections.Children.Add(card);
+    }
+
+    /// <summary>The panel puts the status in the header and the name in the subtitle.</summary>
+    private bool UsesHeaderChrome => _device is not null && _panel?.UsesHeaderChrome == true;
+
+    /// <summary>Header and hero: name in the subtitle, status in the header, a hint under the mouse picture.</summary>
+    private void ApplyDeviceChrome()
+    {
+        var header = UsesHeaderChrome;
+        var stage = _panel?.DrawsStage == true; // drawn instead of the catalog picture
+        DeviceName.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
+        Pills.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
+        HeaderPills.Visibility = header ? Visibility.Visible : Visibility.Collapsed;
+        ArtHint.Visibility = _panel?.ShowsArtHint == true ? Visibility.Visible : Visibility.Collapsed;
+        Art.Visibility = stage ? Visibility.Collapsed : Visibility.Visible;
+        HeroRow.Visibility = stage ? Visibility.Collapsed : Visibility.Visible;
+        KeyboardHost.Visibility = stage ? Visibility.Visible : Visibility.Collapsed;
+        if (!stage)
+        {
+            KeyboardHost.Content = null;
+        }
+        Art.ArtHeight = _panel?.ArtHeight ?? 300;
+        ApplyHeroLayout();
+    }
+
+    /// <summary>Picture and facts side by side on wide windows; the facts under the picture on narrow ones.</summary>
+    private void ApplyHeroLayout()
+    {
+        var beside = _panel?.FactsBesidePicture == true;
+        HeroSide.Visibility = beside ? Visibility.Visible : Visibility.Collapsed;
+        if (!_heroLayoutHooked)
+        {
+            _heroLayoutHooked = true;
+            HeroRow.SizeChanged += (_, _) => ApplyHeroLayout();
+        }
+        var wide = !beside || HeroRow.ActualWidth == 0 || HeroRow.ActualWidth >= 640;
+        if (HeroRow.RowDefinitions.Count == 0)
+        {
+            HeroRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            HeroRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+        HeroRow.ColumnDefinitions[0].Width = beside && wide ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        HeroRow.ColumnDefinitions[1].Width = beside && wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        HeroRow.ColumnSpacing = beside && wide ? 36 : 0;
+        HeroRow.RowSpacing = beside && !wide ? 16 : 0;
+        Grid.SetColumn(HeroSide, wide ? 1 : 0);
+        Grid.SetRow(HeroSide, wide ? 0 : 1);
+        Art.Margin = beside && wide ? new Thickness(12, 0, 0, 0) : new Thickness(0);
     }
 
     private void UpdateHeader()
@@ -394,7 +440,7 @@ public sealed partial class DevicePage : ShellPage
                 Kind = battery.NumberValue is < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral,
             });
         }
-        if (_stripView is not null && _device.Zones.Sum(z => z.LedCount) is var lights and > 0)
+        if (_panel?.ShowsLightCount == true && _device.Zones.Sum(z => z.LedCount) is var lights and > 0)
         {
             pills.Children.Add(new StatusPill { Text = lights == 1 ? "1 light" : $"{lights} lights", Kind = StatusKind.Neutral, ShowDot = false });
         }
@@ -453,14 +499,11 @@ public sealed partial class DevicePage : ShellPage
                     : entry.DisplayValue;
             }
         }
-        if (IsMouse)
-        {
-            MouseCalloutValues(values);
-        }
+        _panel?.AddCalloutValues(values);
         Art.CalloutValues = values;
     }
 
-    private IReadOnlyDictionary<string, string> ZoneNames(CatalogDevice catalog)
+    private Dictionary<string, string> ZoneNames(CatalogDevice catalog)
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         if (_device is null)
@@ -485,8 +528,7 @@ public sealed partial class DevicePage : ShellPage
             return;
         }
         Art.ZoneColors = DevicePreview.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
-        RenderKeyboardPreview(t);
-        RenderStripPreview(t);
+        _panel?.RenderPreview(t);
         var lights = _device.Zones.Sum(z => z.LedCount);
         var text = DevicePreview.PreviewText(lights, _device.Source, App.Store.Effects);
         if (Art.PreviewDescription != text)
@@ -499,13 +541,8 @@ public sealed partial class DevicePage : ShellPage
     private void OnArtItemInvoked(object? sender, DeviceArtItemEventArgs e)
     {
         Art.SelectedItemId = e.Id;
-        if (e.Binds is not { } binds)
+        if (e.Binds is not { } binds || _panel?.SelectFromPicture(binds) == true)
         {
-            return;
-        }
-        if (IsMouse && !binds.StartsWith("zone:", StringComparison.Ordinal) && _partBody is not null)
-        {
-            SelectPart(binds); // the card is right under the picture: no scrolling away from it
             return;
         }
         if (binds.StartsWith("zone:", StringComparison.Ordinal))
