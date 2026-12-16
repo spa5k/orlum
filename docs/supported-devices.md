@@ -338,7 +338,7 @@ If another RGB application holds a HID lighting interface exclusively, Orlum sti
 
 HID device ids use the format `hid:<vid4>:<pid4>:<discriminator>` (lowercase hex VID/PID). Orlum selects the discriminator from the first usable identifier in order:
 
-1. **USB serial number** (empty, whitespace-only, and all-zero serials are ignored; serials with unsafe characters are hashed to 12 hex digits).
+1. **USB serial number** (empty, whitespace-only, and all-zero serials are ignored; serials with unsafe characters are hashed to 12 hex digits). If a device answers with only a part of the serial that Windows saved for it, Orlum uses the whole one: some MSI boards do this now and then.
 2. **Windows device Container ID** (ignored if it equals the shared "this computer" container used by internal motherboard devices).
 3. **USB port chain** (`DEVPKEY_Device_LocationPaths`, hashed to 12 hex digits).
 
