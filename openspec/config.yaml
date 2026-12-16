@@ -184,6 +184,8 @@ context: |
     `net:0000:0000:h<hash>` when configured manually. Virtual devices: as defined in
     mvp-01.
   - Device kinds and enums serialize as snake_case.
+  - The Windows app lists USB microphones itself, as `hid:<vid4>:<pid4>:<container ID>`
+    with mic.mute and mic.gain. The service does not know these ids.
 
   Selectors (resolved only by the engine): `all`, an exact device id,
   `kind:<kind>`, `name:<glob>`, `zone:<device-id>/<zone-name>`,

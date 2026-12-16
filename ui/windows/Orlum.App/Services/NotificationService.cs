@@ -211,7 +211,9 @@ public sealed class NotificationService : IDisposable
         {
             return;
         }
-        Show($"{d.Name} disconnected", "Orlum can't reach it any more. Its lights come back when it is plugged in again.",
+        Show($"{d.Name} disconnected", d.Zones.Count > 0
+                ? "Orlum can't reach it any more. Its lights come back when it is plugged in again."
+                : "Orlum can't reach it any more. Plug it in again to use it.",
             NotificationIcon.Info);
     }
 
