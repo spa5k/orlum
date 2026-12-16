@@ -45,7 +45,7 @@
 - [x] 6.2 Split `os/nvapi`, `os/adlx.rs` and `os/gpu_i2c/gigabyte.rs` into `ffi`, `probe`, data tables and `tests` modules.
 - [x] 6.3 Turn `engine/src/config.rs` into `config/` with one file per section and typed field helpers replacing the 20 hand-written loaders.
 - [x] 6.4 Move `effects/src/host.rs` and `config.rs` into `orlum-engine`; `orlum-effects` depends on `orlum-core` only. Verify the portable Linux job.
-- [ ] 6.5 Make driver modules used only inside `orlum-drivers` `pub(crate)`; remove the dead code this reveals; lower the `unreachable_pub` baseline.
+- [x] 6.5 Make driver modules used only inside `orlum-drivers` `pub(crate)`; remove the dead code this reveals; lower the `unreachable_pub` baseline.
 
 ## 7. Windows app
 

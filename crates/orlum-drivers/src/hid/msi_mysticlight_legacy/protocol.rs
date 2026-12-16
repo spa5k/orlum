@@ -35,27 +35,27 @@ use orlum_core::{Error, Result, Rgb};
 use crate::hid::msi_mysticlight::protocol::check_report;
 
 /// Feature report id of the legacy variants.
-pub const REPORT_ID: u8 = 0x52;
+pub(crate) const REPORT_ID: u8 = 0x52;
 /// Mode byte "static".
-pub const MODE_STATIC: u8 = 1;
+pub(crate) const MODE_STATIC: u8 = 1;
 /// Speed/brightness byte for a static colour: brightness level 10 (`10 << 2`), speed 0, and
 /// the "sync setting JRGB" bit (bit 7) clear.
-pub const STATIC_SPEED_BRIGHTNESS: u8 = 10 << 2;
+pub(crate) const STATIC_SPEED_BRIGHTNESS: u8 = 10 << 2;
 /// Flags byte bit 7: use the record's own colour (else rainbow).
-pub const FLAG_CUSTOM_COLOR: u8 = 0x80;
+pub(crate) const FLAG_CUSTOM_COLOR: u8 = 0x80;
 /// Flags byte bit 0 (meaningful on the onboard sync master): onboard LEDs follow the master.
-pub const FLAG_SYNC_ONBOARD: u8 = 0x01;
+pub(crate) const FLAG_SYNC_ONBOARD: u8 = 0x01;
 /// Flags byte bits 1-5 (on the onboard sync master): JRAINBOW1, JRAINBOW2, JCORSAIR, JPIPE1
 /// and JPIPE2 follow the master.
-pub const FLAG_SYNC_HEADERS: u8 = 0x3E;
+pub(crate) const FLAG_SYNC_HEADERS: u8 = 0x3E;
 /// Byte 9 of the JRAINBOW 3 record (upstream: "J_RAINBOW_3 zone needs padding of 4").
-pub const JRAINBOW3_PADDING: u8 = 4;
+pub(crate) const JRAINBOW3_PADDING: u8 = 4;
 /// Board ids from which a 185 board uses the "mixed mode" record mapping.
-pub const MIXED_MODE_FROM: u16 = 0x7D03;
+pub(crate) const MIXED_MODE_FROM: u16 = 0x7D03;
 
 /// Report variant, chosen by the length of the `0x52` feature report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Layout {
+pub(crate) enum Layout {
     L112,
     L162,
     L185,
@@ -63,7 +63,7 @@ pub enum Layout {
 
 impl Layout {
     /// The variant whose report (report id included) is `len` bytes long.
-    pub fn from_len(len: usize) -> Option<Self> {
+    pub(crate) fn from_len(len: usize) -> Option<Self> {
         match len {
             112 => Some(Self::L112),
             162 => Some(Self::L162),
@@ -73,7 +73,7 @@ impl Layout {
     }
 
     /// Report length including the report id.
-    pub const fn report_len(self) -> usize {
+    pub(crate) const fn report_len(self) -> usize {
         match self {
             Self::L112 => 112,
             Self::L162 => 162,
@@ -82,12 +82,12 @@ impl Layout {
     }
 
     /// Offset of the save-to-flash byte (the last byte).
-    pub const fn save_offset(self) -> usize {
+    pub(crate) const fn save_offset(self) -> usize {
         self.report_len() - 1
     }
 
     /// Human-readable name ("112", "162", "185").
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::L112 => "112",
             Self::L162 => "162",
@@ -96,7 +96,7 @@ impl Layout {
     }
 
     /// Number of onboard records (slot 0, the sync master, included).
-    pub const fn onboard_slots(self) -> usize {
+    pub(crate) const fn onboard_slots(self) -> usize {
         match self {
             Self::L112 => 7,
             Self::L162 => 11,
@@ -105,7 +105,7 @@ impl Layout {
     }
 
     /// Offset of onboard slot `slot`; `mixed` selects the 185 "mixed mode" mapping.
-    pub fn onboard_record(self, slot: usize, mixed: bool) -> Option<usize> {
+    pub(crate) fn onboard_record(self, slot: usize, mixed: bool) -> Option<usize> {
         if slot >= self.onboard_slots() {
             return None;
         }
@@ -117,7 +117,7 @@ impl Layout {
     }
 
     /// Offset of the record of header `area` (not [`Area::Onboard`]).
-    pub fn header_record(self, area: Area, mixed: bool) -> Option<usize> {
+    pub(crate) fn header_record(self, area: Area, mixed: bool) -> Option<usize> {
         match (self, area) {
             (_, Area::JRgb1) => Some(1),
             (Self::L112 | Self::L162, Area::JRainbow1) => Some(11),
@@ -138,7 +138,7 @@ impl Layout {
 
 /// A lighting area of the board: a header or the onboard LEDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Area {
+pub(crate) enum Area {
     JRgb1,
     JRgb2,
     JRainbow1,
@@ -152,7 +152,7 @@ pub enum Area {
 
 impl Area {
     /// Zone name exposed by the driver.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::JRgb1 => "JRGB 1",
             Self::JRgb2 => "JRGB 2",
@@ -195,7 +195,7 @@ fn set_static(buf: &mut [u8], at: usize, c: Rgb, kind: Kind) {
 /// What the driver writes on one board: the areas it exposes (in zone order) and the number
 /// of onboard LEDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Board {
+pub(crate) struct Board {
     pub layout: Layout,
     /// Board id (USB PID; on `0db0:0076` the 185 driver reads it from the serial number).
     pub id: u16,
@@ -206,18 +206,18 @@ pub struct Board {
 
 impl Board {
     /// 185 "mixed mode" record mapping.
-    pub fn mixed(&self) -> bool {
+    pub(crate) fn mixed(&self) -> bool {
         self.layout == Layout::L185 && self.id >= MIXED_MODE_FROM
     }
 
     /// Whether the board has an onboard zone.
-    pub fn has_onboard(&self) -> bool {
+    pub(crate) fn has_onboard(&self) -> bool {
         self.areas.contains(&Area::Onboard)
     }
 
     /// LEDs of the zone for `area`: the onboard zone of the 112/162 variants is per-LED (one
     /// record per LED), everything else is one colour.
-    pub fn zone_len(&self, area: Area) -> usize {
+    pub(crate) fn zone_len(&self, area: Area) -> usize {
         if area == Area::Onboard && self.layout != Layout::L185 {
             self.onboard_leds
         } else {
@@ -226,12 +226,13 @@ impl Board {
     }
 
     /// Total LEDs of all zones (the frame length).
-    pub fn led_count(&self) -> usize {
+    pub(crate) fn led_count(&self) -> usize {
         self.areas.iter().map(|a| self.zone_len(*a)).sum()
     }
 
-    /// Every record offset this board writes, in write order (for diagnostics and tests).
-    pub fn records(&self) -> Vec<usize> {
+    /// Every record offset this board writes, in write order.
+    #[cfg(test)]
+    pub(crate) fn records(&self) -> Vec<usize> {
         let mixed = self.mixed();
         let mut out = Vec::new();
         for area in self.areas {
@@ -250,7 +251,7 @@ impl Board {
 
 /// The `0x52` report as read from the controller, save byte forced to 0.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Report {
+pub(crate) struct Report {
     layout: Layout,
     bytes: Vec<u8>,
 }
@@ -258,7 +259,7 @@ pub struct Report {
 impl Report {
     /// Parse a report read with GET_FEATURE. Upstream accepts the variant length or one byte
     /// more (some hidapi backends count an extra byte); the extra byte is dropped.
-    pub fn parse(layout: Layout, buf: &[u8]) -> Result<Self> {
+    pub(crate) fn parse(layout: Layout, buf: &[u8]) -> Result<Self> {
         let len = layout.report_len();
         if buf.first() != Some(&REPORT_ID) || !(len..=len + 1).contains(&buf.len()) {
             return Err(Error::device_io(format!(
@@ -273,18 +274,14 @@ impl Report {
         Ok(Self { layout, bytes })
     }
 
-    /// Variant of this report.
-    pub fn layout(&self) -> Layout {
-        self.layout
-    }
-
     /// The report bytes (save byte 0).
-    pub fn bytes(&self) -> &[u8] {
+    #[cfg(test)]
+    pub(crate) fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 
     /// Buffer to send: save byte forced to 0, report id and length checked.
-    pub fn to_write(&self) -> Result<Vec<u8>> {
+    pub(crate) fn to_write(&self) -> Result<Vec<u8>> {
         let mut buf = self.bytes.clone();
         buf[self.layout.save_offset()] = 0;
         check_report(&buf, REPORT_ID, self.layout.report_len())?;
@@ -293,7 +290,7 @@ impl Report {
 
     /// This report with every zone of `board` set to a static colour from `colors` (zone
     /// order, [`Board::led_count`] entries).
-    pub fn with_colors(&self, board: &Board, colors: &[Rgb]) -> Result<Self> {
+    pub(crate) fn with_colors(&self, board: &Board, colors: &[Rgb]) -> Result<Self> {
         if board.layout != self.layout {
             return Err(Error::internal(
                 "MSI Mystic Light board layout does not match the report",

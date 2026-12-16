@@ -48,15 +48,15 @@ use crate::sdk::backend::{BackendOptions, SdkBackend};
 use crate::sdk::spec;
 
 /// `LOGI_LED_BITMAP_WIDTH`.
-pub const BITMAP_WIDTH: usize = 21;
+pub(super) const BITMAP_WIDTH: usize = 21;
 /// `LOGI_LED_BITMAP_HEIGHT`.
-pub const BITMAP_HEIGHT: usize = 6;
+pub(super) const BITMAP_HEIGHT: usize = 6;
 /// `LOGI_LED_BITMAP_BYTES_PER_KEY`.
-pub const BITMAP_BYTES_PER_KEY: usize = 4;
+pub(super) const BITMAP_BYTES_PER_KEY: usize = 4;
 /// `LOGI_LED_BITMAP_SIZE` (504).
-pub const BITMAP_SIZE: usize = BITMAP_WIDTH * BITMAP_HEIGHT * BITMAP_BYTES_PER_KEY;
+pub(super) const BITMAP_SIZE: usize = BITMAP_WIDTH * BITMAP_HEIGHT * BITMAP_BYTES_PER_KEY;
 /// `LOGI_DEVICETYPE_ALL` (monochrome | RGB | per-key RGB).
-pub const DEVICETYPE_ALL: i32 = 7;
+pub(super) const DEVICETYPE_ALL: i32 = 7;
 /// Name the SDK shows for this client.
 #[cfg_attr(not(windows), allow(dead_code))]
 const CLIENT_NAME: &std::ffi::CStr = c"Orlum";
@@ -523,7 +523,7 @@ mod ffi {
     }
 
     /// The engine DLL named by `CLSID\{A6519E67-...}\ServerBinary`.
-    pub fn engine_path() -> Option<PathBuf> {
+    pub(super) fn engine_path() -> Option<PathBuf> {
         let clsid = format!(r"SOFTWARE\Classes\CLSID\{ENGINE_CLSID}");
         let server_binary = format!(r"{clsid}\ServerBinary");
         for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
@@ -537,7 +537,7 @@ mod ffi {
     }
 
     /// The engine library and its exports. The library is never unloaded.
-    pub struct DllApi {
+    pub(super) struct DllApi {
         _lib: ManuallyDrop<VendorLibrary>,
         init_with_name: InitWithName,
         get_sdk_version: GetSdkVersion,
@@ -548,7 +548,7 @@ mod ffi {
     }
 
     impl DllApi {
-        pub fn load(path: &Path) -> Result<Self> {
+        pub(super) fn load(path: &Path) -> Result<Self> {
             let lib = VendorLibrary::load(path, SignerPolicy::Signed(SIGNERS))?;
             // SAFETY: each type matches the export's declaration in LogitechLEDLib.h
             // (cdecl, C++ bool read as a byte); the library is never unloaded, so the

@@ -15,7 +15,7 @@ use orlum_core::{Error, Result};
 /// Whether `host` (a URI host part, with or without `[...]` around an IPv6 address) is
 /// `localhost`, `127.0.0.1` or `::1`. Nothing is resolved: other loopback spellings
 /// (`127.0.0.2`, `0:0::1`, `LOCALHOST.`) are refused as well, on purpose.
-pub fn is_loopback_host(host: &str) -> bool {
+pub(crate) fn is_loopback_host(host: &str) -> bool {
     let h = host
         .strip_prefix('[')
         .and_then(|h| h.strip_suffix(']'))
@@ -25,7 +25,7 @@ pub fn is_loopback_host(host: &str) -> bool {
 
 /// The host part of an `http://` URI, or of a bare `host:port` address as GameSense writes
 /// it in `coreProps.json`. `None` when it cannot be parsed or carries user info.
-pub fn host_of(address: &str) -> Option<&str> {
+pub(crate) fn host_of(address: &str) -> Option<&str> {
     let rest = address
         .strip_prefix("http://")
         .or_else(|| address.strip_prefix("https://"))
@@ -51,7 +51,7 @@ pub fn host_of(address: &str) -> Option<&str> {
 }
 
 /// Check that `address` points at this machine; otherwise `invalid_params` (state `error`).
-pub fn require_loopback(address: &str) -> Result<()> {
+pub(crate) fn require_loopback(address: &str) -> Result<()> {
     match host_of(address) {
         Some(h) if is_loopback_host(h) => Ok(()),
         _ => Err(Error::invalid_params(
@@ -64,13 +64,20 @@ pub fn require_loopback(address: &str) -> Result<()> {
 
 /// TCP connect timeout of [`LocalHttp`]: a loopback connect is answered at once, so a slow
 /// one means the vendor application hangs.
-pub const CONNECT_TIMEOUT: Duration = Duration::from_millis(1000);
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_millis(1000);
 /// Overall timeout of one [`LocalHttp`] request (connect, send, answer).
-pub const REQUEST_TIMEOUT: Duration = Duration::from_millis(2500);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_millis(2500);
 
 /// HTTP method of a [`LocalHttp`] request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Method {
+pub(crate) enum Method {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "general HTTP client: no SDK backend reads with GET yet"
+        )
+    )]
     Get,
     Post,
     Put,
@@ -79,14 +86,14 @@ pub enum Method {
 
 /// Status and body of an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Reply {
+pub(crate) struct Reply {
     pub status: u16,
     pub body: String,
 }
 
 impl Reply {
     /// The body as JSON; `Null` when it is empty, `device_io` when it is not JSON.
-    pub fn json(&self) -> Result<serde_json::Value> {
+    pub(crate) fn json(&self) -> Result<serde_json::Value> {
         if self.body.trim().is_empty() {
             return Ok(serde_json::Value::Null);
         }
@@ -101,7 +108,7 @@ impl Reply {
 /// [`CONNECT_TIMEOUT`] and [`REQUEST_TIMEOUT`], and a non-2xx status is returned, not
 /// raised, so the caller can read the vendor's error body.
 #[derive(Debug, Clone)]
-pub struct LocalHttp {
+pub(crate) struct LocalHttp {
     agent: ureq::Agent,
 }
 
@@ -112,7 +119,7 @@ impl Default for LocalHttp {
 }
 
 impl LocalHttp {
-    pub fn new(connect: Duration, overall: Duration) -> Self {
+    pub(crate) fn new(connect: Duration, overall: Duration) -> Self {
         let config = ureq::Agent::config_builder()
             .proxy(None)
             .max_redirects(0)
@@ -128,7 +135,7 @@ impl LocalHttp {
     /// Send one request (a JSON body when `body` is given). Errors: `invalid_params` with
     /// reason `not_loopback` when `url` is not on this computer (nothing is sent);
     /// `device_io` with reason [`UNREACHABLE`] when nothing answered in time.
-    pub fn call(
+    pub(crate) fn call(
         &self,
         method: Method,
         url: &str,
@@ -183,7 +190,7 @@ pub(crate) mod fake {
 
     /// One recorded request.
     #[derive(Debug, Clone, PartialEq)]
-    pub struct Seen {
+    pub(crate) struct Seen {
         pub method: String,
         pub path: String,
         pub body: serde_json::Value,
@@ -191,14 +198,16 @@ pub(crate) mod fake {
 
     type Handler = dyn Fn(&Seen) -> (u16, String) + Send + Sync;
 
-    pub struct FakeServer {
+    pub(crate) struct FakeServer {
         pub port: u16,
         seen: Arc<Mutex<Vec<Seen>>>,
     }
 
     impl FakeServer {
         /// Start a server; `handler` answers each request with a status and a body.
-        pub fn start(handler: impl Fn(&Seen) -> (u16, String) + Send + Sync + 'static) -> Self {
+        pub(crate) fn start(
+            handler: impl Fn(&Seen) -> (u16, String) + Send + Sync + 'static,
+        ) -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
             let port = listener.local_addr().expect("addr").port();
             let seen = Arc::new(Mutex::new(Vec::new()));
@@ -214,11 +223,11 @@ pub(crate) mod fake {
             Self { port, seen }
         }
 
-        pub fn base(&self) -> String {
+        pub(crate) fn base(&self) -> String {
             format!("http://127.0.0.1:{}", self.port)
         }
 
-        pub fn seen(&self) -> Vec<Seen> {
+        pub(crate) fn seen(&self) -> Vec<Seen> {
             self.seen.lock().expect("lock").clone()
         }
     }

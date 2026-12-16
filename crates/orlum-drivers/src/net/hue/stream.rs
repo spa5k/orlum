@@ -8,21 +8,21 @@
 use orlum_core::{Error, Result, Rgb};
 
 /// Protocol name at the start of every frame.
-pub const MAGIC: &[u8; 9] = b"HueStream";
+pub(crate) const MAGIC: &[u8; 9] = b"HueStream";
 /// Header length shared by v1 and v2.
-pub const HEADER_LEN: usize = 16;
+pub(crate) const HEADER_LEN: usize = 16;
 /// Length of the entertainment configuration id (a UUID with dashes).
-pub const CONFIG_ID_LEN: usize = 36;
+pub(crate) const CONFIG_ID_LEN: usize = 36;
 /// Bytes per channel entry.
-pub const CHANNEL_LEN: usize = 7;
+pub(crate) const CHANNEL_LEN: usize = 7;
 /// Channels per message.
-pub const MAX_CHANNELS: usize = 20;
+pub(crate) const MAX_CHANNELS: usize = 20;
 /// Colour space byte: RGB.
-pub const COLOR_SPACE_RGB: u8 = 0x00;
+pub(crate) const COLOR_SPACE_RGB: u8 = 0x00;
 
 /// Whether `id` can be put into a v2 frame: 36 ASCII characters of hex digits and dashes in
 /// the 8-4-4-4-12 UUID layout.
-pub fn valid_config_id(id: &str) -> bool {
+pub(crate) fn valid_config_id(id: &str) -> bool {
     let b = id.as_bytes();
     b.len() == CONFIG_ID_LEN
         && b.iter().enumerate().all(|(i, c)| match i {
@@ -32,12 +32,12 @@ pub fn valid_config_id(id: &str) -> bool {
 }
 
 /// Widen an 8-bit value to 16 bits by repeating it.
-pub const fn widen(v: u8) -> [u8; 2] {
+pub(crate) const fn widen(v: u8) -> [u8; 2] {
     [v, v]
 }
 
 /// One v2 message for up to [`MAX_CHANNELS`] channels.
-pub fn encode_v2(config_id: &str, seq: u8, channels: &[(u8, Rgb)]) -> Result<Vec<u8>> {
+pub(crate) fn encode_v2(config_id: &str, seq: u8, channels: &[(u8, Rgb)]) -> Result<Vec<u8>> {
     if !valid_config_id(config_id) {
         return Err(Error::invalid_params(format!(
             "'{config_id}' is not an entertainment configuration id"
@@ -64,7 +64,11 @@ pub fn encode_v2(config_id: &str, seq: u8, channels: &[(u8, Rgb)]) -> Result<Vec
 
 /// The messages for any number of channels: one per [`MAX_CHANNELS`] channels, all with the
 /// same sequence number.
-pub fn encode_v2_all(config_id: &str, seq: u8, channels: &[(u8, Rgb)]) -> Result<Vec<Vec<u8>>> {
+pub(crate) fn encode_v2_all(
+    config_id: &str,
+    seq: u8,
+    channels: &[(u8, Rgb)],
+) -> Result<Vec<Vec<u8>>> {
     if channels.is_empty() {
         return Ok(vec![encode_v2(config_id, seq, &[])?]);
     }

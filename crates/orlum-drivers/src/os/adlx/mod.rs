@@ -59,15 +59,15 @@ use crate::{Device, DriverGate, Frame, Stability, check_frame_len};
 pub(super) const DRIVER: &str = "adlx";
 
 /// I2C clock used for every transfer (kHz), the value AMD's ADL I2C users pass.
-pub const I2C_SPEED_KHZ: i32 = 100;
+pub(super) const I2C_SPEED_KHZ: i32 = 100;
 
 /// Largest single transfer Orlum sends through ADLX (an Orlum limit; the SDK
 /// documents none).
-pub const MAX_TRANSFER: usize = 128;
+pub(super) const MAX_TRANSFER: usize = 128;
 
 mod api;
 #[allow(non_camel_case_types, clippy::upper_case_acronyms, dead_code)]
-pub mod ffi;
+pub(crate) mod ffi;
 mod probe;
 mod tables;
 #[cfg(test)]
@@ -91,10 +91,10 @@ pub(super) fn allowed(config_adlx: bool, gate: &DriverGate) -> bool {
 /// The lighting driver for a card, if its table lists the card and the gate allows it; `Err`
 /// is the driver that claims the card but is switched off. Pure: no bus access.
 pub(super) fn lighting_for(
-    pci: &PciIds,
+    pci: PciIds,
     gate: &DriverGate,
 ) -> std::result::Result<Option<(&'static GpuI2cDriver, CardMatch)>, &'static GpuI2cDriver> {
-    match gpu_i2c::claim(pci) {
+    match gpu_i2c::claim(&pci) {
         Some((d, m)) if gate.allows_named(d.name, d.stability) => Ok(Some((d, m))),
         Some((d, _)) => Err(d),
         None => Ok(None),

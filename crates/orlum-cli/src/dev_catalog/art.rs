@@ -17,7 +17,7 @@ const MAX_PNG_SIDE: u32 = 2048;
 const ASPECT_TOLERANCE: f64 = 0.02;
 
 /// Theme token colours (design D5): outline, surface, raised, detail, lit area.
-pub const TOKENS: &[&str] = &["#010101", "#020202", "#030303", "#040404", "#050505"];
+pub(super) const TOKENS: &[&str] = &["#010101", "#020202", "#030303", "#040404", "#050505"];
 
 /// Elements a catalog SVG must not contain.
 const FORBIDDEN_ELEMENTS: &[&str] = &[
@@ -87,7 +87,7 @@ const VENDOR_WORDS: &[&str] = &[
 
 /// How a file is used by the entries that reference it.
 #[derive(Debug)]
-pub struct FileUse {
+pub(super) struct FileUse {
     /// The first entry that references it.
     pub entry: String,
     /// Path relative to that entry.
@@ -99,7 +99,7 @@ pub struct FileUse {
 }
 
 /// Check one referenced art file.
-pub fn check_file(path: &Path, u: &FileUse, report: &mut Report) {
+pub(super) fn check_file(path: &Path, u: &FileUse, report: &mut Report) {
     let lower = u.rel.to_ascii_lowercase();
     let size = match std::fs::symlink_metadata(path) {
         Ok(m) if !m.file_type().is_file() => {

@@ -7,8 +7,8 @@
 //! `offline` and the next scan reconnects. A timer thread asks the engine to rescan every
 //! 30 s while the bus exists.
 
-pub mod client;
-pub mod proto;
+pub(crate) mod client;
+pub(crate) mod proto;
 #[cfg(test)]
 mod tests;
 

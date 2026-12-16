@@ -25,31 +25,32 @@ use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "yeelight";
 /// TCP control port.
-pub const PORT: u16 = 55443;
+pub(crate) const PORT: u16 = 55443;
 /// Search address.
-pub const SEARCH_ADDR: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1982);
+pub(crate) const SEARCH_ADDR: SocketAddrV4 =
+    SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1982);
 /// Write timeout.
-pub const TIMEOUT: Duration = Duration::from_millis(1500);
+pub(crate) const TIMEOUT: Duration = Duration::from_millis(1500);
 /// Connect timeout (longer than the two seconds Windows takes to report a refused port).
-pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// How long the bulb has to connect back after `set_music`.
-pub const MUSIC_ACCEPT: Duration = Duration::from_secs(2);
+pub(crate) const MUSIC_ACCEPT: Duration = Duration::from_secs(2);
 /// Frame interval in music mode (no quota).
-pub const MUSIC_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MUSIC_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 /// Frame interval without music mode: one colour command per second (60 per minute quota).
-pub const QUOTA_FRAME_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const QUOTA_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 /// Re-apply interval.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 /// `"sudden"` changes still carry a duration; the spec's minimum is 30 ms.
 const DURATION_MS: u32 = 30;
 
 /// The search request.
-pub fn search_request() -> &'static str {
+pub(crate) fn search_request() -> &'static str {
     "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1982\r\nMAN: \"ssdp:discover\"\r\nST: wifi_bulb\r\n"
 }
 
 /// One command line (`{"id":..,"method":..,"params":[..]}\r\n`).
-pub fn command(id: u32, method: &str, params: Value) -> String {
+pub(crate) fn command(id: u32, method: &str, params: Value) -> String {
     let mut s = json!({"id": id, "method": method, "params": params}).to_string();
     s.push_str("\r\n");
     s
@@ -57,7 +58,7 @@ pub fn command(id: u32, method: &str, params: Value) -> String {
 
 /// The colour scaled to full range and the brightness (1-100 %) of `c`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-pub fn split_brightness(c: Rgb) -> (u32, u8) {
+pub(crate) fn split_brightness(c: Rgb) -> (u32, u8) {
     let v = c.r.max(c.g).max(c.b);
     if v == 0 {
         return (0, 1);
@@ -126,7 +127,7 @@ pub(crate) fn start_discovery(
 }
 
 /// One Yeelight bulb or strip (one colour).
-pub struct YeelightDevice {
+pub(crate) struct YeelightDevice {
     info: DeviceInfo,
     host: String,
     control: TcpStream,
@@ -143,7 +144,7 @@ pub struct YeelightDevice {
 
 impl YeelightDevice {
     /// Open a candidate: connect to TCP 55443 and try music mode.
-    pub fn open(c: &NetLightCandidate) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate) -> Result<Self> {
         let addr = resolve(Vendor::Yeelight, &c.host, PORT)?;
         Self::open_at(c, addr, MUSIC_ACCEPT)
     }
@@ -258,7 +259,8 @@ impl YeelightDevice {
     }
 
     /// Whether music mode is in use.
-    pub fn music_mode(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn music_mode(&self) -> bool {
         self.music.is_some()
     }
 

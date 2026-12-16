@@ -16,33 +16,40 @@
 use orlum_core::{Error, Result};
 
 /// HID report id of the 20-byte BY relay channel on collection `ff02:0002`.
-pub const REPORT_ID: u8 = 0x13;
+pub(crate) const REPORT_ID: u8 = 0x13;
 /// Total wire length of one report, including the report-id byte.
-pub const REPORT_LEN: usize = 20;
+pub(crate) const REPORT_LEN: usize = 20;
 /// Maximum payload bytes carried by a single packet (bytes 5..=18).
-pub const MAX_BODY_LEN: usize = 14;
+pub(crate) const MAX_BODY_LEN: usize = 14;
 /// Index of the trailing 8-bit additive checksum byte.
-pub const CHECKSUM_INDEX: usize = REPORT_LEN - 1;
+pub(crate) const CHECKSUM_INDEX: usize = REPORT_LEN - 1;
 /// Command-byte bit 7: set by the device when a checksum or command error occurs.
-pub const ERROR_BIT: u8 = 0x80;
+pub(crate) const ERROR_BIT: u8 = 0x80;
 
 /// BY relay command bytes.
-pub mod cmd {
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "protocol table: the skipped and never-sent commands are checked by the tests"
+    )
+)]
+pub(crate) mod cmd {
     /// Read-only model/identity query (reply byte 10 / body byte 5 = model byte).
-    pub const MODEL: u8 = 0x05;
+    pub(crate) const MODEL: u8 = 0x05;
     /// Unsolicited status frame pushed by the receiver; always skipped.
-    pub const UNSOLICITED_STATUS: u8 = 0x0A;
+    pub(crate) const UNSOLICITED_STATUS: u8 = 0x0A;
     /// Read-only battery query (reply body `[level, power_state]`).
-    pub const BATTERY: u8 = 0x4A;
+    pub(crate) const BATTERY: u8 = 0x4A;
     /// RAM-only live per-key / whole-board lighting frame (unacknowledged).
-    pub const LIVE_FRAME: u8 = 0x88;
+    pub(crate) const LIVE_FRAME: u8 = 0x88;
 
     /// The only commands this driver is permitted to transmit.
-    pub const ALLOWED: [u8; 3] = [MODEL, BATTERY, LIVE_FRAME];
+    pub(crate) const ALLOWED: [u8; 3] = [MODEL, BATTERY, LIVE_FRAME];
 
     /// Documented BY relay commands this driver must never transmit (flash-backed config
     /// and palette blocks, keymap/macros, DIY per-key flash, reset, undocumented init).
-    pub const NEVER_SENT: [u8; 12] = [
+    pub(crate) const NEVER_SENT: [u8; 12] = [
         0x01, // write keymap
         0x02, // write DIY per-key colours
         0x03, // write macros
@@ -59,25 +66,36 @@ pub mod cmd {
 }
 
 /// High-nibble operation/mode flags in packet byte 4.
-pub mod flags {
+pub(crate) mod flags {
     /// Read query (`0x05`, `0x4A`, ...).
-    pub const READ: u8 = 0;
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "protocol table: queries are built with flags 0 directly; the tests use it"
+        )
+    )]
+    pub(crate) const READ: u8 = 0;
     /// Block write (not used by this driver).
-    pub const WRITE: u8 = 1;
+    #[expect(
+        dead_code,
+        reason = "protocol table: documents the block-write flag this driver never sends"
+    )]
+    pub(crate) const WRITE: u8 = 1;
     /// `0x88` live frame mode 1: per-key `R G B count slot...` colour groups.
-    pub const FRAME_KEYS: u8 = 1;
+    pub(crate) const FRAME_KEYS: u8 = 1;
     /// `0x88` live frame mode 2: single `R G B` colour for the whole board.
-    pub const FRAME_BOARD: u8 = 2;
+    pub(crate) const FRAME_BOARD: u8 = 2;
 }
 
 /// Low byte of the sum of bytes `0..19` (indices `0..=18`).
-pub fn checksum(packet: &[u8]) -> u8 {
+pub(crate) fn checksum(packet: &[u8]) -> u8 {
     let n = packet.len().min(CHECKSUM_INDEX);
     packet[..n].iter().fold(0u8, |acc, &b| acc.wrapping_add(b))
 }
 
 /// Encode a single 20-byte report `0x13` packet with its trailing checksum.
-pub fn encode_packet(
+pub(crate) fn encode_packet(
     command: u8,
     total: u8,
     index: u8,
@@ -113,7 +131,7 @@ pub fn encode_packet(
 
 /// Split a message body into numbered 20-byte packets carrying up to 14 body bytes each.
 /// An empty body produces one packet with `total = 1`, `index = 0`, `len = 0`.
-pub fn split_message(command: u8, flags: u8, body: &[u8]) -> Result<Vec<[u8; REPORT_LEN]>> {
+pub(crate) fn split_message(command: u8, flags: u8, body: &[u8]) -> Result<Vec<[u8; REPORT_LEN]>> {
     if body.is_empty() {
         return Ok(vec![encode_packet(command, 1, 0, flags, &[])?]);
     }
@@ -133,7 +151,7 @@ pub fn split_message(command: u8, flags: u8, body: &[u8]) -> Result<Vec<[u8; REP
 
 /// A structurally valid, checksum-verified report `0x13` reply packet.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedPacket {
+pub(crate) struct ParsedPacket {
     /// Command byte masked with `& 0x7F`.
     pub command: u8,
     /// `true` when bit 7 (`0x80`) was set on the command byte (device flagged an error).
@@ -150,7 +168,7 @@ pub struct ParsedPacket {
 
 /// Validate and parse a raw 20-byte report `0x13` input packet. A packet that fails
 /// structural validation is a `device_io` error naming what is wrong with it.
-pub fn parse_packet(raw: &[u8]) -> Result<ParsedPacket> {
+pub(crate) fn parse_packet(raw: &[u8]) -> Result<ParsedPacket> {
     if raw.len() != REPORT_LEN {
         return Err(Error::device_io(format!(
             "reply packet is {} bytes, not {REPORT_LEN}",
@@ -191,7 +209,7 @@ pub fn parse_packet(raw: &[u8]) -> Result<ParsedPacket> {
 
 /// Outcome of pushing one parsed packet into [`Reassembler`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PushOutcome {
+pub(crate) enum PushOutcome {
     /// Packet belonged to a different command (e.g. unsolicited `0x0A` status); ignored.
     Ignored,
     /// Packet accepted; more packets of the message are still missing.
@@ -202,7 +220,7 @@ pub enum PushOutcome {
 
 /// Reassembles a single- or multi-packet reply for one expected command.
 #[derive(Debug, Clone)]
-pub struct Reassembler {
+pub(crate) struct Reassembler {
     expected_command: u8,
     total: Option<u8>,
     slots: Vec<Option<Vec<u8>>>,
@@ -211,7 +229,7 @@ pub struct Reassembler {
 
 impl Reassembler {
     /// Create a reassembler expecting replies to `expected_command` (masked to 7 bits).
-    pub fn new(expected_command: u8) -> Self {
+    pub(crate) fn new(expected_command: u8) -> Self {
         Self {
             expected_command: expected_command & !ERROR_BIT,
             total: None,
@@ -223,7 +241,7 @@ impl Reassembler {
     /// Feed one validated packet. Unrelated commands are ignored. A reply with error bit 7
     /// set, or a later packet that declares a different total than the first, is a
     /// `device_io` error.
-    pub fn push(&mut self, pkt: ParsedPacket) -> Result<PushOutcome> {
+    pub(crate) fn push(&mut self, pkt: ParsedPacket) -> Result<PushOutcome> {
         if pkt.command != self.expected_command {
             return Ok(PushOutcome::Ignored);
         }
@@ -259,13 +277,13 @@ impl Reassembler {
     }
 
     /// `true` once every packet `0..total` has been received.
-    pub fn is_complete(&self) -> bool {
+    pub(crate) fn is_complete(&self) -> bool {
         self.total
             .is_some_and(|total| self.received == usize::from(total))
     }
 
     /// Concatenate all reassembled packet bodies in index order, or `None` if incomplete.
-    pub fn take_body(self) -> Option<Vec<u8>> {
+    pub(crate) fn take_body(self) -> Option<Vec<u8>> {
         if !self.is_complete() {
             return None;
         }

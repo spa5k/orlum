@@ -12,8 +12,8 @@
 //! module plus one entry in [`DRIVERS`].
 
 pub mod gigabyte;
-pub mod gigabyte_amd;
-pub mod sapphire;
+pub(crate) mod gigabyte_amd;
+pub(crate) mod sapphire;
 
 use std::time::Duration;
 

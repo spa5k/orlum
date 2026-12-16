@@ -20,7 +20,7 @@ const MUTEX_NAME: &str = r"Global\Orlum.HardwareOwner";
 
 /// Holds `Global\Orlum.HardwareOwner` until dropped.
 #[derive(Debug)]
-pub struct HardwareOwnerGuard {
+pub(crate) struct HardwareOwnerGuard {
     stop: Option<mpsc::Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -28,7 +28,7 @@ pub struct HardwareOwnerGuard {
 impl HardwareOwnerGuard {
     /// Acquire `Global\Orlum.HardwareOwner`, failing with `ownership_conflict` if the
     /// Orlum service or another Orlum process holds it.
-    pub fn acquire() -> Result<Self> {
+    pub(crate) fn acquire() -> Result<Self> {
         let (result_tx, result_rx) = mpsc::channel::<Result<()>>();
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
         let thread = std::thread::Builder::new()

@@ -15,7 +15,7 @@ use super::load::{self, Catalog};
 
 /// What the daemon reports about a device.
 #[derive(Debug)]
-pub struct Query {
+pub(super) struct Query {
     pub bus: String,
     pub vid: String,
     pub pid: String,
@@ -25,7 +25,7 @@ pub struct Query {
 
 /// Result of `dev catalog resolve`.
 #[derive(Debug, Serialize)]
-pub struct Resolution {
+pub(super) struct Resolution {
     /// The chosen entry id.
     pub entry: String,
     /// `model` (bus+vid+pid+model), `vid_pid` (bus+vid+pid), `kind` (category by kind) or
@@ -39,7 +39,7 @@ pub struct Resolution {
 }
 
 #[derive(Debug, Serialize)]
-pub struct ChainStep {
+pub(super) struct ChainStep {
     pub entry: String,
     pub root: String,
     /// `entry`, `inherits`, `category` or `other`.
@@ -47,7 +47,7 @@ pub struct ChainStep {
 }
 
 /// Resolve `query` across the packs (highest priority first) and then the catalog.
-pub fn resolve(dir: &Path, packs: &[PathBuf], q: &Query) -> Result<Resolution> {
+pub(super) fn resolve(dir: &Path, packs: &[PathBuf], q: &Query) -> Result<Resolution> {
     let vid = q.vid.trim().to_ascii_lowercase();
     let pid = q.pid.trim().to_ascii_lowercase();
     if !is_hex4(&vid) || !is_hex4(&pid) {
@@ -177,7 +177,7 @@ pub fn resolve(dir: &Path, packs: &[PathBuf], q: &Query) -> Result<Resolution> {
 }
 
 /// Human output.
-pub fn render(r: &Resolution) {
+pub(super) fn render(r: &Resolution) {
     println!(
         "{} ({}) matched by {}",
         r.entry, r.display_name, r.matched_by

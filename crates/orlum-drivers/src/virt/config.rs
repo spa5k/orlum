@@ -15,9 +15,9 @@ pub const STRIP_MAX_LEDS: usize = 300;
 /// Default LED count for a virtual strip.
 pub const STRIP_DEFAULT_LEDS: usize = 60;
 /// Default number of buttons on a virtual mouse (left, right, wheel, back, forward).
-pub const MOUSE_DEFAULT_BUTTONS: u32 = 5;
+pub(super) const MOUSE_DEFAULT_BUTTONS: u32 = 5;
 /// Most buttons a virtual mouse can have (an MMO mouse: three on top and a 12-key side grid).
-pub const MOUSE_MAX_BUTTONS: u32 = 16;
+pub(super) const MOUSE_MAX_BUTTONS: u32 = 16;
 /// Default minimum frame interval in milliseconds for virtual devices.
 pub const DEFAULT_MIN_FRAME_INTERVAL_MS: u64 = 16;
 

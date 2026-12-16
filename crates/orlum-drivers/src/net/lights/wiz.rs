@@ -23,21 +23,21 @@ use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "wiz";
 /// UDP port of every WiZ light.
-pub const PORT: u16 = 38899;
+pub(crate) const PORT: u16 = 38899;
 /// Frames at most every 100 ms (ten per second).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Re-apply interval, so a frame held back by the rate limit is sent later.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 /// Lowest `dimming` value WiZ lights accept by default.
-pub const MIN_DIMMING: u8 = 10;
+pub(crate) const MIN_DIMMING: u8 = 10;
 
 /// `getSystemConfig` request.
-pub fn get_system_config() -> Value {
+pub(crate) fn get_system_config() -> Value {
     json!({"method": "getSystemConfig", "params": {}})
 }
 
 /// Discovery broadcast (`registration` with `register` false, the form pywizlight uses).
-pub fn registration() -> Value {
+pub(crate) fn registration() -> Value {
     json!({"method": "registration", "params": {
         "phoneMac": "AAAAAAAAAAAA", "register": false, "phoneIp": "1.2.3.4", "id": "1"
     }})
@@ -46,7 +46,7 @@ pub fn registration() -> Value {
 /// `setPilot` for `c`: black turns the light off; other colours are scaled to full range
 /// with the brightness carried in `dimming` (10-100 %).
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-pub fn set_pilot(c: Rgb) -> Value {
+pub(crate) fn set_pilot(c: Rgb) -> Value {
     let v = c.r.max(c.g).max(c.b);
     if v == 0 {
         return json!({"method": "setPilot", "params": {"state": false}});
@@ -97,7 +97,7 @@ pub(crate) fn start_discovery(
 }
 
 /// One WiZ bulb or strip (one colour).
-pub struct WizDevice {
+pub(crate) struct WizDevice {
     info: DeviceInfo,
     host: String,
     addr: SocketAddr,
@@ -109,7 +109,7 @@ pub struct WizDevice {
 
 impl WizDevice {
     /// Open a candidate: ask `getSystemConfig` for its MAC and module name.
-    pub fn open(c: &NetLightCandidate) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate) -> Result<Self> {
         let addr = resolve(Vendor::Wiz, &c.host, PORT)?;
         Self::open_at(c, addr, 3, Duration::from_millis(300))
     }

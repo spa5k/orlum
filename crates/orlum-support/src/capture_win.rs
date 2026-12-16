@@ -20,7 +20,7 @@ use windows::core::{BOOL, PCWSTR, w};
 use crate::enumerate_win::find_root_hub_instance_id;
 
 /// Returns `true` if the current process token is elevated and a member of Administrators.
-pub fn is_elevated() -> bool {
+pub(crate) fn is_elevated() -> bool {
     let mut token = HANDLE::default();
     // SAFETY: GetCurrentProcess returns a pseudo handle; `token` is a valid out pointer.
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }.is_err() {
@@ -70,7 +70,7 @@ pub fn is_elevated() -> bool {
 }
 
 /// Check read-only whether the `USBPcap` kernel driver service is registered on this machine.
-pub fn usbpcap_service_installed() -> bool {
+pub(crate) fn usbpcap_service_installed() -> bool {
     // Try SCM first (read-only connect + query status).
     // SAFETY: null machine/database selects the local SCM with read-only connect access.
     if let Ok(scm) = unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) } {
@@ -113,7 +113,7 @@ pub fn usbpcap_service_installed() -> bool {
 }
 
 /// Locate an installed capture helper binary without modifying anything on disk.
-pub fn find_program(exe: &str, extra_dirs: &[&str]) -> Option<String> {
+pub(crate) fn find_program(exe: &str, extra_dirs: &[&str]) -> Option<String> {
     for base_env in ["ProgramFiles", "ProgramFiles(x86)"] {
         if let Some(base) = std::env::var_os(base_env) {
             for sub in extra_dirs {
@@ -137,7 +137,7 @@ pub fn find_program(exe: &str, extra_dirs: &[&str]) -> Option<String> {
 
 /// Identify the USB root hub devnode instance id and best-guess USBPcap filter device path
 /// (e.g. `\\.\USBPcap1`) for a device's physical instance id.
-pub fn detect_root_hub(instance_id: &str) -> (Option<String>, Option<String>) {
+pub(crate) fn detect_root_hub(instance_id: &str) -> (Option<String>, Option<String>) {
     let hub = find_root_hub_instance_id(instance_id);
     let filter = hub.as_deref().map(usbpcap_filter_for_hub);
     (hub, filter)

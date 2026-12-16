@@ -10,45 +10,52 @@
 use orlum_core::{Error, Result};
 
 /// Packet magic, "ORGB".
-pub const MAGIC: [u8; 4] = *b"ORGB";
+pub(crate) const MAGIC: [u8; 4] = *b"ORGB";
 /// Size of [`Header`] on the wire.
-pub const HEADER_LEN: usize = 16;
+pub(crate) const HEADER_LEN: usize = 16;
 /// Highest protocol version this client speaks.
-pub const PROTOCOL_VERSION: u32 = 5;
+pub(crate) const PROTOCOL_VERSION: u32 = 5;
 /// Default OpenRGB SDK server port ("ORGB" on a phone keypad).
-pub const DEFAULT_PORT: u16 = 6742;
+pub(crate) const DEFAULT_PORT: u16 = 6742;
 /// Largest packet payload accepted from a server (controller data of big keyboards is
 /// tens of kilobytes).
-pub const MAX_PAYLOAD: u32 = 4 * 1024 * 1024;
+pub(crate) const MAX_PAYLOAD: u32 = 4 * 1024 * 1024;
 /// Largest controller count accepted from a server.
-pub const MAX_CONTROLLERS: u32 = 256;
+pub(crate) const MAX_CONTROLLERS: u32 = 256;
 /// Largest matrix map (cells) accepted in one zone.
-pub const MAX_MATRIX_CELLS: usize = 65_536;
+pub(crate) const MAX_MATRIX_CELLS: usize = 65_536;
 
 /// Packet ids used by this client (`NET_PACKET_ID_*`).
-pub mod id {
-    pub const REQUEST_CONTROLLER_COUNT: u32 = 0;
-    pub const REQUEST_CONTROLLER_DATA: u32 = 1;
-    pub const REQUEST_PROTOCOL_VERSION: u32 = 40;
-    pub const SET_CLIENT_NAME: u32 = 50;
-    pub const DEVICE_LIST_UPDATED: u32 = 100;
-    pub const RGBCONTROLLER_UPDATELEDS: u32 = 1050;
-    pub const RGBCONTROLLER_SETCUSTOMMODE: u32 = 1100;
+pub(crate) mod id {
+    pub(crate) const REQUEST_CONTROLLER_COUNT: u32 = 0;
+    pub(crate) const REQUEST_CONTROLLER_DATA: u32 = 1;
+    pub(crate) const REQUEST_PROTOCOL_VERSION: u32 = 40;
+    pub(crate) const SET_CLIENT_NAME: u32 = 50;
+    pub(crate) const DEVICE_LIST_UPDATED: u32 = 100;
+    pub(crate) const RGBCONTROLLER_UPDATELEDS: u32 = 1050;
+    pub(crate) const RGBCONTROLLER_SETCUSTOMMODE: u32 = 1100;
 }
 
 /// Zone types (`zone_type`).
-pub mod zone_type {
-    pub const SINGLE: i32 = 0;
-    pub const LINEAR: i32 = 1;
-    pub const MATRIX: i32 = 2;
+pub(crate) mod zone_type {
+    pub(crate) const SINGLE: i32 = 0;
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "protocol table: linear zones need no special handling"
+        )
+    )]
+    pub(crate) const LINEAR: i32 = 1;
+    pub(crate) const MATRIX: i32 = 2;
 }
 
 /// Matrix map cell value meaning "no LED".
-pub const MATRIX_NO_LED: u32 = 0xFFFF_FFFF;
+pub(crate) const MATRIX_NO_LED: u32 = 0xFFFF_FFFF;
 
 /// Packet header (all fields little-endian).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Header {
+pub(crate) struct Header {
     /// Controller index the packet targets (0 when not controller-specific).
     pub dev_id: u32,
     /// Packet id, see [`id`].
@@ -59,7 +66,7 @@ pub struct Header {
 
 impl Header {
     /// Encode to the 16 wire bytes.
-    pub fn encode(&self) -> [u8; HEADER_LEN] {
+    pub(crate) fn encode(&self) -> [u8; HEADER_LEN] {
         let mut out = [0u8; HEADER_LEN];
         out[..4].copy_from_slice(&MAGIC);
         out[4..8].copy_from_slice(&self.dev_id.to_le_bytes());
@@ -69,7 +76,7 @@ impl Header {
     }
 
     /// Decode and check the magic and the payload size cap.
-    pub fn decode(bytes: &[u8; HEADER_LEN]) -> Result<Self> {
+    pub(crate) fn decode(bytes: &[u8; HEADER_LEN]) -> Result<Self> {
         if bytes[..4] != MAGIC {
             return Err(Error::device_io(
                 "OpenRGB server sent a packet without the ORGB magic",
@@ -93,7 +100,7 @@ impl Header {
 }
 
 /// Build a whole packet (header and payload).
-pub fn packet(dev_id: u32, packet_id: u32, payload: &[u8]) -> Vec<u8> {
+pub(crate) fn packet(dev_id: u32, packet_id: u32, payload: &[u8]) -> Vec<u8> {
     let size = u32::try_from(payload.len()).unwrap_or(u32::MAX);
     let mut out = Vec::with_capacity(HEADER_LEN + payload.len());
     out.extend_from_slice(
@@ -109,13 +116,13 @@ pub fn packet(dev_id: u32, packet_id: u32, payload: &[u8]) -> Vec<u8> {
 }
 
 /// `REQUEST_CONTROLLER_COUNT` (no payload).
-pub fn request_controller_count() -> Vec<u8> {
+pub(crate) fn request_controller_count() -> Vec<u8> {
     packet(0, id::REQUEST_CONTROLLER_COUNT, &[])
 }
 
 /// `REQUEST_CONTROLLER_DATA` for controller `index` at the negotiated `version` (no payload
 /// for protocol 0).
-pub fn request_controller_data(index: u32, version: u32) -> Vec<u8> {
+pub(crate) fn request_controller_data(index: u32, version: u32) -> Vec<u8> {
     if version == 0 {
         packet(index, id::REQUEST_CONTROLLER_DATA, &[])
     } else {
@@ -124,12 +131,12 @@ pub fn request_controller_data(index: u32, version: u32) -> Vec<u8> {
 }
 
 /// `REQUEST_PROTOCOL_VERSION` carrying the client's highest version.
-pub fn request_protocol_version(ours: u32) -> Vec<u8> {
+pub(crate) fn request_protocol_version(ours: u32) -> Vec<u8> {
     packet(0, id::REQUEST_PROTOCOL_VERSION, &ours.to_le_bytes())
 }
 
 /// `SET_CLIENT_NAME` with a NUL-terminated name.
-pub fn set_client_name(name: &str) -> Vec<u8> {
+pub(crate) fn set_client_name(name: &str) -> Vec<u8> {
     let mut payload = Vec::with_capacity(name.len() + 1);
     payload.extend(name.bytes().filter(|&b| b != 0));
     payload.push(0);
@@ -137,13 +144,13 @@ pub fn set_client_name(name: &str) -> Vec<u8> {
 }
 
 /// `RGBCONTROLLER_SETCUSTOMMODE` (no payload): switch controller `index` to direct control.
-pub fn set_custom_mode(index: u32) -> Vec<u8> {
+pub(crate) fn set_custom_mode(index: u32) -> Vec<u8> {
     packet(index, id::RGBCONTROLLER_SETCUSTOMMODE, &[])
 }
 
 /// `RGBCONTROLLER_UPDATELEDS`: `data_size` (whole payload, u32), `num_colors` (u16), then
 /// one `r, g, b, 0` colour per LED.
-pub fn update_leds(index: u32, colors: &[[u8; 3]]) -> Result<Vec<u8>> {
+pub(crate) fn update_leds(index: u32, colors: &[[u8; 3]]) -> Result<Vec<u8>> {
     let n = u16::try_from(colors.len()).map_err(|_| {
         Error::invalid_params(format!(
             "OpenRGB frames hold at most {} colours, got {}",
@@ -163,7 +170,7 @@ pub fn update_leds(index: u32, colors: &[[u8; 3]]) -> Result<Vec<u8>> {
 
 /// One hardware mode of a controller.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ModeData {
+pub(crate) struct ModeData {
     pub name: String,
     pub value: i32,
     pub flags: u32,
@@ -186,7 +193,7 @@ pub struct ModeData {
 /// Zone matrix map: `height` rows of `width` cells, row-major; each cell is a zone-relative
 /// LED index or [`MATRIX_NO_LED`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MatrixData {
+pub(crate) struct MatrixData {
     pub height: u32,
     pub width: u32,
     pub cells: Vec<u32>,
@@ -194,7 +201,7 @@ pub struct MatrixData {
 
 /// Zone segment (protocol 4+).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SegmentData {
+pub(crate) struct SegmentData {
     pub name: String,
     pub segment_type: i32,
     pub start_idx: u32,
@@ -203,7 +210,7 @@ pub struct SegmentData {
 
 /// One zone of a controller.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ZoneData {
+pub(crate) struct ZoneData {
     pub name: String,
     pub zone_type: i32,
     pub leds_min: u32,
@@ -218,14 +225,14 @@ pub struct ZoneData {
 
 /// One LED of a controller.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LedData {
+pub(crate) struct LedData {
     pub name: String,
     pub value: u32,
 }
 
 /// A parsed controller data block.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControllerData {
+pub(crate) struct ControllerData {
     /// OpenRGB device type (`device_type` enum).
     pub device_type: i32,
     pub name: String,
@@ -309,7 +316,7 @@ impl<'a> Reader<'a> {
 
 /// Parse a `REQUEST_CONTROLLER_DATA` reply payload (starting with its `data_size` word) that
 /// was requested at protocol `version` (0 to [`PROTOCOL_VERSION`]).
-pub fn parse_controller_data(payload: &[u8], version: u32) -> Result<ControllerData> {
+pub(crate) fn parse_controller_data(payload: &[u8], version: u32) -> Result<ControllerData> {
     if version > PROTOCOL_VERSION {
         return Err(Error::internal(format!(
             "OpenRGB protocol version {version} is above the supported {PROTOCOL_VERSION}"

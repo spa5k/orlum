@@ -12,7 +12,7 @@ use tokio::sync::Mutex;
 
 use crate::McpBackend;
 
-pub const TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_NAME_CHARS: usize = 64;
 
 /// Sanitize an MCP `clientInfo.name`: drop control characters, trim, cap at 64 characters,
@@ -36,14 +36,14 @@ pub fn sanitize_client_name(name: Option<&str>) -> String {
 }
 
 /// One client per MCP session, created on first use with a fixed identity.
-pub struct Backend {
+pub(crate) struct Backend {
     kind: McpBackend,
     client: Mutex<Option<Arc<Client>>>,
     name: std::sync::Mutex<Option<String>>,
 }
 
 impl Backend {
-    pub fn new(kind: McpBackend) -> Self {
+    pub(crate) fn new(kind: McpBackend) -> Self {
         Self {
             kind,
             client: Mutex::new(None),
@@ -52,7 +52,7 @@ impl Backend {
     }
 
     /// Fix the session identity (first caller wins; reconnects reuse it).
-    pub fn set_client_name(&self, raw: Option<&str>) -> String {
+    pub(crate) fn set_client_name(&self, raw: Option<&str>) -> String {
         let mut guard = self
             .name
             .lock()
@@ -71,7 +71,7 @@ impl Backend {
     }
 
     /// The connected client, connecting (or reconnecting) if needed.
-    pub async fn client(&self) -> Result<Arc<Client>> {
+    pub(crate) async fn client(&self) -> Result<Arc<Client>> {
         let mut guard = self.client.lock().await;
         if let Some(c) = guard.as_ref() {
             return Ok(Arc::clone(c));
@@ -107,7 +107,7 @@ impl Backend {
 
     /// Run `f` against the client; on a connection failure, drop the client so the next call
     /// reconnects (same identity, same trust check).
-    pub async fn with<T, F, Fut>(&self, f: F) -> Result<T>
+    pub(crate) async fn with<T, F, Fut>(&self, f: F) -> Result<T>
     where
         F: FnOnce(Arc<Client>) -> Fut,
         Fut: Future<Output = Result<T>>,
@@ -128,7 +128,7 @@ impl Backend {
     }
 
     /// Drop the connection (session end).
-    pub async fn close(&self) {
+    pub(crate) async fn close(&self) {
         self.client.lock().await.take();
     }
 }

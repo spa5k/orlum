@@ -12,10 +12,10 @@ use super::{Vendor, offline};
 use crate::net::http_util;
 
 /// Timeout of each request.
-pub const HTTP_TIMEOUT: Duration = Duration::from_secs(2);
+pub(crate) const HTTP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Plain HTTP with JSON bodies. `host` may carry a port; `port` is used when it does not.
-pub trait JsonHttp: Send + Sync {
+pub(crate) trait JsonHttp: Send + Sync {
     /// `GET` and parse the JSON body.
     fn get(&self, vendor: Vendor, host: &str, port: u16, path: &str) -> Result<Value>;
     /// `PUT` a JSON body; returns the response body (`Null` when empty).
@@ -24,7 +24,7 @@ pub trait JsonHttp: Send + Sync {
 }
 
 /// `host:port` for a URL: keeps an explicit port, brackets a bare IPv6 address.
-pub fn authority(host: &str, port: u16) -> String {
+pub(crate) fn authority(host: &str, port: u16) -> String {
     let s = host.trim().trim_end_matches('/');
     let s = s
         .strip_prefix("http://")
@@ -46,12 +46,12 @@ pub fn authority(host: &str, port: u16) -> String {
 
 /// Blocking `ureq` implementation of [`JsonHttp`].
 #[derive(Debug, Clone)]
-pub struct UreqJsonHttp {
+pub(crate) struct UreqJsonHttp {
     agent: ureq::Agent,
 }
 
 impl UreqJsonHttp {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             agent: http_util::agent(HTTP_TIMEOUT),
         }

@@ -41,47 +41,47 @@ use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_bragi";
+pub(crate) const DRIVER: &str = "corsair_bragi";
 /// USB interface of the lighting collection.
-pub const INTERFACE: i32 = 1;
+pub(crate) const INTERFACE: i32 = 1;
 /// Vendor usage page of the lighting collection.
-pub const USAGE_PAGE: u16 = 0xFF42;
+pub(crate) const USAGE_PAGE: u16 = 0xFF42;
 
 /// Write command towards a wired device.
-pub const WRITE_WIRED: u8 = 0x08;
+pub(crate) const WRITE_WIRED: u8 = 0x08;
 /// Write command towards the device paired with a Slipstream receiver.
-pub const WRITE_WIRELESS: u8 = 0x09;
+pub(crate) const WRITE_WIRELESS: u8 = 0x09;
 /// Write command of the wired K57, which does not answer.
-pub const WRITE_K57: u8 = 0x80;
+pub(crate) const WRITE_K57: u8 = 0x80;
 
 /// SET a value.
-pub const CMD_SET: u8 = 0x01;
+pub(crate) const CMD_SET: u8 = 0x01;
 /// GET a value.
-pub const CMD_GET: u8 = 0x02;
+pub(crate) const CMD_GET: u8 = 0x02;
 /// Finish a transaction.
-pub const CMD_STOP_TX: u8 = 0x05;
+pub(crate) const CMD_STOP_TX: u8 = 0x05;
 /// First block-write packet.
-pub const CMD_BLOCK_FIRST: u8 = 0x06;
+pub(crate) const CMD_BLOCK_FIRST: u8 = 0x06;
 /// Following block-write packets.
-pub const CMD_BLOCK_NEXT: u8 = 0x07;
+pub(crate) const CMD_BLOCK_NEXT: u8 = 0x07;
 /// Start a transaction.
-pub const CMD_START_TX: u8 = 0x0D;
+pub(crate) const CMD_START_TX: u8 = 0x0D;
 
 /// Value id of the render mode.
-pub const VALUE_MODE: u8 = 0x03;
+pub(crate) const VALUE_MODE: u8 = 0x03;
 /// Render mode: onboard (hardware) lighting.
-pub const MODE_HARDWARE: u8 = 0x01;
+pub(crate) const MODE_HARDWARE: u8 = 0x01;
 /// Render mode: host (software) lighting.
-pub const MODE_SOFTWARE: u8 = 0x02;
+pub(crate) const MODE_SOFTWARE: u8 = 0x02;
 /// Address of the paired device's PID (receivers).
-pub const ADDR_PID: u8 = 0x12;
+pub(crate) const ADDR_PID: u8 = 0x12;
 
 /// Lighting endpoint 1.
-pub const LIGHT_CTRL1: u8 = 0x01;
+pub(crate) const LIGHT_CTRL1: u8 = 0x01;
 /// Lighting endpoint 2.
-pub const LIGHT_CTRL2: u8 = 0x22;
+pub(crate) const LIGHT_CTRL2: u8 = 0x22;
 /// Direct-mode id leading a triplet payload.
-pub const MODE_DIRECT: u16 = 0x0012;
+pub(crate) const MODE_DIRECT: u16 = 0x0012;
 
 /// Data offset of the first block-write packet.
 const FIRST_DATA: usize = 8;
@@ -97,14 +97,14 @@ const PID_RETRIES: u32 = 8;
 const PID_RETRY_DELAY: Duration = Duration::from_millis(120);
 
 /// At most 30 frames per second; a K100 frame is up to 11 reports.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 /// Upstream resends the last frame after 30 s without one (the K55 RGB PRO falls back to
 /// its rainbow within a minute).
-pub const KEEPALIVE: Duration = Duration::from_secs(20);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(20);
 
 /// How the colour payload is laid out (which upstream controller class drives the device).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Style {
+pub(crate) enum Style {
     /// Always plane-separated (upstream "software" controller).
     Software,
     /// Plane-separated on endpoint `0x01`, `0x0012` + RGB triplets on endpoint `0x22`
@@ -114,7 +114,7 @@ pub enum Style {
 
 /// How the device is reached when it is plugged in directly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Link {
+pub(crate) enum Link {
     /// Write command `0x08`; replies are read.
     Wired,
     /// The wired K57: write command `0x80`, endpoint `0x01`, no replies read.
@@ -123,7 +123,7 @@ pub enum Link {
 
 /// One zone of a mouse or mousepad, in wire order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ZoneSpec {
+pub(crate) struct ZoneSpec {
     pub name: &'static str,
     pub leds: u16,
 }
@@ -134,7 +134,7 @@ const fn z(name: &'static str, leds: u16) -> ZoneSpec {
 
 /// LED layout of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Layout {
+pub(crate) enum Layout {
     /// Zones in wire order (a 1-LED zone is published as a single zone).
     Zones(&'static [ZoneSpec]),
     /// One linear zone `Keys` with this many wire slots (highest key value + 1 upstream).
@@ -143,7 +143,8 @@ pub enum Layout {
 
 impl Layout {
     /// Number of LEDs (wire slots) in a frame.
-    pub fn led_count(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn led_count(&self) -> usize {
         match self {
             Self::Zones(zones) => zones.iter().map(|z| usize::from(z.leds)).sum(),
             Self::Keys(n) => usize::from(*n),
@@ -169,7 +170,7 @@ impl Layout {
 
 /// One Bragi device (wired PID; also the PID a receiver reports for its paired device).
 #[derive(Debug, Clone, Copy)]
-pub struct Row {
+pub(crate) struct Row {
     pub pid: u16,
     pub name: &'static str,
     pub kind: DeviceKind,
@@ -186,7 +187,7 @@ pub struct Row {
 
 /// A Slipstream receiver; the paired device's row is looked up by the PID it reports.
 #[derive(Debug, Clone, Copy)]
-pub struct Receiver {
+pub(crate) struct Receiver {
     pub pid: u16,
     pub name: &'static str,
     pub style: Style,
@@ -315,7 +316,7 @@ const fn pad(pid: u16, name: &'static str) -> Row {
 use Style::{Hardware as HW, Software as SW};
 
 /// Every device OpenRGB's Bragi detector registers (keyboards, mice, mousepads).
-pub static DEVICES: &[Row] = &[
+pub(crate) static DEVICES: &[Row] = &[
     row(
         0x1BA4,
         "K55 RGB PRO",
@@ -368,7 +369,7 @@ pub static DEVICES: &[Row] = &[
 ];
 
 /// The Slipstream receivers OpenRGB's Bragi detector registers.
-pub static RECEIVERS: &[Receiver] = &[
+pub(crate) static RECEIVERS: &[Receiver] = &[
     Receiver {
         pid: 0x1BA6,
         name: "Slipstream Wireless Receiver",
@@ -397,19 +398,19 @@ pub static RECEIVERS: &[Receiver] = &[
 ];
 
 /// The device row for a PID.
-pub fn device_row(pid: u16) -> Option<&'static Row> {
+pub(crate) fn device_row(pid: u16) -> Option<&'static Row> {
     DEVICES.iter().find(|r| r.pid == pid)
 }
 
 /// What a candidate PID is.
 #[derive(Debug, Clone, Copy)]
-pub enum Target {
+pub(crate) enum Target {
     Wired(&'static Row),
     Receiver(&'static Receiver),
 }
 
 /// The table entry for a candidate PID, if any.
-pub fn target(pid: u16) -> Option<Target> {
+pub(crate) fn target(pid: u16) -> Option<Target> {
     device_row(pid).map(Target::Wired).or_else(|| {
         RECEIVERS
             .iter()
@@ -419,7 +420,7 @@ pub fn target(pid: u16) -> Option<Target> {
 }
 
 /// Colour payload for `colors` in wire order.
-pub fn encode_payload(style: Style, endpoint: u8, colors: &[Rgb]) -> Vec<u8> {
+pub(crate) fn encode_payload(style: Style, endpoint: u8, colors: &[Rgb]) -> Vec<u8> {
     if style == Style::Hardware && endpoint == LIGHT_CTRL2 {
         let mut out = Vec::with_capacity(2 + colors.len() * 3);
         out.extend_from_slice(&MODE_DIRECT.to_le_bytes());
@@ -438,7 +439,11 @@ pub fn encode_payload(style: Style, endpoint: u8, colors: &[Rgb]) -> Vec<u8> {
 
 /// Block-write packets carrying `payload`: one first packet, then as many following
 /// packets as needed, each zero-padded to `frame_len`.
-pub fn block_packets(write_cmd: u8, frame_len: usize, payload: &[u8]) -> Result<Vec<Vec<u8>>> {
+pub(crate) fn block_packets(
+    write_cmd: u8,
+    frame_len: usize,
+    payload: &[u8],
+) -> Result<Vec<Vec<u8>>> {
     let len = u16::try_from(payload.len())
         .map_err(|_| Error::invalid_params("Bragi colour payload longer than 65535 bytes"))?;
     let mut packets = Vec::new();
@@ -463,7 +468,7 @@ pub fn block_packets(write_cmd: u8, frame_len: usize, payload: &[u8]) -> Result<
 
 /// Protocol state of one opened Bragi device (or receiver).
 #[derive(Debug)]
-pub struct Session {
+pub(crate) struct Session {
     pub write_cmd: u8,
     pub endpoint: u8,
     pub frame_len: usize,
@@ -524,7 +529,7 @@ fn paired_pid(t: &mut dyn Transport) -> Result<u16> {
 impl Session {
     /// Run the open sequence: paired PID (receivers), endpoint probe, software render
     /// mode, lighting register.
-    pub fn open(t: &mut dyn Transport, target: Target) -> Result<Self> {
+    pub(crate) fn open(t: &mut dyn Transport, target: Target) -> Result<Self> {
         let _guard = traffic_lock();
         let mut session = match target {
             Target::Wired(row) => {
@@ -616,7 +621,7 @@ impl Session {
     }
 
     /// Send one frame of colours in wire order.
-    pub fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
+    pub(crate) fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
         let payload = encode_payload(self.style, self.endpoint, colors);
         let packets = block_packets(self.write_cmd, self.frame_len, &payload)?;
         let _guard = traffic_lock();
@@ -643,20 +648,20 @@ impl Session {
     }
 
     /// Hand lighting back to the device's onboard effects.
-    pub fn close(&self, t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn close(&self, t: &mut dyn Transport) -> Result<()> {
         let _guard = traffic_lock();
         self.set_render_mode(t, MODE_HARDWARE)
     }
 }
 
 /// The Bragi detector.
-pub static DETECTOR: BragiDetector = BragiDetector;
+pub(crate) static DETECTOR: BragiDetector = BragiDetector;
 
 /// Claims table VID:PIDs on interface 1, usage page `0xFF42`.
-pub struct BragiDetector;
+pub(crate) struct BragiDetector;
 
 /// The lighting collection of `h`, if any.
-pub fn lighting_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn lighting_interface(h: &HidCandidate) -> Option<&HidInterface> {
     find_interface(h, INTERFACE, USAGE_PAGE, None)
 }
 
@@ -695,7 +700,7 @@ impl Detector for BragiDetector {
 }
 
 /// An opened Bragi device.
-pub struct BragiDevice {
+pub(crate) struct BragiDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -704,7 +709,7 @@ pub struct BragiDevice {
 
 impl BragiDevice {
     /// Run the open sequence on `transport` and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         let target = target(h.pid).ok_or_else(|| {
             unsupported(
                 format!("{} is not in the Bragi table", h.id),

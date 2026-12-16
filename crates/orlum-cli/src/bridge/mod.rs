@@ -19,16 +19,16 @@ use orlum_core::{Error, Result};
 use crate::output::Output;
 
 /// Exit code of a host whose daemon is too old (`unsupported`).
-pub const EXIT_TOO_OLD: i32 = 8;
+pub(crate) const EXIT_TOO_OLD: i32 = 8;
 
 #[derive(Debug, Args)]
-pub struct BridgeArgs {
+pub(crate) struct BridgeArgs {
     #[command(subcommand)]
     pub command: BridgeCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum BridgeCommand {
+pub(crate) enum BridgeCommand {
     /// Run the bridge host in this Windows session: it lets the Orlum service drive
     /// devices through vendor SDKs (iCUE, Chroma, G HUB, ...). Runs until stopped.
     Run(RunArgs),
@@ -42,7 +42,7 @@ pub enum BridgeCommand {
 }
 
 #[derive(Debug, Clone, Args)]
-pub struct RunArgs {
+pub(crate) struct RunArgs {
     /// Allow running with an elevated (administrator) token. Only `sdk_mysticlight` needs it.
     #[arg(long)]
     pub allow_elevated: bool,
@@ -55,7 +55,7 @@ pub struct RunArgs {
 }
 
 #[derive(Debug, Clone, Copy, Subcommand)]
-pub enum AutostartAction {
+pub(crate) enum AutostartAction {
     /// Start the bridge host at every sign-in (writes one per-user Run value).
     Enable,
     /// Stop starting the bridge host at sign-in.
@@ -65,14 +65,14 @@ pub enum AutostartAction {
 }
 
 /// Global options the bridge commands use.
-pub struct Globals {
+pub(crate) struct Globals {
     pub standalone: bool,
     pub instance: Option<String>,
     pub timeout: Duration,
 }
 
 /// Run a `bridge` subcommand.
-pub async fn run(args: BridgeArgs, g: Globals, out: &Output) -> Result<()> {
+pub(crate) async fn run(args: BridgeArgs, g: Globals, out: &Output) -> Result<()> {
     if g.standalone {
         return Err(
             Error::usage("bridges need the Orlum service or `orlumd run`")
@@ -126,7 +126,7 @@ fn is_elevated() -> bool {
 }
 
 /// The error shown when the daemon does not know bridges.
-pub fn too_old() -> Error {
+pub(crate) fn too_old() -> Error {
     Error::unsupported("the Orlum service is older than this bridge host")
         .with_reason(orlum_core::reason::BRIDGE_DAEMON_TOO_OLD)
         .with_hint("Update the Orlum service (`orlumd install --force` from the same release as this `orlum.exe`).")

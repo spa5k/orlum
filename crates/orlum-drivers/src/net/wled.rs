@@ -17,19 +17,19 @@ use crate::net::http::{WledHttp, WledSegment, offline_error};
 use crate::{Device, Frame, check_frame_len};
 
 /// Default minimum frame interval for WLED DDP streaming (~60 fps).
-pub const DEFAULT_MIN_FRAME_INTERVAL: Duration = Duration::from_millis(16);
+pub(crate) const DEFAULT_MIN_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 /// Default keepalive interval (1 s, well under WLED's 2.5 s realtime timeout).
-pub const DEFAULT_KEEPALIVE_MS: u64 = 1000;
+pub(crate) const DEFAULT_KEEPALIVE_MS: u64 = 1000;
 
 /// Interval between HTTP `/json/info` health checks while streaming.
-pub const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(10);
+pub(crate) const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 
 /// Number of consecutive health-check failures before marking the device offline.
-pub const MAX_HEALTH_FAILURES: u32 = 3;
+pub(crate) const MAX_HEALTH_FAILURES: u32 = 3;
 
 /// Live WLED controller driven over UDP DDP and configured over HTTP JSON API.
-pub struct WledDevice {
+pub(crate) struct WledDevice {
     info: DeviceInfo,
     host: String,
     udp_addr: SocketAddr,
@@ -47,7 +47,7 @@ pub struct WledDevice {
 
 impl WledDevice {
     /// Probe, introspect, and acquire a WLED controller from `candidate`.
-    pub fn open(candidate: &NetCandidate, http: Arc<dyn WledHttp>) -> Result<Self> {
+    pub(crate) fn open(candidate: &NetCandidate, http: Arc<dyn WledHttp>) -> Result<Self> {
         let host = &candidate.host;
 
         let info_resp = http.get_info(host)?;
@@ -286,7 +286,7 @@ impl Drop for WledDevice {
 ///
 /// Falls back to a single `"Strip"` zone covering `0..led_count` when there are no valid
 /// segments or when any two segments overlap.
-pub fn build_zones(
+pub(crate) fn build_zones(
     led_count: usize,
     segments: &[WledSegment],
 ) -> Result<(Vec<Zone>, Vec<Range<usize>>)> {

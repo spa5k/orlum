@@ -49,54 +49,61 @@ use crate::i2c::{I2cBus, grouped};
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver name of ENE motherboard and DIMM controllers.
-pub const ENE_DRIVER: &str = "ene_smbus";
+pub(crate) const ENE_DRIVER: &str = "ene_smbus";
 /// Driver name of T-Force Xtreem ARGB modules.
-pub const XTREEM_DRIVER: &str = "tforce_xtreem_dram";
+pub(crate) const XTREEM_DRIVER: &str = "tforce_xtreem_dram";
 
 // ENE register map (asus.md §13).
-pub const REG_DEVICE_NAME: u16 = 0x1000;
-pub const REG_MICRON_CHECK: u16 = 0x1030;
-pub const REG_CONFIG_TABLE: u16 = 0x1C00;
-pub const REG_COLORS_DIRECT: u16 = 0x8000;
-pub const REG_COLORS_EFFECT: u16 = 0x8010;
-pub const REG_DIRECT: u16 = 0x8020;
-pub const REG_MODE: u16 = 0x8021;
-pub const REG_SPEED: u16 = 0x8022;
-pub const REG_DIRECTION: u16 = 0x8023;
-pub const REG_APPLY: u16 = 0x80A0;
-pub const REG_SLOT_INDEX: u16 = 0x80F8;
-pub const REG_I2C_ADDRESS: u16 = 0x80F9;
-pub const REG_COLORS_DIRECT_V2: u16 = 0x8100;
-pub const REG_COLORS_EFFECT_V2: u16 = 0x8160;
+pub(crate) const REG_DEVICE_NAME: u16 = 0x1000;
+pub(crate) const REG_MICRON_CHECK: u16 = 0x1030;
+pub(crate) const REG_CONFIG_TABLE: u16 = 0x1C00;
+pub(crate) const REG_COLORS_DIRECT: u16 = 0x8000;
+pub(crate) const REG_COLORS_EFFECT: u16 = 0x8010;
+pub(crate) const REG_DIRECT: u16 = 0x8020;
+pub(crate) const REG_MODE: u16 = 0x8021;
+pub(crate) const REG_SPEED: u16 = 0x8022;
+pub(crate) const REG_DIRECTION: u16 = 0x8023;
+pub(crate) const REG_APPLY: u16 = 0x80A0;
+pub(crate) const REG_SLOT_INDEX: u16 = 0x80F8;
+pub(crate) const REG_I2C_ADDRESS: u16 = 0x80F9;
+pub(crate) const REG_COLORS_DIRECT_V2: u16 = 0x8100;
+pub(crate) const REG_COLORS_EFFECT_V2: u16 = 0x8160;
 
 // T-Force Xtreem register map (teamgroup.md §2).
-pub const XTREEM_REG_DIRECT: u16 = 0xE020;
-pub const XTREEM_REG_MODE: u16 = 0xE021;
-pub const XTREEM_REG_SPEED: u16 = 0xE022;
-pub const XTREEM_REG_DIRECTION: u16 = 0xE023;
-pub const XTREEM_REG_APPLY: u16 = 0xE02F;
-pub const XTREEM_REG_COLORS_DIRECT: u16 = 0xE100;
-pub const XTREEM_REG_COLORS_EFFECT: u16 = 0xE300;
+pub(crate) const XTREEM_REG_DIRECT: u16 = 0xE020;
+pub(crate) const XTREEM_REG_MODE: u16 = 0xE021;
+pub(crate) const XTREEM_REG_SPEED: u16 = 0xE022;
+pub(crate) const XTREEM_REG_DIRECTION: u16 = 0xE023;
+pub(crate) const XTREEM_REG_APPLY: u16 = 0xE02F;
+pub(crate) const XTREEM_REG_COLORS_DIRECT: u16 = 0xE100;
+pub(crate) const XTREEM_REG_COLORS_EFFECT: u16 = 0xE300;
 /// LEDs on one Xtreem module.
-pub const XTREEM_LED_COUNT: usize = 15;
+pub(crate) const XTREEM_LED_COUNT: usize = 15;
 
 /// The only value Orlum writes to an apply register (volatile apply).
-pub const APPLY_VAL: u8 = 0x01;
+pub(crate) const APPLY_VAL: u8 = 0x01;
 /// ENE apply value that persists the current settings to the controller's flash.
 /// **Forbidden**: never sent (`save_to_flash` stays unsupported).
-pub const FORBIDDEN_SAVE_VAL: u8 = 0xAA;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "documents the flash-save value Orlum must never write; the tests check it is never sent"
+    )
+)]
+pub(crate) const FORBIDDEN_SAVE_VAL: u8 = 0xAA;
 
 /// Largest ENE block write (upstream `ENESMBusInterface_i2c_smbus::GetMaxBlock`).
-pub const MAX_BLOCK: usize = 3;
+pub(crate) const MAX_BLOCK: usize = 3;
 
 /// SMBus command codes of the ENE interface.
-pub const CMD_POINTER: u8 = 0x00;
-pub const CMD_WRITE: u8 = 0x01;
-pub const CMD_BLOCK: u8 = 0x03;
-pub const CMD_READ: u8 = 0x81;
+pub(crate) const CMD_POINTER: u8 = 0x00;
+pub(crate) const CMD_WRITE: u8 = 0x01;
+pub(crate) const CMD_BLOCK: u8 = 0x03;
+pub(crate) const CMD_READ: u8 = 0x81;
 
 /// Minimum frame interval: a direct frame is up to 2 × (LEDs) SMBus transactions.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Writable register ranges (inclusive). Everything else is refused.
 const WRITABLE: &[(u16, u16)] = &[
@@ -111,7 +118,7 @@ const WRITABLE: &[(u16, u16)] = &[
 ];
 
 /// Central write check of the ENE layer: `len` bytes starting at `reg`, first value `val`.
-pub fn check_write(reg: u16, data: &[u8], remap: bool) -> Result<()> {
+pub(crate) fn check_write(reg: u16, data: &[u8], remap: bool) -> Result<()> {
     let refuse = |why: &str| {
         Error::internal(format!(
             "refused an ENE write to register 0x{reg:04x} ({} bytes): {why}",
@@ -151,7 +158,7 @@ pub fn check_write(reg: u16, data: &[u8], remap: bool) -> Result<()> {
 /// Whether the pointer must not be left on `reg` when the bus is released: the apply
 /// registers (`0xAA` there saves to flash) and the remap registers (a value there moves a
 /// module to another address).
-pub fn must_park_after(reg: u16) -> bool {
+pub(crate) fn must_park_after(reg: u16) -> bool {
     matches!(
         reg,
         REG_APPLY | XTREEM_REG_APPLY | REG_SLOT_INDEX | REG_I2C_ADDRESS
@@ -159,7 +166,7 @@ pub fn must_park_after(reg: u16) -> bool {
 }
 
 /// One ENE controller at `addr`, reached through `bus` (a [`Guard`]).
-pub struct Ene<'a> {
+pub(crate) struct Ene<'a> {
     bus: &'a mut dyn I2cBus,
     addr: u8,
     /// Harmless register the pointer is parked on after an apply or remap write.
@@ -168,7 +175,7 @@ pub struct Ene<'a> {
 
 impl<'a> Ene<'a> {
     /// A controller whose pointer is parked on [`REG_COLORS_DIRECT`].
-    pub fn new(bus: &'a mut dyn I2cBus, addr: u8) -> Self {
+    pub(crate) fn new(bus: &'a mut dyn I2cBus, addr: u8) -> Self {
         Self {
             bus,
             addr,
@@ -177,7 +184,7 @@ impl<'a> Ene<'a> {
     }
 
     /// Park the pointer on `reg` (the layout's first direct-colour register).
-    pub fn with_park(mut self, reg: u16) -> Self {
+    pub(crate) fn with_park(mut self, reg: u16) -> Self {
         debug_assert!(check_write(reg, &[0], false).is_ok() && !must_park_after(reg));
         self.park = reg;
         self
@@ -189,7 +196,7 @@ impl<'a> Ene<'a> {
     }
 
     /// Read one register: pointer write and data read as one group.
-    pub fn read(&mut self, reg: u16) -> Result<u8> {
+    pub(crate) fn read(&mut self, reg: u16) -> Result<u8> {
         let addr = self.addr;
         grouped(self.bus, |b| {
             Self::pointer_on(b, addr, reg)?;
@@ -198,7 +205,7 @@ impl<'a> Ene<'a> {
     }
 
     /// Read `n` consecutive registers.
-    pub fn read_n(&mut self, reg: u16, n: u16) -> Result<Vec<u8>> {
+    pub(crate) fn read_n(&mut self, reg: u16, n: u16) -> Result<Vec<u8>> {
         (0..n).map(|i| self.read(reg + i)).collect()
     }
 
@@ -218,13 +225,13 @@ impl<'a> Ene<'a> {
     }
 
     /// Write one register.
-    pub fn write(&mut self, reg: u16, val: u8) -> Result<()> {
+    pub(crate) fn write(&mut self, reg: u16, val: u8) -> Result<()> {
         self.write_checked(reg, val, false)
     }
 
     /// Write up to [`MAX_BLOCK`] consecutive registers. A host without block writes falls
     /// back to one pointer + byte write per register (same address).
-    pub fn write_block(&mut self, reg: u16, data: &[u8]) -> Result<()> {
+    pub(crate) fn write_block(&mut self, reg: u16, data: &[u8]) -> Result<()> {
         check_write(reg, data, false)?;
         let addr = self.addr;
         let r = grouped(self.bus, |b| {
@@ -244,7 +251,7 @@ impl<'a> Ene<'a> {
 }
 
 /// First direct-colour register of an ENE model (where its pointer is parked).
-pub fn park_register(model: &EneModel) -> u16 {
+pub(crate) fn park_register(model: &EneModel) -> u16 {
     if model.v2 {
         REG_COLORS_DIRECT_V2
     } else {
@@ -300,7 +307,7 @@ const XTREEM_LAYOUT: Layout = Layout {
 
 /// Physical position of logical LED `i` on a zig-zag Xtreem strip (upstream
 /// `XTREEM_LED_OFFSET`): even LEDs count from the start, odd LEDs from the end.
-pub fn xtreem_led_offset(i: usize) -> usize {
+pub(crate) fn xtreem_led_offset(i: usize) -> usize {
     if i & 1 == 1 {
         XTREEM_LED_COUNT - 1 - (i >> 1)
     } else {
@@ -310,7 +317,7 @@ pub fn xtreem_led_offset(i: usize) -> usize {
 
 /// A known ENE controller (device string at `0x1000`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EneModel {
+pub(crate) struct EneModel {
     pub id: &'static str,
     pub kind: DeviceKind,
     /// Generation 2 colour registers (`0x8100`/`0x8160`).
@@ -321,7 +328,7 @@ pub struct EneModel {
 
 /// Controllers this driver accepts. Any other device string aborts with `unsupported`.
 /// GPU controllers are deliberately absent (they are not on a motherboard SMBus).
-pub const ENE_MODELS: &[EneModel] = &[
+pub(crate) const ENE_MODELS: &[EneModel] = &[
     EneModel {
         id: "DIMM_LED-0102",
         kind: DeviceKind::Dram,
@@ -373,7 +380,7 @@ pub const ENE_MODELS: &[EneModel] = &[
 ];
 
 /// The device string as upstream reads it: 16 registers, at most 15 characters, NUL-ended.
-pub fn device_string(raw: &[u8]) -> String {
+pub(crate) fn device_string(raw: &[u8]) -> String {
     raw.iter()
         .take(15)
         .take_while(|b| **b != 0)
@@ -405,7 +412,7 @@ fn channel_name(id: u8) -> &'static str {
 
 /// Zones from the 64-byte config table: `[0x02]` total LED count, `[0x03 + n]` LEDs of
 /// config zone n, `[channel_cfg + n]` its channel id. Refuses anything inconsistent.
-pub fn zones_from_config(model: &EneModel, cfg: &[u8]) -> Result<Vec<Zone>> {
+pub(crate) fn zones_from_config(model: &EneModel, cfg: &[u8]) -> Result<Vec<Zone>> {
     let bad = |why: String| {
         Error::unsupported(format!(
             "ENE controller {} has a config table this driver does not trust: {why}",
@@ -507,7 +514,7 @@ fn speed_code(speed: Option<u32>) -> u8 {
 }
 
 /// A live ENE or Xtreem controller.
-pub struct EneDevice {
+pub(crate) struct EneDevice {
     info: DeviceInfo,
     host: Arc<Host>,
     addr: u8,
@@ -665,7 +672,11 @@ fn answers(bus: &mut dyn I2cBus, addr: u8) -> bool {
 /// their pointer parked on `park` (a direct-colour register) before the bus is released.
 ///
 /// [`ENE_SHARED_ADDRESS`]: super::guard::ENE_SHARED_ADDRESS
-pub fn remap_shared(bus: &mut dyn I2cBus, park: u16, pause: &dyn Fn(Duration)) -> Result<Vec<u8>> {
+pub(crate) fn remap_shared(
+    bus: &mut dyn I2cBus,
+    park: u16,
+    pause: &dyn Fn(Duration),
+) -> Result<Vec<u8>> {
     let shared = super::guard::ENE_SHARED_ADDRESS;
     let mut g = Guard::new(bus, ENE_DRAM_ADDRESSES, ENE_DRIVER);
     let mut moved = Vec::new();
@@ -717,7 +728,7 @@ pub fn remap_shared(bus: &mut dyn I2cBus, park: u16, pause: &dyn Fn(Duration)) -
 }
 
 /// What open() learned about an ENE controller.
-pub struct EneIdentity {
+pub(crate) struct EneIdentity {
     pub model: EneModel,
     pub string: String,
     pub zones: Vec<Zone>,
@@ -725,7 +736,7 @@ pub struct EneIdentity {
 
 /// Re-verify and identify the ENE controller at `addr` (mirror test, Micron fence, device
 /// string, config table). Only register-pointer writes are sent.
-pub fn identify(bus: &mut dyn I2cBus, addr: u8) -> Result<EneIdentity> {
+pub(crate) fn identify(bus: &mut dyn I2cBus, addr: u8) -> Result<EneIdentity> {
     let addrs = [addr];
     let mut g = Guard::new(bus, &addrs, ENE_DRIVER);
     if !ene_mirror(&mut g, addr).passed {
@@ -778,7 +789,12 @@ fn caps() -> Caps {
 }
 
 /// Open an ENE controller. No lighting register is written here.
-pub fn open_ene(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result<EneDevice> {
+pub(crate) fn open_ene(
+    host: Arc<Host>,
+    id: DeviceId,
+    addr: u8,
+    location: String,
+) -> Result<EneDevice> {
     // Identification moves the controller's register pointer, so it is refused too while
     // another lighting tool may be using the same pointer.
     host.check_conflicts()?;
@@ -816,7 +832,12 @@ pub fn open_ene(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Re
 }
 
 /// Open a T-Force Xtreem module after re-verifying its mirror registers.
-pub fn open_xtreem(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result<EneDevice> {
+pub(crate) fn open_xtreem(
+    host: Arc<Host>,
+    id: DeviceId,
+    addr: u8,
+    location: String,
+) -> Result<EneDevice> {
     {
         let mut bus = host.lock();
         let addrs = [addr];

@@ -28,11 +28,11 @@ use crate::{Device, Frame, check_frame_len, ensure_open};
 /// Feature reports are slow control transfers; the 185 variant sends three per frame.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Length of the firmware-version request and answer.
-pub const FW_REPORT_LEN: usize = 64;
+pub(crate) const FW_REPORT_LEN: usize = 64;
 const FW_TIMEOUT: Duration = Duration::from_millis(1000);
 
 /// Static description handed to [`open`].
-pub struct DeviceMeta {
+pub(crate) struct DeviceMeta {
     pub id: DeviceId,
     pub name: String,
     pub location: String,
@@ -41,7 +41,7 @@ pub struct DeviceMeta {
 }
 
 /// The firmware (APROM) version request upstream sends: `01 b0` then `cc` up to 64 bytes.
-pub fn firmware_request() -> Vec<u8> {
+pub(crate) fn firmware_request() -> Vec<u8> {
     let mut req = vec![0xCC; FW_REPORT_LEN];
     req[0] = 0x01;
     req[1] = 0xB0;
@@ -74,7 +74,7 @@ fn read_report(transport: &mut dyn Transport, layout: Layout) -> Result<Report> 
 /// Open the controller on `transport`, which the caller found to speak `layout`; `board_id`
 /// picks the board row. Reads the firmware version (only when the board row has a minimum)
 /// and the `0x52` report; writes nothing else.
-pub fn open(
+pub(crate) fn open(
     meta: DeviceMeta,
     mut transport: Box<dyn Transport>,
     layout: Layout,
@@ -110,7 +110,7 @@ pub fn open(
 }
 
 /// An opened legacy controller.
-pub struct LegacyDevice {
+pub(crate) struct LegacyDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     board: Board,
@@ -165,11 +165,6 @@ impl LegacyDevice {
             shadow,
             closed: false,
         })
-    }
-
-    /// The board layout being driven.
-    pub fn board(&self) -> &Board {
-        &self.board
     }
 }
 

@@ -21,9 +21,9 @@ use crate::install::{
 use crate::ui_install;
 
 /// Windows service name of the old install.
-pub const LEGACY_SERVICE_NAME: &str = "Lightsmith";
+pub(crate) const LEGACY_SERVICE_NAME: &str = "Lightsmith";
 /// Folder name of the old install under `%ProgramFiles%`, `%ProgramData%` and `%LOCALAPPDATA%`.
-pub const LEGACY_DIR_NAME: &str = "Lightsmith";
+pub(crate) const LEGACY_DIR_NAME: &str = "Lightsmith";
 /// All-users Start Menu shortcut of the old install.
 const LEGACY_SHORTCUT_NAME: &str = "Lightsmith.lnk";
 /// Inbound mDNS firewall rule of the old install.
@@ -49,7 +49,7 @@ const DATA_ENTRIES: &[&str] = &[
 ];
 
 /// The old service, if it is registered.
-pub fn open_service(manager: &ServiceManager) -> Result<Option<Service>> {
+pub(crate) fn open_service(manager: &ServiceManager) -> Result<Option<Service>> {
     match manager.open_service(LEGACY_SERVICE_NAME, ServiceAccess::ALL_ACCESS) {
         Ok(s) => Ok(Some(s)),
         Err(e) if os_error_of(&e) == Some(ERROR_SERVICE_DOES_NOT_EXIST) => Ok(None),
@@ -60,7 +60,7 @@ pub fn open_service(manager: &ServiceManager) -> Result<Option<Service>> {
 /// Copy the settings of the old data directory `from` into `to`. Files already present in `to`
 /// are kept, and links are not followed. `from` is left untouched. Returns whether anything was
 /// copied.
-pub fn copy_data(from: &Path, to: &Path) -> Result<bool> {
+pub(crate) fn copy_data(from: &Path, to: &Path) -> Result<bool> {
     if !is_real_dir(from) {
         return Ok(false);
     }
@@ -107,7 +107,7 @@ fn copy_entry(from: &Path, to: &Path) -> std::io::Result<bool> {
 
 /// Copy the old per-user data directory (`%LOCALAPPDATA%`) of the installing user, unless the
 /// new one already exists. Only warns: the service does not depend on it.
-pub fn migrate_user_data() {
+pub(crate) fn migrate_user_data() {
     let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()) else {
         return;
     };
@@ -130,7 +130,7 @@ pub fn migrate_user_data() {
 
 /// Remove everything the old install registered, best effort. Its data directories are kept.
 /// `src_dir` is the folder the installer runs from, which is never deleted.
-pub fn remove_install(service: Option<Service>, src_dir: &Path, new_install_dir: &Path) {
+pub(crate) fn remove_install(service: Option<Service>, src_dir: &Path, new_install_dir: &Path) {
     if let Some(service) = service {
         match service.delete() {
             Ok(()) => println!("Removed the old {LEGACY_SERVICE_NAME} service."),

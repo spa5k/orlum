@@ -17,7 +17,7 @@ use crate::probe::HidProbeBackend;
 
 /// Windows read-only HID probe backend.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct WindowsProbeBackend;
+pub(crate) struct WindowsProbeBackend;
 
 struct ReadOnlyHandle(HANDLE);
 

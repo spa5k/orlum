@@ -17,7 +17,7 @@
 //!
 //! Protocol notes: `docs/protocols/rongyuan.md`.
 
-pub mod protocol;
+pub(crate) mod protocol;
 
 #[cfg(test)]
 mod tests;

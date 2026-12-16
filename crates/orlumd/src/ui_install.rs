@@ -16,13 +16,13 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Interface, PCWSTR};
 
-pub const UI_DIR: &str = "ui";
-pub const UI_EXE: &str = "Orlum.UI.exe";
+pub(crate) const UI_DIR: &str = "ui";
+pub(crate) const UI_EXE: &str = "Orlum.UI.exe";
 const SHORTCUT_NAME: &str = "Orlum.lnk";
 const SHORTCUT_DESCRIPTION: &str = "Orlum RGB lighting control";
 
 #[derive(Default)]
-pub struct UiInstallOutcome {
+pub(crate) struct UiInstallOutcome {
     pub created_ui_dir: bool,
     pub created_shortcut: Option<PathBuf>,
     pub ui_present: bool,
@@ -30,7 +30,11 @@ pub struct UiInstallOutcome {
 
 /// Copy `<src_dir>\ui\` to `<install_dir>\ui\` if present, and create the all-users Start Menu
 /// shortcut when `<install_dir>\ui\Orlum.UI.exe` exists.
-pub fn install_ui(src_dir: &Path, install_dir: &Path, force: bool) -> Result<UiInstallOutcome> {
+pub(crate) fn install_ui(
+    src_dir: &Path,
+    install_dir: &Path,
+    force: bool,
+) -> Result<UiInstallOutcome> {
     let mut outcome = UiInstallOutcome::default();
     let src_ui = src_dir.join(UI_DIR);
     let src_exe = src_ui.join(UI_EXE);
@@ -96,12 +100,12 @@ pub fn install_ui(src_dir: &Path, install_dir: &Path, force: bool) -> Result<UiI
 }
 
 /// Remove the all-users Start Menu shortcut if it exists.
-pub fn remove_shortcut() {
+pub(crate) fn remove_shortcut() {
     remove_shortcut_named(SHORTCUT_NAME);
 }
 
 /// Remove the all-users Start Menu shortcut `name` if it exists.
-pub fn remove_shortcut_named(name: &str) {
+pub(crate) fn remove_shortcut_named(name: &str) {
     let Ok(lnk) = common_programs_dir().map(|dir| dir.join(name)) else {
         return;
     };

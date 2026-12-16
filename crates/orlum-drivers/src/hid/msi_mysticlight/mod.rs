@@ -11,8 +11,8 @@
 //! Upstream's detector sends an all-zero 761-byte `0x51` report as a probe; this driver
 //! does not.
 
-pub mod boards;
-pub mod device;
+pub(crate) mod boards;
+pub(crate) mod device;
 pub mod protocol;
 
 pub use boards::{BoardConfig, ZoneSet, board_config, config_key};

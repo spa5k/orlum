@@ -23,17 +23,17 @@ use super::{
 };
 
 /// Largest zone, in LEDs.
-pub const MAX_ZONE_LEDS: usize = 2048;
+pub(super) const MAX_ZONE_LEDS: usize = 2048;
 /// Largest report, in bytes.
-pub const MAX_REPORT_LEN: usize = 4096;
+pub(super) const MAX_REPORT_LEN: usize = 4096;
 /// Largest `delay_ms`.
-pub const MAX_DELAY_MS: u64 = 100;
+pub(super) const MAX_DELAY_MS: u64 = 100;
 /// Largest reply timeout.
-pub const MAX_TIMEOUT_MS: u64 = 1000;
+pub(super) const MAX_TIMEOUT_MS: u64 = 1000;
 /// Largest `skip`.
-pub const MAX_SKIP: usize = 16;
+pub(super) const MAX_SKIP: usize = 16;
 /// Largest wire id in a zone's `wire` table.
-pub const MAX_WIRE_ID: usize = 4095;
+pub(super) const MAX_WIRE_ID: usize = 4095;
 
 type Problem = (String, String);
 
@@ -42,7 +42,7 @@ fn bad<T>(field: impl Into<String>, message: impl Into<String>) -> Result<T, Pro
 }
 
 /// Parse `text` and validate it. `label` names the file in the problem.
-pub fn parse(label: &str, text: &str, user: bool) -> Result<Pack, PackProblem> {
+pub(super) fn parse(label: &str, text: &str, user: bool) -> Result<Pack, PackProblem> {
     let file: PackFile = toml::from_str(text).map_err(|e| PackProblem {
         file: label.to_owned(),
         field: None,
@@ -1210,7 +1210,7 @@ fn check_wire(di: usize, dev: &PackDevice, direct: &Direct) -> Result<(), Proble
 }
 
 /// The engine-facing parameter schema of a pack mode.
-pub fn mode_params(m: &Mode) -> ModeParams {
+pub(super) fn mode_params(m: &Mode) -> ModeParams {
     ModeParams {
         speed: m.speed.map(|(a, b)| a..=b),
         brightness: m.brightness.map(|(a, b)| a..=b),

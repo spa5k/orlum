@@ -49,7 +49,7 @@ const RESUME_GAP: Duration = Duration::from_secs(15);
 const CRASHED: &str = "the vendor SDK crashed or stopped answering";
 
 /// Where breadcrumbs go: stdout in the worker, a recorder in tests.
-pub type Crumbs = Arc<dyn Fn(&str) + Send + Sync>;
+pub(super) type Crumbs = Arc<dyn Fn(&str) + Send + Sync>;
 
 fn stdout_crumbs() -> Crumbs {
     Arc::new(|line: &str| {
@@ -63,7 +63,7 @@ fn stdout_crumbs() -> Crumbs {
 
 /// One command for a device, as the bridge thread receives it.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Item {
+pub(super) enum Item {
     Frame(u64, Vec<Rgb>),
     Release(u64),
 }
@@ -77,7 +77,7 @@ struct InboxState {
 
 /// One pending command per device, newest wins.
 #[derive(Default)]
-pub struct Inbox {
+pub(super) struct Inbox {
     st: Mutex<InboxState>,
     cv: Condvar,
 }
@@ -89,17 +89,17 @@ impl Inbox {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    pub fn push(&self, key: String, item: Item) {
+    pub(super) fn push(&self, key: String, item: Item) {
         self.lock().items.insert(key, item);
         self.cv.notify_all();
     }
 
-    pub fn reconnect(&self) {
+    pub(super) fn reconnect(&self) {
         self.lock().reconnect = true;
         self.cv.notify_all();
     }
 
-    pub fn stop(&self) {
+    pub(super) fn stop(&self) {
         self.lock().stop = true;
         self.cv.notify_all();
     }
@@ -138,7 +138,7 @@ impl Inbox {
 
 /// What a bridge thread tells the worker's main loop.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Report {
+pub(super) enum Report {
     State {
         bridge: &'static str,
         state: BridgeState,
@@ -168,7 +168,7 @@ fn state_report(bridge: &'static str, e: &Error) -> Report {
 }
 
 /// The loop of one bridge thread. `make` creates the backend on this thread.
-pub fn bridge_loop(
+pub(super) fn bridge_loop(
     bridge: &'static str,
     make: impl FnOnce() -> Box<dyn SdkBackend>,
     inbox: Arc<Inbox>,
@@ -341,7 +341,7 @@ struct Offered {
 }
 
 /// The worker's bridges and what they offer.
-pub struct Host {
+pub(super) struct Host {
     bridges: Vec<BridgeHandle>,
     /// Bridges left out after repeated crashes or hangs, and the reason.
     left_out: Vec<(String, String)>,
@@ -354,7 +354,7 @@ pub struct Host {
 
 impl Host {
     /// Start one thread per enabled bridge. `make` creates a bridge's backend (on its thread).
-    pub fn start(
+    pub(super) fn start(
         enabled: &[(&'static BackendEntry, BackendOptions)],
         without: &[String],
         crumbs: &Crumbs,
@@ -534,7 +534,7 @@ impl Host {
     }
 
     /// [`Host::stop`] on the blocking pool, so the runtime keeps serving signals meanwhile.
-    pub async fn stop_async(self) {
+    pub(super) async fn stop_async(self) {
         if let Err(e) = tokio::task::spawn_blocking(move || self.stop()).await {
             tracing::warn!(error = %e, "stopping the bridges failed");
         }
@@ -542,7 +542,7 @@ impl Host {
 
     /// Release every device, disconnect every SDK and end the threads (bounded wait). Blocks
     /// up to 5 s: call [`Host::stop_async`] from async code.
-    pub fn stop(mut self) {
+    pub(super) fn stop(mut self) {
         for b in &self.bridges {
             b.inbox.stop();
         }
@@ -642,7 +642,7 @@ async fn pause(d: Duration, stop: &mut watch::Receiver<bool>) -> bool {
     stopped || *stop.borrow()
 }
 
-pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
+pub(super) async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
     let crumbs = stdout_crumbs();
     {
         let c = Arc::clone(&crumbs);

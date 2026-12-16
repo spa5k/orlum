@@ -54,16 +54,16 @@ use crate::tools::{
     ToolOutput, Tools,
 };
 
-pub const SERVER_NAME: &str = "orlum";
+pub(crate) const SERVER_NAME: &str = "orlum";
 
-pub struct OrlumServer {
+pub(crate) struct OrlumServer {
     pub tools: Arc<Tools>,
     defs: Arc<[Tool]>,
     version: String,
 }
 
 impl OrlumServer {
-    pub fn new(tools: Arc<Tools>, version: String) -> Self {
+    pub(crate) fn new(tools: Arc<Tools>, version: String) -> Self {
         let defs: Arc<[Tool]> = tool_defs(&tools).into();
         Self {
             tools,

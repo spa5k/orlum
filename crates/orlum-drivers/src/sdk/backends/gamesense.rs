@@ -38,7 +38,7 @@ use crate::sdk::endpoint::{LocalHttp, Method, require_loopback};
 use crate::sdk::spec;
 
 /// Game name registered with Engine (`A-Z`, `0-9`, `-`, `_` only).
-pub const GAME: &str = "ORLUM";
+pub(super) const GAME: &str = "ORLUM";
 /// Engine drops the game this long after the last event or heartbeat.
 const DEINIT_TIMER_MS: u64 = 10_000;
 /// Heartbeat period while a device is held.

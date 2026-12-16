@@ -11,20 +11,20 @@
 //! Device ids are `net:0000:0000:<mac12>` when the MAC is known and `net:0000:0000:h<hash>`
 //! (over `<vendor>:<host>`) for configured hosts.
 
-pub mod elgato;
-pub mod govee;
-pub mod http;
-pub mod kasa;
-pub mod lifx;
-pub mod nanoleaf;
+pub(crate) mod elgato;
+pub(crate) mod govee;
+pub(crate) mod http;
+pub(crate) mod kasa;
+pub(crate) mod lifx;
+pub(crate) mod nanoleaf;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_lan;
-pub mod twinkly;
+pub(crate) mod twinkly;
 mod udp;
-pub mod wiz;
-pub mod yeelight;
+pub(crate) mod wiz;
+pub(crate) mod yeelight;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};

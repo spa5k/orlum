@@ -39,13 +39,13 @@ use orlum_support::session::{
 use crate::output::Output;
 
 #[derive(Debug, Args)]
-pub struct SupportArgs {
+pub(crate) struct SupportArgs {
     #[command(subcommand)]
     pub command: SupportCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum SupportCommand {
+pub(crate) enum SupportCommand {
     /// Passively describe one USB HID device or list all connected USB HID devices.
     Enumerate {
         /// Optional Orlum device id (or `<vid4>:<pid4>`).
@@ -170,13 +170,13 @@ pub enum SupportCommand {
 }
 
 #[derive(Debug, Args)]
-pub struct SessionArgs {
+pub(crate) struct SessionArgs {
     #[command(subcommand)]
     pub command: SessionCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum SessionCommand {
+pub(crate) enum SessionCommand {
     /// Start a new session for a connected USB HID device.
     Start {
         /// Optional Orlum device id (or `<vid4>:<pid4>`).
@@ -209,13 +209,13 @@ pub enum SessionCommand {
 }
 
 #[derive(Debug, Args)]
-pub struct CaptureArgs {
+pub(crate) struct CaptureArgs {
     #[command(subcommand)]
     pub command: CaptureCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum CaptureCommand {
+pub(crate) enum CaptureCommand {
     /// Check USBPcap, Wireshark, elevation, and the session device's USB root hub.
     Check {
         /// Optional session id (defaults to the most recently started session if any).
@@ -278,7 +278,7 @@ impl From<CliReportTemplate> for ReportTemplate {
     }
 }
 
-pub async fn run(args: SupportArgs, out: &Output) -> Result<()> {
+pub(crate) async fn run(args: SupportArgs, out: &Output) -> Result<()> {
     match args.command {
         SupportCommand::Enumerate { device, vid, pid } => {
             let selection =

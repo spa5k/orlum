@@ -8,12 +8,12 @@ use orlum_core::{Error, Result};
 use serde::Deserialize;
 
 /// Default HTTP timeout for all WLED JSON API requests.
-pub const HTTP_TIMEOUT: Duration = Duration::from_secs(2);
+pub(crate) const HTTP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Subset of WLED `/json/info` used for identification and introspection.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledInfo {
+pub(crate) struct WledInfo {
     pub ver: String,
     pub name: String,
     pub mac: String,
@@ -22,12 +22,12 @@ pub struct WledInfo {
 
 impl WledInfo {
     /// Return the normalized 12-character lowercase hex MAC address if valid.
-    pub fn normalized_mac(&self) -> Option<String> {
+    pub(crate) fn normalized_mac(&self) -> Option<String> {
         normalize_mac(&self.mac)
     }
 
     /// Return `true` if this response looks like a real WLED controller.
-    pub fn is_wled(&self) -> bool {
+    pub(crate) fn is_wled(&self) -> bool {
         !self.ver.is_empty() && (self.normalized_mac().is_some() || self.leds.count > 0)
     }
 }
@@ -35,7 +35,7 @@ impl WledInfo {
 /// Subset of `info.leds` from `/json/info`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledLedsInfo {
+pub(crate) struct WledLedsInfo {
     pub count: usize,
     pub rgbw: bool,
     /// Light capabilities bitmask (WLED 0.14+): bit 1 (`0x02`) indicates a white channel.
@@ -44,7 +44,7 @@ pub struct WledLedsInfo {
 
 impl WledLedsInfo {
     /// Return `true` if the controller has a white channel (RGBW).
-    pub fn is_rgbw(&self) -> bool {
+    pub(crate) fn is_rgbw(&self) -> bool {
         self.rgbw || (self.lc & 0x02) != 0
     }
 }
@@ -52,7 +52,7 @@ impl WledLedsInfo {
 /// Subset of WLED `/json/state`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledState {
+pub(crate) struct WledState {
     pub on: bool,
     pub bri: u8,
     pub seg: Vec<WledSegment>,
@@ -61,7 +61,7 @@ pub struct WledState {
 /// Subset of one segment entry in `/json/state`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledSegment {
+pub(crate) struct WledSegment {
     pub id: usize,
     pub start: usize,
     pub stop: usize,
@@ -71,14 +71,14 @@ pub struct WledSegment {
 /// Subset of WLED `/json/cfg`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledCfg {
+pub(crate) struct WledCfg {
     #[serde(rename = "if")]
     pub iface: Option<WledCfgIf>,
 }
 
 impl WledCfg {
     /// Return whether "Receive UDP realtime" (`if.live.en`) is enabled, if present.
-    pub fn live_enabled(&self) -> Option<bool> {
+    pub(crate) fn live_enabled(&self) -> Option<bool> {
         self.iface
             .as_ref()
             .and_then(|i| i.live.as_ref())
@@ -89,19 +89,19 @@ impl WledCfg {
 /// Subset of `cfg.if`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledCfgIf {
+pub(crate) struct WledCfgIf {
     pub live: Option<WledCfgLive>,
 }
 
 /// Subset of `cfg.if.live`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct WledCfgLive {
+pub(crate) struct WledCfgLive {
     pub en: Option<bool>,
 }
 
 /// Normalize a MAC string (with or without `:`/`-` separators) to 12 lowercase hex digits.
-pub fn normalize_mac(raw: &str) -> Option<String> {
+pub(crate) fn normalize_mac(raw: &str) -> Option<String> {
     let hex: String = raw
         .chars()
         .filter(|c| *c != ':' && *c != '-')
@@ -115,7 +115,7 @@ pub fn normalize_mac(raw: &str) -> Option<String> {
 }
 
 /// Build the offline `device_io` error with the spec hint for an unreachable WLED host.
-pub fn offline_error(host: &str, detail: impl std::fmt::Display) -> Error {
+pub(crate) fn offline_error(host: &str, detail: impl std::fmt::Display) -> Error {
     Error::device_io(format!("WLED at {host} is not reachable: {detail}"))
         .with_reason(orlum_core::reason::OFFLINE)
         .with_hint(format!(
@@ -124,7 +124,7 @@ pub fn offline_error(host: &str, detail: impl std::fmt::Display) -> Error {
 }
 
 /// Abstraction over the WLED HTTP JSON API.
-pub trait WledHttp: Send + Sync {
+pub(crate) trait WledHttp: Send + Sync {
     fn get_info(&self, host: &str) -> Result<WledInfo>;
     fn get_state(&self, host: &str) -> Result<WledState>;
     fn get_cfg(&self, host: &str) -> Result<WledCfg>;
@@ -133,18 +133,18 @@ pub trait WledHttp: Send + Sync {
 
 /// Blocking `ureq` 3.x implementation of [`WledHttp`] with a 2-second global timeout.
 #[derive(Debug, Clone)]
-pub struct UreqWledHttp {
+pub(crate) struct UreqWledHttp {
     agent: ureq::Agent,
 }
 
 impl UreqWledHttp {
     /// Construct a new HTTP client with the default 2-second timeout.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::with_timeout(HTTP_TIMEOUT)
     }
 
     /// Construct a new HTTP client with a custom timeout.
-    pub fn with_timeout(timeout: Duration) -> Self {
+    pub(crate) fn with_timeout(timeout: Duration) -> Self {
         Self {
             agent: super::http_util::agent(timeout),
         }

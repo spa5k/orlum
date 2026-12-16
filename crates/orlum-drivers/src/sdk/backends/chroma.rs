@@ -32,7 +32,7 @@ use crate::sdk::endpoint::{LocalHttp, Method, require_loopback};
 use crate::sdk::spec;
 
 /// The fixed address of the Chroma REST service ("http://localhost:54235/razer/chromasdk").
-pub const INIT_URL: &str = "http://localhost:54235/razer/chromasdk";
+pub(super) const INIT_URL: &str = "http://localhost:54235/razer/chromasdk";
 
 /// How long `connect` waits for a new session's own endpoint to answer its first
 /// heartbeat (the service may start it after answering the init request).

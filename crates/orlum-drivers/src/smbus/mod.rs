@@ -25,17 +25,38 @@
 //! - The scan result is cached: rescans do not touch the bus again, except after an opt-in
 //!   ENE remap (`[smbus] allow_remap = true`), which moves controllers to new addresses.
 
-pub mod backend;
-pub mod conflicts;
-pub mod corsair;
-pub mod ene;
-pub mod fury;
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "used by the PawnIO backend, which is Windows only"
+    )
+)]
+pub(crate) mod backend;
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "used by the PawnIO backend, which is Windows only"
+    )
+)]
+pub(crate) mod conflicts;
+pub(crate) mod corsair;
+pub(crate) mod ene;
+pub(crate) mod fury;
 pub mod guard;
-pub mod host;
+pub(crate) mod host;
 #[cfg(windows)]
 pub mod pawnio;
 pub mod probe;
-pub mod xfer;
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "used by the PawnIO backend, which is Windows only"
+    )
+)]
+pub(crate) mod xfer;
 
 #[cfg(test)]
 mod tests;

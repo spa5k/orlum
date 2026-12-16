@@ -20,11 +20,11 @@
 //!
 //! Protocol notes: docs/protocols/corsair.md
 
-pub mod bragi;
-pub mod commander_core;
-pub mod hydro_platinum;
-pub mod icue_link;
-pub mod legacy;
+pub(crate) mod bragi;
+pub(crate) mod commander_core;
+pub(crate) mod hydro_platinum;
+pub(crate) mod icue_link;
+pub(crate) mod legacy;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -33,13 +33,13 @@ use orlum_core::{Caps, Error, OutputFormat};
 use super::{HidCandidate, HidInterface};
 
 /// Corsair USB vendor id.
-pub const VID: u16 = 0x1B1C;
+pub(crate) const VID: u16 = 0x1B1C;
 
 static TRAFFIC: Mutex<()> = Mutex::new(());
 
 /// Process-wide lock serialising the HID traffic of the Corsair code drivers. Held for a
 /// whole transaction (an open sequence, one frame, a close), never nested.
-pub fn traffic_lock() -> MutexGuard<'static, ()> {
+pub(crate) fn traffic_lock() -> MutexGuard<'static, ()> {
     TRAFFIC.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

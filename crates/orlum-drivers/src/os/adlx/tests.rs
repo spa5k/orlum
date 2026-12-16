@@ -167,7 +167,7 @@ fn lighting_claim_honours_the_gate() {
     };
     // Switched off: the driver is named but nothing is claimed (and no I2C call follows).
     assert_eq!(
-        lighting_for(&nitro, &DriverGate::default())
+        lighting_for(nitro, &DriverGate::default())
             .unwrap_err()
             .name,
         "sapphire_nitro_glow"
@@ -176,13 +176,13 @@ fn lighting_claim_honours_the_gate() {
         enable: ["sapphire_nitro_glow".to_owned()].into(),
         ..DriverGate::default()
     };
-    let (d, m) = lighting_for(&nitro, &on).unwrap().unwrap();
+    let (d, m) = lighting_for(nitro, &on).unwrap().unwrap();
     assert_eq!((d.name, m.address), ("sapphire_nitro_glow", 0x28));
     let plain = PciIds {
         subsystem_vendor: 0x1043,
         ..nitro
     };
-    assert!(lighting_for(&plain, &on).unwrap().is_none());
+    assert!(lighting_for(plain, &on).unwrap().is_none());
 }
 
 /// A missing library is `unsupported`, never a panic.

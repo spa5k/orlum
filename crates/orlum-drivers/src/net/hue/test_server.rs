@@ -403,8 +403,8 @@ impl Server {
                 );
                 self.master = *ms;
                 let kb = key_block(&self.master, &self.client_random, &self.server_random);
-                self.read = Some(Protection::new(&kb.client_key, &kb.client_iv));
-                self.write = Some(Protection::new(&kb.server_key, &kb.server_iv));
+                self.read = Some(Protection::new(&kb.client_key, kb.client_iv));
+                self.write = Some(Protection::new(&kb.server_key, kb.server_iv));
                 Ok(())
             }
             other => Err(orlum_core::Error::device_io(format!(

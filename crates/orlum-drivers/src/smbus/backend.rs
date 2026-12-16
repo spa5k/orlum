@@ -33,6 +33,13 @@ use crate::i2c::{I2cBus, check_addr};
 /// A PawnIO module build whose `ioctl_smbus_xfer` / `ioctl_identity` /
 /// `ioctl_piix4_port_sel` argument layout was checked against its source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(windows),
+    expect(
+        unreachable_pub,
+        reason = "public through the Windows-only PawnIO backend"
+    )
+)]
 pub struct KnownModule {
     /// File name inside the release zip.
     pub file: &'static str,
@@ -56,7 +63,7 @@ pub struct KnownModule {
 /// page, re-check `ioctl_smbus_xfer`, `ioctl_identity`, `ioctl_piix4_port_sel` and the block
 /// read packing in that release's sources, then add one entry per file here with the
 /// release tag and its source blob ids in a comment.
-pub const KNOWN_MODULES: &[KnownModule] = &[
+pub(crate) const KNOWN_MODULES: &[KnownModule] = &[
     KnownModule {
         file: "SmbusPIIX4.bin",
         sha256: "91f9b4b1c39e3d399ce48477a89d8f6bd3e58a2241064a4daec3a1513dff56e5",
@@ -72,12 +79,12 @@ pub const KNOWN_MODULES: &[KnownModule] = &[
 ];
 
 /// SHA-256 of `bytes`, lowercase hex.
-pub fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(&Sha256::digest(bytes))
 }
 
 /// The allow-list entry for a module file name and hash.
-pub fn known_module(file: &str, sha256: &str) -> Option<&'static KnownModule> {
+pub(crate) fn known_module(file: &str, sha256: &str) -> Option<&'static KnownModule> {
     KNOWN_MODULES
         .iter()
         .find(|m| m.file.eq_ignore_ascii_case(file) && m.sha256 == sha256)
@@ -85,7 +92,7 @@ pub fn known_module(file: &str, sha256: &str) -> Option<&'static KnownModule> {
 
 /// Accept `blob` as module `file` only when its hash is on [`KNOWN_MODULES`]. The hash is
 /// logged either way.
-pub fn verify_module(file: &str, blob: &[u8]) -> Result<&'static KnownModule> {
+pub(crate) fn verify_module(file: &str, blob: &[u8]) -> Result<&'static KnownModule> {
     let hash = sha256_hex(blob);
     match known_module(file, &hash) {
         Some(m) => {
@@ -116,14 +123,14 @@ pub fn verify_module(file: &str, blob: &[u8]) -> Result<&'static KnownModule> {
 }
 
 /// A loaded PawnIO module instance.
-pub trait ModuleExec: Send {
+pub(crate) trait ModuleExec: Send {
     /// Run module function `name`. Returns the number of output cells written.
     fn execute(&mut self, name: &CStr, input: &[u64], out: &mut [u64]) -> Result<usize>;
 }
 
 /// How the system-wide SMBus lock was obtained.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LockOutcome {
+pub(crate) enum LockOutcome {
     Acquired,
     /// The previous owner ended without releasing it (bus state unknown, but ours now).
     Abandoned,
@@ -131,7 +138,7 @@ pub enum LockOutcome {
 
 /// The system-wide SMBus lock (`Global\Access_SMBUS.HTP.Method` on Windows). Acquire and
 /// release happen on the same thread.
-pub trait SystemLock: Send {
+pub(crate) trait SystemLock: Send {
     /// Take the lock, or fail (busy) without sending anything.
     fn acquire(&self) -> Result<LockOutcome>;
     fn release(&self) -> Result<()>;
@@ -173,7 +180,7 @@ impl PortAudit {
 }
 
 /// An SMBus host bound through a module, over executor `E` and system lock `L`.
-pub struct ModuleBus<E: ModuleExec, L: SystemLock> {
+pub(crate) struct ModuleBus<E: ModuleExec, L: SystemLock> {
     exec: E,
     lock: L,
     info: HostInfo,
@@ -199,7 +206,7 @@ impl<E: ModuleExec, L: SystemLock> fmt::Debug for ModuleBus<E, L> {
 }
 
 impl<E: ModuleExec, L: SystemLock> ModuleBus<E, L> {
-    pub fn new(
+    pub(crate) fn new(
         exec: E,
         lock: L,
         info: HostInfo,
@@ -221,7 +228,7 @@ impl<E: ModuleExec, L: SystemLock> ModuleBus<E, L> {
         }
     }
 
-    pub fn info(&self) -> &HostInfo {
+    pub(crate) fn info(&self) -> &HostInfo {
         &self.info
     }
 

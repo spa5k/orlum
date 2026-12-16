@@ -38,7 +38,7 @@ pub const WAIT_SCAN_BOUND: Duration = Duration::from_secs(5);
 const RESCAN_WAIT: Duration = Duration::from_secs(1);
 
 /// Session-change listener: `(session_id, reason)`.
-pub type SessionListener = Box<dyn Fn(u32, u32) + Send + Sync>;
+pub(crate) type SessionListener = Box<dyn Fn(u32, u32) + Send + Sync>;
 
 /// Reports `(spawn index, published id)` when a rescan-started open finishes.
 type OpenReport = Sender<(usize, Option<DeviceId>)>;

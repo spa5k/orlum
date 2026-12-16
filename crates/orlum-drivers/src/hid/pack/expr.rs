@@ -12,7 +12,7 @@ use super::schema::{ChecksumAlgo, TokenDef};
 
 /// Binary operator of an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Op {
+pub(crate) enum Op {
     Add,
     Sub,
     Mul,
@@ -25,7 +25,7 @@ pub enum Op {
 
 /// One term of an expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Term {
+pub(crate) enum Term {
     Lit(i64),
     Var(String),
 }
@@ -201,7 +201,7 @@ pub enum Token {
 }
 
 /// Largest `color_bytes` offset.
-pub const MAX_COLOR_BYTES_OFFSET: usize = 65535;
+pub(crate) const MAX_COLOR_BYTES_OFFSET: usize = 65535;
 
 fn count_suffix(text: &str, prefix: &str, max: usize) -> Option<Result<usize>> {
     let rest = text.strip_prefix(prefix)?;

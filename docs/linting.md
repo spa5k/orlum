@@ -29,10 +29,11 @@ Every lint in `Cargo.toml` is in one of three tiers, and the comment above it sa
 
 - **Enforced:** level `warn`. CI runs clippy with `-D warnings`, so a hit fails the build. That
   covers the whole `pedantic` group, a hand-picked set from `nursery` and `restriction`, and
-  rustc's `rust_2018_idioms` plus a few rustc lints such as `unused_qualifications`.
+  rustc's `rust_2018_idioms` plus a few rustc lints such as `unused_qualifications` and
+  `unreachable_pub` (an item only its own crate uses is `pub(crate)`, so dead code shows up).
 - **Ratchet:** level `allow` in `Cargo.toml`, counted per crate by `tools/lint-ratchet.ps1`.
   These are lints worth meeting that the code does not meet yet (`unwrap_used`,
-  `indexing_slicing`, `cast_possible_truncation`, `unreachable_pub`, ...).
+  `indexing_slicing`, `cast_possible_truncation`, ...).
 - **Off:** level `allow`, each with the reason it does not fit this codebase.
 
 `clippy.toml` lets tests unwrap, index, panic and print: a failing assertion is the point of a

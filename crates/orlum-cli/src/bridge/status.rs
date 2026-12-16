@@ -11,7 +11,7 @@ use orlum_proto::types::{ClientKind, capabilities};
 
 use crate::output::Output;
 
-pub async fn run(instance: Option<String>, timeout: Duration, out: &Output) -> Result<()> {
+pub(super) async fn run(instance: Option<String>, timeout: Duration, out: &Output) -> Result<()> {
     let client = Client::connect(ConnectOptions {
         instance,
         client_name: "orlum-cli".to_owned(),
@@ -29,7 +29,7 @@ pub async fn run(instance: Option<String>, timeout: Duration, out: &Output) -> R
 }
 
 /// Human output of `bridge status`.
-pub fn render(s: &BridgeStatusResult) -> String {
+pub(super) fn render(s: &BridgeStatusResult) -> String {
     let mut o = String::new();
     if s.host.attached {
         let mut parts = Vec::new();

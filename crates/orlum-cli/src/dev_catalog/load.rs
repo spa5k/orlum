@@ -11,9 +11,9 @@ use super::Report;
 use super::entry::{Entry, Pack};
 
 /// Entry file name.
-pub const DEVICE_JSON: &str = "device.json";
+pub(super) const DEVICE_JSON: &str = "device.json";
 /// Files allowed at the root of a catalog or pack.
-pub const ROOT_FILES: &[&str] = &[
+pub(super) const ROOT_FILES: &[&str] = &[
     "catalog.schema.json",
     "catalog.index.json",
     "ATTRIBUTION.md",
@@ -23,18 +23,18 @@ pub const ROOT_FILES: &[&str] = &[
 /// The most files a catalog or pack may hold (parser limit for untrusted packs).
 const MAX_FILES: usize = 10_000;
 /// Largest `device.json` / `pack.json` accepted.
-pub const MAX_JSON_BYTES: u64 = 256 * 1024;
+pub(super) const MAX_JSON_BYTES: u64 = 256 * 1024;
 
 /// One entry folder.
 #[derive(Debug)]
-pub struct Loaded {
+pub(super) struct Loaded {
     /// The parsed entry, or `None` if `device.json` could not be parsed.
     pub entry: Option<Entry>,
 }
 
 /// A loaded catalog.
 #[derive(Debug)]
-pub struct Catalog {
+pub(super) struct Catalog {
     pub root: PathBuf,
     /// `pack.json` when the folder is an asset pack.
     pub pack: Option<Pack>,
@@ -46,14 +46,14 @@ pub struct Catalog {
 
 impl Catalog {
     /// The parsed entry with this id.
-    pub fn get(&self, id: &str) -> Option<&Entry> {
+    pub(super) fn get(&self, id: &str) -> Option<&Entry> {
         self.entries.get(id).and_then(|l| l.entry.as_ref())
     }
 }
 
 /// Load the folder, recording parse problems in `report`. Fails only when the folder
 /// itself cannot be read.
-pub fn load(root: &Path, report: &mut Report) -> Result<Catalog> {
+pub(super) fn load(root: &Path, report: &mut Report) -> Result<Catalog> {
     let mut files = Vec::new();
     walk(root, root, &mut files)?;
     files.sort();

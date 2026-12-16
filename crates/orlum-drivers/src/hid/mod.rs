@@ -4,8 +4,8 @@
 //!
 //! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
 
-pub mod by_relay;
-pub mod corsair;
+pub(crate) mod by_relay;
+pub(crate) mod corsair;
 pub mod descriptor;
 #[cfg(windows)]
 mod devnode;
@@ -13,12 +13,12 @@ mod devnode;
 mod enumerate;
 #[cfg(windows)]
 mod hotplug;
-pub mod lamparray;
-pub mod logitech_hidpp;
+pub(crate) mod lamparray;
+pub(crate) mod logitech_hidpp;
 pub mod msi_mysticlight;
-pub mod msi_mysticlight_legacy;
+pub(crate) mod msi_mysticlight_legacy;
 pub mod pack;
-pub mod qmk_via;
+pub(crate) mod qmk_via;
 pub mod rongyuan;
 pub mod transport;
 

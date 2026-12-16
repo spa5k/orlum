@@ -17,19 +17,19 @@ use orlum_core::Result;
 use super::RunArgs;
 
 /// A vendor call or the heartbeat may stop this long before the worker is terminated.
-pub const HANG_AFTER: Duration = Duration::from_secs(10);
+pub(super) const HANG_AFTER: Duration = Duration::from_secs(10);
 /// Two failures of one bridge within this window leave it out.
-pub const FAILURE_WINDOW: Duration = Duration::from_secs(600);
-pub const BACKOFF_START: Duration = Duration::from_secs(1);
-pub const BACKOFF_MAX: Duration = Duration::from_secs(60);
+pub(super) const FAILURE_WINDOW: Duration = Duration::from_secs(600);
+pub(super) const BACKOFF_START: Duration = Duration::from_secs(1);
+pub(super) const BACKOFF_MAX: Duration = Duration::from_secs(60);
 /// A worker that ran this long resets the backoff.
-pub const BACKOFF_RESET_AFTER: Duration = Duration::from_secs(300);
+pub(super) const BACKOFF_RESET_AFTER: Duration = Duration::from_secs(300);
 /// A gap this long between two supervisor wake-ups means the machine slept.
 const SLEEP_GAP: Duration = Duration::from_secs(5);
 
 /// Something that happened to the worker.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Event {
+pub(super) enum Event {
     Started,
     /// One line from the worker's stdout.
     Line(String),
@@ -41,7 +41,7 @@ pub enum Event {
 
 /// What the supervisor must do.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Action {
+pub(super) enum Action {
     None,
     /// Terminate the worker; `culprit` is the bridge that was inside a call.
     Kill {
@@ -57,7 +57,7 @@ pub enum Action {
 }
 
 /// The supervisor's watchdog and restart policy.
-pub struct Watchdog {
+pub(super) struct Watchdog {
     last_heartbeat: Instant,
     last_event: Instant,
     started_at: Instant,
@@ -70,7 +70,7 @@ pub struct Watchdog {
 }
 
 impl Watchdog {
-    pub fn new(now: Instant, without: &[String]) -> Self {
+    pub(super) fn new(now: Instant, without: &[String]) -> Self {
         Self {
             last_heartbeat: now,
             last_event: now,
@@ -85,16 +85,16 @@ impl Watchdog {
     }
 
     /// Bridges left out of the next worker.
-    pub fn banned(&self) -> Vec<String> {
+    pub(super) fn banned(&self) -> Vec<String> {
         self.banned.iter().cloned().collect()
     }
 
     /// Ctrl+C or a session end: the next exit ends the supervisor.
-    pub fn stop(&mut self) {
+    pub(super) fn stop(&mut self) {
         self.stopping = true;
     }
 
-    pub fn handle(&mut self, now: Instant, ev: Event) -> Action {
+    pub(super) fn handle(&mut self, now: Instant, ev: Event) -> Action {
         // The machine slept: nothing could run, so no deadline counts the gap.
         if now.saturating_duration_since(self.last_event) >= SLEEP_GAP {
             self.last_heartbeat = now;
@@ -190,14 +190,14 @@ impl Watchdog {
 /// Whether a worker exit is a crash: an NTSTATUS error code (0xC0000000 and above, such as
 /// an access violation inside a vendor library), or no exit code at all. The worker's own
 /// exit codes (1-10) are ordinary exits.
-pub fn crashed(code: Option<i32>) -> bool {
+pub(super) fn crashed(code: Option<i32>) -> bool {
     code.is_none_or(|c| u32::from_ne_bytes(c.to_ne_bytes()) >= 0xC000_0000)
 }
 
 /// The bridge a worker exit counts against (towards `--without`). After a watchdog kill
 /// (`killed` is `Some`): the bridge that hung, else the one inside a call. After a crash:
 /// the bridge inside a call. After an ordinary exit: nobody.
-pub fn blame(
+pub(super) fn blame(
     killed: Option<Option<String>>,
     code: Option<i32>,
     inside: Option<&str>,
@@ -210,12 +210,12 @@ pub fn blame(
 }
 
 #[cfg(windows)]
-pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
+pub(super) async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
     imp::run(args, instance).await
 }
 
 #[cfg(not(windows))]
-pub async fn run(_args: RunArgs, _instance: Option<String>) -> Result<()> {
+pub(super) async fn run(_args: RunArgs, _instance: Option<String>) -> Result<()> {
     Err(Error::unsupported("the bridge host runs on Windows only"))
 }
 
@@ -295,7 +295,7 @@ mod imp {
         Ok((child, rx))
     }
 
-    pub async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
+    pub(super) async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
         // Every worker lives in this job: when the supervisor dies, so does the worker.
         let job = KillOnCloseJob::new()?;
         let mut dog = Watchdog::new(Instant::now(), &args.without);

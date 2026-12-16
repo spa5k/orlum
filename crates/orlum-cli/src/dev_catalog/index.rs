@@ -12,12 +12,12 @@ use super::check::category_kind;
 use super::entry::{ENTRY_SCHEMA, MatchKey};
 use super::load::{Catalog, DEVICE_JSON};
 
-pub const INDEX_FILE: &str = "catalog.index.json";
-pub const ATTRIBUTION_FILE: &str = "ATTRIBUTION.md";
+pub(super) const INDEX_FILE: &str = "catalog.index.json";
+pub(super) const ATTRIBUTION_FILE: &str = "ATTRIBUTION.md";
 
 /// `catalog.index.json`.
 #[derive(Debug, Serialize, serde::Deserialize)]
-pub struct Index {
+pub(super) struct Index {
     pub schema: u32,
     pub generated_by: String,
     /// Pack id when the folder is an asset pack.
@@ -32,7 +32,7 @@ pub struct Index {
 }
 
 #[derive(Debug, Serialize, serde::Deserialize)]
-pub struct IndexMatch {
+pub(super) struct IndexMatch {
     pub bus: String,
     pub vid: String,
     pub pid: String,
@@ -42,7 +42,7 @@ pub struct IndexMatch {
 }
 
 #[derive(Debug, Serialize, serde::Deserialize)]
-pub struct IndexEntry {
+pub(super) struct IndexEntry {
     pub id: String,
     /// Path of `device.json`, relative to the index.
     pub path: String,
@@ -59,7 +59,7 @@ pub struct IndexEntry {
 }
 
 /// Build the index and attribution files from a catalog that passed `check`.
-pub fn generate(catalog: &Catalog) -> Result<Vec<(&'static str, String)>> {
+pub(super) fn generate(catalog: &Catalog) -> Result<Vec<(&'static str, String)>> {
     let mut categories = BTreeMap::new();
     let mut matches = Vec::new();
     let mut entries = Vec::new();

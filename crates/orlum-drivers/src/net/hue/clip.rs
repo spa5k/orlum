@@ -27,20 +27,20 @@ use super::keystore::Secret;
 use crate::net::lights::lock;
 
 /// Timeout of each request.
-pub const HTTP_TIMEOUT: Duration = Duration::from_secs(3);
+pub(super) const HTTP_TIMEOUT: Duration = Duration::from_secs(3);
 /// Requests per second per bridge.
-pub const RATE_PER_SECOND: f64 = 10.0;
+pub(super) const RATE_PER_SECOND: f64 = 10.0;
 /// Bucket size.
-pub const BURST: f64 = 10.0;
+pub(super) const BURST: f64 = 10.0;
 /// Longest wait for a token before a request fails with `rate_limited`.
-pub const MAX_TOKEN_WAIT: Duration = Duration::from_secs(2);
+pub(super) const MAX_TOKEN_WAIT: Duration = Duration::from_secs(2);
 /// UDP port of Entertainment streaming.
-pub const STREAM_PORT: u16 = 2100;
+pub(super) const STREAM_PORT: u16 = 2100;
 /// Largest response body read.
 const MAX_BODY: u64 = 4 * 1024 * 1024;
 
 /// Hint for a bridge that no longer accepts the stored application key.
-pub const REPAIR_HINT: &str = "The Hue bridge no longer accepts Orlum's key (it may have \
+pub(super) const REPAIR_HINT: &str = "The Hue bridge no longer accepts Orlum's key (it may have \
      been removed in the Hue app). Pair again: press the link button on the bridge and run \
      `orlum hue pair` within 30 seconds.";
 

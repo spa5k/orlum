@@ -20,13 +20,13 @@ use crate::output::{Output, SCHEMA_VERSION};
 const DEFAULT_DIR: &str = "assets/protocols";
 
 #[derive(Debug, Args)]
-pub struct PackArgs {
+pub(crate) struct PackArgs {
     #[command(subcommand)]
     pub command: PackCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum PackCommand {
+pub(crate) enum PackCommand {
     /// Validate protocol pack files and check their example vectors.
     Check {
         /// A pack file, or a folder searched for `*.toml` (default: `assets/protocols` in
@@ -79,7 +79,7 @@ struct CheckResult {
 }
 
 /// Run a `dev pack` subcommand.
-pub fn run(args: PackArgs, out: &Output) -> Result<()> {
+pub(crate) fn run(args: PackArgs, out: &Output) -> Result<()> {
     match args.command {
         PackCommand::Check { path } => {
             let path = pack_path(path)?;
