@@ -71,9 +71,17 @@ public sealed class LightingEditor : IDisposable
     private readonly SettingsExpanderRow _effectRow;
     private readonly List<Action> _sync = [];
     private string? _zone;
-    private string? _rowsFor;
+    private string? _rowsFor = "";
     private string _listSignature = "";
     private long _lastInput;
+
+    // A look just chosen, until the devices show it: later changes (a speed, the brightness) build on it, not on the
+    // look the devices still report.
+    private static readonly TimeSpan PendingFor = TimeSpan.FromSeconds(3);
+    private string? _pendingKey;
+    private Dictionary<string, object?>? _pendingParams;
+    private string? _pendingColour;
+    private long _pendingAt;
     private bool _updating;
     private bool _switching;
 
@@ -102,7 +110,7 @@ public sealed class LightingEditor : IDisposable
         Group.Items.Add(_brightnessRow);
 
         _effects.SelectionChanged += OnEffectPicked;
-        _effectRow = new SettingsExpanderRow { Header = "Effect", Glyph = Glyphs.Scenes, Content = _effects, IsExpanded = true };
+        _effectRow = new SettingsExpanderRow { Header = "Effect", Glyph = Glyphs.Scenes, Content = _effects };
         Group.Items.Add(_effectRow);
 
         foreach (var d in _devices)
@@ -143,7 +151,11 @@ public sealed class LightingEditor : IDisposable
 
     private static bool IsOneColour(IReadOnlyList<string> colours) => colours.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
 
-    private float Brightness => Shown.Brightness is > 0 and var b ? b : 1f;
+    /// <summary>The brightness to send with a look: the slider's while it can be used (it may be ahead of the devices).</summary>
+    private float Brightness => _brightness.IsEnabled ? (float)Math.Clamp(_brightness.Value / 100, 0.01, 1)
+        : Shown.Brightness is > 0 and var b ? b : 1f;
+
+    private bool Pending => _pendingKey is not null && Stopwatch.GetElapsedTime(_pendingAt) < PendingFor;
 
     // ------------------------------------------------------------------ following the devices
 
@@ -174,7 +186,8 @@ public sealed class LightingEditor : IDisposable
             _brightnessText.Text = $"{_brightness.Value:0}%";
             var canDim = on && CanDim(shown);
             _brightness.IsEnabled = canDim;
-            _brightnessRow.Description = !on || canDim ? null!
+            var levels = _devices.Where(IsLit).Select(d => Math.Round(d.Brightness * 100)).Distinct().Count();
+            _brightnessRow.Description = !on || canDim ? levels > 1 ? "Different on each device" : null!
                 : shown.Source is null or ExternalSource ? "Choose an effect first"
                 : $"The {_options.Noun} sets this itself for this look";
 
@@ -187,7 +200,10 @@ public sealed class LightingEditor : IDisposable
                 _rowsFor = key;
                 _sync.Clear();
                 // A new list: the expander doesn't follow changes inside the one it has.
-                _effectRow.Items = Rows(key);
+                var rows = Rows(key);
+                _effectRow.Items = rows;
+                // Nothing to show inside (off, different looks, an effect built into the device): keep it closed.
+                _effectRow.IsExpanded = rows.Count > 0;
             }
             foreach (var sync in _sync)
             {
@@ -208,6 +224,14 @@ public sealed class LightingEditor : IDisposable
             return CustomKey;
         }
         var keys = _devices.Where(IsLit).Select(d => KeyOf(d.Source)).Distinct().ToList();
+        if (Pending)
+        {
+            if (keys.Count != 1 || keys[0] != _pendingKey)
+            {
+                return _pendingKey;
+            }
+            _pendingKey = null;
+        }
         return keys.Count == 1 ? keys[0] : null;
     }
 
@@ -229,7 +253,7 @@ public sealed class LightingEditor : IDisposable
         {
             var looks = _devices.Where(IsLit).Select(d => KeyOf(d.Source)).Distinct().Count();
             return looks == 0 ? "The lights are off"
-                : looks > 1 ? "Each device has its own look. Choose one to use it on all of them."
+                : looks > 1 ? "Different looks. Choose one to use it on every device."
                 : shown.Source is ExternalSource ? "Another app set these lights"
                 : "Orlum hasn't set these lights yet";
         }
@@ -297,7 +321,9 @@ public sealed class LightingEditor : IDisposable
     private void SelectKey(string? key)
     {
         var item = key is null ? null : _effects.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == key);
-        _effects.PlaceholderText = !_devices.Any(IsLit) ? "Off" : "Choose an effect";
+        _effects.PlaceholderText = !_devices.Any(IsLit) ? "Off"
+            : _devices.Where(IsLit).Select(d => KeyOf(d.Source)).Distinct().Count() > 1 ? "Different looks"
+            : "Choose an effect";
         if (!ReferenceEquals(_effects.SelectedItem, item))
         {
             _effects.SelectedItem = item;
@@ -318,6 +344,10 @@ public sealed class LightingEditor : IDisposable
             return;
         }
         var brightness = Brightness;
+        _pendingKey = key;
+        _pendingAt = Stopwatch.GetTimestamp();
+        _pendingParams = null;
+        _pendingColour = null;
         if (key.StartsWith(ModePrefix, StringComparison.Ordinal))
         {
             var mode = key[ModePrefix.Length..];
@@ -328,10 +358,12 @@ public sealed class LightingEditor : IDisposable
         var colour = ShownColour();
         if (id == EffectPreview.StaticId)
         {
+            _pendingColour = colour;
             Run(name, client => client.SetColorAsync(_selector, colour, brightness));
             return;
         }
         var parameters = StartParams(id, colour);
+        _pendingParams = parameters;
         Run(name, client => client.SetEffectAsync(_selector, id, parameters, brightness));
     }
 
@@ -463,7 +495,20 @@ public sealed class LightingEditor : IDisposable
     private ContentControl ColourListControl(ParamSpec spec, string title)
     {
         var host = new ContentControl { IsTabStop = false };
+        var min = Math.Max(1, spec.MinLen ?? 1);
+        var max = Math.Max(min, spec.MaxLen ?? 8);
         string[] built = [];
+
+        void Changed(List<string> colours, bool rebuild)
+        {
+            built = [.. colours];
+            if (rebuild)
+            {
+                host.Content = ColourList(colours, min, max, title, Changed);
+            }
+            SetParam(spec.Key, built, title);
+        }
+
         _sync.Add(() =>
         {
             var colours = (Effect is { } e ? Colours(e, spec.Key) : null) ?? Colours(spec.Default) ?? [];
@@ -472,14 +517,105 @@ public sealed class LightingEditor : IDisposable
                 return;
             }
             built = [.. colours];
-            var edited = colours.ToList();
-            host.Content = ParamEditor.BuildColorListEditor(edited, spec.MinLen ?? 1, spec.MaxLen ?? 8, () =>
-            {
-                built = [.. edited];
-                SetParam(spec.Key, built, title);
-            });
+            host.Content = ColourList([.. colours], min, max, title, Changed);
         });
         return host;
+    }
+
+    /// <summary>
+    /// The colours of an effect that uses several, each a round button that opens a colour picker (with "Remove this
+    /// colour" while more than <paramref name="min"/> are left), and "Add a colour" up to <paramref name="max"/>.
+    /// <paramref name="changed"/> gets the new list and whether the buttons must be made again.
+    /// </summary>
+    private static StackPanel ColourList(List<string> colours, int min, int max, string title, Action<List<string>, bool> changed)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        for (var i = 0; i < colours.Count; i++)
+        {
+            var at = i;
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 24, Height = 24, StrokeThickness = 1, Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(UiFactory.Hex(colours[at])) };
+            ThemeBrushes.Bind(dot, Microsoft.UI.Xaml.Shapes.Shape.StrokeProperty, Res.Brush.CardStroke);
+            var button = new Button
+            {
+                Content = dot,
+                Padding = new Thickness(2),
+                CornerRadius = new CornerRadius(16),
+                BorderThickness = new Thickness(2),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            };
+            void Name()
+            {
+                var words = $"{title} {at + 1}: {ColorNames.Describe(colours[at])}";
+                AutomationProperties.SetName(button, words);
+                ToolTipService.SetToolTip(button, words);
+            }
+            Name();
+
+            var picker = new ColorPicker
+            {
+                IsAlphaEnabled = false,
+                IsAlphaSliderVisible = false,
+                IsAlphaTextInputVisible = false,
+                IsMoreButtonVisible = false,
+                IsColorChannelTextInputVisible = false,
+                IsHexInputVisible = true,
+            };
+            var syncing = false;
+            picker.ColorChanged += (_, e) =>
+            {
+                if (syncing)
+                {
+                    return;
+                }
+                colours[at] = ColorUtil.ToHex(e.NewColor.R, e.NewColor.G, e.NewColor.B);
+                dot.Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(UiFactory.Hex(colours[at]));
+                Name();
+                changed(colours, false);
+            };
+            var content = new StackPanel { Spacing = 8 };
+            content.Children.Add(picker);
+            var flyout = new Flyout { Content = content };
+            flyout.Opening += (_, _) =>
+            {
+                syncing = true;
+                picker.Color = UiFactory.Hex(colours[at]);
+                syncing = false;
+            };
+            if (colours.Count > min)
+            {
+                var remove = new Button { Content = "Remove this colour", HorizontalAlignment = HorizontalAlignment.Stretch };
+                remove.Click += (_, _) =>
+                {
+                    flyout.Hide();
+                    colours.RemoveAt(at);
+                    changed(colours, true);
+                };
+                content.Children.Add(remove);
+            }
+            button.Flyout = flyout;
+            panel.Children.Add(button);
+        }
+        if (colours.Count < max)
+        {
+            var add = new Button
+            {
+                Content = new FontIcon { Glyph = Glyphs.Add, FontSize = 12 },
+                Width = 32,
+                Height = 32,
+                Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(16),
+            };
+            AutomationProperties.SetName(add, "Add a colour");
+            ToolTipService.SetToolTip(add, "Add a colour");
+            add.Click += (_, _) =>
+            {
+                var next = QuickColours.Wide.Select(c => c.Hex).FirstOrDefault(h => !colours.Contains(h, StringComparer.OrdinalIgnoreCase)) ?? "#ffffff";
+                colours.Add(next);
+                changed(colours, true);
+            };
+            panel.Children.Add(add);
+        }
+        return panel;
     }
 
     private StackPanel SpeedControl(ParamSpec spec, string title)
@@ -513,7 +649,7 @@ public sealed class LightingEditor : IDisposable
 
     private ComboBox ChoiceControl(ParamSpec spec, string title, IReadOnlyList<string> options)
     {
-        var box = new ComboBox { MinWidth = 160 };
+        var box = new ComboBox { MinWidth = 200 };
         foreach (var o in options)
         {
             box.Items.Add(new ComboBoxItem { Content = EffectWords.Option(o), Tag = o });
@@ -550,7 +686,8 @@ public sealed class LightingEditor : IDisposable
         }
     }
 
-    private EffectSource? Effect => Shown.Source as EffectSource;
+    /// <summary>The effect the devices show, unless another one was just chosen (its settings start from the defaults).</summary>
+    private EffectSource? Effect => Shown.Source is EffectSource e && (!Pending || KeyOf(e) == _pendingKey) ? e : null;
 
     private JsonElement? Param(string key) => Effect is { } e && e.Params.TryGetValue(key, out var v) ? v : null;
 
@@ -571,13 +708,31 @@ public sealed class LightingEditor : IDisposable
     /// <summary>Change one setting of the effect that is playing, keeping the others.</summary>
     private void SetParam(string key, object value, string what)
     {
-        if (_updating || Effect is not { } e)
+        if (_updating)
         {
             return;
         }
-        var p = e.Params.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.Ordinal);
+        Dictionary<string, object?> p;
+        string id;
+        if (Pending && _pendingParams is { } pending && _pendingKey!.StartsWith(EffectPrefix, StringComparison.Ordinal))
+        {
+            p = new Dictionary<string, object?>(pending, StringComparer.Ordinal);
+            id = _pendingKey[EffectPrefix.Length..];
+        }
+        else if (Effect is { } e)
+        {
+            p = e.Params.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.Ordinal);
+            id = e.EffectId;
+        }
+        else
+        {
+            return;
+        }
         p[key] = value;
-        var id = e.EffectId;
+        if (Pending && _pendingParams is not null)
+        {
+            _pendingParams = p;
+        }
         var brightness = Brightness;
         Post(what, (client, ct) => client.SetEffectAsync(_selector, id, p, brightness, wait: false, ct: ct));
     }
@@ -639,6 +794,17 @@ public sealed class LightingEditor : IDisposable
         }
         _lastInput = Stopwatch.GetTimestamp();
         var brightness = (float)(e.NewValue / 100);
+        if (Pending && _pendingKey!.StartsWith(EffectPrefix, StringComparison.Ordinal))
+        {
+            // The devices don't show the chosen look yet: send it again with the new brightness.
+            var id = _pendingKey[EffectPrefix.Length..];
+            var parameters = _pendingParams;
+            var colour = _pendingColour;
+            _throttle.Post(async ct => App.Shell.ReportMutation(colour is not null
+                ? await App.Connection.RequireClient().SetColorAsync(_selector, colour, brightness, wait: false, ct: ct)
+                : await App.Connection.RequireClient().SetEffectAsync(_selector, id, parameters, brightness, wait: false, ct: ct), "Brightness"));
+            return;
+        }
         var looks = _devices.Where(d => IsLit(d) && CanDim(d)).Select(d => (Device: d, d.Source)).ToList();
         _throttle.Post(ct => DimAsync(looks, brightness, ct));
     }
@@ -692,6 +858,7 @@ public sealed class LightingEditor : IDisposable
         catch (OrlumException ex)
         {
             App.Shell.ShowError($"Couldn't start {what}", ex);
+            _pendingKey = null;
             Sync();
         }
     }
