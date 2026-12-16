@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using Orlum.App.Controls;
+using Orlum.App.Views.DevicePanels;
 using Orlum.App.Services;
 using Orlum.Client;
 using Microsoft.UI.Xaml;
@@ -37,7 +38,6 @@ public sealed partial class LightingPage : ShellPage
     private const string ColorTile = "color";
     private const string OffTile = "off";
     private const int TileLights = 24;
-    private static readonly TimeSpan ThrottleInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(800);
 
     // Kept for the app session so the page looks the same when the user comes back.
@@ -94,7 +94,7 @@ public sealed partial class LightingPage : ShellPage
     public LightingPage()
     {
         InitializeComponent();
-        _throttle = new LatestWinsThrottle<Func<CancellationToken, Task>>(ThrottleInterval, (work, ct) => work(ct), OnThrottleError);
+        _throttle = UiThrottle.ReportLightsErrors(DispatcherQueue);
         AutomationProperties.SetName(_gallery, "Style");
         AutomationProperties.SetName(_target, "Change the look of");
         AutomationProperties.SetName(_brightness, "Brightness");
@@ -240,26 +240,14 @@ public sealed partial class LightingPage : ShellPage
         _targetGroup.Items.Add(_targetRow);
         _styleSection.Children.Add(_targetGroup);
 
-        _gallery.ItemContainerStyle = (Style)Application.Current.Resources["LsGalleryTileItemStyle"];
+        _gallery.ItemContainerStyle = (Style)Application.Current.Resources[Res.Style.GalleryTileItem];
         _styleSection.Children.Add(_gallery);
 
         // Colour: quick colours and a custom colour.
         var colours = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (name, hex) in QuickColours)
+        foreach (var (name, hex) in QuickColours.Wide)
         {
-            var b = new Button
-            {
-                Width = 28,
-                Height = 28,
-                Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(14),
-                Background = new SolidColorBrush(Parse(hex)),
-            };
-            ThemeBrushes.Bind(b, Control.BorderBrushProperty, "LsCardStrokeBrush");
-            AutomationProperties.SetName(b, name);
-            ToolTipService.SetToolTip(b, name);
-            b.Click += (_, _) => OnColorPicked(hex);
-            colours.Children.Add(b);
+            colours.Children.Add(UiFactory.FlatSwatch(name, hex, () => OnColorPicked(hex)));
         }
         var custom = ParamEditor.CreateColorSwatchButton(s_color, OnColorPicked);
         AutomationProperties.SetName(custom, "Pick a colour");
@@ -303,9 +291,9 @@ public sealed partial class LightingPage : ShellPage
     /// <summary>The settings column: the chosen look's name, its settings and "Save as scene" (the tiles and the device rows show the look).</summary>
     private void BuildSide()
     {
-        _sideTitle.Style = (Style)Application.Current.Resources["LsSectionTitleTextStyle"];
+        _sideTitle.Style = (Style)Application.Current.Resources[Res.TextStyle.SectionTitle];
         AutomationProperties.SetHeadingLevel(_sideTitle, AutomationHeadingLevel.Level2);
-        _sideCaption.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
+        _sideCaption.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
         var titles = new StackPanel { Spacing = 2, Margin = new Thickness(2, 0, 0, 0) };
         titles.Children.Add(_sideTitle);
         titles.Children.Add(_sideCaption);
@@ -337,7 +325,7 @@ public sealed partial class LightingPage : ShellPage
         foreach (var e in App.Store.Effects.Where(e => e.Id != EffectPreview.StaticId)
                      .OrderBy(e => Array.IndexOf(order, e.Id) is var i and >= 0 ? i : order.Length))
         {
-            var words = DevicePage.StripEffectWords(e.Id);
+            var words = StripEffects.Words(e.Id);
             yield return new Tile(e.Id, words?.Name ?? e.Name, words?.Caption ?? e.Description, e);
         }
         yield return new Tile(OffTile, "Off", "Lights off", null);
@@ -363,18 +351,18 @@ public sealed partial class LightingPage : ShellPage
             var label = new TextBlock
             {
                 Text = tile.Name,
-                Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong],
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 196,
             };
             var caption = new TextBlock
             {
                 Text = tile.Description,
-                Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 196,
             };
-            ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
             AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
             AutomationProperties.SetAccessibilityView(caption, AccessibilityView.Raw);
             var content = new StackPanel { Spacing = 1, Padding = new Thickness(12, 12, 12, 10), Width = 216 };
@@ -463,20 +451,20 @@ public sealed partial class LightingPage : ShellPage
 
         var name = new HyperlinkButton
         {
-            Content = new TextBlock { Text = d.Name, Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis },
+            Content = new TextBlock { Text = d.Name, Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong], TextTrimming = TextTrimming.CharacterEllipsis },
             Padding = new Thickness(0),
         };
         AutomationProperties.SetName(name, $"Open {d.Name}");
         ToolTipService.SetToolTip(name, $"Open the {NavigationModel.KindNoun(d.Kind)} page");
         name.Click += (_, _) => App.Shell.OpenDevice(d, "lighting");
-        var kind = new TextBlock { Text = NavigationModel.KindTitle(d.Kind), Style = (Style)Application.Current.Resources["LsCaptionTextStyle"] };
+        var kind = new TextBlock { Text = NavigationModel.KindTitle(d.Kind), Style = (Style)Application.Current.Resources[Res.TextStyle.Caption] };
         var note = new TextBlock
         {
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
         };
-        ThemeBrushes.Bind(note, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(note, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(name);
         texts.Children.Add(kind);
@@ -487,7 +475,7 @@ public sealed partial class LightingPage : ShellPage
         // as a count of lights, not as the look.
         var look = new TextBlock
         {
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 180,
@@ -497,7 +485,7 @@ public sealed partial class LightingPage : ShellPage
         chipContent.Children.Add(dot);
         chipContent.Children.Add(look);
         var chip = new Border { Child = chipContent, Padding = new Thickness(12, 5, 12, 6), CornerRadius = new CornerRadius(15), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
-        ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(chip, Border.BorderBrushProperty, Res.Brush.CardStroke);
         AutomationProperties.SetAccessibilityView(chip, AccessibilityView.Raw);
         var choose = new Button { Content = "Change", VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(choose, $"Change the look of {d.Name}");
@@ -511,7 +499,7 @@ public sealed partial class LightingPage : ShellPage
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FontIcon { Glyph = NavigationModel.KindGlyph(d.Kind), FontSize = 16 },
         };
-        ThemeBrushes.Bind(icon, Border.BackgroundProperty, "LsInsetBrush");
+        ThemeBrushes.Bind(icon, Border.BackgroundProperty, Res.Brush.Inset);
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
 
         // Icon, name and kind; the current look; Change (per-device mode only); the device's lights switch on the right.
@@ -684,11 +672,11 @@ public sealed partial class LightingPage : ShellPage
         foreach (var item in _gallery.Items.OfType<GridViewItem>())
         {
             var selected = ((Tile)item.Tag).Id == tileId;
-            item.BorderBrush = ThemeBrushes.Resolve(this, selected ? "LsAccentBrush" : "LsCardStrokeBrush");
+            item.BorderBrush = ThemeBrushes.Resolve(this, selected ? Res.Brush.Accent : Res.Brush.CardStroke);
             item.BorderThickness = new Thickness(selected ? 2 : 1);
             if (item.Content is StackPanel { Children: [_, TextBlock label] })
             {
-                label.Style = (Style)Application.Current.Resources[selected ? "LsBodyStrongTextStyle" : "LsBodyTextStyle"];
+                label.Style = (Style)Application.Current.Resources[selected ? Res.TextStyle.BodyStrong : Res.TextStyle.Body];
             }
         }
         if (TileFor(tileId)?.Effect is { } effect && _paramsFor != effect.Id)
@@ -1017,32 +1005,11 @@ public sealed partial class LightingPage : ShellPage
         App.Shell.Announce(on ? "Lights on" : "Lights off");
     }
 
-    private void OnThrottleError(Exception ex)
-    {
-        if (ex is OrlumException le)
-        {
-            DispatcherQueue.TryEnqueue(() => App.Shell.ShowError("Couldn't change the lights", le));
-        }
-    }
 
     // ------------------------------------------------------------------ helpers
 
     private float Brightness => (float)Math.Clamp(_brightness.Value / 100.0, 0, 1);
 
-    private static readonly (string Name, string Hex)[] QuickColours =
-    [
-        ("Warm white", "#fff1dc"),
-        ("Orange", "#ff7a00"),
-        ("Red", "#ff0000"),
-        ("Pink", "#ff3fa4"),
-        ("Purple", "#8a2be2"),
-        ("Blue", "#1f5bff"),
-        ("Teal", "#00c2c7"),
-        ("Green", "#00d04a"),
-    ];
-
-    private static Color Parse(string hex) =>
-        ColorUtil.TryParseHex(hex, out var r, out var g, out var b) ? Color.FromArgb(255, r, g, b) : Microsoft.UI.Colors.White;
 
 
     private sealed partial class PercentFormatter : Microsoft.UI.Xaml.Data.IValueConverter

@@ -12,7 +12,7 @@ namespace Orlum.App.Controls;
 
 /// <summary>
 /// The shared page layout (design D10, D11): a vertical scroll area with the content centred at
-/// <c>LsPageContentMaxWidth</c> (1000 px) and <c>LsPagePadding</c>, the page title (a level-1 heading) with an
+/// <c>OrlumPageContentMaxWidth</c> (1000 px) and <c>OrlumPagePadding</c>, the page title (a level-1 heading) with an
 /// optional subtitle and an optional element on the right (<see cref="HeaderContent"/>: a switch, a device picker),
 /// then <see cref="Body"/>. Every shell page uses it:
 /// <code>
@@ -50,16 +50,16 @@ public sealed partial class PageScaffold : UserControl
     public PageScaffold()
     {
         IsTabStop = false;
-        _title = new TextBlock { Style = (Style)Application.Current.Resources["LsPageTitleTextStyle"], TextWrapping = TextWrapping.Wrap };
+        _title = new TextBlock { Style = (Style)Application.Current.Resources[Res.TextStyle.PageTitle], TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         _subtitle = new TextBlock
         {
-            Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 0),
             Visibility = Visibility.Collapsed,
         };
-        ThemeBrushes.Bind(_subtitle, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(_subtitle, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         _header = new ContentPresenter { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         _body = new ContentPresenter { Margin = new Thickness(0, 20, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
@@ -73,10 +73,10 @@ public sealed partial class PageScaffold : UserControl
         Grid.SetColumn(_header, 1);
         head.Children.Add(_header);
 
-        _maxWidth = (double)Application.Current.Resources["LsPageContentMaxWidth"];
+        _maxWidth = (double)Application.Current.Resources[Res.Layout.PageContentMaxWidth];
         var column = new StackPanel
         {
-            Padding = (Thickness)Application.Current.Resources["LsPagePadding"],
+            Padding = (Thickness)Application.Current.Resources[Res.Layout.PagePadding],
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         column.Children.Add(head);
@@ -102,7 +102,7 @@ public sealed partial class PageScaffold : UserControl
     private readonly StackPanel _column;
     private double _maxWidth;
 
-    /// <summary>Widest the page content grows (default <c>LsPageContentMaxWidth</c>); wide two-column pages raise it.</summary>
+    /// <summary>Widest the page content grows (default <c>OrlumPageContentMaxWidth</c>); wide two-column pages raise it.</summary>
     public double ContentMaxWidth
     {
         get => _maxWidth;

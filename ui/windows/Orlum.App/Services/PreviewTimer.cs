@@ -10,7 +10,7 @@ namespace Orlum.App.Services;
 /// <summary>
 /// The 30 fps light-preview clock (design D7, D11; task 2.4). One instance per preview host (a page or a control):
 /// <code>
-/// _timer = new PreviewTimer(this, t => Art.ZoneColors = DevicePreview.ZoneColors(device, t));
+/// _timer = new PreviewTimer(this, t => { _frame.Render(zones, source, brightness, t); Art.RefreshPreview(); });
 /// _timer.IsAnimated = EffectPreview.IsSourceAnimated(device.Source); // whenever the source changes
 /// _timer.Invalidate();                                                // draw a still frame now
 /// </code>

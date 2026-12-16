@@ -11,6 +11,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.Design", "Orlum.Desig
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App.Tests", "Orlum.App.Tests\Orlum.App.Tests.csproj", "{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App.Core", "Orlum.App.Core\Orlum.App.Core.csproj", "{8D3E5A21-6C4B-4F1A-9B7E-2A5C0D9E4F31}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -33,6 +35,10 @@ Global
 		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.Build.0 = Debug|x64
 		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.ActiveCfg = Release|x64
 		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.Build.0 = Release|x64
+		{8D3E5A21-6C4B-4F1A-9B7E-2A5C0D9E4F31}.Debug|x64.ActiveCfg = Debug|x64
+		{8D3E5A21-6C4B-4F1A-9B7E-2A5C0D9E4F31}.Debug|x64.Build.0 = Debug|x64
+		{8D3E5A21-6C4B-4F1A-9B7E-2A5C0D9E4F31}.Release|x64.ActiveCfg = Release|x64
+		{8D3E5A21-6C4B-4F1A-9B7E-2A5C0D9E4F31}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

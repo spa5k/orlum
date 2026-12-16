@@ -2,23 +2,22 @@
 // Copyright (C) 2026 Orlum contributors
 using System.Text.Json;
 using Orlum.Client;
-using Windows.UI;
 
 namespace Orlum.App.Services;
 
 /// <summary>
 /// Light previews for one device (design D7): renders its desired source with <see cref="EffectPreview"/> over the
 /// device's zones (in daemon zone order, like the daemon's own layout) and splits the frame per zone, for
-/// <c>DeviceArt.ZoneColors</c> and the strip previews. Also describes a source in plain words for screen readers and
+/// the device art and the strip previews. Also describes a source in plain words for screen readers and
 /// summaries. These are approximations, labelled "Preview"; they are not read back from the device.
 /// </summary>
 public static class DevicePreview
 {
     /// <summary>One frame: daemon zone name → one colour per light.</summary>
-    public static Dictionary<string, IReadOnlyList<Color>> ZoneColors(
+    public static Dictionary<string, SrgbColor[]> ZoneFrame(
         IReadOnlyList<ZoneSummary> zones, Source? source, float brightness, double timeSeconds)
     {
-        var result = new Dictionary<string, IReadOnlyList<Color>>(StringComparer.Ordinal);
+        var result = new Dictionary<string, SrgbColor[]>(StringComparer.Ordinal);
         if (zones.Count == 0)
         {
             return result;
@@ -29,11 +28,10 @@ public static class DevicePreview
         foreach (var zone in zones)
         {
             var n = Math.Max(0, zone.LedCount);
-            var colors = new Color[n];
+            var colors = new SrgbColor[n];
             for (var i = 0; i < n && at + i < frame.Length; i++)
             {
-                var c = frame[at + i];
-                colors[i] = Color.FromArgb(255, c.R, c.G, c.B);
+                colors[i] = frame[at + i];
             }
             at += n;
             result[zone.Name] = colors;

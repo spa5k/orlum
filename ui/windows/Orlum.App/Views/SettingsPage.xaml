@@ -147,23 +147,23 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <TextBlock Text="Background service" Style="{StaticResource LsBodyStrongTextStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Background service" Style="{StaticResource OrlumBodyStrongTextStyle}" VerticalAlignment="Center" />
                                     <controls:StatusPill x:Name="ConnectionPill" Text="Disconnected" Kind="Neutral" />
                                 </StackPanel>
                                 <TextBlock
                                     x:Name="LastUpdatedText"
                                     Grid.Column="1"
-                                    Style="{StaticResource LsSmallTextStyle}"
+                                    Style="{StaticResource OrlumSmallTextStyle}"
                                     VerticalAlignment="Center" />
                             </Grid>
 
                             <Grid x:Name="ServiceDetailsGrid" ColumnSpacing="24" RowSpacing="10" />
 
-                            <Border Height="1" Background="{ThemeResource LsDividerBrush}" />
+                            <Border Height="1" Background="{ThemeResource OrlumDividerBrush}" />
 
                             <StackPanel Spacing="8">
                                 <StackPanel Spacing="2">
-                                    <TextBlock Text="Data folder" Style="{StaticResource LsCaptionTextStyle}" />
+                                    <TextBlock Text="Data folder" Style="{StaticResource OrlumCaptionTextStyle}" />
                                     <TextBlock
                                         x:Name="DataDirText"
                                         Text="—"
@@ -173,7 +173,7 @@
                                         IsTextSelectionEnabled="True" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <TextBlock Text="Logs folder" Style="{StaticResource LsCaptionTextStyle}" />
+                                    <TextBlock Text="Logs folder" Style="{StaticResource OrlumCaptionTextStyle}" />
                                     <TextBlock
                                         x:Name="LogDirText"
                                         Text="—"
@@ -194,8 +194,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Connected clients" Style="{StaticResource LsBodyStrongTextStyle}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="ClientsCountText" Grid.Column="1" Text="None" Style="{StaticResource LsCaptionTextStyle}" VerticalAlignment="Center" />
+                                <TextBlock Text="Connected clients" Style="{StaticResource OrlumBodyStrongTextStyle}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ClientsCountText" Grid.Column="1" Text="None" Style="{StaticResource OrlumCaptionTextStyle}" VerticalAlignment="Center" />
                             </Grid>
                             <StackPanel x:Name="ClientsList" Spacing="8" />
                         </StackPanel>
@@ -205,8 +205,8 @@
                     <controls:Card AutomationProperties.Name="Last changes">
                         <StackPanel Spacing="10">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="Last changes" Style="{StaticResource LsBodyStrongTextStyle}" />
-                                <TextBlock Text="Which app, command or AI tool last changed each device." Style="{StaticResource LsCaptionTextStyle}" />
+                                <TextBlock Text="Last changes" Style="{StaticResource OrlumBodyStrongTextStyle}" />
+                                <TextBlock Text="Which app, command or AI tool last changed each device." Style="{StaticResource OrlumCaptionTextStyle}" />
                             </StackPanel>
                             <StackPanel x:Name="ChangesList" Spacing="10" />
                         </StackPanel>
@@ -230,10 +230,10 @@
                             VerticalAlignment="Center"
                             AutomationProperties.AccessibilityView="Raw" />
                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Orlum" Style="{StaticResource LsSectionTitleTextStyle}" />
+                            <TextBlock Text="Orlum" Style="{StaticResource OrlumSectionTitleTextStyle}" />
                             <TextBlock
                                 x:Name="AboutVersionText"
-                                Style="{StaticResource LsCaptionTextStyle}"
+                                Style="{StaticResource OrlumCaptionTextStyle}"
                                 IsTextSelectionEnabled="True" />
                         </StackPanel>
                     </Grid>

@@ -38,7 +38,7 @@ public sealed partial class ColorDots : StackPanel
                 Fill = new SolidColorBrush(c),
                 StrokeThickness = 1,
             };
-            ThemeBrushes.Bind(dot, Shape.StrokeProperty, "LsLedStrokeBrush");
+            ThemeBrushes.Bind(dot, Shape.StrokeProperty, Res.Brush.LedStroke);
             Children.Add(dot);
         }
         Visibility = colors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -94,9 +94,9 @@ public sealed partial class SceneSwitcher : Button
         ActualThemeChanged += (_, _) => ApplyChrome();
         AccessKey = "S";
 
-        _caption.Style = (Style)Application.Current.Resources["LsSmallTextStyle"];
-        ThemeBrushes.Bind(_caption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
-        _name.Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"];
+        _caption.Style = (Style)Application.Current.Resources[Res.TextStyle.Small];
+        ThemeBrushes.Bind(_caption, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        _name.Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong];
         _texts.Children.Add(_caption);
         _texts.Children.Add(_name);
         _texts.Children.Add(_dots);
@@ -121,7 +121,7 @@ public sealed partial class SceneSwitcher : Button
         Content = grid;
 
         var panel = new StackPanel { Spacing = 4 };
-        var heading = new TextBlock { Text = "Switch scene", Style = (Style)Application.Current.Resources["LsLabelTextStyle"], Margin = new Thickness(12, 4, 12, 4) };
+        var heading = new TextBlock { Text = "Switch scene", Style = (Style)Application.Current.Resources[Res.TextStyle.Label], Margin = new Thickness(12, 4, 12, 4) };
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
         panel.Children.Add(heading);
         AutomationProperties.SetName(_list, "Scenes");
@@ -137,7 +137,7 @@ public sealed partial class SceneSwitcher : Button
         };
         panel.Children.Add(_list);
         var divider = new Border { Height = 1, Margin = new Thickness(0, 4, 0, 4) };
-        ThemeBrushes.Bind(divider, Border.BackgroundProperty, "LsDividerBrush");
+        ThemeBrushes.Bind(divider, Border.BackgroundProperty, Res.Brush.Divider);
         panel.Children.Add(divider);
         panel.Children.Add(_actions);
         _flyout.Content = panel;
@@ -156,8 +156,8 @@ public sealed partial class SceneSwitcher : Button
 
     private void ApplyChrome()
     {
-        Background = IsCompact ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : ThemeBrushes.Resolve(this, "LsCardBrush");
-        BorderBrush = ThemeBrushes.Resolve(this, "LsCardStrokeBrush");
+        Background = IsCompact ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : ThemeBrushes.Resolve(this, Res.Brush.Card);
+        BorderBrush = ThemeBrushes.Resolve(this, Res.Brush.CardStroke);
         BorderThickness = IsCompact ? new Thickness(0) : new Thickness(1);
     }
 
@@ -302,12 +302,12 @@ public sealed partial class SceneSwitcher : Button
             var isCurrent = scene.Name == current;
             var name = SceneService.DisplayName(scene);
             var check = new FontIcon { Glyph = Glyphs.Check, FontSize = 12, Opacity = isCurrent ? 1 : 0 };
-            ThemeBrushes.Bind(check, IconElement.ForegroundProperty, "LsAccentTextBrush");
+            ThemeBrushes.Bind(check, IconElement.ForegroundProperty, Res.Brush.AccentText);
             var icon = new FontIcon { Glyph = SceneService.Glyph(scene.Icon), FontSize = 16 };
             var dots = new ColorDots();
             dots.SetColors(SceneService.PreviewColors(scene));
             var label = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            label.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources[isCurrent ? "LsBodyStrongTextStyle" : "LsBodyTextStyle"] });
+            label.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources[isCurrent ? Res.TextStyle.BodyStrong : Res.TextStyle.Body] });
             label.Children.Add(dots);
             var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 4, 0, 4) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -339,7 +339,7 @@ public sealed partial class SceneSwitcher : Button
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 260,
                 Margin = new Thickness(12, 0, 12, 8),
-                Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             });
             _actions.Children.Add(ActionButton("Create starter scenes", Glyphs.Add, OnCreateStarter));
         }
@@ -465,34 +465,8 @@ public sealed partial class SceneSwitcher : Button
     }
 
     /// <summary>Ask for a scene name; null when cancelled.</summary>
-    private async Task<string?> AskSceneNameAsync()
-    {
-        var box = new TextBox { PlaceholderText = "For example: Movie night", MaxLength = 48 };
-        AutomationProperties.SetName(box, "Scene name");
-        var hint = new TextBlock
-        {
-            Text = "Saves how all your lights look right now.",
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
-        };
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(hint);
-        content.Children.Add(box);
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Save current lighting as a scene",
-            Content = content,
-            PrimaryButtonText = "Save",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = false,
-            RequestedTheme = ActualTheme,
-        };
-        box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
-        var result = await dialog.ShowAsync();
-        return result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text) ? box.Text.Trim() : null;
-    }
+    private Task<string?> AskSceneNameAsync() =>
+        SceneNameDialog.AskAsync(this, "Save current lighting as a scene", "Saves how all your lights look right now.", "", "Save", withHeader: false);
 
     private void SetBusy(bool busy)
     {

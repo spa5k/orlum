@@ -38,12 +38,12 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="32" Height="32" CornerRadius="6" Background="{ThemeResource LsInsetBrush}" VerticalAlignment="Center">
-                        <FontIcon Glyph="{x:Bind Icon}" FontSize="15" Foreground="{ThemeResource LsTextSecondaryBrush}" />
+                    <Border Width="32" Height="32" CornerRadius="6" Background="{ThemeResource OrlumInsetBrush}" VerticalAlignment="Center">
+                        <FontIcon Glyph="{x:Bind Icon}" FontSize="15" Foreground="{ThemeResource OrlumTextSecondaryBrush}" />
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource LsBodyTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind HasSubtitle}" Style="{StaticResource LsCaptionTextStyle}"
+                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource OrlumBodyTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind HasSubtitle}" Style="{StaticResource OrlumCaptionTextStyle}"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Grid>

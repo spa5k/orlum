@@ -11,6 +11,7 @@ namespace Orlum.Client;
 /// LocalSystem. A standard user cannot open a SYSTEM process's token, so in that case the server pid
 /// must equal the pid of the running <c>Orlum</c> service whose configured account is LocalSystem.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public static class PipeTrust
 {
     /// <summary>
