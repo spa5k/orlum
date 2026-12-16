@@ -43,7 +43,8 @@ public sealed class LightingEditorOptions
 /// <param name="IsCurrent">True while the device shows this look.</param>
 /// <param name="Choose">The user picked it.</param>
 /// <param name="Rows">Rows shown in the expander while it is current; none when null.</param>
-public sealed record LightingChoice(string Name, string Caption, Func<bool> IsCurrent, Action Choose, Func<IReadOnlyList<FrameworkElement>>? Rows = null);
+/// <param name="Leave">The user picked another entry of the list.</param>
+public sealed record LightingChoice(string Name, string Caption, Func<bool> IsCurrent, Action Choose, Func<IReadOnlyList<FrameworkElement>>? Rows = null, Action? Leave = null);
 
 /// <summary>
 /// The lighting settings of one device, or of several at once, the way Windows' Dynamic Lighting page has them: a
@@ -187,7 +188,10 @@ public sealed class LightingEditor : IDisposable
                 _rowsFor = key;
                 _sync.Clear();
                 // A new list: the expander doesn't follow changes inside the one it has.
-                _effectRow.Items = Rows(key);
+                var rows = Rows(key);
+                _effectRow.Items = rows;
+                // Nothing to show under it (lights off, a built-in effect): no empty box.
+                _effectRow.IsExpanded = rows.Count > 0;
             }
             foreach (var sync in _sync)
             {
@@ -317,6 +321,7 @@ public sealed class LightingEditor : IDisposable
             Sync();
             return;
         }
+        _options.Custom?.Leave?.Invoke();
         var brightness = Brightness;
         if (key.StartsWith(ModePrefix, StringComparison.Ordinal))
         {

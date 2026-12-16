@@ -44,6 +44,13 @@ public sealed partial class DeviceHeader : UserControl
         grid.Children.Add(words);
         grid.Children.Add(_facts);
         grid.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
+        // Without the picture the words start at the edge, not after an empty column.
+        Art.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+        {
+            var shown = Art.Visibility == Visibility.Visible;
+            Grid.SetColumn(words, shown ? 1 : 0);
+            Grid.SetColumnSpan(words, shown ? 1 : 2);
+        });
         Arrange(1000);
         Content = grid;
     }
