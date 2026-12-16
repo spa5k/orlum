@@ -71,25 +71,29 @@ public static class SearchIndex
         [NavKeys.Scenes] = ["profiles", "presets", "moods", "saved lighting"],
         [NavKeys.Devices] = ["hardware", "peripherals", "my devices", "connected"],
         [NavKeys.Health] = ["temperature", "processor", "cpu", "memory", "load", "usage", "sensors", "readings", "health", "fans", "cooling"],
-        [NavKeys.AddDevice] = ["help", "missing device", "not listed", "support", "rescan", "look again", "problems"],
+        [NavKeys.AddDevice] = ["help", "new device", "support", "problems"],
         [NavKeys.Settings] = ["options", "preferences", "theme", "dark mode", "start with windows", "tray", "notifications", "about", "version"],
     };
 
     /// <summary>Sections of the fixed pages: (page key, section key, title, synonyms). A missing key falls back to a title match.</summary>
     private static readonly (string Page, string Section, string Title, string[] Synonyms)[] FixedSections =
     [
-        (NavKeys.Lighting, "effects", "Style", ["effects", "rainbow", "breathing", "colour", "color", "rgb", "brightness"]),
+        (NavKeys.Lighting, "effects", "Effects", ["style", "rainbow", "breathing", "colour", "color", "rgb", "brightness"]),
         (NavKeys.Lighting, "devices", "Devices with lights", ["sync", "per device", "lights on", "lights off"]),
         (NavKeys.Scenes, "scenes", "Your scenes", ["profiles", "reorder", "rename", "starter scenes", "new scene"]),
-        (NavKeys.Settings, "theme", "Theme", ["dark mode", "light mode", "appearance", "colours of the app"]),
+        (NavKeys.Settings, "theme", "App theme", ["dark mode", "light mode", "appearance", "colours of the app", "theme"]),
         (NavKeys.Settings, "startup", "Start with Windows", ["autostart", "startup", "launch at sign in", "start minimised"]),
         (NavKeys.Settings, "tray", "Keep running in the tray", ["tray", "close", "background", "notification area"]),
-        (NavKeys.Settings, "notifications", "Notifications", ["alerts", "low battery", "disconnected", "toasts"]),
-        (NavKeys.Settings, "service", "Service & diagnostics", ["service", "daemon", "diagnostics", "logs", "who changed my lights"]),
-        (NavKeys.Settings, "about", "About", ["version", "licence", "license", "credits", "artwork"]),
-        (NavKeys.AddDevice, "look-again", "Look again", ["rescan", "scan", "refresh", "detect", "find devices"]),
-        (NavKeys.AddDevice, "not-listed", "My device isn't listed", ["missing", "not found", "unsupported", "add support"]),
-        (NavKeys.AddDevice, "conflicts", "Other lighting apps", ["conflicts", "openrgb", "vendor app", "other software"]),
+        (NavKeys.Settings, "notifications", "Notifications", ["alerts", "toasts"]),
+        (NavKeys.Settings, "notifications", "Low battery notification", ["battery warning", "alerts"]),
+        (NavKeys.Settings, "notifications", "Device disconnected notification", ["unplugged", "out of range", "alerts"]),
+        (NavKeys.Settings, "about", "About Orlum", ["version", "licence", "license", "source code"]),
+        (NavKeys.Settings, "about", "Picture credits", ["artwork", "credits", "images", "attribution"]),
+        (NavKeys.Settings, "service", "Service & diagnostics", ["service", "daemon", "diagnostics", "logs", "pipe", "who changed my lights", "warnings"]),
+        (NavKeys.AddDevice, "scan", "Look for devices", ["rescan", "scan", "refresh", "detect", "find devices", "look again"]),
+        (NavKeys.AddDevice, "not-listed", "My device isn't listed", ["not listed", "missing", "not found", "unsupported", "add support"]),
+        (NavKeys.AddDevice, "conflicts", "Other apps getting in the way", ["conflicts", "openrgb", "vendor app", "other software", "other lighting apps"]),
+        (NavKeys.AddDevice, "troubleshooting", "Troubleshooting", ["problems", "not working", "help"]),
     ];
 
     /// <summary>Synonyms for a device page section key.</summary>
@@ -210,7 +214,7 @@ public static class SearchIndex
             // The System page draws its own cards; offer each reading by name on that page.
             foreach (var spec in App.Properties.GetSpecs(d.Id).Where(s => App.Properties.GetEntry(d.Id, s.Id) is { HasValue: true }))
             {
-                items.Add(new SearchItem(spec.Label, context, PropertySynonyms(spec.Id), new NavRequest(pageKey), SearchKind.Setting));
+                items.Add(new SearchItem(spec.Label, context, PropertySynonyms(spec.Id), new NavRequest(pageKey, Section: HealthSection(spec.Id)), SearchKind.Setting));
             }
             return;
         }
@@ -227,18 +231,30 @@ public static class SearchIndex
             }
             foreach (var (key, title, specs) in SplitSection(section, d.Kind))
             {
-                items.Add(new SearchItem(title, context, SectionSynonyms(key), new NavRequest(pageKey, deviceId, key), DeviceName: device));
+                // A section named after its main setting ("Hear my voice") is that setting: it stays when settings win.
+                var isSetting = specs.Any(spec => string.Equals(PropertySections.Describe(spec, d.Kind).Title, title, StringComparison.OrdinalIgnoreCase));
+                items.Add(new SearchItem(title, context, SectionSynonyms(key), new NavRequest(pageKey, deviceId, key),
+                    isSetting ? SearchKind.Setting : SearchKind.Section, DeviceName: device));
                 foreach (var spec in specs)
                 {
-                    if (!string.Equals(spec.Label, title, StringComparison.OrdinalIgnoreCase))
+                    // The words the page uses for the setting ("Go to sleep when not used"), with the service's label as a synonym.
+                    var label = PropertySections.Describe(spec, d.Kind).Title;
+                    if (!string.Equals(label, title, StringComparison.OrdinalIgnoreCase))
                     {
-                        items.Add(new SearchItem(spec.Label, context, PropertySynonyms(spec.Id), new NavRequest(pageKey, deviceId, key),
+                        items.Add(new SearchItem(label, context, [.. PropertySynonyms(spec.Id), spec.Label], new NavRequest(pageKey, deviceId, key),
                             SearchKind.Setting, DeviceName: device));
                     }
                 }
             }
         }
     }
+
+    /// <summary>The System page section that shows a reading (null: the top of the page).</summary>
+    private static string? HealthSection(string id) =>
+        id.StartsWith("temp.", StringComparison.Ordinal) ? "temperatures"
+        : id.StartsWith("load.", StringComparison.Ordinal) ? "load"
+        : id.StartsWith("fan.", StringComparison.Ordinal) ? "fans"
+        : null;
 
     /// <summary>The page sections a planner section becomes (Audio splits like <c>PropertySections</c> does).</summary>
     private static IEnumerable<(string Key, string Title, IReadOnlyList<PropertySpec> Specs)> SplitSection(DevicePageSection section, string deviceKind)
@@ -279,7 +295,10 @@ public static class SearchIndex
             }
         }
         var ordered = scored.OrderBy(s => s.Score).ThenBy(s => s.Index).Select(s => s.Item).ToList();
+        // A section and a setting in it lead to the same place: keep the setting ("Pointer speed", not "Pointer").
+        var settingTargets = ordered.Where(i => i.Kind == SearchKind.Setting).Select(i => i.Target).ToHashSet();
         return ordered
+            .Where(i => i.Kind != SearchKind.Section || i.Target.Section is null || !settingTargets.Contains(i.Target))
             .DistinctBy(i => i.ToString(), StringComparer.OrdinalIgnoreCase)
             .Take(max)
             .ToList();

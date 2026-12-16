@@ -3,13 +3,20 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Orlum.App.Services;
 using Orlum.Client;
 
 namespace Orlum.App.ViewModels;
 
-/// <summary>State of the Disconnected page, derived from <see cref="Services.ConnectionService"/>.</summary>
+/// <summary>
+/// State of the "service not available" view, from <see cref="ConnectionService"/>: what is true in plain words
+/// (<see cref="ServiceProblem.Describe"/>, where the cases live and are tested), the one button that fixes it, and the
+/// technical text for "Details". The view goes away by itself when the connection comes back.
+/// </summary>
 public sealed partial class DisconnectedViewModel : ViewModelBase
 {
+    private ServiceProblem _problem = ServiceProblem.Describe(null, null, null, null);
+
     public DisconnectedViewModel()
     {
         Connection.PropertyChanged += OnConnectionChanged;
@@ -20,71 +27,72 @@ public sealed partial class DisconnectedViewModel : ViewModelBase
     public partial string Title { get; private set; } = "";
 
     [ObservableProperty]
-    public partial string Explanation { get; private set; } = "";
+    public partial string Message { get; private set; } = "";
+
+    /// <summary>Still waiting (connecting, starting, busy): a progress ring instead of the warning icon.</summary>
+    [ObservableProperty]
+    public partial bool IsWaiting { get; private set; }
 
     [ObservableProperty]
-    public partial string ErrorCode { get; private set; } = "";
+    public partial string? ActionLabel { get; private set; }
 
     [ObservableProperty]
-    public partial string ErrorMessage { get; private set; } = "";
+    public partial bool HasAction { get; private set; }
+
+    /// <summary>Code, message, hint and pipe of the last error, for "Details".</summary>
+    [ObservableProperty]
+    public partial string Details { get; private set; } = "";
 
     [ObservableProperty]
-    public partial string? ErrorHint { get; private set; }
+    public partial bool HasDetails { get; private set; }
 
-    [ObservableProperty]
-    public partial bool HasError { get; private set; }
-
-    [ObservableProperty]
-    public partial bool IsUntrusted { get; private set; }
-
-    [ObservableProperty]
-    public partial bool IsConnecting { get; private set; }
-
-    [ObservableProperty]
-    public partial string RetryText { get; private set; } = "";
-
-    /// <summary>Shown under the title when running against a test instance.</summary>
-    public string? InstanceText => Connection.Instance is { } i ? $"Test instance \"{i}\" (pipe {PipeName.For(i)})" : null;
-
+    /// <summary>Try now instead of waiting for the next automatic attempt (always allowed: it only wakes the loop).</summary>
     [RelayCommand]
     private void Retry() => Connection.RetryNow();
 
-    private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e) => Update();
+    /// <summary>The fix button: start or restart the service, or open the download page.</summary>
+    [RelayCommand]
+    private void Act()
+    {
+        switch (_problem.Action)
+        {
+            case ServiceProblemAction.StartService:
+            case ServiceProblemAction.RestartService:
+                if (ServiceControl.TryStart(_problem.Action == ServiceProblemAction.RestartService))
+                {
+                    Connection.RetryNow();
+                }
+                break;
+            case ServiceProblemAction.GetOrlum:
+                _ = Windows.System.Launcher.LaunchUriAsync(new Uri(ServiceControl.DownloadUrl));
+                break;
+        }
+    }
+
+    private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ConnectionService.LastError) or nameof(ConnectionService.IsConnecting) or nameof(ConnectionService.IsConnected))
+        {
+            Update();
+        }
+    }
 
     private void Update()
     {
         var err = Connection.LastError;
-        IsConnecting = Connection.IsConnecting;
-        HasError = err is not null;
-        IsUntrusted = err?.IsUntrustedServer == true;
-        ErrorCode = err is null ? "" : err.Reason is null ? err.Code : $"{err.Code} ({err.Reason})";
-        ErrorMessage = err?.Message ?? "";
-        ErrorHint = err?.Hint;
-
-        if (err is null)
+        var instance = Connection.Instance;
+        ServiceStateKind? state = null;
+        if (err is { IsDaemonUnavailable: true } && instance is null && OperatingSystem.IsWindows())
         {
-            Title = "Connecting to Orlum…";
-            Explanation = "Looking for the Orlum service.";
+            state = ServiceQuery.QueryService().Kind;
         }
-        else if (IsUntrusted)
-        {
-            Title = "Untrusted Orlum service";
-            Explanation = "The program answering on the Orlum pipe is not the Orlum service or your own "
-                + "daemon, so Orlum refused to talk to it. Stop that program and start the real service with "
-                + "`orlumd start` from an elevated prompt.";
-        }
-        else
-        {
-            Title = "The Orlum service is not available";
-            Explanation = Connection.Instance is null
-                ? "Orlum needs its background service to control your lights. If it is not installed yet, run "
-                  + "`orlumd install` from an elevated (administrator) prompt. If it is installed, start it "
-                  + "with `orlumd start`."
-                : $"No daemon is serving the test instance \"{Connection.Instance}\". Start one with "
-                  + $"`orlumd run --virtual` and ORLUM_INSTANCE={Connection.Instance}.";
-        }
-        RetryText = IsConnecting
-            ? "Connecting…"
-            : $"Retrying automatically in {Math.Max(1, (int)Connection.RetryDelay.TotalSeconds)} s.";
+        _problem = ServiceProblem.Describe(err?.Code, err?.Reason, instance, state);
+        Title = _problem.Title;
+        Message = _problem.Message;
+        IsWaiting = _problem.IsWaiting;
+        ActionLabel = _problem.ActionLabel;
+        HasAction = _problem.ActionLabel is not null;
+        HasDetails = err is not null;
+        Details = err is null ? "" : ServiceProblem.Details(err.Code, err.Reason, err.Message, err.Hint, PipeName.For(instance));
     }
 }

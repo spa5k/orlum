@@ -19,7 +19,7 @@ namespace Orlum.App;
 
 /// <summary>
 /// The shell: Mica, title bar, a short sidebar (<see cref="NavigationModel"/>) with search on top, page messages, and
-/// the Disconnected page while the service is unavailable. Available to pages as <see cref="App.Shell"/>:
+/// the Disconnected page in place of the page while the service is unavailable. Available to pages as <see cref="App.Shell"/>:
 /// <list type="bullet">
 /// <item><see cref="NavigateTo"/>: open a page by key, optionally one device on it and a section.</item>
 /// <item><see cref="ShowMessage"/> / <see cref="ShowError"/> / <see cref="ReportMutation"/>: an InfoBar over the
@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
     private readonly HashSet<DeviceItem> _watchedDevices = [];
     private bool _syncingSelection;
     private bool _wasConnected;
+    private bool _closed;
 
     public MainWindow()
     {
@@ -72,6 +73,8 @@ public sealed partial class MainWindow : Window
                 UpdateWindowVisible();
             }
         };
+        // After Close the window still raises Activated (deactivated), but its AppWindow is gone and throws.
+        Closed += (_, _) => _closed = true;
         VisibilityChanged += (_, _) => UpdateWindowVisible();
         Activated += (_, _) => UpdateWindowVisible();
 
@@ -265,6 +268,7 @@ public sealed partial class MainWindow : Window
 
         Reconcile(NavView.MenuItems, menu);
         Reconcile(NavView.FooterMenuItems, footer);
+        PauseSidebar();
         SyncSelection();
     }
 
@@ -431,6 +435,10 @@ public sealed partial class MainWindow : Window
 
     private void UpdateWindowVisible()
     {
+        if (_closed)
+        {
+            return;
+        }
         var minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
         App.SetWindowVisible(AppWindow.IsVisible && !minimized);
     }
@@ -448,13 +456,27 @@ public sealed partial class MainWindow : Window
     private void UpdateConnectionState()
     {
         var c = App.Connection;
-        NavView.Visibility = c.IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        var shown = c.IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        ContentFrame.Visibility = shown;
+        MessagesPanel.Visibility = shown;
         DisconnectedView.Visibility = c.IsConnected ? Visibility.Collapsed : Visibility.Visible;
+        PauseSidebar();
 
         if (c.IsConnected != _wasConnected)
         {
             _wasConnected = c.IsConnected;
             Announce(c.IsConnected ? "Connected to the Orlum service" : "Lost the connection to the Orlum service");
+        }
+    }
+
+    /// <summary>While the service is unavailable the sidebar stays in place, its items and search paused.</summary>
+    private void PauseSidebar()
+    {
+        var enabled = App.Connection.IsConnected;
+        SearchBox.IsEnabled = enabled;
+        foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
+        {
+            item.IsEnabled = enabled;
         }
     }
 
