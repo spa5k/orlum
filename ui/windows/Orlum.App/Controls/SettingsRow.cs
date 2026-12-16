@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace Orlum.App.Controls;
 
@@ -76,7 +77,8 @@ public partial class SettingsRow : SettingsCard
     /// <summary>Give a row's control the row's title, unless the page named it already.</summary>
     internal static void LabelControl(object? content, string title, string description, DependencyObject owner)
     {
-        if (title.Length == 0 || content is not Control control
+        // A button with words on it already says what it does.
+        if (title.Length == 0 || content is not Control control || content is ButtonBase { Content: string }
             || !(string.IsNullOrEmpty(AutomationProperties.GetName(control)) || ReferenceEquals(control.ReadLocalValue(LabelOwnerProperty), owner)))
         {
             return;
