@@ -97,7 +97,8 @@ public static class DeviceListWording
     }
 
     /// <summary>The result of looking again, in one sentence.</summary>
-    public static string RescanResult(int added, int opening, int removed, int total)
+    /// <param name="needsHelp">How many devices need the person's help; "everything is listed" isn't said then.</param>
+    public static string RescanResult(int added, int opening, int removed, int total, int needsHelp = 0)
     {
         var parts = new List<string>();
         if (added > 0)
@@ -114,7 +115,7 @@ public static class DeviceListWording
         }
         if (parts.Count == 0)
         {
-            return total == 0 ? "Nothing new was found." : "Nothing new was found. Everything connected is listed.";
+            return total == 0 || needsHelp > 0 ? "Nothing new was found." : "Nothing new was found. Everything connected is listed.";
         }
         var text = string.Join(", ", parts);
         return $"{char.ToUpperInvariant(text[0])}{text[1..]}.";

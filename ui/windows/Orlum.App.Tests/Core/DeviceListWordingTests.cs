@@ -96,6 +96,10 @@ public sealed class DeviceListWordingTests
     public void RescanResultIsOneSentence(int added, int opening, int removed, int total, string expected) =>
         Assert.Equal(expected, DeviceListWording.RescanResult(added, opening, removed, total));
 
+    [Fact]
+    public void RescanResultDoesNotSayAllIsWellWhenSomethingNeedsHelp() =>
+        Assert.Equal("Nothing new was found.", DeviceListWording.RescanResult(0, 0, 0, 2, needsHelp: 1));
+
     [Theory]
     [InlineData(0, "No devices found yet")]
     [InlineData(1, "Found 1 device")]
