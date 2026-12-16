@@ -61,6 +61,9 @@ public sealed partial class DeviceHeader : UserControl
     /// <summary>What the device is ("Keyboard").</summary>
     public string Title { get => _title.Text; set => _title.Text = value; }
 
+    /// <summary>Show the battery fact; false when the page leads with the battery itself.</summary>
+    public bool ShowBattery { get; set; } = true;
+
     /// <summary>Who made it, or another short line; hidden when null.</summary>
     public string? Caption
     {
@@ -111,7 +114,7 @@ public sealed partial class DeviceHeader : UserControl
         var battery = App.Properties.GetEntry(id, PropertyIds.BatteryLevel);
         var charging = App.Properties.GetEntry(id, PropertyIds.BatteryCharging)?.BoolValue == true;
         SetFact("battery", BatteryGlyph(battery?.NumberValue, charging), "Battery",
-            battery is null ? null : battery.Reading is { } reading ? reading + (charging ? ", charging" : "") : "Not known yet",
+            battery is null || !ShowBattery ? null : battery.Reading is { } reading ? reading + (charging ? ", charging" : "") : "Not known yet",
             battery?.NumberValue is < 15 && !charging ? StatusKind.Warning : StatusKind.Neutral);
 
         SetFact("lights", Glyphs.Lighting, "Lights",

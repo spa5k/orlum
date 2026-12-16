@@ -255,11 +255,7 @@ public static class SearchIndex
         {
             yield return ("sidetone", "Hear my voice", sidetone);
         }
-        if (eq.Count > 0)
-        {
-            // Bands are found through the section's synonyms; listing ten "Band" rows would crowd the results.
-            yield return ("equalizer", "Equalizer", eq.Where(p => p.Id == PropertyIds.AudioEqPreset).ToList());
-        }
+        // The equalizer is not shown on the sound devices' pages, so search doesn't offer it either.
         if (rest.Count > 0)
         {
             yield return ("audio", "Sound", rest);

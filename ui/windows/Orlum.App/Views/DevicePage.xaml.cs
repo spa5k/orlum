@@ -329,6 +329,7 @@ public sealed partial class DevicePage : ShellPage
         var picture = controls && _panel?.ShowsPicture == true;
         Header.Visibility = Visibility.Visible;
         Header.Art.Visibility = !controls || _panel?.ShowsHeaderPicture != false ? Visibility.Visible : Visibility.Collapsed;
+        Header.ShowBattery = !controls || _panel?.ShowsHeaderBattery != false;
         PictureCard.Visibility = picture ? Visibility.Visible : Visibility.Collapsed;
         Art.ShowCallouts = picture;
         Art.ArtHeight = _panel?.PictureHeight ?? 260;
