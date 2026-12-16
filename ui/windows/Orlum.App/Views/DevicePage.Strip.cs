@@ -291,7 +291,7 @@ public sealed partial class DevicePage
             SolidTile or EffectPreview.StaticId => Params(("color", "#1f5bff")),
             EffectPreview.BreathingId => Params(("color", "#1f5bff"), ("period_s", 4.0)),
             EffectPreview.SpectrumCycleId => Params(("period_s", 10.0)),
-            EffectPreview.GradientId => Params(("colors", new[] { "#1f5bff", "#ff7a00" })),
+            EffectPreview.GradientId => Params(("colors", DefaultGradientColours)),
             _ => null,
         };
         // Breathing at mid-fade, the colour cycle on purple: frames that say what the effect does.
@@ -299,6 +299,8 @@ public sealed partial class DevicePage
         var id = effectId == SolidTile ? EffectPreview.StaticId : effectId;
         return EffectPreview.RenderEffect(id, p, positions, t).Select(c => Windows.UI.Color.FromArgb(255, c.R, c.G, c.B)).ToList();
     }
+
+    private static readonly string[] DefaultGradientColours = ["#1f5bff", "#ff7a00"];
 
     private static Dictionary<string, JsonElement> Params(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value), StringComparer.Ordinal);
@@ -342,17 +344,17 @@ public sealed partial class DevicePage
         if (key.StartsWith("mode:", StringComparison.Ordinal))
         {
             var mode = key[5..];
-            _ = Run(async ct => await App.Connection.RequireClient().SetModeAsync(id, mode, ct: ct), name);
+            Run(async ct => await App.Connection.RequireClient().SetModeAsync(id, mode, ct: ct), name).SafeFireAndForget("Strip lighting");
         }
         else if (key == SolidTile)
         {
             var colour = StripColour();
-            _ = Run(async ct => await App.Connection.RequireClient().SetColorAsync(id, colour, brightness, wait: false, ct: ct), name);
+            Run(async ct => await App.Connection.RequireClient().SetColorAsync(id, colour, brightness, wait: false, ct: ct), name).SafeFireAndForget("Strip lighting");
         }
         else
         {
             var p = DefaultStripParams(key);
-            _ = Run(async ct => await App.Connection.RequireClient().SetEffectAsync(id, key, p, brightness, wait: false, ct: ct), name);
+            Run(async ct => await App.Connection.RequireClient().SetEffectAsync(id, key, p, brightness, wait: false, ct: ct), name).SafeFireAndForget("Strip lighting");
         }
         App.Shell.Announce($"Strip lights: {name}");
     }

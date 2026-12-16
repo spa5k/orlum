@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -40,6 +41,7 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
 
     private readonly NamedPipeClientStream _pipe;
     private readonly TimeSpan _requestTimeout;
+    [SuppressMessage("Usage", "CA2213", Justification = "SemaphoreSlim owns no OS handle unless AvailableWaitHandle is used; disposing it would make an in-flight CallRawAsync's Release() throw ObjectDisposedException.")]
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
     private readonly CancellationTokenSource _cts = new();
@@ -96,7 +98,8 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
         var client = new OrlumClient(pipe, options.Instance, options.RequestTimeout);
         try
         {
-            client._reader = Task.Run(client.ReaderLoopAsync);
+            // The reader outlives this connect call, so it must not stop when the caller's token fires.
+            client._reader = Task.Run(client.ReaderLoopAsync, CancellationToken.None);
             client.Hello = await client.CallAsync<HelloResult>("daemon.hello",
                 new HelloParams(ProtocolVersion, new HelloClient(options.ClientName, options.ClientKind)), ct).ConfigureAwait(false);
             return client;
@@ -115,25 +118,26 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            var handle = Native.CreateFileW(name, Native.GENERIC_READ | Native.GENERIC_WRITE, 0, IntPtr.Zero, Native.OPEN_EXISTING,
+            using var handle = Native.CreateFileW(name, Native.GENERIC_READ | Native.GENERIC_WRITE, 0, IntPtr.Zero, Native.OPEN_EXISTING,
                 Native.FILE_FLAG_OVERLAPPED | Native.SECURITY_SQOS_PRESENT | Native.SECURITY_IDENTIFICATION, IntPtr.Zero);
             if (!handle.IsInvalid)
             {
-                var pipeHandle = new SafePipeHandle(handle.DangerousGetHandle(), ownsHandle: true);
-                handle.SetHandleAsInvalid(); // ownership moved to pipeHandle
+                SafePipeHandle? pipeHandle = null;
                 try
                 {
+                    pipeHandle = new SafePipeHandle(handle.DangerousGetHandle(), ownsHandle: true);
+                    handle.SetHandleAsInvalid(); // ownership moved to pipeHandle
                     PipeTrust.Verify(pipeHandle, instance);
+                    var stream = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, pipeHandle);
+                    pipeHandle = null; // ownership moved to stream
+                    return stream;
                 }
-                catch
+                finally
                 {
-                    pipeHandle.Dispose(); // close without sending anything
-                    throw;
+                    pipeHandle?.Dispose(); // verification failed: close without sending anything
                 }
-                return new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, pipeHandle);
             }
             var err = Marshal.GetLastPInvokeError();
-            handle.Dispose();
             switch (err)
             {
                 case Native.ERROR_PIPE_BUSY:

@@ -24,7 +24,7 @@ public sealed record NotificationSettings
     public bool LowBattery { get; init; } = true;
 
     /// <summary>Notify when a connected device disconnects (default: false).</summary>
-    public bool DeviceDisconnected { get; init; } = false;
+    public bool DeviceDisconnected { get; init; }
 }
 
 /// <summary>One device's lighting source and brightness remembered before the master switch turns lights off.</summary>

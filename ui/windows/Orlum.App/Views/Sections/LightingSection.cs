@@ -124,7 +124,7 @@ public sealed class LightingSection : IDisposable
             }
             _effects.SelectionChanged += (_, _) => OnEffectSelected();
             var apply = new Button { Content = "Use this effect", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-            apply.Click += async (_, _) => await ApplyEffectAsync();
+            apply.Click += (_, _) => ApplyEffectAsync().SafeFireAndForget("ApplyEffect");
             var effectPanel = new StackPanel { Spacing = 12 };
             effectPanel.Children.Add(_effects);
             effectPanel.Children.Add(_effectParams);
@@ -148,7 +148,7 @@ public sealed class LightingSection : IDisposable
                 _modes.Items.Add(new ComboBoxItem { Content = ParamEditor.FormatOptionLabel(m), Tag = m });
             }
             var use = new Button { Content = "Use" };
-            use.Click += async (_, _) => await ApplyModeAsync();
+            use.Click += (_, _) => ApplyModeAsync().SafeFireAndForget("ApplyMode");
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(_modes);
             row.Children.Add(use);
@@ -163,7 +163,7 @@ public sealed class LightingSection : IDisposable
 
         var off = new Button { Content = "Turn off" };
         AutomationProperties.SetName(off, "Turn the lights off");
-        off.Click += async (_, _) => await TurnOffAsync();
+        off.Click += (_, _) => TurnOffAsync().SafeFireAndForget("TurnOff");
         group.Items.Add(new SettingsRow { Header = "Lights off", Glyph = Glyphs.Power, Content = off });
 
         panel.Children.Add(group);

@@ -18,7 +18,7 @@ public sealed partial class LightingStore : ObservableObject
     public LightingStore(ConnectionService connection)
     {
         _connection = connection;
-        _connection.Connected += async (_, _) => await RefreshAsync();
+        _connection.Connected += (_, _) => RefreshAsync().SafeFireAndForget("Refresh");
         _connection.NotificationReceived += (_, n) => Apply(n);
     }
 
@@ -192,7 +192,7 @@ public sealed partial class LightingStore : ObservableObject
                 ActiveProfile = null;
                 break;
             case ProfileChangedNotification:
-                _ = RefreshProfilesAsync();
+                RefreshProfilesAsync().SafeFireAndForget("RefreshProfiles");
                 break;
         }
     }

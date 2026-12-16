@@ -31,6 +31,7 @@ namespace Orlum.App.Views;
 /// </list>
 /// Sections for search and navigation: <c>effects</c> (Style) and <c>devices</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; this page releases its disposables in OnNavigatedFrom.")]
 public sealed partial class LightingPage : ShellPage
 {
     private const string ColorTile = "color";
@@ -284,7 +285,7 @@ public sealed partial class LightingPage : ShellPage
 
         var use = new Button { Content = "Use" };
         AutomationProperties.SetName(use, "Use this built-in effect");
-        use.Click += async (_, _) => await ApplyModeAsync();
+        use.Click += (_, _) => ApplyModeAsync().SafeFireAndForget("ApplyMode");
         var modesPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         modesPanel.Children.Add(_modes);
         modesPanel.Children.Add(use);
@@ -458,7 +459,7 @@ public sealed partial class LightingPage : ShellPage
     {
         var power = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(power, $"Lights on {d.Name}");
-        power.Toggled += async (_, _) => await OnDevicePowerToggled(d, power);
+        power.Toggled += (_, _) => OnDevicePowerToggled(d, power).SafeFireAndForget("OnDevicePowerToggled");
 
         var name = new HyperlinkButton
         {
@@ -843,7 +844,7 @@ public sealed partial class LightingPage : ShellPage
         var item = _gallery.Items.OfType<GridViewItem>().FirstOrDefault(i => ReferenceEquals(i, e.ClickedItem) || ReferenceEquals(i.Content, e.ClickedItem));
         if (item?.Tag is Tile tile)
         {
-            _ = ChooseTileAsync(tile);
+            ChooseTileAsync(tile).SafeFireAndForget("ChooseTile");
         }
     }
 
@@ -852,7 +853,7 @@ public sealed partial class LightingPage : ShellPage
     {
         if (!_updating && e.AddedItems.FirstOrDefault() is GridViewItem { Tag: Tile tile } && tile.Id != _tile)
         {
-            _ = ChooseTileAsync(tile);
+            ChooseTileAsync(tile).SafeFireAndForget("ChooseTile");
         }
     }
 
@@ -895,7 +896,7 @@ public sealed partial class LightingPage : ShellPage
         {
             if (TileFor(ColorTile) is { } t)
             {
-                _ = ChooseTileAsync(t);
+                ChooseTileAsync(t).SafeFireAndForget("ChooseTile");
             }
             return;
         }
@@ -1004,16 +1005,15 @@ public sealed partial class LightingPage : ShellPage
         _switchBusy = true;
         MasterSwitch.IsEnabled = false;
         var on = MasterSwitch.IsOn;
-        if (on)
+        try
         {
-            await MasterLights.TurnOnAsync();
+            await MasterLights.SetAllAsync(on);
         }
-        else
+        finally
         {
-            await MasterLights.TurnOffAsync();
+            _switchBusy = false;
+            UpdateMaster();
         }
-        _switchBusy = false;
-        UpdateMaster();
         App.Shell.Announce(on ? "Lights on" : "Lights off");
     }
 

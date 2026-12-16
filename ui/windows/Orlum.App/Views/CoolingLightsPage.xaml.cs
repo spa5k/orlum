@@ -26,6 +26,7 @@ namespace Orlum.App.Views;
 /// to copy (only when the daemon has <c>zone_resize</c>). A count changed from the CLI updates the page through
 /// <c>device.changed</c>. The Cooling view exists only when the board reports fan or temperature readings.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; this page releases its disposables in OnNavigatedFrom.")]
 public sealed partial class CoolingLightsPage : ShellPage
 {
     /// <summary>Colours of strips the user switched off, so switching on brings them back (this session only).</summary>
@@ -383,7 +384,7 @@ public sealed partial class CoolingLightsPage : ShellPage
             var toggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -12, 0) };
             AutomationProperties.SetName(toggle, $"{name} lights");
             var zoneName = zone.Name;
-            toggle.Toggled += async (_, _) => await OnStripToggled(zoneName, toggle.IsOn);
+            toggle.Toggled += (_, _) => OnStripToggled(zoneName, toggle.IsOn).SafeFireAndForget("OnStripToggled");
             var head = new Grid { ColumnSpacing = 12 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -932,6 +933,13 @@ public sealed partial class CoolingLightsPage : ShellPage
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
         };
-        await dialog.ShowAsync();
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Showing the light-count help", ex); // e.g. another dialog is already open
+        }
     }
 }

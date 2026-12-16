@@ -11,6 +11,7 @@ namespace Orlum.App.Services;
 /// subscribe, reconnect with backoff (1 s → 10 s). All properties change and all events fire on the UI
 /// thread, so pages can bind to it directly. Available as <see cref="App.Connection"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "App-lifetime singleton: StopAsync cancels _stop at exit, and the reconnect loop may still observe its token afterwards, so it is never disposed.")]
 public sealed partial class ConnectionService : ObservableObject
 {
     private static readonly TimeSpan MinBackoff = TimeSpan.FromSeconds(1);

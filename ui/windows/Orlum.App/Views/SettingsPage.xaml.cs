@@ -43,7 +43,7 @@ public sealed partial class SettingsPage : ShellPage
         _refreshTimer = DispatcherQueue.CreateTimer();
         _refreshTimer.Interval = TimeSpan.FromSeconds(5);
         _refreshTimer.IsRepeating = true;
-        _refreshTimer.Tick += (_, _) => _ = RefreshDiagnosticsAsync();
+        _refreshTimer.Tick += (_, _) => RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
 
         ServiceDetailsGrid.SizeChanged += (_, e) => LayoutServiceDetails(e.NewSize.Width);
         UpdateAboutVersion();
@@ -73,7 +73,7 @@ public sealed partial class SettingsPage : ShellPage
         RenderStatus(_lastStatus);
         if (IsActive)
         {
-            _ = RefreshDiagnosticsAsync();
+            RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
         }
     }
 
@@ -96,7 +96,7 @@ public sealed partial class SettingsPage : ShellPage
         if (active)
         {
             SyncAutostartControl();
-            _ = RefreshDiagnosticsAsync();
+            RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
             _refreshTimer.Start();
         }
         else
@@ -255,7 +255,7 @@ public sealed partial class SettingsPage : ShellPage
     {
         UpdateConnectionUi();
         UpdateAboutVersion();
-        _ = RefreshDiagnosticsAsync();
+        RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
     }
 
     private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -265,7 +265,7 @@ public sealed partial class SettingsPage : ShellPage
     }
 
     private void OnRefreshDiagnosticsClicked(object sender, RoutedEventArgs e) =>
-        _ = RefreshDiagnosticsAsync(announce: true);
+        RefreshDiagnosticsAsync(announce: true).SafeFireAndForget("RefreshDiagnostics");
 
     private void UpdateConnectionUi()
     {
@@ -585,6 +585,18 @@ public sealed partial class SettingsPage : ShellPage
 
     private async void OnViewArtworkCreditsClicked(object sender, RoutedEventArgs e)
     {
+        try
+        {
+            await ShowArtworkCreditsAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Showing the artwork credits", ex);
+        }
+    }
+
+    private async Task ShowArtworkCreditsAsync()
+    {
         var res = Application.Current.Resources;
         var content = new StackPanel { Spacing = 14, MaxWidth = 580 };
         var files = FindAttributionFiles();
@@ -713,7 +725,7 @@ public sealed partial class SettingsPage : ShellPage
             }
             target.Children.Add(new TextBlock
             {
-                Text = line.Replace("`", ""),
+                Text = line.Replace("`", "", StringComparison.Ordinal),
                 Style = (Style)res["LsBodyTextStyle"],
             });
         }
@@ -758,7 +770,7 @@ public sealed partial class SettingsPage : ShellPage
     {
         var asm = typeof(App).Assembly;
         var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (infoVer is not null && infoVer.IndexOf('+') is >= 0 and var plus)
+        if (infoVer is not null && infoVer.IndexOf('+', StringComparison.Ordinal) is >= 0 and var plus)
         {
             infoVer = infoVer[..plus];
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -124,7 +125,7 @@ public sealed class AddDeviceScreen : Screen
         var badge = new Border
         {
             Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Ui.B(Pal.AccentSoft), VerticalAlignment = VerticalAlignment.Top,
-            Child = Ui.T(number.ToString(), 12, Pal.Accent, semi: true).Center(),
+            Child = Ui.T(number.ToString(CultureInfo.CurrentCulture), 12, Pal.Accent, semi: true).Center(),
         };
         return Ui.G("A,*", 16, badge, Ui.V(2, Ui.T(title, 14, wrap: true), Ui.T(text, 12, Pal.Text2, wrap: true)));
     }

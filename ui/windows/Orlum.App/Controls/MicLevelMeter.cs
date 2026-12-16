@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 using System.Runtime.InteropServices;
+using Orlum.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -71,9 +72,9 @@ public sealed partial class MicLevelMeter : UserControl
         Content = grid;
         AutomationProperties.SetName(this, "Microphone level");
 
-        _start.Click += async (_, _) => await ToggleAsync();
+        _start.Click += (_, _) => ToggleAsync().SafeFireAndForget("Toggle");
         _timer.Tick += (_, _) => Tick();
-        Loaded += async (_, _) => await FillPickerAsync();
+        Loaded += (_, _) => FillPickerAsync().SafeFireAndForget("FillPicker");
         Unloaded += (_, _) => Stop();
         ActualThemeChanged += (_, _) => Paint(0);
         Paint(0);

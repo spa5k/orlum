@@ -52,7 +52,7 @@ public sealed class NotificationService : IDisposable
         _timer = dispatcher.CreateTimer();
         _timer.Interval = HiddenCheckInterval;
         _timer.IsRepeating = true;
-        _timer.Tick += async (_, _) => await CheckBatteriesAsync();
+        _timer.Tick += (_, _) => CheckBatteriesAsync().SafeFireAndForget("CheckBatteries");
 
         App.Properties.ValuesChanged += OnValuesChanged;
         App.Store.Devices.CollectionChanged += OnDevicesChanged;

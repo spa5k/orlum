@@ -32,6 +32,7 @@ namespace Orlum.App.Views;
 /// Each fact is shown once: batteries and temperatures on their device's card, on/off on the switches.
 /// Colours are shown as solid swatches and dots, never as gradients.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; this page releases its disposables in OnNavigatedFrom.")]
 public sealed partial class HomePage : ShellPage
 {
     private const double SideBySideWidth = 820;
@@ -94,7 +95,7 @@ public sealed partial class HomePage : ShellPage
         App.Properties.ValuesChanged += OnValuesChanged;
         App.Properties.DescriptorsChanged += OnDescriptorsChanged;
         RebuildAll();
-        _ = LoadProblemsAsync();
+        LoadProblemsAsync().SafeFireAndForget("LoadProblems");
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -629,8 +630,18 @@ public sealed partial class HomePage : ShellPage
                 return;
             }
             power.IsEnabled = false;
-            await MasterLights.SetDeviceOnAsync(d, power.IsOn);
-            power.IsEnabled = d.Status == DeviceStatus.Ok;
+            try
+            {
+                await MasterLights.SetDeviceOnAsync(d, power.IsOn);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Device power switch", ex);
+            }
+            finally
+            {
+                power.IsEnabled = d.Status == DeviceStatus.Ok;
+            }
         };
         if (d.Zones.Count == 0)
         {
@@ -748,9 +759,16 @@ public sealed partial class HomePage : ShellPage
             AutomationProperties.SetName(row, active ? $"{SceneService.DisplayName(scene)}, on" : SceneService.DisplayName(scene));
             row.Click += async (_, _) =>
             {
-                if (scene.Name != App.Store.ActiveProfile && await SceneService.LoadAsync(scene))
+                try
                 {
-                    App.Shell.Announce($"Scene {SceneService.DisplayName(scene)} is on");
+                    if (scene.Name != App.Store.ActiveProfile && await SceneService.LoadAsync(scene))
+                    {
+                        App.Shell.Announce($"Scene {SceneService.DisplayName(scene)} is on");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("Switching scene", ex);
                 }
             };
             _sceneRows.Children.Add(row);
@@ -770,13 +788,20 @@ public sealed partial class HomePage : ShellPage
         AutomationProperties.SetName(add, hasScenes ? "Save current as scene" : "Create starter scenes");
         add.Click += async (_, _) =>
         {
-            if (hasScenes)
+            try
             {
-                App.Shell.SaveCurrentAsScene();
+                if (hasScenes)
+                {
+                    App.Shell.SaveCurrentAsScene();
+                }
+                else if (await SceneService.CreateStarterScenesAsync() is var n && n > 0)
+                {
+                    App.Shell.Announce($"Created {n} starter scenes");
+                }
             }
-            else if (await SceneService.CreateStarterScenesAsync() is var n && n > 0)
+            catch (Exception ex)
             {
-                App.Shell.Announce($"Created {n} starter scenes");
+                AppLog.Error("Adding scenes", ex);
             }
         };
         _sceneRows.Children.Add(add);
@@ -817,16 +842,15 @@ public sealed partial class HomePage : ShellPage
         _switchBusy = true;
         _master.IsEnabled = false;
         var on = _master.IsOn;
-        if (on)
+        try
         {
-            await MasterLights.TurnOnAsync();
+            await MasterLights.SetAllAsync(on);
         }
-        else
+        finally
         {
-            await MasterLights.TurnOffAsync();
+            _switchBusy = false;
+            UpdateSwitch();
         }
-        _switchBusy = false;
-        UpdateSwitch();
         App.Shell.Announce(on ? "Lights on" : "Lights off");
     }
 
@@ -845,7 +869,7 @@ public sealed partial class HomePage : ShellPage
     private void OnStoreRefreshed(object? sender, EventArgs e)
     {
         RebuildAll();
-        _ = LoadProblemsAsync();
+        LoadProblemsAsync().SafeFireAndForget("LoadProblems");
     }
 
     private void OnStorePropertyChanged(object? sender, PropertyChangedEventArgs e)

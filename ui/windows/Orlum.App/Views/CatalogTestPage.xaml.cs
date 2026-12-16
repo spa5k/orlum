@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Orlum.App.Controls;
 using Orlum.App.Models;
@@ -44,27 +45,34 @@ public sealed partial class CatalogTestPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        var spike = await SvgSpikeAsync();
-        SummaryText.Text = Summary(spike);
+        try
+        {
+            var spike = await SvgSpikeAsync();
+            SummaryText.Text = Summary(spike);
 
-        ArtEntryBox.Items.Clear();
-        foreach (var root in _catalog.Roots)
-        {
-            foreach (var entry in root.Index.Entries)
+            ArtEntryBox.Items.Clear();
+            foreach (var root in _catalog.Roots)
             {
-                ArtEntryBox.Items.Add(entry.Id);
+                foreach (var entry in root.Index.Entries)
+                {
+                    ArtEntryBox.Items.Add(entry.Id);
+                }
             }
+            ArtEntryBox.SelectedItem = "categories/mouse";
+            _ready = true;
+            UpdateArt();
+            OnResolve(this, new RoutedEventArgs());
+            BuildLive();
+            if (App.Store is { } store)
+            {
+                store.Refreshed += OnStoreRefreshed;
+            }
+            await BuildCategoriesAsync();
         }
-        ArtEntryBox.SelectedItem = "categories/mouse";
-        _ready = true;
-        UpdateArt();
-        OnResolve(this, new RoutedEventArgs());
-        BuildLive();
-        if (App.Store is { } store)
+        catch (Exception ex)
         {
-            store.Refreshed += OnStoreRefreshed;
+            AppLog.Error("Opening the catalog test page", ex);
         }
-        await BuildCategoriesAsync();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -99,14 +107,14 @@ public sealed partial class CatalogTestPage : Page
     {
         var sb = new StringBuilder();
         sb.AppendLine(spike);
-        sb.AppendLine($"Built-in catalog: {_catalog.Locations.BuiltIn ?? "(none found)"}");
-        sb.AppendLine($"Pack folders: {string.Join("; ", _catalog.Locations.PackRoots)}");
-        sb.AppendLine($"Raster cache: {_catalog.Locations.CacheDir ?? "(memory only)"}");
-        sb.AppendLine($"Loaded roots: {string.Join(", ", _catalog.Roots.Select(r => r.IsPack ? $"pack {r.PackId}" : "built-in"))}");
-        sb.AppendLine($"High contrast: {ArtStyles.HighContrast}; animations: {ArtStyles.AnimationsEnabled}; display scale: {XamlRoot?.RasterizationScale ?? 1:0.##}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Built-in catalog: {_catalog.Locations.BuiltIn ?? "(none found)"}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Pack folders: {string.Join("; ", _catalog.Locations.PackRoots)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Raster cache: {_catalog.Locations.CacheDir ?? "(memory only)"}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Loaded roots: {string.Join(", ", _catalog.Roots.Select(r => r.IsPack ? $"pack {r.PackId}" : "built-in"))}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"High contrast: {ArtStyles.HighContrast}; animations: {ArtStyles.AnimationsEnabled}; display scale: {XamlRoot?.RasterizationScale ?? 1:0.##}");
         foreach (var p in _catalog.LoadProblems)
         {
-            sb.AppendLine($"Problem: {p}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Problem: {p}");
         }
         return sb.ToString().TrimEnd();
     }
@@ -180,11 +188,11 @@ public sealed partial class CatalogTestPage : Page
             string.IsNullOrWhiteSpace(ResolveKind.Text) ? null : ResolveKind.Text.Trim());
         var d = _catalog.Resolve(q);
         var sb = new StringBuilder();
-        sb.AppendLine($"{d.EntryId} ({d.DisplayName}) matched by {MatchedByWire(d.MatchedBy)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{d.EntryId} ({d.DisplayName}) matched by {MatchedByWire(d.MatchedBy)}");
         sb.AppendLine("fallback chain:");
         for (var i = 0; i < d.Chain.Count; i++)
         {
-            sb.AppendLine($"  {i + 1}. {d.Chain[i].Entry.Id} [{d.Chain[i].Reason}] {d.Chain[i].Root}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  {i + 1}. {d.Chain[i].Entry.Id} [{d.Chain[i].Reason}] {d.Chain[i].Root}");
         }
         ResolveResult.Text = sb.ToString().TrimEnd();
     }

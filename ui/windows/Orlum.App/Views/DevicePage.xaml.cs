@@ -22,6 +22,7 @@ namespace Orlum.App.Views;
 /// the sections <see cref="DeviceSectionPlanner"/> decides from real data, or the shared notice when there is
 /// nothing to control. Everything rebuilds live on <c>device.*</c>, descriptor and capability changes.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; this page releases its disposables in OnNavigatedFrom.")]
 public sealed partial class DevicePage : ShellPage
 {
     private readonly SectionBindings _bindings = new();

@@ -16,4 +16,15 @@
     <Product>Orlum</Product>
     <Copyright>Copyright (C) 2026 Orlum contributors. GPL-3.0-or-later.</Copyright>
   </PropertyGroup>
+  <!-- Strict analysis (docs/linting.md): .NET analyzers in Recommended mode, code style enforced
+       at build time, every warning an error. Severities are tuned in .editorconfig. -->
+  <PropertyGroup>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <!-- The Lightsmith.Samples* design references are not part of the product. -->
+  <PropertyGroup Condition="!$(MSBuildProjectName.StartsWith('Lightsmith'))">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
 </Project>

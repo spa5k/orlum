@@ -177,7 +177,7 @@ public sealed class TrayService : IDisposable
                 {
                     var flags = Native.MF_STRING | (scenes[i].Name == active ? Native.MF_CHECKED : 0);
                     // '&' would be taken as an accelerator prefix.
-                    Native.AppendMenuW(target, flags, CmdProfileBase + (uint)i, SceneService.DisplayName(scenes[i]).Replace("&", "&&"));
+                    Native.AppendMenuW(target, flags, CmdProfileBase + (uint)i, SceneService.DisplayName(scenes[i]).Replace("&", "&&", StringComparison.Ordinal));
                 }
                 if (sub != IntPtr.Zero)
                 {
@@ -212,7 +212,7 @@ public sealed class TrayService : IDisposable
                 case CmdOff:
                     // Same as the master switch: remembers the lighting (so "Lights on" brings it back), then
                     // state.off for selector "all".
-                    _ = MasterLights.TurnOffAsync();
+                    MasterLights.TurnOffAsync().SafeFireAndForget("TurnOff");
                     break;
                 case CmdExit:
                     App.Current.ExitApplication();
@@ -220,7 +220,7 @@ public sealed class TrayService : IDisposable
                 case var c when c >= CmdProfileBase && c - CmdProfileBase < scenes.Count:
                     var scene = scenes[(int)(c - CmdProfileBase)];
                     var display = SceneService.DisplayName(scene);
-                    _ = RunAsync($"Switching to {display}", async cl =>
+                    RunAsync($"Switching to {display}", async cl =>
                     {
                         var result = await cl.LoadProfileAsync(scene.Name, wait: true);
                         if (result.Failures.Any())
@@ -229,8 +229,9 @@ public sealed class TrayService : IDisposable
                                 string.Join("\n", result.Failures.Select(f => $"{App.Store.FindDevice(f.Id)?.Name ?? f.Id}: {f.Message ?? "it did not respond"}")),
                                 NotificationIcon.Warning);
                         }
-                    });
+                    }).SafeFireAndForget("Switching scene from the tray");
                     break;
+
             }
         }
         finally

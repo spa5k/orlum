@@ -81,7 +81,7 @@ public sealed partial class DevicePage
         var charts = GpuCharts.Where(c => App.Properties.GetEntry(device.Id, c.Id) is not null).ToList();
         if (charts.Count > 0)
         {
-            var card = BuildGpuChart(device, charts);
+            var card = BuildGpuChart(charts);
             left.Children.Add(card);
             PageLayout.RegisterSection("readings", "Last 10 minutes", card);
         }
@@ -280,7 +280,7 @@ public sealed partial class DevicePage
 
     // ------------------------------------------------------------------ chart
 
-    private Border BuildGpuChart(DeviceItem device, List<(string Id, string Name, double Min, double Max, string Suffix, double Step)> charts)
+    private Border BuildGpuChart(List<(string Id, string Name, double Min, double Max, string Suffix, double Step)> charts)
     {
         var title = new TextBlock { Text = "Last 10 minutes", Style = S("LsBodyStrongTextStyle"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);

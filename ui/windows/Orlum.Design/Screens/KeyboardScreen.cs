@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
+using System.Globalization;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -287,7 +288,7 @@ public sealed class KeyboardScreen : Screen
             return;
         }
 
-        var capText = Ui.T(sel.Count == 1 ? sel[0].Label : sel.Count.ToString(), sel.Count == 1 && sel[0].Label.Length > 2 ? 12 : 16, semi: true);
+        var capText = Ui.T(sel.Count == 1 ? sel[0].Label : sel.Count.ToString(CultureInfo.CurrentCulture), sel.Count == 1 && sel[0].Label.Length > 2 ? 12 : 16, semi: true);
         capText.HorizontalAlignment = HorizontalAlignment.Center;
         var cap = new Border
         {
@@ -346,15 +347,15 @@ public sealed class KeyboardScreen : Screen
 
     // ---- Typing on the real keyboard shows on the drawing -------------------------------------
 
-    public override void OnKey(VirtualKey vk, bool down)
+    public override void OnKey(VirtualKey key, bool down)
     {
         foreach (var k in _keys)
         {
-            bool match = k.Vk == vk
-                || (vk == VirtualKey.LeftShift && k.Id == "Shift") || (vk == VirtualKey.RightShift && k.Id == "Shift2")
-                || (vk == VirtualKey.LeftControl && k.Id == "Ctrl") || (vk == VirtualKey.RightControl && k.Id == "Ctrl2")
-                || (vk == VirtualKey.LeftMenu && k.Id == "Alt") || (vk == VirtualKey.RightMenu && k.Id == "Alt2")
-                || (vk == VirtualKey.RightWindows && k.Id == "Win");
+            bool match = k.Vk == key
+                || (key == VirtualKey.LeftShift && k.Id == "Shift") || (key == VirtualKey.RightShift && k.Id == "Shift2")
+                || (key == VirtualKey.LeftControl && k.Id == "Ctrl") || (key == VirtualKey.RightControl && k.Id == "Ctrl2")
+                || (key == VirtualKey.LeftMenu && k.Id == "Alt") || (key == VirtualKey.RightMenu && k.Id == "Alt2")
+                || (key == VirtualKey.RightWindows && k.Id == "Win");
             if (!match) continue;
             k.Down = down;
             if (down) k.Flash = 1;
