@@ -99,11 +99,11 @@
                 <!-- Messages for the current page (failed scene switches, rejected changes). Cleared on navigation. -->
                 <StackPanel x:Name="MessagesPanel" Spacing="8" Padding="36,8,36,0" MaxWidth="1072" HorizontalAlignment="Stretch" />
                 <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
+                <!-- In place of the page while the service is unavailable. The sidebar stays (paused) and the frame
+                     keeps its page and back stack, so reconnecting returns to where the user was. -->
+                <views:DisconnectedPage x:Name="DisconnectedView" Grid.RowSpan="2" Visibility="Collapsed" />
             </Grid>
         </NavigationView>
 
-        <!-- Replaces the shell while disconnected; the frame (and its back stack) is kept, so reconnecting
-             returns to the page the user was on. -->
-        <views:DisconnectedPage x:Name="DisconnectedView" Grid.Row="1" Visibility="Collapsed" />
     </Grid>
 </Window>
