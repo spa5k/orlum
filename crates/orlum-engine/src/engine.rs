@@ -14,8 +14,8 @@ use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
 };
 use orlum_drivers::{
-    Bus, Candidate, Claim, Detector, Device, DriversConfig, classify_open_error, find_claim,
-    gated_error,
+    Bus, Candidate, Claim, Detector, Device, DriversConfig, LiveGate, classify_open_error,
+    find_claim, gated_error,
 };
 use orlum_proto::types::{
     ClientInfo, ConnectedClient, DevicesRescanResult, LastChange, Notification, Warning,
@@ -29,13 +29,15 @@ use crate::events::{EventBus, Subscription, lock};
 use crate::hooks::{DesiredEntry, DesiredSnapshot, EffectProvider, EffectTarget, StatePersistence};
 use crate::hue::{DriverHueBackend, HueBackend};
 use crate::identity::{self, Identities};
-use crate::worker::{self, WorkerCtx, WorkerShared};
+use crate::worker::{self, ClaimId, WorkerCtx, WorkerShared};
 use crate::zones::{self as zone_counts, CountOrigin};
 
 /// Bound for `devices.list {wait_scan: true}`.
 pub const WAIT_SCAN_BOUND: Duration = Duration::from_secs(5);
 /// How long `devices.rescan` waits for the opens it started.
 const RESCAN_WAIT: Duration = Duration::from_secs(1);
+/// How long a scan waits for a device to close before it opens it with another driver.
+const CLOSE_WAIT: Duration = Duration::from_secs(3);
 
 /// Session-change listener: `(session_id, reason)`.
 pub(crate) type SessionListener = Box<dyn Fn(u32, u32) + Send + Sync>;
@@ -105,7 +107,7 @@ pub struct Engine {
     pub(crate) me: Weak<Self>,
     pub(crate) mode: HostMode,
     pub(crate) paths: Paths,
-    /// What each HID device was when it last opened.
+    /// What each device was when it last opened.
     identities: Identities,
     pub(crate) instance: Option<String>,
     pub(crate) daemon_version: String,
@@ -116,7 +118,7 @@ pub struct Engine {
     pub(crate) hue: Arc<dyn HueBackend>,
     pub(crate) started_at: OffsetDateTime,
     pub(crate) started: Instant,
-    buses: Vec<Box<dyn Bus>>,
+    pub(crate) buses: Vec<Box<dyn Bus>>,
     pub(crate) devices: RwLock<BTreeMap<DeviceId, Arc<WorkerShared>>>,
     pub(crate) store: Mutex<Store>,
     pub(crate) events: Arc<EventBus>,
@@ -144,11 +146,28 @@ pub struct Engine {
     zone_warned: Mutex<BTreeSet<String>>,
     /// SDK bridge hub (add-sdk-bridges).
     pub(crate) bridge: Arc<crate::bridge::Hub>,
+    /// The gate every bus reads (add-runtime-device-packs D1).
+    pub(crate) gate: LiveGate,
+    /// `[drivers]` as it is now, and the protocol pack on trial.
+    pub(crate) drivers: Mutex<crate::drivers::DriversState>,
+    /// Serializes `drivers.set` and the `packs.*` changes.
+    pub(crate) driver_changes: Mutex<()>,
+    /// Counts changes of the gate or the detector tables, so an open that started before one
+    /// is checked again.
+    claims_version: AtomicU64,
 }
 
 impl Engine {
     /// Build an engine. Performs no I/O; call [`Engine::start`] to restore and scan.
     pub fn new(opts: EngineOptions) -> Arc<Self> {
+        Self::with_buses(opts, |_| Vec::new())
+    }
+
+    /// [`Engine::new`] with extra buses that share the engine's driver gate (tests).
+    pub(crate) fn with_buses(
+        opts: EngineOptions,
+        extra: impl FnOnce(&LiveGate) -> Vec<Box<dyn Bus>>,
+    ) -> Arc<Self> {
         let mut caps = vec![
             capabilities::DEVICES.to_owned(),
             capabilities::STATE_STATIC.to_owned(),
@@ -158,6 +177,7 @@ impl Engine {
             capabilities::ZONE_RESIZE.to_owned(),
             capabilities::PROPERTIES.to_owned(),
             capabilities::HUE.to_owned(),
+            capabilities::DRIVERS.to_owned(),
         ];
         if opts.effect_provider.is_some() {
             caps.push(capabilities::STATE_EFFECT.to_owned());
@@ -171,7 +191,8 @@ impl Engine {
         virt.enabled = opts.virtual_override || opts.config.virtual_enabled();
         // A named test instance only ever sees the virtual bus.
         let mut drivers_cfg = DriversConfig::new().with_virtual(virt);
-        drivers_cfg.gate = opts.config.drivers.gate();
+        let gate = LiveGate::new(opts.config.drivers.gate());
+        drivers_cfg.gate = gate.clone();
         // `[hue]` plus the key store folder `<data_root>\hue`. Pairing (`hue.*`) works in
         // every mode and also while `enabled` is false.
         let mut hue_cfg = opts.config.hue.clone();
@@ -179,7 +200,7 @@ impl Engine {
         if opts.instance.is_none() {
             if opts.config.buses.hid {
                 let mut hid = opts.config.hid.clone();
-                // User protocol packs are read only when `[drivers] user_packs = true`.
+                // User protocol packs are read unless `[drivers] user_packs = false`.
                 if opts.config.drivers.user_packs {
                     hid.user_packs_dir = Some(opts.paths.root().join("protocols"));
                 }
@@ -227,11 +248,17 @@ impl Engine {
             });
         }
         let mut buses = orlum_drivers::buses(&drivers_cfg);
+        buses.extend(extra(&gate));
+        // A trial lives in the process that started it, so a one-shot `--standalone` command
+        // cannot offer one.
+        if opts.mode != HostMode::Standalone && buses.iter().any(|b| b.packs().is_some()) {
+            caps.push(capabilities::PACKS.to_owned());
+        }
         let bridge = crate::bridge::glue::setup(
             opts.mode,
             opts.instance.is_some(),
             &opts.config,
-            &drivers_cfg.gate,
+            &gate.get(),
             &mut buses,
             &mut caps,
         );
@@ -243,6 +270,7 @@ impl Engine {
 
         let now = OffsetDateTime::now_utc();
         let zone_config = opts.config.zones.clone();
+        let drivers = crate::drivers::DriversState::new(opts.config.drivers.clone());
         Arc::new_cyclic(|me| Self {
             me: me.clone(),
             mode: opts.mode,
@@ -288,6 +316,10 @@ impl Engine {
             zone_config: RwLock::new(zone_config),
             zone_warned: Mutex::new(BTreeSet::new()),
             bridge,
+            gate,
+            drivers: Mutex::new(drivers),
+            driver_changes: Mutex::new(()),
+            claims_version: AtomicU64::new(0),
         })
     }
 
@@ -452,6 +484,31 @@ impl Engine {
     /// Rescan every bus: publish new devices, remove vanished ones (same as `devices.rescan`).
     pub fn rescan(&self) -> DevicesRescanResult {
         let _guard = lock(&self.rescan_lock);
+        self.rescan_locked()
+    }
+
+    /// Change which driver claims which device, then rescan: devices whose claim changed are
+    /// closed and opened again, and every other device keeps running. `change` replaces the
+    /// gate or a detector table.
+    pub(crate) fn change_claims<T>(&self, change: impl FnOnce() -> T) -> T {
+        let _guard = lock(&self.rescan_lock);
+        let out = change();
+        self.claims_version.fetch_add(1, Ordering::SeqCst);
+        if self.started_flag.load(Ordering::SeqCst) && !self.is_shutting_down() {
+            // Opens that are still running used the old claims; let them publish first.
+            self.wait_scan(WAIT_SCAN_BOUND);
+            let r = self.rescan_locked();
+            tracing::info!(
+                added = r.added.len(),
+                removed = r.removed.len(),
+                opening = r.opening.len(),
+                "drivers changed"
+            );
+        }
+        out
+    }
+
+    fn rescan_locked(&self) -> DevicesRescanResult {
         let (tx, rx) = crossbeam_channel::unbounded();
         let (spawned, removed) = self.scan_buses(Some(tx), None);
         let deadline = Instant::now() + RESCAN_WAIT;
@@ -690,7 +747,7 @@ impl Engine {
             let mut all_identified = true;
             for cand in candidates {
                 // A device only a switched-off driver claims is published as `unsupported`
-                // with an opt-in hint and never opened (add-broad-device-support D1).
+                // with a hint and never opened (add-broad-device-support D1).
                 let (detector, allowed) = match find_claim(bus.as_ref(), &cand) {
                     Some(Claim::Open(d)) => (d, true),
                     Some(Claim::Gated(d)) => (d, false),
@@ -707,12 +764,32 @@ impl Engine {
                 match &known {
                     Some(id) => {
                         seen.insert(id.clone());
-                        if let Some(d) = self.read_devices().get(id) {
-                            // Published but never/no longer opened: retry now.
-                            if d.status().status != DeviceStatus::Ok {
-                                d.retry_open();
+                        let published = self.read_devices().get(id).cloned();
+                        if let Some(d) = published {
+                            let claim = ClaimId {
+                                driver: detector.name(),
+                                allowed,
+                                key: detector.claim_key(&cand),
+                            };
+                            if d.is_claimed_as(claim) {
+                                // Published but never/no longer opened: retry now.
+                                if d.status().status != DeviceStatus::Ok {
+                                    d.retry_open();
+                                }
+                                continue;
                             }
-                            continue;
+                            tracing::info!(
+                                device_id = %id,
+                                bus = bus_name,
+                                driver = detector.name(),
+                                from = d.driver,
+                                allowed,
+                                "the device changes drivers"
+                            );
+                            self.remove_device(id);
+                            if !d.wait_closed(CLOSE_WAIT) {
+                                tracing::warn!(device_id = %id, bus = bus_name, driver = d.driver, "the device did not close in time");
+                            }
                         }
                         if lock(&self.scan).opening.contains(id) {
                             continue;
@@ -818,6 +895,15 @@ impl Engine {
         self.scan_cv.notify_all();
     }
 
+    /// Drop the marks a fresh candidate got when its open told its id (`known` has its own).
+    fn forget_opening(&self, known: Option<&DeviceId>, id: &DeviceId) {
+        if known != Some(id) {
+            let mut scan = lock(&self.scan);
+            scan.opening.remove(id);
+            scan.opening_native.remove(id);
+        }
+    }
+
     /// Open one candidate; on success (or a classified failure) publish it and run its
     /// worker on this thread.
     fn open_and_run(
@@ -830,6 +916,12 @@ impl Engine {
         report: Option<(usize, OpenReport)>,
     ) -> bool {
         let driver = detector.name();
+        let claims_version = self.claims_version.load(Ordering::SeqCst);
+        let claim = ClaimId {
+            driver,
+            allowed,
+            key: detector.claim_key(&cand),
+        };
         let label = cand.label();
         // Events of the open run inside a `device` span (AGENTS.md, Logging Conventions). A
         // fresh candidate has no id until it is open, so its span is replaced then rather than
@@ -915,6 +1007,8 @@ impl Engine {
             },
         };
         let (shared, cmd_rx, wake_rx) = shared;
+        shared.set_claim(claim);
+        shared.set_driver_of(detector, dev.as_deref());
         let id = shared.id.clone();
         if self.suspended.load(Ordering::SeqCst) {
             shared.set_suspended(true);
@@ -934,21 +1028,13 @@ impl Engine {
                     let _ = dev.close();
                 }
                 self.finish_open(known.as_ref());
-                if known.as_ref() != Some(&id) {
-                    let mut scan = lock(&self.scan);
-                    scan.opening.remove(&id);
-                    scan.opening_native.remove(&id);
-                }
+                self.forget_opening(known.as_ref(), &id);
                 send_report(None);
                 return false;
             }
             devices.insert(id.clone(), Arc::clone(&shared));
         }
-        if known.as_ref() != Some(&id) {
-            let mut scan = lock(&self.scan);
-            scan.opening.remove(&id);
-            scan.opening_native.remove(&id);
-        }
+        self.forget_opening(known.as_ref(), &id);
         self.events.publish(Notification::DeviceAdded {
             device: shared.summary(),
         });
@@ -957,6 +1043,10 @@ impl Engine {
             self.device_opened(&shared, true);
         }
         self.finish_open(known.as_ref());
+        if self.claims_version.load(Ordering::SeqCst) != claims_version {
+            // The gate or the table changed while this open ran: check the claim again.
+            self.request_background_rescan();
+        }
         send_report(Some(id));
 
         let ctx = WorkerCtx {
@@ -1071,7 +1161,8 @@ impl Engine {
     pub(crate) fn device_opened(&self, shared: &Arc<WorkerShared>, initial: bool) {
         // Values the device forgets on power loss come back after every open (design D6).
         self.reapply_properties(shared);
-        if shared.bus == "hid" {
+        // The PC and its graphics cards are always there, under their own names.
+        if shared.bus != "os" {
             self.identities.remember(&shared.info());
         }
         if !initial {

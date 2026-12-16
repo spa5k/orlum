@@ -1061,10 +1061,10 @@ fn writes(ops: &[TransportOp]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-type Handle = std::sync::Arc<Mutex<RecordingTransport>>;
+type Handle = Arc<Mutex<RecordingTransport>>;
 
 fn open(pack: &'static Pack, reads: Vec<Vec<u8>>) -> (PackHidDevice, Handle) {
-    let handle: Handle = std::sync::Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
+    let handle: Handle = Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
     let dev =
         PackHidDevice::new(pack, 0, meta(), Box::new(Shared(handle.clone()))).expect("device");
     (dev, handle)
@@ -1314,7 +1314,7 @@ fn detector_table_order_and_matching() {
     );
     let c = huntsman((2, 0x01, 0x02));
     assert_eq!(razer.identify(&c).map(|id| id.vid()), Some(0x1532));
-    // The engine's gate keeps the experimental pack switched off by default.
+    // A gate without experimental drivers keeps the pack switched off.
     struct OneBus(&'static [&'static dyn Detector]);
     impl crate::Bus for OneBus {
         fn name(&self) -> &'static str {
@@ -1392,7 +1392,11 @@ fn user_packs_are_experimental_and_problems_are_reported() {
 
     // The bus table gets the user pack between the code detectors and LampArray, the
     // embedded nzxt_hue2 keeps working, and the problems are kept for the engine.
-    let table = table_for(Some(&dir.0));
+    let packs = PackTable::new(&crate::hid::HidConfig {
+        user_packs_dir: Some(dir.0.clone()),
+        ..Default::default()
+    });
+    let table = packs.detectors();
     let names: Vec<&str> = table.iter().map(|d| d.name()).collect();
     assert_eq!(names.iter().filter(|n| **n == "nzxt_hue2").count(), 1);
     let user = table
@@ -1561,4 +1565,113 @@ fn property_request_needs_a_declared_output_report() {
     let mut dev = dev.with_output_reports(vec![(0x13, 20)]);
     dev.read_properties(&["battery.level"]).expect("read");
     assert_eq!(writes(&take(&h)).len(), 1);
+}
+
+// ---------------------------------------------------------------------------------------
+// What a user pack may send (runtime-device-packs D4)
+// ---------------------------------------------------------------------------------------
+
+/// The test strip, whose interface declares these output reports.
+fn strip_with(output: &[(u8, usize)]) -> HidCandidate {
+    let mut h = crate::test_util::hid_candidate(0x1234, 0x0001, &[(0, 0xff00, 1)]);
+    for i in &mut h.interfaces {
+        i.output_reports = output.to_vec();
+    }
+    h
+}
+
+fn user_pack(text: &str) -> Pack {
+    match parse("test.toml", text, true) {
+        Ok(p) => p,
+        Err(e) => panic!("pack should load: {e}"),
+    }
+}
+
+const ALL_ZONE_REPORTS: [(u8, usize); 4] = [(1, 4), (2, 70), (3, 4), (4, 2)];
+
+#[test]
+fn a_user_pack_needs_every_report_declared() {
+    let pack = user_pack(&zone_pack(ZONE_DIRECT));
+    check_candidate(&pack, &strip_with(&ALL_ZONE_REPORTS)).expect("all declared");
+
+    // The frame report is declared with another length.
+    let e = check_candidate(&pack, &strip_with(&[(1, 4), (2, 33), (3, 4), (4, 2)]))
+        .expect_err("length differs");
+    assert_eq!(e.code(), ErrorCode::InvalidParams);
+    assert!(e.message().contains("direct.packet[0]"), "{e}");
+    assert!(e.message().contains("0x02 and 70 bytes"), "{e}");
+    assert!(
+        e.hint()
+            .is_some_and(|h| h.contains("id 0x02 with 33 bytes")),
+        "{:?}",
+        e.hint()
+    );
+
+    // The release report is only sent at the end; it counts all the same.
+    let e = check_candidate(&pack, &strip_with(&[(1, 4), (2, 70), (3, 4)])).expect_err("release");
+    assert!(e.message().contains("direct.release[0]"), "{e}");
+
+    // An interface that declares nothing (or cannot be read) allows nothing.
+    assert!(check_candidate(&pack, &strip_with(&[])).is_err());
+
+    // Feature reports are a list of their own.
+    let feature = ZONE_DIRECT.replace("len = 2\n", "write = \"feature\"\nlen = 2\n");
+    let pack = user_pack(&zone_pack(&feature));
+    let mut h = strip_with(&ALL_ZONE_REPORTS);
+    let e = check_candidate(&pack, &h).expect_err("not a feature report");
+    assert!(e.message().contains("no feature report"), "{e}");
+    for i in &mut h.interfaces {
+        i.feature_reports = vec![(4, 2)];
+    }
+    check_candidate(&pack, &h).expect("declared as feature");
+}
+
+#[test]
+fn a_pack_may_not_name_a_bootloader() {
+    let text = zone_pack(ZONE_DIRECT)
+        .replace("vid = 0x1234", "vid = 0x0483")
+        .replace("pid = 0x0001", "pid = 0xdf11");
+    let e = reject(&text);
+    assert_eq!(e.field.as_deref(), Some("device[0]"));
+    assert!(e.message.contains("bootloader"), "{e}");
+}
+
+#[test]
+fn packs_can_be_added_and_removed_while_the_table_is_in_use() {
+    let table = PackTable::new(&crate::hid::HidConfig::default());
+    let before = table.detectors().len();
+    let first = user_pack(&zone_pack(ZONE_DIRECT));
+    let hash = first.hash.clone();
+    assert_eq!(hash.len(), 64);
+    table.add(first).expect("add");
+    let added = table.detectors();
+    assert_eq!(added.len(), before + 1);
+    let c = Candidate::Hid(strip_with(&ALL_ZONE_REPORTS));
+    let key = |table: &PackTable| {
+        table
+            .detectors()
+            .iter()
+            .find(|d| d.name() == "test_pack")
+            .map(|d| (d.stability(), d.claim_key(&c)))
+    };
+    let (stability, old) = key(&table).expect("in the table");
+    assert_eq!(stability, Stability::Experimental, "whatever the file says");
+
+    // Ids are driver names: neither a user pack's nor a built-in driver's can be reused.
+    let again = user_pack(&zone_pack(ZONE_DIRECT));
+    let e = table.add(again).expect_err("same id");
+    assert_eq!(e.code(), ErrorCode::AlreadyExists);
+    for taken in ["msi_mysticlight", "nzxt_hue2", "lamparray"] {
+        let text = zone_pack(ZONE_DIRECT).replace("test_pack", taken);
+        assert!(table.add(user_pack(&text)).is_err(), "{taken}");
+    }
+
+    // The same id with other contents is a different claim.
+    assert!(table.remove("test_pack").is_some());
+    assert!(table.remove("test_pack").is_none());
+    assert_eq!(table.detectors().len(), before);
+    let changed = zone_pack(ZONE_DIRECT).replace("cmd = 0x51", "cmd = 0x52");
+    table.add(user_pack(&changed)).expect("add");
+    let (_, new) = key(&table).expect("in the table");
+    assert_ne!(old, new);
 }

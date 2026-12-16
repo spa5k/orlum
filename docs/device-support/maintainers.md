@@ -43,7 +43,7 @@ gh label create "legal-review"       --color "b60205" --description "Blocked: me
 A report that everything works on a named model is what moves an experimental driver to verified:
 
 1. Check that the `vid:pid` and the driver name match, and that the reporter saw the right colours on the right lights.
-2. Change `status = "verified"` in the pack (or `stability()` in a Rust driver). This turns the driver **on by default for everyone** with a device it covers. When a driver covers several models and only one was tested, ask for a second report or split off the tested model.
+2. Change `status = "verified"` in the pack (or `stability()` in a Rust driver). This removes the "Experimental" mark for **everyone** with a device it covers, and lets the driver win over untested ones. When a driver covers several models and only one was tested, ask for a second report or split off the tested model.
 3. Run `python tools/gen-pack-docs.py`, credit the reporter by their GitHub handle, and close the issue.
 
 A report that something is wrong keeps the driver experimental. Link it from the protocol notes.

@@ -38,24 +38,6 @@ pub const MIN_REPLAY_INTERVAL: Duration = Duration::from_millis(20);
 /// Fixed warning printed to stderr before sending any replayed bytes.
 pub const REPLAY_RISK_WARNING: &str = "WARNING: Replaying captured vendor commands can change device settings. Orlum cannot guarantee how an unsupported device will react.";
 
-/// Built-in bootloader / DFU VID:PID blocklist (exact pairs and ranges).
-pub fn is_known_bootloader(vid: u16, pid: u16) -> bool {
-    match (vid, pid) {
-        (0x0483, 0xDF11) => true,                   // STMicroelectronics STM32 DFU
-        (0x03EB, 0x2FF0..=0x2FFF) => true,          // Atmel / Microchip DFU bootloaders
-        (0x2E8A, 0x0003) => true,                   // Raspberry Pi RP2040 BOOTSEL
-        (0x16C0, 0x0478) => true,                   // PJRC Teensy HalfKay bootloader
-        (0x2341, 0x0036 | 0x0037) => true,          // Arduino Leonardo / Micro bootloader
-        (0x1B4F, 0x9203 | 0x9205 | 0x9207) => true, // SparkFun bootloader
-        (0x04B4, 0x8613 | 0x00F3) => true,          // Cypress FX2/FX3 bootloader
-        (0x1915, 0x521F) => true,                   // Nordic Semiconductor USB DFU
-        (0x04D8, 0x003C) => true,                   // Microchip HID bootloader
-        (0x046D, 0xAAAA | 0xAAAB) => true,          // Logitech firmware bootloader
-        (0x093A, 0x0000) => true,                   // Generic invalid / recovery PID
-        _ => false,
-    }
-}
-
 /// One byte-identical host-to-device report scheduled by [`plan_replay`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReplayOp {
@@ -128,7 +110,7 @@ pub fn plan_replay(
     }
 
     // Refuse bootloader VID/PIDs and any device exposing a DFU interface.
-    if is_known_bootloader(session_vid, session_pid) {
+    if orlum_core::is_known_bootloader(session_vid, session_pid) {
         return Err(Error::unsupported(format!(
             "refusing to replay to known bootloader/DFU device {session_vid:04x}:{session_pid:04x}"
         )));

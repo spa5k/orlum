@@ -379,9 +379,21 @@ pub(crate) async fn run(cli: Cli, out: &Output) -> Result<()> {
             let conn = Session::open(&globals).await?;
             crate::prop::run(args, conn.client(), conn.engine(), out).await
         }
+        Command::Driver(args) => {
+            crate::driver::check(&args)?;
+            let conn = open_patient_session(&globals).await?;
+            crate::driver::run(args, conn.client(), out).await
+        }
+        Command::Pack(args) => match crate::pack::prepare(args, globals.standalone, *out)? {
+            crate::pack::Step::Done => Ok(()),
+            crate::pack::Step::Daemon(command) => {
+                let conn = open_patient_session(&globals).await?;
+                crate::pack::run(command, conn.client(), out).await
+            }
+        },
         Command::Hue(args) => {
             crate::hue::check(&args)?;
-            let conn = open_hue_session(&globals).await?;
+            let conn = open_patient_session(&globals).await?;
             crate::hue::run(args, conn.client(), out).await
         }
         Command::Fix(args) => match args.command {
@@ -414,15 +426,15 @@ async fn connect_daemon(globals: &Globals) -> Result<Client> {
     .map_err(daemon_unavailable_hint)
 }
 
-/// The `hue` commands never answer faster than the bridge does: a discovery alone can take
-/// 10 s, and a pairing adds one attempt and a rescan. Their requests therefore wait at
-/// least this long, even with a lower `--timeout` (a higher one is kept).
-const HUE_MIN_TIMEOUT_MS: u64 = 20_000;
+/// Requests that take longer than most: a Hue discovery alone can take 10 s, and a pairing
+/// adds one attempt and a rescan; switching a driver waits for devices to close and open.
+/// They wait at least this long, even with a lower `--timeout` (a higher one is kept).
+const PATIENT_MIN_TIMEOUT_MS: u64 = 20_000;
 
-/// A session for a `hue` command (see [`HUE_MIN_TIMEOUT_MS`]).
-async fn open_hue_session(globals: &Globals) -> Result<Session> {
+/// A session for a command that may take its time (see [`PATIENT_MIN_TIMEOUT_MS`]).
+async fn open_patient_session(globals: &Globals) -> Result<Session> {
     let mut globals = globals.clone();
-    globals.timeout = globals.timeout.max(HUE_MIN_TIMEOUT_MS);
+    globals.timeout = globals.timeout.max(PATIENT_MIN_TIMEOUT_MS);
     Session::open(&globals).await
 }
 

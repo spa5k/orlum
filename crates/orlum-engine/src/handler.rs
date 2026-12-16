@@ -105,12 +105,18 @@ impl RequestHandler for Engine {
                     Error::not_found(format!("device '{}' not found", p.id))
                         .with_hint("Run `orlum devices` to list device ids.")
                 })?;
-                Ok(Response::DevicesGet(DevicesGetResult {
-                    device: DeviceDetail::from_info(&info, &status),
-                }))
+                let mut device = DeviceDetail::from_info(&info, &status);
+                if let Some(d) = self.read_devices().get(&p.id) {
+                    d.describe_driver(&mut device.summary);
+                }
+                Ok(Response::DevicesGet(DevicesGetResult { device }))
             }
             Request::DevicesRescan(_) => Ok(Response::DevicesRescan(self.rescan())),
-            Request::DevicesResizeZone(_) => {
+            Request::DevicesResizeZone(_)
+            | Request::DriversSet(_)
+            | Request::PacksTry(_)
+            | Request::PacksKeep(_)
+            | Request::PacksRemove(_) => {
                 self.handle_as(client, CallerPrivilege::UNPRIVILEGED, request)
             }
             Request::StateGet(p) => {
@@ -168,6 +174,8 @@ impl RequestHandler for Engine {
             Request::BridgeStatus(_) => self
                 .bridge_status(client, CallerPrivilege::UNPRIVILEGED)
                 .map(Response::BridgeStatus),
+            Request::DriversList(_) => Ok(Response::DriversList(self.drivers_list())),
+            Request::PacksList(_) => Ok(Response::PacksList(self.packs_list())),
             Request::Hello(_) | Request::EventsSubscribe(_) => Err(Error::internal(format!(
                 "'{}' is handled by the session layer",
                 request.method()
@@ -188,6 +196,18 @@ impl RequestHandler for Engine {
             Request::BridgeStatus(_) => self
                 .bridge_status(client, privilege)
                 .map(Response::BridgeStatus),
+            Request::DriversSet(p) => self
+                .drivers_set(client, privilege, &p)
+                .map(Response::DriversSet),
+            Request::PacksTry(p) => self
+                .packs_try(client, privilege, &p.content)
+                .map(Response::Pack),
+            Request::PacksKeep(p) => self
+                .packs_keep(client, privilege, &p.id)
+                .map(Response::Pack),
+            Request::PacksRemove(p) => self
+                .packs_remove(client, privilege, &p.id)
+                .map(Response::PacksRemove),
             other => self.handle(client, other),
         }
     }

@@ -169,7 +169,7 @@ context: |
   - Service data dir: %ProgramData%\Orlum\. `orlumd run` and standalone use
     %LOCALAPPDATA%\Orlum\. ORLUM_HOME overrides both.
   - Contents: config.toml (admin-writable only), state.toml, profiles\<name>.toml,
-    logs\, devices.toml (cache: the kind, vendor, name and model each HID device
+    logs\, devices.toml (cache: the kind, vendor, name and model each device
     had when it last opened, so an asleep wireless device keeps its name).
   - mvp-02 owns the config.toml loader and validation. Later changes add their own
     sections: [virtual] (mvp-01), [hid] and [wled] (mvp-03), [effects] (mvp-04).
@@ -416,23 +416,46 @@ context: |
 
   Driver stability and gating:
   - Every detector has a stability: `verified` (confirmed on real hardware) or
-    `experimental` (written from protocol notes). Experimental drivers open devices
-    only when the user opts in.
-  - config.toml section `[drivers]`: `experimental` (bool, default false; allow all
+    `experimental` (written from protocol notes). Both are on by default (owner's
+    decision of 2026-12-17). Clients mark a device with an experimental driver:
+    `DeviceSummary.experimental` (bool, omitted when false). `DeviceSummary.driver` is the
+    name for `drivers.set` (for a graphics card the driver of its lights) and
+    `DeviceSummary.switched_off` (bool, omitted when false) says that it is off.
+  - config.toml section `[drivers]`: `experimental` (bool, default true; allow all
     experimental drivers), `enable` ([driver name]), `disable` ([driver name]; wins,
-    and applies to verified drivers too), `user_packs` (bool, default false).
+    and applies to verified drivers too), `user_packs` (bool, default true).
+  - For a device that several drivers know, a verified driver or one named in `enable`
+    comes before an experimental one that is on only by default.
   - A device that only a switched-off driver claims is published with status
-    `unsupported` and a hint naming the driver and the `[drivers]` line that enables
-    it. It is never opened. The open error reason is `experimental_disabled`.
+    `unsupported` and a hint naming the driver and the command that enables it. It is never opened. The open error reason is `experimental_disabled`.
   - A new driver whose protocol is unverified on real hardware MUST be experimental.
 
   Protocol packs:
   - Repository folder `assets/protocols/<vendor>/<pack-id>.toml`, compiled into
     orlum-drivers. Format: change add-broad-device-support, design D3.
   - The pack `id` is the driver name. User packs: `<data_root>\protocols\*.toml`,
-    read only with `[drivers] user_packs = true`, always experimental.
+    read unless `[drivers] user_packs = false`, always experimental.
   - Packs never contain save-to-flash, firmware or bootloader packets.
-  - CLI: `orlum dev pack check [path]` (hidden developer tool).
+  - CLI: `orlum pack check [path]` (`orlum dev pack` is the older name).
+
+  Drivers and packs at run time (add-runtime-device-packs):
+  - Methods: drivers.list {} ; drivers.set {name, enabled} returns {driver, previous,
+    warnings?} ; packs.list {} ; packs.try {content} and packs.keep {id} return {pack,
+    warnings?} ; packs.remove {id} returns {id, state}. Pack states: trial | kept.
+    Capabilities: `drivers`, `packs`.
+  - drivers.set, packs.try, packs.keep and packs.remove need elevation like
+    devices.resize_zone. packs.try takes the pack's text, never a path.
+  - They write only `[drivers]` in config.toml and `<data_root>\protocols\<id>.toml`. A
+    trial is in memory only, for ten minutes; `drivers.set` with `enabled: false` ends it.
+  - Only devices whose claim changed are reopened.
+  - A user pack is refused for a known bootloader (`orlum_core::is_known_bootloader`) and
+    for a device that a verified driver, or one named in `enable`, drives. A report that the
+    matched interface does not declare (same id and length) is a warning only.
+  - Warning codes: `restart_required`, `driver_switched_off`, `driver_replaced`,
+    `undeclared_report`.
+  - CLI: `orlum driver list [--all] | enable <name> | disable <name>` ; `orlum pack check |
+    list [--built-in] | show | try <file> | keep <id> | remove <id> | share <file|id>`.
+  - No MCP tools for them.
 
   Buses and config sections (broad device support):
   - New bus name `openrgb` (devices an OpenRGB SDK server exposes):
@@ -478,9 +501,8 @@ context: |
     tool is running, so nothing is written. Reason `protected_address` (with
     `internal`): a write to SPD, paging or, unless the machine is positively DDR4, the
     DDR5 module ranges 0x10-0x17, 0x48-0x4F, 0x58-0x5F was refused.
-  - Drivers on the `smbus` bus are switched on only by name in `[drivers] enable`.
-    `[drivers] experimental = true` never switches them on. `[smbus] enabled = true`
-    alone gives a read-only scan.
+  - Drivers on the `smbus` bus follow `[drivers]` like all others. The bus itself is off
+    until `[smbus] enabled = true`.
   - `[gigabyte_gpu.layout]`: table of `"<subven4>:<subdev4>" = "<layout>"` overrides.
   - `[rongyuan] swap_color_flag`: list of `"<vid4>:<pid4>"` whose colour flag is swapped.
   - `[sensors] adlx` (bool, default true): AMD GPUs on the `os` bus as

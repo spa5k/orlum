@@ -567,16 +567,13 @@ mod tests {
         assert_eq!(result.bridge, wire_of(&[info(NEW, BT, true)])[0]);
         assert_eq!(fake.pair_hosts(), [BT]);
         assert_eq!(fake.discovers(), [DISCOVER_DEFAULT]);
-        // `[hue]` is off and the driver is gated: say what is missing before the lights are driven.
+        // `[hue]` is off: say what is missing before the lights are driven.
         let warning = &result.warnings;
         assert_eq!(codes(&result), ["hue_disabled"]);
         assert_eq!(warning.len(), 1);
         let hint = warning[0].hint.as_deref().expect("a hint");
         assert!(hint.contains("`enabled = true` in `[hue]`"), "{hint}");
-        assert!(
-            hint.contains("\"hue\"` to `enable` under `[drivers]`"),
-            "{hint}"
-        );
+        assert!(!hint.contains("`[drivers]`"), "{hint}");
         assert!(hint.ends_with("run the command again."), "{hint}");
 
         // The bridge is paired now, so the same call has nothing left to pair.
@@ -713,11 +710,11 @@ mod tests {
 
     #[test]
     fn pair_warning_names_what_still_blocks_the_lights() {
-        // `[hue]` on, but the experimental driver is still gated off.
+        // `[hue]` on, but experimental drivers are switched off.
         let fake = Fake::new(&[(NEW, CT, false)], &[]);
         let engine = test_engine(
             HostMode::Service,
-            "[hue]\nenabled = true",
+            "[hue]\nenabled = true\n[drivers]\nexperimental = false\n",
             Arc::clone(&fake),
         );
         let result = paired(handle(&engine, pair(None, Some(NEW))));
@@ -737,13 +734,9 @@ mod tests {
         assert!(hint.contains("`disable` under `[drivers]`"), "{hint}");
         assert!(!hint.contains("`enable` under `[drivers]`"), "{hint}");
 
-        // `experimental = true` allows every experimental driver; only `[hue]` is missing.
+        // Experimental drivers are on by default; only `[hue]` is missing.
         let fake = Fake::new(&[(NEW, CT, false)], &[]);
-        let engine = test_engine(
-            HostMode::Run,
-            "[drivers]\nexperimental = true\n",
-            Arc::clone(&fake),
-        );
+        let engine = test_engine(HostMode::Run, "", Arc::clone(&fake));
         let result = paired(handle(&engine, pair(None, Some(NEW))));
         assert_eq!(codes(&result), ["hue_disabled"]);
         let hint = result.warnings[0].hint.as_deref().expect("a hint");

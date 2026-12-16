@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The last identity each HID device opened with, kept in `<data_root>\devices.toml`.
+//! The last identity each device opened with, kept in `<data_root>\devices.toml`.
 //!
 //! A wireless peripheral that is asleep behind its receiver cannot be opened, so right after
 //! a restart the engine would only know the receiver. Remembering kind, vendor, name and
 //! model lets it publish "Aula F75" (and the right picture) until the device answers again.
+//! The same goes for a device whose driver was switched off.
 //! The file is a cache: it is never required, and a missing or broken one is ignored.
 
 use std::collections::BTreeMap;

@@ -116,5 +116,5 @@ First see what Orlum says about it. This sends nothing to any device:
 orlum support enumerate
 ```
 
-- **A driver name marked `experimental`:** support exists and is off. Turn it on as described in [docs/supported-devices.md](docs/supported-devices.md), then send a **Driver report**.
+- **A driver name marked `experimental`:** support exists and is on, but nobody has confirmed it. Try the lights and send a **Driver report**, good or bad. See [docs/supported-devices.md](docs/supported-devices.md).
 - **`no`:** open a **Device support request**. A recording of the vendor app helps most; [docs/device-support](docs/device-support/README.md) shows how to make one that holds no personal data.

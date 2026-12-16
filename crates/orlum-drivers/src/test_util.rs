@@ -89,6 +89,7 @@ pub(crate) fn hid_candidate(vid: u16, pid: u16, interfaces: &[(i32, u16, u16)]) 
                 usage,
                 input_reports: Vec::new(),
                 output_reports: Vec::new(),
+                feature_reports: Vec::new(),
             })
             .collect(),
     }

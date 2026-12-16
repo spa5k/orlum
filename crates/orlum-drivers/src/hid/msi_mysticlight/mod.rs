@@ -54,8 +54,10 @@ impl Detector for MysticLightDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
+        // A board without this driver's collection belongs to the legacy driver.
         c.as_hid()
             .is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
+            && !super::msi_mysticlight_legacy::DETECTOR.matches(c)
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {

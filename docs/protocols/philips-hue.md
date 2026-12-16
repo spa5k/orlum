@@ -315,7 +315,7 @@ run against a real bridge; every test uses in-process fakes on 127.0.0.1.
 ### Enabling and gating
 
 - Active only with `[hue] enabled = true`. Bridges are contacted only when `[drivers]`
-  allows the experimental `hue` driver. While it is switched off, each paired bridge
+  allows the experimental `hue` driver, which is the default. While it is switched off, each paired bridge
   appears as one placeholder device (`unsupported`, reason `experimental_disabled`, with
   the enable hint); nothing is sent to the bridge.
 - Unpaired bridges produce no device.

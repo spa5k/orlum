@@ -1,8 +1,7 @@
 # WiZ local UDP API
 
-Driver: `wiz` (`crates/orlum-drivers/src/net/lights/wiz.rs`), experimental, off by
-default. Enable with `[wiz] enabled = true` and the driver gate (`[drivers] enable =
-["wiz"]`).
+Driver: `wiz` (`crates/orlum-drivers/src/net/lights/wiz.rs`), experimental. Its
+network search is off by default: set `[wiz] enabled = true`.
 
 ## Device identification
 

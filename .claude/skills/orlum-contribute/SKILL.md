@@ -44,7 +44,7 @@ Never stop or replace the installed Orlum service to test, unless the user asks 
 5. Check it, then refresh the device list:
 
 ```pwsh
-cargo run -p orlum-cli -- dev pack check
+cargo run -p orlum-cli -- pack check
 cargo test -p orlum-drivers pack
 python tools/gen-pack-docs.py
 ```

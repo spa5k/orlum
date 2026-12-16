@@ -58,7 +58,7 @@ windows = { workspace = true, optional = true, features = [
 [features]
 default = ["virtual", "hid", "net", "os-sensors", "smbus", "sdk"]
 virtual = []
-hid = ["dep:hidapi", "dep:windows", "dep:toml"]
+hid = ["dep:hidapi", "dep:windows", "dep:toml", "dep:sha2"]
 net = [
     "dep:ureq",
     "dep:serde_json",

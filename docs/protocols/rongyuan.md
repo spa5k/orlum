@@ -6,8 +6,7 @@ protocol family shared by Akko, MonsGeek, and Attack Shark. Written from protoco
 the sources below; no code was copied.
 
 **Nothing in this driver or document has been verified on real hardware yet.** The driver is
-marked `Experimental` and stays off until opted into via `[drivers] enable = ["rongyuan_keyboard"]`
-(or `experimental = true`).
+marked `Experimental`; `orlum driver disable rongyuan_keyboard` switches it off.
 
 ## Transport
 
@@ -131,7 +130,7 @@ left out.
 ## Read-only checks for hardware owners (before enabling writes)
 
 1. Run passive enumeration (`orlum support enumerate --vid 3151`) and confirm your keyboard exposes usage page `0xFFFF`, usage `0x0002` with a 64-byte feature report (id 0).
-2. Enable `[drivers] enable = ["rongyuan_keyboard"]` in `config.toml` and inspect `orlum devices`: verify the `0x8F` identify succeeds and records `model 0x%08x` (if it fails with `identify_failed`, the board may be behind a `F6 0A` relay or speak another variant; nothing was written).
+2. Plug it in (the driver is on by default) and inspect `orlum devices`: verify the `0x8F` identify succeeds and records `model 0x%08x` (if it fails with `identify_failed`, the board may be behind a `F6 0A` relay or speak another variant; nothing was written).
 3. On `5026`/`502d`/`502f`/`5030` boards, run `orlum prop get kind:keyboard` to verify whether `battery.level` and `battery.charging` return valid values or `unavailable`.
 4. Test `Static` mode with a solid colour (e.g. `#ff0000`): if the board plays rainbow instead of solid red, add its `"vid:pid"` to `[rongyuan] swap_color_flag` and restart Orlum.
 

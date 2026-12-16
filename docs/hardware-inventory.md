@@ -118,8 +118,8 @@ The following hardware and service checks from `mvp-03-hardware` have **NOT been
 
 From the change `add-broad-device-support`. Nothing below has been run on this machine: no
 device was opened or written to while building it. Every driver named here is
-`experimental`, so it does nothing until it is listed under `[drivers] enable` in
-`config.toml` (see `docs/supported-devices.md`).
+`experimental`. Since 2026-12-17 such drivers are on by default, so the `[drivers] enable` steps
+below are no longer needed (see `docs/supported-devices.md`).
 
 | Device | What was found | Driver | What it gives |
 | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ Report what happened for each step; a driver confirmed here is promoted to `veri
 
 From the change `add-smbus-gpu-hue-devices`. None of it has been run against the owner's
 hardware: no SMBus, I2C or HID device was opened while building it. Every driver named here
-is `experimental` and off until `config.toml` allows it.
+is `experimental`; since 2026-12-17 those are on by default, so skip the `[drivers] enable` steps.
 
 | Device | What was built | Driver | Needs |
 | --- | --- | --- | --- |
@@ -202,9 +202,8 @@ Run one step at a time, with vendor lighting software closed. Each step says wha
 8. **SMBus, stage 2.** The same without `--spd-only`. On this DDR5 machine it additionally
    reads the Kingston FURY registers at `0x60`+slot and the Aura address `0x40`. Reads only.
    Send the output before enabling any SMBus driver.
-9. **SMBus lighting.** Only if stage 2 found a controller: `[smbus] enabled = true` and the
-   one matching driver by name under `[drivers] enable` (`experimental = true` does not
-   switch SMBus drivers on).
+9. **SMBus lighting.** Only if stage 2 found a controller: `[smbus] enabled = true`. The
+   SMBus drivers are then on as well.
 10. **AMD, read-only.** `cargo run -p orlum-drivers --example adlx-probe`. ADLX queries
     only; expect the integrated GPU listed and "Sent on I2C: nothing".
 11. **Hue.** `[hue] enabled = true`, `[drivers] enable = ["hue"]`, restart. `orlum hue

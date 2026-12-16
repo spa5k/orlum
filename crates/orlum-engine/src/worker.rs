@@ -12,7 +12,7 @@ use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, DeviceStatus, Error, LinearRgb, ModeSettings, OutputFormat,
     ParamValue, Result, Rgb, Rgbw, StatusInfo,
 };
-use orlum_drivers::{Device, Frame, classify_open_error};
+use orlum_drivers::{Detector, Device, Frame, Stability, classify_open_error};
 use orlum_proto::types::{DeviceSummary, Notification};
 use time::OffsetDateTime;
 
@@ -164,6 +164,26 @@ pub(crate) struct WorkerShared {
     /// The kind the detector knew before any open (published without a handle), for the SDK
     /// bridge ownership rules.
     detected_kind: OnceLock<DeviceKind>,
+    /// How the device was claimed when it was published (add-runtime-device-packs D1).
+    claim: OnceLock<ClaimId>,
+    /// The driver, or a part of the device, is untested.
+    experimental: AtomicBool,
+    /// [`orlum_drivers::Device::lighting_driver`] of the open device.
+    lighting_driver: OnceLock<(&'static str, bool)>,
+    /// Set when the worker has closed the device and returned.
+    closed: Mutex<bool>,
+    closed_cv: Condvar,
+}
+
+/// Which driver claimed a device, and how. A later scan that finds another claim closes the
+/// device and opens it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ClaimId {
+    pub driver: &'static str,
+    /// The gate let the driver open the device.
+    pub allowed: bool,
+    /// [`orlum_drivers::Detector::claim_key`].
+    pub key: u64,
 }
 
 impl WorkerShared {
@@ -202,6 +222,11 @@ impl WorkerShared {
             props: Mutex::new(PropState::default()),
             link_error: Mutex::new(None),
             detected_kind: OnceLock::new(),
+            claim: OnceLock::new(),
+            experimental: AtomicBool::new(false),
+            lighting_driver: OnceLock::new(),
+            closed: Mutex::new(false),
+            closed_cv: Condvar::new(),
         });
         (shared, cmd_rx, wake_rx)
     }
@@ -209,6 +234,58 @@ impl WorkerShared {
     /// Record the kind the detector knows without opening the device.
     pub(crate) fn set_detected_kind(&self, kind: DeviceKind) {
         let _ = self.detected_kind.set(kind);
+    }
+
+    /// Record whether the device is driven by untested code, and which part of it drives its
+    /// lights. `dev` is the open device.
+    pub(crate) fn set_driver_of(&self, detector: &dyn Detector, dev: Option<&dyn Device>) {
+        self.experimental.store(
+            detector.stability() == Stability::Experimental
+                || dev.is_some_and(Device::experimental),
+            Ordering::SeqCst,
+        );
+        if let Some(part) = dev.and_then(Device::lighting_driver) {
+            self.lighting_driver.set(part).ok();
+        }
+    }
+
+    /// The driver a person switches for this device, and whether it is on.
+    pub(crate) fn driver_switch(&self) -> (&'static str, bool) {
+        self.lighting_driver
+            .get()
+            .copied()
+            .unwrap_or_else(|| (self.driver, self.claim.get().is_none_or(|c| c.allowed)))
+    }
+
+    /// Add what only the engine knows about the device's driver.
+    pub(crate) fn describe_driver(&self, summary: &mut DeviceSummary) {
+        let (driver, on) = self.driver_switch();
+        summary.experimental = self.experimental.load(Ordering::SeqCst);
+        summary.driver = Some(driver.to_owned());
+        summary.switched_off = !on;
+    }
+
+    pub(crate) fn set_claim(&self, claim: ClaimId) {
+        self.claim.set(claim).ok();
+    }
+
+    /// Whether `claim` is the one the device was published with.
+    pub(crate) fn is_claimed_as(&self, claim: ClaimId) -> bool {
+        self.claim.get().is_none_or(|c| *c == claim)
+    }
+
+    fn mark_closed(&self) {
+        *lock(&self.closed) = true;
+        self.closed_cv.notify_all();
+    }
+
+    /// Wait until the stopped worker has closed its device, at most `bound`.
+    pub(crate) fn wait_closed(&self, bound: Duration) -> bool {
+        let (closed, _) = self
+            .closed_cv
+            .wait_timeout_while(lock(&self.closed), bound, |closed| !*closed)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *closed
     }
 
     /// The device's kind for the SDK bridge ownership rules: the real kind once a handle has
@@ -320,7 +397,9 @@ impl WorkerShared {
     }
 
     pub(crate) fn summary(&self) -> DeviceSummary {
-        DeviceSummary::from_info(&self.info(), &self.status())
+        let mut summary = DeviceSummary::from_info(&self.info(), &self.status());
+        self.describe_driver(&mut summary);
+        summary
     }
 
     fn set_info(&self, info: DeviceInfo) {
@@ -748,6 +827,7 @@ pub(crate) fn run(ctx: WorkerCtx, dev: Option<Box<dyn Device>>) {
         w.next_reopen = Some(Instant::now() + w.backoff.next_for(offline));
     }
     w.run();
+    w.shared().mark_closed();
 }
 
 impl Worker {

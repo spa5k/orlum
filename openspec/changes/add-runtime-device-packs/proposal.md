@@ -1,7 +1,8 @@
 # Proposal
 
 > Status: the owner agreed on 2026-12-16 to packs written by an agent and to keeping the
-> administrator step. Nothing here is built yet.
+> administrator step. Built the same day; not tried on a real device yet (task 4.1). What turned out
+> different from the plan is in `design.md`, "As built".
 
 ## Why
 
@@ -22,9 +23,9 @@ off. That is true of 103 of the 104 built-in packs, which cover 563 device ids.
 2. **Add a pack while Orlum runs, on trial first.** `orlum pack try <file>` loads it for ten
    minutes and writes nothing to disk. `orlum pack keep <id>` makes it permanent;
    `orlum pack remove <id>` or doing nothing takes it out again.
-3. **Checks that a text file cannot argue with.** A pack may only send report ids and lengths that
-   the device declares, may not claim a device a verified driver handles, and may not match a
-   known bootloader id.
+3. **Few checks, but firm ones.** A pack may not claim a device a verified driver handles and may
+   not match a known bootloader id. A report that the device does not declare gives a warning.
+   Experimental drivers are on by default and the app marks their devices (2026-12-17).
 4. **Approval in the Windows app.** The app shows what the pack is for and what it sends, with
    Try, Keep and Remove. This comes second; the commands work without it.
 

@@ -11,36 +11,63 @@ anything the format below cannot say needs a code driver instead.
 
 - Repository packs live in `assets/protocols/<vendor>/<id>.toml` and are built into the
   binaries.
-- User packs live in `<data_root>\protocols\*.toml` (`%ProgramData%\Orlum\protocols\`
-  for the service). They are read only when `config.toml` says:
-
-  ```toml
-  [drivers]
-  user_packs = true
-  ```
+- User packs are added while Orlum runs, with `orlum pack try` and `orlum pack keep` (see
+  [Try a pack](#try-a-pack)). Kept packs live in `<data_root>\protocols\*.toml`
+  (`%ProgramData%\Orlum\protocols\` for the service). You can also put a file there yourself;
+  the folder is read at start, unless `config.toml` has `user_packs = false` under `[drivers]`.
 
   A user pack is always experimental, whatever its `status`. A user pack that fails to
   load is skipped and shows up as a `pack_rejected` warning (`orlum status`); the other
   packs still load. A user pack may not reuse the id of a built-in pack or of another user
   pack.
-- Every pack driver is gated like any other driver: an experimental pack does nothing until
-  `[drivers]` allows experimental drivers or names the pack id (the pack id is the driver
-  name).
+- Packs are switched on and off like any other driver; the pack id is the driver name. Experimental
+  packs are on by default, and their devices are marked as experimental.
 
 Check a pack with:
 
 ```pwsh
-orlum dev pack check                       # every *.toml under assets/protocols
-orlum dev pack check path\to\my_pack.toml  # one file
-orlum dev pack check path\to\folder        # every *.toml under a folder
-orlum dev pack list                       # the packs built into this version
-orlum dev pack show corsair_mm800         # one of them, as a starting point for yours
+orlum pack check                       # every *.toml under assets/protocols
+orlum pack check path\to\my_pack.toml  # one file
+orlum pack check path\to\folder        # every *.toml under a folder
+orlum pack list --built-in             # the packs built into this version
+orlum pack show corsair_mm800          # one of them, as a starting point for yours
 ```
 
 It prints one line per pack (id, status, device count, example count, file) or one
 `problem:` line per problem, naming the file and the field, and exits 0 or 2. `--json` gives
 the usual `orlum.v1` envelope; on failure `error.problems` lists
-`{file, field?, message}`.
+`{file, field?, message}`. (`orlum dev pack check|list|show` is the older name and still works.)
+
+## Try a pack
+
+```pwsh
+orlum pack try my_pack.toml    # run it on the connected device for ten minutes
+orlum pack list                # your packs: the one on trial and the ones you kept
+orlum pack keep my_pack        # store it and load it at every start
+orlum pack remove my_pack      # end the trial, or delete a kept pack
+orlum pack share my_pack       # write the text of an issue or pull request; sends nothing
+```
+
+`try`, `keep` and `remove` need an administrator terminal when Orlum runs as a service. Nothing
+is restarted, and other devices keep running. In the Windows app, **Devices > Add a device** shows a
+pack on trial with its source, the time left, and Keep and Remove, so you can decide there as well;
+Windows asks for administrator permission then.
+
+A trial lives in memory only. It ends after ten minutes, on `pack remove`, or when Orlum stops.
+One pack can be on trial at a time; trying another one replaces it.
+
+`pack try` refuses a pack, before anything is sent, when:
+
+- the file does not pass `pack check`;
+- no connected device matches it;
+- a verified driver, or one that you switched on by name, drives the device (`orlum driver disable
+  <driver>` first if you want to compare). From an untested driver that is only on by default, the
+  pack takes the device over, with a `driver_replaced` warning;
+- it names the USB id of a known bootloader. Such a file is not loaded from the folder either.
+
+A report that the matched interface does not declare, with the same id and length, gives an
+`undeclared_report` warning that names it and the ones that are declared. The pack runs all the
+same. Windows often rejects such a report, so look there first when the lights do not change.
 
 ## Safety rules
 
@@ -56,7 +83,7 @@ The format is deliberately small, and the validator enforces these rules:
 - Properties are read-only.
 - Unknown keys are errors, so a typo cannot silently change what is sent.
 - Every pack with `[direct]` or `[[mode]]` must carry `[[example]]` vectors that
-  `orlum dev pack check` (and the test suite, for repository packs) compares byte for byte. A
+  `orlum pack check` (and the test suite, for repository packs) compares byte for byte. A
   user pack goes through the same check when it loads and is rejected if it fails.
 - New packs start as `status = "experimental"`. Only a maintainer who has tested the pack on
   the hardware changes it to `verified`.

@@ -16,6 +16,7 @@
     <controls:PageScaffold x:Name="PageLayout">
         <StackPanel>
             <controls:DeviceHeader x:Name="Header" />
+            <StackPanel x:Name="Notice" />
             <controls:Card x:Name="PictureCard" Visibility="Collapsed">
                 <controls:DeviceArt x:Name="Art" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
             </controls:Card>

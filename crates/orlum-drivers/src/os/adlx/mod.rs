@@ -167,6 +167,7 @@ pub(super) struct AmdGpuDevice {
     info: DeviceInfo,
     interval: Duration,
     lighting: Option<(&'static str, Box<dyn GpuLighting>)>,
+    switched_off: Option<&'static str>,
 }
 
 impl AmdGpuDevice {
@@ -175,6 +176,7 @@ impl AmdGpuDevice {
         id: DeviceId,
         interval: Duration,
         claim: Option<LightingClaim>,
+        switched_off: Option<&'static str>,
     ) -> Result<Self> {
         let index = gpu.info.index;
         let model = gpu.info.pci.map(|p| {
@@ -264,11 +266,23 @@ impl AmdGpuDevice {
             info,
             interval,
             lighting,
+            switched_off,
         })
     }
 }
 
 impl Device for AmdGpuDevice {
+    fn experimental(&self) -> bool {
+        self.lighting.is_some()
+    }
+
+    fn lighting_driver(&self) -> Option<(&'static str, bool)> {
+        match &self.lighting {
+            Some((name, _)) => Some((name, true)),
+            None => self.switched_off.map(|name| (name, false)),
+        }
+    }
+
     fn info(&self) -> &DeviceInfo {
         &self.info
     }

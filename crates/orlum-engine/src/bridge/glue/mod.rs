@@ -52,7 +52,7 @@ pub(crate) fn setup(
     if mode != HostMode::Standalone {
         buses.push(Box::new(SdkBus {
             hub: Arc::clone(&hub),
-            gate: gate.clone(),
+            gate: Arc::new(gate.clone()),
         }));
         caps.push(capabilities::BRIDGES.to_owned());
     }

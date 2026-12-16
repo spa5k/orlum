@@ -5,10 +5,11 @@
 ### Requirement: Switch a driver without a restart
 `drivers.set {name, enabled}` and `orlum driver enable|disable <name>` SHALL save the choice in
 `[drivers]` of `config.toml` and apply it while the service runs. Only devices whose driver
-changes SHALL be closed or opened.
+changes SHALL be closed or opened. A driver that cannot take full effect while Orlum runs SHALL
+answer with the warning `restart_required`.
 
-#### Scenario: Turn on an experimental driver
-- **WHEN** an elevated administrator enables the driver of a device that is `unsupported`
+#### Scenario: Turn a driver back on
+- **WHEN** an elevated administrator enables the switched-off driver of a connected device
 - **THEN** the device is opened without a service restart, and an effect on another device goes on
 
 #### Scenario: Not elevated
@@ -17,8 +18,7 @@ changes SHALL be closed or opened.
 
 ### Requirement: Packs run on trial first
 `packs.try` SHALL load a pack in memory only. The trial SHALL end after ten minutes, when it is
-removed, when the service stops, or after three failed writes in a row, unless `packs.keep` is
-called for it.
+removed, or when the service stops, unless `packs.keep` is called for it.
 
 #### Scenario: Nobody confirms
 - **WHEN** ten minutes pass without `packs.keep`
@@ -29,15 +29,38 @@ called for it.
 - **THEN** the pack is stored in the `protocols` folder, allowed in `config.toml`, and loaded again
   after a restart
 
-### Requirement: A pack may send only what the device declares
-Orlum SHALL refuse a pack when a report it can send is not declared by the matched interface with
-the same report id and length, when a verified driver claims the device, or when its `vid:pid` is
-a known bootloader. It SHALL refuse before anything is sent.
+### Requirement: Experimental drivers are on and marked
+Every experimental driver SHALL be on unless `[drivers]` switches it off. A device with such a
+driver SHALL carry `experimental: true` in `devices.list` and `devices.get`, and the app and the
+CLI SHALL show it. For a device that several drivers know, a verified driver or one named in
+`enable` SHALL come before one that is on only by default.
+
+#### Scenario: Device with an untested driver
+- **WHEN** a user plugs in a device that only an experimental driver knows
+- **THEN** the app lists it as a working device with the label "Experimental", without any command
+
+#### Scenario: Switched off in the app
+- **WHEN** the user switches off "Experimental support" on the device's page and allows it
+- **THEN** Orlum releases the device, its page and name stay, and the same switch brings the device
+  and its lights back
+
+#### Scenario: Switched off
+- **WHEN** `[drivers] experimental` is false or `disable` names the driver
+- **THEN** the device is listed as `unsupported` and nothing is sent to it
+
+### Requirement: Checks before a trial
+Orlum SHALL refuse a pack, before anything is sent, when its `vid:pid` is a known bootloader or when
+a verified driver, or one named in `enable`, drives the device. It SHALL warn, and go on, when a
+report of the pack is not declared by the matched interface with the same id and length.
 
 #### Scenario: Undeclared report
 - **WHEN** a pack has a 65-byte output report and the interface declares only 33 bytes
-- **THEN** `packs.try` fails with `invalid_params`, names the report, and sends nothing
+- **THEN** `packs.try` succeeds with the warning `undeclared_report`, which names the report
 
 #### Scenario: Device that already works
-- **WHEN** a pack names the `vid:pid` of a device with a verified driver
+- **WHEN** a pack names the `vid:pid` of a device that a verified driver drives
 - **THEN** `packs.try` fails with `already_exists` and names the driver
+
+#### Scenario: Device with an untested driver
+- **WHEN** the device's driver is experimental and on only by default
+- **THEN** the pack takes the device over, with the warning `driver_replaced`

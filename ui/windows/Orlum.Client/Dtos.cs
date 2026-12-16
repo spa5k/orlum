@@ -76,6 +76,8 @@ public static class Capabilities
     public const string SceneMeta = "scene_meta";
     /// <summary><c>properties.get</c>/<c>properties.set</c>, <c>property.changed</c> and <c>DeviceSummary.properties</c> are available.</summary>
     public const string Properties = "properties";
+    /// <summary><c>packs.list</c>, <c>packs.try</c>, <c>packs.keep</c> and <c>packs.remove</c> are available.</summary>
+    public const string Packs = "packs";
 }
 
 /// <summary>Client kinds for <c>daemon.hello</c> / <c>daemon.status</c> (strings on the wire).</summary>
@@ -319,6 +321,12 @@ public record DeviceSummary
     public string? FirmwareVersion { get; init; }
     /// <summary>Non-lighting property descriptors; empty for lighting-only devices.</summary>
     public IReadOnlyList<PropertySpec> Properties { get; init; } = [];
+    /// <summary>Its driver was written from protocol notes and has not been confirmed on real hardware.</summary>
+    public bool Experimental { get; init; }
+    /// <summary>The driver behind it (for a graphics card the one of its lights); null from an older service.</summary>
+    public string? Driver { get; init; }
+    /// <summary><see cref="Driver"/> is switched off: the service leaves the device (or a graphics card's lights) alone.</summary>
+    public bool SwitchedOff { get; init; }
 }
 
 /// <summary>Hardware mode parameter ranges (<c>ModeParams</c>).</summary>
@@ -672,6 +680,44 @@ public sealed record ConflictsResult
     public IReadOnlyList<SoftwareConflict>? Software { get; init; }
     public DynamicLightingConflict? DynamicLighting { get; init; }
     public string? Hint { get; init; }
+}
+
+// ---------------------------------------------------------------- protocol packs
+
+/// <summary>A connected device a driver or pack handles.</summary>
+public sealed record DriverDevice
+{
+    public required string Id { get; init; }
+    public string Name { get; init; } = "";
+    public DeviceStatus Status { get; init; }
+    public string? Hint { get; init; }
+}
+
+/// <summary>A protocol pack somebody added to this PC (<c>packs.list</c>).</summary>
+public sealed record PackEntry
+{
+    public const string TrialState = "trial";
+
+    public required string Id { get; init; }
+    public string Name { get; init; } = "";
+    public string Vendor { get; init; } = "";
+    /// <summary><c>trial</c> (in memory, ends by itself) or <c>kept</c>.</summary>
+    public string State { get; init; } = "";
+    public bool Enabled { get; init; }
+    /// <summary>What its author says about the source of the bytes; not verified.</summary>
+    public string Notes { get; init; } = "";
+    /// <summary>SHA-256 of its text.</summary>
+    public string Hash { get; init; } = "";
+    public long? SecondsLeft { get; init; }
+    public IReadOnlyList<DriverDevice> Devices { get; init; } = [];
+
+    [JsonIgnore]
+    public bool IsTrial => State == TrialState;
+}
+
+public sealed record PacksListResult
+{
+    public IReadOnlyList<PackEntry> Packs { get; init; } = [];
 }
 
 // ---------------------------------------------------------------- notifications

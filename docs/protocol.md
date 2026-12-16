@@ -138,11 +138,11 @@ Advertised as the `zone_resize` capability in `daemon.hello`.
   pipe client's token (impersonate, open the thread token, revert) and accepts the call only
   from an elevated member of Administrators; anyone else gets `permission_denied` with reason
   `not_elevated` and nothing changes. In `orlumd run` (owner-only pipe) and standalone mode
-  the current user may call it. No other method's privilege changes.
+  the current user may call it. The methods that change drivers follow the same rule (below).
 - **Persistence:** written to `config.toml` in the data directory as
   `[zones."<device-id>"]` `"<zone>" = <count>` (`default: true` removes the key, and the table
   when it is empty). The rest of the file, comments included, is preserved, and the file is
-  replaced atomically. The daemon writes no other part of `config.toml`.
+  replaced atomically. Besides this, the daemon writes only `[drivers]` (below).
 - **Apply:** the resize goes through the device's ordered command queue, so it never
   interleaves with a frame. A `static` per-LED colour list is refitted (the zone's part is
   truncated, or padded by repeating its last colour), a running effect is restarted over the
@@ -152,6 +152,53 @@ Advertised as the `zone_resize` capability in `daemon.hello`.
 - **Count precedence at device open:** `[zones."<device-id>"]`, the legacy driver section
   (`[hid.msi_mysticlight]`), the driver default, then the count the controller reports, clamped
   to the zone's range (a clamped value adds a `config_invalid` warning to `daemon.status`).
+
+## Drivers and protocol packs (`drivers.*`, `packs.*`)
+
+Advertised as the `drivers` and `packs` capabilities in `daemon.hello`. `packs` is absent when the
+HID bus is off and in standalone mode.
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `drivers.list` | `{}` | `{drivers: [driver]}`: every driver of the buses that are on |
+| `drivers.set` | `{name, enabled}` | `{driver, previous, warnings?}` |
+| `packs.list` | `{}` | `{packs: [pack]}`: user packs, the one on trial first |
+| `packs.try` | `{content}` | `{pack, warnings?}` |
+| `packs.keep` | `{id}` | `{pack, warnings?}` |
+| `packs.remove` | `{id}` | `{id, state}` with the state before |
+
+- `driver`: `{name, bus, stability: verified | experimental, enabled, needs_restart?, devices}`.
+  `devices` are the connected devices it drives, or would drive if it were on, as
+  `{id, name, status, hint?}`.
+- `pack`: `{id, name, vendor, state: trial | kept, enabled, notes, hash, file?, seconds_left?,
+  usb_ids, devices}`. `hash` is the SHA-256 of its text. `notes` is what its author says about the
+  source of the bytes; Orlum does not verify it.
+- `packs.try` takes the pack's **text**, at most 256 KiB, never a path: the service must not read
+  a file that a normal user controls.
+- **Privilege:** `drivers.set`, `packs.try`, `packs.keep` and `packs.remove` follow
+  `devices.resize_zone`: in service scope only an elevated member of Administrators, otherwise
+  `permission_denied` with reason `not_elevated`.
+- **Persistence:** `drivers.set` edits `enable` and `disable` under `[drivers]` in `config.toml`.
+  `packs.keep` writes `<data_root>\protocols\<id>.toml`, sets `user_packs = true` and adds the id
+  to `enable`; `packs.remove` undoes the file and the entry. A trial is never written.
+- **Apply:** the change and a rescan run together. A device whose claim changed is closed and
+  opened (`device.removed`, then `device.added`); every other device keeps its handle.
+- **End of a trial:** ten minutes after `packs.try`, `packs.remove`, another `packs.try`, or the end
+  of the daemon.
+- **Errors of `packs.try`**, all before anything is sent: `invalid_params` (the file, its test
+  vectors, or a bootloader's USB id), `not_found` (no connected device matches), `already_exists`
+  (the id is taken, or the device has a verified driver or one named in `enable`), `unsupported`
+  (no HID bus, or standalone mode).
+- Warning codes: `restart_required` (the driver takes full effect after a restart),
+  `driver_switched_off` (a built-in driver knows the device but is off), `driver_replaced` (the pack
+  took the device from an untested driver), `undeclared_report` (the matched interface does not
+  declare a report of the pack with that id and length; it is sent all the same).
+- **Defaults:** experimental drivers are on (`[drivers] experimental = true`); verified drivers and
+  those in `enable` come first for a device that several know. `devices.list` and `devices.get`
+  carry `experimental: true` for a device whose driver is untested, `driver` with the name that
+  `drivers.set` takes (for a graphics card the driver of its lights), and `switched_off: true` while
+  that driver is off. The two booleans are absent when false.
+- Switching off a pack on trial with `drivers.set` ends the trial; nothing is saved.
 
 ## Scenes (`profiles.set_meta`, scene metadata)
 

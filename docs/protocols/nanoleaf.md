@@ -1,8 +1,8 @@
 # Nanoleaf OpenAPI and external control
 
 Driver: `nanoleaf` (`crates/orlum-drivers/src/net/lights/nanoleaf.rs`), experimental, off
-by default. Enable with `[nanoleaf] enabled = true`, a `[[nanoleaf.device]]` entry with `host`
-and `token`, and the driver gate (`[drivers] enable = ["nanoleaf"]`).
+by default. Enable with `[nanoleaf] enabled = true` and a `[[nanoleaf.device]]` entry with `host`
+and `token`.
 
 ## Device identification
 

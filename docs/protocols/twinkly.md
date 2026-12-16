@@ -1,8 +1,7 @@
 # Twinkly xled protocol
 
-Driver: `twinkly` (`crates/orlum-drivers/src/net/lights/twinkly.rs`), experimental, off
-by default. Enable with `[twinkly] enabled = true` and the driver gate (`[drivers] enable =
-["twinkly"]`).
+Driver: `twinkly` (`crates/orlum-drivers/src/net/lights/twinkly.rs`), experimental. Its
+network search is off by default: set `[twinkly] enabled = true`.
 
 ## Device identification
 

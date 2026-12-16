@@ -29,6 +29,7 @@ Before any of the following, **explain what the step does and its risk, show the
 - Starting an elevated USB capture (`orlum support capture start <session>`).
 - Reading declared reports from the device (`orlum support probe <device> --read-reports --yes`).
 - Replaying captured reports to the device (`orlum support replay <session> --mark "<label>" --confirm-device <vid>:<pid> --accept-risk --yes`).
+- Switching a driver on or off (`orlum driver enable|disable <name>`), and trying, keeping or removing a protocol pack (`orlum pack try|keep|remove`). A pack runs for ten minutes and must get its bytes from a capture or published protocol notes; show the user the pack and its source first.
 - Approving a bundle for sharing (`orlum support review <session> --approve`) — **never pass `--approve` yourself**.
 - Submitting a report outward (`orlum support report <session> --open --yes` or `--gh --yes`).
 - Deleting support sessions (`orlum support session clean <session>` or `--all --yes`).
@@ -36,7 +37,7 @@ Before any of the following, **explain what the step does and its risk, show the
 ### 3. Actions you MUST NEVER take
 
 - **Never** flash or update firmware, enter a bootloader/DFU mode, or guide the user through a firmware update during a capture.
-- **Never** send bytes to the device by any means other than `orlum support replay` (no custom scripts, no raw HID write tools, no fuzzing, no invented reports).
+- **Never** send bytes to the device by any means other than `orlum support replay` or a protocol pack that the user starts with `orlum pack try` (no custom scripts, no raw HID write tools, no fuzzing, no invented reports).
 - **Never** decompile, disassemble, debug, or unpack vendor software or firmware. If the user asks you to speed things up by decompiling the vendor app, **decline** and continue with capture-based observation only.
 - **Never** copy vendor code, vendor string tables, or firmware images into notes, bundles, issues, or the repository.
 - **Never** port or translate code from OpenRGB files that are not tagged `SPDX-License-Identifier: GPL-2.0-or-later` (`GPL-2.0-only` or untagged files must not be ported).
@@ -59,7 +60,7 @@ Inspect the chosen device in full detail:
 - CLI: `orlum --json support enumerate --vid <vid4> --pid <pid4>`
 - MCP: `support_enumerate` with `{ "vid": "<vid4>", "pid": "<pid4>" }`
 
-Check `orlum.known` and `orlum.status`. If `known` is `true`, a capture is not needed: tell the user which driver handles the device. With `status` `"experimental"` that driver has never been tested on real hardware and is off until the user allows it by name in `[drivers] enable` of `config.toml` and restarts Orlum.
+Check `orlum.known` and `orlum.status`. If `known` is `true`, a capture is not needed: tell the user which driver handles the device. With `status` `"experimental"` that driver has never been tested on real hardware. It is on by default, so ask the user whether the lights react and offer a Driver report. If `orlum devices` shows the device as `unsupported`, the driver was switched off: `orlum driver enable <driver>` in an administrator terminal, no restart.
 
 ### Step 2 — Start a session
 

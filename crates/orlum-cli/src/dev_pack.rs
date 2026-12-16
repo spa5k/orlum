@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum dev pack check [path]`: validate protocol pack files and run their `[[example]]`
-//! vectors (openspec change add-broad-device-support, design D3). Pure file processing: no
-//! daemon, no device access.
+//! `orlum pack check|show` and `pack list --built-in`, also as the older `orlum dev pack`:
+//! validate protocol pack files and run their `[[example]]` vectors (openspec change
+//! add-broad-device-support, design D3). Pure file processing: no daemon, no device access.
 
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -140,7 +140,7 @@ fn built_in_text(id: &str) -> Result<&'static str> {
         .map(|(_, text)| *text)
         .ok_or_else(|| {
             Error::not_found(format!("no built-in protocol pack '{id}'"))
-                .with_hint("Run `orlum dev pack list` to see them.")
+                .with_hint("Run `orlum pack list --built-in` to see them.")
         })
 }
 

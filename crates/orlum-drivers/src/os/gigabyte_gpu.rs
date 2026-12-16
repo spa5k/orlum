@@ -35,6 +35,11 @@ pub(super) struct Policy {
 }
 
 impl Policy {
+    /// Whether this is a card of the driver, which is switched off.
+    pub(super) fn is_off_for(&self, pci: PciIdentity) -> bool {
+        !self.enabled && self.nvapi && gigabyte::match_card(pci, &self.layouts).is_some()
+    }
+
     /// Whether NVAPI is needed for this card.
     pub(super) fn wants_nvapi(&self, pci: PciIdentity) -> bool {
         self.enabled && self.nvapi && gigabyte::match_card(pci, &self.layouts).is_some()
@@ -59,7 +64,7 @@ fn card_text(card: &CardMatch) -> String {
 /// [`crate::gated_error`]).
 pub(super) fn gated_hint(card: &CardMatch) -> String {
     format!(
-        "Lighting on this {} needs the experimental driver '{DRIVER}', which is switched off and has not been tested on real hardware. To try it, add `enable = [\"{DRIVER}\"]` under `[drivers]` in config.toml and restart Orlum. Nothing was sent to the card's lighting controller.",
+        "Lighting on this {} needs the experimental driver '{DRIVER}', which is switched off and has not been tested on real hardware. To try it, run `orlum driver enable {DRIVER}` as administrator. Nothing was sent to the card's lighting controller.",
         card_text(card)
     )
 }
@@ -274,9 +279,8 @@ mod tests {
         let a = attach(&Policy::default(), Some(OWNER), None, &id());
         assert!(a.controller.is_none());
         let hint = a.hint.expect("hint");
-        assert!(hint.contains("enable = [\"gigabyte_gpu\"]"), "{hint}");
         assert!(
-            hint.contains("[drivers]") && hint.contains("1458:41fe"),
+            hint.contains("orlum driver enable gigabyte_gpu") && hint.contains("1458:41fe"),
             "{hint}"
         );
         // Not Gigabyte: no hint, nothing.
