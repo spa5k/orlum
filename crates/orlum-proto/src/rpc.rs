@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use crate::PROTOCOL_VERSION;
 use crate::types::{
     ConflictsParams, DevicesGetParams, DevicesListParams, DevicesRescanParams, EffectsListParams,
-    HelloParams, HueDiscoverParams, HueForarParams, HueListParams, HuePairParams, Notification,
+    HelloParams, HueDiscoverParams, HueForgetParams, HueListParams, HuePairParams, Notification,
     OffParams, ProfilesDeleteParams, ProfilesListParams, ProfilesLoadParams, ProfilesSaveParams,
     ProfilesSetMetaParams, PropertiesGetParams, PropertiesSetParams, Request, ResizeZoneParams,
     Response, SetColorParams, SetEffectParams, SetModeParams, StateGetParams, StatusParams,
@@ -272,7 +272,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Option<RpcId>, Request), (Option<
         }
         "hue.pair" => decode_params::<HuePairParams>(&method, params).map(Request::HuePair),
         "hue.list" => decode_params::<HueListParams>(&method, params).map(Request::HueList),
-        "hue.forget" => decode_params::<HueForarParams>(&method, params).map(Request::HueForget),
+        "hue.forget" => decode_params::<HueForgetParams>(&method, params).map(Request::HueForget),
         "bridge.config" => decode_params(&method, params).map(Request::BridgeConfig),
         "bridge.attach" => decode_params(&method, params).map(Request::BridgeAttach),
         "bridge.poll" => decode_params(&method, params).map(Request::BridgePoll),
