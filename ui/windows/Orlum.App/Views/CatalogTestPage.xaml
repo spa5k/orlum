@@ -12,14 +12,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Orlum.App.Controls">
     <ScrollViewer>
-        <StackPanel Padding="{StaticResource LsPagePadding}" MaxWidth="1200" HorizontalAlignment="Stretch">
-            <TextBlock Text="Device catalog (developer page)" Style="{StaticResource LsPageTitleTextStyle}" />
+        <StackPanel Padding="{StaticResource OrlumPagePadding}" MaxWidth="1200" HorizontalAlignment="Stretch">
+            <TextBlock Text="Device catalog (developer page)" Style="{StaticResource OrlumPageTitleTextStyle}" />
             <controls:SegmentedControl x:Name="PageThemeBox" AutomationProperties.Name="Page theme" SelectedIndex="0" SelectionChanged="OnPageThemeChanged" Margin="0,12,0,0">
                 <x:String>Windows theme</x:String>
                 <x:String>Light</x:String>
                 <x:String>Dark</x:String>
             </controls:SegmentedControl>
-            <TextBlock x:Name="SummaryText" Style="{StaticResource LsLabelTextStyle}" Margin="0,8,0,0" IsTextSelectionEnabled="True" />
+            <TextBlock x:Name="SummaryText" Style="{StaticResource OrlumLabelTextStyle}" Margin="0,8,0,0" IsTextSelectionEnabled="True" />
 
             <controls:SectionHeader Title="Shared controls" Caption="Card, grouped rows, section header, segmented control and status pills (task 3.1)." />
             <controls:SettingsGroup AutomationProperties.Name="Shared controls">
@@ -48,13 +48,13 @@
             </controls:SettingsGroup>
             <controls:Card Margin="0,12,0,0" AutomationProperties.Name="Text styles">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Big number 78" Style="{StaticResource LsBigNumberTextStyle}" />
-                    <TextBlock Text="Section title" Style="{StaticResource LsSectionTitleTextStyle}" />
-                    <TextBlock Text="Body text in plain words." Style="{StaticResource LsBodyTextStyle}" />
-                    <TextBlock Text="Label above a control" Style="{StaticResource LsLabelTextStyle}" />
-                    <TextBlock Text="Caption under a row title" Style="{StaticResource LsCaptionTextStyle}" />
-                    <TextBlock Text="Small text: Slow / Fast" Style="{StaticResource LsSmallTextStyle}" />
-                    <TextBlock Text="Accent text link colour" Foreground="{ThemeResource LsAccentTextBrush}" />
+                    <TextBlock Text="Big number 78" Style="{StaticResource OrlumBigNumberTextStyle}" />
+                    <TextBlock Text="Section title" Style="{StaticResource OrlumSectionTitleTextStyle}" />
+                    <TextBlock Text="Body text in plain words." Style="{StaticResource OrlumBodyTextStyle}" />
+                    <TextBlock Text="Label above a control" Style="{StaticResource OrlumLabelTextStyle}" />
+                    <TextBlock Text="Caption under a row title" Style="{StaticResource OrlumCaptionTextStyle}" />
+                    <TextBlock Text="Small text: Slow / Fast" Style="{StaticResource OrlumSmallTextStyle}" />
+                    <TextBlock Text="Accent text link colour" Foreground="{ThemeResource OrlumAccentTextBrush}" />
                 </StackPanel>
             </controls:Card>
 
@@ -71,7 +71,7 @@
             <controls:Card>
                 <StackPanel Spacing="8">
                     <controls:DeviceArt x:Name="Art" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
-                    <TextBlock x:Name="ArtStatus" Style="{StaticResource LsLabelTextStyle}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="ArtStatus" Style="{StaticResource OrlumLabelTextStyle}" HorizontalAlignment="Center" />
                 </StackPanel>
             </controls:Card>
 
@@ -86,7 +86,7 @@
                         <TextBox x:Name="ResolveKind" Header="Kind" Text="motherboard" Width="120" />
                         <Button Content="Resolve" VerticalAlignment="Bottom" Click="OnResolve" />
                     </StackPanel>
-                    <TextBlock x:Name="ResolveResult" Style="{StaticResource LsBodyTextStyle}" FontFamily="Consolas" IsTextSelectionEnabled="True" />
+                    <TextBlock x:Name="ResolveResult" Style="{StaticResource OrlumBodyTextStyle}" FontFamily="Consolas" IsTextSelectionEnabled="True" />
                 </StackPanel>
             </controls:Card>
 

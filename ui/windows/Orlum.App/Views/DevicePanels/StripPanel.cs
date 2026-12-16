@@ -41,14 +41,12 @@ internal sealed class StripPanel : DevicePanel
     {
     }
 
-    public override bool DrawsStage => Built;
-
-    public override bool ShowsLightCount => Built;
-
     private static string EffectName(string id) =>
-        StripEffects.Words(id)?.Name ?? DevicePreview.EffectName(id, App.Store.Effects);
+        EffectWords.For(id)?.Name ?? DevicePreview.EffectName(id, App.Store.Effects);
 
     // ------------------------------------------------------------------ layout
+
+    public override bool ShowsHeaderPicture => !Built;
 
     protected override bool Build(DevicePagePlan plan)
     {
@@ -123,7 +121,7 @@ internal sealed class StripPanel : DevicePanel
     private Border? BuildEffectTiles(DeviceItem device)
     {
         var tiles = new List<Button>();
-        var orderedIds = StripEffects.Order;
+        var orderedIds = EffectWords.Order.ToArray();
         if (device.Summary.Caps.Direct)
         {
             var effects = App.Store.Effects
@@ -135,7 +133,7 @@ internal sealed class StripPanel : DevicePanel
             }
             foreach (var e in effects)
             {
-                var words = StripEffects.Words(e.Id);
+                var words = EffectWords.For(e.Id);
                 tiles.Add(EffectTile(e.Id, words?.Name ?? e.Name, words?.Caption ?? e.Description, e.Id));
             }
         }
@@ -147,7 +145,7 @@ internal sealed class StripPanel : DevicePanel
         {
             foreach (var mode in modes)
             {
-                tiles.Add(EffectTile("mode:" + mode, ParamEditor.FormatOptionLabel(mode), "Runs on the strip by itself", null));
+                tiles.Add(EffectTile("mode:" + mode, EffectWords.Readable(mode), "Runs on the strip by itself", null));
             }
         }
         else if (modes.Count > 0)
@@ -159,7 +157,7 @@ internal sealed class StripPanel : DevicePanel
             row.Children.Add(label);
             foreach (var mode in modes)
             {
-                var name = ParamEditor.FormatOptionLabel(mode);
+                var name = EffectWords.Readable(mode);
                 var chip = new Button { Content = name, Padding = new Thickness(12, 4, 12, 5), CornerRadius = new CornerRadius(14), MinHeight = 0, Tag = "chip" };
                 AutomationProperties.SetName(chip, $"{name}, built into the strip");
                 ToolTipService.SetToolTip(chip, "Runs on the strip by itself, also when the PC is off");
@@ -177,7 +175,7 @@ internal sealed class StripPanel : DevicePanel
         var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10, Margin = new Thickness(0, 14, 0, 0) };
         UiFactory.LayTiles(grid, tiles, width => width >= 600 ? 3 : width >= 360 ? 2 : 1, 700);
 
-        var title = new TextBlock { Text = "Effects", Style = UiFactory.S("LsBodyStrongTextStyle") };
+        var title = new TextBlock { Text = "Effects", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var caption = UiFactory.Caption("Choose one and the strip plays it at once.");
         caption.TextWrapping = TextWrapping.Wrap;
@@ -486,7 +484,7 @@ internal sealed class StripPanel : DevicePanel
                 var on = key == current;
                 var chip = (string?)tile.Tag == "chip";
                 tile.BorderThickness = new Thickness(on ? 2 : 1);
-                tile.BorderBrush = on ? ThemeBrushes.Resolve(Context.Owner, "LsAccentBrush") : ThemeBrushes.Resolve(Context.Owner, "LsCardStrokeBrush");
+                tile.BorderBrush = on ? ThemeBrushes.Resolve(Context.Owner, Res.Brush.Accent) : ThemeBrushes.Resolve(Context.Owner, Res.Brush.CardStroke);
                 tile.Padding = chip ? (on ? new Thickness(11, 3, 11, 4) : new Thickness(12, 4, 12, 5))
                     : on ? new Thickness(11, 11, 11, 9) : new Thickness(12, 12, 12, 10);
                 AutomationProperties.SetItemStatus(tile, on ? "Playing" : "");
@@ -512,7 +510,7 @@ internal sealed class StripPanel : DevicePanel
             StaticSource st when CurrentTile() == SolidTile => ("Solid", ColorNames.Describe(st.Colors[0])),
             StaticSource => ("Your colours", "Several colours"),
             EffectSource e => (EffectName(e.EffectId), EffectNote(e)),
-            HardwareModeSource h => (ParamEditor.FormatOptionLabel(h.ModeName), "Built-in effect"),
+            HardwareModeSource h => (EffectWords.Readable(h.ModeName), "Built-in effect"),
             _ => (DevicePreview.Describe(source, App.Store.Effects), ""),
         };
         _brightness.Text = off ? "—" : string.Create(CultureInfo.CurrentCulture, $"{Math.Round(device.Brightness * 100)}%");

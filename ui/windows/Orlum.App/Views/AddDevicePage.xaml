@@ -35,14 +35,14 @@
                         Width="44"
                         Height="44"
                         CornerRadius="22"
-                        Background="{ThemeResource LsInsetBrush}"
+                        Background="{ThemeResource OrlumInsetBrush}"
                         VerticalAlignment="Center">
                         <Grid>
                             <FontIcon
                                 x:Name="ScanStatusIcon"
                                 Glyph="&#xE721;"
                                 FontSize="20"
-                                Foreground="{ThemeResource LsTextSecondaryBrush}"
+                                Foreground="{ThemeResource OrlumTextSecondaryBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 AutomationProperties.AccessibilityView="Raw" />
@@ -57,8 +57,8 @@
                     </Border>
 
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock x:Name="ScanTitle" Text="Connected devices" Style="{StaticResource LsSectionTitleTextStyle}" />
-                        <TextBlock x:Name="ScanSummary" Text="" Style="{StaticResource LsLabelTextStyle}" />
+                        <TextBlock x:Name="ScanTitle" Text="Connected devices" Style="{StaticResource OrlumSectionTitleTextStyle}" />
+                        <TextBlock x:Name="ScanSummary" Text="" Style="{StaticResource OrlumLabelTextStyle}" />
                     </StackPanel>
 
                     <Button
@@ -117,12 +117,12 @@
                             <FontIcon
                                 Glyph="&#xE9CE;"
                                 FontSize="16"
-                                Foreground="{ThemeResource LsTextSecondaryBrush}"
+                                Foreground="{ThemeResource OrlumTextSecondaryBrush}"
                                 VerticalAlignment="Center"
                                 AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock
                                 Text="My device isn't listed"
-                                Style="{StaticResource LsBodyStrongTextStyle}"
+                                Style="{StaticResource OrlumBodyStrongTextStyle}"
                                 VerticalAlignment="Center" />
                         </StackPanel>
                     </Expander.Header>

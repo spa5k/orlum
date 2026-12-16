@@ -10,30 +10,21 @@ using Microsoft.UI.Xaml.Controls;
 namespace Orlum.App.Views.DevicePanels;
 
 /// <summary>
-/// The part of the device page that differs per device kind (mouse, keyboard, headset, graphics card, light strip and
-/// the generic layout). The page keeps the header, the picture, the device picker and the live updates; a panel builds
-/// the sections for one device and one plan, and answers what the page asks it while it is shown. A panel is built
-/// once and disposed when the page rebuilds.
+/// The part of the device page that differs per device kind: what is worth showing first (the keys, the buttons, the
+/// readings, the headers) and the settings that kind has. The page keeps the title, the header with its picture and
+/// facts, the live updates and "About this device"; a panel builds the rest for one device and one plan, and answers
+/// what the page asks it while it is shown. A panel is built once and disposed when the page rebuilds.
 /// </summary>
 internal interface IDevicePanel : IDisposable
 {
-    /// <summary>The status goes in the header and the name in the subtitle (instead of under the picture).</summary>
-    bool UsesHeaderChrome { get; }
+    /// <summary>Show the device's large picture with its labels above the sections (the header then has no picture).</summary>
+    bool ShowsPicture { get; }
 
-    /// <summary>The panel draws the device itself (keys, lights) in place of the catalog picture.</summary>
-    bool DrawsStage { get; }
+    /// <summary>Height of the large picture.</summary>
+    double PictureHeight { get; }
 
-    /// <summary>The panel shows facts beside the picture (<see cref="DevicePanelContext.HeroSide"/>).</summary>
-    bool FactsBesidePicture { get; }
-
-    /// <summary>Height of the catalog picture.</summary>
-    double ArtHeight { get; }
-
-    /// <summary>The header shows how many lights the device has.</summary>
-    bool ShowsLightCount { get; }
-
-    /// <summary>"Choose a part of the mouse" under the picture.</summary>
-    bool ShowsArtHint { get; }
+    /// <summary>Show the small picture in the header; false when the panel draws the device itself.</summary>
+    bool ShowsHeaderPicture { get; }
 
     /// <summary>The catalog shape to draw for this device, or null to keep what the catalog resolved.</summary>
     string? CatalogShape(CatalogDevice catalog);
@@ -44,7 +35,7 @@ internal interface IDevicePanel : IDisposable
     /// <summary>The device's look (source, brightness) or the active scene changed.</summary>
     void UpdateLook();
 
-    /// <summary>Draw one preview frame of what the panel draws itself (see <see cref="DrawsStage"/>).</summary>
+    /// <summary>Draw one preview frame of what the panel draws itself (<see cref="DevicePanelContext.Stage"/>).</summary>
     void RenderPreview(double timeSeconds);
 
     /// <summary>Add or change callout values (the catalog callouts' <c>binds</c> → text).</summary>
@@ -62,23 +53,30 @@ internal sealed class DevicePanelContext : IDisposable
 {
     public required DeviceItem Device { get; init; }
 
+    /// <summary>
+    /// Every device this page is for: just <see cref="Device"/>, or all of them for kinds that share one page
+    /// (<see cref="NavigationModel.GroupedKinds"/>: memory sticks).
+    /// </summary>
+    public required IReadOnlyList<DeviceItem> Devices { get; init; }
+
     public required string Kind { get; init; }
 
     /// <summary>The page (theme resources, dispatcher, XAML root).</summary>
     public required FrameworkElement Owner { get; init; }
 
+    /// <summary>The large picture (<see cref="IDevicePanel.ShowsPicture"/>); the page feeds it the labels and the lights.</summary>
     public required DeviceArt Art { get; init; }
+
+    /// <summary>The top of the page: add a fact here only when nothing below shows it.</summary>
+    public required DeviceHeader Header { get; init; }
 
     public required PageScaffold Layout { get; init; }
 
-    /// <summary>Where the sections go, under the picture.</summary>
+    /// <summary>Where the sections go: cards in one column.</summary>
     public required StackPanel Sections { get; init; }
 
-    /// <summary>In place of the picture, for panels that draw the device (<see cref="IDevicePanel.DrawsStage"/>).</summary>
+    /// <summary>Above the sections: what the panel draws itself (keys, lights, readings). Nothing by default.</summary>
     public required ContentControl Stage { get; init; }
-
-    /// <summary>Beside the picture (<see cref="IDevicePanel.FactsBesidePicture"/>).</summary>
-    public required ContentControl HeroSide { get; init; }
 
     /// <summary>What the panels remember while the page is open (the chosen part, tab, chart, keys).</summary>
     public required DevicePanelMemory Memory { get; init; }
@@ -86,15 +84,29 @@ internal sealed class DevicePanelContext : IDisposable
     /// <summary>Property bindings of this build.</summary>
     public SectionBindings Bindings { get; } = new();
 
-    /// <summary>The lighting section of this build, if one was made.</summary>
-    public LightingSection? Lighting { get; private set; }
+    /// <summary>The lighting settings of this build, if made.</summary>
+    public LightingEditor? Lighting { get; private set; }
 
-    /// <summary>Make this build's lighting section.</summary>
-    public LightingSection CreateLighting()
+    /// <summary>Make this build's lighting settings, for every device of the page.</summary>
+    public LightingEditor CreateLighting(LightingChoice? custom = null, Func<float, CancellationToken, Task>? setBrightness = null)
     {
         Lighting?.Dispose();
-        Lighting = new LightingSection(Device, Art.ZoneNames);
+        Lighting = new LightingEditor(Devices, string.Join(",", Devices.Select(d => d.Id)), new LightingEditorOptions
+        {
+            Noun = NavigationModel.KindNoun(Kind),
+            ZoneNames = Art.ZoneNames,
+            Custom = custom,
+            SetBrightness = setBrightness,
+        });
         return Lighting;
+    }
+
+    /// <summary>Add the standard Lighting section (registered as <c>lighting</c>).</summary>
+    public LightingEditor AddLighting(LightingChoice? custom = null, Func<float, CancellationToken, Task>? setBrightness = null)
+    {
+        var editor = CreateLighting(custom, setBrightness);
+        AddTo(Sections, new BuiltSection("lighting", "Lighting", editor.Section()));
+        return editor;
     }
 
     /// <summary>Register a section for search and "go to" without adding it anywhere.</summary>
@@ -142,7 +154,7 @@ internal sealed class DevicePanelMemory
     public (string DeviceId, string[] Keys)? KeySelection { get; set; }
 }
 
-/// <summary>Defaults for <see cref="IDevicePanel"/>: nothing beside the picture, no header chrome.</summary>
+/// <summary>Defaults for <see cref="IDevicePanel"/>: the small picture in the header, then the sections.</summary>
 internal abstract class DevicePanel : IDevicePanel
 {
     protected DevicePanel(DevicePanelContext context)
@@ -161,17 +173,11 @@ internal abstract class DevicePanel : IDevicePanel
     /// <summary>True once <see cref="TryBuild"/> succeeded.</summary>
     protected bool Built { get; private set; }
 
-    public virtual bool UsesHeaderChrome => Built;
+    public virtual bool ShowsPicture => false;
 
-    public virtual bool DrawsStage => false;
+    public virtual double PictureHeight => 260;
 
-    public virtual bool FactsBesidePicture => false;
-
-    public virtual double ArtHeight => 300;
-
-    public virtual bool ShowsLightCount => false;
-
-    public virtual bool ShowsArtHint => false;
+    public virtual bool ShowsHeaderPicture => !ShowsPicture;
 
     public virtual string? CatalogShape(CatalogDevice catalog) => null;
 
@@ -222,7 +228,7 @@ internal abstract class DevicePanel : IDevicePanel
     }
 }
 
-/// <summary>Every other kind: the picture with its callouts, then one section per data group.</summary>
+/// <summary>Every other kind: its settings, one section per group of data, with the lights first.</summary>
 internal sealed class GenericPanel : DevicePanel
 {
     public GenericPanel(DevicePanelContext context)
@@ -230,18 +236,14 @@ internal sealed class GenericPanel : DevicePanel
     {
     }
 
-    public override bool UsesHeaderChrome => false;
-
     protected override bool Build(DevicePagePlan plan)
     {
-        Art.ShowCallouts = true;
-        foreach (var section in plan.Sections)
+        if (plan.Sections.Any(s => s.Kind == DeviceSectionKind.Lighting))
         {
-            if (section.Kind == DeviceSectionKind.Lighting)
-            {
-                Context.AddTo(Context.Sections, new BuiltSection("lighting", "Lighting", Context.CreateLighting().Element));
-                continue;
-            }
+            Context.AddLighting();
+        }
+        foreach (var section in plan.Sections.Where(s => s.Kind is not (DeviceSectionKind.Lighting or DeviceSectionKind.Battery)))
+        {
             foreach (var built in PropertySections.Build(section, Device.Id, Kind, Context.Bindings))
             {
                 Context.AddTo(Context.Sections, built);

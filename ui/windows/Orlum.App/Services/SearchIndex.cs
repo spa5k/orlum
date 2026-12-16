@@ -31,7 +31,7 @@ public sealed record SearchItem(string Title, string? Context, IReadOnlyList<str
     public static readonly SearchItem NothingFound =
         new("Nothing found", "Try another word, such as a device or a setting", [], new NavRequest(""), SearchKind.Nothing);
 
-    /// <summary>Where the result lives: "Memory › Virtual DRAM 1", "Mouse", or null for a page.</summary>
+    /// <summary>Where the result lives: "Devices › Aula F75", "Mouse", or null for a page.</summary>
     public string? Subtitle => DeviceName is null ? Context : Context is null ? DeviceName : $"{Context} › {DeviceName}";
 
     public bool HasSubtitle => Subtitle is not null;
@@ -52,7 +52,7 @@ public sealed record SearchItem(string Title, string? Context, IReadOnlyList<str
 }
 
 /// <summary>
-/// Sidebar search (task 4.11, design D9): an index built from what exists right now (the sidebar's pages, the sections
+/// Sidebar search: an index built from what exists right now (the sidebar's pages, the sections
 /// each connected device's page will show, the sections registered on the open page, a static table of the fixed
 /// pages' sections, devices and scenes) with plain-language synonyms. <see cref="Query"/> is a case-insensitive
 /// substring match over titles and synonyms, best matches first, at most seven results. Nothing is indexed for a device
@@ -66,11 +66,11 @@ public static class SearchIndex
     /// <summary>Synonyms for each page key.</summary>
     private static readonly Dictionary<string, string[]> PageSynonyms = new(StringComparer.Ordinal)
     {
-        [NavKeys.Home] = ["start", "overview", "my devices", "status"],
+        [NavKeys.Home] = ["start", "overview", "status"],
         [NavKeys.Lighting] = ["rgb", "lights", "led", "colour", "color", "effects", "brightness", "sync"],
         [NavKeys.Scenes] = ["profiles", "presets", "moods", "saved lighting"],
-        [NavKeys.Cooling] = ["motherboard", "board", "light strips", "argb", "rgb header", "fans", "cooling"],
-        [NavKeys.Health] = ["temperature", "processor", "cpu", "load", "usage", "sensors", "readings"],
+        [NavKeys.Devices] = ["hardware", "peripherals", "my devices", "connected"],
+        [NavKeys.Health] = ["temperature", "processor", "cpu", "memory", "load", "usage", "sensors", "readings", "health", "fans", "cooling"],
         [NavKeys.AddDevice] = ["help", "missing device", "not listed", "support", "rescan", "look again", "problems"],
         [NavKeys.Settings] = ["options", "preferences", "theme", "dark mode", "start with windows", "tray", "notifications", "about", "version"],
     };
@@ -137,12 +137,16 @@ public static class SearchIndex
     {
         var items = new List<SearchItem>();
         var pageTitles = entries.ToDictionary(e => e.Key, e => e.Title, StringComparer.Ordinal);
+        pageTitles[NavKeys.AddDevice] = "Add a device";
 
         // Pages that exist in the sidebar.
         foreach (var e in entries)
         {
             items.Add(new SearchItem(e.Title, null, PageSynonyms.GetValueOrDefault(e.Key, []), new NavRequest(e.Key), SearchKind.Page, e.Glyph));
         }
+
+        items.Add(new SearchItem("Add a device", pageTitles.GetValueOrDefault(NavKeys.Devices), PageSynonyms[NavKeys.AddDevice],
+            new NavRequest(NavKeys.AddDevice), SearchKind.Page, Glyphs.Add));
 
         // Fixed sections of pages that exist.
         foreach (var (page, section, title, synonyms) in FixedSections)
@@ -154,10 +158,9 @@ public static class SearchIndex
         }
 
         // What each connected device's page shows.
-        var devices = App.Store.Devices.ToList();
-        foreach (var d in devices)
+        foreach (var d in App.Store.Devices)
         {
-            AddDevice(items, d, devices, pageTitles);
+            AddDevice(items, d, pageTitles);
         }
 
         // Scenes.
@@ -181,25 +184,17 @@ public static class SearchIndex
         return items;
     }
 
-    private static void AddDevice(List<SearchItem> items, DeviceItem d, List<DeviceItem> all, Dictionary<string, string> pageTitles)
+    private static void AddDevice(List<SearchItem> items, DeviceItem d, Dictionary<string, string> pageTitles)
     {
-        var pageKey = d.Kind switch
-        {
-            _ when NavigationModel.CoolingKinds.Contains(d.Kind) => NavKeys.Cooling,
-            DeviceKinds.System => NavKeys.Health,
-            _ => NavKeys.ForKind(d.Kind),
-        };
-        if (!pageTitles.TryGetValue(pageKey, out var pageTitle))
-        {
-            return;
-        }
-        var several = all.Count(x => x.Kind == d.Kind) > 1;
-        var context = pageTitle;
-        var device = several ? d.Name : null;
-        var deviceId = several || pageKey == NavKeys.Cooling ? d.Id : null;
+        // Every device has its own page, named after it; This PC is the System page.
+        var pageKey = NavKeys.PageFor(d.Kind);
+        var isSystem = pageKey == NavKeys.Health;
+        var context = isSystem ? pageTitles.GetValueOrDefault(pageKey, "System") : "Devices";
+        var device = isSystem ? null : d.Name;
+        var deviceId = isSystem ? null : d.Id;
 
         // The device itself, by name.
-        items.Add(new SearchItem(d.Name, pageTitle, [d.Vendor, NavigationModel.KindTitle(d.Kind)], new NavRequest(pageKey, deviceId),
+        items.Add(new SearchItem(d.Name, context, [d.Vendor, NavigationModel.KindTitle(d.Kind)], new NavRequest(pageKey, deviceId),
             SearchKind.Device, NavigationModel.KindGlyph(d.Kind)));
 
         if (d.Status != DeviceStatus.Ok)
@@ -210,25 +205,12 @@ public static class SearchIndex
         var plan = DeviceSectionPlanner.Plan(d.Summary, hasProperties,
             App.Properties.GetValues(d.Id), App.Properties.GetUnavailable(d.Id));
 
-        if (pageKey == NavKeys.Cooling)
+        if (isSystem)
         {
-            if (d.Zones.Count > 0)
-            {
-                items.Add(new SearchItem("Light strips", context, ["argb", "rgb header", "strip", "connector", "number of lights", "led count"],
-                    new NavRequest(pageKey, deviceId, "strips"), DeviceName: device));
-            }
-            if (plan.HasCoolingReadings)
-            {
-                items.Add(new SearchItem("Cooling", context, ["fans", "temperature", "rpm"], new NavRequest(pageKey, deviceId, "cooling"), DeviceName: device));
-            }
-            return;
-        }
-        if (pageKey == NavKeys.Health)
-        {
-            // System health draws its own cards; offer each reading by name on that page.
+            // The System page draws its own cards; offer each reading by name on that page.
             foreach (var spec in App.Properties.GetSpecs(d.Id).Where(s => App.Properties.GetEntry(d.Id, s.Id) is { HasValue: true }))
             {
-                items.Add(new SearchItem(spec.Label, pageTitle, PropertySynonyms(spec.Id), new NavRequest(pageKey), SearchKind.Setting));
+                items.Add(new SearchItem(spec.Label, context, PropertySynonyms(spec.Id), new NavRequest(pageKey), SearchKind.Setting));
             }
             return;
         }
@@ -301,17 +283,7 @@ public static class SearchIndex
             }
         }
         var ordered = scored.OrderBy(s => s.Score).ThenBy(s => s.Index).Select(s => s.Item).ToList();
-        // The same section or setting on several devices of one kind (four memory sticks) is one result: it opens the
-        // page, whose device picker chooses between them. Searching a device's name still finds that device.
-        var perDevice = ordered.Where(i => i.DeviceName is not null && i.Target.Key != NavKeys.Cooling)
-            .GroupBy(i => (i.Title.ToLowerInvariant(), i.Target.Key, i.Target.Section))
-            .Where(g => g.Count() > 1)
-            .Select(g => g.Key)
-            .ToHashSet();
         return ordered
-            .Select(i => i.DeviceName is not null && perDevice.Contains((i.Title.ToLowerInvariant(), i.Target.Key, i.Target.Section))
-                ? i with { DeviceName = null, Target = i.Target with { DeviceId = null } }
-                : i)
             .DistinctBy(i => i.ToString(), StringComparer.OrdinalIgnoreCase)
             .Take(max)
             .ToList();

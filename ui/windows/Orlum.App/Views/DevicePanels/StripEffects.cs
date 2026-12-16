@@ -16,22 +16,7 @@ internal static class StripEffects
     /// <summary>The tile key for a solid colour.</summary>
     public const string SolidTile = "static";
 
-    /// <summary>The built-in effects in the order the tiles show them.</summary>
-    public static readonly string[] Order =
-        [EffectPreview.StaticId, EffectPreview.BreathingId, EffectPreview.RainbowWaveId, EffectPreview.SpectrumCycleId, EffectPreview.GradientId];
-
     private static readonly string[] DefaultGradientColours = ["#1f5bff", "#ff7a00"];
-
-    /// <summary>Plain names and one-line captions for the built-in effects; others use their own name and description.</summary>
-    public static (string Name, string Caption)? Words(string id) => id switch
-    {
-        EffectPreview.StaticId => ("Solid", "One colour"),
-        EffectPreview.BreathingId => ("Breathing", "Fades in and out"),
-        EffectPreview.RainbowWaveId => ("Rainbow wave", "Colours run along"),
-        EffectPreview.SpectrumCycleId => ("Colour cycle", "All lights change together"),
-        EffectPreview.GradientId => ("Two-colour fade", "From one end to the other"),
-        _ => null,
-    };
 
     /// <summary>A still frame of the effect with its default settings, on 24 lights.</summary>
     public static List<Windows.UI.Color> TilePreview(string effectId)
@@ -70,10 +55,10 @@ internal static class StripEffects
         else if (iconWithoutPreview)
         {
             var icon = new FontIcon { Glyph = Glyphs.Lighting, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 9) };
-            ThemeBrushes.Bind(icon, FontIcon.ForegroundProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(icon, FontIcon.ForegroundProperty, Res.Brush.TextSecondary);
             content.Children.Add(icon);
         }
-        content.Children.Add(new TextBlock { Text = name, Style = UiFactory.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
+        content.Children.Add(new TextBlock { Text = name, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis });
         var cap = UiFactory.Caption(caption);
         cap.TextTrimming = TextTrimming.CharacterEllipsis;
         content.Children.Add(cap);

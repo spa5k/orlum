@@ -2,13 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Device kind page (task 4.4): Mouse, Keyboard, Headset, Microphone, Graphics card and the generic page for every
-    other kind. Built from data (design D5, D6): the catalog picture with callouts and a light preview, then one
-    section per data group the device has, or the shared "can't control this yet" / status notice. The sections come
-    from one panel per device kind (Views/DevicePanels): the Mouse uses the "Mouse B+C" layout (MousePanel); a keyboard
-    whose lights are named after its keys is drawn and painted key by key (KeyboardPanel); the Headset shows its
-    battery, sound and microphone beside the picture, then its settings in tabs (HeadsetPanel); a light strip is drawn
-    light by light with its effects as tiles (StripPanel); a graphics card shows its readings (GpuPanel).
+    The page of one device ("Devices > Aula F75"): the header (small picture, how it is connected, battery, lights),
+    then what its kind is about. Each kind has its own panel (Views/DevicePanels): the mouse shows its buttons on a
+    large picture, the keyboard its keys, a light strip its lights, a motherboard its headers. "About this device"
+    closes every page.
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.DevicePage"
@@ -17,34 +14,15 @@
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
     <controls:PageScaffold x:Name="PageLayout">
-        <controls:PageScaffold.HeaderContent>
-            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                <StackPanel x:Name="HeaderPills" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Visibility="Collapsed" />
-                <ComboBox x:Name="DevicePicker" MinWidth="220" Visibility="Collapsed" AutomationProperties.Name="Device" SelectionChanged="OnDevicePicked" />
-            </StackPanel>
-        </controls:PageScaffold.HeaderContent>
         <StackPanel>
-            <controls:Card x:Name="HeroCard">
-                <StackPanel Spacing="12">
-                    <!-- The headset puts what it is doing (battery, sound, microphone) beside a smaller picture. -->
-                    <Grid x:Name="HeroRow" ColumnSpacing="32">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="0" />
-                        </Grid.ColumnDefinitions>
-                        <controls:DeviceArt x:Name="Art" ArtHeight="260" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
-                        <ContentControl x:Name="HeroSide" Grid.Column="1" Visibility="Collapsed" IsTabStop="False"
-                                        VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
-                    </Grid>
-                    <ContentControl x:Name="KeyboardHost" Visibility="Collapsed" IsTabStop="False"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
-                    <TextBlock x:Name="DeviceName" Style="{StaticResource LsSectionTitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                    <StackPanel x:Name="Pills" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="ArtHint" Text="Choose a part of the mouse to change it" Style="{StaticResource LsCaptionTextStyle}"
-                               HorizontalAlignment="Center" Visibility="Collapsed" Foreground="{ThemeResource LsTextTertiaryBrush}" />
-                </StackPanel>
+            <controls:DeviceHeader x:Name="Header" />
+            <controls:Card x:Name="PictureCard" Visibility="Collapsed">
+                <controls:DeviceArt x:Name="Art" HorizontalAlignment="Center" ItemInvoked="OnArtItemInvoked" />
             </controls:Card>
+            <ContentControl x:Name="Stage" Visibility="Collapsed" IsTabStop="False"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
             <StackPanel x:Name="Sections" />
+            <StackPanel x:Name="About" />
         </StackPanel>
     </controls:PageScaffold>
 </views:ShellPage>

@@ -11,10 +11,10 @@ using Microsoft.UI.Xaml.Markup;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// The shared page layout (design D10, D11): a vertical scroll area with the content centred at
-/// <c>LsPageContentMaxWidth</c> (1000 px) and <c>LsPagePadding</c>, the page title (a level-1 heading) with an
-/// optional subtitle and an optional element on the right (<see cref="HeaderContent"/>: a switch, a device picker),
-/// then <see cref="Body"/>. Every shell page uses it:
+/// The shared page layout: one scrolling column like Windows Settings, centred at <c>OrlumPageContentMaxWidth</c> with
+/// <c>OrlumPagePadding</c>; the page title (a level-1 heading), for a subpage with the pages above it in front
+/// ("Devices &gt; Aula F75", <see cref="Breadcrumbs"/>); an optional subtitle and an optional element on the right
+/// (<see cref="HeaderContent"/>); then <see cref="Body"/>. Every shell page uses it:
 /// <code>
 /// &lt;views:ShellPage x:Class="Orlum.App.Views.ScenesPage" ...&gt;
 ///     &lt;controls:PageScaffold x:Name="Scaffold" Title="Scenes"&gt;
@@ -42,6 +42,8 @@ public sealed partial class PageScaffold : UserControl
 
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _title;
+    private readonly BreadcrumbBar _trail;
+    private IReadOnlyList<Crumb> _crumbs = [];
     private readonly TextBlock _subtitle;
     private readonly ContentPresenter _header;
     private readonly ContentPresenter _body;
@@ -50,33 +52,48 @@ public sealed partial class PageScaffold : UserControl
     public PageScaffold()
     {
         IsTabStop = false;
-        _title = new TextBlock { Style = (Style)Application.Current.Resources["LsPageTitleTextStyle"], TextWrapping = TextWrapping.Wrap };
+        _title = new TextBlock { Style = (Style)Application.Current.Resources[Res.TextStyle.PageTitle], TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         _subtitle = new TextBlock
         {
-            Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 0),
             Visibility = Visibility.Collapsed,
         };
-        ThemeBrushes.Bind(_subtitle, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(_subtitle, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         _header = new ContentPresenter { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         _body = new ContentPresenter { Margin = new Thickness(0, 20, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
+        _trail = new BreadcrumbBar { Visibility = Visibility.Collapsed, Margin = new Thickness(0, -4, 0, -4) };
+        _trail.Resources["BreadcrumbBarItemThemeFontSize"] = 28.0;
+        _trail.Resources["BreadcrumbBarItemFontWeight"] = Microsoft.UI.Text.FontWeights.SemiBold;
+        _trail.Resources["BreadcrumbBarChevronFontSize"] = 16.0;
+        _trail.Resources["BreadcrumbBarChevronPadding"] = new Thickness(8, 4, 8, 0);
+        AutomationProperties.SetHeadingLevel(_trail, AutomationHeadingLevel.Level1);
+        _trail.ItemClicked += (_, e) =>
+        {
+            if (e.Index >= 0 && e.Index < _crumbs.Count)
+            {
+                App.Shell.NavigateTo(_crumbs[e.Index].Target);
+            }
+        };
+
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(_title);
+        titles.Children.Add(_trail);
         titles.Children.Add(_subtitle);
-        var head = new Grid { ColumnSpacing = 16 };
+        var head = new Grid { ColumnSpacing = 16, MinHeight = 40 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(titles);
         Grid.SetColumn(_header, 1);
         head.Children.Add(_header);
 
-        _maxWidth = (double)Application.Current.Resources["LsPageContentMaxWidth"];
+        _maxWidth = (double)Application.Current.Resources[Res.Layout.PageContentMaxWidth];
         var column = new StackPanel
         {
-            Padding = (Thickness)Application.Current.Resources["LsPagePadding"],
+            Padding = (Thickness)Application.Current.Resources[Res.Layout.PagePadding],
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         column.Children.Add(head);
@@ -98,11 +115,10 @@ public sealed partial class PageScaffold : UserControl
         Content = _scroll;
     }
 
-    /// <summary>The page title (plain words, a level-1 heading).</summary>
     private readonly StackPanel _column;
     private double _maxWidth;
 
-    /// <summary>Widest the page content grows (default <c>LsPageContentMaxWidth</c>); wide two-column pages raise it.</summary>
+    /// <summary>Widest the page content grows (default <c>OrlumPageContentMaxWidth</c>); wide two-column pages raise it.</summary>
     public double ContentMaxWidth
     {
         get => _maxWidth;
@@ -113,7 +129,19 @@ public sealed partial class PageScaffold : UserControl
         }
     }
 
+    /// <summary>The page title (plain words, a level-1 heading).</summary>
     public string Title { get => (string)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
+
+    /// <summary>The pages above this one, nearest last; each opens when clicked. Empty for a sidebar page.</summary>
+    public IReadOnlyList<Crumb> Breadcrumbs
+    {
+        get => _crumbs;
+        set
+        {
+            _crumbs = value;
+            ApplyText();
+        }
+    }
 
     /// <summary>Optional one-line text under the title (a status line, the device name).</summary>
     public string? Subtitle { get => (string?)GetValue(SubtitleProperty); set => SetValue(SubtitleProperty, value); }
@@ -170,8 +198,27 @@ public sealed partial class PageScaffold : UserControl
 
     private void ApplyText()
     {
+        var trail = _crumbs.Count > 0;
         _title.Text = Title;
+        _title.Visibility = trail ? Visibility.Collapsed : Visibility.Visible;
+        _trail.Visibility = trail ? Visibility.Visible : Visibility.Collapsed;
+        if (trail)
+        {
+            string[] items = [.. _crumbs.Select(c => c.Title), Title];
+            if (_trail.ItemsSource is not string[] shown || !shown.SequenceEqual(items))
+            {
+                _trail.ItemsSource = items;
+            }
+            AutomationProperties.SetName(_trail, Title);
+        }
         _subtitle.Text = Subtitle ?? "";
         _subtitle.Visibility = string.IsNullOrEmpty(Subtitle) ? Visibility.Collapsed : Visibility.Visible;
     }
+}
+
+/// <summary>A page above the current one in <see cref="PageScaffold.Breadcrumbs"/>.</summary>
+public sealed record Crumb(string Title, NavRequest Target)
+{
+    /// <summary>"Devices", above every device page and Add a device.</summary>
+    public static Crumb Devices { get; } = new("Devices", new NavRequest(NavKeys.Devices));
 }

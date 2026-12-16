@@ -234,7 +234,7 @@ public sealed partial class ParamEditor : UserControl
     {
         AddHeader(container, spec);
         var options = spec.Options ?? [];
-        var items = options.Select(o => new EnumOption(o, FormatOptionLabel(o))).ToList();
+        var items = options.Select(o => new EnumOption(o, Services.EffectWords.Readable(o))).ToList();
 
         var initialStr = initial.ValueKind == JsonValueKind.String
             ? initial.GetString()
@@ -618,17 +618,6 @@ public sealed partial class ParamEditor : UserControl
         var rounded = RoundToStep(value, step);
         var formatted = rounded.ToString("0.###", CultureInfo.InvariantCulture);
         return string.IsNullOrWhiteSpace(unit) ? formatted : $"{formatted} {unit}";
-    }
-
-    /// <summary>Format snake_case option values (e.g. <c>counter_clockwise</c> → <c>Counter clockwise</c>).</summary>
-    public static string FormatOptionLabel(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return raw;
-        }
-        var text = raw.Replace('_', ' ').Replace('-', ' ');
-        return char.ToUpperInvariant(text[0]) + text[1..];
     }
 
     private sealed record EnumOption(string Value, string Label)

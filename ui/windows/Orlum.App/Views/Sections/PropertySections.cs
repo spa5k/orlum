@@ -207,7 +207,7 @@ public static class PropertySections
                     App.Properties.SetProperty(e.DeviceId, e.Id, args.NewValue);
                 }
             };
-            var label = new TextBlock { Text = spec.Label, Style = S("LsSmallTextStyle"), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+            var label = new TextBlock { Text = spec.Label, Style = S(Res.TextStyle.Small), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
             AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
             var col = new StackPanel { Spacing = 6 };
             col.Children.Add(slider);
@@ -225,7 +225,7 @@ public static class PropertySections
             IsTabStop = false,
         };
         var caption = bands.Any(b => b.Spec.Persistence == PropertyPersistence.Device) ? SavedOn(deviceKind) : null;
-        var row = new SettingsRow { Header = "Bands", Description = caption ?? "Lower or raise each range of sounds.", StackBelowWidth = 10000 };
+        var row = new SettingsRow { Header = "Bands", Description = caption ?? "Lower or raise each range of sounds.", ContentAlignment = CommunityToolkit.WinUI.Controls.ContentAlignment.Vertical };
         row.Content = scroll;
         return row;
     }
@@ -251,7 +251,7 @@ public static class PropertySections
         var rows = new List<FrameworkElement>();
         if (level is not null)
         {
-            var text = new TextBlock { Style = S("LsBodyStrongTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+            var text = new TextBlock { Style = S(Res.TextStyle.BodyStrong), VerticalAlignment = VerticalAlignment.Center };
             var pill = new StatusPill { Text = "Charging", Kind = StatusKind.Good, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             var bar = new ProgressBar { Width = 120, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetAccessibilityView(bar, AccessibilityView.Raw);
@@ -304,7 +304,7 @@ public static class PropertySections
 
         if (!spec.IsWritable || spec.Type == PropertyType.Unknown)
         {
-            var text = new TextBlock { Style = S("LsBodyStrongTextStyle"), VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true };
+            var text = new TextBlock { Style = S(Res.TextStyle.BodyStrong), VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true };
             row.Content = text;
             bindings.Track(entry, () =>
             {
@@ -451,7 +451,7 @@ public static class PropertySections
             }
             default:
             {
-                var text = new TextBlock { Style = S("LsBodyStrongTextStyle") };
+                var text = new TextBlock { Style = S(Res.TextStyle.BodyStrong) };
                 bindings.Track(entry, () => text.Text = entry.DisplayValue);
                 row.Content = text;
                 SetDescription(null);

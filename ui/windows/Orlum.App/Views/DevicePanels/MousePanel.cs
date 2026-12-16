@@ -40,10 +40,7 @@ internal sealed class MousePanel : DevicePanel
     {
     }
 
-    /// <summary>The mouse always puts the status in the header and the name in the subtitle.</summary>
-    public override bool UsesHeaderChrome => true;
-
-    public override bool ShowsArtHint => Art.ShowCallouts && MouseParts().Count > 0;
+    public override bool ShowsPicture => true;
 
     /// <summary>
     /// Art for the type of mouse, from the buttons it reports: up to 3 is a basic mouse, 9 or more an MMO mouse with
@@ -89,7 +86,7 @@ internal sealed class MousePanel : DevicePanel
                 case DeviceSectionKind.Buttons or DeviceSectionKind.Battery:
                     continue; // the part card and the side panel show these
                 case DeviceSectionKind.Lighting:
-                    lightingAtEnd = new BuiltSection("lighting", "Lighting", Context.CreateLighting().Element);
+                    lightingAtEnd = new BuiltSection("lighting", "Lighting", Context.CreateLighting().Section());
                     continue;
             }
             foreach (var built in PropertySections.Build(section, device.Id, Kind, Context.Bindings))
@@ -261,8 +258,8 @@ internal sealed class MousePanel : DevicePanel
         var tiles = new List<ToggleButton>();
         foreach (var o in options)
         {
-            var name = new TextBlock { Text = o.Label, Style = UiFactory.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
-            var desc = new TextBlock { Text = ActionHint(o.Value), Style = UiFactory.S("LsCaptionTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.8 };
+            var name = new TextBlock { Text = o.Label, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis };
+            var desc = new TextBlock { Text = ActionHint(o.Value), Style = UiFactory.S(Res.TextStyle.Caption), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.8 };
             var content = new StackPanel { Spacing = 1 };
             content.Children.Add(name);
             content.Children.Add(desc);
