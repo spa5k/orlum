@@ -129,12 +129,21 @@ public static class MasterLights
                 }
                 else
                 {
-                    // Per-light colours: give each zone its first colour (set_color has one colour per call).
+                    // One call sets one colour: each zone gets its most used one, then the lights that differ (by name).
+                    var leds = (await client.GetDeviceAsync(device.Id)).ZoneLeds;
                     foreach (var z in device.Zones)
                     {
-                        if (DevicePreview.StaticZoneColors(device.Zones, s, z.Name) is { Count: > 0 } zc)
+                        if (DevicePreview.StaticZoneColors(device.Zones, s, z.Name) is not { Count: > 0 } colors)
                         {
-                            r = await client.SetColorAsync($"zone:{device.Id}/{z.Name}", zc[0], brightness);
+                            continue;
+                        }
+                        var byColour = colors.Select((hex, led) => (Hex: hex.ToLowerInvariant(), Led: led))
+                            .GroupBy(c => c.Hex, c => c.Led).OrderByDescending(g => g.Count()).ToList();
+                        r = await client.SetColorAsync($"zone:{device.Id}/{z.Name}", byColour[0].Key, brightness);
+                        var names = leds.FirstOrDefault(l => l.Zone == z.Name)?.Leds ?? [];
+                        foreach (var group in byColour.Skip(1).Where(g => g.All(led => led < names.Count)))
+                        {
+                            r = await client.SetColorAsync(string.Join(",", group.Select(led => LedSelectors.Led(device.Id, z.Name, names[led].Name))), group.Key, brightness);
                         }
                     }
                 }
