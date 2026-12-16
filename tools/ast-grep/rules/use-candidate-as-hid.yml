@@ -1,0 +1,11 @@
+id: use-candidate-as-hid
+language: rust
+severity: error
+message: Use `c.as_hid()` / `c.as_smbus()` instead of matching `Candidate::Hid` / `Candidate::Smbus`.
+note: |
+  `Candidate::as_hid()` and `as_smbus()` (crates/orlum-drivers/src/lib.rs) replace the local
+  `fn hid(c)` helpers, whose wildcard arm needed `#[allow(unreachable_patterns)]` in builds
+  with only one bus. Building a candidate (`Candidate::Hid(..)` as an expression) is fine.
+rule:
+  kind: tuple_struct_pattern
+  regex: '^(crate::)?Candidate::(Hid|Smbus)\s*\('

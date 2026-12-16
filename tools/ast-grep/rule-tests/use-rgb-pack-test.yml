@@ -1,0 +1,10 @@
+id: use-rgb-pack
+valid:
+  - 'fn f(c: Rgb) -> [u8; 3] { c.to_array() }'
+  - 'fn f(c: Rgb) -> [u8; 3] { ChannelOrder::Grb.pack(c) }'
+  - 'fn f(a: Rgb, b: Rgb) -> [u8; 3] { [a.r, b.g, a.b] }'
+  - 'fn f(c: Rgbw) -> [u8; 4] { let Rgbw { r, g, b, w } = c; [w, r, g, b] }'
+invalid:
+  - 'fn f(c: Rgb) -> [u8; 3] { [c.r, c.g, c.b] }'
+  - 'fn f(c: &Rgb, out: &mut Vec<u8>) { out.extend_from_slice(&[c.g, c.r, c.b]); }'
+  - 'fn f(colors: &[Rgb]) -> Vec<u8> { colors.iter().flat_map(|c| [c.b, c.g, c.r]).collect() }'

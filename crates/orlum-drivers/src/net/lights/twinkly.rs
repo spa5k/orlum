@@ -494,11 +494,11 @@ impl TwinklyDevice {
     fn pixels(&self, frame: &Frame<'_>) -> Vec<u8> {
         let per = if self.rgbw { 4 } else { 3 };
         let mut out = Vec::with_capacity(self.leds * per);
-        let mut push = |c: Rgbw| {
+        let mut push = |Rgbw { r, g, b, w }: Rgbw| {
             if self.rgbw {
-                out.extend_from_slice(&[c.w, c.r, c.g, c.b]);
+                out.extend_from_slice(&[w, r, g, b]);
             } else {
-                out.extend_from_slice(&[c.r, c.g, c.b]);
+                out.extend_from_slice(&[r, g, b]);
             }
         };
         match frame {

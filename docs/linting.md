@@ -77,6 +77,9 @@ These rules encode conventions from `AGENTS.md` that clippy cannot know about.
 | `keep-error-source` | ratchet | Attach the cause with `.with_source(e)` instead of formatting it into the message |
 | `no-narrowing-len-cast` | ratchet | `len() as u8` silently wraps; check it |
 | `device-event-fields` | ratchet | Device events carry `device_id`, `bus` and `driver` together |
+| `use-candidate-as-hid` | error | Use `Candidate::as_hid()`/`as_smbus()`, not a match on the variant |
+| `deviceinfo-constructor` | ratchet | Build a `DeviceInfo` with `DeviceInfo::new(..)` and `with_*` setters |
+| `use-rgb-pack` | ratchet | Use `Rgb::to_array()` or `ChannelOrder`, not a hand-written channel array |
 
 Every rule has a test file in `tools/ast-grep/rule-tests/` with code it must accept and code it
 must reject. Add a test case whenever you change a rule or find a false positive.
