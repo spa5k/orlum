@@ -131,7 +131,12 @@ impl KeyStore {
 /// and the bridges already in `store`. Sends nothing but discovery queries and an
 /// unauthenticated config read.
 pub fn discover(cfg: &HueConfig, store: &KeyStore, timeout: Duration) -> Result<Vec<BridgeInfo>> {
-    discovery::discover_with(cfg, store, timeout, &NetOpts::default())
+    Ok(discovery::discover_with(
+        cfg,
+        store,
+        timeout,
+        &NetOpts::default(),
+    ))
 }
 
 /// One pairing attempt with the bridge at `host`: asks the bridge for an application key

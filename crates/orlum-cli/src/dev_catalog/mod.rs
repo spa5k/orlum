@@ -178,7 +178,7 @@ pub(crate) fn run(args: CatalogArgs, out: &Output) -> Result<()> {
             let mut report = Report::default();
             let catalog = load::load(&dir, &mut report)?;
             check::check(&catalog, &mut report);
-            finish_check(out, &report)?;
+            finish_check(out, &report);
             let result = CheckResult {
                 dir: display(&dir),
                 pack: catalog.pack.is_some(),
@@ -200,7 +200,7 @@ pub(crate) fn run(args: CatalogArgs, out: &Output) -> Result<()> {
             let mut report = Report::default();
             let catalog = load::load(&dir, &mut report)?;
             check::check(&catalog, &mut report);
-            finish_check(out, &report)?;
+            finish_check(out, &report);
             let files = index::generate(&catalog)?;
             let mut written = Vec::new();
             let mut unchanged = Vec::new();
@@ -226,7 +226,7 @@ pub(crate) fn run(args: CatalogArgs, out: &Output) -> Result<()> {
                 }
             }
             stale.warnings = report.warnings;
-            finish_check(out, &stale)?;
+            finish_check(out, &stale);
             let result = IndexResult {
                 dir: display(&dir),
                 written,
@@ -268,9 +268,9 @@ pub(crate) fn run(args: CatalogArgs, out: &Output) -> Result<()> {
 
 /// Print the problems and exit 2 (`invalid_params`) when there are any. With `--json` the
 /// failure envelope carries them in `error.problems`.
-fn finish_check(out: &Output, report: &Report) -> Result<()> {
+fn finish_check(out: &Output, report: &Report) {
     if report.problems.is_empty() {
-        return Ok(());
+        return;
     }
     let n = report.problems.len();
     let message = format!(

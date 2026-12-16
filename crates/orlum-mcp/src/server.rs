@@ -73,6 +73,10 @@ impl OrlumServer {
     }
 }
 
+#[expect(
+    clippy::panic,
+    reason = "the schemas are derived from Rust types: a bad one is a bug caught by the first start"
+)]
 fn def<I: JsonSchema + 'static, O: JsonSchema + 'static>(
     name: &'static str,
     title: &str,

@@ -215,6 +215,10 @@ impl EneRegs {
         }
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "answers like a fake bus handler, where `None` is a NACK"
+    )]
     fn handle(&mut self, op: &I2cOp) -> Option<Vec<u8>> {
         match *op {
             I2cOp::ReadByteData {

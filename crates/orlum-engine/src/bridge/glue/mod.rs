@@ -60,6 +60,10 @@ pub(crate) fn setup(
 }
 
 #[cfg(windows)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "other OSes have no console oracle and return None"
+)]
 fn console() -> Option<Box<dyn ConsoleOracle>> {
     Some(Box::new(super::console::WtsConsole))
 }

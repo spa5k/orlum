@@ -323,7 +323,7 @@ where
         {
             let elapsed = prev.elapsed();
             if elapsed < MIN_REPLAY_INTERVAL {
-                std::thread::sleep(MIN_REPLAY_INTERVAL.checked_sub(elapsed).unwrap());
+                std::thread::sleep(MIN_REPLAY_INTERVAL.saturating_sub(elapsed));
             }
         }
         last_send = Some(Instant::now());
@@ -382,6 +382,13 @@ pub fn execute_replay(
     )
 }
 
+#[cfg_attr(
+    not(windows),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "only the Windows hardware owner lock can fail"
+    )
+)]
 fn acquire_system_owner() -> Result<Box<dyn std::any::Any>> {
     #[cfg(windows)]
     {
@@ -395,6 +402,13 @@ fn acquire_system_owner() -> Result<Box<dyn std::any::Any>> {
     }
 }
 
+#[cfg_attr(
+    windows,
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "replay is unsupported on other OSes, where this returns an error"
+    )
+)]
 fn open_system_replay_transport(
     target: &crate::enumerate::RawEnumeratedDevice,
 ) -> Result<Box<dyn ReplayTransport>> {

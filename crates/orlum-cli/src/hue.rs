@@ -139,7 +139,8 @@ async fn pair(
     };
     if wait == 0 {
         let result = client.hue_pair(params).await?;
-        return emit_pair(&result, out);
+        emit_pair(&result, out);
+        return Ok(());
     }
 
     // Without an address, every attempt would start with a new discovery. Name the bridge
@@ -163,7 +164,10 @@ async fn pair(
     loop {
         let began = Instant::now();
         match client.hue_pair(params.clone()).await {
-            Ok(result) => return emit_pair(&result, out),
+            Ok(result) => {
+                emit_pair(&result, out);
+                return Ok(());
+            }
             // Every other failure (no bridge, ambiguity, a daemon that cannot be reached)
             // ends the command at once.
             Err(e) if e.reason() == Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED) => {
@@ -200,7 +204,7 @@ fn gave_up(e: Error, wait: u64) -> Error {
 }
 
 /// The `hue.pair` result: the envelope in `--json` mode, or one line plus its warnings.
-fn emit_pair(result: &HuePairResult, out: &Output) -> Result<()> {
+fn emit_pair(result: &HuePairResult, out: &Output) {
     out.emit(result, &result.warnings, || {
         let b = &result.bridge;
         match &b.name {
@@ -211,7 +215,6 @@ fn emit_pair(result: &HuePairResult, out: &Output) -> Result<()> {
             None => println!("Paired with Hue bridge {} at {}.", b.bridge_id, b.host),
         }
     });
-    Ok(())
 }
 
 /// `BRIDGE ID  HOST  MODEL  PAIRED  NAME`, or `empty` when there is no bridge.
