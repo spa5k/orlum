@@ -94,6 +94,10 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
         {
             PipeName.ValidateInstance(options.Instance);
         }
+        if (!OperatingSystem.IsWindows())
+        {
+            throw OrlumException.Unavailable("the Orlum service is only available on Windows");
+        }
         var pipe = await OpenAsync(options.Instance, options.ConnectTimeout, ct).ConfigureAwait(false);
         var client = new OrlumClient(pipe, options.Instance, options.RequestTimeout);
         try
@@ -111,6 +115,7 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
         }
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static async Task<NamedPipeClientStream> OpenAsync(string? instance, TimeSpan connectTimeout, CancellationToken ct)
     {
         var name = PipeName.For(instance);

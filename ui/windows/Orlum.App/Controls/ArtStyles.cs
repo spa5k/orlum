@@ -26,9 +26,9 @@ public static class ArtStyles
         if (HighContrast)
         {
             var palette = ArtPalette.HighContrast(
-                Ui.UIElementColor(UIElementType.WindowText),
-                Ui.UIElementColor(UIElementType.Window),
-                Ui.UIElementColor(UIElementType.GrayText));
+                Ui.UIElementColor(UIElementType.WindowText).ToSrgb(),
+                Ui.UIElementColor(UIElementType.Window).ToSrgb(),
+                Ui.UIElementColor(UIElementType.GrayText).ToSrgb());
             // Pick the variant by how dark the contrast theme's window colour is.
             var w = palette.Surface;
             var darkWindow = (0.2126 * w.R + 0.7152 * w.G + 0.0722 * w.B) < 128;

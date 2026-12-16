@@ -545,7 +545,7 @@ internal sealed class StripPanel : DevicePanel
         // Lights stay visible at low brightness: the strip shows the colour, the facts say how bright it is.
         var lit = Device.Source is not OffSource;
         var shown = lit ? 0.45f + 0.55f * Math.Clamp(Device.Brightness, 0f, 1f) : 0f;
-        var frame = DevicePreview.ZoneColors(Device.Zones, Device.Source, shown, timeSeconds);
+        var frame = PreviewColors.ZoneColors(Device.Zones, Device.Source, shown, timeSeconds);
         var colours = new List<Windows.UI.Color>();
         foreach (var z in Device.Zones)
         {

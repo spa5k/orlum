@@ -249,12 +249,12 @@ public sealed partial class CatalogTestPage : Page
     {
         CategoryPanel.Children.Clear();
         var ui = new UISettings();
-        var hc = ArtPalette.HighContrast(ui.UIElementColor(UIElementType.WindowText), ui.UIElementColor(UIElementType.Window), ui.UIElementColor(UIElementType.GrayText));
+        var hc = ArtPalette.HighContrast(ui.UIElementColor(UIElementType.WindowText).ToSrgb(), ui.UIElementColor(UIElementType.Window).ToSrgb(), ui.UIElementColor(UIElementType.GrayText).ToSrgb());
         var styles = new (string Name, CatalogArtStyle Style, ElementTheme Theme, Color Back)[]
         {
             ("Light", new CatalogArtStyle(false, ArtPalette.Light), ElementTheme.Light, Color.FromArgb(255, 0xF3, 0xF3, 0xF3)),
             ("Dark", new CatalogArtStyle(true, ArtPalette.Dark), ElementTheme.Dark, Color.FromArgb(255, 0x20, 0x20, 0x20)),
-            ("Contrast colours", new CatalogArtStyle(false, hc), ElementTheme.Default, hc.Surface),
+            ("Contrast colours", new CatalogArtStyle(false, hc), ElementTheme.Default, hc.Surface.ToColor()),
         };
         foreach (var kind in _catalog.CategoryKinds())
         {
