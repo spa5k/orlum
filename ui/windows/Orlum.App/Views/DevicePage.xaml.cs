@@ -527,7 +527,7 @@ public sealed partial class DevicePage : ShellPage
         {
             return;
         }
-        Art.ZoneColors = DevicePreview.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
+        Art.ZoneColors = PreviewColors.ZoneColors(_device.Zones, _device.Source, _device.Brightness, t);
         _panel?.RenderPreview(t);
         var lights = _device.Zones.Sum(z => z.LedCount);
         var text = DevicePreview.PreviewText(lights, _device.Source, App.Store.Effects);

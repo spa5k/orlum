@@ -750,7 +750,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         {
             return;
         }
-        var frame = DevicePreview.ZoneColors(_board.Zones, _board.Source, _board.Brightness, t);
+        var frame = PreviewColors.ZoneColors(_board.Zones, _board.Source, _board.Brightness, t);
         Art.ZoneColors = frame;
         foreach (var (zone, view, _) in _rows)
         {

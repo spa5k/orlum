@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Plain .NET tests for Orlum.Client (task 1.3). Target framework, runtime and platform come from
+  <!-- Plain .NET tests for Orlum.Client (task 1.3) and Orlum.App.Core. Target framework, runtime and platform come from
        ../Directory.Build.props so the project reference to Orlum.Client resolves. -->
   <PropertyGroup>
     <RootNamespace>Orlum.App.Tests</RootNamespace>
@@ -19,6 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Orlum.Client\Orlum.Client.csproj" />
+    <ProjectReference Include="..\Orlum.App.Core\Orlum.App.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

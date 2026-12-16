@@ -451,7 +451,7 @@ internal sealed class KeyboardPanel : DevicePanel
         // Keys stay readable at low brightness: the drawing shows the colour, the slider says how bright it is.
         var lit = Device.Source is not OffSource;
         var shown = lit ? 0.45f + 0.55f * Math.Clamp(Device.Brightness, 0f, 1f) : 0f;
-        var frame = DevicePreview.ZoneColors(Device.Zones, Device.Source, shown, timeSeconds);
+        var frame = PreviewColors.ZoneColors(Device.Zones, Device.Source, shown, timeSeconds);
         var keys = _keys;
         _keyView.SetColours(id =>
             keys.TryGetValue(id, out var k) && frame.TryGetValue(k.Zone, out var colours) && k.ZoneIndex < colours.Count

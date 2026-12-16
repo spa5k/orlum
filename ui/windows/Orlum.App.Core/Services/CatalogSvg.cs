@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
-using Windows.UI;
 
 namespace Orlum.App.Services;
 
@@ -222,10 +221,10 @@ public static partial class CatalogSvg
 /// The five colours that replace the theme tokens of <c>tint: theme</c> art. <see cref="Key"/> identifies the
 /// palette in cache keys (it changes with the theme and with the high-contrast system colours).
 /// </summary>
-public sealed record ArtPalette(Color Outline, Color Surface, Color Raised, Color Detail, Color Lit, string Name)
+public sealed record ArtPalette(SrgbColor Outline, SrgbColor Surface, SrgbColor Raised, SrgbColor Detail, SrgbColor Lit, string Name)
 {
     /// <summary>Token number 1..5 → colour.</summary>
-    public Color ForToken(int token) => token switch
+    public SrgbColor ForToken(int token) => token switch
     {
         1 => Outline,
         2 => Surface,
@@ -236,9 +235,9 @@ public sealed record ArtPalette(Color Outline, Color Surface, Color Raised, Colo
 
     public string Key => $"{Name}-{Hex(Outline)}{Hex(Surface)}{Hex(Raised)}{Hex(Detail)}{Hex(Lit)}";
 
-    private static string Hex(Color c) => $"{c.R:x2}{c.G:x2}{c.B:x2}";
+    private static string Hex(SrgbColor c) => $"{c.R:x2}{c.G:x2}{c.B:x2}";
 
-    private static Color C(uint rgb) => Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private static SrgbColor C(uint rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     /// <summary>Light theme: white body, soft grey outline (from the design sample's art palette).</summary>
     public static readonly ArtPalette Light = new(C(0xA3A3AB), C(0xFFFFFF), C(0xF1F1F4), C(0xD3D3D8), C(0xDCDCDC), "light");
@@ -247,6 +246,6 @@ public sealed record ArtPalette(Color Outline, Color Surface, Color Raised, Colo
     public static readonly ArtPalette Dark = new(C(0x76767C), C(0x48484C), C(0x58585D), C(0x2A2A2D), C(0x3C3C3C), "dark");
 
     /// <summary>High contrast: system colours only (outline and details in text colour on the window colour).</summary>
-    public static ArtPalette HighContrast(Color windowText, Color window, Color grayText) =>
+    public static ArtPalette HighContrast(SrgbColor windowText, SrgbColor window, SrgbColor grayText) =>
         new(windowText, window, window, grayText, window, "hc");
 }
