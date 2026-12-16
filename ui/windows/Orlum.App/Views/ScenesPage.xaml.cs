@@ -5,7 +5,6 @@ using System.ComponentModel;
 using Orlum.App.Controls;
 using Orlum.App.Services;
 using Orlum.Client;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -14,89 +13,93 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
 using Windows.System;
-using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Windows.UI;
 using Windows.UI.Core;
+using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 
 namespace Orlum.App.Views;
 
 /// <summary>
-/// Scenes (task 4.8, spec "Scenes page"; layout from design sample "Scenes B"): the scenes in display order
-/// (<see cref="SceneService.Ordered"/>) with their colours as dots and the current one marked, beside the selected
-/// scene's details: its colours as solid blocks, Switch, Update with current look, Rename, and (for the scene that is
-/// on) what each device shows. Selecting a scene shows it; Enter, a double-click or Switch turns it on. Each scene's "More options" menu (also the context menu, Shift+F10) offers: switch, update with current
-/// lighting (asks first, then <c>profiles.save</c> with <c>overwrite: true</c>), rename and change icon
-/// (<c>profiles.set_meta</c>), move up/down, and delete (asks first). Scenes reorder by drag or Alt+Up/Alt+Down; the new
-/// order is written as <c>order</c> with <c>profiles.set_meta</c> and announced. Without the daemon's
-/// <c>scene_meta</c> capability, rename, icon and reorder are not offered (a note says why) and <c>set_meta</c> is never
-/// called. With no scenes the page offers the starter scenes and saving the current lighting.
-/// Sections: <c>scenes</c>, <c>details</c>; <c>scene:&lt;name&gt;</c> selects and focuses that scene (search).
+/// Scenes, laid out like Personalisation › Themes in Windows 11 Settings. At the top, what is on now (the scene, or
+/// "Your own look") with its colours and <b>Save</b>; under "Your scenes" the saved scenes as tiles in display order
+/// (<see cref="SceneService.Ordered"/>), each showing the scene's own colours, icon and name, the one that is on
+/// ringed and ticked. A click, Enter or Space switches. Each tile's menu (the "…" button, right-click, Shift+F10)
+/// holds update with the current look, rename (F2), change icon, move left/right (Alt+arrows, or drag) and delete
+/// (Delete; asks first). Without the service's <c>scene_meta</c> capability rename, icon and order are not offered.
+/// With no scenes the page shows the four starter scenes and adds them with one button. A scene that went on only
+/// partly says which devices missed it, with Try again. Sections: <c>scenes</c> (focuses the scene that is on; the
+/// Ctrl+Shift+S shortcut opens it), <c>scene:&lt;name&gt;</c> (search).
 /// </summary>
 public sealed partial class ScenesPage : ShellPage
 {
-    private const int OrderStep = 10;
-    private const double ListWidth = 340;
-    private const double SideBySideWidth = 820;
+    private const double MinTileWidth = 176;
+    private const double TileGap = 8;
+    private const double NameRowHeight = 40;
+    private const double NarrowWidth = 520;
+    private static readonly string[] RainbowHex = ["#ff0000", "#ffd000", "#00ff40", "#00c8ff", "#3c3cff", "#ff00d0"];
 
-    private readonly ListView _list = new()
+    // What is on now.
+    private readonly Card _now = new();
+    private readonly Grid _nowGrid = new() { ColumnSpacing = 20, RowSpacing = 12 };
+    private readonly Border _nowPreview = new() { Width = 148, Height = 84, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
+    private readonly TextBlock _nowLabel = UiFactory.Caption("Current scene");
+    private readonly TextBlock _nowName = new() { FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _nowText = UiFactory.Caption();
+    private readonly StackPanel _nowWarn = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _nowWarnText = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly HyperlinkButton _retry = new() { Content = "Try again", Padding = new Thickness(4, 2, 4, 2) };
+    private readonly Button _save = new() { Content = "Save", MinWidth = 96, VerticalAlignment = VerticalAlignment.Center };
+
+    // Saved scenes.
+    private readonly SectionHeader _scenesHeader = new() { Title = "Your scenes" };
+    private readonly StackPanel _metaNote = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(1, 0, 0, 10) };
+    private readonly GridView _grid = new()
     {
+        // The scene that is on is the selected tile, as the theme in use is in Windows; selecting another (a click,
+        // Enter, Space, or a screen reader's Select) switches to it.
         SelectionMode = ListViewSelectionMode.Single,
-        SingleSelectionFollowsFocus = true,
-        IsItemClickEnabled = false,
+        SingleSelectionFollowsFocus = false,
+        IsItemClickEnabled = true,
         Padding = new Thickness(0),
+        // The tiles' right gap hangs past the edge, so the last column lines up with the card above.
+        Margin = new Thickness(0, 0, -TileGap, 0),
+        IsSwipeEnabled = false,
     };
-    private readonly Grid _layout = new() { ColumnSpacing = 20, RowSpacing = 16 };
-    private readonly StackPanel _listSection = new() { Spacing = 8 };
-    private readonly Card _empty = new();
-    private readonly Card _metaNote = new();
-    private readonly Button _starterButton = new() { Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-    private readonly ProgressRing _starterBusy = new() { Width = 16, Height = 16, IsActive = false, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _orderHint = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly List<(Border Preview, GridViewItem Item)> _tiles = [];
 
-    // The selected scene's details.
-    private readonly Border _detail = new() { BorderThickness = new Thickness(1), Padding = new Thickness(24, 20, 24, 22) };
-    private readonly TextBlock _dName = new() { FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly StatusPill _dOn = new() { Text = "On now", Kind = StatusKind.Good, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _dMore = new()
-    {
-        Content = new FontIcon { Glyph = "", FontSize = 14 },
-        Padding = new Thickness(8),
-        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-        BorderThickness = new Thickness(0),
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-    private readonly TextBlock _dCaption = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Grid _dSwatches = new() { ColumnSpacing = 4, Height = 44, Margin = new Thickness(0, 18, 0, 18) };
-    private readonly Button _dSwitch = new() { Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-    private readonly Button _dUpdate = new() { Content = "Update with current look" };
-    private readonly Button _dRename = new() { Content = "Rename" };
-    private readonly TextBlock _dDevicesTitle = new() { Text = "What each device shows", Margin = new Thickness(0, 24, 0, 8) };
-    private readonly TextBlock _dDevicesNote = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _dDevices = new();
+    // No scenes yet: the starter scenes.
+    private readonly StackPanel _starters = new() { Spacing = 12 };
+    private readonly Grid _starterTiles = new() { ColumnSpacing = TileGap, RowSpacing = TileGap };
+    private readonly List<Border> _starterPreviews = [];
+    private readonly Button _starterButton = new() { Style = UiFactory.S("AccentButtonStyle") };
+    private readonly ProgressRing _starterBusy = new() { Width = 16, Height = 16, IsActive = false, Visibility = Visibility.Collapsed };
 
     private readonly HashSet<DeviceItem> _watched = [];
     private bool _rebuildQueued;
-    private bool _detailQueued;
-    private bool _rebuilding;
+    private bool _nowQueued;
     private bool _busy;
-    private bool _updatingSwitch;
-    private bool _switchBusy;
+    private bool _rebuilding;
+    private string? _switching;
+    private DeviceItem? _openStuck;
     private string? _focusAfterRebuild;
     private bool _focusFirstAfterRebuild;
-    private string? _selectAfterRebuild;
+    private (string Scene, IReadOnlyList<(string Device, string Why)> Failed)? _partial;
 
     public ScenesPage()
     {
         InitializeComponent();
-        AutomationProperties.SetName(_list, "Scenes");
-        _list.ItemContainerStyle = (Style)Application.Current.Resources[Res.Style.SceneRowItem];
-        _list.SelectionChanged += OnSelectionChanged;
-        _list.DragItemsCompleted += OnDragCompleted;
-        _list.PreviewKeyDown += OnListPreviewKeyDown;
-        ActualThemeChanged += (_, _) => MarkSelection();
-        BuildStatic();
+        BuildNow();
+        BuildScenes();
+        BuildStarters();
+        Sections.Children.Add(_now);
+        Sections.Children.Add(_scenesHeader);
+        Sections.Children.Add(_metaNote);
+        Sections.Children.Add(_grid);
+        Sections.Children.Add(_starters);
+        PageLayout.RegisterSection("now", "Current scene", _now);
+        PageLayout.RegisterSection("scenes", "Your scenes", _grid);
+        SizeChanged += (_, e) => ArrangeNow(e.NewSize.Width);
     }
 
     private static bool HasMeta => App.Capabilities.HasSceneMeta;
@@ -110,9 +113,9 @@ public sealed partial class ScenesPage : ShellPage
         App.Store.PropertyChanged += OnStoreChanged;
         App.Store.Devices.CollectionChanged += OnDevicesChanged;
         App.Capabilities.Changed += OnCapabilitiesChanged;
+        App.Connection.PropertyChanged += OnConnectionChanged;
         WatchDevices();
         Rebuild();
-        UpdateSwitch();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -122,6 +125,7 @@ public sealed partial class ScenesPage : ShellPage
         App.Store.PropertyChanged -= OnStoreChanged;
         App.Store.Devices.CollectionChanged -= OnDevicesChanged;
         App.Capabilities.Changed -= OnCapabilitiesChanged;
+        App.Connection.PropertyChanged -= OnConnectionChanged;
         foreach (var d in _watched)
         {
             d.PropertyChanged -= OnDeviceChanged;
@@ -132,6 +136,14 @@ public sealed partial class ScenesPage : ShellPage
     private void OnProfilesChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRebuild();
 
     private void OnCapabilitiesChanged(object? sender, EventArgs e) => QueueRebuild();
+
+    private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ConnectionService.IsConnected))
+        {
+            QueueRebuild();
+        }
+    }
 
     private void OnStoreChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -144,10 +156,10 @@ public sealed partial class ScenesPage : ShellPage
     private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         WatchDevices();
-        QueueDetail();
+        QueueNow();
     }
 
-    private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e) => QueueDetail();
+    private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e) => QueueNow();
 
     private void WatchDevices()
     {
@@ -175,23 +187,21 @@ public sealed partial class ScenesPage : ShellPage
         {
             _rebuildQueued = false;
             Rebuild();
-            UpdateSwitch();
         });
     }
 
-    /// <summary>Device state arrives one device at a time: refresh the details once after the burst.</summary>
-    private void QueueDetail()
+    /// <summary>Device state arrives one device at a time: refresh "what is on now" once after the burst.</summary>
+    private void QueueNow()
     {
-        if (_detailQueued)
+        if (_nowQueued)
         {
             return;
         }
-        _detailQueued = true;
+        _nowQueued = true;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            _detailQueued = false;
-            UpdateDetail();
-            UpdateSwitch();
+            _nowQueued = false;
+            UpdateNow();
         });
     }
 
@@ -200,504 +210,547 @@ public sealed partial class ScenesPage : ShellPage
         if (section.StartsWith("scene:", StringComparison.Ordinal))
         {
             var name = section["scene:".Length..];
-            if (ItemFor(name) is { } item)
+            if (ItemFor(name) is null)
             {
-                _list.SelectedItem = item;
-                _list.ScrollIntoView(item);
-                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => FocusScene(name));
+                _focusAfterRebuild = name;
+                return false;
+            }
+            FocusScene(name);
+            return true;
+        }
+        if (section == "scenes")
+        {
+            // Ctrl+Shift+S: focus on the scene that is on (else the first), so arrows and Enter choose at once.
+            var scenes = SceneService.Ordered(App.Store.Profiles);
+            var target = scenes.FirstOrDefault(s => s.Name == App.Store.ActiveProfile) ?? (scenes.Count > 0 ? scenes[0] : null);
+            if (target is not null && ItemFor(target.Name) is not null)
+            {
+                FocusScene(target.Name);
                 return true;
             }
-            _selectAfterRebuild = name;
-            return PageLayout.BringSectionIntoView("scenes");
+            if (target is not null)
+            {
+                _focusAfterRebuild = target.Name;
+                return true;
+            }
+            _starterButton.Focus(FocusState.Keyboard);
+            return true;
         }
         return base.NavigateToSection(section);
     }
 
     // ------------------------------------------------------------------ building
 
-    private void BuildStatic()
+    private void BuildNow()
     {
-        // Older service: say why some actions are missing (design D12).
-        var noteText = new TextBlock
-        {
-            Text = "This version of the Orlum service can switch, save and delete scenes, but can't rename them, "
-                + "change their icons or put them in order. Updating Orlum adds these.",
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
-        };
-        var noteRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        noteRow.Children.Add(new FontIcon { Glyph = Glyphs.Info, FontSize = 16, VerticalAlignment = VerticalAlignment.Top });
-        noteRow.Children.Add(noteText);
-        noteText.MaxWidth = 820;
-        _metaNote.Content = noteRow;
-        _metaNote.Margin = new Thickness(0, 0, 0, 16);
-        AutomationProperties.SetName(_metaNote, "Some scene actions are not available");
+        ThemeBrushes.Bind(_nowPreview, Border.BorderBrushProperty, Res.Brush.CardStroke);
+        ThemeBrushes.Bind(_nowLabel, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        ThemeBrushes.Bind(_nowText, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        _nowText.TextWrapping = TextWrapping.Wrap;
+        _nowText.Margin = new Thickness(0, 2, 0, 0);
+        AutomationProperties.SetHeadingLevel(_nowName, AutomationHeadingLevel.Level2);
+        AutomationProperties.SetAccessibilityView(_nowPreview, AccessibilityView.Raw);
 
-        // Empty state: starter scenes and saving the current lighting.
-        var emptyPanel = new StackPanel { Spacing = 12 };
-        var emptyTitle = new TextBlock { Text = "No scenes yet", Style = (Style)Application.Current.Resources[Res.TextStyle.SectionTitle] };
-        AutomationProperties.SetHeadingLevel(emptyTitle, AutomationHeadingLevel.Level2);
-        emptyPanel.Children.Add(emptyTitle);
-        emptyPanel.Children.Add(new TextBlock
+        var warnIcon = new FontIcon { Glyph = Glyphs.Warning, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(warnIcon, IconElement.ForegroundProperty, Res.Brush.Warn);
+        AutomationProperties.SetAccessibilityView(warnIcon, AccessibilityView.Raw);
+        _nowWarnText.Style = UiFactory.S(Res.TextStyle.Caption);
+        AutomationProperties.SetLiveSetting(_nowWarnText, AutomationLiveSetting.Polite);
+        _nowWarn.Children.Add(warnIcon);
+        _nowWarn.Children.Add(_nowWarnText);
+        _nowWarn.Children.Add(_retry);
+        _retry.Click += (_, _) =>
         {
-            Text = "A scene remembers how all your lights look, so you can go back to it with one click. "
-                + "Start with four ready-made scenes (Lights off, Work, Evening and Gaming), or save how your lights look now. "
-                + "Creating the starter scenes doesn't change your lights.",
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
-        });
-        var starterContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        starterContent.Children.Add(_starterBusy);
-        starterContent.Children.Add(new TextBlock { Text = "Create starter scenes" });
-        _starterButton.Content = starterContent;
-        AutomationProperties.SetName(_starterButton, "Create starter scenes");
+            if (_openStuck is { } device)
+            {
+                App.Shell.OpenDevice(device);
+            }
+            else if (_partial is { } p && App.Store.Profiles.FirstOrDefault(s => s.Name == p.Scene) is { } scene)
+            {
+                SwitchAsync(scene).SafeFireAndForget("Retry scene");
+            }
+        };
+
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(_nowLabel);
+        texts.Children.Add(_nowName);
+        texts.Children.Add(_nowText);
+        texts.Children.Add(_nowWarn);
+
+        AutomationProperties.SetName(_save, "Save current look as a scene");
+        AutomationProperties.SetHelpText(_save, "Saves how all your lights look right now as a new scene");
+        ToolTipService.SetToolTip(_save, "Save how all your lights look right now as a scene");
+        _save.Click += (_, _) => SaveCurrentAsync().SafeFireAndForget("Save scene");
+
+        _nowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _nowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _nowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _nowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _nowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _nowGrid.Children.Add(_nowPreview);
+        Grid.SetColumn(texts, 1);
+        _nowGrid.Children.Add(texts);
+        _nowGrid.Children.Add(_save);
+        _now.Content = _nowGrid;
+        AutomationProperties.SetName(_now, "Current scene");
+        ArrangeNow(1000);
+    }
+
+    /// <summary>Save sits at the right; on a narrow window it goes under the words, as Windows does.</summary>
+    private void ArrangeNow(double width)
+    {
+        var narrow = width < NarrowWidth + 120;
+        Grid.SetColumn(_save, narrow ? 1 : 2);
+        Grid.SetRow(_save, narrow ? 1 : 0);
+        _save.HorizontalAlignment = HorizontalAlignment.Left;
+        _nowPreview.Width = narrow ? 104 : 148;
+        _nowPreview.Height = narrow ? 60 : 84;
+        _nowPreview.VerticalAlignment = narrow ? VerticalAlignment.Top : VerticalAlignment.Center;
+    }
+
+    private void BuildScenes()
+    {
+        _scenesHeader.Caption = "Choose a scene to switch all your lights to it.";
+        _grid.ItemContainerStyle = UiFactory.S(Res.Style.SceneTileItem);
+        AutomationProperties.SetName(_grid, "Your scenes");
+        ScrollViewer.SetVerticalScrollMode(_grid, ScrollMode.Disabled);
+        ScrollViewer.SetVerticalScrollBarVisibility(_grid, ScrollBarVisibility.Disabled);
+        _grid.ItemClick += (_, e) =>
+        {
+            // Also on the scene that is on: it goes on again (on devices that missed it, too).
+            if (e.ClickedItem is FrameworkElement { Tag: ProfileSummary scene })
+            {
+                SwitchAsync(scene).SafeFireAndForget("Switch scene");
+            }
+        };
+        _grid.SelectionChanged += (_, e) =>
+        {
+            if (!_rebuilding && e.AddedItems.FirstOrDefault() is GridViewItem { Tag: ProfileSummary scene } && scene.Name != App.Store.ActiveProfile)
+            {
+                SwitchAsync(scene).SafeFireAndForget("Switch scene");
+            }
+        };
+        _grid.DragItemsCompleted += OnDragCompleted;
+        _grid.PreviewKeyDown += OnGridPreviewKeyDown;
+        _grid.SizeChanged += (_, e) => SizeTiles(e.NewSize.Width);
+        _grid.Loaded += (_, _) => SizeTiles(_grid.ActualWidth);
+        if (!PreviewTimer.AnimationsEnabled)
+        {
+            _grid.ItemContainerTransitions = [];
+        }
+
+        var info = new FontIcon { Glyph = Glyphs.Info, FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) };
+        AutomationProperties.SetAccessibilityView(info, AccessibilityView.Raw);
+        var note = UiFactory.Caption("Renaming, icons and putting scenes in order need a newer version of Orlum.");
+        note.TextWrapping = TextWrapping.Wrap;
+        ThemeBrushes.Bind(note, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        _metaNote.Children.Add(info);
+        _metaNote.Children.Add(note);
+    }
+
+    private void BuildStarters()
+    {
+        var header = new SectionHeader
+        {
+            Title = "Your scenes",
+            Caption = "A scene remembers how all your lights look, so you can go back to it with one click. Start with these four.",
+        };
+        _starters.Children.Add(header);
+        (string Name, string Icon, Color[] Colours)[] starters =
+        [
+            ("Lights off", SceneIcons.Power, []),
+            ("Work", SceneIcons.Work, [UiFactory.Hex("#fff1dc")]),
+            ("Evening", SceneIcons.Moon, [UiFactory.Hex("#ffb05c")]),
+            ("Gaming", SceneIcons.Game, [.. RainbowHex.Select(UiFactory.Hex)]),
+        ];
+        for (var i = 0; i < starters.Length; i++)
+        {
+            var (name, icon, colours) = starters[i];
+            _starterTiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var glyph = SceneService.Glyph(icon);
+            var preview = Preview(colours, lightsOff: colours.Length == 0, glyph);
+            _starterPreviews.Add(preview);
+            var tile = new Border { Padding = new Thickness(4), BorderThickness = new Thickness(1), CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius] };
+            ThemeBrushes.Bind(tile, Border.BackgroundProperty, Res.Brush.Card);
+            ThemeBrushes.Bind(tile, Border.BorderBrushProperty, Res.Brush.CardStroke);
+            var stack = new StackPanel();
+            stack.Children.Add(preview);
+            stack.Children.Add(NameRow(glyph, name));
+            tile.Child = stack;
+            AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+            Grid.SetColumn(tile, i);
+            _starterTiles.Children.Add(tile);
+        }
+        _starterTiles.SizeChanged += (_, e) => SizeStarters(e.NewSize.Width);
+        _starters.Children.Add(_starterTiles);
+
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        content.Children.Add(_starterBusy);
+        content.Children.Add(new TextBlock { Text = "Add these scenes" });
+        _starterButton.Content = content;
+        AutomationProperties.SetName(_starterButton, "Add these scenes");
+        AutomationProperties.SetHelpText(_starterButton, "Adds Lights off, Work, Evening and Gaming. Your lights stay as they are.");
         _starterButton.Click += (_, _) => CreateStartersAsync().SafeFireAndForget("CreateStarters");
-        var save = new Button { Content = "Save current lighting as a scene" };
-        save.Click += (_, _) => OnNewSceneClicked(save, new RoutedEventArgs());
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        buttons.Children.Add(_starterButton);
-        buttons.Children.Add(save);
-        emptyPanel.Children.Add(buttons);
-        _empty.Content = emptyPanel;
-        AutomationProperties.SetName(_empty, "No scenes yet");
-
-        // Left: the scenes, then "save current look" and the reorder hint.
-        var listTitle = new TextBlock { Text = "Your scenes", Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong] };
-        AutomationProperties.SetHeadingLevel(listTitle, AutomationHeadingLevel.Level2);
-        var saveIcon = new FontIcon { Glyph = "", FontSize = 14 };
-        var saveText = new TextBlock { Text = "Save current look as a scene" };
-        var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        saveRow.Children.Add(saveIcon);
-        saveRow.Children.Add(saveText);
-        var saveCurrent = new Button
-        {
-            Content = saveRow,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(16, 12, 16, 12),
-        };
-        AutomationProperties.SetName(saveCurrent, "Save current look as a scene");
-        saveCurrent.Click += (_, _) => OnNewSceneClicked(saveCurrent, new RoutedEventArgs());
-        _orderHint.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
-        ThemeBrushes.Bind(_orderHint, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        _listSection.Children.Add(listTitle);
-        _listSection.Children.Add(_list);
-        _listSection.Children.Add(saveCurrent);
-        _listSection.Children.Add(_orderHint);
-
-        // Right: the selected scene.
-        _detail.CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius];
-        ThemeBrushes.Bind(_detail, Border.BackgroundProperty, Res.Brush.Card);
-        ThemeBrushes.Bind(_detail, Border.BorderBrushProperty, Res.Brush.CardStroke);
-        AutomationProperties.SetHeadingLevel(_dName, AutomationHeadingLevel.Level2);
-        ToolTipService.SetToolTip(_dMore, "More options");
-        var head = new Grid { ColumnSpacing = 12 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(_dName);
-        Grid.SetColumn(_dOn, 1);
-        _dOn.HorizontalAlignment = HorizontalAlignment.Left;
-        head.Children.Add(_dOn);
-        Grid.SetColumn(_dMore, 2);
-        head.Children.Add(_dMore);
-        _dCaption.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
-        ThemeBrushes.Bind(_dCaption, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        AutomationProperties.SetAccessibilityView(_dSwatches, AccessibilityView.Raw);
-
-        _dSwitch.Click += (_, _) => { if (SelectedScene() is { } s) { SwitchAsync(s).SafeFireAndForget("Switch"); } };
-        _dUpdate.Click += (_, _) => { if (SelectedScene() is { } s) { UpdateAsync(s).SafeFireAndForget("Update"); } };
-        _dRename.Click += (_, _) => { if (SelectedScene() is { } s) { RenameAsync(s).SafeFireAndForget("Rename"); } };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(_dSwitch);
-        actions.Children.Add(_dUpdate);
-        actions.Children.Add(_dRename);
-
-        _dDevicesTitle.Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong];
-        _dDevicesNote.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
-        ThemeBrushes.Bind(_dDevicesNote, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-
-        var detail = new StackPanel();
-        detail.Children.Add(head);
-        detail.Children.Add(_dCaption);
-        detail.Children.Add(_dSwatches);
-        detail.Children.Add(actions);
-        detail.Children.Add(_dDevicesTitle);
-        detail.Children.Add(_dDevicesNote);
-        detail.Children.Add(_dDevices);
-        _detail.Child = detail;
-        AutomationProperties.SetName(_detail, "Scene details");
-
-        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ListWidth) });
-        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.Children.Add(_listSection);
-        _layout.Children.Add(_detail);
-        _layout.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
-        Arrange(1000);
-
-        Sections.Children.Add(_metaNote);
-        Sections.Children.Add(_empty);
-        Sections.Children.Add(_layout);
-        PageLayout.RegisterSection("scenes", "Your scenes", _listSection);
-        PageLayout.RegisterSection("details", "Scene details", _detail);
+        var hint = UiFactory.Caption("Your lights stay as they are.");
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        ThemeBrushes.Bind(hint, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 4, 0, 0) };
+        row.Children.Add(_starterButton);
+        row.Children.Add(hint);
+        _starters.Children.Add(row);
     }
 
-    /// <summary>Side by side on wide windows; the details go under the list below <see cref="SideBySideWidth"/>.</summary>
-    private void Arrange(double width)
+    // ------------------------------------------------------------------ what is on now
+
+    private void UpdateNow()
     {
-        var wide = width >= SideBySideWidth;
-        _layout.ColumnDefinitions[0].Width = wide ? new GridLength(ListWidth) : new GridLength(1, GridUnitType.Star);
-        _layout.ColumnDefinitions[1].Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        _layout.ColumnSpacing = wide ? 20 : 0;
-        Grid.SetColumn(_detail, wide ? 1 : 0);
-        Grid.SetRow(_detail, wide ? 0 : 1);
-        _detail.VerticalAlignment = VerticalAlignment.Top;
-        _listSection.VerticalAlignment = VerticalAlignment.Top;
+        var all = MasterLights.LightingDevices.ToList();
+        // A device that is in trouble doesn't show the look; one that is asleep or unplugged takes it when it is back.
+        var stuck = all.Where(d => d.Status is DeviceStatus.Error or DeviceStatus.Busy or DeviceStatus.AccessDenied
+            && !DeviceWording.IsAsleep(d.Status, d.Kind, d.Id)).ToList();
+        var lit = all.Except(stuck).ToList();
+        var shown = lit.Where(d => d.Source is not null and not OffSource).ToList();
+        var scene = App.Store.ActiveProfile is { } active ? App.Store.Profiles.FirstOrDefault(p => p.Name == active) : null;
+
+        string name;
+        string text;
+        List<Color> colours;
+        if (scene is not null)
+        {
+            _nowLabel.Text = "Current scene";
+            name = SceneService.DisplayName(scene);
+            colours = SceneColours(scene);
+            text = shown.Count == 0 ? "Lights off" : LookOn(shown, lit);
+        }
+        else if (all.Count == 0)
+        {
+            _nowLabel.Text = "Current look";
+            name = "No lights yet";
+            text = "Scenes need a device with lights. Connect one, or open Devices › Add a device.";
+            colours = [];
+        }
+        else
+        {
+            _nowLabel.Text = "Current look";
+            name = shown.Count == 0 ? "Lights off" : "Your own look";
+            text = shown.Count == 0 ? "Save it to have a scene that turns the lights off." : LookOn(shown, lit);
+            colours = LookColors.Distinct(shown.SelectMany(d => LookColors.Sample(d.Source, 1f))).Take(6).ToList();
+        }
+        _nowName.Text = name;
+        _nowText.Text = text;
+        _nowPreview.Background = PreviewBrush(colours, lightsOff: shown.Count == 0 && lit.Count > 0);
+        _nowPreview.Child = colours.Count == 0 ? Badge(shown.Count == 0 && lit.Count > 0 ? Glyphs.Power : Glyphs.Scenes, 22) : null;
+        ToolTipService.SetToolTip(_nowName, name);
+        AutomationProperties.SetName(_now, $"{_nowLabel.Text}: {name}");
+
+        // A scene that went on only partly: which devices missed it, and Try again (or the device, when it is in
+        // trouble and trying again won't help).
+        var missed = new List<(string Device, string Why)>();
+        if (_partial is { } p && scene?.Name == p.Scene)
+        {
+            missed.AddRange(p.Failed);
+        }
+        if (scene is not null)
+        {
+            missed.AddRange(stuck.Where(d => missed.All(m => m.Device != d.Name))
+                .Select(d => (d.Name, DeviceNotice.StatusWords(d.Status, d.Kind, d.Id))));
+        }
+        if (missed.Count > 0)
+        {
+            var retry = _partial is { } q && scene?.Name == q.Scene && q.Failed.Count > 0;
+            _openStuck = !retry && stuck.Count == 1 ? stuck[0] : null;
+            _nowWarnText.Text = missed.Count == 1
+                ? $"{SceneWords.NotOn([missed[0].Device])}: {missed[0].Why.ToLowerInvariant()}"
+                : SceneWords.NotOn(missed.Select(m => m.Device).ToList());
+            ToolTipService.SetToolTip(_nowWarnText, string.Join("\n", missed.Select(m => $"{m.Device}: {m.Why}")));
+            _retry.Content = retry ? "Try again" : _openStuck is not null ? "Open device" : "";
+            AutomationProperties.SetName(_retry, retry ? $"Switch to {name} again" : _openStuck is { } o ? $"Open {o.Name}" : "");
+            _retry.Visibility = retry || _openStuck is not null ? Visibility.Visible : Visibility.Collapsed;
+            _nowWarn.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _nowWarn.Visibility = Visibility.Collapsed;
+        }
+
+        _save.Visibility = all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _save.IsEnabled = App.Connection.IsConnected && !_busy;
     }
+
+    /// <summary>"Breathing, warm orange on all 3 devices", "Different looks on 2 of 3 devices".</summary>
+    private static string LookOn(List<DeviceItem> shown, List<DeviceItem> lit)
+    {
+        var looks = shown.Select(d => DevicePreview.Describe(d.Source, App.Store.Effects)).Distinct().ToList();
+        var on = shown.Count == lit.Count
+            ? lit.Count switch { 1 => lit[0].Name, 2 => "both devices", _ => $"all {lit.Count} devices" }
+            : $"{shown.Count} of {lit.Count} devices";
+        return looks.Count == 1 ? $"{looks[0]} on {on}" : $"Different looks on {on}";
+    }
+
+    // ------------------------------------------------------------------ scenes
 
     private void Rebuild()
     {
         var scenes = SceneService.Ordered(App.Store.Profiles);
         var connected = App.Connection.IsConnected;
-        NewSceneButton.IsEnabled = connected && !_busy;
-        _metaNote.Visibility = HasMeta || scenes.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _empty.Visibility = scenes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _layout.Visibility = scenes.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var any = scenes.Count > 0;
+        _scenesHeader.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        _grid.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        _metaNote.Visibility = any && !HasMeta ? Visibility.Visible : Visibility.Collapsed;
+        _starters.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         _starterButton.IsEnabled = connected && !_busy;
+        _grid.IsEnabled = connected;
 
-        _list.CanReorderItems = HasMeta && scenes.Count > 1;
-        _list.CanDragItems = _list.CanReorderItems;
-        _list.AllowDrop = _list.CanReorderItems;
-        _orderHint.Text = HasMeta && scenes.Count > 1
-            ? "Drag a scene, or press Alt+Up or Alt+Down, to change the order. Enter or a double-click switches to it."
-            : "Enter or a double-click switches to a scene.";
+        var reorder = HasMeta && scenes.Count > 1;
+        _grid.CanReorderItems = reorder;
+        _grid.CanDragItems = reorder;
+        _grid.AllowDrop = reorder;
 
-        // Keep keyboard focus on the same scene across the rebuild.
         var focusedName = _focusAfterRebuild ?? FocusedSceneName();
-        if (_focusFirstAfterRebuild && scenes.Count > 0)
+        if (_focusFirstAfterRebuild && any)
         {
             focusedName = scenes[0].Name;
             _focusFirstAfterRebuild = false;
         }
         _focusAfterRebuild = null;
-        // Keep the selection; else the scene that is on; else the first.
-        var selectedName = _selectAfterRebuild ?? SelectedScene()?.Name;
-        _selectAfterRebuild = null;
-        if (selectedName is null || scenes.All(s => s.Name != selectedName))
-        {
-            selectedName = scenes.FirstOrDefault(s => s.Name == App.Store.ActiveProfile)?.Name ?? (scenes.Count > 0 ? scenes[0].Name : null);
-        }
 
         _rebuilding = true;
-        _list.Items.Clear();
+        _grid.Items.Clear();
+        _tiles.Clear();
         for (var i = 0; i < scenes.Count; i++)
         {
-            _list.Items.Add(CreateItem(scenes[i], i, scenes.Count));
+            _grid.Items.Add(CreateTile(scenes[i], i, scenes.Count));
         }
-        if (selectedName is not null && ItemFor(selectedName) is { } selected)
-        {
-            _list.SelectedItem = selected;
-        }
+        _grid.SelectedItem = App.Store.ActiveProfile is { } active ? ItemFor(active) : null;
         _rebuilding = false;
-        MarkSelection();
-        UpdateDetail();
-        if (focusedName is not null)
+        SizeTiles(_grid.ActualWidth);
+        UpdateNow();
+        if (focusedName is not null && ItemFor(focusedName) is not null)
         {
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => FocusScene(focusedName));
         }
     }
 
-    private ListViewItem CreateItem(ProfileSummary scene, int index, int count)
+    private GridViewItem CreateTile(ProfileSummary scene, int index, int count)
     {
         var name = SceneService.DisplayName(scene);
         var isCurrent = scene.Name == App.Store.ActiveProfile;
+        var off = scene.Preview is { LightsOn: false };
+        var colours = SceneColours(scene);
+        var glyph = SceneService.Glyph(scene.Icon);
 
-        var dots = Dots(scene, 11, 4);
-        dots.Width = 58;
-        var title = new TextBlock
-        {
-            Text = name,
-            Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        var description = Describe(scene);
-        var desc = new TextBlock
-        {
-            Text = LookWords(scene),
-            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        ThemeBrushes.Bind(desc, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(title);
-        texts.Children.Add(desc);
-
-        var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(16, 11, 14, 11) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(dots);
-        Grid.SetColumn(texts, 1);
-        grid.Children.Add(texts);
+        var preview = Preview(colours, off, glyph);
         if (isCurrent)
         {
-            var on = new StatusPill { Text = "On", Kind = StatusKind.Good, VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetAccessibilityView(on, AccessibilityView.Raw);
-            Grid.SetColumn(on, 2);
-            grid.Children.Add(on);
-        }
-        foreach (var t in new UIElement[] { dots, title, desc })
-        {
-            AutomationProperties.SetAccessibilityView(t, AccessibilityView.Raw);
+            // The tick Windows puts on the theme in use.
+            var tick = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(11),
+                Margin = new Thickness(6),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Child = new FontIcon { Glyph = Glyphs.Check, FontSize = 12 },
+            };
+            ThemeBrushes.Bind(tick, Border.BackgroundProperty, Res.Brush.Accent);
+            ThemeBrushes.Bind((FontIcon)tick.Child, IconElement.ForegroundProperty, Res.Brush.OnAccent);
+            var layered = new Grid();
+            var child = preview.Child;
+            preview.Child = layered;
+            if (child is not null)
+            {
+                layered.Children.Add(child);
+            }
+            layered.Children.Add(tick);
         }
 
-        var item = new ListViewItem { Content = grid, Tag = scene };
+        var more = new Button
+        {
+            Content = new FontIcon { Glyph = "", FontSize = 14 },
+            Padding = new Thickness(6),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            IsTabStop = false,
+            Flyout = BuildMenu(scene, index, count),
+        };
+        AutomationProperties.SetName(more, $"More options for {name}");
+        ToolTipService.SetToolTip(more, "More options");
+
+        var stack = new Grid { Padding = new Thickness(4) };
+        stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        stack.Children.Add(preview);
+        var nameRow = NameRow(glyph, name, more);
+        Grid.SetRow(nameRow, 1);
+        stack.Children.Add(nameRow);
+
+        var item = new GridViewItem { Content = stack, Tag = scene };
         item.ContextFlyout = BuildMenu(scene, index, count);
-        item.DoubleTapped += (_, _) => SwitchAsync(scene).SafeFireAndForget("Switch");
-        AutomationProperties.SetName(item, isCurrent ? $"{name}, current scene" : name);
+        ToolTipService.SetToolTip(item, name);
+        var look = Describe(scene);
+        AutomationProperties.SetName(item, isCurrent ? $"{name}, on now" : name);
         AutomationProperties.SetHelpText(item, HasMeta
-            ? $"{description}. Press Enter to switch. Alt+Up or Alt+Down changes the order. Shift+F10 for more options."
-            : $"{description}. Press Enter to switch. Shift+F10 for more options.");
+            ? $"{look}. Enter switches to it. Shift+F10 for more options, F2 renames, Alt+Left or Alt+Right moves it."
+            : $"{look}. Enter switches to it. Shift+F10 for more options.");
         AutomationProperties.SetPositionInSet(item, index + 1);
         AutomationProperties.SetSizeOfSet(item, count);
+        _tiles.Add((preview, item));
         return item;
     }
 
-    /// <summary>The scene's colours as small solid dots.</summary>
-    private static StackPanel Dots(ProfileSummary scene, double size, int max)
+    /// <summary>The icon, the name (up to two lines) and, for a saved scene, its "…" button.</summary>
+    private static Grid NameRow(string glyph, string name, Button? more = null)
     {
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        var colours = scene.Preview is { LightsOn: false } ? [] : LookColors.Distinct(SceneService.PreviewColors(scene, 60)).Take(max).ToList();
-        if (colours.Count == 0)
+        var icon = new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        var text = new TextBlock
         {
-            var off = new Ellipse { Width = size, Height = size, StrokeThickness = 1 };
-            ThemeBrushes.Bind(off, Shape.StrokeProperty, Res.Brush.TextSecondary);
-            dots.Children.Add(off);
-        }
-        foreach (var c in colours)
-        {
-            dots.Children.Add(new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(c) });
-        }
-        return dots;
-    }
-
-    /// <summary>"Warm white", "Lights off", "Several colours".</summary>
-    private static string LookWords(ProfileSummary scene)
-    {
-        if (scene.Preview is { LightsOn: false })
-        {
-            return "Lights off";
-        }
-        var colors = scene.Preview?.Colors ?? [];
-        if (colors.Count == 0)
-        {
-            return "Scene";
-        }
-        var distinct = colors.Select(c => ColorNames.Describe(c)).Distinct().ToList();
-        return distinct.Count == 1 ? distinct[0] : "Several colours";
-    }
-
-    /// <summary>"Warm white · 3 devices", "Lights off", "Several colours · 5 devices".</summary>
-    private static string Describe(ProfileSummary scene)
-    {
-        var n = scene.DeviceCount;
-        var devices = n is null ? null : n == 1 ? "1 device" : $"{n} devices";
-        var look = LookWords(scene);
-        return devices is null ? look : $"{look} · {devices}";
-    }
-
-    // ------------------------------------------------------------------ details
-
-    private ProfileSummary? SelectedScene() => (_list.SelectedItem as ListViewItem)?.Tag as ProfileSummary;
-
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_rebuilding)
-        {
-            MarkSelection();
-            UpdateDetail();
-        }
-    }
-
-    /// <summary>The selected scene's card gets an accent border (the card style hides the list's own selection look).</summary>
-    private void MarkSelection()
-    {
-        var accent = ThemeBrushes.Resolve(this, Res.Brush.Accent);
-        var stroke = ThemeBrushes.Resolve(this, Res.Brush.CardStroke);
-        foreach (var item in _list.Items.OfType<ListViewItem>())
-        {
-            var selected = ReferenceEquals(item, _list.SelectedItem);
-            item.BorderBrush = selected ? accent : stroke;
-            item.BorderThickness = new Thickness(selected ? 2 : 1);
-        }
-    }
-
-    private void UpdateDetail()
-    {
-        if (SelectedScene() is not { } scene)
-        {
-            _detail.Visibility = Visibility.Collapsed;
-            return;
-        }
-        _detail.Visibility = Visibility.Visible;
-        var name = SceneService.DisplayName(scene);
-        var isCurrent = scene.Name == App.Store.ActiveProfile;
-        var scenes = SceneService.Ordered(App.Store.Profiles);
-        var index = scenes.ToList().FindIndex(s => s.Name == scene.Name);
-
-        _dName.Text = name;
-        _dOn.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
-        _dCaption.Text = DateTimeOffset.TryParse(scene.Modified, out var saved)
-            ? $"{Describe(scene)} · saved {saved.LocalDateTime:d MMM}"
-            : Describe(scene);
-        _dMore.Flyout = BuildMenu(scene, Math.Max(0, index), scenes.Count);
-        AutomationProperties.SetName(_dMore, $"More options for {name}");
-
-        // Solid colour blocks; a dark block with words when the scene turns the lights off.
-        _dSwatches.Children.Clear();
-        _dSwatches.ColumnDefinitions.Clear();
-        var colours = scene.Preview is { LightsOn: false } ? [] : LookColors.Distinct(SceneService.PreviewColors(scene, 60)).Take(6).ToList();
-        if (colours.Count == 0)
-        {
-            var off = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
-            ThemeBrushes.Bind(off, Border.BackgroundProperty, Res.Brush.Hover);
-            ThemeBrushes.Bind(off, Border.BorderBrushProperty, Res.Brush.CardStroke);
-            var words = new TextBlock
-            {
-                Text = scene.Preview is { LightsOn: false } ? "Lights off" : "No preview",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
-            };
-            ThemeBrushes.Bind(words, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-            off.Child = words;
-            _dSwatches.Children.Add(off);
-        }
-        for (var i = 0; i < colours.Count; i++)
-        {
-            _dSwatches.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var first = i == 0;
-            var last = i == colours.Count - 1;
-            var block = new Border
-            {
-                Background = new SolidColorBrush(colours[i]),
-                CornerRadius = new CornerRadius(first ? 6 : 0, last ? 6 : 0, last ? 6 : 0, first ? 6 : 0),
-            };
-            Grid.SetColumn(block, i);
-            _dSwatches.Children.Add(block);
-        }
-
-        var connected = App.Connection.IsConnected;
-        _dSwitch.Content = isCurrent ? $"{name} is on" : $"Switch to {name}";
-        _dSwitch.IsEnabled = connected && !isCurrent;
-        AutomationProperties.SetName(_dSwitch, isCurrent ? $"{name} is on" : $"Switch to {name}");
-        _dUpdate.IsEnabled = connected;
-        AutomationProperties.SetHelpText(_dUpdate, $"{name} remembers how all your lights look right now");
-        _dRename.Visibility = HasMeta ? Visibility.Visible : Visibility.Collapsed;
-        _dRename.IsEnabled = connected;
-
-        // What each device shows: only known for the scene that is on (a saved scene sends just its colours).
-        _dDevices.Children.Clear();
-        if (!isCurrent)
-        {
-            _dDevicesNote.Text = $"Switch to {name} to see what each device shows.";
-            _dDevicesNote.Visibility = Visibility.Visible;
-            return;
-        }
-        var devices = MasterLights.LightingDevices.ToList();
-        _dDevicesNote.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _dDevicesNote.Text = "No device with lights is connected.";
-        foreach (var d in devices)
-        {
-            _dDevices.Children.Add(DeviceRow(d));
-        }
-    }
-
-    private static Grid DeviceRow(DeviceItem d)
-    {
-        var lit = d.Source is not null and not OffSource;
-        var look = d.Status != DeviceStatus.Ok ? DeviceNotice.StatusWords(d.Status, d.Kind, d.Id)
-            : lit ? DevicePreview.Describe(d.Source, App.Store.Effects) : "Off";
-
-        var iconBox = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(6) };
-        ThemeBrushes.Bind(iconBox, Border.BackgroundProperty, Res.Brush.Well);
-        iconBox.Child = new FontIcon { Glyph = NavigationModel.KindGlyph(d.Kind), FontSize = 15 };
-        var name = new TextBlock
-        {
-            Text = d.Name,
-            Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong],
-            VerticalAlignment = VerticalAlignment.Center,
+            Text = name,
+            Style = UiFactory.S(Res.TextStyle.Body),
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        var words = new TextBlock
-        {
-            Text = look,
-            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             VerticalAlignment = VerticalAlignment.Center,
+            LineHeight = 18,
         };
-        ThemeBrushes.Bind(words, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, MinWidth = 10 };
-        foreach (var c in LookColors.Distinct(LookColors.Sample(d.Source)).Take(3))
-        {
-            dots.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(c) });
-        }
-        if (dots.Children.Count == 0)
-        {
-            var off = new Ellipse { Width = 10, Height = 10, StrokeThickness = 1 };
-            ThemeBrushes.Bind(off, Shape.StrokeProperty, Res.Brush.TextSecondary);
-            dots.Children.Add(off);
-        }
-        AutomationProperties.SetAccessibilityView(dots, AccessibilityView.Raw);
-
-        var row = new Grid { ColumnSpacing = 14, Padding = new Thickness(0, 9, 0, 9), BorderThickness = new Thickness(0, 1, 0, 0) };
-        ThemeBrushes.Bind(row, Grid.BorderBrushProperty, Res.Brush.Divider);
+        var row = new Grid { ColumnSpacing = 10, Height = NameRowHeight, Margin = new Thickness(0, 6, 0, 0) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(iconBox);
-        Grid.SetColumn(name, 1);
-        row.Children.Add(name);
-        Grid.SetColumn(words, 2);
-        row.Children.Add(words);
-        Grid.SetColumn(dots, 3);
-        row.Children.Add(dots);
-        AutomationProperties.SetName(row, $"{d.Name}: {look}");
+        row.Children.Add(icon);
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        if (more is not null)
+        {
+            Grid.SetColumn(more, 2);
+            row.Children.Add(more);
+        }
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        AutomationProperties.SetAccessibilityView(text, AccessibilityView.Raw);
         return row;
     }
 
-    // ------------------------------------------------------------------ master switch
-
-    private void UpdateSwitch()
+    /// <summary>The scene's picture: its colours flowing into each other, dark with a power sign when it turns the lights off.</summary>
+    private static Border Preview(IReadOnlyList<Color> colours, bool lightsOff, string glyph)
     {
-        _updatingSwitch = true;
-        MasterSwitch.IsEnabled = MasterLights.IsAvailable && !_switchBusy;
-        MasterSwitch.IsOn = MasterLights.IsOn;
-        _updatingSwitch = false;
-        ToolTipService.SetToolTip(MasterSwitch, MasterLights.IsAvailable ? null : "No device with lights is connected");
+        var b = new Border { CornerRadius = new CornerRadius(4), Height = 96, Background = PreviewBrush(colours, lightsOff) };
+        if (colours.Count == 0)
+        {
+            b.Child = Badge(lightsOff ? Glyphs.Power : glyph, 24);
+        }
+        AutomationProperties.SetAccessibilityView(b, AccessibilityView.Raw);
+        return b;
     }
 
-    private async void OnMasterToggled(object sender, RoutedEventArgs e)
+    private static FontIcon Badge(string glyph, double size) => new()
     {
-        if (_updatingSwitch || _switchBusy)
+        Glyph = glyph,
+        FontSize = size,
+        Foreground = new SolidColorBrush(Color.FromArgb(255, 0x8a, 0x8a, 0x8a)),
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private static Brush PreviewBrush(IReadOnlyList<Color> colours, bool lightsOff)
+    {
+        if (colours.Count == 0)
+        {
+            // The same near-black in both themes: lights that are off look dark.
+            return new SolidColorBrush(lightsOff ? Color.FromArgb(255, 0x1c, 0x1c, 0x1c) : Color.FromArgb(255, 0x3a, 0x3a, 0x3a));
+        }
+        var brush = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1) };
+        if (colours.Count == 1)
+        {
+            brush.GradientStops.Add(new GradientStop { Color = colours[0], Offset = 0 });
+            brush.GradientStops.Add(new GradientStop { Color = Shade(colours[0], 0.55), Offset = 1 });
+            return brush;
+        }
+        for (var i = 0; i < colours.Count; i++)
+        {
+            brush.GradientStops.Add(new GradientStop { Color = colours[i], Offset = (double)i / (colours.Count - 1) });
+        }
+        return brush;
+    }
+
+    private static Color Shade(Color c, double k) => Color.FromArgb(255, (byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
+
+    private static List<Color> SceneColours(ProfileSummary scene) =>
+        scene.Preview is { LightsOn: false } ? [] : LookColors.Distinct(SceneService.PreviewColors(scene, 60)).Take(6).ToList();
+
+    /// <summary>"Warm white, 3 devices", "Lights off", "Several colours, 5 devices" (for screen readers).</summary>
+    private static string Describe(ProfileSummary scene)
+    {
+        string look;
+        if (scene.Preview is { LightsOn: false })
+        {
+            look = "Lights off";
+        }
+        else
+        {
+            var names = (scene.Preview?.Colors ?? []).Select(c => ColorNames.Describe(c)).Distinct().ToList();
+            look = names.Count switch { 0 => "Scene", 1 => char.ToUpperInvariant(names[0][0]) + names[0][1..], _ => "Several colours" };
+        }
+        return SceneWords.Devices(scene.DeviceCount) is { } devices ? $"{look}, {devices}" : look;
+    }
+
+    /// <summary>As many tiles in a row as fit at <see cref="MinTileWidth"/>, sharing the width; pictures keep their shape.</summary>
+    private void SizeTiles(double width)
+    {
+        if (width <= 0)
         {
             return;
         }
-        _switchBusy = true;
-        MasterSwitch.IsEnabled = false;
-        var on = MasterSwitch.IsOn;
-        try
+        if (_grid.ItemsPanelRoot is not ItemsWrapGrid panel)
         {
-            await MasterLights.SetAllAsync(on);
+            // The panel exists after the first layout.
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (_grid.ItemsPanelRoot is ItemsWrapGrid)
+                {
+                    SizeTiles(_grid.ActualWidth);
+                }
+            });
+            return;
         }
-        finally
+        var cols = Math.Max(1, (int)Math.Floor(width / (MinTileWidth + TileGap)));
+        var cell = Math.Floor(width / cols);
+        var pictureHeight = Math.Round((cell - TileGap - 12) * 0.5);
+        panel.ItemWidth = cell;
+        panel.ItemHeight = pictureHeight + NameRowHeight + 6 + 12 + TileGap;
+        foreach (var (preview, _) in _tiles)
         {
-            _switchBusy = false;
-            UpdateSwitch();
+            preview.Height = pictureHeight;
         }
-        Announce(on ? "Lights on" : "Lights off");
+    }
+
+    private void SizeStarters(double width)
+    {
+        // Two by two on a narrow window, else in one row.
+        var cols = width < 4 * MinTileWidth ? 2 : 4;
+        if (_starterTiles.ColumnDefinitions.Count != cols)
+        {
+            _starterTiles.ColumnDefinitions.Clear();
+            _starterTiles.RowDefinitions.Clear();
+            for (var i = 0; i < cols; i++)
+            {
+                _starterTiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+            for (var i = 0; i < 4 / cols; i++)
+            {
+                _starterTiles.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            for (var i = 0; i < _starterTiles.Children.Count; i++)
+            {
+                Grid.SetColumn((FrameworkElement)_starterTiles.Children[i], i % cols);
+                Grid.SetRow((FrameworkElement)_starterTiles.Children[i], i / cols);
+            }
+        }
+        var cell = (width - (cols - 1) * TileGap) / cols;
+        foreach (var p in _starterPreviews)
+        {
+            p.Height = Math.Round((cell - 10) * 0.5);
+        }
     }
 
     private MenuFlyout BuildMenu(ProfileSummary scene, int index, int count)
@@ -705,21 +758,29 @@ public sealed partial class ScenesPage : ShellPage
         var name = SceneService.DisplayName(scene);
         var menu = new MenuFlyout();
         var isCurrent = scene.Name == App.Store.ActiveProfile;
-        menu.Items.Add(MenuItem("Switch to this scene", Glyphs.Scenes, () => SwitchAsync(scene).SafeFireAndForget("Switch"), enabled: !isCurrent));
-        menu.Items.Add(MenuItem("Update with current lighting…", Glyphs.Save, () => UpdateAsync(scene).SafeFireAndForget("Update")));
+        menu.Items.Add(MenuItem(isCurrent ? "Switch to it again" : "Switch to this scene", Glyphs.Scenes, () => SwitchAsync(scene).SafeFireAndForget("Switch")));
+        menu.Items.Add(MenuItem("Update with current look…", Glyphs.Save, () => UpdateAsync(scene).SafeFireAndForget("Update")));
         if (HasMeta)
         {
-            menu.Items.Add(MenuItem("Rename…", "\uE8AC", () => RenameAsync(scene).SafeFireAndForget("Rename")));
-            menu.Items.Add(MenuItem("Change icon…", "\uE790", () => ChangeIconAsync(scene).SafeFireAndForget("ChangeIcon")));
-            var up = MenuItem("Move up", "\uE70E", () => MoveAsync(scene.Name, -1).SafeFireAndForget("Move"), enabled: index > 0);
-            up.KeyboardAcceleratorTextOverride = "Alt+Up";
-            var down = MenuItem("Move down", "\uE70D", () => MoveAsync(scene.Name, +1).SafeFireAndForget("Move"), enabled: index < count - 1);
-            down.KeyboardAcceleratorTextOverride = "Alt+Down";
-            menu.Items.Add(up);
-            menu.Items.Add(down);
+            var rename = MenuItem("Rename…", "", () => RenameAsync(scene).SafeFireAndForget("Rename"));
+            rename.KeyboardAcceleratorTextOverride = "F2";
+            menu.Items.Add(rename);
+            menu.Items.Add(MenuItem("Change icon…", "", () => ChangeIconAsync(scene).SafeFireAndForget("ChangeIcon")));
+            if (count > 1)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+                var left = MenuItem("Move left", "", () => MoveAsync(scene.Name, -1).SafeFireAndForget("Move"), enabled: index > 0);
+                left.KeyboardAcceleratorTextOverride = "Alt+Left";
+                var right = MenuItem("Move right", "", () => MoveAsync(scene.Name, +1).SafeFireAndForget("Move"), enabled: index < count - 1);
+                right.KeyboardAcceleratorTextOverride = "Alt+Right";
+                menu.Items.Add(left);
+                menu.Items.Add(right);
+            }
         }
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(MenuItem("Delete…", "\uE74D", () => DeleteAsync(scene).SafeFireAndForget("Delete")));
+        var delete = MenuItem("Delete…", "", () => DeleteAsync(scene).SafeFireAndForget("Delete"));
+        delete.KeyboardAcceleratorTextOverride = "Delete";
+        menu.Items.Add(delete);
         AutomationProperties.SetName(menu, $"Options for {name}");
         return menu;
     }
@@ -733,18 +794,18 @@ public sealed partial class ScenesPage : ShellPage
 
     // ------------------------------------------------------------------ helpers
 
-    private ListViewItem? ItemFor(string name) =>
-        _list.Items.OfType<ListViewItem>().FirstOrDefault(i => (i.Tag as ProfileSummary)?.Name == name);
+    private GridViewItem? ItemFor(string name) =>
+        _grid.Items.OfType<GridViewItem>().FirstOrDefault(i => (i.Tag as ProfileSummary)?.Name == name);
 
     private string? FocusedSceneName()
     {
         for (var n = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as DependencyObject; n is not null; n = VisualTreeHelper.GetParent(n))
         {
-            if (n is ListViewItem { Tag: ProfileSummary p })
+            if (n is GridViewItem { Tag: ProfileSummary p })
             {
                 return p.Name;
             }
-            if (ReferenceEquals(n, _list))
+            if (ReferenceEquals(n, _grid))
             {
                 return null;
             }
@@ -756,8 +817,12 @@ public sealed partial class ScenesPage : ShellPage
     {
         if (ItemFor(name) is { } item)
         {
-            _list.ScrollIntoView(item);
-            item.Focus(FocusState.Keyboard);
+            item.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+            if (!item.Focus(FocusState.Keyboard))
+            {
+                // Not laid out yet (just navigated): try again once it is.
+                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ItemFor(name)?.Focus(FocusState.Keyboard));
+            }
         }
     }
 
@@ -768,52 +833,60 @@ public sealed partial class ScenesPage : ShellPage
         var spin = busy && PreviewTimer.AnimationsEnabled;
         _starterBusy.IsActive = spin;
         _starterBusy.Visibility = spin ? Visibility.Visible : Visibility.Collapsed;
-        NewSceneButton.IsEnabled = !busy && App.Connection.IsConnected;
         _starterButton.IsEnabled = !busy && App.Connection.IsConnected;
+        _save.IsEnabled = !busy && App.Connection.IsConnected;
     }
 
     private static void Announce(string text) => App.Shell.Announce(text);
+
+    private static string Display(string sceneName) =>
+        App.Store.Profiles.FirstOrDefault(p => p.Name == sceneName) is { } p ? SceneService.DisplayName(p) : sceneName;
 
     // ------------------------------------------------------------------ actions
 
     private async Task SwitchAsync(ProfileSummary scene)
     {
-        _focusAfterRebuild = scene.Name;
-        if (await SceneService.LoadAsync(scene))
+        // A click both selects and clicks a tile: switch once.
+        if (_switching == scene.Name)
         {
-            Announce($"Scene {SceneService.DisplayName(scene)} is on");
+            return;
         }
-    }
-
-    private async void OnNewSceneClicked(object sender, RoutedEventArgs e)
-    {
+        _switching = scene.Name;
+        _focusAfterRebuild = scene.Name;
+        var name = SceneService.DisplayName(scene);
+        IReadOnlyList<(string Device, string Why)>? failed;
         try
         {
-            var name = await SceneNameDialog.AskAsync(this, "Save current lighting as a scene", "Saves how all your lights look right now.",
-                "", "Save", withHeader: true);
-            if (name is null)
-            {
-                return;
-            }
-            SetBusy(true);
-            string? saved;
-            try
-            {
-                saved = await SceneService.SaveCurrentAsync(name);
-            }
-            finally
-            {
-                SetBusy(false);
-            }
-            if (saved is not null)
+            failed = await SceneService.LoadQuietlyAsync(scene);
+        }
+        finally
+        {
+            _switching = null;
+        }
+        if (failed is null)
+        {
+            QueueRebuild(); // put the selection back on the scene that is on
+            return;
+        }
+        _partial = failed.Count > 0 ? (scene.Name, failed) : null;
+        UpdateNow();
+        Announce(failed.Count > 0 ? $"{name} is on. {SceneWords.NotOn(failed.Select(f => f.Device).ToList())}." : $"{name} is on");
+    }
+
+    private async Task SaveCurrentAsync()
+    {
+        SetBusy(true);
+        try
+        {
+            if (await SceneNameDialog.SaveCurrentAsync(this) is { } saved)
             {
                 _focusAfterRebuild = saved;
-                Announce($"Saved scene {name}");
+                Announce($"Saved {Display(saved)}");
             }
         }
-        catch (Exception ex)
+        finally
         {
-            AppLog.Error("Saving a new scene", ex);
+            SetBusy(false);
         }
     }
 
@@ -824,9 +897,9 @@ public sealed partial class ScenesPage : ShellPage
         SetBusy(false);
         if (n > 0)
         {
-            // The list appears when the new scenes arrive (profile.changed); focus its first scene then.
+            // The tiles appear when the new scenes arrive (profile.changed); focus the first one then.
             _focusFirstAfterRebuild = true;
-            Announce($"Created {n} starter scenes");
+            Announce(n == 1 ? "Added 1 scene" : $"Added {n} scenes");
         }
     }
 
@@ -834,7 +907,7 @@ public sealed partial class ScenesPage : ShellPage
     {
         var name = SceneService.DisplayName(scene);
         if (!await ConfirmAsync($"Update {name}?",
-                $"{name} will remember how all your lights look right now. The lighting it had before is replaced.", "Update"))
+                $"{name} will remember how all your lights look right now, instead of how it looks now.", "Update"))
         {
             return;
         }
@@ -858,15 +931,17 @@ public sealed partial class ScenesPage : ShellPage
             return;
         }
         var old = SceneService.DisplayName(scene);
-        var name = await SceneNameDialog.AskAsync(this, $"Rename {old}", "The new name shows here, in the sidebar and in the tray menu.", old, "Rename", withHeader: true);
+        var name = await SceneNameDialog.AskAsync(this, $"Rename {old}", "The new name shows here, on Home and in the tray menu.", old, "Rename",
+            withHeader: true, SceneNameDialog.Taken.Refuse, except: scene.Name);
+        _focusAfterRebuild = scene.Name;
         if (name is null || name == old)
         {
+            FocusScene(scene.Name);
             return;
         }
         try
         {
             await App.Connection.RequireClient().SetProfileMetaAsync(scene.Name, displayName: name);
-            _focusAfterRebuild = scene.Name;
             Announce($"Renamed {old} to {name}");
         }
         catch (OrlumException ex)
@@ -902,15 +977,16 @@ public sealed partial class ScenesPage : ShellPage
                 grid.SelectedItem = item;
             }
         }
-        var dialog = Dialog($"Icon for {name}", grid, "Use this icon");
+        var dialog = SceneNameDialog.Create(this, $"Icon for {name}", grid, "Use this icon");
+        _focusAfterRebuild = scene.Name;
         if (await dialog.ShowAsync() != ContentDialogResult.Primary || grid.SelectedItem is not GridViewItem { Tag: string icon } || icon == scene.Icon)
         {
+            FocusScene(scene.Name);
             return;
         }
         try
         {
             await App.Connection.RequireClient().SetProfileMetaAsync(scene.Name, icon: icon);
-            _focusAfterRebuild = scene.Name;
             Announce($"{name} now has the {IconLabel(icon).ToLowerInvariant()} icon");
         }
         catch (OrlumException ex)
@@ -922,8 +998,13 @@ public sealed partial class ScenesPage : ShellPage
     private async Task DeleteAsync(ProfileSummary scene)
     {
         var name = SceneService.DisplayName(scene);
-        if (!await ConfirmAsync($"Delete {name}?", "The scene is removed. Your lights stay as they are. This can't be undone.", "Delete"))
+        var isCurrent = scene.Name == App.Store.ActiveProfile;
+        var message = isCurrent
+            ? $"{name} is on now. Your lights stay as they are, but you can't switch back to {name}."
+            : $"You can't switch back to {name}. Your lights stay as they are.";
+        if (!await ConfirmAsync($"Delete {name}?", message, "Delete"))
         {
+            FocusScene(scene.Name);
             return;
         }
         var scenes = SceneService.Ordered(App.Store.Profiles);
@@ -945,61 +1026,59 @@ public sealed partial class ScenesPage : ShellPage
         }
     }
 
-    // ------------------------------------------------------------------ reorder
+    // ------------------------------------------------------------------ keyboard and reorder
 
-    private void OnListPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnGridPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && FocusedSceneName() is { } enterName
-            && App.Store.Profiles.FirstOrDefault(p => p.Name == enterName) is { } enterScene)
-        {
-            e.Handled = true;
-            SwitchAsync(enterScene).SafeFireAndForget("Switch");
-            return;
-        }
-        if (e.Key is not (VirtualKey.Up or VirtualKey.Down)
-            || !InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(CoreVirtualKeyStates.Down))
+        if (FocusedSceneName() is not { } name || App.Store.Profiles.FirstOrDefault(p => p.Name == name) is not { } scene)
         {
             return;
         }
-        e.Handled = true;
-        if (FocusedSceneName() is not { } name)
+        var alt = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(CoreVirtualKeyStates.Down);
+        switch (e.Key)
         {
-            return;
+            case VirtualKey.F2 when HasMeta:
+                e.Handled = true;
+                RenameAsync(scene).SafeFireAndForget("Rename");
+                break;
+            case VirtualKey.Delete:
+                e.Handled = true;
+                DeleteAsync(scene).SafeFireAndForget("Delete");
+                break;
+            case VirtualKey.Left or VirtualKey.Up or VirtualKey.Right or VirtualKey.Down when alt:
+                e.Handled = true;
+                if (!HasMeta)
+                {
+                    Announce("This version of Orlum can't change the order of scenes");
+                    return;
+                }
+                MoveAsync(name, e.Key is VirtualKey.Left or VirtualKey.Up ? -1 : +1).SafeFireAndForget("Move");
+                break;
         }
-        if (!HasMeta)
-        {
-            Announce("This version of the Orlum service can't change the order of scenes");
-            return;
-        }
-        MoveAsync(name, e.Key == VirtualKey.Up ? -1 : +1).SafeFireAndForget("Move");
     }
 
-    /// <summary>Move a scene one place up or down, write the order and keep focus on it.</summary>
+    /// <summary>Move a scene one place, write the order and keep focus on it.</summary>
     private async Task MoveAsync(string sceneName, int delta)
     {
         var names = SceneService.Ordered(App.Store.Profiles).Select(s => s.Name).ToList();
-        var from = names.IndexOf(sceneName);
-        var to = from + delta;
-        if (from < 0 || to < 0 || to >= names.Count)
+        if (SceneWords.Move(names, sceneName, delta) is not { } moved)
         {
             Announce(delta < 0 ? "Already the first scene" : "Already the last scene");
             return;
         }
-        names.RemoveAt(from);
-        names.Insert(to, sceneName);
+        var to = moved.IndexOf(sceneName);
 
         // Show the move straight away; the refresh after profile.changed confirms it.
         if (ItemFor(sceneName) is { } item)
         {
-            _list.Items.Remove(item);
-            _list.Items.Insert(to, item);
+            _grid.Items.Remove(item);
+            _grid.Items.Insert(to, item);
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => FocusScene(sceneName));
         }
         _focusAfterRebuild = sceneName;
-        if (await WriteOrderAsync(names))
+        if (await WriteOrderAsync(moved))
         {
-            var display = App.Store.Profiles.FirstOrDefault(p => p.Name == sceneName) is { } p ? SceneService.DisplayName(p) : sceneName;
-            Announce($"{display} moved to position {to + 1} of {names.Count}");
+            Announce($"{Display(sceneName)} moved to place {to + 1} of {moved.Count}");
         }
     }
 
@@ -1009,14 +1088,14 @@ public sealed partial class ScenesPage : ShellPage
         {
             return;
         }
-        var names = _list.Items.OfType<ListViewItem>().Select(i => (i.Tag as ProfileSummary)?.Name).OfType<string>().ToList();
-        var moved = args.Items.OfType<ListViewItem>().Select(i => (i.Tag as ProfileSummary)?.Name).FirstOrDefault();
+        var names = _grid.Items.OfType<GridViewItem>().Select(i => (i.Tag as ProfileSummary)?.Name).OfType<string>().ToList();
+        var moved = args.Items.OfType<GridViewItem>().Select(i => (i.Tag as ProfileSummary)?.Name).FirstOrDefault();
         try
         {
+            _focusAfterRebuild = moved;
             if (await WriteOrderAsync(names) && moved is not null)
             {
-                var display = App.Store.Profiles.FirstOrDefault(p => p.Name == moved) is { } p ? SceneService.DisplayName(p) : moved;
-                Announce($"{display} moved to position {names.IndexOf(moved) + 1} of {names.Count}");
+                Announce($"{Display(moved)} moved to place {names.IndexOf(moved) + 1} of {names.Count}");
             }
         }
         catch (Exception ex)
@@ -1025,24 +1104,20 @@ public sealed partial class ScenesPage : ShellPage
         }
     }
 
-    /// <summary>Give every scene whose position changed the order 10, 20, 30, … (<c>profiles.set_meta</c>).</summary>
+    /// <summary>Give every scene whose place changed the order 10, 20, 30, … (<c>profiles.set_meta</c>).</summary>
     private async Task<bool> WriteOrderAsync(IReadOnlyList<string> names)
     {
         if (!HasMeta)
         {
             return false;
         }
-        var byName = App.Store.Profiles.ToDictionary(p => p.Name, StringComparer.Ordinal);
+        var current = App.Store.Profiles.ToDictionary(p => p.Name, p => p.Order, StringComparer.Ordinal);
         try
         {
             var client = App.Connection.RequireClient();
-            for (var i = 0; i < names.Count; i++)
+            foreach (var (name, order) in SceneWords.OrderChanges(names, current))
             {
-                var order = (i + 1) * OrderStep;
-                if (byName.TryGetValue(names[i], out var p) && p.Order != order)
-                {
-                    await client.SetProfileMetaAsync(names[i], order: order);
-                }
+                await client.SetProfileMetaAsync(name, order: order);
             }
             return true;
         }
@@ -1056,11 +1131,9 @@ public sealed partial class ScenesPage : ShellPage
 
     // ------------------------------------------------------------------ dialogs
 
-    private ContentDialog Dialog(string title, object content, string primary) => SceneNameDialog.Create(this, title, content, primary);
-
     private async Task<bool> ConfirmAsync(string title, string message, string primary)
     {
-        var dialog = Dialog(title, new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, primary);
+        var dialog = SceneNameDialog.Create(this, title, new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, primary);
         dialog.DefaultButton = ContentDialogButton.Close;
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
@@ -1081,5 +1154,4 @@ public sealed partial class ScenesPage : ShellPage
         SceneIcons.Heart => "Heart",
         _ => id,
     };
-
 }

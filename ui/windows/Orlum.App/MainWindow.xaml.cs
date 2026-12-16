@@ -105,11 +105,10 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var name = await Controls.SceneNameDialog.AskAsync(RootGrid, "Save current lighting as a scene",
-                "Saves how all your lights look right now.", "", "Save", withHeader: false);
-            if (name is not null && await SceneService.SaveCurrentAsync(name) is not null)
+            if (await Controls.SceneNameDialog.SaveCurrentAsync(RootGrid) is { } saved
+                && App.Store.Profiles.FirstOrDefault(p => p.Name == saved) is var scene)
             {
-                Announce($"Saved scene {name}");
+                Announce(scene is null ? "Scene saved" : $"Saved scene {SceneService.DisplayName(scene)}");
             }
         }
         catch (Exception ex)
@@ -317,7 +316,8 @@ public sealed partial class MainWindow : Window
     {
         if (App.Connection.IsConnected)
         {
-            args.Handled = NavigateTo(new NavRequest(NavKeys.Scenes));
+            // "scenes": the page puts keyboard focus on the scene that is on, so one can be chosen at once.
+            args.Handled = NavigateTo(new NavRequest(NavKeys.Scenes, Section: "scenes"));
         }
     }
 
