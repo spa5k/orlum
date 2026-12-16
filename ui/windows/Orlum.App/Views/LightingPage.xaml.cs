@@ -211,6 +211,8 @@ public sealed partial class LightingPage : ShellPage
             art = new DeviceArt
             {
                 ArtHeight = 68,
+                // The light drawings are too faint at this size; the dark ones read well on both themes.
+                RequestedTheme = ElementTheme.Dark,
                 ShowCallouts = false,
                 ShowConnectors = false,
                 MaxWidth = 180,

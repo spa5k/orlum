@@ -12,7 +12,7 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// Small building blocks shared by the code-built pages (device panels, Cooling &amp; lights): app styles, the card
+/// Small building blocks shared by the code-built pages (device panels, lighting): app styles, the card
 /// surface, small headings, "fact" blocks in big words, the main-column-and-side-panel layout, colour swatches and
 /// responsive tile grids. Everything here is plain construction: no state, no services beyond the app resources.
 /// </summary>
