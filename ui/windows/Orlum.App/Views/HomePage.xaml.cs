@@ -405,9 +405,10 @@ public sealed partial class HomePage : ShellPage
         {
             return;
         }
+        var ct = NavigationToken;
         try
         {
-            var status = await client.GetStatusAsync();
+            var status = await client.GetStatusAsync(ct);
             _warnings = status.Warnings.Select(w => w.Message).ToList();
         }
         catch (OrlumException)
@@ -418,7 +419,7 @@ public sealed partial class HomePage : ShellPage
         {
             try
             {
-                var conflicts = await client.GetConflictsAsync();
+                var conflicts = await client.GetConflictsAsync(ct);
                 _conflicts = (conflicts.Software ?? []).Select(s => s.Name)
                     .Concat(conflicts.Conflicts.Select(c => c.Name))
                     .Where(n => !string.IsNullOrWhiteSpace(n))

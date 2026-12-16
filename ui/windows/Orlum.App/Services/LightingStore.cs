@@ -14,6 +14,8 @@ namespace Orlum.App.Services;
 public sealed partial class LightingStore : ObservableObject
 {
     private readonly ConnectionService _connection;
+    private readonly Generation _refreshes = new();
+    private readonly Generation _profileLoads = new();
 
     public LightingStore(ConnectionService connection)
     {
@@ -56,13 +58,18 @@ public sealed partial class LightingStore : ObservableObject
     /// <summary>Find a device item by id (null if unknown).</summary>
     public DeviceItem? FindDevice(string id) => Devices.FirstOrDefault(d => d.Id == id);
 
-    /// <summary>Reload devices, state, profiles and effects from the daemon.</summary>
+    /// <summary>
+    /// Reload devices, state, profiles and effects from the daemon. When refreshes overlap (a reconnect while one is
+    /// running), only the latest one applies its results.
+    /// </summary>
     public async Task RefreshAsync()
     {
         if (_connection.Client is not { IsConnected: true } client)
         {
             return;
         }
+        var ticket = _refreshes.Next();
+        var profilesTicket = _profileLoads.Next();
         IsLoading = true;
         try
         {
@@ -71,10 +78,17 @@ public sealed partial class LightingStore : ObservableObject
             var profilesTask = client.ListProfilesAsync();
             var effectsTask = client.ListEffectsAsync();
             await Task.WhenAll(devicesTask, stateTask, profilesTask, effectsTask);
+            if (!_refreshes.IsCurrent(ticket))
+            {
+                return; // a newer refresh started meanwhile and applies its own results
+            }
 
             SyncDevices(devicesTask.Result);
-            ApplyState(stateTask.Result);
-            Replace(Profiles, profilesTask.Result);
+            ApplyState(stateTask.Result, applyActiveProfile: _profileLoads.IsCurrent(profilesTicket));
+            if (_profileLoads.IsCurrent(profilesTicket))
+            {
+                Replace(Profiles, profilesTask.Result);
+            }
             Replace(Effects, effectsTask.Result);
             LastError = null;
             IsLoaded = true;
@@ -82,31 +96,45 @@ public sealed partial class LightingStore : ObservableObject
         }
         catch (OrlumException e)
         {
-            LastError = e;
+            if (_refreshes.IsCurrent(ticket))
+            {
+                LastError = e;
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (_refreshes.IsCurrent(ticket))
+            {
+                IsLoading = false;
+            }
         }
     }
 
-    /// <summary>Reload only the profile list and active profile.</summary>
+    /// <summary>Reload only the profile list and active profile (the latest of overlapping reloads wins).</summary>
     public async Task RefreshProfilesAsync()
     {
         if (_connection.Client is not { IsConnected: true } client)
         {
             return;
         }
+        var ticket = _profileLoads.Next();
         try
         {
             var profiles = await client.ListProfilesAsync();
             var state = await client.GetStateAsync();
+            if (!_profileLoads.IsCurrent(ticket))
+            {
+                return;
+            }
             Replace(Profiles, profiles);
             ActiveProfile = state.ActiveProfile;
         }
         catch (OrlumException e)
         {
-            LastError = e;
+            if (_profileLoads.IsCurrent(ticket))
+            {
+                LastError = e;
+            }
         }
     }
 
@@ -139,7 +167,7 @@ public sealed partial class LightingStore : ObservableObject
         }
     }
 
-    private void ApplyState(StateGetResult state)
+    private void ApplyState(StateGetResult state, bool applyActiveProfile)
     {
         foreach (var s in state.Devices)
         {
@@ -149,7 +177,10 @@ public sealed partial class LightingStore : ObservableObject
                 item.UpdateStatus(s.Status);
             }
         }
-        ActiveProfile = state.ActiveProfile;
+        if (applyActiveProfile)
+        {
+            ActiveProfile = state.ActiveProfile;
+        }
     }
 
     private void Apply(OrlumNotification n)

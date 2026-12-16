@@ -152,10 +152,15 @@ public sealed partial class SystemHealthPage : ShellPage
         {
             return;
         }
+        var ct = NavigationToken;
         var targets = HealthDevices().Where(d => d.Status == DeviceStatus.Ok).Select(d => d.Id).ToList();
         foreach (var id in targets)
         {
-            await App.Properties.RefreshDeviceAsync(id);
+            await App.Properties.RefreshDeviceAsync(id, ct: ct);
+            if (ct.IsCancellationRequested)
+            {
+                return; // the page was left
+            }
         }
         SensorHistory.Shared.SeedFromStore();
         Rebuild();

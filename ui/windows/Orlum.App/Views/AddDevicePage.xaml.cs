@@ -449,7 +449,7 @@ public sealed partial class AddDevicePage : ShellPage
         CheckConflictsButton.Content = "Checking…";
         try
         {
-            _conflicts = await client.GetConflictsAsync();
+            _conflicts = await client.GetConflictsAsync(NavigationToken);
             _conflictsUnsupported = false;
             _conflictsError = null;
             _conflictsLoaded = true;
