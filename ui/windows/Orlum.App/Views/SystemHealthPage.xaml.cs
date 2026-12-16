@@ -152,10 +152,15 @@ public sealed partial class SystemHealthPage : ShellPage
         {
             return;
         }
+        var ct = NavigationToken;
         var targets = HealthDevices().Where(d => d.Status == DeviceStatus.Ok).Select(d => d.Id).ToList();
         foreach (var id in targets)
         {
-            await App.Properties.RefreshDeviceAsync(id);
+            await App.Properties.RefreshDeviceAsync(id, ct: ct);
+            if (ct.IsCancellationRequested)
+            {
+                return; // the page was left
+            }
         }
         SensorHistory.Shared.SeedFromStore();
         Rebuild();
@@ -459,7 +464,7 @@ public sealed partial class SystemHealthPage : ShellPage
         Sections.Children.Add(BuildFacts(readings));
         var chart = BuildChartCard();
         var list = BuildList(readings);
-        var layout = DevicePage.SideBySide(chart, list);
+        var layout = UiFactory.SideBySide(chart, list);
         Sections.Children.Add(layout);
         PageLayout.RegisterSection("readings", "Last 10 minutes", chart);
         PageLayout.RegisterSection("temperatures", "Temperatures", list);
@@ -493,7 +498,7 @@ public sealed partial class SystemHealthPage : ShellPage
 
         void Add(string label, Func<(string Value, string Note)> read)
         {
-            var (block, value, note) = DevicePage.Fact(label);
+            var (block, value, note) = UiFactory.Fact(label);
             _factUpdates.Add(() =>
             {
                 (value.Text, note.Text) = read();
@@ -539,8 +544,8 @@ public sealed partial class SystemHealthPage : ShellPage
         }
         _summaryDot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAccessibilityView(_summaryDot, AccessibilityView.Raw);
-        _summaryText = new TextBlock { Style = DevicePage.S("LsBodyTextStyle"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        ThemeBrushes.Bind(_summaryText, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        _summaryText = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(_summaryText, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         line.Children.Add(_summaryDot);
         line.Children.Add(_summaryText);
@@ -555,7 +560,7 @@ public sealed partial class SystemHealthPage : ShellPage
             VerticalScrollMode = ScrollMode.Disabled,
         });
         panel.Children.Add(line);
-        var card = DevicePage.Surface(panel, new Thickness(28, 22, 28, 22));
+        var card = UiFactory.Surface(panel, new Thickness(28, 22, 28, 22));
         AutomationProperties.SetName(card, "System health summary");
         return card;
     }
@@ -566,10 +571,10 @@ public sealed partial class SystemHealthPage : ShellPage
 
     private Border BuildChartCard()
     {
-        _chartTitle = new TextBlock { Style = DevicePage.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
+        _chartTitle = new TextBlock { Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetHeadingLevel(_chartTitle, AutomationHeadingLevel.Level2);
-        var span = new TextBlock { Text = "Last 10 minutes", Style = DevicePage.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
-        ThemeBrushes.Bind(span, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        var span = new TextBlock { Text = "Last 10 minutes", Style = UiFactory.S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(span, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -577,14 +582,14 @@ public sealed partial class SystemHealthPage : ShellPage
         Grid.SetColumn(span, 1);
         head.Children.Add(span);
         _chart = new ReadingChart { WindowSeconds = ChartSeconds, Margin = new Thickness(0, 12, 0, 0) };
-        _chartNote = new TextBlock { Style = DevicePage.S("LsCaptionTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-        ThemeBrushes.Bind(_chartNote, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        _chartNote = new TextBlock { Style = UiFactory.S(Res.TextStyle.Caption), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        ThemeBrushes.Bind(_chartNote, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         AutomationProperties.SetAccessibilityView(_chartNote, AccessibilityView.Raw);
         var panel = new StackPanel();
         panel.Children.Add(head);
         panel.Children.Add(_chart);
         panel.Children.Add(_chartNote);
-        var card = DevicePage.Surface(panel, new Thickness(20, 16, 20, 16));
+        var card = UiFactory.Surface(panel, new Thickness(20, 16, 20, 16));
         AutomationProperties.SetName(card, "Last 10 minutes");
         return card;
     }
@@ -599,14 +604,14 @@ public sealed partial class SystemHealthPage : ShellPage
             var name = new TextBlock
             {
                 Text = ShortTitle(desc),
-                Style = DevicePage.S("LsCaptionTextStyle"),
+                Style = UiFactory.S(Res.TextStyle.Caption),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             var line = new Polyline { StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round, Width = SparkWidth, Height = SparkHeight, VerticalAlignment = VerticalAlignment.Center };
-            ThemeBrushes.Bind(line, Shape.StrokeProperty, "LsAccentTextBrush");
+            ThemeBrushes.Bind(line, Shape.StrokeProperty, Res.Brush.AccentText);
             AutomationProperties.SetAccessibilityView(line, AccessibilityView.Raw);
-            var value = new TextBlock { Style = DevicePage.S("LsBodyStrongTextStyle"), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var value = new TextBlock { Style = UiFactory.S(Res.TextStyle.BodyStrong), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var grid = new Grid { ColumnSpacing = 10 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -632,7 +637,7 @@ public sealed partial class SystemHealthPage : ShellPage
             list.Children.Add(button);
             _rows.Add(new HealthRow { Descriptor = desc, Root = button, Value = value, Line = line });
         }
-        var card = DevicePage.Surface(list, new Thickness(6));
+        var card = UiFactory.Surface(list, new Thickness(6));
         AutomationProperties.SetName(card, "All readings");
         return card;
     }
@@ -649,7 +654,7 @@ public sealed partial class SystemHealthPage : ShellPage
         foreach (var row in _rows)
         {
             var on = Key(row.Descriptor) == key;
-            row.Root.Background = on ? ThemeBrushes.Resolve(this, "LsInsetBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            row.Root.Background = on ? ThemeBrushes.Resolve(this, Res.Brush.Inset) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             AutomationProperties.SetItemStatus(row.Root, on ? "Shown in the chart" : "");
         }
         if (_rows.FirstOrDefault(r => Key(r.Descriptor) == key) is { } chosen && _chart is not null && _chartTitle is not null)
@@ -671,17 +676,17 @@ public sealed partial class SystemHealthPage : ShellPage
         {
             Glyph = Glyphs.Info,
             FontSize = 20,
-            Foreground = ThemeBrushes.Resolve(this, "LsAccentTextBrush"),
+            Foreground = ThemeBrushes.Resolve(this, Res.Brush.AccentText),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        icon.ActualThemeChanged += (_, _) => icon.Foreground = ThemeBrushes.Resolve(icon, "LsAccentTextBrush");
+        icon.ActualThemeChanged += (_, _) => icon.Foreground = ThemeBrushes.Resolve(icon, Res.Brush.AccentText);
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         head.Children.Add(icon);
 
         var titleText = new TextBlock
         {
             Text = title,
-            Style = (Style)res["LsSectionTitleTextStyle"],
+            Style = (Style)res[Res.TextStyle.SectionTitle],
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -692,7 +697,7 @@ public sealed partial class SystemHealthPage : ShellPage
         panel.Children.Add(new TextBlock
         {
             Text = message,
-            Style = (Style)res["LsBodyTextStyle"],
+            Style = (Style)res[Res.TextStyle.Body],
             TextWrapping = TextWrapping.Wrap,
         });
 
@@ -826,7 +831,7 @@ public sealed partial class SystemHealthPage : ShellPage
             : busy.Count > 0
                 ? $"Working hard: {string.Join(", ", busy.Select(r => $"{r.Descriptor.Title.ToLowerInvariant()} is {FormatValue(Value(r.Descriptor)!.Value, ReadingKind.Load)}"))}."
                 : warm || working ? "Everything is normal. Your PC is doing some work." : "Cool and quiet. Nothing is working hard right now.";
-        _summaryDot.Fill = ThemeBrushes.Resolve(this, hot.Count > 0 ? "LsWarnBrush" : "LsGoodBrush");
+        _summaryDot.Fill = ThemeBrushes.Resolve(this, hot.Count > 0 ? Res.Brush.Warn : Res.Brush.Good);
     }
 
     // ------------------------------------------------------------------ formatting & plain-text alternatives

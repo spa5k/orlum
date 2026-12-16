@@ -78,6 +78,11 @@ public sealed partial class DeviceArt : UserControl
     public static readonly DependencyProperty PreviewDescriptionProperty = Register(nameof(PreviewDescription), typeof(string), null, previewOnly: true);
 
     private readonly Viewbox _viewbox;
+
+    // What PaintPreview drew last, for RefreshPreview: each light's brush (index -1: a zone's area) and each zone's light count.
+    private readonly List<(string Zone, int Index, SolidColorBrush Brush)> _previewBrushes = [];
+    private readonly Dictionary<string, int> _paintedCounts = new(StringComparer.Ordinal);
+    private bool _previewPainted;
     private readonly Canvas _stage;
     private readonly Image _image;
     private readonly PreviewLayer _preview;
@@ -278,8 +283,8 @@ public sealed partial class DeviceArt : UserControl
         _preview.Width = artW;
         _preview.Height = artH;
 
-        var leaderBrush = Brush("LsLeaderBrush");
-        var dotBrush = Brush("LsTextSecondaryBrush");
+        var leaderBrush = Brush(Res.Brush.Leader);
+        var dotBrush = Brush(Res.Brush.TextSecondary);
         var placed = new List<(Spec Spec, DeviceArtLabel Label, Point Anchor)>();
         foreach (var spec in specs)
         {
@@ -470,8 +475,8 @@ public sealed partial class DeviceArt : UserControl
 
     private void PaintSelection()
     {
-        var accent = Brush("LsAccentBrush");
-        var leader = Brush("LsLeaderBrush");
+        var accent = Brush(Res.Brush.Accent);
+        var leader = Brush(Res.Brush.Leader);
         foreach (var (label, line, _) in _items)
         {
             var on = label.ItemId == SelectedItemId;
@@ -481,10 +486,53 @@ public sealed partial class DeviceArt : UserControl
         }
     }
 
+    /// <summary>
+    /// Repaint the lights after the caller changed the colours inside the current <see cref="ZoneColors"/> (a frame
+    /// whose arrays are reused, which a property change cannot see). When the zones and light counts are the ones last
+    /// drawn, only the colours change; otherwise the lights are drawn again.
+    /// </summary>
+    public void RefreshPreview()
+    {
+        if (!_loaded)
+        {
+            return;
+        }
+        var zones = ZoneColors;
+        if (!_previewPainted || zones is null || !SameZones(zones))
+        {
+            PaintPreview();
+            return;
+        }
+        foreach (var (zone, index, brush) in _previewBrushes)
+        {
+            var colors = zones[zone];
+            brush.Color = index < 0 ? Average(colors) : colors[Math.Min(index, colors.Count - 1)];
+        }
+    }
+
+    private bool SameZones(IReadOnlyDictionary<string, IReadOnlyList<Color>> zones)
+    {
+        if (zones.Count != _paintedCounts.Count)
+        {
+            return false;
+        }
+        foreach (var (zone, colors) in zones)
+        {
+            if (!_paintedCounts.TryGetValue(zone, out var count) || count != (colors?.Count ?? 0))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// <summary>Draw the lights: dots for <c>points</c>/<c>path</c> layouts, a soft rectangle for <c>area</c>.</summary>
     private void PaintPreview()
     {
         _preview.Children.Clear();
+        _previewBrushes.Clear();
+        _paintedCounts.Clear();
+        _previewPainted = false;
         var device = Device;
         var zones = ZoneColors;
         ToolTipService.SetToolTip(_image, null);
@@ -493,10 +541,15 @@ public sealed partial class DeviceArt : UserControl
         {
             return;
         }
+        foreach (var (zoneName, colors) in zones)
+        {
+            _paintedCounts[zoneName] = colors?.Count ?? 0;
+        }
+        _previewPainted = true;
         var w = _artRect.Width;
         var h = _artRect.Height;
         var aspect = w / h;
-        var stroke = Brush("LsLedStrokeBrush");
+        var stroke = Brush(Res.Brush.LedStroke);
         foreach (var (zoneName, colors) in zones)
         {
             if (colors is null || colors.Count == 0 || device.LayoutFor(zoneName)?.Layout is not { } layout)
@@ -505,13 +558,15 @@ public sealed partial class DeviceArt : UserControl
             }
             if (DeviceArtLayout.Area(layout) is { } area)
             {
+                var fill = new SolidColorBrush(Average(colors));
+                _previewBrushes.Add((zoneName, -1, fill));
                 var rect = new Rectangle
                 {
                     Width = Math.Max(2, area.Width * w),
                     Height = Math.Max(2, area.Height * h),
                     RadiusX = Math.Min(area.Width * w, area.Height * h) / 2,
                     RadiusY = Math.Min(area.Width * w, area.Height * h) / 2,
-                    Fill = new SolidColorBrush(Average(colors)),
+                    Fill = fill,
                     Stroke = stroke,
                     StrokeThickness = 1,
                 };
@@ -529,11 +584,13 @@ public sealed partial class DeviceArt : UserControl
             var size = Math.Clamp(pitch * 0.8, 2.5, 9);
             for (var i = 0; i < points.Count; i++)
             {
+                var fill = new SolidColorBrush(colors[Math.Min(i, colors.Count - 1)]);
+                _previewBrushes.Add((zoneName, i, fill));
                 var dot = new Ellipse
                 {
                     Width = size,
                     Height = size,
-                    Fill = new SolidColorBrush(colors[Math.Min(i, colors.Count - 1)]),
+                    Fill = fill,
                     Stroke = stroke,
                     StrokeThickness = size > 4 ? 1 : 0,
                 };
@@ -688,7 +745,7 @@ public sealed partial class DeviceArtLabel : Button
         AutomationProperties.SetName(this, string.IsNullOrEmpty(value) ? title : $"{title}, {value}");
         ToolTipService.SetToolTip(this, AutomationProperties.GetName(this));
         // Plain look: no button chrome; the template still gives focus visuals and pointer states.
-        Style = Application.Current.Resources.TryGetValue("LsDeviceArtLabelStyle", out var s) ? s as Style : null;
+        Style = Application.Current.Resources.TryGetValue(Res.Style.DeviceArtLabel, out var s) ? s as Style : null;
         ActualThemeChanged += (_, _) => Paint();
         Loaded += (_, _) => Paint();
     }
@@ -725,12 +782,12 @@ public sealed partial class DeviceArtLabel : Button
 
     private void Paint()
     {
-        _shell.Background = _highlighted ? Lookup("LsAccentSoftBrush") : null;
-        _title.Foreground = Lookup(_highlighted ? "LsTextPrimaryBrush" : "LsTextSecondaryBrush");
-        _value.Foreground = Lookup("LsTextTertiaryBrush");
+        _shell.Background = _highlighted ? Lookup(Res.Brush.AccentSoft) : null;
+        _title.Foreground = Lookup(_highlighted ? Res.Brush.TextPrimary : Res.Brush.TextSecondary);
+        _value.Foreground = Lookup(Res.Brush.TextTertiary);
         if (ArtStyles.HighContrast && _highlighted)
         {
-            _shell.BorderBrush = Lookup("LsAccentBrush");
+            _shell.BorderBrush = Lookup(Res.Brush.Accent);
             _shell.BorderThickness = new Thickness(1);
         }
         else

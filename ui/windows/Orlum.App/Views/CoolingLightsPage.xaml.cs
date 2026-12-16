@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json;
 using Orlum.App.Controls;
 using Orlum.App.Services;
+using Orlum.App.Views.DevicePanels;
 using Orlum.App.Views.Sections;
 using Orlum.Client;
 using Microsoft.UI.Xaml;
@@ -33,7 +34,7 @@ public sealed partial class CoolingLightsPage : ShellPage
     private static readonly Dictionary<string, string> OffColours = new(StringComparer.Ordinal);
 
     private const string BoardShape = "shapes/motherboard-atx";
-    private const string SolidTile = "static";
+    private const string SolidTile = StripEffects.SolidTile;
 
     private readonly List<(ZoneSummary Zone, StripView View, ToggleSwitch Toggle)> _rows = [];
     private readonly List<(Button Tile, string Key)> _tiles = [];
@@ -45,6 +46,7 @@ public sealed partial class CoolingLightsPage : ShellPage
     private LatestWinsThrottle<Func<CancellationToken, Task>>? _throttle;
     private SectionBindings _bindings = new();
     private PreviewTimer? _preview;
+    private readonly PreviewFrame _frame = new();
     private DeviceItem? _board;
     private bool _updating;
     private string? _signature;
@@ -58,8 +60,7 @@ public sealed partial class CoolingLightsPage : ShellPage
     {
         base.OnNavigatedTo(e);
         _preview = new PreviewTimer(this, RenderPreview);
-        _throttle = new LatestWinsThrottle<Func<CancellationToken, Task>>(TimeSpan.FromMilliseconds(50), (work, ct) => work(ct),
-            ex => DispatcherQueue.TryEnqueue(() => App.Shell.ShowMessage(InfoBarSeverity.Warning, "Couldn't change the lights", ex.Message)));
+        _throttle = UiThrottle.WarnOnFailure(DispatcherQueue, "Couldn't change the lights");
         App.Store.Devices.CollectionChanged += OnDevicesChanged;
         App.Properties.DescriptorsChanged += OnDescriptorsChanged;
         App.Capabilities.Changed += OnCapabilitiesChanged;
@@ -286,7 +287,7 @@ public sealed partial class CoolingLightsPage : ShellPage
                 PageLayout.RegisterSection("lighting", "Effects", effects);
             }
         }
-        BodyHost.Content = DevicePage.SideBySide(left, BuildSide(d));
+        BodyHost.Content = UiFactory.SideBySide(left, BuildSide(d));
         UpdateToggles();
         UpdateLook();
         UpdateFacts();
@@ -305,19 +306,19 @@ public sealed partial class CoolingLightsPage : ShellPage
             return;
         }
         var blocks = new List<FrameworkElement>();
-        var (strips, sv, sn) = DevicePage.Fact(d.Zones.Count == 1 ? "STRIP" : "STRIPS");
+        var (strips, sv, sn) = UiFactory.Fact(d.Zones.Count == 1 ? "STRIP" : "STRIPS");
         _factStrips = (sv, sn);
         blocks.Add(strips);
         if (d.Zones.Count > 1)
         {
             var total = d.Zones.Sum(z => z.LedCount);
-            var (lights, lv, ln) = DevicePage.Fact("LIGHTS");
+            var (lights, lv, ln) = UiFactory.Fact("LIGHTS");
             lv.Text = total.ToString("N0", CultureInfo.CurrentCulture);
             ln.Text = d.Zones.Select(z => z.LedCount).Distinct().Count() == 1 ? $"{d.Zones[0].LedCount} on each" : $"On {d.Zones.Count} strips";
             AutomationProperties.SetName(lights, $"{total} lights, {ln.Text}");
             blocks.Add(lights);
         }
-        var (playing, pv, pn) = DevicePage.Fact("PLAYING");
+        var (playing, pv, pn) = UiFactory.Fact("PLAYING");
         _factPlaying = (pv, pn);
         blocks.Add(playing);
         for (var i = 0; i < blocks.Count; i++)
@@ -366,7 +367,7 @@ public sealed partial class CoolingLightsPage : ShellPage
     /// <summary>The look in a word or two: the colour's name for a solid colour, else the effect's plain name.</summary>
     private static string PlayingName(Source? source) => source switch
     {
-        EffectSource e when e.EffectId != EffectPreview.StaticId && DevicePage.StripEffectWords(e.EffectId) is { } words => words.Name,
+        EffectSource e when e.EffectId != EffectPreview.StaticId && StripEffects.Words(e.EffectId) is { } words => words.Name,
         _ => DevicePreview.Describe(source, App.Store.Effects),
     };
 
@@ -378,9 +379,9 @@ public sealed partial class CoolingLightsPage : ShellPage
         foreach (var zone in d.Zones)
         {
             var name = ZoneTitle(zone.Name);
-            var title = new TextBlock { Text = name, Style = DevicePage.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var count = new TextBlock { Text = name == zone.Name ? LightCount(zone.LedCount) : $"{zone.Name}  ·  {LightCount(zone.LedCount)}", Style = DevicePage.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
-            ThemeBrushes.Bind(count, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+            var title = new TextBlock { Text = name, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var count = new TextBlock { Text = name == zone.Name ? LightCount(zone.LedCount) : $"{zone.Name}  ·  {LightCount(zone.LedCount)}", Style = UiFactory.S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center };
+            ThemeBrushes.Bind(count, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
             var toggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -12, 0) };
             AutomationProperties.SetName(toggle, $"{name} lights");
             var zoneName = zone.Name;
@@ -405,7 +406,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         var wrong = new HyperlinkButton { Content = "Wrong number of lights?", Padding = new Thickness(0), Margin = new Thickness(0, -6, 0, 0) };
         wrong.Click += OnWrongCountClicked;
         list.Children.Add(wrong);
-        var card = DevicePage.Surface(list, new Thickness(20, 16, 20, 14));
+        var card = UiFactory.Surface(list, new Thickness(20, 16, 20, 14));
         AutomationProperties.SetName(card, "Light strips");
         return card;
     }
@@ -418,7 +419,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         var tiles = new List<Button>();
         if (d.Caps.Direct)
         {
-            var order = new[] { EffectPreview.StaticId, EffectPreview.BreathingId, EffectPreview.RainbowWaveId, EffectPreview.SpectrumCycleId, EffectPreview.GradientId };
+            var order = StripEffects.Order;
             var effects = App.Store.Effects.Where(e => Array.IndexOf(order, e.Id) >= 0).OrderBy(e => Array.IndexOf(order, e.Id)).ToList();
             if (effects.All(e => e.Id != EffectPreview.StaticId))
             {
@@ -426,7 +427,7 @@ public sealed partial class CoolingLightsPage : ShellPage
             }
             foreach (var e in effects)
             {
-                var words = DevicePage.StripEffectWords(e.Id);
+                var words = StripEffects.Words(e.Id);
                 var key = e.Id == EffectPreview.StaticId ? SolidTile : e.Id;
                 var name = e.Id == EffectPreview.StaticId ? "Solid colour" : words?.Name ?? e.Name;
                 tiles.Add(EffectTile(key, name, words?.Caption ?? e.Description, key));
@@ -444,74 +445,20 @@ public sealed partial class CoolingLightsPage : ShellPage
             return null;
         }
         var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10, Margin = new Thickness(0, 12, 0, 0) };
-        var columns = 0;
-        void Lay(double width)
-        {
-            var cols = width >= 520 ? 3 : width >= 340 ? 2 : 1;
-            if (cols == columns)
-            {
-                return;
-            }
-            columns = cols;
-            grid.ColumnDefinitions.Clear();
-            grid.RowDefinitions.Clear();
-            for (var c = 0; c < cols; c++)
-            {
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            }
-            for (var r = 0; r < (tiles.Count + cols - 1) / cols; r++)
-            {
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-            for (var i = 0; i < tiles.Count; i++)
-            {
-                Grid.SetColumn(tiles[i], i % cols);
-                Grid.SetRow(tiles[i], i / cols);
-            }
-        }
-        foreach (var t in tiles)
-        {
-            grid.Children.Add(t);
-        }
-        grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
-        Lay(600);
-        var title = new TextBlock { Text = "Effects", Style = DevicePage.S("LsBodyStrongTextStyle") };
+        UiFactory.LayTiles(grid, tiles, width => width >= 520 ? 3 : width >= 340 ? 2 : 1, 600);
+        var title = new TextBlock { Text = "Effects", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         var panel = new StackPanel();
         panel.Children.Add(title);
         panel.Children.Add(grid);
-        var card = DevicePage.Surface(panel, new Thickness(20, 16, 20, 20));
+        var card = UiFactory.Surface(panel, new Thickness(20, 16, 20, 20));
         AutomationProperties.SetName(card, "Effects");
         return card;
     }
 
     private Button EffectTile(string key, string name, string caption, string? previewId)
     {
-        var content = new StackPanel { Spacing = 1 };
-        if (previewId is not null)
-        {
-            var preview = new LedStripPreview { Height = 18, Margin = new Thickness(0, 0, 0, 9) };
-            AutomationProperties.SetAccessibilityView(preview, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            preview.SetColors(DevicePage.TilePreview(previewId));
-            content.Children.Add(preview);
-        }
-        content.Children.Add(new TextBlock { Text = name, Style = DevicePage.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
-        var cap = new TextBlock { Text = caption, Style = DevicePage.S("LsCaptionTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
-        ThemeBrushes.Bind(cap, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
-        content.Children.Add(cap);
-        var tile = new Button
-        {
-            Content = content,
-            Padding = new Thickness(12, 12, 12, 10),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Top,
-            CornerRadius = new CornerRadius(8),
-        };
-        AutomationProperties.SetName(tile, name);
-        AutomationProperties.SetHelpText(tile, caption);
-        tile.Click += (_, _) => Play(key, name);
+        var tile = StripEffects.Tile(name, caption, previewId, iconWithoutPreview: false, () => Play(key, name));
         _tiles.Add((tile, key));
         return tile;
     }
@@ -648,11 +595,11 @@ public sealed partial class CoolingLightsPage : ShellPage
         var panel = new StackPanel();
         if (d.Zones.Count > 0)
         {
-            panel.Children.Add(Label("COLOUR"));
+            panel.Children.Add(UiFactory.SmallLabel("COLOUR"));
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(-4, 8, 0, 12) };
-            foreach (var (name, hex) in DevicePage.MouseColours)
+            foreach (var (name, hex) in QuickColours.Standard)
             {
-                var b = DevicePage.Swatch(name, hex, () => UseColour(hex, name.ToLowerInvariant()));
+                var b = UiFactory.Swatch(name, hex, () => UseColour(hex, name.ToLowerInvariant()));
                 _swatches.Add(b);
                 row.Children.Add(b);
             }
@@ -668,29 +615,12 @@ public sealed partial class CoolingLightsPage : ShellPage
                     UseBrightness((float)(e.NewValue / 100.0));
                 }
             };
-            var bLabel = new TextBlock { Text = "Brightness", Style = DevicePage.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
-            _brightnessText = new TextBlock { Style = DevicePage.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 34, TextAlignment = TextAlignment.Right };
-            var bRow = new Grid { ColumnSpacing = 10 };
-            bRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            bRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            bRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            bRow.Children.Add(bLabel);
-            Grid.SetColumn(_brightness, 1);
-            bRow.Children.Add(_brightness);
-            Grid.SetColumn(_brightnessText, 2);
-            bRow.Children.Add(_brightnessText);
-            panel.Children.Add(bRow);
+            _brightnessText = new TextBlock { Style = UiFactory.S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center, MinWidth = 34, TextAlignment = TextAlignment.Right };
+            panel.Children.Add(UiFactory.SliderRow("Brightness", _brightness, _brightnessText));
         }
-        var card = DevicePage.Surface(panel, new Thickness(20, 18, 20, 16));
+        var card = UiFactory.Surface(panel, new Thickness(20, 18, 20, 16));
         AutomationProperties.SetName(card, "Colour and brightness");
         return card;
-    }
-
-    private static TextBlock Label(string text)
-    {
-        var label = new TextBlock { Text = text, Style = DevicePage.S("LsSmallTextStyle"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");
-        return label;
     }
 
     // ------------------------------------------------------------------ cooling
@@ -760,18 +690,13 @@ public sealed partial class CoolingLightsPage : ShellPage
         foreach (var (tile, key) in _tiles)
         {
             var on = key == current;
-            tile.BorderBrush = on ? ThemeBrushes.Resolve(this, "LsAccentBrush") : ThemeBrushes.Resolve(this, "LsCardStrokeBrush");
+            tile.BorderBrush = on ? ThemeBrushes.Resolve(this, Res.Brush.Accent) : ThemeBrushes.Resolve(this, Res.Brush.CardStroke);
             tile.BorderThickness = new Thickness(on ? 2 : 1);
             AutomationProperties.SetItemStatus(tile, on ? "Playing" : "");
         }
         var lit = _board.Source is not (null or OffSource);
         var colour = lit ? ShownColour() : null;
-        foreach (var b in _swatches)
-        {
-            var on = colour is not null && string.Equals((string)b.Tag, colour, StringComparison.OrdinalIgnoreCase);
-            b.BorderBrush = on ? ThemeBrushes.Resolve(this, "LsTextPrimaryBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            AutomationProperties.SetItemStatus(b, on ? "In use" : "");
-        }
+        UiFactory.MarkSwatches(_swatches, colour, this);
         if (_brightness is not null && _brightnessText is not null)
         {
             _updating = true;
@@ -826,8 +751,16 @@ public sealed partial class CoolingLightsPage : ShellPage
         {
             return;
         }
-        var frame = DevicePreview.ZoneColors(_board.Zones, _board.Source, _board.Brightness, t);
-        Art.ZoneColors = frame;
+        _frame.Render(_board.Zones, _board.Source, _board.Brightness, t);
+        var frame = _frame.ByZone;
+        if (ReferenceEquals(Art.ZoneColors, frame))
+        {
+            Art.RefreshPreview();
+        }
+        else
+        {
+            Art.ZoneColors = frame;
+        }
         foreach (var (zone, view, _) in _rows)
         {
             if (frame.TryGetValue(zone.Name, out var colors))
@@ -867,7 +800,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         content.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Style = (Style)res["LsBodyTextStyle"],
+            Style = (Style)res[Res.TextStyle.Body],
             Text = "Light strips can't tell your PC how many lights they have, so Orlum starts with a typical number. "
                 + "If colours or effects don't line up, set the real number from a terminal opened as administrator. "
                 + "Count the lights on the strip, or look it up on the box.",
@@ -877,7 +810,7 @@ public sealed partial class CoolingLightsPage : ShellPage
             content.Children.Add(new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Style = (Style)res["LsBodyTextStyle"],
+                Style = (Style)res[Res.TextStyle.Body],
                 Text = "Copy the command for the strip, replace <number of lights> with the real number, and run it. The page updates by itself.",
             });
             foreach (var zone in _board.Zones)
@@ -902,7 +835,7 @@ public sealed partial class CoolingLightsPage : ShellPage
                     App.Shell.Announce($"Copied the command for {name}");
                     copy.Content = "Copied";
                 };
-                var label = new TextBlock { Text = $"{name} (now {LightCount(zone.LedCount)})", Style = (Style)res["LsLabelTextStyle"] };
+                var label = new TextBlock { Text = $"{name} (now {LightCount(zone.LedCount)})", Style = (Style)res[Res.TextStyle.Label] };
                 var line = new Grid { ColumnSpacing = 8 };
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -920,7 +853,7 @@ public sealed partial class CoolingLightsPage : ShellPage
             content.Children.Add(new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
                 Text = "The Orlum service on this PC is too old to change light counts. Update Orlum first.",
             });
         }

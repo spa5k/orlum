@@ -308,7 +308,7 @@ public sealed partial class SettingsPage : ShellPage
 
         try
         {
-            var status = await client.GetStatusAsync();
+            var status = await client.GetStatusAsync(NavigationToken);
             _lastStatus = status;
             RenderStatus(status);
             LastUpdatedText.Text = $"Updated {DateTime.Now.ToString("T", CultureInfo.CurrentCulture)}";
@@ -380,11 +380,11 @@ public sealed partial class SettingsPage : ShellPage
         foreach (var (label, value, mono) in items)
         {
             var block = new StackPanel { Spacing = 2 };
-            block.Children.Add(new TextBlock { Text = label, Style = (Style)res["LsCaptionTextStyle"] });
+            block.Children.Add(new TextBlock { Text = label, Style = (Style)res[Res.TextStyle.Caption] });
             var valText = new TextBlock
             {
                 Text = value,
-                Style = (Style)res["LsBodyTextStyle"],
+                Style = (Style)res[Res.TextStyle.Body],
                 IsTextSelectionEnabled = true,
             };
             if (mono)
@@ -445,7 +445,7 @@ public sealed partial class SettingsPage : ShellPage
             ClientsList.Children.Add(new TextBlock
             {
                 Text = "No connected clients reported.",
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
             });
             return;
         }
@@ -462,10 +462,10 @@ public sealed partial class SettingsPage : ShellPage
             row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var nameBlock = new TextBlock { Text = name, Style = (Style)res["LsBodyTextStyle"], VerticalAlignment = VerticalAlignment.Center };
+            var nameBlock = new TextBlock { Text = name, Style = (Style)res[Res.TextStyle.Body], VerticalAlignment = VerticalAlignment.Center };
             var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
             right.Children.Add(new StatusPill { Text = kind, Kind = StatusKind.Neutral, ShowDot = false });
-            right.Children.Add(new TextBlock { Text = since, Style = (Style)res["LsCaptionTextStyle"], VerticalAlignment = VerticalAlignment.Center });
+            right.Children.Add(new TextBlock { Text = since, Style = (Style)res[Res.TextStyle.Caption], VerticalAlignment = VerticalAlignment.Center });
 
             row.Children.Add(nameBlock);
             Grid.SetColumn(right, 1);
@@ -490,7 +490,7 @@ public sealed partial class SettingsPage : ShellPage
             ChangesList.Children.Add(new TextBlock
             {
                 Text = "No recent lighting changes recorded yet.",
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
             });
             return;
         }
@@ -514,14 +514,14 @@ public sealed partial class SettingsPage : ShellPage
             left.Children.Add(new TextBlock
             {
                 Text = hasName ? deviceName! : c.DeviceId,
-                Style = (Style)res["LsBodyStrongTextStyle"],
+                Style = (Style)res[Res.TextStyle.BodyStrong],
             });
             if (hasName)
             {
                 left.Children.Add(new TextBlock
                 {
                     Text = c.DeviceId,
-                    Style = (Style)res["LsCaptionTextStyle"],
+                    Style = (Style)res[Res.TextStyle.Caption],
                     FontFamily = new FontFamily("Cascadia Mono, Consolas"),
                     IsTextSelectionEnabled = true,
                 });
@@ -540,7 +540,7 @@ public sealed partial class SettingsPage : ShellPage
             var methodText = new TextBlock
             {
                 Text = $"{methodLabel} · {timeLabel}",
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
             attribution.Children.Add(clientText);
@@ -606,7 +606,7 @@ public sealed partial class SettingsPage : ShellPage
             content.Children.Add(new TextBlock
             {
                 Text = "No local catalog attribution file was found beside the app. You can read the artwork credits online.",
-                Style = (Style)res["LsBodyTextStyle"],
+                Style = (Style)res[Res.TextStyle.Body],
             });
         }
         else
@@ -618,7 +618,7 @@ public sealed partial class SettingsPage : ShellPage
                     content.Children.Add(new TextBlock
                     {
                         Text = heading,
-                        Style = (Style)res["LsSectionTitleTextStyle"],
+                        Style = (Style)res[Res.TextStyle.SectionTitle],
                     });
                 }
                 RenderAttributionFile(content, path, res);
@@ -692,7 +692,7 @@ public sealed partial class SettingsPage : ShellPage
             target.Children.Add(new TextBlock
             {
                 Text = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}",
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
             });
             return;
         }
@@ -726,7 +726,7 @@ public sealed partial class SettingsPage : ShellPage
             target.Children.Add(new TextBlock
             {
                 Text = line.Replace("`", "", StringComparison.Ordinal),
-                Style = (Style)res["LsBodyTextStyle"],
+                Style = (Style)res[Res.TextStyle.Body],
             });
         }
 
@@ -757,8 +757,8 @@ public sealed partial class SettingsPage : ShellPage
             var meta = new[] { Cell(licenceIdx), Cell(authorIdx), Cell(artIdx), Cell(sourceIdx) }
                 .Where(s => !string.IsNullOrWhiteSpace(s));
             var item = new StackPanel { Spacing = 1 };
-            item.Children.Add(new TextBlock { Text = title, Style = (Style)res["LsBodyStrongTextStyle"] });
-            item.Children.Add(new TextBlock { Text = string.Join(" · ", meta), Style = (Style)res["LsCaptionTextStyle"] });
+            item.Children.Add(new TextBlock { Text = title, Style = (Style)res[Res.TextStyle.BodyStrong] });
+            item.Children.Add(new TextBlock { Text = string.Join(" · ", meta), Style = (Style)res[Res.TextStyle.Caption] });
             list.Children.Add(item);
         }
         target.Children.Add(list);

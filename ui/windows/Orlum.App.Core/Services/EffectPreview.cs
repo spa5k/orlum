@@ -173,30 +173,50 @@ public static class EffectPreview
         double timeSeconds)
     {
         var output = new SrgbColor[positions.Length];
+        RenderSource(source, brightness, positions, timeSeconds, output);
+        return output;
+    }
+
+    /// <summary>
+    /// Zero-allocation overload of <see cref="RenderSource(Source?, float, ReadOnlySpan{NormalizedPoint}, double)"/>
+    /// writing into the first <c>positions.Length</c> entries of <paramref name="destination"/>.
+    /// </summary>
+    public static void RenderSource(
+        Source? source,
+        float brightness,
+        ReadOnlySpan<NormalizedPoint> positions,
+        double timeSeconds,
+        Span<SrgbColor> destination)
+    {
+        if (destination.Length < positions.Length)
+        {
+            throw new ArgumentException("Destination span must be at least as long as positions.", nameof(destination));
+        }
+        var output = destination[..positions.Length];
         if (positions.Length == 0)
         {
-            return output;
+            return;
         }
 
         switch (source)
         {
             case null or OffSource:
-                output.AsSpan().Fill(SrgbColor.Black);
-                return output;
+                output.Fill(SrgbColor.Black);
+                return;
 
             case StaticSource s:
             {
                 var scale = SanitizeChannel(brightness);
                 if (s.Colors.Count == 0)
                 {
-                    output.AsSpan().Fill(SrgbColor.Black);
-                    return output;
+                    output.Fill(SrgbColor.Black);
+                    return;
                 }
                 if (s.Colors.Count == 1)
                 {
                     var c = ParseHexOrDefault(s.Colors[0], SrgbColor.Black);
-                    output.AsSpan().Fill(Quantize(ScaleLinear(SrgbToLinear(c), scale)));
-                    return output;
+                    output.Fill(Quantize(ScaleLinear(SrgbToLinear(c), scale)));
+                    return;
                 }
                 for (var i = 0; i < positions.Length; i++)
                 {
@@ -204,12 +224,12 @@ public static class EffectPreview
                     var c = ParseHexOrDefault(hex, SrgbColor.Black);
                     output[i] = Quantize(ScaleLinear(SrgbToLinear(c), scale));
                 }
-                return output;
+                return;
             }
 
             case EffectSource e:
                 RenderEffect(e.EffectId, e.Params, positions, timeSeconds, output, brightness);
-                return output;
+                return;
 
             case HardwareModeSource h:
             {
@@ -217,25 +237,25 @@ public static class EffectPreview
                 var colors = h.Params.Colors;
                 if (colors is null || colors.Count == 0)
                 {
-                    output.AsSpan().Fill(SrgbColor.Neutral);
-                    return output;
+                    output.Fill(SrgbColor.Neutral);
+                    return;
                 }
                 if (colors.Count == 1)
                 {
-                    output.AsSpan().Fill(ParseHexOrDefault(colors[0], SrgbColor.Neutral));
-                    return output;
+                    output.Fill(ParseHexOrDefault(colors[0], SrgbColor.Neutral));
+                    return;
                 }
                 for (var i = 0; i < positions.Length; i++)
                 {
                     var idx = (int)((long)i * colors.Count / positions.Length);
                     output[i] = ParseHexOrDefault(colors[idx], SrgbColor.Neutral);
                 }
-                return output;
+                return;
             }
 
             default:
-                output.AsSpan().Fill(SrgbColor.Neutral);
-                return output;
+                output.Fill(SrgbColor.Neutral);
+                return;
         }
     }
 

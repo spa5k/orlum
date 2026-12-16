@@ -192,10 +192,10 @@ public sealed partial class HomePage : ShellPage
             Child = child,
             Padding = padding,
             BorderThickness = new Thickness(1),
-            CornerRadius = (CornerRadius)Application.Current.Resources["LsCardCornerRadius"],
+            CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius],
         };
-        ThemeBrushes.Bind(b, Border.BackgroundProperty, "LsCardBrush");
-        ThemeBrushes.Bind(b, Border.BorderBrushProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(b, Border.BackgroundProperty, Res.Brush.Card);
+        ThemeBrushes.Bind(b, Border.BorderBrushProperty, Res.Brush.CardStroke);
         return b;
     }
 
@@ -212,7 +212,7 @@ public sealed partial class HomePage : ShellPage
     private static Border Divider()
     {
         var d = new Border { Height = 1 };
-        ThemeBrushes.Bind(d, Border.BackgroundProperty, "LsDividerBrush");
+        ThemeBrushes.Bind(d, Border.BackgroundProperty, Res.Brush.Divider);
         return d;
     }
 
@@ -220,13 +220,13 @@ public sealed partial class HomePage : ShellPage
 
     private Border BuildNowShowing()
     {
-        var label = Text("LsSmallTextStyle", "NOW SHOWING");
+        var label = Text(Res.TextStyle.Small, "NOW SHOWING");
         label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         label.CharacterSpacing = 40;
         AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
-        _sceneName.Style = (Style)Application.Current.Resources["LsPageTitleTextStyle"];
+        _sceneName.Style = (Style)Application.Current.Resources[Res.TextStyle.PageTitle];
         AutomationProperties.SetHeadingLevel(_sceneName, AutomationHeadingLevel.Level2);
-        _lookText.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
+        _lookText.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
         AutomationProperties.SetAccessibilityView(_palette, AccessibilityView.Raw);
 
         var change = new Button { Content = "Change look", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
@@ -235,10 +235,10 @@ public sealed partial class HomePage : ShellPage
         AutomationProperties.SetHelpText(save, "Save how every device looks now as a scene you can switch back to.");
         save.Click += (_, _) => App.Shell.SaveCurrentAsScene();
 
-        var brightnessLabel = Text("LsCaptionTextStyle", "Brightness");
+        var brightnessLabel = Text(Res.TextStyle.Caption, "Brightness");
         brightnessLabel.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetAccessibilityView(brightnessLabel, AccessibilityView.Raw);
-        _brightnessText.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
+        _brightnessText.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
         AutomationProperties.SetName(_brightness, "Brightness of every light");
         _brightness.ThumbToolTipValueConverter = new PercentFormatter();
         _brightness.ValueChanged += (_, e) =>
@@ -327,7 +327,7 @@ public sealed partial class HomePage : ShellPage
         foreach (var c in LookColors.Distinct(colours).Take(5))
         {
             var sw = new Border { Width = 44, Height = 28, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(c), BorderThickness = new Thickness(1) };
-            ThemeBrushes.Bind(sw, Border.BorderBrushProperty, "LsCardStrokeBrush");
+            ThemeBrushes.Bind(sw, Border.BorderBrushProperty, Res.Brush.CardStroke);
             _palette.Children.Add(sw);
         }
         _palette.Visibility = _palette.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -381,9 +381,9 @@ public sealed partial class HomePage : ShellPage
 
     private Border BuildAttention()
     {
-        var title = Text("LsBodyStrongTextStyle", "Needs attention");
+        var title = Text(Res.TextStyle.BodyStrong, "Needs attention");
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        _attentionCount.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
+        _attentionCount.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
         var head = new Grid { Padding = new Thickness(16, 12, 16, 12) };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -405,9 +405,10 @@ public sealed partial class HomePage : ShellPage
         {
             return;
         }
+        var ct = NavigationToken;
         try
         {
-            var status = await client.GetStatusAsync();
+            var status = await client.GetStatusAsync(ct);
             _warnings = status.Warnings.Select(w => w.Message).ToList();
         }
         catch (OrlumException)
@@ -418,7 +419,7 @@ public sealed partial class HomePage : ShellPage
         {
             try
             {
-                var conflicts = await client.GetConflictsAsync();
+                var conflicts = await client.GetConflictsAsync(ct);
                 _conflicts = (conflicts.Software ?? []).Select(s => s.Name)
                     .Concat(conflicts.Conflicts.Select(c => c.Name))
                     .Where(n => !string.IsNullOrWhiteSpace(n))
@@ -441,14 +442,14 @@ public sealed partial class HomePage : ShellPage
         foreach (var d in devices.Where(d => d.Status != DeviceStatus.Ok && !DeviceWording.IsAsleep(d.Status, d.Kind, d.Id)))
         {
             var device = d;
-            items.Add(("LsWarnBrush", $"{d.Name}: {DeviceNotice.StatusWords(d.Status, d.Kind, d.Id)}",
+            items.Add((Res.Brush.Warn, $"{d.Name}: {DeviceNotice.StatusWords(d.Status, d.Kind, d.Id)}",
                 string.IsNullOrWhiteSpace(d.Hint) ? "Open the device to see what to do." : d.Hint!,
                 "Open", () => App.Shell.OpenDevice(device)));
         }
         if (_conflicts.Count > 0)
         {
             var names = string.Join(" and ", _conflicts.Take(2));
-            items.Add(("LsWarnBrush", _conflicts.Count == 1 ? $"{names} is running" : $"{names} are running",
+            items.Add((Res.Brush.Warn, _conflicts.Count == 1 ? $"{names} is running" : $"{names} are running",
                 "It can change your lights behind Orlum's back.", "Fix",
                 () => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice, Section: "conflicts"))));
         }
@@ -458,12 +459,12 @@ public sealed partial class HomePage : ShellPage
                 && App.Properties.GetEntry(d.Id, PropertyIds.BatteryCharging)?.BoolValue != true)
             {
                 var device = d;
-                items.Add(("LsWarnBrush", $"{d.Name}: battery {level.DisplayValue}", "Charge it soon.", "Open", () => App.Shell.OpenDevice(device)));
+                items.Add((Res.Brush.Warn, $"{d.Name}: battery {level.DisplayValue}", "Charge it soon.", "Open", () => App.Shell.OpenDevice(device)));
             }
         }
         foreach (var w in _warnings)
         {
-            items.Add(("LsAccentBrush", "Orlum has a warning", w, "Look",
+            items.Add((Res.Brush.Accent, "Orlum has a warning", w, "Look",
                 () => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice, Section: "troubleshooting"))));
         }
 
@@ -478,8 +479,8 @@ public sealed partial class HomePage : ShellPage
             var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 0, 0) };
             ThemeBrushes.Bind(dot, Shape.FillProperty, severity);
             var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            texts.Children.Add(Text("LsBodyStrongTextStyle", title));
-            texts.Children.Add(Text("LsCaptionTextStyle", detail));
+            texts.Children.Add(Text(Res.TextStyle.BodyStrong, title));
+            texts.Children.Add(Text(Res.TextStyle.Caption, detail));
             var button = new Button { Content = action, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(button, $"{action}: {title}");
             button.Click += (_, _) => go();
@@ -574,11 +575,11 @@ public sealed partial class HomePage : ShellPage
             CornerRadius = new CornerRadius(7),
             Child = new FontIcon { Glyph = NavigationModel.KindGlyph(d.Kind), FontSize = 16 },
         };
-        ThemeBrushes.Bind(icon, Border.BackgroundProperty, "LsInsetBrush");
-        var name = Text("LsBodyStrongTextStyle", d.Kind == DeviceKinds.System ? "This PC" : NavigationModel.KindTitle(d.Kind));
+        ThemeBrushes.Bind(icon, Border.BackgroundProperty, Res.Brush.Inset);
+        var name = Text(Res.TextStyle.BodyStrong, d.Kind == DeviceKinds.System ? "This PC" : NavigationModel.KindTitle(d.Kind));
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.TextWrapping = TextWrapping.NoWrap;
-        var detail = Text("LsCaptionTextStyle");
+        var detail = Text(Res.TextStyle.Caption);
         detail.TextTrimming = TextTrimming.CharacterEllipsis;
         detail.TextWrapping = TextWrapping.NoWrap;
         var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
@@ -605,10 +606,10 @@ public sealed partial class HomePage : ShellPage
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(14, 12, 72, 12),
             BorderThickness = new Thickness(1),
-            CornerRadius = (CornerRadius)Application.Current.Resources["LsCardCornerRadius"],
+            CornerRadius = (CornerRadius)Application.Current.Resources[Res.Layout.CardCornerRadius],
         };
-        ThemeBrushes.Bind(open, Control.BackgroundProperty, "LsCardBrush");
-        ThemeBrushes.Bind(open, Control.BorderBrushProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(open, Control.BackgroundProperty, Res.Brush.Card);
+        ThemeBrushes.Bind(open, Control.BorderBrushProperty, Res.Brush.CardStroke);
         open.Click += (_, _) => App.Shell.OpenDevice(d);
 
         var power = new ToggleSwitch
@@ -739,7 +740,7 @@ public sealed partial class HomePage : ShellPage
                 dots.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(c) });
             }
             AutomationProperties.SetAccessibilityView(dots, AccessibilityView.Raw);
-            var name = Text(active ? "LsBodyStrongTextStyle" : "LsBodyTextStyle", SceneService.DisplayName(scene));
+            var name = Text(active ? Res.TextStyle.BodyStrong : Res.TextStyle.Body, SceneService.DisplayName(scene));
             name.VerticalAlignment = VerticalAlignment.Center;
             var content = new Grid { ColumnSpacing = 12 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -750,7 +751,7 @@ public sealed partial class HomePage : ShellPage
             content.Children.Add(name);
             if (active)
             {
-                var on = Text("LsCaptionTextStyle", "On", "LsAccentTextBrush");
+                var on = Text(Res.TextStyle.Caption, "On", Res.Brush.AccentText);
                 on.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(on, 2);
                 content.Children.Add(on);
@@ -781,9 +782,9 @@ public sealed partial class HomePage : ShellPage
         var hasScenes = scenes.Count > 0;
         var plus = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         var plusIcon = new FontIcon { Glyph = hasScenes ? Glyphs.Add : Glyphs.Scenes, FontSize = 14, Width = 44, HorizontalAlignment = HorizontalAlignment.Left };
-        ThemeBrushes.Bind(plusIcon, IconElement.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(plusIcon, IconElement.ForegroundProperty, Res.Brush.TextSecondary);
         plus.Children.Add(plusIcon);
-        plus.Children.Add(Text("LsBodyTextStyle", hasScenes ? "Save current as scene" : "Create starter scenes", "LsTextSecondaryBrush"));
+        plus.Children.Add(Text(Res.TextStyle.Body, hasScenes ? "Save current as scene" : "Create starter scenes", Res.Brush.TextSecondary));
         var add = FlatRow(plus);
         AutomationProperties.SetName(add, hasScenes ? "Save current as scene" : "Create starter scenes");
         add.Click += async (_, _) =>

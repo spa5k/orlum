@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Orlum contributors -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows app's UI-free logic (light previews, page planning, keyboard layouts, navigation, catalog art
+       checks, throttling): plain .NET with no WinUI or Windows SDK dependency, so it is tested in isolation
+       (Orlum.App.Tests). The types keep the Orlum.App.* namespaces they had inside Orlum.App. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Orlum.App</RootNamespace>
+    <AssemblyName>Orlum.App.Core</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetPlatformMinVersion></TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <RuntimeIdentifier></RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Orlum.Client\Orlum.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Orlum.App.Tests" />
+  </ItemGroup>
+</Project>

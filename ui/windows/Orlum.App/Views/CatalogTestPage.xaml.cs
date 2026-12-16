@@ -212,7 +212,7 @@ public sealed partial class CatalogTestPage : Page
         var devices = App.Store?.Devices.ToList() ?? [];
         if (devices.Count == 0)
         {
-            LivePanel.Children.Add(new TextBlock { Text = "No devices (is the service running?).", Style = (Style)Application.Current.Resources["LsLabelTextStyle"] });
+            LivePanel.Children.Add(new TextBlock { Text = "No devices (is the service running?).", Style = (Style)Application.Current.Resources[Res.TextStyle.Label] });
             return;
         }
         foreach (var dev in devices)
@@ -232,7 +232,7 @@ public sealed partial class CatalogTestPage : Page
             var text = new TextBlock
             {
                 Text = $"{dev.Name}\n{dev.Id} ({dev.Kind})\n→ {d.EntryId} matched by {MatchedByWire(d.MatchedBy)}\nzones: {string.Join(", ", dev.Zones.Select(z => $"{z.Name} ({z.LedCount})"))}",
-                Style = (Style)Application.Current.Resources["LsBodyTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.Body],
                 IsTextSelectionEnabled = true,
             };
             var grid = new Grid { ColumnSpacing = 16 };
@@ -249,12 +249,12 @@ public sealed partial class CatalogTestPage : Page
     {
         CategoryPanel.Children.Clear();
         var ui = new UISettings();
-        var hc = ArtPalette.HighContrast(ui.UIElementColor(UIElementType.WindowText), ui.UIElementColor(UIElementType.Window), ui.UIElementColor(UIElementType.GrayText));
+        var hc = ArtPalette.HighContrast(ui.UIElementColor(UIElementType.WindowText).ToSrgb(), ui.UIElementColor(UIElementType.Window).ToSrgb(), ui.UIElementColor(UIElementType.GrayText).ToSrgb());
         var styles = new (string Name, CatalogArtStyle Style, ElementTheme Theme, Color Back)[]
         {
             ("Light", new CatalogArtStyle(false, ArtPalette.Light), ElementTheme.Light, Color.FromArgb(255, 0xF3, 0xF3, 0xF3)),
             ("Dark", new CatalogArtStyle(true, ArtPalette.Dark), ElementTheme.Dark, Color.FromArgb(255, 0x20, 0x20, 0x20)),
-            ("Contrast colours", new CatalogArtStyle(false, hc), ElementTheme.Default, hc.Surface),
+            ("Contrast colours", new CatalogArtStyle(false, hc), ElementTheme.Default, hc.Surface.ToColor()),
         };
         foreach (var kind in _catalog.CategoryKinds())
         {
@@ -270,7 +270,7 @@ public sealed partial class CatalogTestPage : Page
                     }
                 }
             }
-            var title = new TextBlock { Text = $"{device.DisplayName} (categories/{kind})", Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"] };
+            var title = new TextBlock { Text = $"{device.DisplayName} (categories/{kind})", Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong] };
             var scroller = new ScrollViewer { Content = row, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled };
             CategoryPanel.Children.Add(new Card { Content = new StackPanel { Spacing = 8, Children = { title, scroller } } });
         }

@@ -22,17 +22,26 @@ namespace Orlum.App.Views;
 /// </list>
 /// Services come from the <see cref="App"/> statics (<c>App.Store</c>, <c>App.Properties</c>, <c>App.Catalog</c>, …);
 /// messages go to <c>App.Shell.ShowMessage</c>. Pages are not cached: each navigation creates a new instance, so
-/// detach every event in <see cref="OnNavigatedFrom"/> (or <see cref="OnActiveChanged"/>).
+/// detach every event in <see cref="OnNavigatedFrom"/> (or <see cref="OnActiveChanged"/>). Pass
+/// <see cref="NavigationToken"/> to the page's async loads: it is cancelled when the page is left.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; the token source is cancelled and disposed in OnNavigatedFrom.")]
 public partial class ShellPage : Page
 {
     private bool _navigatedTo;
+    private CancellationTokenSource? _navigation;
 
     /// <summary>The request this page was opened with.</summary>
     public NavRequest Request { get; private set; } = new(NavKeys.Home);
 
     /// <summary>True while the page is current and the main window is visible.</summary>
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// Cancelled when the user leaves the page (<see cref="OnNavigatedFrom"/>): pass it to the page's async loads so
+    /// a late answer doesn't update a page that is gone. None before the page is navigated to.
+    /// </summary>
+    protected CancellationToken NavigationToken => _navigation?.Token ?? CancellationToken.None;
 
     /// <summary>The page's layout; set it from XAML (<c>x:Name="Scaffold"</c>) or code.</summary>
     protected virtual PageScaffold? Scaffold => Content as PageScaffold;
@@ -59,6 +68,8 @@ public partial class ShellPage : Page
     {
         base.OnNavigatedTo(e);
         Request = e.Parameter as NavRequest ?? Request;
+        _navigation?.Dispose();
+        _navigation = new CancellationTokenSource();
         _navigatedTo = true;
         App.WindowVisibilityChanged += OnWindowVisibilityChanged;
         UpdateActive();
@@ -72,6 +83,9 @@ public partial class ShellPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        _navigation?.Cancel();
+        _navigation?.Dispose();
+        _navigation = null;
         _navigatedTo = false;
         App.WindowVisibilityChanged -= OnWindowVisibilityChanged;
         UpdateActive();
