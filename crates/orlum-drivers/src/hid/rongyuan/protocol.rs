@@ -467,9 +467,7 @@ pub fn encode_ledparam(mode: &ModeDef, settings: &ModeSettings, cfg: LedConfig) 
     payload[2] = wire_speed;
     payload[3] = brightness;
     payload[4] = dir_nibble | color_flag;
-    payload[5] = rgb.r;
-    payload[6] = rgb.g;
-    payload[7] = rgb.b;
+    payload[5..8].copy_from_slice(&rgb.to_array());
     payload[8] = bit8_checksum(&payload);
     to_wire(&payload)
 }

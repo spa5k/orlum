@@ -37,8 +37,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use orlum_core::{
-    Caps, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ErrorCode, ModeInfo, ModeParams,
-    ModeSettings, Result, Rgb, Zone,
+    Caps, ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ErrorCode, ModeInfo,
+    ModeParams, ModeSettings, Result, Rgb, Zone,
 };
 
 use super::guard::{ENE_DRAM_ADDRESSES, ENE_MOBO_ADDRESSES, ENE_REMAP_TARGETS, Guard};
@@ -546,7 +546,7 @@ impl EneDevice {
             } else {
                 i
             };
-            buf[p * 3..p * 3 + 3].copy_from_slice(&[c.r, c.b, c.g]);
+            buf[p * 3..p * 3 + 3].copy_from_slice(&ChannelOrder::Rbg.pack(*c));
         }
         buf
     }

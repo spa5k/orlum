@@ -22,8 +22,10 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use orlum_core::hex;
 use orlum_core::{
-    DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec, Result, Rgb,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec,
+    Result, Rgb,
 };
 
 use self::expr::{Checksum, Expr, Token};
@@ -87,8 +89,8 @@ pub struct Drain {
 /// `[direct]`, compiled.
 #[derive(Debug, Clone)]
 pub struct Direct {
-    /// Source channel (0 = r, 1 = g, 2 = b) of each output byte.
-    pub order: [usize; 3],
+    /// Wire order of the colour channels.
+    pub order: ChannelOrder,
     pub scope: ScopeKind,
     pub chunk: Option<usize>,
     pub by_row: bool,
@@ -389,7 +391,7 @@ pub fn check_examples(pack: &Pack) -> Vec<PackProblem> {
                 packets.len(),
                 packets
                     .iter()
-                    .map(|p| hex(&p.bytes))
+                    .map(|p| hex::encode_spaced(&p.bytes))
                     .collect::<Vec<_>>()
                     .join(" | ")
             )));
@@ -406,23 +408,14 @@ pub fn check_examples(pack: &Pack) -> Vec<PackProblem> {
             if !ok {
                 out.push(problem(format!(
                     "packet {j} differs: expected {}{}, rendered {}",
-                    hex(&want.bytes),
+                    hex::encode_spaced(&want.bytes),
                     if want.rest_is_padding { " .." } else { "" },
-                    hex(&got.bytes)
+                    hex::encode_spaced(&got.bytes)
                 )));
             }
         }
     }
     out
-}
-
-/// Bytes as lower-case hex pairs separated by spaces.
-pub fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// Load `dir/*.toml` as user packs (forced experimental). Files that fail validation, or

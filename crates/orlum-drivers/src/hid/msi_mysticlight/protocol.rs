@@ -286,9 +286,7 @@ pub fn per_led_report(header: Header, colors: &[Rgb]) -> Result<Vec<u8>> {
     buf[6] = colors.len() as u8;
     for (i, c) in colors.iter().enumerate() {
         let at = PER_LED_HEADER + i * 3;
-        buf[at] = c.r;
-        buf[at + 1] = c.g;
-        buf[at + 2] = c.b;
+        buf[at..at + 3].copy_from_slice(&c.to_array());
     }
     check_report(&buf, PER_LED_REPORT_ID, PER_LED_LEN)?;
     Ok(buf)

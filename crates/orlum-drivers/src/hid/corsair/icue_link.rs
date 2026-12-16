@@ -29,7 +29,8 @@
 use std::time::Duration;
 
 use orlum_core::{
-    DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings, Result, Rgb, Zone,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings,
+    Result, Rgb, Zone,
 };
 
 use super::{VID, direct_caps, find_interface, traffic_lock, unsupported, with_device};
@@ -265,7 +266,7 @@ pub fn color_payload(colors: &[Rgb]) -> Result<Vec<u8>> {
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(&[0x00, 0x00]);
     out.extend_from_slice(&DATA_TYPE_COLORS);
-    out.extend(colors.iter().flat_map(|c| [c.r, c.g, c.b]));
+    out.extend(ChannelOrder::Rgb.pack_all(colors));
     Ok(out)
 }
 

@@ -18,6 +18,7 @@
 
 use std::time::{Duration, Instant};
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,9 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::analyze::{AnalysisDoc, HidTransferType};
 use crate::enumerate::{DeviceEnumerator, find_matching_device};
 use crate::marks::MarkKind;
-use crate::model::{
-    DeviceEnumerateDoc, DeviceSelection, hex_bytes, hex4, parse_hex_bytes, parse_vid_pid,
-};
+use crate::model::{DeviceEnumerateDoc, DeviceSelection, hex4, parse_hex_bytes, parse_vid_pid};
 use crate::session::SupportStore;
 
 /// Maximum number of host-to-device reports allowed in a single replay run.
@@ -334,7 +333,7 @@ where
             pid = %hex4(plan.pid),
             interface = op.interface,
             report_id = op.report_id,
-            bytes = %hex_bytes(&op.bytes),
+            bytes = %hex::encode_spaced(&op.bytes),
             "replayed captured HID report"
         );
     }

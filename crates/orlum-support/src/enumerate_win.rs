@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::mem::size_of;
 
 use orlum_core::Result;
+use orlum_core::hex;
 use orlum_drivers::Candidate;
 use orlum_drivers::hid::{HID_DETECTORS, HidCandidate, scan_candidates};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
@@ -39,7 +40,7 @@ use windows::core::{PCWSTR, w};
 use crate::enumerate::{RawCollectionPath, RawEnumeratedDevice, normalize_arch};
 use crate::model::{
     CollectionInfo, DriverBinding, HostInfo, InterfaceInfo, OrlumInfo, ReportEntry, ReportSet,
-    hex_bytes, hex4, is_vendor_usage_page,
+    hex4, is_vendor_usage_page,
 };
 
 type DevInst = u32;
@@ -186,7 +187,7 @@ fn inspect_candidate(cand: &HidCandidate) -> RawEnumeratedDevice {
             } else {
                 (
                     Some("reconstructed".to_owned()),
-                    Some(hex_bytes(&acc.descriptor_bytes)),
+                    Some(hex::encode_spaced(&acc.descriptor_bytes)),
                 )
             };
             InterfaceInfo {

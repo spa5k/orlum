@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::Duration;
 
 use orlum_core::{
-    ModeParams, ModeSettings, PropertyGroup, PropertyOption, PropertySpec, PropertyUnit, Rgb,
-    parse_color,
+    ChannelOrder, ModeParams, ModeSettings, PropertyGroup, PropertyOption, PropertySpec,
+    PropertyUnit, Rgb, parse_color,
 };
 
 use super::expr::{Checksum, Expr, Token};
@@ -767,25 +767,9 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
     let direct = match &f.direct {
         None => None,
         Some(d) => {
-            let mut order = [0usize; 3];
-            let chars: Vec<char> = d.order.chars().collect();
-            let mut used = [false; 3];
-            if chars.len() != 3 {
+            let Some(order) = ChannelOrder::parse(&d.order) else {
                 return bad("direct.order", "must be a permutation of \"rgb\"");
-            }
-            for (i, c) in chars.iter().enumerate() {
-                let ch = match c {
-                    'r' => 0,
-                    'g' => 1,
-                    'b' => 2,
-                    _ => return bad("direct.order", "must be a permutation of \"rgb\""),
-                };
-                if used[ch] {
-                    return bad("direct.order", "must be a permutation of \"rgb\"");
-                }
-                used[ch] = true;
-                order[i] = ch;
-            }
+            };
             if let Some(c) = d.chunk
                 && !(1..=MAX_ZONE_LEDS).contains(&c)
             {

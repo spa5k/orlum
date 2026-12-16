@@ -76,9 +76,7 @@ impl DdpPacketizer {
                         if let Some(px) = pixels.get(src_idx) {
                             if led_idx < total_leds {
                                 let base = led_idx * 3;
-                                strip_buf[base] = px.r;
-                                strip_buf[base + 1] = px.g;
-                                strip_buf[base + 2] = px.b;
+                                strip_buf[base..base + 3].copy_from_slice(&px.to_array());
                             }
                             src_idx += 1;
                         }

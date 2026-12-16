@@ -9,6 +9,7 @@ use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use orlum_core::hex;
 use orlum_core::{
     Caps, DeviceInfo, DeviceKind, Error, ModeSettings, OutputFormat, Result, Rgb, Zone,
 };
@@ -232,14 +233,10 @@ pub(crate) fn parse_state_service(bytes: &[u8], from: SocketAddr) -> Option<Foun
     }
     Some(Found {
         host: from.ip().to_string(),
-        mac: hex(&h.target[..6]),
+        mac: hex::encode(&h.target[..6]),
         name: None,
         model: None,
     })
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 pub(crate) fn start_discovery(
@@ -389,7 +386,7 @@ impl LifxDevice {
         let product = version
             .get(4..8)
             .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
-        let mac = hex(&probe.target[..6]);
+        let mac = hex::encode(&probe.target[..6]);
         c.record_mac(&mac);
         let label = probe
             .ask(msg::GET_LABEL, msg::STATE_LABEL, 1, timing.timeout)

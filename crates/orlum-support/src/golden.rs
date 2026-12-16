@@ -10,13 +10,14 @@
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::analyze::{AnalysisDoc, HidTransferType};
 use crate::marks::MarkKind;
-use crate::model::{hex_bytes, parse_hex_bytes};
+use crate::model::parse_hex_bytes;
 use crate::session::SupportStore;
 
 /// Header schema identifier for `.golden` files.
@@ -179,7 +180,12 @@ fn render_golden_segment(
             _ => continue,
         };
         let bytes = parse_hex_bytes(&entry.bytes_hex)?;
-        let _ = writeln!(out, "{op} {} {}", entry.interface, hex_bytes(&bytes));
+        let _ = writeln!(
+            out,
+            "{op} {} {}",
+            entry.interface,
+            hex::encode_spaced(&bytes)
+        );
     }
 
     for reply in &seg.vendor_replies {
@@ -189,7 +195,12 @@ fn render_golden_segment(
             _ => continue,
         };
         let bytes = parse_hex_bytes(&reply.bytes_hex)?;
-        let _ = writeln!(out, "{op} {} {}", reply.interface, hex_bytes(&bytes));
+        let _ = writeln!(
+            out,
+            "{op} {} {}",
+            reply.interface,
+            hex::encode_spaced(&bytes)
+        );
     }
 
     Ok(out)

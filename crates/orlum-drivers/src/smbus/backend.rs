@@ -21,6 +21,7 @@ use std::ffi::CStr;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use sha2::{Digest, Sha256};
 
@@ -75,10 +76,7 @@ pub const KNOWN_MODULES: &[KnownModule] = &[
 
 /// SHA-256 of `bytes`, lowercase hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    hex::encode(&Sha256::digest(bytes))
 }
 
 /// The allow-list entry for a module file name and hash.

@@ -310,9 +310,7 @@ pub fn set_effect_params(z: &LedZone, c: Rgb) -> [u8; 13] {
     let mut p = [0u8; 13];
     p[0] = z.index;
     p[1] = z.fixed_effect;
-    p[2] = c.r;
-    p[3] = c.g;
-    p[4] = c.b;
+    p[2..5].copy_from_slice(&c.to_array());
     p[5] = FIXED_NO_RAMP;
     p[12] = VOLATILE;
     p

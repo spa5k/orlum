@@ -787,7 +787,7 @@ mod ffi {
                     ids
                 }
             };
-            for (id, v) in ids.into_iter().zip([color.r, color.g, color.b]) {
+            for (id, v) in ids.into_iter().zip(color.to_array()) {
                 obj.invoke(
                     "setting a colour",
                     id,

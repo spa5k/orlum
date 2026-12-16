@@ -13,12 +13,13 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::enumerate::{DeviceEnumerator, RawEnumeratedDevice, find_matching_device};
-use crate::model::{DeviceSelection, SUPPORT_SCHEMA, ToolMeta, hex_bytes, hex4};
+use crate::model::{DeviceSelection, SUPPORT_SCHEMA, ToolMeta, hex4};
 use crate::redact::{HostIdentity, LocalSecrets, Redactor};
 use crate::session::{ProbeRecord, SupportStore, now_utc_rfc3339};
 
@@ -283,7 +284,7 @@ fn probe_device_reports(
                             report_id: r.id,
                             declared_bytes: r.bytes,
                             ok: true,
-                            bytes_hex: Some(hex_bytes(&bytes)),
+                            bytes_hex: Some(hex::encode_spaced(&bytes)),
                             error: None,
                         }),
                         Err(e) => results.push(ProbedReport {

@@ -559,13 +559,7 @@ pub fn encode_frame(colors: &[Rgb], keys: &[KeySlot]) -> Result<Vec<[u8; REPORT_
 
     let first = colors[0];
     if colors.iter().all(|&c| c == first) {
-        let pkt = encode_packet(
-            cmd::LIVE_FRAME,
-            1,
-            0,
-            flags::FRAME_BOARD,
-            &[first.r, first.g, first.b],
-        )?;
+        let pkt = encode_packet(cmd::LIVE_FRAME, 1, 0, flags::FRAME_BOARD, &first.to_array())?;
         return Ok(vec![pkt]);
     }
 

@@ -424,7 +424,7 @@ pub fn encode_payload(style: Style, endpoint: u8, colors: &[Rgb]) -> Vec<u8> {
         let mut out = Vec::with_capacity(2 + colors.len() * 3);
         out.extend_from_slice(&MODE_DIRECT.to_le_bytes());
         for c in colors {
-            out.extend_from_slice(&[c.r, c.g, c.b]);
+            out.extend_from_slice(&c.to_array());
         }
         out
     } else {

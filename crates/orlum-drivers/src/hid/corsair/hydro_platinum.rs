@@ -30,7 +30,8 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
 use orlum_core::{
-    DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings, Result, Rgb, Zone,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings,
+    Result, Rgb, Zone,
 };
 
 use super::{VID, direct_caps, traffic_lock, unsupported, with_device};
@@ -304,7 +305,7 @@ impl Session {
         let mut out: Vec<(u8, Vec<u8>)> = colors
             .chunks(LEDS_PER_REPORT)
             .zip(commands)
-            .map(|(chunk, cmd)| (cmd, chunk.iter().flat_map(|c| [c.b, c.g, c.r]).collect()))
+            .map(|(chunk, cmd)| (cmd, ChannelOrder::Bgr.pack_all(chunk).collect()))
             .collect();
         if out.is_empty() {
             out.push((CMD_SET_LIGHTING_1, Vec::new()));

@@ -313,7 +313,7 @@ pub fn colors_to_hex(colors: &[Rgb]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(colors.len() * 6);
     for c in colors {
-        for b in [c.r, c.g, c.b] {
+        for b in c.to_array() {
             out.push(char::from(HEX[usize::from(b >> 4)]));
             out.push(char::from(HEX[usize::from(b & 0x0f)]));
         }
