@@ -60,7 +60,7 @@ public sealed partial class AddDevicePage : ShellPage
     private string? _conflictsError;
     private bool _scanning;
     private bool _checking;
-    private string? _result;
+    private DevicesRescanResult? _result;
     private string _attentionSignature = "";
 
     public AddDevicePage()
@@ -76,7 +76,6 @@ public sealed partial class AddDevicePage : ShellPage
         action.Children.Add(_ring);
         action.Children.Add(_lookAgain);
         _scan.Content = action;
-        AutomationProperties.SetLiveSetting(_scan, AutomationLiveSetting.Polite);
         Body.Children.Add(_scan);
 
         AutomationProperties.SetName(_attentionList, "Found, but Orlum can't control them");
@@ -150,16 +149,16 @@ public sealed partial class AddDevicePage : ShellPage
     // ------------------------------------------------------------------ Look again
 
     /// <summary>
-    /// Ask the service to look for devices again, then reload the list. Returns the result in one sentence, or null when
-    /// it failed (the error is shown).
+    /// Ask the service to look for devices again, then reload the list. Returns what changed, or null when it failed
+    /// (the error is shown).
     /// </summary>
-    internal static async Task<string?> LookAgainAsync()
+    internal static async Task<DevicesRescanResult?> LookAgainAsync()
     {
         try
         {
             var result = await App.Connection.RequireClient().RescanAsync();
             await App.Store.RefreshAsync();
-            return DeviceListWording.RescanResult(result.Added.Count, result.Opening.Count, result.Removed.Count, ListedCount());
+            return result;
         }
         catch (OrlumException ex)
         {
@@ -172,6 +171,10 @@ public sealed partial class AddDevicePage : ShellPage
         }
         return null;
     }
+
+    /// <summary>The result of looking again in one sentence.</summary>
+    internal static string Describe(DevicesRescanResult result, int needsHelp = 0) =>
+        DeviceListWording.RescanResult(result.Added.Count, result.Opening.Count, result.Removed.Count, ListedCount(), needsHelp);
 
     /// <summary>How many entries the Devices list has (memory sticks are one, This PC isn't listed).</summary>
     private static int ListedCount() => App.Store.Devices.Where(d => d.Kind != DeviceKinds.System)
@@ -188,16 +191,16 @@ public sealed partial class AddDevicePage : ShellPage
         UpdateScan();
         // A look that ends at once still shows that it happened.
         var shown = Task.Delay(TimeSpan.FromMilliseconds(900));
-        var message = await LookAgainAsync();
+        var result = await LookAgainAsync();
         await CheckConflictsAsync();
         await shown;
         _scanning = false;
-        _result = message;
+        _result = result;
         RebuildAttention();
         UpdateScan();
-        if (message is not null)
+        if (result is not null)
         {
-            App.Shell.Announce(message);
+            App.Shell.Announce($"{_scan.Header}. {_scan.Description}");
         }
         _lookAgain.Focus(FocusState.Programmatic);
     }
@@ -220,15 +223,15 @@ public sealed partial class AddDevicePage : ShellPage
         var notes = new List<string>();
         if (_result is not null)
         {
-            notes.Add(_result);
+            notes.Add(Describe(_result, attention));
         }
-        if (total == 0 && _result is null)
+        if (total == 0)
         {
             notes.Add("Plug your device in and switch it on, then look again.");
         }
         else if (attention > 0)
         {
-            notes.Add(attention == 1 ? "1 needs your help below." : $"{attention} need your help below.");
+            notes.Add(attention == 1 ? "1 device needs your help below." : $"{attention} devices need your help below.");
         }
         if (_conflictsList.Items.Count > 0)
         {

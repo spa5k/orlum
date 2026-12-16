@@ -321,7 +321,8 @@ public sealed partial class DevicesPage : ShellPage
         _emptyRing.Visibility = Visibility.Visible;
         _emptyRing.IsActive = true;
         var shown = Task.Delay(TimeSpan.FromMilliseconds(900));
-        var message = await AddDevicePage.LookAgainAsync();
+        var result = await AddDevicePage.LookAgainAsync();
+        var message = result is null ? null : AddDevicePage.Describe(result);
         await shown;
         _scanning = false;
         _emptyLook.IsEnabled = true;
