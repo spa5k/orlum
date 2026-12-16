@@ -249,7 +249,7 @@ mod imp {
         job: &KillOnCloseJob,
     ) -> Result<(Child, mpsc::Receiver<Msg>)> {
         let exe = std::env::current_exe()
-            .map_err(|e| Error::internal(format!("cannot locate orlum.exe: {e}")))?;
+            .map_err(|e| Error::internal("cannot locate orlum.exe").with_source(e))?;
         let mut cmd = Command::new(exe);
         cmd.args(["bridge", "run", "--worker"]);
         if args.allow_elevated {
@@ -266,7 +266,7 @@ mod imp {
             .stderr(Stdio::inherit());
         let mut child = cmd
             .spawn()
-            .map_err(|e| Error::internal(format!("cannot start the bridge worker: {e}")))?;
+            .map_err(|e| Error::internal("cannot start the bridge worker").with_source(e))?;
         if let Err(e) = job.assign(&child) {
             let _ = child.kill();
             return Err(e);
@@ -291,7 +291,7 @@ mod imp {
                 }
                 let _ = tx.send(Msg::Eof);
             })
-            .map_err(|e| Error::internal(format!("cannot start a reader thread: {e}")))?;
+            .map_err(|e| Error::internal("cannot start a reader thread").with_source(e))?;
         Ok((child, rx))
     }
 

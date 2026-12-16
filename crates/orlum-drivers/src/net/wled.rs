@@ -122,7 +122,7 @@ impl WledDevice {
             "0.0.0.0:0"
         };
         let socket = UdpSocket::bind(bind_addr).map_err(|e| {
-            Error::device_io(format!("failed to bind UDP socket for WLED at {host}: {e}"))
+            Error::device_io(format!("failed to bind UDP socket for WLED at {host}")).with_source(e)
         })?;
 
         // Acquire: record original on/bri and set on=true, bri=255 only if they differ.

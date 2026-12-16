@@ -35,7 +35,7 @@ pub fn error_json(err: &Error, topic: Topic, extra_hint: Option<String>) -> Valu
     let hint = extra_hint.unwrap_or_else(|| hint_for(err, topic));
     let mut obj = Map::new();
     obj.insert("code".into(), json!(wire_code.as_str()));
-    obj.insert("message".into(), json!(err.message()));
+    obj.insert("message".into(), json!(err.to_string()));
     obj.insert("hint".into(), json!(hint));
     if let Some(reason) = err.reason() {
         obj.insert("reason".into(), json!(reason));

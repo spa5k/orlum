@@ -877,7 +877,7 @@ impl Worker {
                 Ok(got)
             }
             Err(e) => {
-                self.read_failed(e.message());
+                self.read_failed(&e.to_string());
                 Err(e)
             }
         }
@@ -1149,14 +1149,14 @@ impl Worker {
             error = %e,
             "device write failed; reopening"
         );
-        self.shared().mark_failed(self.dirty_seq, e.message());
+        self.shared().mark_failed(self.dirty_seq, &e.to_string());
         // A bridge device that is unreachable for now (host gone, vendor app stopped) is
         // `offline` with the hint and no `device.error` event (add-sdk-bridges D3). Other
         // buses keep reporting `error`.
         let offline = self.shared().bus == orlum_drivers::sdk::BUS
             && classify_open_error(e) == Some(DeviceStatus::Offline);
         if offline {
-            let hint = e.hint().unwrap_or_else(|| e.message());
+            let hint = e.hint().map_or_else(|| e.to_string(), str::to_owned);
             if self
                 .shared()
                 .set_status(StatusInfo::new(DeviceStatus::Offline).with_hint(hint))
@@ -1167,14 +1167,14 @@ impl Worker {
             }
         } else {
             self.shared()
-                .set_status(StatusInfo::new(DeviceStatus::Error).with_hint(e.message()));
+                .set_status(StatusInfo::new(DeviceStatus::Error).with_hint(e.to_string()));
         }
         if !self.error_episode && !offline {
             self.error_episode = true;
             self.ctx.events.publish(Notification::DeviceError {
                 id,
                 code: orlum_core::ErrorCode::DeviceIo,
-                message: e.message().to_owned(),
+                message: e.to_string(),
             });
         }
         if let Some(mut dev) = self.dev.take() {
@@ -1221,17 +1221,19 @@ impl Worker {
                             .engine
                             .upgrade()
                             .and_then(|eng| eng.conflict_hint(&self.ctx.shared.id, s))
-                            .unwrap_or_else(|| e.hint().unwrap_or_else(|| e.message()).to_owned());
+                            .unwrap_or_else(|| {
+                                e.hint().map_or_else(|| e.to_string(), str::to_owned)
+                            });
                         StatusInfo::new(s).with_hint(hint)
                     }
                     None if self.shared().status().status != DeviceStatus::Ok => {
                         let mut s = self.shared().status();
                         if s.status != DeviceStatus::Error && s.hint.is_none() {
-                            s.hint = Some(e.message().to_owned());
+                            s.hint = Some(e.to_string());
                         }
                         s
                     }
-                    None => StatusInfo::new(DeviceStatus::Error).with_hint(e.message()),
+                    None => StatusInfo::new(DeviceStatus::Error).with_hint(e.to_string()),
                 };
                 let offline = status.status == DeviceStatus::Offline;
                 if self.shared().set_status(status) {

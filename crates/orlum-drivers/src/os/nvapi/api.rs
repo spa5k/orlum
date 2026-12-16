@@ -96,7 +96,7 @@ impl NvApi {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module =
             unsafe { LoadLibraryExW(w!("nvapi64.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-                .map_err(|e| Error::unsupported(format!("nvapi64.dll is not available: {e}")))?;
+                .map_err(|e| Error::unsupported("nvapi64.dll is not available").with_source(e))?;
         // SAFETY: `module` is loaded; `nvapi_QueryInterface` takes a u32 id and returns a
         // pointer.
         let query: Option<FnQueryInterface> =

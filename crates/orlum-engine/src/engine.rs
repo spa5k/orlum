@@ -881,7 +881,7 @@ impl Engine {
                     } else {
                         None
                     }
-                    .unwrap_or_else(|| e.hint().unwrap_or_else(|| e.message()).to_owned());
+                    .unwrap_or_else(|| e.hint().map_or_else(|| e.to_string(), str::to_owned));
                     if allowed {
                         tracing::warn!(candidate = %label, status = %status, error = %e, "device open failed; will retry");
                     } else {

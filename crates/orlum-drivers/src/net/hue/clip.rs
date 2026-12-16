@@ -157,7 +157,8 @@ pub(crate) fn resolve_private(host: &str, allow_loopback: bool) -> Result<IpAddr
     let addrs: Vec<IpAddr> = (h, 443)
         .to_socket_addrs()
         .map_err(|e| {
-            Error::not_found(format!("cannot resolve the Hue bridge name '{h}': {e}"))
+            Error::not_found(format!("cannot resolve the Hue bridge name '{h}'"))
+                .with_source(e)
                 .with_reason(orlum_core::reason::NO_BRIDGE)
         })?
         .map(|a| a.ip())
@@ -355,9 +356,10 @@ impl Clip {
         } else {
             serde_json::from_str(&text).map_err(|e| {
                 Error::device_io(format!(
-                    "invalid JSON from the Hue bridge at {}: {e}",
+                    "invalid JSON from the Hue bridge at {}",
                     self.target.ip
                 ))
+                .with_source(e)
             })?
         };
         tracing::trace!(method, path, status, "Hue bridge request");

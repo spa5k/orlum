@@ -414,9 +414,10 @@ pub fn leftover_scan_dir(
         let full = dir.join(rel);
         let bytes = std::fs::read(&full).map_err(|e| {
             Error::internal(format!(
-                "cannot read staged file '{}' for leftover scan: {e}",
+                "cannot read staged file '{}' for leftover scan",
                 full.display()
             ))
+            .with_source(e)
         })?;
         loaded.push((rel.clone(), bytes));
     }

@@ -68,11 +68,12 @@ pub fn copy_data(from: &Path, to: &Path) -> Result<bool> {
     for name in DATA_ENTRIES {
         copied |= copy_entry(&from.join(name), &to.join(name)).map_err(|e| {
             Error::internal(format!(
-                "cannot copy {} from {} to {}: {e}",
+                "cannot copy {} from {} to {}",
                 name,
                 from.display(),
                 to.display()
             ))
+            .with_source(e)
         })?;
     }
     Ok(copied)

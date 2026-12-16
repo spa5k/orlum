@@ -68,8 +68,9 @@ pub fn read_marks(session_dir: &Path) -> Result<Vec<MarkEntry>> {
     if !path.is_file() {
         return Ok(Vec::new());
     }
-    let raw = std::fs::read_to_string(&path)
-        .map_err(|e| Error::internal(format!("failed to read '{}': {e}", path.display())))?;
+    let raw = std::fs::read_to_string(&path).map_err(|e| {
+        Error::internal(format!("failed to read '{}'", path.display())).with_source(e)
+    })?;
     let mut out = Vec::new();
     for (idx, line) in raw.lines().enumerate() {
         let trimmed = line.trim();
@@ -78,10 +79,11 @@ pub fn read_marks(session_dir: &Path) -> Result<Vec<MarkEntry>> {
         }
         let entry: MarkEntry = serde_json::from_str(trimmed).map_err(|e| {
             Error::internal(format!(
-                "corrupted mark on line {} of '{}': {e}",
+                "corrupted mark on line {} of '{}'",
                 idx + 1,
                 path.display()
             ))
+            .with_source(e)
         })?;
         out.push(entry);
     }
@@ -119,14 +121,17 @@ pub fn append_mark(
 
     let path = dir.join("marks.jsonl");
     let line = serde_json::to_string(&entry)
-        .map_err(|e| Error::internal(format!("failed to serialize mark: {e}")))?;
+        .map_err(|e| Error::internal("failed to serialize mark").with_source(e))?;
     let mut file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(&path)
-        .map_err(|e| Error::internal(format!("failed to open '{}': {e}", path.display())))?;
-    writeln!(file, "{line}")
-        .map_err(|e| Error::internal(format!("failed to append to '{}': {e}", path.display())))?;
+        .map_err(|e| {
+            Error::internal(format!("failed to open '{}'", path.display())).with_source(e)
+        })?;
+    writeln!(file, "{line}").map_err(|e| {
+        Error::internal(format!("failed to append to '{}'", path.display())).with_source(e)
+    })?;
 
     Ok(MarkResult {
         session_id: resolved_id,

@@ -141,7 +141,7 @@ impl Shared {
 /// Decode a JSON-RPC response value into its id and either the raw result or the mapped error.
 pub(crate) fn parse_response(value: Value) -> Result<(Option<RpcId>, Result<Value>)> {
     let resp: RpcResponse = serde_json::from_value(value)
-        .map_err(|e| Error::internal(format!("malformed response from the daemon: {e}")))?;
+        .map_err(|e| Error::internal("malformed response from the daemon").with_source(e))?;
     let result = match resp.error {
         Some(err) => Err(err.into_error()),
         None => Ok(resp.result.unwrap_or(Value::Null)),
@@ -152,20 +152,16 @@ pub(crate) fn parse_response(value: Value) -> Result<(Option<RpcId>, Result<Valu
 /// Serialize `request` as a JSON-RPC envelope with `id`, refusing payloads over 1 MiB.
 pub(crate) fn encode_request(id: i64, request: &Request) -> Result<Vec<u8>> {
     let mut envelope = serde_json::to_value(request).map_err(|e| {
-        Error::invalid_params(format!(
-            "cannot serialize {} request: {e}",
-            request.method()
-        ))
+        Error::invalid_params(format!("cannot serialize {} request", request.method()))
+            .with_source(e)
     })?;
     if let Value::Object(obj) = &mut envelope {
         obj.insert("jsonrpc".into(), Value::from(JSONRPC_VERSION));
         obj.insert("id".into(), Value::from(id));
     }
     let bytes = serde_json::to_vec(&envelope).map_err(|e| {
-        Error::invalid_params(format!(
-            "cannot serialize {} request: {e}",
-            request.method()
-        ))
+        Error::invalid_params(format!("cannot serialize {} request", request.method()))
+            .with_source(e)
     })?;
     if bytes.len() > MAX_FRAME {
         return Err(Error::invalid_params(format!(
@@ -361,7 +357,7 @@ pub(crate) async fn open(
             }
             Err(e) => {
                 return Err(Error::daemon_unavailable(format!(
-                    "cannot open the daemon pipe {name}: {e}"
+                    "cannot open the daemon pipe {name}"
                 ))
                 .with_hint(unavailable_hint(instance))
                 .with_source(e));

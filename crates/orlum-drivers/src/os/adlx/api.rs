@@ -78,7 +78,7 @@ impl Adlx {
     pub(super) fn load_named(name: PCWSTR) -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-            .map_err(|e| Error::unsupported(format!("amdadlx64.dll is not available: {e}")))?;
+            .map_err(|e| Error::unsupported("amdadlx64.dll is not available").with_source(e))?;
         // SAFETY: `module` is loaded and each target type is the export's prototype in ADLX.h.
         let (init, terminate, full, ver) = unsafe {
             (

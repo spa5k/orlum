@@ -141,7 +141,8 @@ pub fn rpc_error_from(err: &Error) -> RpcError {
 
     RpcError {
         code: numeric,
-        message: err.message().to_owned(),
+        // Display: the message and its attached cause (`message: cause`).
+        message: err.to_string(),
         data: RpcErrorData {
             code: wire_code,
             hint: err.hint().map(str::to_owned),
@@ -253,4 +254,27 @@ pub fn encode_notification(notification: &Notification) -> Vec<u8> {
         notification,
     })
     .expect("Notification serialization cannot fail")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wire_message_carries_an_attached_cause() {
+        let err = Error::internal("cannot start the async runtime")
+            .with_source(std::io::Error::other("out of handles"))
+            .with_reason(orlum_core::reason::BUSY);
+        let rpc = rpc_error_from(&err);
+        assert_eq!(
+            rpc.message,
+            "cannot start the async runtime: out of handles"
+        );
+        assert_eq!(rpc.data.reason.as_deref(), Some("busy"));
+        let back = rpc.into_error();
+        assert_eq!(
+            back.to_string(),
+            "cannot start the async runtime: out of handles"
+        );
+    }
 }

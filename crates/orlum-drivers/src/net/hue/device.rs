@@ -170,9 +170,10 @@ impl AreaDevice {
             .and_then(|s| s.connect(addr).map(|()| s))
             .map_err(|e| {
                 Error::device_io(format!(
-                    "cannot open a UDP socket to the Hue bridge at {}: {e}",
+                    "cannot open a UDP socket to the Hue bridge at {}",
                     self.bridge.ip
                 ))
+                .with_source(e)
                 .with_reason(orlum_core::reason::OFFLINE)
             })?;
         match DtlsClient::connect(

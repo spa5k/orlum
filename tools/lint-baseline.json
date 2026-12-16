@@ -4,16 +4,6 @@
     "ast-grep/deviceinfo-constructor": {
       "orlum-drivers": 1
     },
-    "ast-grep/keep-error-source": {
-      "orlum-cli": 13,
-      "orlum-client": 4,
-      "orlum-drivers": 35,
-      "orlum-engine": 2,
-      "orlum-mcp": 1,
-      "orlum-proto": 3,
-      "orlum-support": 42,
-      "orlumd": 19
-    },
     "ast-grep/no-narrowing-len-cast": {
       "orlum-drivers": 16
     },

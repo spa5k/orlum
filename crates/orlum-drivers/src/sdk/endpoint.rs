@@ -91,9 +91,7 @@ impl Reply {
             return Ok(serde_json::Value::Null);
         }
         serde_json::from_str(&self.body).map_err(|e| {
-            Error::device_io(format!(
-                "the vendor application answered with invalid JSON: {e}"
-            ))
+            Error::device_io("the vendor application answered with invalid JSON").with_source(e)
         })
     }
 }

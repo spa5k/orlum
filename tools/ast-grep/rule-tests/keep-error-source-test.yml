@@ -1,7 +1,21 @@
 id: keep-error-source
 valid:
-  - 'fn f() { x.map_err(|e| Error::device_io("write failed").with_source(e)); }'
   - 'fn f() { x.map_err(|e| Error::device_io(format!("report {id} too long"))); }'
+  - 'fn f() { x.map_err(|e| Error::device_io("write failed").with_source(e)); }'
+  - 'fn f() { x.map_err(|e| { Error::device_io(format!("report {id} too long")) }); }'
 invalid:
+  - |
+    fn f() {
+        x.map_err(|e| {
+            Error::internal(format!("SHGetKnownFolderPath(CommonPrograms) failed: {e}"))
+        });
+    }
+  - |
+    fn f() {
+        x.map_err(|e| Error::internal(format!(
+            "failed to read '{}': {e}",
+            path.display()
+        )));
+    }
   - 'fn f() { x.map_err(|e| Error::device_io(format!("write failed: {e}"))); }'
   - 'fn f() { x.map_err(|err| orlum_core::Error::internal(format!("bad: {err:?}"))); }'

@@ -101,7 +101,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
     let scan_engine = Arc::clone(&engine);
     tokio::task::spawn_blocking(move || scan_engine.wait_scan(WAIT_SCAN_BOUND))
         .await
-        .map_err(|e| Error::internal(format!("initial device scan failed: {e}")))?;
+        .map_err(|e| Error::internal("initial device scan failed").with_source(e))?;
 
     let handler: Arc<dyn RequestHandler> = ProfilesHandler::new(Arc::clone(&engine), profiles);
     let rpc = Arc::clone(&handler);

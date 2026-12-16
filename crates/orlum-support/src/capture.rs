@@ -303,9 +303,10 @@ pub fn execute_capture_start(
         .spawn()
         .map_err(|e| {
             Error::internal(format!(
-                "failed to start '{}' on {}: {e}",
+                "failed to start '{}' on {}",
                 plan.usbpcap_cmd, plan.filter_device
             ))
+            .with_source(e)
         })?;
 
     let started = Instant::now();
@@ -314,7 +315,7 @@ pub fn execute_capture_start(
     loop {
         if let Some(_status) = child
             .try_wait()
-            .map_err(|e| Error::internal(format!("failed waiting on USBPcapCMD: {e}")))?
+            .map_err(|e| Error::internal("failed waiting on USBPcapCMD").with_source(e))?
         {
             break;
         }
@@ -408,9 +409,10 @@ pub fn import_capture(
 
     std::fs::copy(source_file, &dest).map_err(|e| {
         Error::internal(format!(
-            "failed to copy capture '{}' into session: {e}",
+            "failed to copy capture '{}' into session",
             source_file.display()
         ))
+        .with_source(e)
     })?;
 
     let file_size = std::fs::metadata(&dest).map_or(0, |m| m.len());
@@ -474,10 +476,8 @@ pub fn inspect_capture_file(path: &Path) -> Result<(CaptureFormat, DataLink)> {
         let mut saw_any_idb = false;
         while let Some(res) = reader.next_block() {
             let (block, _) = res.map_err(|e| {
-                Error::invalid_params(format!(
-                    "'{}' is not a valid pcapng file: {e}",
-                    path.display()
-                ))
+                Error::invalid_params(format!("'{}' is not a valid pcapng file", path.display()))
+                    .with_source(e)
             })?;
             if let Block::InterfaceDescription(idb) = block {
                 saw_any_idb = true;

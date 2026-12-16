@@ -443,7 +443,7 @@ fn read_and_parse_profile(normalized: &str, path: &Path) -> Result<ParsedProfile
 }
 
 fn map_profile_io_error(action: &str, normalized: &str, err: io::Error) -> Error {
-    let msg = format!("failed to {action} profile '{normalized}': {err}");
+    let msg = format!("failed to {action} profile '{normalized}'");
     if err.kind() == io::ErrorKind::PermissionDenied {
         Error::permission_denied(msg).with_source(err)
     } else {

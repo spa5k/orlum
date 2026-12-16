@@ -166,9 +166,9 @@ impl UreqWledHttp {
             .get(&url)
             .call()
             .map_err(|e| map_ureq_error(host, e))?;
-        resp.body_mut()
-            .read_json::<T>()
-            .map_err(|e| Error::device_io(format!("invalid JSON from WLED at {host}{path}: {e}")))
+        resp.body_mut().read_json::<T>().map_err(|e| {
+            Error::device_io(format!("invalid JSON from WLED at {host}{path}")).with_source(e)
+        })
     }
 }
 

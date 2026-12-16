@@ -179,7 +179,8 @@ mod imp {
                 .share_mode(FILE_SHARE_READ)
                 .open(path)
                 .map_err(|e| {
-                    Error::device_io(format!("cannot open {}: {e}", path.display()))
+                    Error::device_io(format!("cannot open {}", path.display()))
+                        .with_source(e)
                         .with_reason(orlum_core::reason::LIBRARY_OPEN)
                 })?;
             let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
@@ -195,7 +196,8 @@ mod imp {
                 )
             }
             .map_err(|e| {
-                Error::device_io(format!("cannot load {}: {e}", path.display()))
+                Error::device_io(format!("cannot load {}", path.display()))
+                    .with_source(e)
                     .with_reason(orlum_core::reason::LIBRARY_LOAD)
             })?;
             // Unloaded on drop if the identity check below fails.

@@ -63,13 +63,15 @@ impl Output {
     /// Failure: the JSON error envelope on `stderr`, or `error:` / `hint:` lines. Nothing on stdout.
     pub fn error(&self, err: &Error) {
         let mut stderr = io::stderr().lock();
+        // Display: the message and its attached cause (`message: cause`).
+        let message = err.to_string();
         if self.json {
             let env = ErrorEnvelope {
                 schema: SCHEMA_VERSION,
                 ok: false,
                 error: ErrorBody {
                     code: err.code(),
-                    message: err.message(),
+                    message: &message,
                     hint: err.hint(),
                     reason: err.reason(),
                 },
@@ -85,7 +87,7 @@ impl Output {
                 stderr,
                 "{} {}",
                 self.stderr_style("1;31", "error:"),
-                err.message()
+                message
             );
             if let Some(hint) = err.hint() {
                 let _ = writeln!(stderr, "{} {hint}", self.stderr_style("1;36", "hint:"));

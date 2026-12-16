@@ -84,7 +84,7 @@ fn dispatch(command: Command) -> Result<()> {
 fn main() {
     let cli = Cli::parse();
     if let Err(e) = dispatch(cli.command) {
-        eprintln!("error: {}", e.message());
+        eprintln!("error: {e}");
         if let Some(hint) = e.hint() {
             eprintln!("hint: {hint}");
         }

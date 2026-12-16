@@ -150,7 +150,7 @@ fn serialize_file(
     };
 
     toml::to_string_pretty(&file)
-        .map_err(|err| Error::internal(format!("failed to serialize TOML: {err}")))
+        .map_err(|err| Error::internal("failed to serialize TOML").with_source(err))
 }
 
 /// Two-phase load: parse into `toml::Value`, require and validate integer `schema`, and run
@@ -431,7 +431,7 @@ pub(crate) fn params_to_json(
     let mut out = BTreeMap::new();
     for (k, v) in params {
         let json_val = serde_json::to_value(v).map_err(|err| {
-            Error::invalid_params(format!("parameter '{k}' has invalid value: {err}"))
+            Error::invalid_params(format!("parameter '{k}' has invalid value")).with_source(err)
         })?;
         out.insert(k.clone(), json_val);
     }

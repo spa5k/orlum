@@ -69,44 +69,44 @@ pub fn install() -> Result<()> {
     // Windows Firewall COM classes.
     unsafe {
         let policy: INetFwPolicy2 = CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER)
-            .map_err(|e| Error::internal(format!("failed to create INetFwPolicy2: {e}")))?;
+            .map_err(|e| Error::internal("failed to create INetFwPolicy2").with_source(e))?;
         let rules = policy
             .Rules()
-            .map_err(|e| Error::internal(format!("failed to get firewall rules: {e}")))?;
+            .map_err(|e| Error::internal("failed to get firewall rules").with_source(e))?;
 
         let name = BSTR::from(RULE_NAME);
         // Remove any stale rule with the same name so install is idempotent.
         let _ = rules.Remove(&name);
 
         let rule: INetFwRule = CoCreateInstance(&NetFwRule, None, CLSCTX_INPROC_SERVER)
-            .map_err(|e| Error::internal(format!("failed to create INetFwRule: {e}")))?;
+            .map_err(|e| Error::internal("failed to create INetFwRule").with_source(e))?;
 
         let app = BSTR::from(service_exe_path());
         let ports = BSTR::from("5353");
         let remote = BSTR::from("LocalSubnet");
 
         rule.SetName(&name)
-            .map_err(|e| Error::internal(format!("SetName failed: {e}")))?;
+            .map_err(|e| Error::internal("SetName failed").with_source(e))?;
         rule.SetApplicationName(&app)
-            .map_err(|e| Error::internal(format!("SetApplicationName failed: {e}")))?;
+            .map_err(|e| Error::internal("SetApplicationName failed").with_source(e))?;
         rule.SetProtocol(NET_FW_IP_PROTOCOL_UDP.0)
-            .map_err(|e| Error::internal(format!("SetProtocol failed: {e}")))?;
+            .map_err(|e| Error::internal("SetProtocol failed").with_source(e))?;
         rule.SetLocalPorts(&ports)
-            .map_err(|e| Error::internal(format!("SetLocalPorts failed: {e}")))?;
+            .map_err(|e| Error::internal("SetLocalPorts failed").with_source(e))?;
         rule.SetRemoteAddresses(&remote)
-            .map_err(|e| Error::internal(format!("SetRemoteAddresses failed: {e}")))?;
+            .map_err(|e| Error::internal("SetRemoteAddresses failed").with_source(e))?;
         rule.SetDirection(NET_FW_RULE_DIR_IN)
-            .map_err(|e| Error::internal(format!("SetDirection failed: {e}")))?;
+            .map_err(|e| Error::internal("SetDirection failed").with_source(e))?;
         rule.SetAction(NET_FW_ACTION_ALLOW)
-            .map_err(|e| Error::internal(format!("SetAction failed: {e}")))?;
+            .map_err(|e| Error::internal("SetAction failed").with_source(e))?;
         rule.SetProfiles(NET_FW_PROFILE2_PRIVATE.0 | NET_FW_PROFILE2_DOMAIN.0)
-            .map_err(|e| Error::internal(format!("SetProfiles failed: {e}")))?;
+            .map_err(|e| Error::internal("SetProfiles failed").with_source(e))?;
         rule.SetEnabled(VARIANT_TRUE)
-            .map_err(|e| Error::internal(format!("SetEnabled failed: {e}")))?;
+            .map_err(|e| Error::internal("SetEnabled failed").with_source(e))?;
 
         rules
             .Add(&rule)
-            .map_err(|e| Error::permission_denied(format!("failed to add firewall rule: {e}")))?;
+            .map_err(|e| Error::permission_denied("failed to add firewall rule").with_source(e))?;
     }
 
     Ok(())
@@ -125,10 +125,10 @@ pub fn remove_rule(rule_name: &str) -> Result<()> {
     // COM class.
     unsafe {
         let policy: INetFwPolicy2 = CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER)
-            .map_err(|e| Error::internal(format!("failed to create INetFwPolicy2: {e}")))?;
+            .map_err(|e| Error::internal("failed to create INetFwPolicy2").with_source(e))?;
         let rules = policy
             .Rules()
-            .map_err(|e| Error::internal(format!("failed to get firewall rules: {e}")))?;
+            .map_err(|e| Error::internal("failed to get firewall rules").with_source(e))?;
 
         let name = BSTR::from(rule_name);
         // `INetFwRules::Remove` is a no-op if the rule does not exist, or returns an error

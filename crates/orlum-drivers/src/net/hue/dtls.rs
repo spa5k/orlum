@@ -1054,10 +1054,10 @@ impl DtlsClient {
         }
         socket
             .peer_addr()
-            .map_err(|e| Error::internal(format!("DTLS socket is not connected: {e}")))?;
+            .map_err(|e| Error::internal("DTLS socket is not connected").with_source(e))?;
         let mut client_random = [0u8; 32];
         getrandom::fill(&mut client_random)
-            .map_err(|e| Error::internal(format!("no random numbers for DTLS: {e}")))?;
+            .map_err(|e| Error::internal("no random numbers for DTLS").with_source(e))?;
         let mut hs = Handshake {
             socket: &socket,
             identity,
