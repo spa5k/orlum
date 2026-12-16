@@ -14,8 +14,8 @@ use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, DeviceStatus, ModeSettings, Rgb, Source, StatusInfo,
 };
 use orlum_drivers::{
-    Bus, Candidate, Claim, Detector, Device, DriversConfig, LiveGate, Stability,
-    classify_open_error, find_claim, gated_error,
+    Bus, Candidate, Claim, Detector, Device, DriversConfig, LiveGate, classify_open_error,
+    find_claim, gated_error,
 };
 use orlum_proto::types::{
     ClientInfo, ConnectedClient, DevicesRescanResult, LastChange, Notification, Warning,
@@ -107,7 +107,7 @@ pub struct Engine {
     pub(crate) me: Weak<Self>,
     pub(crate) mode: HostMode,
     pub(crate) paths: Paths,
-    /// What each HID device was when it last opened.
+    /// What each device was when it last opened.
     identities: Identities,
     pub(crate) instance: Option<String>,
     pub(crate) daemon_version: String,
@@ -1008,10 +1008,7 @@ impl Engine {
         };
         let (shared, cmd_rx, wake_rx) = shared;
         shared.set_claim(claim);
-        shared.set_experimental(
-            detector.stability() == Stability::Experimental
-                || dev.as_ref().is_some_and(|d| d.experimental()),
-        );
+        shared.set_driver_of(detector, dev.as_deref());
         let id = shared.id.clone();
         if self.suspended.load(Ordering::SeqCst) {
             shared.set_suspended(true);
@@ -1164,7 +1161,8 @@ impl Engine {
     pub(crate) fn device_opened(&self, shared: &Arc<WorkerShared>, initial: bool) {
         // Values the device forgets on power loss come back after every open (design D6).
         self.reapply_properties(shared);
-        if shared.bus == "hid" {
+        // The PC and its graphics cards are always there, under their own names.
+        if shared.bus != "os" {
             self.identities.remember(&shared.info());
         }
         if !initial {

@@ -194,7 +194,7 @@ public sealed partial class LightingStore : ObservableObject
                 }
                 else
                 {
-                    Devices.Add(new DeviceItem(a.Device));
+                    AddDevice(a.Device);
                 }
                 break;
             case DeviceChangedNotification c:
@@ -204,7 +204,7 @@ public sealed partial class LightingStore : ObservableObject
                 }
                 else
                 {
-                    Devices.Add(new DeviceItem(c.Device));
+                    AddDevice(c.Device);
                 }
                 break;
             case DeviceRemovedNotification r:
@@ -225,6 +225,33 @@ public sealed partial class LightingStore : ObservableObject
             case ProfileChangedNotification:
                 RefreshProfilesAsync().SafeFireAndForget("RefreshProfiles");
                 break;
+        }
+    }
+
+    /// <summary>A device that comes back (plugged in again, switched on) goes on with its lights: ask what they are.</summary>
+    private void AddDevice(DeviceSummary device)
+    {
+        Devices.Add(new DeviceItem(device));
+        LoadLightsAsync(device.Id).SafeFireAndForget("Loading a device's lights");
+    }
+
+    private async Task LoadLightsAsync(string id)
+    {
+        if (_connection.Client is not { IsConnected: true } client)
+        {
+            return;
+        }
+        try
+        {
+            var state = await client.GetStateAsync(id);
+            foreach (var s in state.Devices)
+            {
+                FindDevice(s.Id)?.UpdateSource(s.Source, s.Brightness);
+            }
+        }
+        catch (OrlumException)
+        {
+            // Gone again already.
         }
     }
 

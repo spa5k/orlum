@@ -80,6 +80,20 @@ pub(crate) struct GpuPolicy {
     gigabyte: gigabyte_gpu::Policy,
 }
 
+impl GpuPolicy {
+    /// The lighting driver that `[drivers]` switches off for this NVIDIA card: the one made
+    /// for the board first. `None` as well when `[sensors] nvapi` rules them all out.
+    fn switched_off(&self, pci: Option<crate::gpu_i2c::PciIdentity>) -> Option<&'static str> {
+        if pci.is_some_and(|p| self.gigabyte.is_off_for(p)) {
+            Some(gigabyte::DRIVER)
+        } else if !self.illum && self.gigabyte.nvapi {
+            Some(nvapi::DRIVER)
+        } else {
+            None
+        }
+    }
+}
+
 /// What an `os` candidate is.
 #[derive(Debug, Clone)]
 pub enum OsTarget {
@@ -114,6 +128,8 @@ pub struct OsCandidate {
 struct AmdCandidate {
     gpu: Arc<adlx::AdlxGpu>,
     lighting: Option<adlx::LightingClaim>,
+    /// The card's lighting driver, when it is switched off.
+    switched_off: Option<&'static str>,
 }
 
 impl OsCandidate {
@@ -242,10 +258,12 @@ impl OsBus {
             };
             let index = gpu.info.index;
             let id = DeviceId::new("os", pci.vendor, pci.device, format!("gpu{index}"))?;
+            let mut switched_off = None;
             let lighting = match adlx::lighting_for(pci, &gate) {
                 Ok(c) => c.map(|(driver, card)| adlx::LightingClaim { driver, card }),
                 Err(gated) => {
                     tracing::info!(device_id = %id, bus = "os", driver = gated.name, "GPU lighting driver is switched off; no I2C access");
+                    switched_off = Some(gated.name);
                     None
                 }
             };
@@ -259,7 +277,11 @@ impl OsBus {
                 nvml: None,
                 nvapi: None,
                 policy: Arc::default(),
-                amd: Some(AmdCandidate { gpu, lighting }),
+                amd: Some(AmdCandidate {
+                    gpu,
+                    lighting,
+                    switched_off,
+                }),
             }));
         }
         Ok(())
@@ -468,6 +490,7 @@ impl Detector for AdlxDetector {
             oc.id.clone(),
             oc.interval,
             amd.lighting,
+            amd.switched_off,
         )?))
     }
 
@@ -577,6 +600,37 @@ mod tests {
             gigabyte::LayoutChoice::Layout(gigabyte::Layout::Gaming),
         );
         assert_eq!(gpu_policy(&cfg, &enabled).gigabyte.layouts.len(), 1);
+    }
+
+    #[test]
+    fn a_card_names_the_lighting_driver_that_is_switched_off() {
+        let on = OsConfig::default();
+        let gigabyte = Some(crate::gpu_i2c::PciIdentity::from_words(
+            0x2c05_10de,
+            0x41fe_1458,
+        ));
+        let other = Some(crate::gpu_i2c::PciIdentity::from_words(
+            0x2c05_10de,
+            0x0001_1043,
+        ));
+        let without = |names: &[&str]| DriverGate {
+            disable: names.iter().map(|n| (*n).to_owned()).collect(),
+            ..DriverGate::allow_all()
+        };
+        let all = gpu_policy(&on, &DriverGate::allow_all());
+        assert_eq!(all.switched_off(gigabyte), None);
+        let p = gpu_policy(&on, &without(&["gigabyte_gpu", "nvapi_illum"]));
+        assert_eq!(p.switched_off(gigabyte), Some("gigabyte_gpu"));
+        assert_eq!(p.switched_off(other), Some("nvapi_illum"));
+        // `[sensors] nvapi = false`: no driver switch would change anything.
+        let off = OsConfig {
+            nvapi: false,
+            ..OsConfig::default()
+        };
+        assert_eq!(
+            gpu_policy(&off, &DriverGate::allow_all()).switched_off(gigabyte),
+            None
+        );
     }
 
     #[test]

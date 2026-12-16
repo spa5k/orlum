@@ -382,6 +382,40 @@ fn every_driver_is_on_by_default_and_can_be_switched_off() {
 }
 
 #[test]
+fn a_device_names_its_driver_and_says_when_it_is_switched_off() {
+    let r = rig();
+    let summary = || {
+        let Ok(Response::DevicesList(list)) =
+            r.ask(Request::DevicesList(DevicesListParams::default()))
+        else {
+            panic!("list");
+        };
+        let found = list.devices.into_iter().find(|d| d.id == lamp(KEPT));
+        found.expect("listed")
+    };
+    assert_eq!(summary().driver.as_deref(), Some("kept_pack"));
+    assert!(!summary().switched_off);
+    r.set("kept_pack", false).expect("off");
+    assert_eq!(summary().driver.as_deref(), Some("kept_pack"));
+    assert!(summary().switched_off && summary().experimental);
+    r.set("kept_pack", true).expect("on");
+    assert!(!summary().switched_off);
+}
+
+#[test]
+fn switching_a_pack_on_trial_off_ends_the_trial() {
+    let r = rig();
+    r.try_pack(&pack_text("new_pack", LAMP, 2)).expect("try");
+    let before = r.config();
+    r.set("new_pack", true)
+        .expect_err("on already, and not a setting");
+    let off = r.set("new_pack", false).expect("off");
+    assert!(off.previous && !off.driver.enabled);
+    assert_eq!(r.status(LAMP), None);
+    assert_eq!(r.config(), before, "a trial is never saved");
+}
+
+#[test]
 fn unknown_drivers_are_not_found_and_the_list_names_the_known_ones() {
     let r = rig();
     let e = r.set("nope", true).expect_err("unknown");

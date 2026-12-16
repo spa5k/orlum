@@ -117,11 +117,11 @@ fn require_elevated(engine: &Engine, privilege: CallerPrivilege, what: &str) -> 
 }
 
 impl Engine {
-    /// Published devices whose claiming driver is `name`.
+    /// Published devices that `name` drives, or would drive if it were on.
     fn driver_devices(&self, name: &str) -> Vec<DriverDevice> {
         self.device_list()
             .iter()
-            .filter(|d| d.driver == name)
+            .filter(|d| d.driver == name || d.driver_switch().0 == name)
             .map(|d| {
                 let status = d.status();
                 DriverDevice {
@@ -193,11 +193,23 @@ impl Engine {
             .as_ref()
             .is_some_and(|t| t.id == name)
         {
-            return Err(
-                Error::invalid_params(format!("'{name}' is a protocol pack on trial")).with_hint(
-                    format!("Use `orlum pack keep {name}` or `orlum pack remove {name}`."),
-                ),
-            );
+            if p.enabled {
+                return Err(
+                    Error::invalid_params(format!("'{name}' is a protocol pack on trial"))
+                        .with_hint(format!(
+                            "It is on already. Use `orlum pack keep {name}` to keep it."
+                        )),
+                );
+            }
+            // Nothing to save: a trial that is switched off is over.
+            let mut entry = self.driver_entry(bus, driver, &self.gate.get());
+            entry.enabled = false;
+            self.end_trial_locked(self.pack_bus()?.1, "switched off");
+            return Ok(DriversSetResult {
+                driver: entry,
+                previous: true,
+                warnings: Vec::new(),
+            });
         }
 
         let previous = driver.allowed_by(&self.gate.get());

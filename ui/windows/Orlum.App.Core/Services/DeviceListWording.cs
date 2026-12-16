@@ -40,6 +40,25 @@ public static class DeviceListWording
     public const string ExperimentalText =
         "Orlum's support for this device is new and nobody has confirmed it yet. Some things may not work or look wrong.";
 
+    /// <summary>The title of the switch on the page of a device with an untested driver.</summary>
+    public const string ExperimentalSwitch = "Experimental support";
+
+    /// <summary>The line of a device whose driver the person switched off.</summary>
+    public const string SwitchedOff = "Switched off";
+
+    /// <summary>
+    /// The line under the switch: what it means that the support is new, or what happens while it is off.
+    /// <paramref name="lightsOnly"/> is a graphics card, whose readings go on; <paramref name="others"/> are the names
+    /// of other devices that the same switch controls.
+    /// </summary>
+    public static string SwitchLine(bool on, bool lightsOnly, IReadOnlyList<string> others)
+    {
+        var line = on ? ExperimentalText
+            : lightsOnly ? "Switched off. Orlum leaves its lights alone."
+            : "Switched off. Orlum leaves this device alone.";
+        return others.Count == 0 ? line : $"{line} This switch is also for {string.Join(", ", others)}.";
+    }
+
     /// <summary>Kinds that sit inside the PC, which nobody can unplug and plug back in.</summary>
     public static bool IsInsidePc(string kind) => kind is DeviceKinds.Motherboard or DeviceKinds.Dram or DeviceKinds.Gpu
         or DeviceKinds.Cooler or DeviceKinds.FanHub or DeviceKinds.System;
@@ -47,11 +66,16 @@ public static class DeviceListWording
     /// <summary>
     /// The line for one entry. <paramref name="receiverOnly"/> is a wireless device whose receiver answers while the
     /// device itself is off; <paramref name="canControl"/> is false for a device Orlum sees but has nothing to offer
-    /// for; <paramref name="count"/> is how many devices share the entry (memory sticks).
+    /// for; <paramref name="count"/> is how many devices share the entry (memory sticks); <paramref name="switchedOff"/>
+    /// is a device whose driver the person switched off.
     /// </summary>
     public static DeviceRowWords Row(string name, string kind, DeviceStatus status, string deviceId,
-        bool receiverOnly = false, bool canControl = true, int count = 1)
+        bool receiverOnly = false, bool canControl = true, int count = 1, bool switchedOff = false)
     {
+        if (switchedOff && status == DeviceStatus.Unsupported)
+        {
+            return new(SwitchedOff, DeviceRowTone.Resting);
+        }
         if (DeviceWording.IsAsleep(status, kind, deviceId))
         {
             return new(DeviceWording.AsleepWords(kind), DeviceRowTone.Resting);

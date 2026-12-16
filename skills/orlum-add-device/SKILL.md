@@ -50,7 +50,8 @@ second color. Go to step 5 with the answer, good or bad.
 
 - `unsupported`: someone switched the driver off. `orlum driver enable <driver>` switches it on
   (`orlum driver list` shows the name).
-- It misbehaves: `orlum driver disable <driver>` releases the device.
+- It misbehaves: "Experimental support" on the device's page in the app switches it off, or
+  `orlum driver disable <driver>`.
 - It lights wrongly, and you have evidence for other bytes: write a pack (step 4). It takes the
   device over from the untested driver for the trial.
 

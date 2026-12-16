@@ -50,7 +50,7 @@ struct Wanted {
 
 impl Engine {
     /// The bus whose detector table takes protocol packs.
-    fn pack_bus(&self) -> Result<(&dyn Bus, &PackTable)> {
+    pub(super) fn pack_bus(&self) -> Result<(&dyn Bus, &PackTable)> {
         if self.mode == HostMode::Standalone {
             return Err(Error::unsupported(
                 "protocol packs can be changed only in the Orlum service or `orlumd run`",
@@ -430,7 +430,7 @@ impl Engine {
     }
 
     /// Take the pack on trial out. The caller holds `driver_changes`.
-    fn end_trial_locked(&self, table: &PackTable, why: &str) {
+    pub(super) fn end_trial_locked(&self, table: &PackTable, why: &str) {
         self.change_claims(|| {
             let mut state = lock(&self.drivers);
             if let Some(t) = state.trial.take() {

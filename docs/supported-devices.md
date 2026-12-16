@@ -41,8 +41,9 @@ when it was written from protocol notes only. Both are on: plug a device in and 
 it. A device with an experimental driver is marked **Experimental** in the app and in
 `orlum devices`. Where two drivers know the same device, the verified one gets it.
 
-If an experimental driver misbehaves, switch it off from an elevated terminal. That works at
-once, without a restart, and the device is then listed as `unsupported`:
+If an experimental driver misbehaves, switch it off: in the app with **Experimental support** on
+the device's page, or from an elevated terminal. That works at once, without a restart; the
+device stays in the list, so you can switch it on again:
 
 ```sh
 orlum driver disable razer_chroma_ext

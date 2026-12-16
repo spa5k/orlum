@@ -16,9 +16,9 @@ public enum PackCommandResult
 }
 
 /// <summary>
-/// Keeps or removes a protocol pack when the person presses the button on Add a device. The service takes that only
-/// from an administrator and the app isn't one, so this runs <c>orlum pack keep|remove</c> with Windows' permission
-/// prompt. Only the <c>orlum.exe</c> that was installed with the app is run as administrator, never one from
+/// Keeps or removes a protocol pack, or switches a driver, when the person asks for it on a page. The service takes
+/// that only from an administrator and the app isn't one, so this runs <c>orlum pack keep|remove</c> or
+/// <c>orlum driver enable|disable</c> with Windows' permission prompt. Only the <c>orlum.exe</c> that was installed with the app is run as administrator, never one from
 /// <c>PATH</c>, where any program could have put it.
 /// </summary>
 public static class PackCommand
@@ -30,9 +30,13 @@ public static class PackCommand
         ? SupportCliLocator.FindInstalledCliPath()
         : SupportCliLocator.FindCliPath();
 
-    public static Task<PackCommandResult> KeepAsync(string id) => RunAsync("keep", id);
+    public static Task<PackCommandResult> KeepAsync(string id) => RunAsync("pack keep", id);
 
-    public static Task<PackCommandResult> RemoveAsync(string id) => RunAsync("remove", id);
+    public static Task<PackCommandResult> RemoveAsync(string id) => RunAsync("pack remove", id);
+
+    /// <summary>Switch a driver on or off. Its devices are opened or released at once.</summary>
+    public static Task<PackCommandResult> SwitchDriverAsync(string driver, bool on) =>
+        RunAsync(on ? "driver enable" : "driver disable", driver);
 
     private static async Task<PackCommandResult> RunAsync(string verb, string id)
     {
@@ -46,7 +50,7 @@ public static class PackCommand
         var psi = new ProcessStartInfo
         {
             FileName = cli,
-            Arguments = $"pack {verb} {id}",
+            Arguments = $"{verb} {id}",
             UseShellExecute = elevate,
             Verb = elevate ? "runas" : "",
             CreateNoWindow = true,
@@ -69,7 +73,7 @@ public static class PackCommand
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or OperationCanceledException)
         {
-            AppLog.Error($"orlum pack {verb}", ex);
+            AppLog.Error($"orlum {verb}", ex);
             return PackCommandResult.Failed;
         }
     }

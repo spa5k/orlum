@@ -35,6 +35,11 @@ pub(super) struct Policy {
 }
 
 impl Policy {
+    /// Whether this is a card of the driver, which is switched off.
+    pub(super) fn is_off_for(&self, pci: PciIdentity) -> bool {
+        !self.enabled && self.nvapi && gigabyte::match_card(pci, &self.layouts).is_some()
+    }
+
     /// Whether NVAPI is needed for this card.
     pub(super) fn wants_nvapi(&self, pci: PciIdentity) -> bool {
         self.enabled && self.nvapi && gigabyte::match_card(pci, &self.layouts).is_some()

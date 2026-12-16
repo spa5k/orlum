@@ -141,6 +141,13 @@ pub trait Device: Send {
         false
     }
 
+    /// The [`DriverPart`] that drives this device's lights and whether it is on. With `false`
+    /// it is switched off and might light the device if it were on. Defaults to none: the
+    /// detector itself is the only driver.
+    fn lighting_driver(&self) -> Option<(&'static str, bool)> {
+        None
+    }
+
     /// Cleanly close the device handle.
     fn close(&mut self) -> Result<()>;
 }
