@@ -26,7 +26,9 @@ use serde::{Deserialize, Serialize};
 
 use self::client::{Client, offline};
 use self::proto::{ControllerData, MATRIX_NO_LED, zone_type};
-use crate::{Bus, Candidate, Detector, Device, DriverGate, Frame, Stability, check_frame_len};
+use crate::{
+    Bus, Candidate, Detector, Device, DriverGate, Frame, Stability, check_frame_len, ensure_open,
+};
 
 /// Bus and driver name.
 pub const NAME: &str = "openrgb";
@@ -589,16 +591,6 @@ impl OpenRgbDevice {
         })
     }
 
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
-
     fn send_frame(&mut self) -> Result<()> {
         let mut st = lock(&self.link.state);
         if st.generation != self.generation {
@@ -641,7 +633,7 @@ impl Device for OpenRgbDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -655,7 +647,7 @@ impl Device for OpenRgbDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params("OpenRGB devices take RGB frames"));

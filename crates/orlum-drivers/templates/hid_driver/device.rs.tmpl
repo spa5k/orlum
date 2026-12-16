@@ -13,7 +13,7 @@ use orlum_core::{
 
 use super::DRIVER;
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 // TODO(driver): tune minimum frame interval once measured on real hardware.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
@@ -69,16 +69,6 @@ impl {{STRUCT_PREFIX}}Device {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for {{STRUCT_PREFIX}}Device {
@@ -87,7 +77,7 @@ impl Device for {{STRUCT_PREFIX}}Device {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -103,7 +93,7 @@ impl Device for {{STRUCT_PREFIX}}Device {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         // TODO(driver): encode and send the confirmed color/direct report via `self.transport`,
         // calling `protocol::check_report` before every send.

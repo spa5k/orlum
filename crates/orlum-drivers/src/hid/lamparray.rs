@@ -53,29 +53,24 @@ pub static DETECTOR: LampArrayDetector = LampArrayDetector;
 /// Claims candidates exposing a usage page 0x59 LampArray top-level collection.
 pub struct LampArrayDetector;
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 impl Detector for LampArrayDetector {
     fn name(&self) -> &'static str {
         "lamparray"
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.lamparray_interface().is_some())
+        c.as_hid()
+            .is_some_and(|h| h.lamparray_interface().is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("lamparray: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("lamparray: not a HID candidate"))?;
         open_hid(h)
     }
 }

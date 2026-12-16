@@ -40,7 +40,7 @@ use orlum_core::{
 use super::descriptor::{ReportDescriptor, ReportKind};
 use super::{HidCandidate, HidInterface};
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len};
+use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 use layout::KeyboardModel;
 use session::BatteryReading;
 
@@ -87,14 +87,6 @@ pub static DETECTOR: ByRelayDetector = ByRelayDetector;
 /// Claims known BY 2.4 GHz receiver candidates whose `ff02:0002` collection declares 20-byte
 /// input and output report `0x13`.
 pub struct ByRelayDetector;
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
 
 /// Whether `(vid, pid)` appears in [`RECEIVERS`].
 pub fn is_known_receiver(vid: u16, pid: u16) -> bool {
@@ -145,17 +137,18 @@ impl Detector for ByRelayDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| is_known_receiver(h.vid, h.pid) && relay_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| is_known_receiver(h.vid, h.pid) && relay_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     /// A keyboard asleep behind the receiver is still a keyboard: which one is unknown
     /// until it answers the model query (the engine remembers that answer).
     fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
-        let h = hid(c)?;
+        let h = c.as_hid()?;
         Some(DeviceInfo {
             id: h.id.clone(),
             kind: DeviceKind::Keyboard,
@@ -175,7 +168,9 @@ impl Detector for ByRelayDetector {
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("by_relay_keyboard: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("by_relay_keyboard: not a HID candidate"))?;
         open_hid(h)
     }
 }
@@ -420,16 +415,6 @@ impl ByRelayDevice {
         })
     }
 
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
-
     #[cfg(test)]
     fn with_test_timings(mut self, retry_wait: Duration, battery_min_interval: Duration) -> Self {
         self.retry_wait = retry_wait;
@@ -444,7 +429,7 @@ impl Device for ByRelayDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -455,7 +440,7 @@ impl Device for ByRelayDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let Some(model) = self.model else {
             return Err(Error::unsupported(format!(
                 "device '{}' ({}) is opened battery-only because its key layout is unknown",
@@ -481,7 +466,7 @@ impl Device for ByRelayDevice {
     }
 
     fn read_properties(&mut self, wanted: &[&str]) -> Result<Vec<(String, ParamValue)>> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let wants_level = wanted.contains(&ids::BATTERY_LEVEL);
         let wants_charging = wanted.contains(&ids::BATTERY_CHARGING);
         if !wants_level && !wants_charging {

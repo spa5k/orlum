@@ -410,10 +410,6 @@ pub(crate) fn caps(per_led: bool, hardware_brightness: bool) -> orlum_core::Caps
     caps
 }
 
-pub(crate) fn closed_error(id: &DeviceId) -> Error {
-    Error::device_io(format!("device '{id}' is closed"))
-}
-
 /// Name of mode `index` after validating `settings` against it.
 pub(crate) fn mode_at(info: &DeviceInfo, index: usize, settings: &ModeSettings) -> Result<String> {
     let mode = info.modes.get(index).ok_or_else(|| {
@@ -426,16 +422,8 @@ pub(crate) fn mode_at(info: &DeviceInfo, index: usize, settings: &ModeSettings) 
     Ok(mode.name.clone())
 }
 
-fn smbus_candidate(c: &Candidate) -> Option<&SmbusCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Smbus(s) => Some(s),
-        _ => None,
-    }
-}
-
 fn candidate_for<'a>(c: &'a Candidate, driver: &str) -> Result<&'a SmbusCandidate> {
-    smbus_candidate(c).ok_or_else(|| {
+    c.as_smbus().ok_or_else(|| {
         Error::unsupported(format!("the {driver} driver only opens smbus candidates"))
     })
 }
@@ -453,10 +441,11 @@ impl Detector for EneDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Ene { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Ene { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
@@ -503,10 +492,11 @@ impl Detector for XtreemDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Xtreem { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Xtreem { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
@@ -533,10 +523,11 @@ impl Detector for FuryDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Fury { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Fury { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;
@@ -581,10 +572,11 @@ impl Detector for CorsairDetector {
         true
     }
     fn matches(&self, c: &Candidate) -> bool {
-        smbus_candidate(c).is_some_and(|s| matches!(s.target, Target::Corsair { .. }))
+        c.as_smbus()
+            .is_some_and(|s| matches!(s.target, Target::Corsair { .. }))
     }
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        smbus_candidate(c).map(|s| s.id.clone())
+        c.as_smbus().map(|s| s.id.clone())
     }
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
         let s = candidate_for(c, self.name())?;

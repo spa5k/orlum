@@ -504,14 +504,6 @@ impl PackDetector {
     }
 }
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 impl Detector for PackDetector {
     fn name(&self) -> &'static str {
         self.pack.id.as_str()
@@ -522,22 +514,22 @@ impl Detector for PackDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| self.pack.find(h).is_some())
+        c.as_hid().is_some_and(|h| self.pack.find(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn known_kind(&self, c: &Candidate) -> Option<DeviceKind> {
-        let (index, _) = self.pack.find(hid(c)?)?;
+        let (index, _) = self.pack.find(c.as_hid()?)?;
         self.pack.devices.get(index).map(|d| d.kind)
     }
 
     /// The pack names the device even before it opens. No zones or properties: those come
     /// from the open device.
     fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
-        let h = hid(c)?;
+        let h = c.as_hid()?;
         let (index, _) = self.pack.find(h)?;
         let d = self.pack.devices.get(index)?;
         Some(DeviceInfo {
@@ -559,7 +551,9 @@ impl Detector for PackDetector {
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("pack driver: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("pack driver: not a HID candidate"))?;
         open_hid(self.pack, h)
     }
 }

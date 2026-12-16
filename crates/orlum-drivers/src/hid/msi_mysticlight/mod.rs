@@ -35,14 +35,6 @@ pub static DETECTOR: MysticLightDetector = MysticLightDetector;
 /// Claims `0db0:0076` candidates that expose the vendor lighting collection.
 pub struct MysticLightDetector;
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 /// The lighting collection: usage page `0xFF00` usage `0x01` ("X870"), else the legacy
 /// `0x0001`/`0x00` collection ("Common"). Other interfaces are never opened.
 pub fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
@@ -62,15 +54,18 @@ impl Detector for MysticLightDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("msi_mysticlight: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("msi_mysticlight: not a HID candidate"))?;
         open_hid(h)
     }
 }

@@ -23,7 +23,7 @@ use orlum_core::{
 
 use super::{HidCandidate, HidInterface};
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len};
+use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 use session::{Battery, Features, Lighting};
 
 /// Driver name.
@@ -43,14 +43,6 @@ pub static DETECTOR: LogitechHidppDetector = LogitechHidppDetector;
 
 /// Claims Logitech candidates with a HID++ long-report collection.
 pub struct LogitechHidppDetector;
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
 
 /// The HID++ long-report collection of `h`, if any.
 pub fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
@@ -98,15 +90,18 @@ impl Detector for LogitechHidppDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.vid == VID && long_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| h.vid == VID && long_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("logitech_hidpp: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("logitech_hidpp: not a HID candidate"))?;
         open_hid(h)
     }
 }
@@ -317,16 +312,6 @@ impl HidppDevice {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for HidppDevice {
@@ -335,7 +320,7 @@ impl Device for HidppDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -346,7 +331,7 @@ impl Device for HidppDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params("HID++ devices take RGB frames"));
@@ -377,7 +362,7 @@ impl Device for HidppDevice {
     }
 
     fn read_properties(&mut self, wanted: &[&str]) -> Result<Vec<(String, ParamValue)>> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mut out = Vec::new();
         let t = self.transport.as_mut();
         let wants = |id: &str| wanted.contains(&id);

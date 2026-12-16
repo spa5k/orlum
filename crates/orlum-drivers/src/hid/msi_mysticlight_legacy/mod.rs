@@ -45,14 +45,6 @@ pub static DETECTOR: LegacyDetector = LegacyDetector;
 /// Claims the legacy Mystic Light controllers; see the module docs.
 pub struct LegacyDetector;
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 /// The collection upstream registers the legacy boards on: usage page `0x0001`, usage `0x00`.
 pub fn legacy_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces
@@ -82,7 +74,7 @@ impl Detector for LegacyDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| {
+        c.as_hid().is_some_and(|h| {
             if legacy_interface(h).is_none() {
                 return false;
             }
@@ -95,12 +87,13 @@ impl Detector for LegacyDetector {
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h =
-            hid(c).ok_or_else(|| Error::internal("msi_mysticlight_legacy: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("msi_mysticlight_legacy: not a HID candidate"))?;
         open_hid(c, h)
     }
 }

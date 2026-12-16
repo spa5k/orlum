@@ -24,7 +24,7 @@ use super::protocol::{
     SetupReport, ZONE_SET1,
 };
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver default LED count of each ARGB header (`JAF`, `JARGB 1..3`), used when nothing is
 /// configured. The per-LED report has a fixed size, so a count above the real strip costs
@@ -154,16 +154,6 @@ impl MysticLightDevice {
         self.last_sent.iter_mut().for_each(|s| *s = None);
         Ok(())
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for MysticLightDevice {
@@ -172,7 +162,7 @@ impl Device for MysticLightDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -185,7 +175,7 @@ impl Device for MysticLightDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(
@@ -212,7 +202,7 @@ impl Device for MysticLightDevice {
     }
 
     fn resize_zone(&mut self, zone: &str, len: usize) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let id = self.info.id.clone();
         let idx = self
             .headers

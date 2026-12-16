@@ -20,9 +20,9 @@ use orlum_core::{
 use super::guard::Guard;
 use super::host::Host;
 use super::probe::corsair_signature;
-use super::{REASON_SIGNATURE_MISMATCH, closed_error, mode_at};
+use super::{REASON_SIGNATURE_MISMATCH, mode_at};
 use crate::i2c::I2cBus;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver name.
 pub const DRIVER: &str = "corsair_vengeance_dram";
@@ -96,9 +96,7 @@ impl Device for CorsairDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        if self.closed {
-            return Err(closed_error(&self.info.id));
-        }
+        ensure_open(self.closed, &self.info.id)?;
         match mode_at(&self.info, index, settings)?.as_str() {
             "Direct" => Ok(()),
             "Static" => self.set_color(settings.colors.first().copied().unwrap_or(Rgb::WHITE)),
@@ -108,9 +106,7 @@ impl Device for CorsairDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        if self.closed {
-            return Err(closed_error(&self.info.id));
-        }
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(
