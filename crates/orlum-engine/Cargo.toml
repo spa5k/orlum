@@ -11,9 +11,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Criterion's options are not the libtest bench harness's: `cargo bench -- <opts>` runs
+# only the criterion benches.
+[lib]
+bench = false
+
 [dependencies]
 orlum-core.workspace = true
 orlum-drivers.workspace = true
+orlum-effects.workspace = true
 orlum-proto.workspace = true
 tracing.workspace = true
 serde.workspace = true
@@ -35,3 +41,10 @@ windows = { workspace = true, features = [
     "Win32_System_RemoteDesktop",
     "Win32_System_Services",
 ] }
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "tick"
+harness = false

@@ -6,6 +6,7 @@ pub mod bench;
 pub mod bridge;
 pub mod config;
 pub mod diagnostics;
+pub mod effect_host;
 mod engine;
 pub mod events;
 mod handler;
@@ -23,6 +24,7 @@ mod worker;
 pub mod zones;
 
 pub use config::{EngineConfig, OnExit, SensorsConfig};
+pub use effect_host::EffectHost;
 pub use engine::{Engine, EngineOptions, HostMode, WAIT_SCAN_BOUND};
 pub use events::{SUBSCRIPTION_CAPACITY, Subscription};
 pub use handler::{WAIT_BOUND, summary_of};

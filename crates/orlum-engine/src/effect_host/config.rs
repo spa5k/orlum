@@ -5,13 +5,10 @@
 use std::sync::Arc;
 
 use orlum_core::DeviceId;
-use orlum_engine::EngineConfig;
 use orlum_proto::types::Warning;
 
-use crate::EffectHost;
-
-/// Default software-effect frame rate.
-pub const DEFAULT_FPS: u32 = 60;
+use super::{DEFAULT_FPS, EffectHost};
+use crate::EngineConfig;
 
 /// Build the effect host from `[effects]`. Invalid values fall back to their defaults and are
 /// reported as `config_invalid` warnings.
@@ -29,8 +26,8 @@ pub fn host_from_config(config: &EngineConfig) -> (Arc<EffectHost>, Vec<Warning>
     if let Some(section) = config.section("effects") {
         match section.get("fps") {
             None => {}
-            Some(v) => match v.as_integer() {
-                Some(n) if (1..=240).contains(&n) => fps = n as u32,
+            Some(v) => match v.as_integer().and_then(|n| u32::try_from(n).ok()) {
+                Some(n) if (1..=240).contains(&n) => fps = n,
                 _ => warn(format!(
                     "[effects] fps must be an integer from 1 to 240; using {DEFAULT_FPS}"
                 )),

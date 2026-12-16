@@ -78,7 +78,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
     config.on_exit = OnExitConfig::default();
 
     // Standalone never installs state persistence: `state.toml` is neither read nor written.
-    let (effects, effect_warnings) = orlum_effects::config::host_from_config(&config);
+    let (effects, effect_warnings) = orlum_engine::effect_host::host_from_config(&config);
     let effect_provider: Arc<dyn EffectProvider> = effects;
     let profiles = ProfileStore::new(paths.profiles_dir());
     let engine = Engine::new(EngineOptions {

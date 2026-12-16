@@ -4,13 +4,13 @@
 //! slice them into 5 device workers of 100 LEDs, and have each worker apply brightness,
 //! encode and write its frame.
 //!
-//! `cargo bench -p orlum-effects --bench tick`
+//! `cargo bench -p orlum-engine --bench tick`
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use orlum_core::OutputFormat;
-use orlum_effects::host::TickBench;
 use orlum_effects::{NormalizedParams, Registry};
 use orlum_engine::bench::{WorkerSlots, strip};
+use orlum_engine::effect_host::TickBench;
 
 const DEVICES: usize = 5;
 const LEDS_EACH: usize = 100;

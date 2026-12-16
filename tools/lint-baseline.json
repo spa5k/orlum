@@ -2,7 +2,6 @@
   "$comment": "Lint ratchet baseline: violations per lint per crate. Counts may only go down. Written by `pwsh tools/lint-ratchet.ps1 -Update`; see docs/linting.md.",
   "lints": {
     "ast-grep/device-event-fields": {
-      "orlum-effects": 1,
       "orlum-engine": 3
     },
     "ast-grep/keep-error-source": {
@@ -39,7 +38,7 @@
       "orlum-client": 1,
       "orlum-core": 6,
       "orlum-drivers": 123,
-      "orlum-effects": 10,
+      "orlum-effects": 8,
       "orlum-engine": 4,
       "orlum-mcp": 1,
       "orlum-proto": 1,
@@ -53,7 +52,7 @@
     "clippy::cast_sign_loss": {
       "orlum-core": 5,
       "orlum-drivers": 19,
-      "orlum-effects": 3,
+      "orlum-effects": 2,
       "orlum-engine": 1,
       "orlum-mcp": 1,
       "orlum-support": 1,
@@ -77,7 +76,7 @@
       "orlum-cli": 19,
       "orlum-core": 28,
       "orlum-drivers": 479,
-      "orlum-effects": 7,
+      "orlum-effects": 6,
       "orlum-engine": 13,
       "orlum-mcp": 1,
       "orlum-proto": 6,
@@ -89,7 +88,6 @@
       "orlum-client": 4,
       "orlum-core": 1,
       "orlum-drivers": 96,
-      "orlum-effects": 5,
       "orlum-engine": 28,
       "orlum-mcp": 8,
       "orlum-proto": 1,
@@ -107,7 +105,6 @@
       "orlum-cli": 6,
       "orlum-core": 1,
       "orlum-drivers": 6,
-      "orlum-effects": 1,
       "orlum-engine": 14,
       "orlum-mcp": 8,
       "orlum-proto": 3,
@@ -150,7 +147,6 @@
       "orlum-engine": 5
     },
     "clippy::unwrap_used": {
-      "orlum-effects": 1,
       "orlum-support": 9
     },
     "unreachable_pub": {
