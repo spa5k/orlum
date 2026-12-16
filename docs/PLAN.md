@@ -472,7 +472,7 @@ built with `rmcp` (the official Rust MCP SDK).
   working *on* Orlum).
 - `docs/agents.md` (how agents *use* Orlum: CLI JSON contract, MCP setup,
   selector grammar, examples).
-- An installable Claude Code skill that wraps the CLI (`packaging/agent-skill/`).
+- Installable agent skills that wrap the CLI (`skills/`, `orlum skill install`).
 
 **Layer 4 (phase 2): agents that help add device support.** See §11.7.
 

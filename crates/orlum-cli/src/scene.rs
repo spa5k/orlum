@@ -39,7 +39,7 @@ pub(crate) enum SceneCommand {
 
     /// Switch to a saved scene.
     Load {
-        /// Scene name (the profile name, not the display name).
+        /// Scene name, or its display name in quotes (e.g. "Movie night").
         name: String,
         /// Return without waiting for device writes to finish.
         #[arg(long = "no-wait")]
@@ -332,7 +332,13 @@ async fn starter(client: &Client, force: bool) -> Result<StarterResult> {
             wait_scan: Some(true),
         })
         .await?;
-    if !devices.devices.iter().any(|d| !d.zones.is_empty()) {
+    let lit: BTreeSet<_> = devices
+        .devices
+        .iter()
+        .filter(|d| !d.zones.is_empty())
+        .map(|d| d.id.clone())
+        .collect();
+    if lit.is_empty() {
         return Err(Error::not_found("no lighting devices are connected")
             .with_hint("Connect a lighting device (or run `orlum devices`), then try again."));
     }
@@ -392,7 +398,7 @@ async fn starter(client: &Client, force: bool) -> Result<StarterResult> {
         before
             .devices
             .iter()
-            .filter(|d| d.source.is_none())
+            .filter(|d| d.source.is_none() && lit.contains(&d.id))
             .map(|d| d.id.to_string())
             .collect()
     };

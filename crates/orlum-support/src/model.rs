@@ -121,6 +121,8 @@ pub struct InterfaceInfo {
 pub struct OrlumInfo {
     pub known: bool,
     pub driver: Option<String>,
+    /// The driver's status: `verified` (on by default) or `experimental` (never tested on
+    /// real hardware, and off until it is allowed in `[drivers]` of config.toml).
     pub status: Option<String>,
 }
 

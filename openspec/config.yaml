@@ -340,6 +340,9 @@ context: |
     check|start|import | mark | analyze | bundle | review | report | replay`
   - `orlum dev catalog check|index|resolve | dev new-driver | dev pcap2golden`
     (hidden developer tools; they work on a repository checkout or an asset folder)
+  - `orlum dev pack check|list|show` (hidden; need no checkout)
+  - `orlum skill list|show|install` (agent-ready): the agent skills in `skills/`, built
+    into the binary. `install` takes `--agent claude|codex` or `--dir`, and `--force`.
   - Consent flags: `--yes` as before. Device I/O in `support probe` needs
     `--read-reports --yes`. `support replay` needs `--confirm-device <vid4>:<pid4>`
     and `--accept-risk` as well. A missing consent flag is invalid_params with
@@ -376,7 +379,7 @@ context: |
   - GitHub: .github/ISSUE_TEMPLATE/device-request.yml (existing, extended) and
     capture-submission.yml. Labels: device-request (existing), needs-capture,
     capture-submitted, protocol-notes, driver-wanted, driver-in-progress,
-    legal-review.
+    driver-report (form driver-report.yml), legal-review.
 
   Device support safety rules (binding for add-device-support-kit and for every
   driver written from a submission):

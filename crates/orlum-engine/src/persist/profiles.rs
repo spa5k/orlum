@@ -266,7 +266,7 @@ impl ProfileStore {
 
     /// Save `snapshot` as profile `name` (normalized to lowercase).
     ///
-    /// Fails with `already_exists` (hint `use --force or overwrite:true`) when a profile with
+    /// Fails with `already_exists` when a profile with
     /// that name already exists and `overwrite` is `false`.
     pub fn save(
         &self,
@@ -298,7 +298,7 @@ impl ProfileStore {
         if existed && !overwrite {
             return Err(
                 Error::already_exists(format!("profile '{normalized}' already exists"))
-                    .with_hint("use --force or overwrite:true"),
+                    .with_hint("Pick another name, or replace it: `--force` in the CLI, `overwrite: true` over IPC and MCP."),
             );
         }
 
@@ -333,6 +333,45 @@ impl ProfileStore {
         read_and_parse_profile(&normalized, &path).map(|p| p.snapshot)
     }
 
+    /// The profile `wanted` means: the one with that name, else the only one with that
+    /// display name ("Movie night"), ignoring case. People say the display name, and it is
+    /// what the app shows.
+    pub fn resolve(&self, wanted: &str) -> Result<String> {
+        let by_name = self.profile_path(wanted);
+        if let Ok((name, path)) = &by_name
+            && path.is_file()
+        {
+            return Ok(name.clone());
+        }
+        let folded = wanted.trim().to_lowercase();
+        let found: Vec<String> = self
+            .display_names()
+            .into_iter()
+            .filter(|(_, d)| d.as_ref().is_some_and(|d| d.to_lowercase() == folded))
+            .map(|(name, _)| name)
+            .collect();
+        match (found.as_slice(), by_name) {
+            ([one], _) => Ok(one.clone()),
+            ([], Ok((name, _))) => Err(self.not_found_with_names(&name)),
+            // Not a possible name, so it was meant as a display name: show what there is.
+            ([], Err(e)) => {
+                let missing = self.not_found_with_names(wanted.trim());
+                Err(match missing.hint() {
+                    Some(names) => {
+                        Error::invalid_params(format!("no scene is called '{}'", wanted.trim()))
+                            .with_hint(names.to_owned())
+                    }
+                    None => e,
+                })
+            }
+            (many, _) => Err(Error::invalid_params(format!(
+                "more than one scene is called '{}'",
+                wanted.trim()
+            ))
+            .with_hint(format!("Use the name instead: {}.", many.join(", ")))),
+        }
+    }
+
     /// Display names by profile name, for hints (`evening ("Evening")`).
     pub fn display_names(&self) -> Vec<(String, Option<String>)> {
         self.list()
@@ -349,9 +388,9 @@ impl ProfileStore {
         lock(&self.cache).remove(&normalized);
         match std::fs::remove_file(&path) {
             Ok(()) => Ok(()),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Err(Error::not_found(format!(
-                "profile '{normalized}' not found"
-            ))),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                Err(self.not_found_with_names(&normalized))
+            }
             Err(err) => Err(map_profile_io_error("delete", &normalized, err)),
         }
     }
@@ -448,5 +487,43 @@ fn map_profile_io_error(action: &str, normalized: &str, err: io::Error) -> Error
         Error::permission_denied(msg).with_source(err)
     } else {
         Error::internal(msg).with_source(err)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use orlum_core::ErrorCode;
+
+    #[test]
+    fn a_scene_is_found_by_its_name_or_its_display_name() {
+        let dir = std::env::temp_dir().join(format!("orlum-resolve-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let store = ProfileStore::new(dir.clone());
+        let save = |name: &str, display: &str| {
+            let patch = MetaPatch {
+                display_name: Some(Some(display.to_owned())),
+                ..MetaPatch::default()
+            };
+            store
+                .save_with_meta(name, &DesiredSnapshot::default(), false, &patch)
+                .expect("save");
+        };
+        save("film", "Movie night");
+        save("work", "Desk");
+        save("desk-2", "desk");
+        // A name always wins over another scene's display name.
+        save("late", "Work");
+
+        assert_eq!(store.resolve("film").expect("name"), "film");
+        assert_eq!(store.resolve(" movie NIGHT ").expect("display"), "film");
+        assert_eq!(store.resolve("Work").expect("name first"), "work");
+        let twice = store.resolve("Desk").expect_err("two");
+        assert_eq!(twice.code(), ErrorCode::InvalidParams);
+        assert!(twice.hint().is_some_and(|h| h.contains("desk-2")));
+        let code = |name: &str| store.resolve(name).expect_err("missing").code();
+        assert_eq!(code("party"), ErrorCode::NotFound);
+        assert_eq!(code("../film"), ErrorCode::InvalidParams);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
