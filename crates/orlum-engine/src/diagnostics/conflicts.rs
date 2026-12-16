@@ -24,9 +24,6 @@ use crate::events::lock;
 /// How long a `diagnostics.conflicts` report is reused.
 pub const CACHE_TTL: Duration = Duration::from_secs(5);
 
-/// Command that turns Dynamic Lighting off for the current user.
-pub const FIX_DYNAMIC_LIGHTING: &str = "orlum fix dynamic-lighting --yes";
-
 /// Registry key (under the user's hive) holding the Dynamic Lighting switches (D9,
 /// unverified by a spike).
 pub const LIGHTING_KEY: &str = r"Software\Microsoft\Lighting";
@@ -240,9 +237,9 @@ pub fn dynamic_lighting_state(mode: HostMode) -> DynamicLightingReading {
             }
         };
         let hint = match state {
-            DynamicLightingState::Enabled => Some(format!(
-                "Windows Dynamic Lighting may also control LampArray devices. Run `{FIX_DYNAMIC_LIGHTING}` to turn it off, or turn off \"Use Dynamic Lighting on my devices\" in Settings > Personalization > Dynamic Lighting."
-            )),
+            DynamicLightingState::Enabled => Some(
+                "Windows Dynamic Lighting may also control LampArray devices. To turn it off: Settings > Personalization > Dynamic Lighting > \"Use Dynamic Lighting on my devices\"."
+            .to_owned()),
             DynamicLightingState::Unknown => {
                 Some("the Dynamic Lighting setting could not be read".to_owned())
             }

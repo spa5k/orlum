@@ -93,7 +93,7 @@ Shares the 10-changes-per-second limit with set_color.\n\nAvailable effects:\n",
 }
 
 pub fn load_profile_description() -> String {
-    "Apply a stored lighting profile by name. A profile is what the Orlum app calls a scene. Use it when the user names a saved setup or scene (for example \"gaming\"); pass the profile `name`, not the scene's display name. \
+    "Apply a stored lighting profile by name. A profile is what the Orlum app calls a scene. Use it when the user names a saved setup or scene (for example \"gaming\"); pass its name or its display name (\"Movie night\"). \
 Returns {name, devices: [{id, outcome, code?, message?}]}: devices listed in the profile but not connected are `absent`, devices that cannot take their entry are `skipped`. \
 An unknown name fails with `not_found` and a hint listing the existing profiles, each with its scene display name in parentheses when one is set (for example `evening (\"Evening\")`)."
         .to_owned()

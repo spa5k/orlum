@@ -2,16 +2,43 @@
 
 Thank you for your interest in contributing to Orlum.
 
+## Ways to Contribute
+
+You do not need to write Rust, and you are welcome to let an AI agent do the work.
+
+| You have | You can | Start with |
+| --- | --- | --- |
+| A device that an **experimental** driver covers | Try it and tell us whether it works. Most drivers have never run on the real device, so this helps the most. | The **Driver report** issue form |
+| A device Orlum does not know | Record what the vendor app sends, or just tell us it exists | `orlum support enumerate`, then [docs/device-support](docs/device-support/README.md) |
+| A device that speaks a known protocol | Add a protocol pack: one TOML file | [docs/protocol-packs.md](docs/protocol-packs.md) |
+| A bug or an idea | Open an issue, or a pull request with a test | [Workflow](#workflow) |
+
+## Contributing With an AI Agent
+
+- **You use Orlum and want your device to work:** run `orlum skill install --agent claude` (or
+  `codex`), start a new session and ask your agent to add your device. The `orlum-add-device`
+  skill takes it from there. Anything risky, elevated or public stays your decision.
+- **You work in this repository:** agents read [AGENTS.md](AGENTS.md) (the binding rules) and
+  the `orlum-contribute` skill in `.claude/skills/` and `.agents/skills/`.
+- Work written by an agent is held to the same rules as any other, and you answer for it. Say
+  in the pull request that an agent wrote it, what you checked yourself and what nobody tested.
+
 ## Development Setup
 
 - **OS:** Windows 11 for the full workspace build (portable crates also build on Linux).
 - **Rust:** Install via [rustup](https://rustup.rs/). `rust-toolchain.toml` selects the stable toolchain with `rustfmt` and `clippy` automatically.
-- **Tools:** PowerShell 7 (`pwsh`) for the SPDX check, and `cargo-deny` (`cargo install cargo-deny`) to run dependency checks locally.
+- **Tools:** PowerShell 7 (`pwsh`), `cargo-deny` (`cargo install cargo-deny`) and [ast-grep](https://ast-grep.github.io/) (`cargo install ast-grep`).
+- **Windows app:** the .NET 10 SDK and Visual Studio Build Tools with the Windows SDK.
 
 ## Workflow
 
-1. **Plan with OpenSpec.** Non-trivial changes are proposed and tracked under `openspec/changes/<name>/` (`proposal.md`, `design.md`, `specs/`, `tasks.md`). Shared crate names, IPC contracts, error codes, paths, and conventions live in `openspec/config.yaml` (see also [AGENTS.md](AGENTS.md)).
-2. **Develop with virtual devices.** To test without physical hardware, enable virtual devices with `[virtual] enabled = true` in `config.toml` or run `orlumd run --virtual`.
+1. **Plan with OpenSpec.** New behaviour is proposed and tracked under `openspec/changes/<name>/` (`proposal.md`, `design.md`, `specs/`, `tasks.md`). Shared crate names, IPC contracts, error codes, paths, and conventions live in `openspec/config.yaml` (see also [AGENTS.md](AGENTS.md)). A bug fix, a protocol pack or a docs fix does not need one.
+2. **Develop with virtual devices.** A named instance has its own pipe and data folder and sees only virtual devices, so it runs beside an installed Orlum and never touches your hardware:
+   ```pwsh
+   $env:ORLUM_HOME = "$env:TEMP\orlum-dev"; $env:ORLUM_INSTANCE = "dev"
+   cargo run -p orlumd -- run --virtual     # terminal 1
+   cargo run -p orlum-cli -- devices        # terminal 2, same two variables
+   ```
 3. **Run the CI checks locally** before opening a pull request:
    ```pwsh
    cargo fmt --all --check
@@ -19,7 +46,11 @@ Thank you for your interest in contributing to Orlum.
    cargo test --workspace
    cargo deny check
    pwsh tools/check-spdx.ps1
+   ast-grep test --skip-snapshot-tests
+   ast-grep scan
+   pwsh tools/lint-ratchet.ps1
    ```
+   For a change to the Windows app, also `dotnet build ui/windows/Orlum.sln` and `dotnet test ui/windows/Orlum.sln`. The lint policy is in [docs/linting.md](docs/linting.md).
 4. **Open a pull request** against `main`. Both the `windows` and `portable` CI jobs must pass.
 
 ## Licensing
@@ -79,10 +110,11 @@ one. A device with properties and no zones is treated as a non-lighting device.
 
 ## Requesting Support for a New Device
 
-To request support for an RGB device, open a **Device support request** issue using the repository issue form (`.github/ISSUE_TEMPLATE/device-request.yml`) and provide:
+First see what Orlum says about it. This sends nothing to any device:
 
-- Vendor and model name
-- USB Vendor ID (VID) and Product ID (PID) in 4-digit hex (required)
-- Output of `orlum --json devices`
-- Whether OpenRGB already supports the device
-- Optional: a Wireshark/USBPcap capture of the vendor software changing colors or modes, or links to protocol documentation
+```pwsh
+orlum support enumerate
+```
+
+- **A driver name marked `experimental`:** support exists and is off. Turn it on as described in [docs/supported-devices.md](docs/supported-devices.md), then send a **Driver report**.
+- **`no`:** open a **Device support request**. A recording of the vendor app helps most; [docs/device-support](docs/device-support/README.md) shows how to make one that holds no personal data.

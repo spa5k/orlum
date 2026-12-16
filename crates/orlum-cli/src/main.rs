@@ -13,6 +13,7 @@ mod hue;
 mod output;
 mod prop;
 mod scene;
+mod skill;
 mod standalone;
 mod support;
 mod zone;
@@ -92,6 +93,11 @@ fn argument_error(err: clap::Error) -> ExitCode {
 
 /// Condense clap's rendered error into one `usage` message plus a hint.
 fn usage_error(err: &clap::Error) -> Error {
+    // `orlum fix` without a subcommand: clap renders the help instead of an error.
+    if err.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand {
+        return Error::usage("a subcommand is missing")
+            .with_hint("Run the command with `--help` to list its subcommands.");
+    }
     let plain = strip_ansi(&err.render().to_string());
     let mut message = String::new();
     let mut tips: Vec<String> = Vec::new();

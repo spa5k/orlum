@@ -49,7 +49,9 @@ Every command accepts these flags (before or after the subcommand):
 | `bridge run [--allow-elevated]` | Run the SDK bridge host in this Windows session until stopped (see [SDK bridges](#sdk-bridges)) |
 | `bridge status` | The bridge host, and the state of every bridge and its devices |
 | `bridge autostart enable\|disable\|status` | Start the bridge host at every sign-in of the current user (one per-user Run value; no elevation) |
-| `fix dynamic-lighting [--yes]` | Turn off Windows Dynamic Lighting for the current user |
+| `fix dynamic-lighting [--yes]` | Show how to turn off Windows Dynamic Lighting (see [below](#windows-dynamic-lighting)) |
+| `skill list\|show <name>` | The agent skills built into this version |
+| `skill install [<name>] --agent claude\|codex \| --dir DIR [--force]` | Copy the skills to your AI agent's skills folder (see [agents.md](agents.md#agent-skills)). A file that is there and differs gives exit 9 unless `--force` is given |
 
 ## JSON output
 
@@ -193,7 +195,7 @@ as the `profile` forms.
 | Command | Effect |
 | --- | --- |
 | `scene list` | List scenes: display name, name, `*` on the current scene, lights on or off |
-| `scene load <name>` | Switch to a scene (same as `profile load`) |
+| `scene load <name>` | Switch to a scene by name or display name (same as `profile load`) |
 | `scene save <name> [--force] [--selector S] [--display-name T] [--icon ID] [--order N]` | Save the current lighting as a scene (daemon only) |
 | `scene edit <name> [--display-name T] [--icon ID] [--order N] [--clear FIELD]...` | Change a scene's display name, icon or order |
 | `scene delete <name>` | Delete a scene (same as `profile delete`) |
@@ -471,7 +473,7 @@ offers.
 | `device_skipped` | mutation commands | A device matched by a broad selector does not support the change |
 | `keepalive_required` | standalone mutations | The device may revert when the command exits |
 | `vendor_software_running` | `devices` | Another RGB application (for example iCUE or SignalRGB) is running |
-| `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names `orlum fix dynamic-lighting --yes` |
+| `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names the Windows setting |
 | `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
 | `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is not allowed in `[drivers]`; the hint names the lines to add |
 | `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
@@ -515,7 +517,7 @@ See [docs/device-support/README.md](device-support/README.md) for the user guide
 
 | Command | Level | Effect |
 | --- | --- | --- |
-| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
+| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices with the Orlum driver that matches and its status (`experimental` drivers are off until allowed in `[drivers]`), or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
 | `support probe [<device> \| --vid H --pid H] [--session S] --read-reports --yes` | 1 Read | Issue read-only HID `GET_FEATURE` / `GET_INPUT` for declared report IDs only, once each, ≤ 10/s; saves `probe.json` |
 | `support session start [<device> \| --vid H --pid H] [--name SLUG]` | 0 Passive | Create a session folder with `session.json` (random per-session redaction salt) and redacted `enumerate.json` |
 | `support session list` | 0 Passive | List local support sessions and their status |
@@ -532,10 +534,13 @@ See [docs/device-support/README.md](device-support/README.md) for the user guide
 
 ### Hidden `dev` commands (contributors)
 
-`orlum dev` is hidden from top-level `--help` and operates on a repository checkout:
+`orlum dev` is hidden from top-level `--help`. Most of it operates on a repository checkout:
 
 | Command | Effect |
 | --- | --- |
+| `dev pack check [<path>]` | Validate protocol pack files and compare their `[[example]]` vectors (see [protocol-packs.md](protocol-packs.md)); works anywhere |
+| `dev pack list` | The protocol packs built into this version, with every `vid:pid` they cover; works anywhere |
+| `dev pack show <id>` | Print a built-in pack, as a starting point for a similar one; works anywhere |
 | `dev pcap2golden <session> --out <dir> [--force]` | Export one `orlum.golden.v1` file per `normal` mark (skips `save`/`firmware` marks with warnings; refuses traversal or overwrite without `--force`) |
 | `dev new-driver <name> --from <session> --repo <checkout> [--force]` | Scaffold a draft HID driver under `crates/orlum-drivers/src/hid/<name>/` and `docs/protocols/<vendor>-<model>.md` with SPDX headers, `// CANDIDATE:` markers, `unsupported` status, and `HID_DETECTORS` untouched |
 

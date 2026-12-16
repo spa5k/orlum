@@ -91,7 +91,7 @@ impl ProfilesHandler {
     }
 
     fn handle_load(&self, client: &ClientInfo, p: ProfilesLoadParams) -> Result<Response> {
-        let normalized = normalize_name(&p.name)?;
+        let normalized = self.store.resolve(&p.name)?;
         let mut entries = self.store.load(&normalized)?;
 
         let has_effects = entries

@@ -33,6 +33,8 @@ Check a pack with:
 orlum dev pack check                       # every *.toml under assets/protocols
 orlum dev pack check path\to\my_pack.toml  # one file
 orlum dev pack check path\to\folder        # every *.toml under a folder
+orlum dev pack list                       # the packs built into this version
+orlum dev pack show corsair_mm800         # one of them, as a starting point for yours
 ```
 
 It prints one line per pack (id, status, device count, example count, file) or one
@@ -53,8 +55,9 @@ The format is deliberately small, and the validator enforces these rules:
   2048 LEDs. Frames are sent at most every `min_frame_interval_ms`.
 - Properties are read-only.
 - Unknown keys are errors, so a typo cannot silently change what is sent.
-- Every pack must carry `[[example]]` vectors that `orlum dev pack check` (and the test
-  suite, for repository packs) compares byte for byte.
+- Every pack with `[direct]` or `[[mode]]` must carry `[[example]]` vectors that
+  `orlum dev pack check` (and the test suite, for repository packs) compares byte for byte. A
+  user pack goes through the same check when it loads and is rejected if it fails.
 - New packs start as `status = "experimental"`. Only a maintainer who has tested the pack on
   the hardware changes it to `verified`.
 
@@ -120,7 +123,7 @@ A pack needs at least one of `[direct]`, `[[mode]]` or `[[property]]`.
 | --- | --- | --- | --- |
 | `schema` | int | yes | Must be `1`. |
 | `id` | string | yes | Driver name; `[a-z][a-z0-9_]*`, at most 40 characters. |
-| `name`, `vendor`, `notes` | string | yes | Non-empty. `notes` names the protocol notes file. |
+| `name`, `vendor`, `notes` | string | yes | Non-empty. `notes` names the protocol notes file; in a user pack, any pointer to the source (a link, a capture session id). |
 | `status` | string | yes | `experimental` or `verified`. User packs are always experimental. |
 | `min_frame_interval_ms` | int | no | 10..=10000, default 33. |
 | `keepalive_ms` | int | no | Between `min_frame_interval_ms` and 60000. Resends the last frame even if unchanged. |
@@ -440,25 +443,3 @@ padding byte". Colours use any form `orlum` accepts (`#rrggbb`, `rrggbb`, names)
 Write the expected bytes from the protocol notes or a capture, **not** by copying what the
 renderer produces; the point of an example is to catch a pack that says something other than
 what the device expects.
-
-## Additions to design D3
-
-The format follows the add-broad-device-support design (D3), with these additions:
-
-- `reply.report_id` in packet replies and property replies.
-- `direction` in `[[example]]`, and the `direction` mode variable (an index into the mode's
-  `directions`).
-- Mode colour variables `c<N>.r|g|b` count from 0.
-- `direct.commit_scope` (`frame` or `zone`) and `direct.by_row`.
-- `pad` on templates.
-- `direct.max_sum` (add-native-drivers-round-3, design D2).
-- RGB565 colour tokens `rgb565le[:N]` and `rgb565be[:N]` (add-native-drivers-round-3, D2).
-- Per-LED entries: `direct.entry`, `direct.entry_pad` and the `entries[:N]` token, with the
-  entry variables `index`, `wire` and `slot` (add-native-drivers-round-3, D2).
-- Zone `wire` tables (an LED index remap): entry ids, or a wire frame for dense colour tokens
-  (add-native-drivers-round-3, D2).
-- `direct.first_chunk` and `direct.first_packet` (add-native-drivers-round-3, D2).
-- The `color_bytes:OFF:LEN` token (add-native-drivers-round-3, D2).
-- Colour tokens are allowed only in `direct.packet` (and `direct.first_packet`), a checksum
-  may not cover its own byte, and params may not shadow built-in variables (`index`, `wire`
-  and `slot` included).

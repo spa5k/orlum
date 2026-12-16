@@ -148,10 +148,13 @@ pub(crate) enum Command {
     /// without a daemon).
     Mcp,
 
+    /// Install the Orlum skills for your AI agent (Claude Code, Codex, ...).
+    Skill(crate::skill::SkillArgs),
+
     /// Collect descriptors, labelled captures, and redacted support bundles for unsupported devices.
     Support(crate::support::SupportArgs),
 
-    /// Hidden developer tools for contributors (`dev catalog`, `dev pcap2golden`, `dev new-driver`).
+    /// Hidden developer tools (`dev pack`, `dev catalog`, `dev pcap2golden`, `dev new-driver`).
     #[command(hide = true)]
     Dev(crate::dev::DevArgs),
 

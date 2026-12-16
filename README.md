@@ -212,6 +212,12 @@ claude mcp add orlum -- orlum mcp
 orlum --json color kind:keyboard 2700k --brightness 0.5
 ```
 
+Orlum also carries skills for your agent: one to control your lights, one to get a device working that Orlum does not light yet. Install them once, then just ask:
+
+```pwsh
+orlum skill install --agent claude     # or: --agent codex, --dir <skills folder>
+```
+
 See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examples.
 
 ## Supported hardware
@@ -240,6 +246,8 @@ See [docs/supported-devices.md](docs/supported-devices.md) for details, conflict
 When Windows Dynamic Lighting is enabled, `orlum devices` emits a `dynamic_lighting_enabled` warning. Running `orlum fix dynamic-lighting --yes` currently leaves registry settings unchanged, prints the exact manual Settings steps (`Settings > Personalization > Dynamic Lighting > turn off 'Use Dynamic Lighting on my devices'`), and exits `8` (`unsupported`) while automatic registry writes await verification.
 
 ## Help us support your device
+
+Does an experimental driver cover your device? Try it and send a **Driver report**: most of them have never run on the real hardware. [CONTRIBUTING.md](CONTRIBUTING.md) lists the other ways to help, with or without an AI agent.
 
 Own an unsupported keyboard, mouse, headset, or RGB controller? Use the built-in **device support kit** — by hand or guided by your own AI coding agent — to gather redacted descriptors and optional vendor-app captures safely on your machine:
 
