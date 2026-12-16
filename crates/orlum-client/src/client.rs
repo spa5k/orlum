@@ -12,7 +12,7 @@ use orlum_proto::types::{
     ClientInfo, ClientKind, ConflictsParams, ConflictsResult, DevicesGetParams, DevicesGetResult,
     DevicesListParams, DevicesListResult, DevicesRescanParams, DevicesRescanResult,
     EffectsListParams, EffectsListResult, HelloResult, HueBridgesResult, HueDiscoverParams,
-    HueForarParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
+    HueForgetParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
     Notification, OffParams, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
     ProfilesListResult, ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult,
     PropertiesGetParams, PropertiesGetResult, PropertiesSetParams, Request, SetColorParams,
@@ -237,7 +237,7 @@ impl Client {
 
     /// `hue.forget`: remove the stored key of a paired bridge.
     pub async fn hue_forget(&self, bridge_id: &str) -> Result<HueForgetResult> {
-        self.call(Request::HueForget(HueForarParams {
+        self.call(Request::HueForget(HueForgetParams {
             bridge_id: bridge_id.to_owned(),
         }))
         .await

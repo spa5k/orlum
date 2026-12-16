@@ -955,7 +955,7 @@ pub struct HueListParams {}
 
 /// Parameters for `hue.forget`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HueForarParams {
+pub struct HueForgetParams {
     pub bridge_id: String,
 }
 
@@ -1089,7 +1089,7 @@ pub enum Request {
     #[serde(rename = "hue.list")]
     HueList(HueListParams),
     #[serde(rename = "hue.forget")]
-    HueForget(HueForarParams),
+    HueForget(HueForgetParams),
     #[serde(rename = "bridge.config")]
     BridgeConfig(crate::bridge::BridgeConfigParams),
     #[serde(rename = "bridge.attach")]
@@ -1334,14 +1334,14 @@ mod hue_tests {
             serde_json::json!({})
         );
         assert_eq!(
-            serde_json::to_value(HueForarParams {
+            serde_json::to_value(HueForgetParams {
                 bridge_id: "001788fffe123456".to_owned()
             })
             .expect("params"),
             serde_json::json!({ "bridge_id": "001788fffe123456" })
         );
         assert!(
-            serde_json::from_str::<HueForarParams>("{}").is_err(),
+            serde_json::from_str::<HueForgetParams>("{}").is_err(),
             "bridge_id is required"
         );
     }
@@ -1446,7 +1446,7 @@ mod hue_tests {
             ),
             (
                 "hue.forget",
-                Request::HueForget(HueForarParams {
+                Request::HueForget(HueForgetParams {
                     bridge_id: "001788fffe123456".to_owned(),
                 }),
                 serde_json::json!({ "bridge_id": "001788fffe123456" }),
