@@ -104,7 +104,6 @@ fn unsupported(message: String, hint: impl Into<String>) -> Error {
         .with_hint(hint)
 }
 
-#[cfg(windows)]
 fn open_hid(c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
     use crate::hid::descriptor::ReportDescriptor;
     use msi_mysticlight::protocol::Variant;
@@ -115,8 +114,7 @@ fn open_hid(c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
             "the legacy Mystic Light controllers use HID usage page 0x0001 usage 0x00",
         )
     })?;
-    let what = format!("Mystic Light interface of {}", h.id);
-    let transport = crate::hid::transport::open_interface(&iface.path, &what)?;
+    let transport = super::open_device(h, iface, "Mystic Light")?;
     let variant =
         Variant::from_descriptor(&ReportDescriptor::parse(&transport.report_descriptor()?));
     let layout = match variant {
@@ -177,12 +175,4 @@ fn open_hid(c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
         "MSI Mystic Light (legacy) opened (read-only)"
     );
     Ok(Box::new(dev))
-}
-
-#[cfg(not(windows))]
-fn open_hid(_c: &Candidate, h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "MSI Mystic Light is only supported on Windows",
-    ))
 }

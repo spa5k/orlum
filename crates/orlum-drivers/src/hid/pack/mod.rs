@@ -558,7 +558,6 @@ impl Detector for PackDetector {
     }
 }
 
-#[cfg(windows)]
 fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
     let (index, iface) = pack.find(h).ok_or_else(|| {
         Error::unsupported(format!(
@@ -567,8 +566,7 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
         ))
         .with_reason("unsupported")
     })?;
-    let what = format!("'{}' interface of {}", pack.id, h.id);
-    let transport = crate::hid::transport::open_interface(&iface.path, &what)?;
+    let transport = super::open_device(h, iface, &format!("'{}'", pack.id))?;
     let outputs = match transport.report_descriptor() {
         Ok(bytes) => {
             let desc = super::descriptor::ReportDescriptor::parse(&bytes);
@@ -605,19 +603,6 @@ fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
         "protocol pack device opened"
     );
     Ok(Box::new(dev))
-}
-
-#[cfg(not(windows))]
-fn open_hid(pack: &'static Pack, h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported")
-    .with_hint(format!(
-        "the '{}' protocol pack is only supported on Windows",
-        pack.id
-    )))
 }
 
 /// Build a detector table: code detectors, then one [`PackDetector`] per pack in id order

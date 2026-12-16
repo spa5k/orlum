@@ -175,7 +175,6 @@ impl Detector for ByRelayDetector {
     }
 }
 
-#[cfg(windows)]
 fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
     let iface = relay_interface(h).ok_or_else(|| {
         Error::unsupported(format!(
@@ -184,8 +183,7 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
         ))
         .with_reason("unsupported")
     })?;
-    let what = format!("BY relay interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
+    let transport = super::open_device(h, iface, "BY relay")?;
     let desc_bytes = transport.report_descriptor().map_err(|e| {
         Error::unsupported(format!(
             "{}: could not read HID report descriptor ({})",
@@ -201,15 +199,6 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
     check_descriptor(&desc, &h.id)?;
     let device = ByRelayDevice::open(Box::new(transport), &Meta::from_candidate(h))?;
     Ok(Box::new(device))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported"))
 }
 
 /// Enumeration metadata used to build a [`ByRelayDevice`].
