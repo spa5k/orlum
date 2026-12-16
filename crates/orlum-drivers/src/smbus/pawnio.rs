@@ -47,7 +47,7 @@ use super::backend::{
 use super::guard::WritePolicy;
 use super::host::{Host, HostInfo, host_allowed};
 use super::xfer::{self, BlockLayout};
-use super::{Backend, PAWNIO_URL, REASON_PAWNIO_MISSING, REASON_PAWNIO_MODULES_MISSING};
+use super::{Backend, PAWNIO_URL};
 
 /// Module file of the Intel PCH SMBus host (`i2c-i801` equivalent).
 pub const MODULE_I801: &str = "SmbusI801.bin";
@@ -80,7 +80,7 @@ type FnClose = unsafe extern "system" fn(*mut c_void) -> i32;
 
 fn missing(message: impl Into<String>, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
-        .with_reason(REASON_PAWNIO_MISSING)
+        .with_reason(orlum_core::reason::PAWNIO_MISSING)
         .with_hint(hint)
 }
 
@@ -157,18 +157,18 @@ pub fn is_elevated() -> bool {
 }
 
 /// A module file found on disk (read and hashed, never loaded by [`status`]).
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ModuleFile {
     pub name: String,
     pub path: PathBuf,
     /// SHA-256 (lowercase hex), or the read error.
-    pub sha256: std::result::Result<String, String>,
+    pub sha256: Result<String>,
     /// The allow-list entry, when the hash is a verified build.
     pub known: Option<&'static KnownModule>,
 }
 
 /// What is installed and found, without loading anything (for the probe example and hints).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct PawnIoStatus {
     /// Folder holding `PawnIOLib.dll`.
     pub install_dir: Option<PathBuf>,
@@ -205,9 +205,7 @@ pub fn status(extra_module_dirs: &[PathBuf]) -> PawnIoStatus {
         .iter()
         .filter_map(|name| {
             let path = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file())?;
-            let sha256 = read_module(&path)
-                .map(|b| backend::sha256_hex(&b))
-                .map_err(|e| e.to_string());
+            let sha256 = read_module(&path).map(|b| backend::sha256_hex(&b));
             let known = sha256
                 .as_ref()
                 .ok()
@@ -420,9 +418,8 @@ impl SmbusMutex {
     fn open() -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; default security attributes.
         let h = unsafe { CreateMutexW(None, false, SMBUS_MUTEX) }.map_err(|e| {
-            Error::permission_denied(format!(
-                "cannot open the SMBus mutex Global\\Access_SMBUS.HTP.Method: {e}"
-            ))
+            Error::permission_denied("cannot open the SMBus mutex Global\\Access_SMBUS.HTP.Method")
+                .with_source(e)
         })?;
         Ok(Self(h))
     }
@@ -441,14 +438,14 @@ impl SystemLock for SmbusMutex {
             Err(Error::device_io(
                 "the SMBus is busy (another program holds Global\\Access_SMBUS.HTP.Method); nothing was sent",
             )
-            .with_reason("busy"))
+            .with_reason(orlum_core::reason::BUSY))
         }
     }
 
     fn release(&self) -> Result<()> {
         // SAFETY: called only by the thread that acquired the mutex (see `ModuleBus`).
         unsafe { ReleaseMutex(self.0) }
-            .map_err(|e| Error::internal(format!("ReleaseMutex failed: {e}")))
+            .map_err(|e| Error::internal("ReleaseMutex failed").with_source(e))
     }
 }
 
@@ -465,7 +462,7 @@ type PawnIoBus = ModuleBus<Executor, SmbusMutex>;
 /// Load a module blob, refusing anything implausibly large.
 fn read_module(path: &Path) -> Result<Vec<u8>> {
     let len = std::fs::metadata(path)
-        .map_err(|e| Error::unsupported(format!("cannot read {}: {e}", path.display())))?
+        .map_err(|e| Error::unsupported(format!("cannot read {}", path.display())).with_source(e))?
         .len();
     if len == 0 || len > MAX_MODULE_SIZE {
         return Err(Error::unsupported(format!(
@@ -474,7 +471,7 @@ fn read_module(path: &Path) -> Result<Vec<u8>> {
         )));
     }
     std::fs::read(path)
-        .map_err(|e| Error::unsupported(format!("cannot read {}: {e}", path.display())))
+        .map_err(|e| Error::unsupported(format!("cannot read {}", path.display())).with_source(e))
 }
 
 /// Open one module instance and identify its host. No bus traffic: `ioctl_identity` and
@@ -566,7 +563,7 @@ impl Backend for PawnIoBackend {
                 .map(|d| d.display().to_string())
                 .collect();
             return Err(Error::unsupported("the PawnIO SMBus modules were not found")
-                .with_reason(REASON_PAWNIO_MODULES_MISSING)
+                .with_reason(orlum_core::reason::PAWNIO_MODULES_MISSING)
                 .with_hint(format!(
                     "Copy {MODULE_PIIX4} (AMD) and/or {MODULE_I801} (Intel) from the PawnIO.Modules release (https://github.com/namazso/PawnIO.Modules/releases) into one of: {}. Orlum does not download them.",
                     searched.join("; ")
@@ -597,7 +594,7 @@ impl Backend for PawnIoBackend {
         if verified.is_empty() {
             return Err(refused.unwrap_or_else(|| {
                 Error::unsupported("no PawnIO SMBus module could be read")
-                    .with_reason(REASON_PAWNIO_MODULES_MISSING)
+                    .with_reason(orlum_core::reason::PAWNIO_MODULES_MISSING)
             }));
         }
         let lib = Arc::new(Lib::load(&dir)?);

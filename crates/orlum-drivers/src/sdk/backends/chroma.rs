@@ -28,11 +28,11 @@ use orlum_proto::bridge::{BridgeDevice, BridgeState, BridgeZone};
 use serde_json::{Value, json};
 
 use crate::sdk::backend::{BackendOptions, SdkBackend};
-use crate::sdk::endpoint::{LocalHttp, Method, UNREACHABLE, require_loopback};
+use crate::sdk::endpoint::{LocalHttp, Method, require_loopback};
 use crate::sdk::spec;
 
 /// The fixed address of the Chroma REST service ("http://localhost:54235/razer/chromasdk").
-pub const INIT_URL: &str = "http://localhost:54235/razer/chromasdk";
+pub(super) const INIT_URL: &str = "http://localhost:54235/razer/chromasdk";
 
 /// How long `connect` waits for a new session's own endpoint to answer its first
 /// heartbeat (the service may start it after answering the init request).
@@ -233,10 +233,10 @@ fn init_refused(code: i64) -> Error {
     );
     match code {
         RZ_SERVICE_NOT_ACTIVE => Error::device_io(msg)
-            .with_reason("app_not_running")
+            .with_reason(orlum_core::reason::APP_NOT_RUNNING)
             .with_hint(hint(BridgeState::AppNotRunning)),
         RZ_RESOURCE_DISABLED => Error::device_io(msg)
-            .with_reason("sdk_disabled")
+            .with_reason(orlum_core::reason::SDK_DISABLED)
             .with_hint(hint(BridgeState::SdkDisabled)),
         _ => {
             Error::device_io(msg).with_hint("Restart Razer Synapse; the bridge retries on its own.")
@@ -317,11 +317,11 @@ impl Chroma {
         let (status, body) = self
             .call(Method::Post, &self.init_url, Some(&init_body()))
             .map_err(|e| {
-                if e.reason() == Some(UNREACHABLE) {
+                if e.reason() == Some(orlum_core::reason::UNREACHABLE) {
                     Error::device_io(
                         "the Razer Chroma SDK service does not answer on localhost:54235",
                     )
-                    .with_reason("app_not_running")
+                    .with_reason(orlum_core::reason::APP_NOT_RUNNING)
                     .with_hint(
                         "Start Razer Synapse with Chroma (install it from razer.com if it is missing) and keep it running; the bridge retries on its own.",
                     )

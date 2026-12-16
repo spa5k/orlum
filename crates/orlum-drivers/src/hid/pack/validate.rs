@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::Duration;
 
 use orlum_core::{
-    ModeParams, ModeSettings, PropertyGroup, PropertyOption, PropertySpec, PropertyUnit, Rgb,
-    parse_color,
+    ChannelOrder, ModeParams, ModeSettings, PropertyGroup, PropertyOption, PropertySpec,
+    PropertyUnit, Rgb, parse_color,
 };
 
 use super::expr::{Checksum, Expr, Token};
@@ -23,17 +23,17 @@ use super::{
 };
 
 /// Largest zone, in LEDs.
-pub const MAX_ZONE_LEDS: usize = 2048;
+pub(super) const MAX_ZONE_LEDS: usize = 2048;
 /// Largest report, in bytes.
-pub const MAX_REPORT_LEN: usize = 4096;
+pub(super) const MAX_REPORT_LEN: usize = 4096;
 /// Largest `delay_ms`.
-pub const MAX_DELAY_MS: u64 = 100;
+pub(super) const MAX_DELAY_MS: u64 = 100;
 /// Largest reply timeout.
-pub const MAX_TIMEOUT_MS: u64 = 1000;
+pub(super) const MAX_TIMEOUT_MS: u64 = 1000;
 /// Largest `skip`.
-pub const MAX_SKIP: usize = 16;
+pub(super) const MAX_SKIP: usize = 16;
 /// Largest wire id in a zone's `wire` table.
-pub const MAX_WIRE_ID: usize = 4095;
+pub(super) const MAX_WIRE_ID: usize = 4095;
 
 type Problem = (String, String);
 
@@ -42,7 +42,7 @@ fn bad<T>(field: impl Into<String>, message: impl Into<String>) -> Result<T, Pro
 }
 
 /// Parse `text` and validate it. `label` names the file in the problem.
-pub fn parse(label: &str, text: &str, user: bool) -> Result<Pack, PackProblem> {
+pub(super) fn parse(label: &str, text: &str, user: bool) -> Result<Pack, PackProblem> {
     let file: PackFile = toml::from_str(text).map_err(|e| PackProblem {
         file: label.to_owned(),
         field: None,
@@ -253,7 +253,7 @@ fn compile_template(field: &str, p: &PacketDef, allow_colors: bool) -> Result<Te
     }
     let mut tokens = Vec::with_capacity(p.data.len());
     for (i, t) in p.data.iter().enumerate() {
-        let token = Token::parse(t).or_else(|m| bad(format!("{field}.data[{i}]"), m))?;
+        let token = Token::parse(t).or_else(|e| bad(format!("{field}.data[{i}]"), e.message()))?;
         if token.is_color() && !allow_colors {
             return bad(
                 format!("{field}.data[{i}]"),
@@ -350,7 +350,7 @@ fn compile_template(field: &str, p: &PacketDef, allow_colors: bool) -> Result<Te
     }
     let when = match &p.when {
         None => None,
-        Some(w) => Some(Expr::parse(w).or_else(|m| bad(format!("{field}.when"), m))?),
+        Some(w) => Some(Expr::parse(w).or_else(|e| bad(format!("{field}.when"), e.message()))?),
     };
     let t = Template {
         write: p.write,
@@ -767,25 +767,9 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
     let direct = match &f.direct {
         None => None,
         Some(d) => {
-            let mut order = [0usize; 3];
-            let chars: Vec<char> = d.order.chars().collect();
-            let mut used = [false; 3];
-            if chars.len() != 3 {
+            let Some(order) = ChannelOrder::parse(&d.order) else {
                 return bad("direct.order", "must be a permutation of \"rgb\"");
-            }
-            for (i, c) in chars.iter().enumerate() {
-                let ch = match c {
-                    'r' => 0,
-                    'g' => 1,
-                    'b' => 2,
-                    _ => return bad("direct.order", "must be a permutation of \"rgb\""),
-                };
-                if used[ch] {
-                    return bad("direct.order", "must be a permutation of \"rgb\"");
-                }
-                used[ch] = true;
-                order[i] = ch;
-            }
+            };
             if let Some(c) = d.chunk
                 && !(1..=MAX_ZONE_LEDS).contains(&c)
             {
@@ -819,7 +803,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 let mut tokens = Vec::with_capacity(d.entry.len());
                 for (i, t) in d.entry.iter().enumerate() {
                     let f = format!("direct.entry[{i}]");
-                    let token = Token::parse(t).or_else(|m| bad(&f, m))?;
+                    let token = Token::parse(t).or_else(|e| bad(&f, e.message()))?;
                     if !token.fits_entry() {
                         return bad(
                             &f,
@@ -1226,7 +1210,7 @@ fn check_wire(di: usize, dev: &PackDevice, direct: &Direct) -> Result<(), Proble
 }
 
 /// The engine-facing parameter schema of a pack mode.
-pub fn mode_params(m: &Mode) -> ModeParams {
+pub(super) fn mode_params(m: &Mode) -> ModeParams {
     ModeParams {
         speed: m.speed.map(|(a, b)| a..=b),
         brightness: m.brightness.map(|(a, b)| a..=b),

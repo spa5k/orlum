@@ -38,7 +38,7 @@ const fn set2(name: &'static str) -> BoardConfig {
 
 /// All 761-variant boards known upstream. Every entry uses zone-based direct mode
 /// upstream, but the upstream controller always reports per-LED direct support.
-pub static BOARDS: &[BoardConfig] = &[
+pub(crate) static BOARDS: &[BoardConfig] = &[
     set1("MSI MAG X870 TOMAHAWK WIFI (MS-7E51)"),
     set1("MSI MAG B850M MORTAR WIFI (MS-7E61)"),
     set1("MSI MPG B850I EDGE TI WIFI (MS-7E79)"),

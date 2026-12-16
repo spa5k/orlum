@@ -15,28 +15,28 @@ use orlum_core::{
 use serde_json::{Value, json};
 
 use super::http::JsonHttp;
-use super::mdns::host_of;
 use super::{BUS, Found, NetLightCandidate, RateLimiter, Vendor, pick_name, ten_per_second};
 use crate::net::http::normalize_mac;
+use crate::net::mdns::host_of;
 use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "elgato";
 /// HTTP port of the lights API.
-pub const PORT: u16 = 9123;
+pub(crate) const PORT: u16 = 9123;
 /// mDNS service of Elgato lights.
-pub const MDNS_SERVICE: &str = "_elg._tcp.local.";
+pub(crate) const MDNS_SERVICE: &str = "_elg._tcp.local.";
 /// Colour temperature range of the Key Light family, in mireds (about 7000 K to 2900 K).
-pub const MIRED_RANGE: std::ops::RangeInclusive<u16> = 143..=344;
+pub(crate) const MIRED_RANGE: std::ops::RangeInclusive<u16> = 143..=344;
 /// `hardwareBoardType` of the Light Strip.
-pub const BOARD_LIGHT_STRIP: i64 = 70;
+pub(crate) const BOARD_LIGHT_STRIP: i64 = 70;
 /// Minimum interval between frames (at most ten requests per second).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Re-apply interval, so a frame held back by the rate limit is sent later.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 
 /// Which light API a device speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Family {
+pub(crate) enum Family {
     /// White light: brightness and colour temperature.
     KeyLight,
     /// Colour light: hue, saturation and brightness.
@@ -69,7 +69,7 @@ pub(crate) fn from_mdns(r: &ResolvedService) -> Option<Found> {
 }
 
 /// Tell the family from `/elgato/accessory-info` and, as a fallback, the light state.
-pub fn family(accessory: &Value, lights: &Value) -> Family {
+pub(crate) fn family(accessory: &Value, lights: &Value) -> Family {
     let product = accessory["productName"]
         .as_str()
         .unwrap_or_default()
@@ -115,7 +115,7 @@ fn normalized(c: Rgb) -> Option<[f32; 3]> {
 }
 
 /// The mired value in [`MIRED_RANGE`] whose white is nearest to the hue of `c`.
-pub fn nearest_mired(c: Rgb) -> u16 {
+pub(crate) fn nearest_mired(c: Rgb) -> u16 {
     let Some(n) = normalized(c) else {
         return *MIRED_RANGE.start();
     };
@@ -129,7 +129,7 @@ pub fn nearest_mired(c: Rgb) -> u16 {
 }
 
 /// `(hue 0-360, saturation 0-100, brightness 0-100)` of `c`.
-pub fn hsb(c: Rgb) -> (u16, u8, u8) {
+pub(crate) fn hsb(c: Rgb) -> (u16, u8, u8) {
     let (r, g, b) = (f32::from(c.r), f32::from(c.g), f32::from(c.b));
     let max = r.max(g).max(b);
     let min = r.min(g).min(b);
@@ -149,7 +149,7 @@ pub fn hsb(c: Rgb) -> (u16, u8, u8) {
 }
 
 /// The `PUT /elgato/lights` body for `c`, repeated for each of `count` lights.
-pub fn lights_body(family: Family, c: Rgb, count: usize) -> Value {
+pub(crate) fn lights_body(family: Family, c: Rgb, count: usize) -> Value {
     let light = if c == Rgb::BLACK {
         json!({"on": 0})
     } else {
@@ -170,7 +170,7 @@ pub fn lights_body(family: Family, c: Rgb, count: usize) -> Value {
 }
 
 /// One Elgato light.
-pub struct ElgatoDevice {
+pub(crate) struct ElgatoDevice {
     info: DeviceInfo,
     host: String,
     http: Arc<dyn JsonHttp>,
@@ -183,7 +183,7 @@ pub struct ElgatoDevice {
 
 impl ElgatoDevice {
     /// Read the accessory info and the light state, and describe the device.
-    pub fn open(c: &NetLightCandidate, http: Arc<dyn JsonHttp>) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate, http: Arc<dyn JsonHttp>) -> Result<Self> {
         let accessory = http.get(Vendor::Elgato, &c.host, PORT, "/elgato/accessory-info")?;
         let lights = http.get(Vendor::Elgato, &c.host, PORT, "/elgato/lights")?;
         let family = family(&accessory, &lights);
@@ -207,22 +207,20 @@ impl ElgatoDevice {
         caps.direct = true;
         caps.per_led = true;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Elgato".to_owned(),
-            name: pick_name(c, own.as_deref(), "Elgato light"),
-            location: c.host.clone(),
-            serial: str_of("serialNumber").or(mac).or_else(|| c.mac.clone()),
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: product,
-            firmware_version: str_of("firmwareVersion"),
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Elgato",
+            pick_name(c, own.as_deref(), "Elgato light"),
+            c.host.clone(),
+        )
+        .with_serial(str_of("serialNumber").or(mac).or_else(|| c.mac.clone()))
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(product)
+        .with_firmware_version(str_of("firmwareVersion"));
         info.validate()?;
         tracing::info!(
             device_id = %info.id,
@@ -245,7 +243,8 @@ impl ElgatoDevice {
     }
 
     /// The device's light API family.
-    pub fn family(&self) -> Family {
+    #[cfg(test)]
+    pub(crate) fn family(&self) -> Family {
         self.family
     }
 

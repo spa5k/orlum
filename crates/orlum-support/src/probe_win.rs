@@ -17,7 +17,7 @@ use crate::probe::HidProbeBackend;
 
 /// Windows read-only HID probe backend.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct WindowsProbeBackend;
+pub(crate) struct WindowsProbeBackend;
 
 struct ReadOnlyHandle(HANDLE);
 
@@ -49,7 +49,7 @@ impl ReadOnlyHandle {
                 )
             })
         }
-        .map_err(|e| Error::device_io(format!("cannot open HID collection read-only: {e}")))?;
+        .map_err(|e| Error::device_io("cannot open HID collection read-only").with_source(e))?;
         if handle == INVALID_HANDLE_VALUE || handle.is_invalid() {
             return Err(Error::device_io("invalid HID handle"));
         }

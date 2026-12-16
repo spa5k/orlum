@@ -19,18 +19,18 @@ use super::guard::WritePolicy;
 use crate::i2c::{I2cBus, ReadOnly};
 
 /// PCI vendor id of AMD.
-pub const PCI_VENDOR_AMD: u16 = 0x1022;
+pub(crate) const PCI_VENDOR_AMD: u16 = 0x1022;
 /// PCI vendor id of Intel.
-pub const PCI_VENDOR_INTEL: u16 = 0x8086;
+pub(crate) const PCI_VENDOR_INTEL: u16 = 0x8086;
 /// PCI subsystem vendor id of ASUS (Aura motherboard controllers are probed only on
 /// ASUS boards, or when the subsystem id is blank).
-pub const PCI_SUBSYS_ASUS: u16 = 0x1043;
+pub(crate) const PCI_SUBSYS_ASUS: u16 = 0x1043;
 
 /// SMBus host controllers that carry DIMM and motherboard lighting controllers. Any other
 /// host is never bound, so nothing is ever sent on an unknown bus.
 /// Source: OpenRGB `pci_ids/pci_ids.h`, macros `IF_DRAM_SMBUS` and `IF_MOBO_SMBUS` (the
 /// motherboard list adds only "unknown" vendor 0 / 0xFFFF entries, which are not bound here).
-pub const HOST_ALLOW_LIST: &[(u16, u16, &str)] = &[
+pub(crate) const HOST_ALLOW_LIST: &[(u16, u16, &str)] = &[
     (PCI_VENDOR_AMD, 0x790B, "AMD FCH SMBus"),
     (PCI_VENDOR_INTEL, 0x3A30, "Intel ICH10 SMBus"),
     (PCI_VENDOR_INTEL, 0xA123, "Intel Sunrise Point-H SMBus"),
@@ -46,7 +46,7 @@ pub const HOST_ALLOW_LIST: &[(u16, u16, &str)] = &[
 ];
 
 /// The allow-list entry for a host's PCI vendor/device id, if any.
-pub fn host_allowed(vendor: u16, device: u16) -> Option<&'static str> {
+pub(crate) fn host_allowed(vendor: u16, device: u16) -> Option<&'static str> {
     HOST_ALLOW_LIST
         .iter()
         .find(|(v, d, _)| *v == vendor && *d == device)
@@ -86,7 +86,7 @@ impl HostInfo {
 }
 
 /// Sleep hook for inter-transaction delays. Tests replace it so they run instantly.
-pub type Pacer = Arc<dyn Fn(Duration) + Send + Sync>;
+pub(crate) type Pacer = Arc<dyn Fn(Duration) + Send + Sync>;
 
 /// A bound host controller shared by the scan and the devices on it. Every bus access takes
 /// the host lock, so a multi-transaction register operation (pointer write + data) is never

@@ -12,7 +12,7 @@ use clap::{Args, Parser, Subcommand};
     about = "Control RGB lighting devices via the Orlum daemon or in standalone mode.",
     after_long_help = "Standalone mode (--standalone):\n  Runs an in-process engine as the current user using %LOCALAPPDATA%\\Orlum\\\n  (or ORLUM_HOME). It never reads or writes state.toml and skips on-exit\n  behavior. Static colors and hardware modes remain on devices after exit, though\n  a daemon started later will not know about them. Software effects run only while\n  `orlum --standalone effect run` stays running."
 )]
-pub struct Cli {
+pub(crate) struct Cli {
     /// Emit machine-readable orlum.v1 JSON output.
     #[arg(long, global = true)]
     pub json: bool,
@@ -45,7 +45,7 @@ pub struct Cli {
 
 /// Top-level CLI subcommands.
 #[derive(Debug, Subcommand)]
-pub enum Command {
+pub(crate) enum Command {
     /// List lighting devices (waits for the initial scan).
     Devices {
         /// Optional target selector (e.g. `all`, `kind:keyboard`, `name:*kbd*`).
@@ -160,25 +160,25 @@ pub enum Command {
 }
 
 #[derive(Debug, Args)]
-pub struct DaemonArgs {
+pub(crate) struct DaemonArgs {
     #[command(subcommand)]
     pub command: DaemonCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum DaemonCommand {
+pub(crate) enum DaemonCommand {
     /// Show daemon status, connected clients, recent changes, and warnings.
     Status,
 }
 
 #[derive(Debug, Args)]
-pub struct EffectArgs {
+pub(crate) struct EffectArgs {
     #[command(subcommand)]
     pub command: EffectCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum EffectCommand {
+pub(crate) enum EffectCommand {
     /// List available software effects and their parameters.
     List,
 
@@ -215,13 +215,13 @@ pub enum EffectCommand {
 }
 
 #[derive(Debug, Args)]
-pub struct ProfileArgs {
+pub(crate) struct ProfileArgs {
     #[command(subcommand)]
     pub command: ProfileCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum ProfileCommand {
+pub(crate) enum ProfileCommand {
     /// List saved profiles.
     List,
 
@@ -254,13 +254,13 @@ pub enum ProfileCommand {
 }
 
 #[derive(Debug, Args)]
-pub struct FixArgs {
+pub(crate) struct FixArgs {
     #[command(subcommand)]
     pub command: FixCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum FixCommand {
+pub(crate) enum FixCommand {
     /// Turn off Windows Dynamic Lighting for the current user account.
     DynamicLighting {
         /// Confirm modifying Windows Dynamic Lighting settings for your account.

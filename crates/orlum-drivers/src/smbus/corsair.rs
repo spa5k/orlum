@@ -19,28 +19,28 @@ use orlum_core::{
 
 use super::guard::Guard;
 use super::host::Host;
+use super::mode_at;
 use super::probe::corsair_signature;
-use super::{REASON_SIGNATURE_MISMATCH, closed_error, mode_at};
 use crate::i2c::I2cBus;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_vengeance_dram";
+pub(crate) const DRIVER: &str = "corsair_vengeance_dram";
 
-pub const REG_FADE_TIME: u8 = 0xA4;
-pub const REG_MODE: u8 = 0xA6;
-pub const REG_RED: u8 = 0xB0;
-pub const REG_GREEN: u8 = 0xB1;
-pub const REG_BLUE: u8 = 0xB2;
+pub(crate) const REG_FADE_TIME: u8 = 0xA4;
+pub(crate) const REG_MODE: u8 = 0xA6;
+pub(crate) const REG_RED: u8 = 0xB0;
+pub(crate) const REG_GREEN: u8 = 0xB1;
+pub(crate) const REG_BLUE: u8 = 0xB2;
 /// Single-colour mode.
-pub const MODE_SINGLE: u8 = 0x00;
+pub(crate) const MODE_SINGLE: u8 = 0x00;
 
 /// One colour is five transactions; 1 ms between them on a slow bus.
 const WRITE_DELAY: Duration = Duration::from_millis(1);
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Central write check: only the colour registers, fade time 0 and single-colour mode.
-pub fn check_write(reg: u8, val: u8) -> Result<()> {
+pub(crate) fn check_write(reg: u8, val: u8) -> Result<()> {
     let ok = match reg {
         REG_FADE_TIME | REG_MODE => val == 0,
         REG_RED | REG_GREEN | REG_BLUE => true,
@@ -56,7 +56,7 @@ pub fn check_write(reg: u8, val: u8) -> Result<()> {
 }
 
 /// A live Corsair Vengeance RGB module.
-pub struct CorsairDevice {
+pub(crate) struct CorsairDevice {
     info: DeviceInfo,
     host: Arc<Host>,
     addr: u8,
@@ -96,9 +96,7 @@ impl Device for CorsairDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        if self.closed {
-            return Err(closed_error(&self.info.id));
-        }
+        ensure_open(self.closed, &self.info.id)?;
         match mode_at(&self.info, index, settings)?.as_str() {
             "Direct" => Ok(()),
             "Static" => self.set_color(settings.colors.first().copied().unwrap_or(Rgb::WHITE)),
@@ -108,9 +106,7 @@ impl Device for CorsairDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        if self.closed {
-            return Err(closed_error(&self.info.id));
-        }
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(
@@ -127,7 +123,12 @@ impl Device for CorsairDevice {
 }
 
 /// Open the module at `addr` after re-reading its signature.
-pub fn open(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result<CorsairDevice> {
+pub(crate) fn open(
+    host: Arc<Host>,
+    id: DeviceId,
+    addr: u8,
+    location: String,
+) -> Result<CorsairDevice> {
     {
         let mut bus = host.lock();
         let addrs = [addr];
@@ -136,35 +137,30 @@ pub fn open(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result
             return Err(Error::unsupported(format!(
                 "no Corsair Vengeance RGB controller at 0x{addr:02x} any more"
             ))
-            .with_reason(REASON_SIGNATURE_MISMATCH));
+            .with_reason(orlum_core::reason::SIGNATURE_MISMATCH));
         }
     }
-    let info = DeviceInfo {
+    let info = DeviceInfo::new(
         id,
-        kind: DeviceKind::Dram,
-        vendor: "Corsair".into(),
-        name: "Corsair Vengeance RGB".into(),
+        DeviceKind::Dram,
+        "Corsair",
+        "Corsair Vengeance RGB",
         location,
-        serial: None,
-        zones: vec![Zone::single("DRAM")?],
-        modes: vec![
-            ModeInfo::new("Direct", ModeParams::default()),
-            ModeInfo::new("Off", ModeParams::default()),
-            ModeInfo::new(
-                "Static",
-                ModeParams {
-                    colors: 0..=1,
-                    ..ModeParams::default()
-                },
-            ),
-        ],
-        caps: super::caps(false, false),
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: None,
-        firmware_version: None,
-        properties: Vec::new(),
-    };
+    )
+    .with_zones(vec![Zone::single("DRAM")?])
+    .with_modes(vec![
+        ModeInfo::new("Direct", ModeParams::default()),
+        ModeInfo::new("Off", ModeParams::default()),
+        ModeInfo::new(
+            "Static",
+            ModeParams {
+                colors: 0..=1,
+                ..ModeParams::default()
+            },
+        ),
+    ])
+    .with_caps(super::caps(false, false))
+    .with_min_frame_interval(MIN_FRAME_INTERVAL);
     info.validate()?;
     Ok(CorsairDevice {
         info,

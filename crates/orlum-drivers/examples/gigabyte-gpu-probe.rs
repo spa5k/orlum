@@ -90,14 +90,17 @@ fn main() {
             println!("  no I2C transfer: {why}");
         }
         match &g.read {
-            Some(Ok(b)) => println!("  read 0x75 (4 bytes): {}", gigabyte::hex(b)),
+            Some(Ok(b)) => println!(
+                "  read 0x75 (4 bytes): {}",
+                orlum_core::hex::encode_spaced(b)
+            ),
             Some(Err(e)) => println!("  read 0x75 failed: {e}"),
             None => {}
         }
         match &g.handshake {
             Some(Ok(b)) => println!(
                 "  handshake reply: {} ({})",
-                gigabyte::hex(b),
+                orlum_core::hex::encode_spaced(b),
                 if gigabyte::reply_ok(b) {
                     "matches 01 01/02 01 xx"
                 } else {

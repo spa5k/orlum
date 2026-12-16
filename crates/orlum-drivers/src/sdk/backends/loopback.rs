@@ -45,9 +45,12 @@ impl Loopback {
             .create(true)
             .append(true)
             .open(path)
-            .map_err(|e| Error::device_io(format!("cannot open {}: {e}", path.display())))?;
-        writeln!(f, "{line}")
-            .map_err(|e| Error::device_io(format!("cannot write {}: {e}", path.display())))
+            .map_err(|e| {
+                Error::device_io(format!("cannot open {}", path.display())).with_source(e)
+            })?;
+        writeln!(f, "{line}").map_err(|e| {
+            Error::device_io(format!("cannot write {}", path.display())).with_source(e)
+        })
     }
 
     fn device(key: &str) -> Option<BridgeDevice> {

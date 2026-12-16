@@ -1,36 +1,18 @@
 {
   "$comment": "Lint ratchet baseline: violations per lint per crate. Counts may only go down. Written by `pwsh tools/lint-ratchet.ps1 -Update`; see docs/linting.md.",
   "lints": {
-    "ast-grep/device-event-fields": {
-      "orlum-effects": 1,
-      "orlum-engine": 3
-    },
-    "ast-grep/keep-error-source": {
-      "orlum-cli": 13,
-      "orlum-client": 4,
-      "orlum-drivers": 35,
-      "orlum-engine": 2,
-      "orlum-mcp": 1,
-      "orlum-proto": 3,
-      "orlum-support": 42,
-      "orlumd": 19
-    },
     "ast-grep/no-narrowing-len-cast": {
       "orlum-drivers": 16
     },
-    "ast-grep/no-string-error-result": {
-      "orlum-drivers": 22,
-      "orlum-engine": 7
-    },
     "clippy::allow_attributes": {
       "orlum-cli": 10,
-      "orlum-drivers": 33,
+      "orlum-drivers": 22,
       "orlum-engine": 1,
       "orlum-support": 1
     },
     "clippy::allow_attributes_without_reason": {
       "orlum-cli": 10,
-      "orlum-drivers": 33,
+      "orlum-drivers": 22,
       "orlum-engine": 1,
       "orlum-support": 1
     },
@@ -39,7 +21,7 @@
       "orlum-client": 1,
       "orlum-core": 6,
       "orlum-drivers": 123,
-      "orlum-effects": 10,
+      "orlum-effects": 8,
       "orlum-engine": 4,
       "orlum-mcp": 1,
       "orlum-proto": 1,
@@ -53,7 +35,7 @@
     "clippy::cast_sign_loss": {
       "orlum-core": 5,
       "orlum-drivers": 19,
-      "orlum-effects": 3,
+      "orlum-effects": 2,
       "orlum-engine": 1,
       "orlum-mcp": 1,
       "orlum-support": 1,
@@ -76,9 +58,9 @@
     "clippy::indexing_slicing": {
       "orlum-cli": 19,
       "orlum-core": 28,
-      "orlum-drivers": 490,
-      "orlum-effects": 7,
-      "orlum-engine": 14,
+      "orlum-drivers": 479,
+      "orlum-effects": 6,
+      "orlum-engine": 13,
       "orlum-mcp": 1,
       "orlum-proto": 6,
       "orlum-support": 149,
@@ -88,12 +70,11 @@
       "orlum-cli": 153,
       "orlum-client": 4,
       "orlum-core": 1,
-      "orlum-drivers": 101,
-      "orlum-effects": 5,
+      "orlum-drivers": 96,
       "orlum-engine": 28,
       "orlum-mcp": 8,
       "orlum-proto": 1,
-      "orlum-support": 184,
+      "orlum-support": 182,
       "orlumd": 26
     },
     "clippy::multiple_unsafe_ops_per_block": {
@@ -107,15 +88,11 @@
       "orlum-cli": 6,
       "orlum-core": 1,
       "orlum-drivers": 6,
-      "orlum-effects": 1,
       "orlum-engine": 14,
       "orlum-mcp": 8,
-      "orlum-proto": 4,
+      "orlum-proto": 3,
       "orlum-support": 2,
       "orlumd": 1
-    },
-    "clippy::panic": {
-      "orlum-mcp": 2
     },
     "clippy::string_slice": {
       "orlum-cli": 1,
@@ -133,34 +110,14 @@
     },
     "clippy::trivially_copy_pass_by_ref": {
       "orlum-cli": 27,
-      "orlum-drivers": 4,
+      "orlum-drivers": 2,
       "orlum-support": 1,
       "orlumd": 1
-    },
-    "clippy::unnecessary_wraps": {
-      "orlum-cli": 2,
-      "orlum-core": 1,
-      "orlum-drivers": 3,
-      "orlum-engine": 1,
-      "orlum-support": 1
     },
     "clippy::unused_self": {
       "orlum-cli": 5,
       "orlum-drivers": 1,
       "orlum-engine": 5
-    },
-    "clippy::unwrap_used": {
-      "orlum-effects": 1,
-      "orlum-support": 9
-    },
-    "unreachable_pub": {
-      "orlum-cli": 171,
-      "orlum-core": 4,
-      "orlum-drivers": 269,
-      "orlum-engine": 2,
-      "orlum-mcp": 73,
-      "orlum-support": 13,
-      "orlumd": 18
     }
   }
 }

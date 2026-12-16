@@ -24,9 +24,6 @@ use crate::config::EngineConfig;
 use crate::engine::{Engine, HostMode, WAIT_SCAN_BOUND};
 use crate::events::lock;
 
-/// Reason of `bridge.attach` from a client whose kind is not `bridge` (design D2).
-pub const REASON_CLIENT_KIND: &str = "bridge_client_kind";
-
 /// How often the hub checks staleness, the console session and the R3 timers.
 const TICK: Duration = Duration::from_millis(200);
 
@@ -63,6 +60,10 @@ pub(crate) fn setup(
 }
 
 #[cfg(windows)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "other OSes have no console oracle and return None"
+)]
 fn console() -> Option<Box<dyn ConsoleOracle>> {
     Some(Box::new(super::console::WtsConsole))
 }
@@ -99,7 +100,7 @@ impl Engine {
             return Err(Error::invalid_params(
                 "bridge.attach is accepted only from a client of kind 'bridge'",
             )
-            .with_reason(REASON_CLIENT_KIND)
+            .with_reason(orlum_core::reason::BRIDGE_CLIENT_KIND)
             .with_hint("Only `orlum bridge run` attaches a bridge host."));
         }
         let (result, fx) = self.bridge.attach(client.connection, p)?;
@@ -233,14 +234,14 @@ impl Engine {
             }
         }
         if fx.remove_native {
-            let ids: Vec<DeviceId> = self
+            let natives: Vec<(DeviceId, &'static str, &'static str)> = self
                 .read_devices()
-                .keys()
-                .filter(|id| self.bridge.blocks_native(id))
-                .cloned()
+                .iter()
+                .filter(|(id, _)| self.bridge.blocks_native(id))
+                .map(|(id, shared)| (id.clone(), shared.bus, shared.driver))
                 .collect();
-            for id in ids {
-                tracing::info!(device_id = %id, "native device handed to its SDK bridge");
+            for (id, bus, driver) in natives {
+                tracing::info!(device_id = %id, bus, driver, "native device handed to its SDK bridge");
                 self.remove_device(&id);
             }
         }

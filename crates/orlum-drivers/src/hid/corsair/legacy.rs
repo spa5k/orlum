@@ -45,66 +45,66 @@ use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, Error, ModeInfo, ModeParams, ModeSettings, Result, Rgb, Zone,
 };
 
-use super::{VID, direct_caps, find_interface, hid, traffic_lock, unsupported, with_device};
-use crate::hid::{HidCandidate, HidInterface};
+use super::{VID, direct_caps, find_interface, traffic_lock, unsupported, with_device};
+use crate::hid::{HidCandidate, HidInterface, open_device};
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len};
+use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 
 /// Driver name.
-pub const DRIVER: &str = "corsair_legacy";
+pub(crate) const DRIVER: &str = "corsair_legacy";
 /// USB interface of the lighting collection.
-pub const INTERFACE: i32 = 1;
+pub(crate) const INTERFACE: i32 = 1;
 /// Vendor usage page of the legacy lighting collection.
-pub const USAGE_PAGE: u16 = 0xFFC2;
+pub(crate) const USAGE_PAGE: u16 = 0xFFC2;
 /// Vendor usage page of the K55 RGB PRO XT lighting collection.
-pub const USAGE_PAGE_PRO_XT: u16 = 0xFF42;
+pub(crate) const USAGE_PAGE_PRO_XT: u16 = 0xFF42;
 
 /// Report size including the report id byte.
-pub const REPORT_LEN: usize = 65;
+pub(crate) const REPORT_LEN: usize = 65;
 
 /// Write a property.
-pub const CMD_WRITE: u8 = 0x07;
+pub(crate) const CMD_WRITE: u8 = 0x07;
 /// Read a property.
-pub const CMD_READ: u8 = 0x0E;
+pub(crate) const CMD_READ: u8 = 0x0E;
 /// Stream a data packet.
-pub const CMD_STREAM: u8 = 0x7F;
+pub(crate) const CMD_STREAM: u8 = 0x7F;
 
 /// Firmware info (device type, layout, version).
-pub const PROP_FIRMWARE: u8 = 0x01;
+pub(crate) const PROP_FIRMWARE: u8 = 0x01;
 /// Special function control (software or hardware handling).
-pub const PROP_SPECIAL_FUNCTION: u8 = 0x04;
+pub(crate) const PROP_SPECIAL_FUNCTION: u8 = 0x04;
 /// Lighting control.
-pub const PROP_LIGHTING_CONTROL: u8 = 0x05;
+pub(crate) const PROP_LIGHTING_CONTROL: u8 = 0x05;
 /// Mouse colours.
-pub const PROP_MOUSE_COLOR: u8 = 0x22;
+pub(crate) const PROP_MOUSE_COLOR: u8 = 0x22;
 /// K55 three-zone colours.
-pub const PROP_KB_ZONES_COLOR: u8 = 0x25;
+pub(crate) const PROP_KB_ZONES_COLOR: u8 = 0x25;
 /// Commit one streamed 24-bit keyboard colour plane.
-pub const PROP_KB_COLOR_24: u8 = 0x28;
+pub(crate) const PROP_KB_COLOR_24: u8 = 0x28;
 /// Key-input routing.
-pub const PROP_KEY_INPUT: u8 = 0x40;
+pub(crate) const PROP_KEY_INPUT: u8 = 0x40;
 
 /// Software (host) control.
-pub const CONTROL_SOFTWARE: u8 = 0x02;
+pub(crate) const CONTROL_SOFTWARE: u8 = 0x02;
 /// Hardware (onboard) control.
-pub const CONTROL_HARDWARE: u8 = 0x01;
+pub(crate) const CONTROL_HARDWARE: u8 = 0x01;
 
 /// Device type bytes of the firmware info reply.
-pub const TYPE_KEYBOARD: u8 = 0xC0;
-pub const TYPE_MOUSE: u8 = 0xC1;
-pub const TYPE_PAD: u8 = 0xC2;
+pub(crate) const TYPE_KEYBOARD: u8 = 0xC0;
+pub(crate) const TYPE_MOUSE: u8 = 0xC1;
+pub(crate) const TYPE_PAD: u8 = 0xC2;
 /// Physical layout byte of an ISO keyboard.
-pub const LAYOUT_ISO: u8 = 0x01;
+pub(crate) const LAYOUT_ISO: u8 = 0x01;
 
 /// Mouse colour tuples per report.
-pub const MOUSE_IDS: u8 = 15;
+pub(crate) const MOUSE_IDS: u8 = 15;
 /// Keyboard plane slots published in `Keys`.
-pub const KEY_SLOTS: usize = 144;
+pub(crate) const KEY_SLOTS: usize = 144;
 
 /// Bragi write command of the K55 RGB PRO XT.
 const PRO_XT_WRITE: u8 = 0x08;
 /// K55 RGB PRO XT colour bank (slots per plane).
-pub const PRO_XT_SLOTS: usize = 137;
+pub(crate) const PRO_XT_SLOTS: usize = 137;
 const PRO_XT_FIRST_DATA: usize = 12;
 const PRO_XT_NEXT_DATA: usize = 4;
 const PRO_XT_NEXT_REPORTS: usize = 6;
@@ -114,13 +114,13 @@ const FW_TIMEOUT: Duration = Duration::from_millis(1000);
 const FW_RETRY_DELAY: Duration = Duration::from_millis(200);
 
 /// At most 30 frames per second; a keyboard frame is 12 reports.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
 /// The K55 RGB PRO XT drops back to its own effect after about 50 s without a frame
 /// (upstream keep-alive thread); the legacy devices keep their colours.
-pub const PRO_XT_KEEPALIVE: Duration = Duration::from_secs(20);
+pub(crate) const PRO_XT_KEEPALIVE: Duration = Duration::from_secs(20);
 
 /// Plane slots of the K95 Platinum light bar, left to right (upstream LED order).
-pub const LIGHT_BAR_SLOTS: [u8; 19] = [
+pub(crate) const LIGHT_BAR_SLOTS: [u8; 19] = [
     144, 145, 146, 158, 160, 147, 148, 149, 150, 151, 152, 153, 154, 155, 159, 162, 161, 156, 157,
 ];
 
@@ -140,7 +140,7 @@ const SKIP_ISO_K70_MK2: &[u8] = &[
 
 /// Keyboard family (upstream "logical layout").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Board {
+pub(crate) enum Board {
     /// 144-slot planes, no extra set-up.
     Normal,
     /// Three zones, `07 25`.
@@ -157,7 +157,7 @@ pub enum Board {
 
 impl Board {
     /// Whether the open sequence needs special function control and key-input routing.
-    pub fn needs_setup(self) -> bool {
+    pub(crate) fn needs_setup(self) -> bool {
         matches!(
             self,
             Self::K55 | Self::K70Mk2 | Self::K68 | Self::K95Platinum
@@ -165,7 +165,7 @@ impl Board {
     }
 
     /// Bytes per colour plane.
-    pub fn plane_len(self) -> usize {
+    pub(crate) fn plane_len(self) -> usize {
         match self {
             Self::K95 | Self::K95Platinum => 168,
             _ => KEY_SLOTS,
@@ -183,7 +183,7 @@ impl Board {
 
 /// One named LED of a legacy mouse: zone name and wire id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MouseLed {
+pub(crate) struct MouseLed {
     pub name: &'static str,
     pub id: u8,
 }
@@ -194,7 +194,7 @@ const fn led(name: &'static str, id: u8) -> MouseLed {
 
 /// What a device is and which protocol it speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Family {
+pub(crate) enum Family {
     Keyboard(Board),
     /// Named LEDs, or `None` for the 15 anonymous upstream LEDs.
     Mouse(Option<&'static [MouseLed]>),
@@ -204,7 +204,7 @@ pub enum Family {
 
 /// One supported device.
 #[derive(Debug, Clone, Copy)]
-pub struct Row {
+pub(crate) struct Row {
     pub pid: u16,
     pub name: &'static str,
     pub family: Family,
@@ -212,7 +212,7 @@ pub struct Row {
 
 impl Row {
     /// Device kind.
-    pub fn kind(&self) -> DeviceKind {
+    pub(crate) fn kind(&self) -> DeviceKind {
         match self.family {
             Family::Mouse(_) => DeviceKind::Mouse,
             _ => DeviceKind::Keyboard,
@@ -220,7 +220,7 @@ impl Row {
     }
 
     /// Usage page of the lighting collection.
-    pub fn usage_page(&self) -> u16 {
+    pub(crate) fn usage_page(&self) -> u16 {
         match self.family {
             Family::K55ProXt => USAGE_PAGE_PRO_XT,
             _ => USAGE_PAGE,
@@ -228,7 +228,7 @@ impl Row {
     }
 
     /// Zones in frame order.
-    pub fn zones(&self) -> Result<Vec<Zone>> {
+    pub(crate) fn zones(&self) -> Result<Vec<Zone>> {
         match self.family {
             Family::Keyboard(K55) => ["Left", "Middle", "Right"]
                 .into_iter()
@@ -275,7 +275,7 @@ use Board::{K55, K68, K70Mk2, K95, K95Platinum, Normal};
 
 /// Every keyboard and mouse OpenRGB's legacy peripheral detector registers (the MM800
 /// and ST100 are protocol packs), plus the K55 RGB PRO XT.
-pub static DEVICES: &[Row] = &[
+pub(crate) static DEVICES: &[Row] = &[
     kb(0x1B3D, "K55 RGB", K55),
     kb(0x1B17, "K65 RGB", Normal),
     kb(0x1B37, "K65 LUX RGB", Normal),
@@ -319,7 +319,7 @@ pub static DEVICES: &[Row] = &[
 ];
 
 /// The row for a PID.
-pub fn device_row(pid: u16) -> Option<&'static Row> {
+pub(crate) fn device_row(pid: u16) -> Option<&'static Row> {
     DEVICES.iter().find(|r| r.pid == pid)
 }
 
@@ -340,7 +340,7 @@ fn stream(packet: u8, data: &[u8]) -> Vec<u8> {
 
 /// The four key-input routing reports of the K55, K68, K70 MK.2 and K95 Platinum
 /// families: 120 key ids in order, minus the ids the layout skips, each with `0xC0`.
-pub fn key_input_reports(board: Board, layout: u8) -> Vec<Vec<u8>> {
+pub(crate) fn key_input_reports(board: Board, layout: u8) -> Vec<Vec<u8>> {
     let skip = match (layout, board) {
         (LAYOUT_ISO, K70Mk2) => SKIP_ISO_K70_MK2,
         (LAYOUT_ISO, _) => SKIP_ISO,
@@ -367,7 +367,7 @@ pub fn key_input_reports(board: Board, layout: u8) -> Vec<Vec<u8>> {
 
 /// The reports of one keyboard frame: per colour channel, three stream reports and a
 /// commit.
-pub fn keyboard_reports(board: Board, colors: &[Rgb]) -> Vec<Vec<u8>> {
+pub(crate) fn keyboard_reports(board: Board, colors: &[Rgb]) -> Vec<Vec<u8>> {
     let len = board.plane_len();
     let mut planes = [vec![0u8; len], vec![0u8; len], vec![0u8; len]];
     for (i, c) in colors.iter().enumerate() {
@@ -390,17 +390,17 @@ pub fn keyboard_reports(board: Board, colors: &[Rgb]) -> Vec<Vec<u8>> {
 }
 
 /// The K55 zone report (left, middle, right).
-pub fn k55_report(colors: &[Rgb]) -> Vec<u8> {
+pub(crate) fn k55_report(colors: &[Rgb]) -> Vec<u8> {
     let mut r = report(&[CMD_WRITE, PROP_KB_ZONES_COLOR, 0x00, 0x00]);
     for (i, c) in colors.iter().take(3).enumerate() {
-        r[5 + 3 * i..8 + 3 * i].copy_from_slice(&[c.r, c.g, c.b]);
+        r[5 + 3 * i..8 + 3 * i].copy_from_slice(&c.to_array());
     }
     r
 }
 
 /// The mouse report: 15 `<id, R, G, B>` tuples; named LEDs take the frame colours, the
 /// other ids are sent black.
-pub fn mouse_report(leds: Option<&[MouseLed]>, colors: &[Rgb]) -> Vec<u8> {
+pub(crate) fn mouse_report(leds: Option<&[MouseLed]>, colors: &[Rgb]) -> Vec<u8> {
     let mut wire = [Rgb { r: 0, g: 0, b: 0 }; MOUSE_IDS as usize];
     match leds {
         Some(leds) => {
@@ -423,7 +423,7 @@ pub fn mouse_report(leds: Option<&[MouseLed]>, colors: &[Rgb]) -> Vec<u8> {
 }
 
 /// The K55 RGB PRO XT block write: three 137-slot planes.
-pub fn pro_xt_reports(colors: &[Rgb]) -> Vec<Vec<u8>> {
+pub(crate) fn pro_xt_reports(colors: &[Rgb]) -> Vec<Vec<u8>> {
     let mut data = vec![0u8; 3 * PRO_XT_SLOTS];
     for (i, c) in colors.iter().take(PRO_XT_SLOTS).enumerate() {
         data[i] = c.r;
@@ -448,7 +448,7 @@ pub fn pro_xt_reports(colors: &[Rgb]) -> Vec<Vec<u8>> {
 
 /// What the firmware info reply said.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FirmwareInfo {
+pub(crate) struct FirmwareInfo {
     pub device_type: u8,
     pub layout: u8,
     pub version: (u8, u8),
@@ -499,14 +499,14 @@ fn read_firmware(t: &mut dyn Transport) -> Result<FirmwareInfo> {
 
 /// Protocol state of one opened device.
 #[derive(Debug)]
-pub struct Session {
+pub(crate) struct Session {
     pub row: &'static Row,
     pub firmware: Option<FirmwareInfo>,
 }
 
 impl Session {
     /// Run the open sequence: firmware info, then software lighting.
-    pub fn open(t: &mut dyn Transport, row: &'static Row) -> Result<Self> {
+    pub(crate) fn open(t: &mut dyn Transport, row: &'static Row) -> Result<Self> {
         let mut session = Self {
             row,
             firmware: None,
@@ -575,7 +575,7 @@ impl Session {
     }
 
     /// The reports of one frame.
-    pub fn frame_reports(&self, colors: &[Rgb]) -> Vec<Vec<u8>> {
+    pub(crate) fn frame_reports(&self, colors: &[Rgb]) -> Vec<Vec<u8>> {
         match self.row.family {
             Family::Keyboard(K55) => vec![k55_report(colors)],
             Family::Keyboard(board) => keyboard_reports(board, colors),
@@ -585,7 +585,7 @@ impl Session {
     }
 
     /// Send one frame.
-    pub fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
+    pub(crate) fn write_colors(&self, t: &mut dyn Transport, colors: &[Rgb]) -> Result<()> {
         let reports = self.frame_reports(colors);
         let _guard = traffic_lock();
         for r in &reports {
@@ -595,7 +595,7 @@ impl Session {
     }
 
     /// The report that hands lighting back to the device.
-    pub fn hardware_report(family: Family) -> Vec<u8> {
+    pub(crate) fn hardware_report(family: Family) -> Vec<u8> {
         match family {
             Family::K55ProXt => report(&[PRO_XT_WRITE, 0x01, 0x03, 0x00, 0x01]),
             _ => report(&[CMD_WRITE, PROP_SPECIAL_FUNCTION, CONTROL_HARDWARE]),
@@ -603,7 +603,7 @@ impl Session {
     }
 
     /// Hand lighting back to the device.
-    pub fn close(&self, t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn close(&self, t: &mut dyn Transport) -> Result<()> {
         let _guard = traffic_lock();
         t.write(&Self::hardware_report(self.row.family))?;
         Ok(())
@@ -611,14 +611,14 @@ impl Session {
 }
 
 /// The legacy Corsair peripheral detector.
-pub static DETECTOR: LegacyDetector = LegacyDetector;
+pub(crate) static DETECTOR: LegacyDetector = LegacyDetector;
 
 /// Claims table VID:PIDs on interface 1, usage page `0xFFC2` (`0xFF42` for the K55 RGB
 /// PRO XT).
-pub struct LegacyDetector;
+pub(crate) struct LegacyDetector;
 
 /// The lighting collection of `h`, if any.
-pub fn lighting_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn lighting_interface(h: &HidCandidate) -> Option<&HidInterface> {
     let row = device_row(h.pid)?;
     find_interface(h, INTERFACE, row.usage_page(), None)
 }
@@ -633,42 +633,31 @@ impl Detector for LegacyDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.vid == VID && lighting_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| h.vid == VID && lighting_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("corsair_legacy: not a HID candidate"))?;
-        open_hid(h)
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("corsair_legacy: not a HID candidate"))?;
+        let iface = lighting_interface(h).ok_or_else(|| {
+            unsupported(
+                format!("{} has no legacy Corsair lighting collection", h.id),
+                "expected HID interface 1, usage page 0xFFC2 (0xFF42 on the K55 RGB PRO XT)",
+            )
+        })?;
+        let transport = Box::new(open_device(h, iface, "Corsair lighting")?);
+        Ok(Box::new(LegacyDevice::open(transport, h)?))
     }
 }
 
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = lighting_interface(h).ok_or_else(|| {
-        unsupported(
-            format!("{} has no legacy Corsair lighting collection", h.id),
-            "expected HID interface 1, usage page 0xFFC2 (0xFF42 on the K55 RGB PRO XT)",
-        )
-    })?;
-    let transport =
-        super::open_transport(iface, &format!("Corsair lighting interface of {}", h.id))?;
-    Ok(Box::new(LegacyDevice::open(transport, h)?))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "legacy Corsair peripherals are only supported on Windows",
-    ))
-}
-
 /// An opened legacy Corsair keyboard or mouse (or K55 RGB PRO XT).
-pub struct LegacyDevice {
+pub(crate) struct LegacyDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -677,7 +666,7 @@ pub struct LegacyDevice {
 
 impl LegacyDevice {
     /// Run the open sequence on `transport` and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         let row = device_row(h.pid).ok_or_else(|| {
             unsupported(
                 format!("{} is not in the legacy Corsair table", h.id),
@@ -696,24 +685,24 @@ impl LegacyDevice {
                 return Err(e);
             }
         };
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: row.kind(),
-            vendor: "Corsair".into(),
-            name: format!("Corsair {}", row.name),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps: direct_caps(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: matches!(row.family, Family::K55ProXt).then_some(PRO_XT_KEEPALIVE),
-            model: None,
-            firmware_version: session
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            row.kind(),
+            "Corsair",
+            format!("Corsair {}", row.name),
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(direct_caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(matches!(row.family, Family::K55ProXt).then_some(PRO_XT_KEEPALIVE))
+        .with_firmware_version(
+            session
                 .firmware
                 .map(|f| format!("{}.{}", f.version.0, f.version.1)),
-            properties: Vec::new(),
-        };
+        );
         info.validate()?;
         tracing::info!(
             device_id = %h.id,
@@ -730,16 +719,6 @@ impl LegacyDevice {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for LegacyDevice {
@@ -748,7 +727,7 @@ impl Device for LegacyDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -759,7 +738,7 @@ impl Device for LegacyDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(
@@ -803,7 +782,7 @@ impl Drop for LegacyDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hid::corsair::test_util::{Shared, candidate, hid as hid_of};
+    use crate::test_util::{Shared, candidate, hid as hid_of};
 
     fn rgb(r: u8, g: u8, b: u8) -> Rgb {
         Rgb { r, g, b }

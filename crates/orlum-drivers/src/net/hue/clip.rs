@@ -22,26 +22,25 @@ use std::time::{Duration, Instant};
 use orlum_core::{Error, Result};
 use serde_json::Value;
 
-use super::REASON_NO_BRIDGE;
 use super::dtls::DtlsConfig;
 use super::keystore::Secret;
 use crate::net::lights::lock;
 
 /// Timeout of each request.
-pub const HTTP_TIMEOUT: Duration = Duration::from_secs(3);
+pub(super) const HTTP_TIMEOUT: Duration = Duration::from_secs(3);
 /// Requests per second per bridge.
-pub const RATE_PER_SECOND: f64 = 10.0;
+pub(super) const RATE_PER_SECOND: f64 = 10.0;
 /// Bucket size.
-pub const BURST: f64 = 10.0;
+pub(super) const BURST: f64 = 10.0;
 /// Longest wait for a token before a request fails with `rate_limited`.
-pub const MAX_TOKEN_WAIT: Duration = Duration::from_secs(2);
+pub(super) const MAX_TOKEN_WAIT: Duration = Duration::from_secs(2);
 /// UDP port of Entertainment streaming.
-pub const STREAM_PORT: u16 = 2100;
+pub(super) const STREAM_PORT: u16 = 2100;
 /// Largest response body read.
 const MAX_BODY: u64 = 4 * 1024 * 1024;
 
 /// Hint for a bridge that no longer accepts the stored application key.
-pub const REPAIR_HINT: &str = "The Hue bridge no longer accepts Orlum's key (it may have \
+pub(super) const REPAIR_HINT: &str = "The Hue bridge no longer accepts Orlum's key (it may have \
      been removed in the Hue app). Pair again: press the link button on the bridge and run \
      `orlum hue pair` within 30 seconds.";
 
@@ -158,8 +157,9 @@ pub(crate) fn resolve_private(host: &str, allow_loopback: bool) -> Result<IpAddr
     let addrs: Vec<IpAddr> = (h, 443)
         .to_socket_addrs()
         .map_err(|e| {
-            Error::not_found(format!("cannot resolve the Hue bridge name '{h}': {e}"))
-                .with_reason(REASON_NO_BRIDGE)
+            Error::not_found(format!("cannot resolve the Hue bridge name '{h}'"))
+                .with_source(e)
+                .with_reason(orlum_core::reason::NO_BRIDGE)
         })?
         .map(|a| a.ip())
         .collect();
@@ -173,7 +173,7 @@ pub(crate) fn resolve_private(host: &str, allow_loopback: bool) -> Result<IpAddr
         .ok_or_else(|| match addrs.first() {
             Some(ip) => not_local(h, *ip),
             None => Error::not_found(format!("'{h}' did not resolve to any address"))
-                .with_reason(REASON_NO_BRIDGE),
+                .with_reason(orlum_core::reason::NO_BRIDGE),
         })
 }
 
@@ -315,7 +315,7 @@ impl Clip {
             "the Hue bridge at {} is not reachable: {e}",
             self.target.ip
         ))
-        .with_reason("offline")
+        .with_reason(orlum_core::reason::OFFLINE)
     }
 
     fn request(&self, method: &str, path: &str, body: Option<&Value>) -> Result<(u16, Value)> {
@@ -356,9 +356,10 @@ impl Clip {
         } else {
             serde_json::from_str(&text).map_err(|e| {
                 Error::device_io(format!(
-                    "invalid JSON from the Hue bridge at {}: {e}",
+                    "invalid JSON from the Hue bridge at {}",
                     self.target.ip
                 ))
+                .with_source(e)
             })?
         };
         tracing::trace!(method, path, status, "Hue bridge request");
@@ -376,13 +377,13 @@ impl Clip {
             401 | 403 => Error::permission_denied(format!(
                 "the Hue bridge at {ip} refused the request (HTTP {status}){detail}"
             ))
-            .with_reason("access_denied")
+            .with_reason(orlum_core::reason::ACCESS_DENIED)
             .with_hint(REPAIR_HINT),
             429 => Error::rate_limited(format!(
                 "the Hue bridge at {ip} is rate limiting requests{detail}"
             )),
             503 => Error::device_io(format!("the Hue bridge at {ip} is busy{detail}"))
-                .with_reason("busy"),
+                .with_reason(orlum_core::reason::BUSY),
             _ => Error::device_io(format!(
                 "the Hue bridge at {ip} answered HTTP {status} to {method} {path}{detail}"
             )),
@@ -439,7 +440,7 @@ impl Clip {
                 "the device at {} does not answer like a Hue bridge",
                 self.target.ip
             ))
-            .with_reason(REASON_NO_BRIDGE)
+            .with_reason(orlum_core::reason::NO_BRIDGE)
         })
     }
 }

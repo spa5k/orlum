@@ -197,7 +197,7 @@ impl Server {
             self.peer = Some(from);
             let data = buf[..n].to_vec();
             if let Err(e) = self.on_datagram(&data) {
-                self.emit(Event::Failed(e));
+                self.emit(Event::Failed(e.to_string()));
                 self.phase = Phase::Done;
             }
         }
@@ -229,13 +229,13 @@ impl Server {
         m
     }
 
-    fn fatal(&mut self, desc: u8, why: &str) -> Result<(), String> {
+    fn fatal(&mut self, desc: u8, why: &str) -> orlum_core::Result<()> {
         let a = self.plain(CT_ALERT, &[ALERT_FATAL, desc]);
         self.send(&a);
-        Err(why.to_owned())
+        Err(orlum_core::Error::device_io(why))
     }
 
-    fn on_datagram(&mut self, data: &[u8]) -> Result<(), String> {
+    fn on_datagram(&mut self, data: &[u8]) -> orlum_core::Result<()> {
         let records = parse_records(data);
         // Simulated loss of the client's final flight: ignore the whole datagram once.
         if self.phase == Phase::KeyExchange
@@ -284,17 +284,19 @@ impl Server {
         Ok(())
     }
 
-    fn on_client_hello(&mut self, rec: &Record<'_>) -> Result<(), String> {
+    fn on_client_hello(&mut self, rec: &Record<'_>) -> orlum_core::Result<()> {
         let f = rec.fragment;
         if f.len() < 12 || f[0] != HS_CLIENT_HELLO {
-            return Err("expected ClientHello".into());
+            return Err(orlum_core::Error::device_io("expected ClientHello"));
         }
         let client_seq = u16::from_be_bytes([f[4], f[5]]);
         let body = &f[12..];
         let mut r = Reader(body);
-        let bad = || "malformed ClientHello".to_owned();
+        let bad = || orlum_core::Error::device_io("malformed ClientHello");
         if r.bytes(2).ok_or_else(bad)? != [0xfe, 0xfd] {
-            return Err("client did not offer DTLS 1.2".into());
+            return Err(orlum_core::Error::device_io(
+                "client did not offer DTLS 1.2",
+            ));
         }
         self.client_random
             .copy_from_slice(r.bytes(32).ok_or_else(bad)?);
@@ -370,9 +372,9 @@ impl Server {
         Ok(())
     }
 
-    fn on_key_exchange(&mut self, fragment: &[u8]) -> Result<(), String> {
+    fn on_key_exchange(&mut self, fragment: &[u8]) -> orlum_core::Result<()> {
         if fragment.len() < 12 {
-            return Err("short handshake record".into());
+            return Err(orlum_core::Error::device_io("short handshake record"));
         }
         match fragment[0] {
             HS_CLIENT_HELLO => {
@@ -384,7 +386,9 @@ impl Server {
             HS_CLIENT_KEY_EXCHANGE => {
                 let body = &fragment[12..];
                 let mut r = Reader(body);
-                let id = r.vec16().ok_or("malformed ClientKeyExchange")?;
+                let id = r
+                    .vec16()
+                    .ok_or_else(|| orlum_core::Error::device_io("malformed ClientKeyExchange"))?;
                 if id != self.opts.identity.as_slice() {
                     return self.fatal(ALERT_UNKNOWN_PSK_IDENTITY, "unknown PSK identity");
                 }
@@ -399,17 +403,21 @@ impl Server {
                 );
                 self.master = *ms;
                 let kb = key_block(&self.master, &self.client_random, &self.server_random);
-                self.read = Some(Protection::new(&kb.client_key, &kb.client_iv));
-                self.write = Some(Protection::new(&kb.server_key, &kb.server_iv));
+                self.read = Some(Protection::new(&kb.client_key, kb.client_iv));
+                self.write = Some(Protection::new(&kb.server_key, kb.server_iv));
                 Ok(())
             }
-            other => Err(format!("unexpected handshake message {other}")),
+            other => Err(orlum_core::Error::device_io(format!(
+                "unexpected handshake message {other}"
+            ))),
         }
     }
 
-    fn on_client_finished(&mut self, rec: &Record<'_>) -> Result<(), String> {
+    fn on_client_finished(&mut self, rec: &Record<'_>) -> orlum_core::Result<()> {
         let Some(read) = &self.read else {
-            return Err("Finished before ClientKeyExchange".into());
+            return Err(orlum_core::Error::device_io(
+                "Finished before ClientKeyExchange",
+            ));
         };
         let Some(plain) = read.open(&rec.header, rec.fragment) else {
             return self.fatal(ALERT_BAD_RECORD_MAC, "client Finished did not decrypt");

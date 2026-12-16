@@ -1,0 +1,14 @@
+id: deviceinfo-constructor
+language: rust
+severity: error
+message: Build a `DeviceInfo` with `DeviceInfo::new(..)` and the `with_*` setters, not a struct literal.
+note: |
+  With the constructor a new `DeviceInfo` field changes one place in orlum-core instead of
+  every driver: `DeviceInfo::new(id, kind, vendor, name, location).with_zones(zones)...`.
+rule:
+  kind: struct_expression
+  has:
+    field: name
+    regex: '^(orlum_core::)?DeviceInfo$'
+ignores:
+  - crates/orlum-core/**

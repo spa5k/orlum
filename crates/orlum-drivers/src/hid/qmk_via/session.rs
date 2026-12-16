@@ -13,44 +13,52 @@ use orlum_core::{Error, Result, Rgb};
 use crate::transport::Transport;
 
 /// VIA raw HID usage page.
-pub const USAGE_PAGE: u16 = 0xFF60;
+pub(crate) const USAGE_PAGE: u16 = 0xFF60;
 /// VIA raw HID usage.
-pub const USAGE: u16 = 0x61;
+pub(crate) const USAGE: u16 = 0x61;
 /// Raw HID report payload length (the OS adds the leading report id `0`).
-pub const REPORT_LEN: usize = 32;
+pub(crate) const REPORT_LEN: usize = 32;
 /// How long one request waits for its echo.
-pub const REPLY_TIMEOUT: Duration = Duration::from_millis(300);
+pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(300);
 /// Lowest protocol version with a known lighting command layout.
-pub const MIN_VERSION: u16 = 9;
+pub(crate) const MIN_VERSION: u16 = 9;
 /// Newest protocol version whose layout has been checked (`VIA_PROTOCOL_VERSION` 0x000D).
-pub const MAX_KNOWN_VERSION: u16 = 13;
+pub(crate) const MAX_KNOWN_VERSION: u16 = 13;
 /// Effect number of "solid colour" in both RGB matrix and RGBLIGHT (0 means "off").
-pub const EFFECT_SOLID: u8 = 1;
+pub(crate) const EFFECT_SOLID: u8 = 1;
 
 /// VIA command ids (`via_command_id` in QMK `quantum/via.h`).
-pub mod cmd {
-    pub const GET_PROTOCOL_VERSION: u8 = 0x01;
-    pub const SET_KEYBOARD_VALUE: u8 = 0x03;
-    pub const DYNAMIC_KEYMAP_SET_KEYCODE: u8 = 0x05;
-    pub const DYNAMIC_KEYMAP_RESET: u8 = 0x06;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "protocol table: the never-sent commands are checked by the tests"
+    )
+)]
+pub(crate) mod cmd {
+    pub(crate) const GET_PROTOCOL_VERSION: u8 = 0x01;
+    pub(crate) const SET_KEYBOARD_VALUE: u8 = 0x03;
+    pub(crate) const DYNAMIC_KEYMAP_SET_KEYCODE: u8 = 0x05;
+    pub(crate) const DYNAMIC_KEYMAP_RESET: u8 = 0x06;
     /// `custom_set_value` (protocol 12+); `lighting_set_value` before the channel layout.
-    pub const CUSTOM_SET_VALUE: u8 = 0x07;
+    pub(crate) const CUSTOM_SET_VALUE: u8 = 0x07;
     /// `custom_get_value` (protocol 12+); `lighting_get_value` before the channel layout.
-    pub const CUSTOM_GET_VALUE: u8 = 0x08;
+    pub(crate) const CUSTOM_GET_VALUE: u8 = 0x08;
     /// `custom_save` / `lighting_save`: writes the lighting state to EEPROM. Never sent.
-    pub const CUSTOM_SAVE: u8 = 0x09;
-    pub const EEPROM_RESET: u8 = 0x0A;
-    pub const BOOTLOADER_JUMP: u8 = 0x0B;
-    pub const MACRO_SET_BUFFER: u8 = 0x0F;
-    pub const MACRO_RESET: u8 = 0x10;
-    pub const DYNAMIC_KEYMAP_SET_BUFFER: u8 = 0x13;
-    pub const DYNAMIC_KEYMAP_SET_ENCODER: u8 = 0x15;
+    pub(crate) const CUSTOM_SAVE: u8 = 0x09;
+    pub(crate) const EEPROM_RESET: u8 = 0x0A;
+    pub(crate) const BOOTLOADER_JUMP: u8 = 0x0B;
+    pub(crate) const MACRO_SET_BUFFER: u8 = 0x0F;
+    pub(crate) const MACRO_RESET: u8 = 0x10;
+    pub(crate) const DYNAMIC_KEYMAP_SET_BUFFER: u8 = 0x13;
+    pub(crate) const DYNAMIC_KEYMAP_SET_ENCODER: u8 = 0x15;
     /// First byte of the echo when the firmware did not handle a command.
-    pub const UNHANDLED: u8 = 0xFF;
+    pub(crate) const UNHANDLED: u8 = 0xFF;
 }
 
 /// Commands this driver never sends (persistent writes, resets, bootloader).
-pub const NEVER_SENT: [u8; 10] = [
+#[cfg(test)]
+pub(crate) const NEVER_SENT: [u8; 10] = [
     cmd::SET_KEYBOARD_VALUE,
     cmd::DYNAMIC_KEYMAP_SET_KEYCODE,
     cmd::DYNAMIC_KEYMAP_RESET,
@@ -76,7 +84,7 @@ const CHANNEL_RGB_MATRIX: u8 = 3;
 
 /// Which lighting subsystem the colour goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Target {
+pub(crate) enum Target {
     /// Protocol 12+: custom-value channel 3.
     RgbMatrix,
     /// Protocol 12+: custom-value channel 2.
@@ -87,7 +95,7 @@ pub enum Target {
 }
 
 impl Target {
-    pub const fn name(self) -> &'static str {
+    pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::RgbMatrix => "rgb_matrix",
             Self::Rgblight => "rgblight",
@@ -127,7 +135,7 @@ impl Target {
 
 /// One lighting value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Value {
+pub(crate) enum Value {
     Brightness,
     Effect,
     Color,
@@ -135,7 +143,7 @@ pub enum Value {
 
 /// Effect, colour and brightness in QMK units (all 0..=255).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct LightState {
+pub(crate) struct LightState {
     pub effect: u8,
     pub hue: u8,
     pub sat: u8,
@@ -151,7 +159,7 @@ enum Reply {
 
 fn unsupported(message: impl Into<String>, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
         .with_hint(hint)
 }
 
@@ -210,7 +218,7 @@ fn timeout_error(what: &str) -> Error {
 }
 
 /// Read the VIA protocol version (command `0x01`).
-pub fn protocol_version(t: &mut dyn Transport) -> Result<u16> {
+pub(crate) fn protocol_version(t: &mut dyn Transport) -> Result<u16> {
     match exchange(t, &[cmd::GET_PROTOCOL_VERSION], 1)? {
         Reply::Handled(d) if d.len() >= 3 => Ok(u16::from_be_bytes([d[1], d[2]])),
         Reply::Handled(_) => Err(Error::device_io(
@@ -240,7 +248,7 @@ fn get_value(t: &mut dyn Transport, target: Target, value: Value) -> Result<Opti
 
 /// An open VIA lighting session: what the keyboard had at open, and what it has now.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Session {
+pub(crate) struct Session {
     pub version: u16,
     pub target: Target,
     /// State read at open; [`Session::restore`] puts it back.
@@ -252,7 +260,7 @@ pub struct Session {
 impl Session {
     /// Read the protocol version, find the lighting subsystem and read its state. Sends only
     /// read requests.
-    pub fn open(t: &mut dyn Transport) -> Result<Self> {
+    pub(crate) fn open(t: &mut dyn Transport) -> Result<Self> {
         let version = protocol_version(t)?;
         if version < MIN_VERSION {
             return Err(unsupported(
@@ -303,7 +311,7 @@ impl Session {
 
     /// Set one colour: effect "solid colour", then hue/saturation, then brightness, each
     /// only when it differs from what the keyboard has.
-    pub fn apply(&mut self, t: &mut dyn Transport, color: Rgb) -> Result<()> {
+    pub(crate) fn apply(&mut self, t: &mut dyn Transport, color: Rgb) -> Result<()> {
         let (h, s, v) = rgb_to_qmk_hsv(color);
         let mut want = self.current;
         want.effect = EFFECT_SOLID;
@@ -321,7 +329,7 @@ impl Session {
     }
 
     /// Put back the colour, brightness and effect found at open (only what changed).
-    pub fn restore(&mut self, t: &mut dyn Transport) -> Result<()> {
+    pub(crate) fn restore(&mut self, t: &mut dyn Transport) -> Result<()> {
         let found = self.found;
         self.write_color(t, found.hue, found.sat)?;
         self.write_brightness(t, found.val)?;
@@ -392,7 +400,7 @@ fn set_value(t: &mut dyn Transport, target: Target, value: Value, data: &[u8]) -
 }
 
 /// RGB to QMK HSV: hue 0..=255 for 0..360 degrees, saturation and value 0..=255.
-pub fn rgb_to_qmk_hsv(c: Rgb) -> (u8, u8, u8) {
+pub(crate) fn rgb_to_qmk_hsv(c: Rgb) -> (u8, u8, u8) {
     let max = c.r.max(c.g).max(c.b);
     let min = c.r.min(c.g).min(c.b);
     if max == 0 {

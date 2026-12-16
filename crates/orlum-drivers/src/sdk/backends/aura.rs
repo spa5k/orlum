@@ -52,15 +52,15 @@ use crate::sdk::backend::{BackendOptions, SdkBackend};
 use crate::sdk::device::{MAX_DEVICES_PER_BRIDGE, MAX_LEDS_PER_DEVICE, MAX_MATRIX_SIDE};
 
 /// CLSID of the `AuraSdk` class (ProgID `aura.sdk.1`).
-pub const CLSID_AURA_SDK: &str = "{05921124-5057-483E-A037-E9497B523590}";
+pub(super) const CLSID_AURA_SDK: &str = "{05921124-5057-483E-A037-E9497B523590}";
 
 /// Signer expected on the in-process server DLL (the vendor's company name; the DLL's
 /// actual signer is not documented).
-pub const SIGNERS: &[&str] = &["ASUSTeK Computer Inc."];
+pub(super) const SIGNERS: &[&str] = &["ASUSTeK Computer Inc."];
 
 /// One Aura device as the SDK describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RawAura {
+pub(super) struct RawAura {
     pub type_id: u32,
     pub name: String,
     pub width: u32,
@@ -70,7 +70,7 @@ pub struct RawAura {
 
 /// The Aura SDK calls this backend makes. The real implementation is `ffi::Com`; tests use
 /// a fake. Device and light indices refer to the last [`AuraApi::enumerate`].
-pub trait AuraApi {
+pub(super) trait AuraApi {
     /// `IAuraSdk::SwitchMode`: take control of every Aura device.
     fn switch_mode(&mut self) -> Result<()>;
     /// `IAuraSdk::Enumerate(0)`: every device, with its light count.
@@ -86,12 +86,12 @@ pub trait AuraApi {
 }
 
 /// Creates the SDK object (on the calling thread).
-pub type OpenAura = Box<dyn FnMut() -> Result<Box<dyn AuraApi>>>;
+pub(super) type OpenAura = Box<dyn FnMut() -> Result<Box<dyn AuraApi>>>;
 
 // ----- pure mapping ----------------------------------------------------------------------
 
 /// The Orlum kind of an Aura device type id (docs/protocols/sdk-bridges.md §5g).
-pub fn kind_for(type_id: u32) -> &'static str {
+pub(super) fn kind_for(type_id: u32) -> &'static str {
     match type_id {
         0x0001_0000 => "motherboard",
         0x0001_1000 => "led_strip",
@@ -130,13 +130,13 @@ fn name_part(name: &str) -> String {
 }
 
 /// The key of an Aura device.
-pub fn aura_key(type_id: u32, name: &str, ordinal: usize) -> String {
+pub(super) fn aura_key(type_id: u32, name: &str, ordinal: usize) -> String {
     format!("{type_id:08x}-{}-{ordinal}", name_part(name))
 }
 
 /// Zones of an Aura device: a matrix when `width * height` equals the light count (both
 /// sides 2..=64), otherwise one linear zone.
-pub fn zones_for(raw: &RawAura, kind: &str) -> Vec<BridgeZone> {
+pub(super) fn zones_for(raw: &RawAura, kind: &str) -> Vec<BridgeZone> {
     let name = if kind == "keyboard" {
         "Keyboard"
     } else {
@@ -162,7 +162,7 @@ pub fn zones_for(raw: &RawAura, kind: &str) -> Vec<BridgeZone> {
 
 /// One Aura device as this backend offers it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Mapped {
+pub(super) struct Mapped {
     pub device: BridgeDevice,
     /// Index in the SDK's enumeration.
     pub index: usize,
@@ -171,7 +171,7 @@ pub struct Mapped {
 
 /// Map an enumeration to offered devices. Devices without lights or with more than 4096
 /// are left out; at most 64 devices.
-pub fn map_devices(raw: &[RawAura]) -> Vec<Mapped> {
+pub(super) fn map_devices(raw: &[RawAura]) -> Vec<Mapped> {
     let mut seen: BTreeMap<(u32, &str), usize> = BTreeMap::new();
     let mut out: Vec<Mapped> = Vec::new();
     for (index, r) in raw.iter().enumerate() {
@@ -210,11 +210,11 @@ pub fn map_devices(raw: &[RawAura]) -> Vec<Mapped> {
 }
 
 /// "It is suggested to do Aura related controls around every 60ms."
-pub const AURA_FRAME_INTERVAL_MS: u64 = 60;
+pub(super) const AURA_FRAME_INTERVAL_MS: u64 = 60;
 
 // ----- the backend -----------------------------------------------------------------------
 
-pub struct Aura {
+pub(super) struct Aura {
     open: OpenAura,
     api: Option<Box<dyn AuraApi>>,
     devices: BTreeMap<String, Mapped>,
@@ -240,7 +240,7 @@ fn open_sdk() -> Result<Box<dyn AuraApi>> {
 }
 
 impl Aura {
-    pub fn new(open: OpenAura) -> Self {
+    pub(super) fn new(open: OpenAura) -> Self {
         Self {
             open,
             api: None,
@@ -297,7 +297,7 @@ impl Aura {
         let offered = self.list()?;
         if offered.is_empty() {
             return Err(Error::not_found("the Aura SDK reports no device")
-                .with_reason("app_not_running")
+                .with_reason(orlum_core::reason::APP_NOT_RUNNING)
                 .with_hint("Start ASUS Armoury Crate (its Aura lighting service, LightingService) and check that an Aura Sync device is connected; the bridge retries on its own."));
         }
         // Give control back to Armoury Crate until the first frame.
@@ -621,7 +621,7 @@ mod ffi {
         rgb: Option<[i32; 3]>,
     }
 
-    pub struct Com {
+    pub(super) struct Com {
         com: bool,
         sdk: Option<Disp>,
         devices: Vec<Device>,
@@ -660,12 +660,12 @@ mod ffi {
 
     fn not_installed(detail: &str) -> Error {
         Error::not_found(format!("the ASUS Aura SDK is not installed ({detail})"))
-            .with_reason("app_missing")
+            .with_reason(orlum_core::reason::APP_MISSING)
             .with_hint("Install ASUS Armoury Crate, or the Aura SDK \"Lighting Service\" with the HAL packages of your devices.")
     }
 
     impl Com {
-        pub fn open() -> Result<Self> {
+        pub(super) fn open() -> Result<Self> {
             // SAFETY: plain COM initialisation of the bridge's own thread.
             let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             if hr == RPC_E_CHANGED_MODE || hr.is_err() {
@@ -685,7 +685,7 @@ mod ffi {
             // Check path and signer before COM loads the server; the library stays loaded
             // for the life of the process (COM uses the same module).
             let lib = VendorLibrary::load(&path, SignerPolicy::Signed(SIGNERS)).map_err(|e| {
-                if e.reason() == Some("app_missing") {
+                if e.reason() == Some(orlum_core::reason::APP_MISSING) {
                     not_installed("its registered DLL is missing")
                 } else {
                     e
@@ -787,7 +787,7 @@ mod ffi {
                     ids
                 }
             };
-            for (id, v) in ids.into_iter().zip([color.r, color.g, color.b]) {
+            for (id, v) in ids.into_iter().zip(color.to_array()) {
                 obj.invoke(
                     "setting a colour",
                     id,
@@ -956,7 +956,7 @@ mod tests {
     #[test]
     fn missing_sdk_is_reported_by_open() {
         let mut b = Aura::new(Box::new(|| {
-            Err(Error::not_found("not installed").with_reason("app_missing"))
+            Err(Error::not_found("not installed").with_reason(orlum_core::reason::APP_MISSING))
         }));
         let e = b.connect().expect_err("missing");
         assert_eq!(

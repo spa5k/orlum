@@ -26,7 +26,7 @@ use crate::text;
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ListDevicesArgs {
+pub(crate) struct ListDevicesArgs {
     /// Which devices to list (default `all`). See the selector grammar in the description.
     #[serde(default)]
     pub selector: Option<String>,
@@ -34,7 +34,7 @@ pub struct ListDevicesArgs {
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct GetStateArgs {
+pub(crate) struct GetStateArgs {
     /// Which devices to report (default `all`). See the selector grammar in the description.
     #[serde(default)]
     pub selector: Option<String>,
@@ -42,7 +42,7 @@ pub struct GetStateArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SetColorArgs {
+pub(crate) struct SetColorArgs {
     /// Target devices or zones, e.g. `all`, `kind:keyboard`, `name:*Strix*`.
     pub selector: String,
     /// Color, e.g. `red`, `#ff8800`, `rgb(255,136,0)`, `hsl(32,100%,50%)`, `2700k`, `off`.
@@ -55,7 +55,7 @@ pub struct SetColorArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ApplyEffectArgs {
+pub(crate) struct ApplyEffectArgs {
     /// Effect id: `static`, `breathing`, `spectrum-cycle`, `rainbow-wave` or `gradient`.
     pub effect: String,
     /// Target devices (default `all`).
@@ -72,14 +72,14 @@ pub struct ApplyEffectArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct LoadProfileArgs {
+pub(crate) struct LoadProfileArgs {
     /// Name of a stored profile.
     pub name: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SaveProfileArgs {
+pub(crate) struct SaveProfileArgs {
     /// Profile name: 1-64 characters from a-z, 0-9, `-` and `_`, starting with a letter or digit.
     pub name: String,
     /// Replace an existing profile with this name (default false). Only set after the user agreed.
@@ -91,13 +91,13 @@ pub struct SaveProfileArgs {
 // Results
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct ZoneEntry {
+pub(crate) struct ZoneEntry {
     pub name: String,
     pub led_count: usize,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct DeviceEntry {
+pub(crate) struct DeviceEntry {
     pub id: String,
     pub name: String,
     pub vendor: String,
@@ -117,7 +117,7 @@ pub struct DeviceEntry {
 
 /// One property in list_devices (read its value with get_properties).
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct PropertyEntry {
+pub(crate) struct PropertyEntry {
     pub id: String,
     pub label: String,
     /// `read` or `read_write`.
@@ -125,20 +125,20 @@ pub struct PropertyEntry {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct ConflictOut {
+pub(crate) struct ConflictOut {
     pub kind: String,
     pub name: String,
     pub detail: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct ListDevicesOut {
+pub(crate) struct ListDevicesOut {
     pub devices: Vec<DeviceEntry>,
     pub conflicts: Vec<ConflictOut>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct LastChangeOut {
+pub(crate) struct LastChangeOut {
     /// `<kind>:<name>`, e.g. `mcp:claude-code` or `cli:orlum`.
     pub client: String,
     pub method: String,
@@ -146,7 +146,7 @@ pub struct LastChangeOut {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct StateEntry {
+pub(crate) struct StateEntry {
     pub id: String,
     /// Desired source tagged by `kind` (`off`, `static`, `hardware_mode`, `effect`, `external`), or null when unmanaged.
     pub source: Option<Map<String, Value>>,
@@ -156,14 +156,14 @@ pub struct StateEntry {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct GetStateOut {
+pub(crate) struct GetStateOut {
     pub devices: Vec<StateEntry>,
     pub active_profile: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum OutcomeOut {
+pub(crate) enum OutcomeOut {
     Applied,
     Deferred,
     Skipped,
@@ -172,7 +172,7 @@ pub enum OutcomeOut {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct DeviceOutcomeOut {
+pub(crate) struct DeviceOutcomeOut {
     pub id: String,
     pub outcome: OutcomeOut,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -182,7 +182,7 @@ pub struct DeviceOutcomeOut {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct SetColorOut {
+pub(crate) struct SetColorOut {
     pub devices: Vec<DeviceOutcomeOut>,
     /// Normalized `#rrggbb` (brightness not applied).
     pub color: String,
@@ -190,7 +190,7 @@ pub struct SetColorOut {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct ApplyEffectOut {
+pub(crate) struct ApplyEffectOut {
     pub devices: Vec<DeviceOutcomeOut>,
     pub effect: String,
     /// Effective parameters with defaults filled in.
@@ -198,13 +198,13 @@ pub struct ApplyEffectOut {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct LoadProfileOut {
+pub(crate) struct LoadProfileOut {
     pub name: String,
     pub devices: Vec<DeviceOutcomeOut>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct SaveProfileOut {
+pub(crate) struct SaveProfileOut {
     pub name: String,
     pub overwritten: bool,
 }
@@ -212,7 +212,7 @@ pub struct SaveProfileOut {
 // ---------------------------------------------------------------------------------------------
 // Outcome of a tool call, independent of rmcp.
 
-pub enum ToolOutput {
+pub(crate) enum ToolOutput {
     /// Structured success value, plus optional extra text notes.
     Ok(Value, Vec<String>),
     /// `{"ok":false,"error":{...}}`
@@ -236,7 +236,7 @@ pub(crate) fn fail(err: &Error, topic: Topic) -> ToolOutput {
 fn convert<T: serde::de::DeserializeOwned>(v: impl Serialize) -> Result<T> {
     serde_json::to_value(v)
         .and_then(serde_json::from_value)
-        .map_err(|e| Error::internal(format!("unexpected result shape: {e}")))
+        .map_err(|e| Error::internal("unexpected result shape").with_source(e))
 }
 
 pub(crate) fn outcomes(m: &MutationResult) -> Result<Vec<DeviceOutcomeOut>> {
@@ -254,7 +254,7 @@ fn check_brightness(b: Option<f32>) -> Result<()> {
 }
 
 /// Shared session state for tool calls.
-pub struct Tools {
+pub(crate) struct Tools {
     pub backend: Backend,
     pub limiter: RateLimiter,
     pub effects: Vec<EffectInfo>,
@@ -273,7 +273,7 @@ impl Tools {
         })
     }
 
-    pub async fn list_devices(&self, args: ListDevicesArgs) -> ToolOutput {
+    pub(crate) async fn list_devices(&self, args: ListDevicesArgs) -> ToolOutput {
         let result = self
             .backend
             .with(|c| async move {
@@ -362,7 +362,7 @@ impl Tools {
         out
     }
 
-    pub async fn get_state(&self, args: GetStateArgs) -> ToolOutput {
+    pub(crate) async fn get_state(&self, args: GetStateArgs) -> ToolOutput {
         let result = self
             .backend
             .with(|c| async move {
@@ -423,7 +423,7 @@ impl Tools {
         })
     }
 
-    pub async fn set_color(&self, args: SetColorArgs) -> ToolOutput {
+    pub(crate) async fn set_color(&self, args: SetColorArgs) -> ToolOutput {
         let rgb = match parse_color(&args.color) {
             Ok(c) => c,
             Err(e) => return fail(&e, Topic::Color),
@@ -464,7 +464,7 @@ impl Tools {
         }
     }
 
-    pub async fn apply_effect(&self, args: ApplyEffectArgs) -> ToolOutput {
+    pub(crate) async fn apply_effect(&self, args: ApplyEffectArgs) -> ToolOutput {
         let Some(info) = self.effects.iter().find(|e| e.id == args.effect) else {
             let err = Error::not_found(format!("unknown effect '{}'", args.effect));
             let hint = format!(
@@ -522,7 +522,7 @@ impl Tools {
         }
     }
 
-    pub async fn load_profile(&self, args: LoadProfileArgs) -> ToolOutput {
+    pub(crate) async fn load_profile(&self, args: LoadProfileArgs) -> ToolOutput {
         let name = args.name.clone();
         let result = self
             .backend
@@ -580,7 +580,7 @@ impl Tools {
         }
     }
 
-    pub async fn save_profile(&self, args: SaveProfileArgs) -> ToolOutput {
+    pub(crate) async fn save_profile(&self, args: SaveProfileArgs) -> ToolOutput {
         let result = self
             .backend
             .with(|c| async move {

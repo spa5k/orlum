@@ -13,23 +13,22 @@ use std::time::{Duration, Instant};
 use orlum_core::{Error, Result};
 
 use super::packet::{
-    CHECKSUM_INDEX, PushOutcome, REPORT_ID, REPORT_LEN, ReassembleError, Reassembler, checksum,
-    cmd, parse_packet,
+    CHECKSUM_INDEX, PushOutcome, REPORT_ID, REPORT_LEN, Reassembler, checksum, cmd, parse_packet,
 };
 use crate::transport::Transport;
 
 /// HID vendor usage page of the BY relay collection.
-pub const USAGE_PAGE: u16 = 0xFF02;
+pub(crate) const USAGE_PAGE: u16 = 0xFF02;
 /// HID vendor usage of the BY relay collection.
-pub const USAGE: u16 = 0x0002;
+pub(crate) const USAGE: u16 = 0x0002;
 /// How long one read query waits for its reply (measured in `docs/protocols/aula.md`).
-pub const REPLY_TIMEOUT: Duration = Duration::from_millis(300);
+pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(300);
 /// How long one model query attempt waits for its reply. Longer than [`REPLY_TIMEOUT`]
 /// because the model reply has never been timed on the owner's receiver.
-pub const MODEL_REPLY_TIMEOUT: Duration = Duration::from_millis(500);
+pub(crate) const MODEL_REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 /// Pause before retrying a silent battery query once (a keyboard just switched to 2.4 GHz
 /// misses the first question).
-pub const RETRY_WAIT: Duration = Duration::from_millis(200);
+pub(crate) const RETRY_WAIT: Duration = Duration::from_millis(200);
 /// Upper bound on unrelated input reports (such as unsolicited `0x0A` status frames)
 /// skipped during a single query attempt.
 const MAX_SKIP_PACKETS: usize = 16;
@@ -42,7 +41,7 @@ const BATTERY_STATE_CHARGING_MASK: u8 = 0xF0;
 
 /// Decoded battery reading from a command `0x4A` reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BatteryReading {
+pub(crate) struct BatteryReading {
     /// Charge percentage (`1..=100`), or `None` while on the cable where the receiver pins
     /// the level byte at 100 regardless of actual charge.
     pub level: Option<u8>,
@@ -52,7 +51,7 @@ pub struct BatteryReading {
 
 /// Outcome of one request/reply exchange.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum QueryOutcome {
+pub(crate) enum QueryOutcome {
     Reply(Vec<u8>),
     Timeout,
     DeviceError(String),
@@ -62,7 +61,7 @@ pub enum QueryOutcome {
 ///
 /// Enforces the strict command allow-list (`0x05`, `0x4A`, `0x88`), report id (`0x13`) and
 /// checksum before touching the transport. Never calls feature-report APIs.
-pub fn send_packet(t: &mut dyn Transport, pkt: &[u8; REPORT_LEN]) -> Result<()> {
+pub(crate) fn send_packet(t: &mut dyn Transport, pkt: &[u8; REPORT_LEN]) -> Result<()> {
     if pkt[0] != REPORT_ID {
         return Err(Error::internal(format!(
             "by_relay_keyboard: refusing to send report id 0x{:02X} (expected 0x{REPORT_ID:02X})",
@@ -92,7 +91,7 @@ pub fn send_packet(t: &mut dyn Transport, pkt: &[u8; REPORT_LEN]) -> Result<()> 
 /// (`13 4a 01 00 … 5e`), the sanshoku F75 bench sends it zeroed (`13 4a 00 … 5d`). Both
 /// battery forms are answered; `total = 0` cannot come from [`encode_packet`], which only
 /// builds well-formed numbered packets.
-pub fn read_query(command: u8, total: u8) -> [u8; REPORT_LEN] {
+pub(crate) fn read_query(command: u8, total: u8) -> [u8; REPORT_LEN] {
     let mut pkt = [0u8; REPORT_LEN];
     pkt[0] = REPORT_ID;
     pkt[1] = command;
@@ -103,7 +102,11 @@ pub fn read_query(command: u8, total: u8) -> [u8; REPORT_LEN] {
 
 /// Send one single-packet read query and collect/reassemble its reply until `timeout`.
 /// Unrelated frames (such as unsolicited `0x0A` status packets) are skipped.
-pub fn query_reply(t: &mut dyn Transport, command: u8, timeout: Duration) -> Result<QueryOutcome> {
+pub(crate) fn query_reply(
+    t: &mut dyn Transport,
+    command: u8,
+    timeout: Duration,
+) -> Result<QueryOutcome> {
     query_reply_with(t, &read_query(command, 1), timeout)
 }
 
@@ -148,16 +151,8 @@ fn query_reply_with(
             Ok(PushOutcome::Complete) => {
                 return Ok(QueryOutcome::Reply(reasm.take_body().unwrap_or_default()));
             }
-            Err(ReassembleError::DeviceErrorBit(raw_cmd)) => {
-                return Ok(QueryOutcome::DeviceError(format!(
-                    "device flagged error bit on reply command 0x{raw_cmd:02X}"
-                )));
-            }
-            Err(ReassembleError::InconsistentTotal { expected, got }) => {
-                return Ok(QueryOutcome::DeviceError(format!(
-                    "inconsistent reply packet count (expected {expected}, got {got})"
-                )));
-            }
+            // The device flagged an error, or the packets disagree on their count.
+            Err(e) => return Ok(QueryOutcome::DeviceError(e.message().to_owned())),
         }
     }
 }
@@ -172,7 +167,7 @@ fn query_reply_with(
 /// body too short to hold the model byte); `Err` only on transport I/O failures. Callers
 /// confirm the keyboard is present with [`probe_presence`] first, so `None` here means
 /// "present but does not identify itself", not "asleep".
-pub fn query_model(t: &mut dyn Transport, retry_wait: Duration) -> Result<Option<u8>> {
+pub(crate) fn query_model(t: &mut dyn Transport, retry_wait: Duration) -> Result<Option<u8>> {
     for (attempt, total) in [1u8, 0u8].into_iter().enumerate() {
         if attempt > 0 && !retry_wait.is_zero() {
             std::thread::sleep(retry_wait);
@@ -198,7 +193,7 @@ pub fn query_model(t: &mut dyn Transport, retry_wait: Duration) -> Result<Option
 
 /// Answer to the presence probe ([`probe_presence`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Presence {
+pub(crate) enum Presence {
     /// The keyboard answered the battery query; the reading if its power state is known.
     Answered(Option<BatteryReading>),
     /// No answer to either battery question (asleep, off, on its cable, or out of range).
@@ -207,7 +202,7 @@ pub enum Presence {
 
 /// Probe for the keyboard with the battery query (`13 4a 01 00 … 5e`), the one read the
 /// owner's F75 receiver is measured to answer, retrying once after `retry_wait`.
-pub fn probe_presence(t: &mut dyn Transport, retry_wait: Duration) -> Result<Presence> {
+pub(crate) fn probe_presence(t: &mut dyn Transport, retry_wait: Duration) -> Result<Presence> {
     let outcome = match query_reply(t, cmd::BATTERY, REPLY_TIMEOUT)? {
         QueryOutcome::Timeout => {
             if !retry_wait.is_zero() {
@@ -226,12 +221,12 @@ pub fn probe_presence(t: &mut dyn Transport, retry_wait: Duration) -> Result<Pre
 }
 
 /// The `offline` open error for a keyboard that answered nothing.
-pub fn offline_error() -> Error {
+pub(crate) fn offline_error() -> Error {
     Error::device_io(format!(
         "no reply to the BY relay battery query within {} ms (asked twice)",
         REPLY_TIMEOUT.as_millis()
     ))
-    .with_reason("offline")
+    .with_reason(orlum_core::reason::OFFLINE)
     .with_hint(
         "The keyboard behind this 2.4 GHz receiver did not answer; it may be asleep, switched off, on its cable, or out of range. Orlum asks again every minute or so and opens it once it answers; pressing a key wakes it.",
     )
@@ -243,7 +238,7 @@ pub fn offline_error() -> Error {
 ///   no level (the receiver pins the level byte at 100 on the cable).
 /// - State byte `0x01` (on battery): reports discharging with level `1..=100`.
 /// - Any other state or out-of-range level returns `None` rather than guessing.
-pub fn decode_battery(body: &[u8]) -> Option<BatteryReading> {
+pub(crate) fn decode_battery(body: &[u8]) -> Option<BatteryReading> {
     if body.len() < 2 {
         return None;
     }
@@ -269,7 +264,7 @@ pub fn decode_battery(body: &[u8]) -> Option<BatteryReading> {
 ///
 /// Returns `Ok(None)` when the keyboard is silent (asleep/out of range) or returns an
 /// unrecognised power state; returns `Err` only on transport I/O failures.
-pub fn query_battery(
+pub(crate) fn query_battery(
     t: &mut dyn Transport,
     retry_wait: Duration,
 ) -> Result<Option<BatteryReading>> {
@@ -280,7 +275,7 @@ pub fn query_battery(
 }
 
 /// Write every packet of one live `0x88` lighting frame (unacknowledged).
-pub fn write_live_frame(t: &mut dyn Transport, packets: &[[u8; REPORT_LEN]]) -> Result<()> {
+pub(crate) fn write_live_frame(t: &mut dyn Transport, packets: &[[u8; REPORT_LEN]]) -> Result<()> {
     for pkt in packets {
         send_packet(t, pkt)?;
     }

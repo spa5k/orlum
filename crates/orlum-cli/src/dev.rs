@@ -18,13 +18,13 @@ use orlum_support::session::SupportStore;
 use crate::output::Output;
 
 #[derive(Debug, Args)]
-pub struct DevArgs {
+pub(crate) struct DevArgs {
     #[command(subcommand)]
     pub command: DevCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum DevCommand {
+pub(crate) enum DevCommand {
     /// Check, index and resolve the device catalog (`assets/devices`) or an asset pack.
     Catalog(crate::dev_catalog::CatalogArgs),
 
@@ -59,7 +59,7 @@ pub enum DevCommand {
     },
 }
 
-pub fn run(args: DevArgs, out: &Output) -> Result<()> {
+pub(crate) fn run(args: DevArgs, out: &Output) -> Result<()> {
     if let DevCommand::Catalog(args) = args.command {
         return crate::dev_catalog::run(args, out);
     }

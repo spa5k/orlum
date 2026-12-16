@@ -16,30 +16,30 @@ use orlum_core::{
 use serde_json::{Value, json};
 
 use super::http::JsonHttp;
-use super::mdns::host_of;
 use super::{BUS, Found, NetLightCandidate, Vendor, offline, pick_name, resolve};
 use crate::net::http::normalize_mac;
+use crate::net::mdns::host_of;
 use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "nanoleaf";
 /// HTTP port of the OpenAPI.
-pub const PORT: u16 = 16021;
+pub(crate) const PORT: u16 = 16021;
 /// UDP port of external control streaming.
-pub const STREAM_PORT: u16 = 60222;
+pub(crate) const STREAM_PORT: u16 = 60222;
 /// mDNS service of Nanoleaf controllers.
-pub const MDNS_SERVICE: &str = "_nanoleafapi._tcp.local.";
+pub(crate) const MDNS_SERVICE: &str = "_nanoleafapi._tcp.local.";
 /// Minimum interval between frames (20 fps).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 /// Transition time sent with each panel colour, in 100 ms units.
-pub const TRANSITION: u16 = 0;
+pub(crate) const TRANSITION: u16 = 0;
 /// Shape types without a light: Rhythm module, Shapes controller, Lines connector,
 /// controller cap, power connector.
-pub const NON_LIGHT_SHAPES: &[u64] = &[1, 12, 16, 19, 20];
+pub(crate) const NON_LIGHT_SHAPES: &[u64] = &[1, 12, 16, 19, 20];
 
 /// Reason and hint of a Nanoleaf device without a token.
-pub fn missing_token(host: &str) -> Error {
+pub(crate) fn missing_token(host: &str) -> Error {
     Error::permission_denied(format!("no token configured for the Nanoleaf at {host}"))
-        .with_reason("access_denied")
+        .with_reason(orlum_core::reason::ACCESS_DENIED)
         .with_hint(format!(
             "Nanoleaf needs a token. Hold the controller's power button for 5 to 7 seconds until \
              the lights flash, then within 30 seconds send `POST http://{host}:16021/api/v1/new`; \
@@ -67,7 +67,7 @@ pub(crate) fn from_mdns(r: &ResolvedService) -> Option<Found> {
 
 /// One light panel from the layout.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Panel {
+pub(crate) struct Panel {
     pub id: u16,
     pub x: f32,
     pub y: f32,
@@ -75,7 +75,7 @@ pub struct Panel {
 }
 
 /// The light panels of a `panelLayout/layout` document, in layout order.
-pub fn parse_layout(layout: &Value) -> Result<Vec<Panel>> {
+pub(crate) fn parse_layout(layout: &Value) -> Result<Vec<Panel>> {
     let data = layout["positionData"]
         .as_array()
         .ok_or_else(|| Error::device_io("Nanoleaf layout has no positionData"))?;
@@ -102,7 +102,7 @@ pub fn parse_layout(layout: &Value) -> Result<Vec<Panel>> {
 }
 
 /// One zone with an LED per panel. Layout y grows upwards; LED positions grow downwards.
-pub fn panels_zone(panels: &[Panel]) -> Result<Zone> {
+pub(crate) fn panels_zone(panels: &[Panel]) -> Result<Zone> {
     let top = panels.iter().map(|p| p.y).fold(f32::MIN, f32::max);
     Zone::linear_at(
         "Panels",
@@ -123,7 +123,7 @@ pub fn panels_zone(panels: &[Panel]) -> Result<Zone> {
 
 /// External control v2 frame: u16 BE panel count, then per panel u16 BE id, r, g, b, w,
 /// u16 BE transition time.
-pub fn encode_v2(panels: &[(u16, Rgb)], transition: u16) -> Vec<u8> {
+pub(crate) fn encode_v2(panels: &[(u16, Rgb)], transition: u16) -> Vec<u8> {
     let mut out = Vec::with_capacity(2 + panels.len() * 8);
     out.extend_from_slice(&(panels.len() as u16).to_be_bytes());
     for (id, c) in panels {
@@ -135,12 +135,12 @@ pub fn encode_v2(panels: &[(u16, Rgb)], transition: u16) -> Vec<u8> {
 }
 
 /// The body that switches the controller to external control v2.
-pub fn ext_control_body() -> Value {
+pub(crate) fn ext_control_body() -> Value {
     json!({"write": {"command": "display", "animType": "extControl", "extControlVersion": "v2"}})
 }
 
 /// One Nanoleaf controller with its panels.
-pub struct NanoleafDevice {
+pub(crate) struct NanoleafDevice {
     info: DeviceInfo,
     host: String,
     token: String,
@@ -154,7 +154,7 @@ pub struct NanoleafDevice {
 
 impl NanoleafDevice {
     /// Open with the token from config. Without a token nothing is sent.
-    pub fn open(c: &NetLightCandidate, http: Arc<dyn JsonHttp>) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate, http: Arc<dyn JsonHttp>) -> Result<Self> {
         Self::open_with(c, http, None)
     }
 
@@ -169,7 +169,7 @@ impl NanoleafDevice {
         };
         let base = format!("/api/v1/{token}");
         let add_hint = |e: Error| {
-            if e.reason() == Some("access_denied") {
+            if e.reason() == Some(orlum_core::reason::ACCESS_DENIED) {
                 e.with_hint(
                     "The Nanoleaf refused the configured token. Pair again (hold the power \
                      button 5 to 7 seconds, then POST /api/v1/new) and update `token` in \
@@ -208,9 +208,10 @@ impl NanoleafDevice {
         };
         let socket = UdpSocket::bind(bind).map_err(|e| {
             Error::device_io(format!(
-                "failed to bind a UDP socket for the Nanoleaf at {}: {e}",
+                "failed to bind a UDP socket for the Nanoleaf at {}",
                 c.host
             ))
+            .with_source(e)
         })?;
         let str_of = |k: &str| {
             about[k]
@@ -223,22 +224,19 @@ impl NanoleafDevice {
         caps.direct = true;
         caps.per_led = true;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Nanoleaf".to_owned(),
-            name: pick_name(c, str_of("name").as_deref(), "Nanoleaf"),
-            location: c.host.clone(),
-            serial: str_of("serialNo").or_else(|| c.mac.clone()),
-            zones: vec![panels_zone(&panels)?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: str_of("model").or_else(|| c.model.clone()),
-            firmware_version: str_of("firmwareVersion"),
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Nanoleaf",
+            pick_name(c, str_of("name").as_deref(), "Nanoleaf"),
+            c.host.clone(),
+        )
+        .with_serial(str_of("serialNo").or_else(|| c.mac.clone()))
+        .with_zones(vec![panels_zone(&panels)?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_model(str_of("model").or_else(|| c.model.clone()))
+        .with_firmware_version(str_of("firmwareVersion"));
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

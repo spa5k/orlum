@@ -124,7 +124,7 @@ mod imp {
                     let _ = stop_rx.recv();
                     release_and_close(handle, &name);
                 })
-                .map_err(|e| Error::internal(format!("cannot spawn ownership thread: {e}")))?;
+                .map_err(|e| Error::internal("cannot spawn ownership thread").with_source(e))?;
 
             match result_rx.recv() {
                 Ok(Ok(())) => Ok(Self {
@@ -156,7 +156,7 @@ mod imp {
                 // The mutex exists with a stricter DACL (typically the service's): open it
                 // with SYNCHRONIZE only to test it. Never fall back to another name.
                 open_mutex_sync(&wide).map_err(|e| {
-                    Error::internal(format!("cannot open ownership mutex {name}: {e}"))
+                    Error::internal(format!("cannot open ownership mutex {name}")).with_source(e)
                 })?
             }
             Err(e) => {

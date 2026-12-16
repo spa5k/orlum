@@ -21,7 +21,6 @@ orlum-client.workspace = true
 orlum-core = { workspace = true, features = ["logging"] }
 orlum-drivers.workspace = true
 orlum-engine.workspace = true
-orlum-effects.workspace = true
 orlum-mcp.workspace = true
 orlum-proto.workspace = true
 orlum-support.workspace = true

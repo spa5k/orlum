@@ -1,0 +1,16 @@
+id: use-rgb-pack
+language: rust
+severity: error
+message: Use `c.to_array()` or `ChannelOrder::<order>.pack(c)` instead of spelling out the channels.
+note: |
+  `Rgb::to_array()` gives `[r, g, b]`; `ChannelOrder` (orlum_core::color) packs any other wire
+  order (`ChannelOrder::Grb.pack(c)`, `ChannelOrder::Bgr.pack_all(colors)`), so a swapped
+  channel cannot hide in a hand-written array.
+rule:
+  any:
+    - pattern: '[$C.r, $C.g, $C.b]'
+    - pattern: '[$C.r, $C.b, $C.g]'
+    - pattern: '[$C.g, $C.r, $C.b]'
+    - pattern: '[$C.g, $C.b, $C.r]'
+    - pattern: '[$C.b, $C.r, $C.g]'
+    - pattern: '[$C.b, $C.g, $C.r]'

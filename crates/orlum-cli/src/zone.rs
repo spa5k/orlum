@@ -12,13 +12,13 @@ use orlum_proto::types::{
 use crate::output::Output;
 
 #[derive(Debug, Args)]
-pub struct ZoneArgs {
+pub(crate) struct ZoneArgs {
     #[command(subcommand)]
     pub command: ZoneCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum ZoneCommand {
+pub(crate) enum ZoneCommand {
     /// Set how many lights are on an addressable (ARGB) zone, or return it to the driver
     /// default. Saved to config.toml; needs an elevated terminal when Orlum runs as a
     /// service.
@@ -37,7 +37,7 @@ pub enum ZoneCommand {
 }
 
 /// Validate arguments before connecting.
-pub fn check(args: &ZoneArgs) -> Result<()> {
+pub(crate) fn check(args: &ZoneArgs) -> Result<()> {
     match &args.command {
         ZoneCommand::Resize { device, zone, .. } => {
             parse_selectors(device)?;
@@ -51,7 +51,7 @@ pub fn check(args: &ZoneArgs) -> Result<()> {
 }
 
 /// Run a `zone` subcommand against an open session.
-pub async fn run(args: ZoneArgs, client: &Client, out: &Output) -> Result<()> {
+pub(crate) async fn run(args: ZoneArgs, client: &Client, out: &Output) -> Result<()> {
     match args.command {
         ZoneCommand::Resize {
             device,

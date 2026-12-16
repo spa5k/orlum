@@ -14,32 +14,33 @@ use super::load::{Catalog, DEVICE_JSON, ROOT_FILES};
 
 /// Licences allowed for catalog art and metadata (design D7). Enforcement is deferred by
 /// the owner, so anything else only warns.
-pub const ALLOWED_LICENSES: &[&str] = &["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later"];
+pub(super) const ALLOWED_LICENSES: &[&str] =
+    &["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later"];
 
 /// Prefix of category entry ids.
-pub const CATEGORIES: &str = "categories";
+pub(super) const CATEGORIES: &str = "categories";
 
 /// Wire names of every device kind this build knows.
-pub fn kind_names() -> Vec<&'static str> {
+pub(super) fn kind_names() -> Vec<&'static str> {
     DeviceKind::ALL.iter().map(|k| k.as_str()).collect()
 }
 
 /// Folder of generic shape entries (`shapes/<kind>-<shape>`): art for a type of device
 /// (a basic mouse, an MMO mouse), chosen by the app from what the device reports.
-pub const SHAPES: &str = "shapes";
+pub(super) const SHAPES: &str = "shapes";
 
 /// Whether `id` names a category entry, and its kind.
-pub fn category_kind(id: &str) -> Option<&str> {
+pub(super) fn category_kind(id: &str) -> Option<&str> {
     id.strip_prefix(CATEGORIES)?.strip_prefix('/')
 }
 
 /// Whether `id` names a shape entry, and its folder name (`mouse-basic`).
-pub fn shape_name(id: &str) -> Option<&str> {
+pub(super) fn shape_name(id: &str) -> Option<&str> {
     id.strip_prefix(SHAPES)?.strip_prefix('/')
 }
 
 /// Run every rule over a loaded catalog.
-pub fn check(catalog: &Catalog, report: &mut Report) {
+pub(super) fn check(catalog: &Catalog, report: &mut Report) {
     let is_pack = catalog.pack.is_some();
     let kinds = kind_names();
 
@@ -783,7 +784,7 @@ fn point(id: &str, field: &str, p: Point, report: &mut Report) {
 }
 
 /// `a-z0-9` words joined by single hyphens.
-pub fn is_slug(s: &str) -> bool {
+pub(super) fn is_slug(s: &str) -> bool {
     !s.is_empty()
         && s.split('-').all(|w| {
             !w.is_empty()
@@ -798,7 +799,7 @@ fn is_bus(s: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-pub fn is_hex4(s: &str) -> bool {
+pub(super) fn is_hex4(s: &str) -> bool {
     s.len() == 4
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))

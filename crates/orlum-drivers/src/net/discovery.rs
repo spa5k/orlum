@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use mdns_sd::{ServiceDaemon, ServiceEvent};
+use mdns_sd::ServiceEvent;
 use orlum_core::{DeviceId, hashed_net_discriminator};
 
 use crate::net::http::{UreqWledHttp, WledHttp};
@@ -149,136 +149,62 @@ impl WledTable {
     }
 }
 
-/// Handle keeping the background `mdns-sd` daemon alive for the lifetime of the network bus.
-pub(crate) struct MdnsHandle {
-    _daemon: ServiceDaemon,
-}
-
 /// Start background mDNS browsing for `_wled._tcp.local.`.
 pub(crate) fn start_mdns(
     table: Arc<WledTable>,
     notifier: Arc<Mutex<Option<ChangeNotifier>>>,
-) -> Option<MdnsHandle> {
-    let daemon = match ServiceDaemon::new() {
-        Ok(d) => d,
-        Err(err) => {
-            tracing::warn!(
-                bus = "net",
-                driver = "wled",
-                %err,
-                "failed to start mDNS daemon; WLED discovery disabled"
-            );
-            return None;
-        }
-    };
-
-    let receiver = match daemon.browse(WLED_MDNS_SERVICE) {
-        Ok(rx) => rx,
-        Err(err) => {
-            tracing::warn!(
-                bus = "net",
-                driver = "wled",
-                %err,
-                "failed to browse for _wled._tcp.local."
-            );
-            let _ = daemon.shutdown();
-            return None;
-        }
-    };
-
-    let spawn_res = std::thread::Builder::new()
-        .name("orlum-wled-mdns".to_owned())
-        .spawn(move || {
-            let http = UreqWledHttp::new();
-            while let Ok(event) = receiver.recv() {
-                match event {
-                    ServiceEvent::ServiceResolved(resolved) => {
-                        let ip = resolved
-                            .get_addresses_v4()
-                            .into_iter()
-                            .next()
-                            .map(|ip| ip.to_string())
-                            .or_else(|| {
-                                resolved
-                                    .get_addresses()
-                                    .iter()
-                                    .next()
-                                    .map(|ip| ip.to_ip_addr().to_string())
-                            });
-
-                        let Some(ip) = ip else {
-                            continue;
-                        };
-                        let port = resolved.get_port();
-                        let host = if port == 0 || port == 80 {
-                            ip
-                        } else if ip.contains(':') {
-                            format!("[{ip}]:{port}")
-                        } else {
-                            format!("{ip}:{port}")
-                        };
-
-                        match http.get_info(&host) {
-                            Ok(info) if info.is_wled() => {
-                                let Some(mac) = info.normalized_mac() else {
-                                    tracing::debug!(
-                                        bus = "net",
-                                        driver = "wled",
-                                        host = %host,
-                                        "ignoring mDNS WLED candidate without valid MAC"
-                                    );
-                                    continue;
-                                };
-                                let name =
-                                    (!info.name.trim().is_empty()).then(|| info.name.clone());
-                                if table.upsert_discovered(mac, host, name) {
-                                    notify_change(&notifier);
-                                }
-                            }
-                            Ok(_) => {
-                                tracing::debug!(
-                                    bus = "net",
-                                    driver = "wled",
-                                    host = %host,
-                                    "ignoring non-WLED mDNS service"
-                                );
-                            }
-                            Err(err) => {
-                                tracing::debug!(
-                                    bus = "net",
-                                    driver = "wled",
-                                    host = %host,
-                                    %err,
-                                    "mDNS service probe failed; ignoring"
-                                );
-                            }
-                        }
-                    }
-                    ServiceEvent::ServiceRemoved(_ty, fullname) => {
+) -> Option<crate::net::mdns::Browse> {
+    let http = UreqWledHttp::new();
+    crate::net::mdns::browse(WLED_MDNS_SERVICE, "net", "wled", move |event| match event {
+        ServiceEvent::ServiceResolved(resolved) => {
+            let Some(host) = crate::net::mdns::host_of(&resolved, 80) else {
+                return;
+            };
+            match http.get_info(&host) {
+                Ok(info) if info.is_wled() => {
+                    let Some(mac) = info.normalized_mac() else {
                         tracing::debug!(
                             bus = "net",
                             driver = "wled",
-                            service = %fullname,
-                            "WLED mDNS goodbye received"
+                            host = %host,
+                            "ignoring mDNS WLED candidate without valid MAC"
                         );
+                        return;
+                    };
+                    let name = (!info.name.trim().is_empty()).then(|| info.name.clone());
+                    if table.upsert_discovered(mac, host, name) {
+                        notify_change(&notifier);
                     }
-                    _ => {}
+                }
+                Ok(_) => {
+                    tracing::debug!(
+                        bus = "net",
+                        driver = "wled",
+                        host = %host,
+                        "ignoring non-WLED mDNS service"
+                    );
+                }
+                Err(err) => {
+                    tracing::debug!(
+                        bus = "net",
+                        driver = "wled",
+                        host = %host,
+                        %err,
+                        "mDNS service probe failed; ignoring"
+                    );
                 }
             }
-        });
-
-    if let Err(err) = spawn_res {
-        tracing::warn!(
-            bus = "net",
-            driver = "wled",
-            %err,
-            "failed to spawn WLED mDNS discovery thread"
-        );
-        let _ = daemon.shutdown();
-        return None;
-    }
-
-    Some(MdnsHandle { _daemon: daemon })
+        }
+        ServiceEvent::ServiceRemoved(_ty, fullname) => {
+            tracing::debug!(
+                bus = "net",
+                driver = "wled",
+                service = %fullname,
+                "WLED mDNS goodbye received"
+            );
+        }
+        _ => {}
+    })
 }
 
 fn notify_change(notifier: &Arc<Mutex<Option<ChangeNotifier>>>) {

@@ -22,59 +22,56 @@ use crate::hid::descriptor::{ReportDescriptor, ReportKind};
 use crate::transport::Transport;
 
 /// Vendor configuration collection usage page.
-pub const USAGE_PAGE: u16 = 0xFFFF;
+pub(crate) const USAGE_PAGE: u16 = 0xFFFF;
 /// Vendor configuration collection usage.
-pub const USAGE: u16 = 0x0002;
+pub(crate) const USAGE: u16 = 0x0002;
 /// Feature report id on the wire (numbered reports are not used).
-pub const REPORT_ID: u8 = 0x00;
+pub(crate) const REPORT_ID: u8 = 0x00;
 /// Feature report payload size in bytes (excluding the leading report id byte).
-pub const PAYLOAD_LEN: usize = 64;
+pub(crate) const PAYLOAD_LEN: usize = 64;
 /// Total feature report size on the wire (report id + 64-byte payload).
-pub const WIRE_LEN: usize = 1 + PAYLOAD_LEN;
+pub(crate) const WIRE_LEN: usize = 1 + PAYLOAD_LEN;
 
 /// Delay between `send_feature_report` and `get_feature_report`.
-pub const REPLY_DELAY: Duration = Duration::from_millis(10);
+pub(crate) const REPLY_DELAY: Duration = Duration::from_millis(10);
 /// Maximum `get_feature_report` reads to skip stale buffered replies.
-pub const REPLY_RETRIES: usize = 4;
+pub(crate) const REPLY_RETRIES: usize = 4;
 
 /// Maximum brightness value in LEDPARAM (`0..=4`).
-pub const MAX_BRIGHTNESS: u8 = 4;
+pub(crate) const MAX_BRIGHTNESS: u8 = 4;
 /// Maximum UI speed value (`0..=4`, inverted on the wire).
-pub const MAX_UI_SPEED: u8 = 4;
+pub(crate) const MAX_UI_SPEED: u8 = 4;
 /// Wire speed inversion base for Yichip (`yc500`/`yc3121`) keyboards (`wire = 5 - ui`).
-pub const MAX_SPEED_YC500: u8 = 5;
+pub(crate) const MAX_SPEED_YC500: u8 = 5;
 /// Wire speed inversion base for gen2 (`ry5088`/`pan1086`) keyboards (`wire = 4 - ui`).
-pub const MAX_SPEED_GEN2: u8 = 4;
+pub(crate) const MAX_SPEED_GEN2: u8 = 4;
 
 /// Default options low nibble: fixed RGB colour.
-pub const FLAG_FIXED_DEFAULT: u8 = 0x07;
+pub(crate) const FLAG_FIXED_DEFAULT: u8 = 0x07;
 /// Default options low nibble: rainbow / dazzle colour cycle.
-pub const FLAG_RAINBOW_DEFAULT: u8 = 0x08;
-
-/// Error `reason` tag returned when the `0x8F` identify query fails.
-pub const REASON_IDENTIFY_FAILED: &str = "identify_failed";
+pub(crate) const FLAG_RAINBOW_DEFAULT: u8 = 0x08;
 
 /// Allowed Rongyuan command opcodes.
-pub mod cmd {
+pub(crate) mod cmd {
     /// Identify query (Bit7 checksum). Reply: `[0x8F, model_id u32 LE, ...]`.
-    pub const IDENTIFY: u8 = 0x8F;
+    pub(crate) const IDENTIFY: u8 = 0x8F;
     /// Main-key lighting parameters write (Bit8 checksum).
-    pub const SET_LEDPARAM: u8 = 0x07;
+    pub(crate) const SET_LEDPARAM: u8 = 0x07;
     /// Gen2 battery status query (Bit7 checksum). Reply: `[0x82, percent, state, low_power, ...]`.
-    pub const GET_BATTERY: u8 = 0x82;
+    pub(crate) const GET_BATTERY: u8 = 0x82;
 }
 
 /// The only opcodes this driver may ever transmit.
-pub const ALLOWED_OPCODES: [u8; 3] = [cmd::IDENTIFY, cmd::SET_LEDPARAM, cmd::GET_BATTERY];
+pub(crate) const ALLOWED_OPCODES: [u8; 3] = [cmd::IDENTIFY, cmd::SET_LEDPARAM, cmd::GET_BATTERY];
 
 /// Bit7 checksum: `0xFF - (sum(payload[0..7]) & 0xFF)`, stored at `payload[7]`.
-pub fn bit7_checksum(payload: &[u8; PAYLOAD_LEN]) -> u8 {
+pub(crate) fn bit7_checksum(payload: &[u8; PAYLOAD_LEN]) -> u8 {
     let sum: u32 = payload[..7].iter().map(|&b| u32::from(b)).sum();
     0xFFu8.wrapping_sub((sum & 0xFF) as u8)
 }
 
 /// Bit8 checksum (LEDPARAM): `0xFF - (sum(payload[0..8]) & 0xFF)`, stored at `payload[8]`.
-pub fn bit8_checksum(payload: &[u8; PAYLOAD_LEN]) -> u8 {
+pub(crate) fn bit8_checksum(payload: &[u8; PAYLOAD_LEN]) -> u8 {
     let sum: u32 = payload[..8].iter().map(|&b| u32::from(b)).sum();
     0xFFu8.wrapping_sub((sum & 0xFF) as u8)
 }
@@ -97,7 +94,7 @@ fn strip_report_id(raw: &[u8]) -> &[u8] {
 }
 
 /// Whether `desc` declares a 64-byte feature report with report id `0`.
-pub fn has_feature_64(desc: &ReportDescriptor) -> bool {
+pub(crate) fn has_feature_64(desc: &ReportDescriptor) -> bool {
     desc.reports_of(ReportKind::Feature)
         .any(|r| r.id == REPORT_ID && r.byte_len() == PAYLOAD_LEN)
 }
@@ -107,7 +104,7 @@ pub fn has_feature_64(desc: &ReportDescriptor) -> bool {
 /// This is the sole `send_feature_report` call site in the driver. Any report whose length is
 /// not [`WIRE_LEN`], whose report id is not `0x00`, or whose opcode byte (`report[1]`) is not
 /// in [`ALLOWED_OPCODES`] is rejected with an internal error before touching `t`.
-pub fn send_feature(t: &mut dyn Transport, report: &[u8]) -> Result<()> {
+pub(crate) fn send_feature(t: &mut dyn Transport, report: &[u8]) -> Result<()> {
     if report.len() != WIRE_LEN || report[0] != REPORT_ID {
         return Err(Error::internal(format!(
             "rongyuan_keyboard: refusing to send malformed feature report (len {}, id {:?})",
@@ -125,7 +122,7 @@ pub fn send_feature(t: &mut dyn Transport, report: &[u8]) -> Result<()> {
 }
 
 /// Build the 65-byte wire frame for the `0x8F` identify query (Bit7 checksum).
-pub fn identify_request() -> [u8; WIRE_LEN] {
+pub(crate) fn identify_request() -> [u8; WIRE_LEN] {
     let mut payload = [0u8; PAYLOAD_LEN];
     payload[0] = cmd::IDENTIFY;
     payload[7] = bit7_checksum(&payload);
@@ -137,7 +134,7 @@ pub fn identify_request() -> [u8; WIRE_LEN] {
 /// Rejects replies that do not echo `0x8F` in payload byte 0, verbatim echoes of the request,
 /// `0xFFFFFFFF`, and the known `[0x8F, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x70, 0...]` refusal
 /// pattern observed on non-Rongyuan hardware.
-pub fn parse_identify_reply(raw: &[u8]) -> Option<u32> {
+pub(crate) fn parse_identify_reply(raw: &[u8]) -> Option<u32> {
     let data = strip_report_id(raw);
     if data.len() < 5 || data[0] != cmd::IDENTIFY {
         return None;
@@ -167,7 +164,7 @@ pub fn parse_identify_reply(raw: &[u8]) -> Option<u32> {
 ///
 /// Fails with `unsupported` (`reason: "identify_failed"`) on any error or missing echo,
 /// having sent nothing beyond the single `0x8F` query.
-pub fn identify(t: &mut dyn Transport, delay: Duration) -> Result<u32> {
+pub(crate) fn identify(t: &mut dyn Transport, delay: Duration) -> Result<u32> {
     let req = identify_request();
     if let Err(err) = send_feature(t, &req) {
         return Err(identify_failed(format!(
@@ -203,7 +200,7 @@ pub fn identify(t: &mut dyn Transport, delay: Duration) -> Result<u32> {
 
 fn identify_failed(detail: impl Into<String>) -> Error {
     Error::unsupported(format!("Rongyuan identify failed: {}", detail.into()))
-        .with_reason(REASON_IDENTIFY_FAILED)
+        .with_reason(orlum_core::reason::IDENTIFY_FAILED)
         .with_hint(
             "the keyboard did not answer the Rongyuan 0x8F identify query; nothing else was sent",
         )
@@ -211,7 +208,7 @@ fn identify_failed(detail: impl Into<String>) -> Error {
 
 /// Colour argument rule for one hardware mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ColorSupport {
+pub(crate) enum ColorSupport {
     /// Mode takes no colour (Off or fixed rainbow-only Spectrum).
     None,
     /// Mode requires one RGB colour (Static).
@@ -222,7 +219,7 @@ pub enum ColorSupport {
 
 /// Static definition of one LEDPARAM hardware mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ModeDef {
+pub(crate) struct ModeDef {
     pub name: &'static str,
     pub wire_id: u8,
     pub has_speed: bool,
@@ -233,7 +230,7 @@ pub struct ModeDef {
 
 impl ModeDef {
     /// Convert this mode definition into an Orlum [`ModeInfo`].
-    pub fn to_mode_info(&self) -> ModeInfo {
+    pub(crate) fn to_mode_info(self) -> ModeInfo {
         let params = ModeParams {
             speed: self.has_speed.then_some(0..=u32::from(MAX_UI_SPEED)),
             brightness: self.has_brightness.then_some(0..=u32::from(MAX_BRIGHTNESS)),
@@ -262,7 +259,7 @@ impl ModeDef {
 /// Wire mode `0x0D` (13) is User Picture (per-key stored custom profile) in the Rongyuan
 /// firmware and is deliberately excluded; modes `0x0E` (Laser), `0x0F` (Circle Wave), and
 /// `0x10` (Dazzle) follow it. Music-reactive and host-streamed modes are also excluded.
-pub const MODES: &[ModeDef] = &[
+pub(crate) const MODES: &[ModeDef] = &[
     ModeDef {
         name: "Off",
         wire_id: 0x00,
@@ -394,13 +391,13 @@ pub const MODES: &[ModeDef] = &[
 ];
 
 /// Build the [`ModeInfo`] table advertised on [`orlum_core::DeviceInfo`].
-pub fn mode_infos() -> Vec<ModeInfo> {
-    MODES.iter().map(ModeDef::to_mode_info).collect()
+pub(crate) fn mode_infos() -> Vec<ModeInfo> {
+    MODES.iter().copied().map(ModeDef::to_mode_info).collect()
 }
 
 /// Per-device wire encoding parameters for LEDPARAM (`0x07`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LedConfig {
+pub(crate) struct LedConfig {
     /// Speed inversion base (`5` for yc500/yc3121, `4` for gen2).
     pub max_speed: u8,
     /// When `false` (default): `0x07` = fixed colour, `0x08` = rainbow.
@@ -423,7 +420,11 @@ fn wave_direction_nibble(direction: Option<Direction>) -> u8 {
 ///
 /// Layout (payload indices `0..=8`, shifted by `+1` on the wire after report id `0x00`):
 /// `[0x07, mode, max_speed - speed, brightness, (dir << 4) | color_flag, R, G, B, ck8]`.
-pub fn encode_ledparam(mode: &ModeDef, settings: &ModeSettings, cfg: LedConfig) -> [u8; WIRE_LEN] {
+pub(crate) fn encode_ledparam(
+    mode: &ModeDef,
+    settings: &ModeSettings,
+    cfg: LedConfig,
+) -> [u8; WIRE_LEN] {
     let ui_speed = if mode.has_speed {
         settings.speed.unwrap_or(0).min(u32::from(MAX_UI_SPEED)) as u8
     } else {
@@ -467,15 +468,13 @@ pub fn encode_ledparam(mode: &ModeDef, settings: &ModeSettings, cfg: LedConfig) 
     payload[2] = wire_speed;
     payload[3] = brightness;
     payload[4] = dir_nibble | color_flag;
-    payload[5] = rgb.r;
-    payload[6] = rgb.g;
-    payload[7] = rgb.b;
+    payload[5..8].copy_from_slice(&rgb.to_array());
     payload[8] = bit8_checksum(&payload);
     to_wire(&payload)
 }
 
 /// Encode and transmit one LEDPARAM (`0x07`) feature report.
-pub fn send_ledparam(
+pub(crate) fn send_ledparam(
     t: &mut dyn Transport,
     mode: &ModeDef,
     settings: &ModeSettings,
@@ -487,7 +486,7 @@ pub fn send_ledparam(
 
 /// Validated battery status from a gen2 `0x82` reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BatteryReading {
+pub(crate) struct BatteryReading {
     /// Charge level in `0..=100`.
     pub percent: u8,
     /// `true` when state is `1` (charging), `false` for `0` (discharging) or `2` (full).
@@ -495,7 +494,7 @@ pub struct BatteryReading {
 }
 
 /// Build the 65-byte wire frame for the gen2 `0x82` battery query (Bit7 checksum).
-pub fn battery_request() -> [u8; WIRE_LEN] {
+pub(crate) fn battery_request() -> [u8; WIRE_LEN] {
     let mut payload = [0u8; PAYLOAD_LEN];
     payload[0] = cmd::GET_BATTERY;
     payload[7] = bit7_checksum(&payload);
@@ -504,7 +503,7 @@ pub fn battery_request() -> [u8; WIRE_LEN] {
 
 /// Strictly validate a `0x82` battery reply: echoed opcode `0x82`, percent `0..=100`, state in
 /// `{0 = discharging, 1 = charging, 2 = full}`, and not a verbatim echo of the request frame.
-pub fn parse_battery_reply(raw: &[u8]) -> Option<BatteryReading> {
+pub(crate) fn parse_battery_reply(raw: &[u8]) -> Option<BatteryReading> {
     let data = strip_report_id(raw);
     if data.len() < 4 || data[0] != cmd::GET_BATTERY {
         return None;
@@ -530,7 +529,10 @@ pub fn parse_battery_reply(raw: &[u8]) -> Option<BatteryReading> {
 
 /// Query gen2 battery status (`0x82`). Returns `Ok(None)` when the reply is missing or fails
 /// strict validation (the engine reports the properties as `unavailable`).
-pub fn read_battery(t: &mut dyn Transport, delay: Duration) -> Result<Option<BatteryReading>> {
+pub(crate) fn read_battery(
+    t: &mut dyn Transport,
+    delay: Duration,
+) -> Result<Option<BatteryReading>> {
     let req = battery_request();
     send_feature(t, &req)?;
     for _ in 0..REPLY_RETRIES {

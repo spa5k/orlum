@@ -151,9 +151,10 @@ pub fn build_bundle_with_filter(
     if bundle_dir.exists() {
         std::fs::remove_dir_all(&bundle_dir).map_err(|e| {
             Error::internal(format!(
-                "failed to clean bundle staging directory '{}': {e}",
+                "failed to clean bundle staging directory '{}'",
                 bundle_dir.display()
             ))
+            .with_source(e)
         })?;
     }
     if zip_path.exists() {
@@ -161,9 +162,10 @@ pub fn build_bundle_with_filter(
     }
     std::fs::create_dir_all(&bundle_dir).map_err(|e| {
         Error::internal(format!(
-            "failed to create bundle directory '{}': {e}",
+            "failed to create bundle directory '{}'",
             bundle_dir.display()
         ))
+        .with_source(e)
     })?;
 
     let result = stage_and_zip(
@@ -226,7 +228,7 @@ fn stage_and_zip(
 
     // 1. enumerate.json (re-run through text redactor as defense in depth)
     let enum_raw = serde_json::to_string_pretty(enumerate_doc)
-        .map_err(|e| Error::internal(format!("failed to serialize enumerate.json: {e}")))?;
+        .map_err(|e| Error::internal("failed to serialize enumerate.json").with_source(e))?;
     let enum_redacted = redactor.redact_text(&enum_raw);
     write_lf(bundle_dir, "enumerate.json", &format!("{enum_redacted}\n"))?;
     staged_rel.push("enumerate.json".to_owned());
@@ -234,7 +236,7 @@ fn stage_and_zip(
     // 2. marks.json
     let marks = read_marks(session_dir)?;
     let marks_raw = serde_json::to_string_pretty(&marks)
-        .map_err(|e| Error::internal(format!("failed to serialize marks.json: {e}")))?;
+        .map_err(|e| Error::internal("failed to serialize marks.json").with_source(e))?;
     let marks_redacted = redactor.redact_text(&marks_raw);
     write_lf(bundle_dir, "marks.json", &format!("{marks_redacted}\n"))?;
     staged_rel.push("marks.json".to_owned());
@@ -246,7 +248,7 @@ fn stage_and_zip(
     let capture_analyzed = analysis_src.is_file();
     if capture_analyzed {
         let raw = std::fs::read_to_string(&analysis_src).map_err(|e| {
-            Error::internal(format!("failed to read '{}': {e}", analysis_src.display()))
+            Error::internal(format!("failed to read '{}'", analysis_src.display())).with_source(e)
         })?;
         let redacted = redactor.redact_text(&raw);
         write_lf(bundle_dir, "analysis.json", &ensure_trailing_lf(&redacted))?;
@@ -254,7 +256,7 @@ fn stage_and_zip(
 
         let notes_text = if notes_src.is_file() {
             std::fs::read_to_string(&notes_src).map_err(|e| {
-                Error::internal(format!("failed to read '{}': {e}", notes_src.display()))
+                Error::internal(format!("failed to read '{}'", notes_src.display())).with_source(e)
             })?
         } else {
             render_enumeration_only_notes(meta, enumerate_doc, true)
@@ -274,7 +276,7 @@ fn stage_and_zip(
     let probe_src = session_dir.join("probe.json");
     if probe_src.is_file() {
         let raw = std::fs::read_to_string(&probe_src).map_err(|e| {
-            Error::internal(format!("failed to read '{}': {e}", probe_src.display()))
+            Error::internal(format!("failed to read '{}'", probe_src.display())).with_source(e)
         })?;
         let redacted = redactor.redact_text(&raw);
         write_lf(bundle_dir, "probe.json", &ensure_trailing_lf(&redacted))?;
@@ -412,8 +414,9 @@ fn stage_and_zip(
 
     // 8. Build deterministic ZIP archive (fixed DOS timestamp, sorted entry order).
     write_deterministic_zip(bundle_dir, &all_zip_files, zip_path)?;
-    let zip_bytes = std::fs::read(zip_path)
-        .map_err(|e| Error::internal(format!("failed to read '{}': {e}", zip_path.display())))?;
+    let zip_bytes = std::fs::read(zip_path).map_err(|e| {
+        Error::internal(format!("failed to read '{}'", zip_path.display())).with_source(e)
+    })?;
     let zip_sha256 = sha256_hex(&zip_bytes);
 
     let all_entries = collect_manifest_entries(bundle_dir, &all_zip_files)?;
@@ -439,8 +442,9 @@ fn collect_manifest_entries(dir: &Path, rel_paths: &[String]) -> Result<Vec<Mani
     let mut entries = Vec::with_capacity(rel_paths.len());
     for rel in rel_paths {
         let full = dir.join(rel);
-        let bytes = std::fs::read(&full)
-            .map_err(|e| Error::internal(format!("failed to read '{}': {e}", full.display())))?;
+        let bytes = std::fs::read(&full).map_err(|e| {
+            Error::internal(format!("failed to read '{}'", full.display())).with_source(e)
+        })?;
         entries.push(ManifestFileEntry {
             path: rel.clone(),
             bytes: bytes.len() as u64,
@@ -455,8 +459,9 @@ fn write_deterministic_zip(
     sorted_rel_paths: &[String],
     zip_path: &Path,
 ) -> Result<()> {
-    let file = File::create(zip_path)
-        .map_err(|e| Error::internal(format!("failed to create '{}': {e}", zip_path.display())))?;
+    let file = File::create(zip_path).map_err(|e| {
+        Error::internal(format!("failed to create '{}'", zip_path.display())).with_source(e)
+    })?;
     let mut zip = ZipWriter::new(file);
     // Fixed DOS epoch (1980-01-01 00:00:00) and deterministic unix mode for reproducible SHA-256.
     let options = SimpleFileOptions::default()
@@ -466,23 +471,26 @@ fn write_deterministic_zip(
 
     for rel in sorted_rel_paths {
         let full = bundle_dir.join(rel);
-        let data = std::fs::read(&full)
-            .map_err(|e| Error::internal(format!("failed to read '{}': {e}", full.display())))?;
+        let data = std::fs::read(&full).map_err(|e| {
+            Error::internal(format!("failed to read '{}'", full.display())).with_source(e)
+        })?;
         zip.start_file(rel, options)
-            .map_err(|e| Error::internal(format!("failed to add '{rel}' to zip: {e}")))?;
-        zip.write_all(&data)
-            .map_err(|e| Error::internal(format!("failed to write '{rel}' to zip: {e}")))?;
+            .map_err(|e| Error::internal(format!("failed to add '{rel}' to zip")).with_source(e))?;
+        zip.write_all(&data).map_err(|e| {
+            Error::internal(format!("failed to write '{rel}' to zip")).with_source(e)
+        })?;
     }
     zip.finish()
-        .map_err(|e| Error::internal(format!("failed to finish zip archive: {e}")))?;
+        .map_err(|e| Error::internal("failed to finish zip archive").with_source(e))?;
     Ok(())
 }
 
 fn write_lf(dir: &Path, rel: &str, content: &str) -> Result<()> {
     let normalized = content.replace("\r\n", "\n");
     let path: PathBuf = dir.join(rel);
-    std::fs::write(&path, normalized.as_bytes())
-        .map_err(|e| Error::internal(format!("failed to write '{}': {e}", path.display())))
+    std::fs::write(&path, normalized.as_bytes()).map_err(|e| {
+        Error::internal(format!("failed to write '{}'", path.display())).with_source(e)
+    })
 }
 
 fn ensure_trailing_lf(s: &str) -> String {

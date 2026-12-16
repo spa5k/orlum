@@ -267,8 +267,8 @@ pub fn dynamic_lighting_state(mode: HostMode) -> DynamicLightingReading {
 
 /// Running processes and services, lowercased. `services` is `Err` when enumeration failed.
 struct SystemScan {
-    processes: Result<BTreeSet<String>, String>,
-    services: Result<BTreeSet<String>, String>,
+    processes: orlum_core::Result<BTreeSet<String>>,
+    services: orlum_core::Result<BTreeSet<String>>,
 }
 
 fn scan_system() -> SystemScan {

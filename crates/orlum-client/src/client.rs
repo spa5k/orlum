@@ -12,7 +12,7 @@ use orlum_proto::types::{
     ClientInfo, ClientKind, ConflictsParams, ConflictsResult, DevicesGetParams, DevicesGetResult,
     DevicesListParams, DevicesListResult, DevicesRescanParams, DevicesRescanResult,
     EffectsListParams, EffectsListResult, HelloResult, HueBridgesResult, HueDiscoverParams,
-    HueForarParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
+    HueForgetParams, HueForgetResult, HueListParams, HuePairParams, HuePairResult, MutationResult,
     Notification, OffParams, ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListParams,
     ProfilesListResult, ProfilesLoadParams, ProfilesSaveParams, ProfilesSaveResult,
     PropertiesGetParams, PropertiesGetResult, PropertiesSetParams, Request, SetColorParams,
@@ -92,7 +92,7 @@ impl Client {
                 "the daemon negotiated protocol version {}, but this client supports only {PROTOCOL_VERSION}",
                 hello.protocol
             ))
-            .with_reason("protocol_version")
+            .with_reason(orlum_core::reason::PROTOCOL_VERSION)
             .with_hint("install matching versions of the Orlum CLI and daemon"));
         }
         Ok(Self {
@@ -237,7 +237,7 @@ impl Client {
 
     /// `hue.forget`: remove the stored key of a paired bridge.
     pub async fn hue_forget(&self, bridge_id: &str) -> Result<HueForgetResult> {
-        self.call(Request::HueForget(HueForarParams {
+        self.call(Request::HueForget(HueForgetParams {
             bridge_id: bridge_id.to_owned(),
         }))
         .await
@@ -323,5 +323,5 @@ impl EventStream {
 
 fn decode<R: DeserializeOwned>(value: Value) -> Result<R> {
     serde_json::from_value(value)
-        .map_err(|e| Error::internal(format!("unexpected result shape from the daemon: {e}")))
+        .map_err(|e| Error::internal("unexpected result shape from the daemon").with_source(e))
 }

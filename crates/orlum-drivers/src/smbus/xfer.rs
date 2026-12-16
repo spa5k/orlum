@@ -26,26 +26,26 @@ use orlum_core::{Error, Result};
 use crate::i2c::SMBUS_BLOCK_MAX;
 
 /// `I2C_SMBUS_READ`.
-pub const READ: u64 = 1;
+pub(crate) const READ: u64 = 1;
 /// `I2C_SMBUS_WRITE`.
-pub const WRITE: u64 = 0;
+pub(crate) const WRITE: u64 = 0;
 /// `I2C_SMBUS_BYTE` (receive / send byte).
-pub const PROTO_BYTE: u64 = 1;
+pub(crate) const PROTO_BYTE: u64 = 1;
 /// `I2C_SMBUS_BYTE_DATA`.
-pub const PROTO_BYTE_DATA: u64 = 2;
+pub(crate) const PROTO_BYTE_DATA: u64 = 2;
 /// `I2C_SMBUS_WORD_DATA`.
-pub const PROTO_WORD_DATA: u64 = 3;
+pub(crate) const PROTO_WORD_DATA: u64 = 3;
 /// `I2C_SMBUS_BLOCK_DATA`.
-pub const PROTO_BLOCK_DATA: u64 = 5;
+pub(crate) const PROTO_BLOCK_DATA: u64 = 5;
 
 /// Number of input cells passed to `ioctl_smbus_xfer` (always the full 9).
-pub const XFER_IN: usize = 9;
+pub(crate) const XFER_IN: usize = 9;
 /// Number of output cells requested from `ioctl_smbus_xfer` (always the full 5).
-pub const XFER_OUT: usize = 5;
+pub(crate) const XFER_OUT: usize = 5;
 
 /// One SMBus transaction, before packing.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Xfer<'a> {
+pub(crate) enum Xfer<'a> {
     ReadByte,
     ReadByteData(u8),
     ReadWordData(u8),
@@ -57,7 +57,7 @@ pub enum Xfer<'a> {
 }
 
 impl Xfer<'_> {
-    pub fn is_write(&self) -> bool {
+    pub(crate) fn is_write(&self) -> bool {
         matches!(
             self,
             Self::WriteByte(_)
@@ -69,7 +69,7 @@ impl Xfer<'_> {
 }
 
 /// Pack `x` for address `addr` into the module's input cells.
-pub fn pack(addr: u8, x: &Xfer<'_>) -> Result<[u64; XFER_IN]> {
+pub(crate) fn pack(addr: u8, x: &Xfer<'_>) -> Result<[u64; XFER_IN]> {
     let mut input = [0u64; XFER_IN];
     input[0] = u64::from(addr & 0x7F);
     let (rw, command, proto) = match *x {
@@ -110,6 +110,13 @@ pub fn pack(addr: u8, x: &Xfer<'_>) -> Result<[u64; XFER_IN]> {
 
 /// How a module returns the data of a block read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(windows),
+    expect(
+        unreachable_pub,
+        reason = "public through the Windows-only PawnIO backend"
+    )
+)]
 pub enum BlockLayout {
     /// `SmbusPIIX4`: length byte, then the data, byte-packed from byte 0 of `out[0]`.
     Piix4,
@@ -118,7 +125,7 @@ pub enum BlockLayout {
 }
 
 /// Data bytes of a block read from the output cells, decoded per module layout.
-pub fn unpack_block(layout: BlockLayout, out: &[u64; XFER_OUT]) -> Result<Vec<u8>> {
+pub(crate) fn unpack_block(layout: BlockLayout, out: &[u64; XFER_OUT]) -> Result<Vec<u8>> {
     let bytes: Vec<u8> = out.iter().flat_map(|c| c.to_le_bytes()).collect();
     let (len, data) = match layout {
         BlockLayout::Piix4 => (u64::from(bytes[0]), &bytes[1..]),
@@ -134,7 +141,7 @@ pub fn unpack_block(layout: BlockLayout, out: &[u64; XFER_OUT]) -> Result<Vec<u8
 
 /// Decoded `ioctl_identity` output.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Identity {
+pub(crate) struct Identity {
     pub name: String,
     pub io_base: u64,
     pub pci_vendor: u16,
@@ -144,7 +151,7 @@ pub struct Identity {
 }
 
 /// Decode `ioctl_identity`'s three output cells.
-pub fn unpack_identity(out: &[u64; 3]) -> Identity {
+pub(crate) fn unpack_identity(out: &[u64; 3]) -> Identity {
     let name: String = out[0]
         .to_le_bytes()
         .iter()

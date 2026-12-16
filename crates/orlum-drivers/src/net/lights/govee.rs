@@ -23,37 +23,38 @@ use crate::{Device, Frame, check_frame_len};
 
 const DRIVER: &str = "govee";
 /// Multicast group and port the scan request goes to.
-pub const SCAN_ADDR: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 4001);
+pub(crate) const SCAN_ADDR: SocketAddrV4 =
+    SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 4001);
 /// Port devices send scan replies (and status) to.
-pub const REPLY_PORT: u16 = 4002;
+pub(crate) const REPLY_PORT: u16 = 4002;
 /// Port devices take control commands on.
-pub const CONTROL_PORT: u16 = 4003;
+pub(crate) const CONTROL_PORT: u16 = 4003;
 /// How often the scan is repeated while enabled.
-pub const SCAN_INTERVAL: Duration = Duration::from_secs(60);
+pub(crate) const SCAN_INTERVAL: Duration = Duration::from_secs(60);
 /// How long replies are collected after each scan.
-pub const SCAN_LISTEN: Duration = Duration::from_secs(3);
+pub(crate) const SCAN_LISTEN: Duration = Duration::from_secs(3);
 /// Minimum interval between frames (at most ten commands per second overall).
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Re-apply interval, so a frame held back by the rate limit is sent later.
-pub const KEEPALIVE: Duration = Duration::from_secs(1);
+pub(crate) const KEEPALIVE: Duration = Duration::from_secs(1);
 
 /// The scan request.
-pub fn scan_request() -> Value {
+pub(crate) fn scan_request() -> Value {
     json!({"msg": {"cmd": "scan", "data": {"account_topic": "reserve"}}})
 }
 
 /// `turn` on (`true`) or off.
-pub fn turn(on: bool) -> Value {
+pub(crate) fn turn(on: bool) -> Value {
     json!({"msg": {"cmd": "turn", "data": {"value": u8::from(on)}}})
 }
 
 /// `brightness` in percent (1-100).
-pub fn brightness(percent: u8) -> Value {
+pub(crate) fn brightness(percent: u8) -> Value {
     json!({"msg": {"cmd": "brightness", "data": {"value": percent.clamp(1, 100)}}})
 }
 
 /// `colorwc` with an RGB colour (colour temperature 0 selects the RGB value).
-pub fn colorwc(c: Rgb) -> Value {
+pub(crate) fn colorwc(c: Rgb) -> Value {
     json!({"msg": {"cmd": "colorwc", "data": {
         "color": {"r": c.r, "g": c.g, "b": c.b},
         "colorTemInKelvin": 0
@@ -81,7 +82,7 @@ struct ScanData {
 
 /// The MAC part of a Govee device id: the id itself when it has 6 bytes, the last 6 bytes
 /// when it has 8.
-pub fn mac_of_device_id(device: &str) -> Option<String> {
+pub(crate) fn mac_of_device_id(device: &str) -> Option<String> {
     let hex: String = device
         .chars()
         .filter(|c| !matches!(c, ':' | '-'))
@@ -244,7 +245,7 @@ pub(crate) fn start_discovery_with(
 }
 
 /// One Govee light driven with LAN API commands.
-pub struct GoveeDevice {
+pub(crate) struct GoveeDevice {
     info: DeviceInfo,
     host: String,
     addr: SocketAddr,
@@ -259,7 +260,7 @@ pub struct GoveeDevice {
 
 impl GoveeDevice {
     /// Open a candidate: resolve its control address and bind a local UDP socket.
-    pub fn open(c: &NetLightCandidate) -> Result<Self> {
+    pub(crate) fn open(c: &NetLightCandidate) -> Result<Self> {
         let addr = resolve(Vendor::Govee, &c.host, CONTROL_PORT)?;
         Self::open_at(c, addr)
     }
@@ -273,9 +274,10 @@ impl GoveeDevice {
         };
         let socket = UdpSocket::bind(bind).map_err(|e| {
             Error::device_io(format!(
-                "failed to bind a UDP socket for Govee at {}: {e}",
+                "failed to bind a UDP socket for Govee at {}",
                 c.host
             ))
+            .with_source(e)
         })?;
         let mut caps = Caps::default();
         caps.direct = true;
@@ -285,22 +287,19 @@ impl GoveeDevice {
             .model
             .as_deref()
             .map_or_else(|| "Govee light".to_owned(), |m| format!("Govee {m}"));
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Govee".to_owned(),
-            name: pick_name(c, None, &fallback),
-            location: c.host.clone(),
-            serial: c.mac.clone(),
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: c.model.clone(),
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Govee",
+            pick_name(c, None, &fallback),
+            c.host.clone(),
+        )
+        .with_serial(c.mac.clone())
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(c.model.clone());
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

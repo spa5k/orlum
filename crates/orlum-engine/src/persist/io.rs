@@ -90,7 +90,7 @@ pub(crate) fn format_rfc3339(t: OffsetDateTime) -> String {
 
 /// Map an [`io::Error`] into a core [`Error`], preserving `permission_denied`.
 pub(crate) fn map_io_error(action: &str, path: &Path, err: io::Error) -> Error {
-    let msg = format!("failed to {action} '{}': {err}", path.display());
+    let msg = format!("failed to {action} '{}'", path.display());
     if err.kind() == io::ErrorKind::PermissionDenied {
         Error::permission_denied(msg).with_source(err)
     } else {

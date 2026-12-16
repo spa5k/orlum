@@ -10,7 +10,7 @@
 //!
 //! Protocol notes: docs/protocols/qmk-via.md
 
-pub mod session;
+pub(crate) mod session;
 
 use std::time::Duration;
 
@@ -20,31 +20,24 @@ use orlum_core::{
 };
 
 use super::{HidCandidate, HidInterface};
+use crate::hid::open_device;
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len};
-pub use session::{Session, Target};
+use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
+pub(crate) use session::Session;
 
 /// Driver name.
-pub const DRIVER: &str = "qmk_via";
+pub(crate) const DRIVER: &str = "qmk_via";
 /// At most 20 colour updates per second.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(50);
 
 /// The VIA detector.
-pub static DETECTOR: QmkViaDetector = QmkViaDetector;
+pub(crate) static DETECTOR: QmkViaDetector = QmkViaDetector;
 
 /// Claims candidates exposing the VIA raw HID collection.
-pub struct QmkViaDetector;
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
+pub(crate) struct QmkViaDetector;
 
 /// The VIA raw HID collection of `h`, if any.
-pub fn via_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn via_interface(h: &HidCandidate) -> Option<&HidInterface> {
     h.interfaces
         .iter()
         .find(|i| i.usage_page == session::USAGE_PAGE && i.usage == session::USAGE)
@@ -60,42 +53,29 @@ impl Detector for QmkViaDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| via_interface(h).is_some())
+        c.as_hid().is_some_and(|h| via_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("qmk_via: not a HID candidate"))?;
-        open_hid(h)
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("qmk_via: not a HID candidate"))?;
+        let iface = via_interface(h).ok_or_else(|| {
+            Error::unsupported(format!("{} has no VIA raw HID collection", h.id))
+                .with_reason(orlum_core::reason::UNSUPPORTED)
+        })?;
+        let transport = open_device(h, iface, "VIA")?;
+        let device = QmkViaDevice::open(Box::new(transport), h)?;
+        Ok(Box::new(device))
     }
 }
 
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = via_interface(h).ok_or_else(|| {
-        Error::unsupported(format!("{} has no VIA raw HID collection", h.id))
-            .with_reason("unsupported")
-    })?;
-    let what = format!("VIA interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
-    let device = QmkViaDevice::open(Box::new(transport), h)?;
-    Ok(Box::new(device))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported"))
-}
-
 /// An opened VIA keyboard.
-pub struct QmkViaDevice {
+pub(crate) struct QmkViaDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     session: Session,
@@ -104,7 +84,7 @@ pub struct QmkViaDevice {
 
 impl QmkViaDevice {
     /// Run the open sequence (read-only requests) and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, h: &HidCandidate) -> Result<Self> {
         let session = Session::open(transport.as_mut()).map_err(|e| {
             let message = format!("{}: {}", h.id, e.message());
             let mut out = Error::new(e.code(), message);
@@ -124,30 +104,24 @@ impl QmkViaDevice {
         caps.save_to_flash = false;
         caps.hardware_modes = false;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::Keyboard,
-            vendor: h
-                .manufacturer
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            DeviceKind::Keyboard,
+            h.manufacturer
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| "Unknown".into()),
-            name: h
-                .product
+            h.product
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| format!("VIA keyboard {:04x}:{:04x}", h.vid, h.pid)),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: vec![Zone::single("Keyboard")?],
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(vec![Zone::single("Keyboard")?])
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL);
         info.validate()?;
         tracing::info!(
             device_id = %h.id,
@@ -164,16 +138,6 @@ impl QmkViaDevice {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for QmkViaDevice {
@@ -182,7 +146,7 @@ impl Device for QmkViaDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -193,7 +157,7 @@ impl Device for QmkViaDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb([color]) = frame else {
             return Err(Error::invalid_params("VIA keyboards take one RGB colour"));

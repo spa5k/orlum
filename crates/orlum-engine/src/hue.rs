@@ -18,8 +18,7 @@ use orlum_drivers::Stability;
 use orlum_drivers::net::hue::{self, BridgeInfo, HueConfig, KeyStore};
 use orlum_proto::types::{
     ClientInfo, HueBridge, HueBridgesResult, HueDiscoverParams, HueForgetResult, HuePairParams,
-    HuePairResult, Warning, find_hue_bridge, hue_bridge_by_id, hue_reasons,
-    select_unpaired_hue_bridge,
+    HuePairResult, Warning, find_hue_bridge, hue_bridge_by_id, select_unpaired_hue_bridge,
 };
 
 use crate::engine::{Engine, HostMode};
@@ -147,7 +146,7 @@ fn pair_target(
 /// was not pressed yet is the normal answer while the user goes to the bridge, so only
 /// other failures are warnings.
 fn failed(method: &'static str, e: Error) -> Error {
-    if e.reason() == Some(hue::REASON_LINK_BUTTON) {
+    if e.reason() == Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED) {
         tracing::debug!(method, error = %e, "bridge refused the request");
     } else {
         tracing::warn!(method, error = %e, "Hue request failed");
@@ -189,7 +188,7 @@ fn forget_once(
         return Err(failed(
             "hue.forget",
             Error::not_found(format!("no Hue bridge with id '{wanted}' is paired"))
-                .with_reason(hue_reasons::NO_BRIDGE)
+                .with_reason(orlum_core::reason::NO_BRIDGE)
                 .with_hint("Run `orlum hue list` to see the paired bridges."),
         ));
     };
@@ -367,8 +366,8 @@ mod tests {
     use orlum_core::{ErrorCode, Paths};
     use orlum_proto::RequestHandler;
     use orlum_proto::types::{
-        ClientInfo, ClientKind, HueBridgesResult, HueDiscoverParams, HueForarParams, HueListParams,
-        HuePairParams, Request, Response,
+        ClientInfo, ClientKind, HueBridgesResult, HueDiscoverParams, HueForgetParams,
+        HueListParams, HuePairParams, Request, Response,
     };
 
     use super::*;
@@ -583,7 +582,7 @@ mod tests {
         // The bridge is paired now, so the same call has nothing left to pair.
         let err = handle(&engine, pair(None, None)).expect_err("already paired");
         assert_eq!(shape(&err).0, ErrorCode::NotFound);
-        assert_eq!(shape(&err).1, Some(hue_reasons::NO_BRIDGE));
+        assert_eq!(shape(&err).1, Some(orlum_core::reason::NO_BRIDGE));
         assert_eq!(fake.pair_hosts(), [BT]);
     }
 
@@ -596,7 +595,7 @@ mod tests {
             let engine = test_engine(HostMode::Standalone, "", Arc::clone(&fake));
             let err = handle(&engine, pair(None, None)).expect_err("nothing to pair");
             assert_eq!(shape(&err).0, ErrorCode::NotFound);
-            assert_eq!(shape(&err).1, Some(hue_reasons::NO_BRIDGE));
+            assert_eq!(shape(&err).1, Some(orlum_core::reason::NO_BRIDGE));
             assert!(err.hint().is_some());
             // No bridge was chosen, so no pairing was attempted.
             assert!(fake.pair_hosts().is_empty());
@@ -614,7 +613,7 @@ mod tests {
         let err = handle(&engine, pair(None, None)).expect_err("ambiguous");
         let (code, reason, message, hint) = shape(&err);
         assert_eq!(code, ErrorCode::InvalidParams);
-        assert_eq!(reason, Some(hue_reasons::AMBIGUOUS));
+        assert_eq!(reason, Some(orlum_core::reason::AMBIGUOUS_BRIDGE));
         assert!(message.contains('2'), "{message}");
         // The hint lists the hosts to choose from, and only the unpaired ones.
         let hint = hint.expect("a hint");
@@ -629,7 +628,7 @@ mod tests {
         let engine = test_engine(HostMode::Standalone, DRIVEN, Arc::clone(&fake));
         let refusal = || {
             Error::permission_denied("the link button was not pressed")
-                .with_reason(hue::REASON_LINK_BUTTON)
+                .with_reason(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
                 .with_hint("Press the link button on the bridge.")
         };
         let probe = refusal();
@@ -674,7 +673,7 @@ mod tests {
 
         let err = handle(&engine, pair(None, Some("ffffffffffffffff"))).expect_err("unknown");
         assert_eq!(shape(&err).0, ErrorCode::NotFound);
-        assert_eq!(shape(&err).1, Some(hue_reasons::NO_BRIDGE));
+        assert_eq!(shape(&err).1, Some(orlum_core::reason::NO_BRIDGE));
         assert_eq!(fake.pair_hosts(), [CT]);
 
         // A blank value is a bad parameter, not "no bridge named".
@@ -793,7 +792,7 @@ mod tests {
         let forget = |id: &str| {
             handle(
                 &engine,
-                Request::HueForget(HueForarParams {
+                Request::HueForget(HueForgetParams {
                     bridge_id: id.to_owned(),
                 }),
             )
@@ -801,7 +800,7 @@ mod tests {
         // An unknown id is `no_bridge`; nothing is removed.
         let err = forget(OTHER).expect_err("not paired");
         assert_eq!(shape(&err).0, ErrorCode::NotFound);
-        assert_eq!(shape(&err).1, Some(hue_reasons::NO_BRIDGE));
+        assert_eq!(shape(&err).1, Some(orlum_core::reason::NO_BRIDGE));
         assert!(shape(&err).3.is_some_and(|h| h.contains("hue list")));
         let err = forget(" ").expect_err("blank");
         assert_eq!(shape(&err).0, ErrorCode::InvalidParams);
@@ -842,7 +841,7 @@ mod tests {
         // A refused attempt changes nothing: no rescan.
         fake.refuse(
             Error::permission_denied("the link button was not pressed")
-                .with_reason(hue::REASON_LINK_BUTTON),
+                .with_reason(orlum_core::reason::LINK_BUTTON_NOT_PRESSED),
         );
         assert!(pair_once(fake.as_ref(), Some(BT), None, after_pair).is_err());
         // A bridge that cannot be chosen changes nothing either.

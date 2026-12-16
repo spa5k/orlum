@@ -21,10 +21,10 @@
 use super::protocol::{Area, Board, Layout};
 
 /// MSI USB vendor id of the per-board Mystic Light controllers.
-pub const VID: u16 = 0x1462;
+pub(crate) const VID: u16 = 0x1462;
 
 /// Board PIDs registered by the upstream detector (VID [`VID`]), in upstream order.
-pub static PIDS: &[u16] = &[
+pub(crate) static PIDS: &[u16] = &[
     0x1720, 0x7B12, 0x7B16, 0x7B17, 0x7B18, 0x7B50, 0x7B85, 0x7B92, 0x7B93, 0x7C02, 0x7C34, 0x7C35,
     0x7C36, 0x7C37, 0x7C56, 0x7C59, 0x7C60, 0x7C67, 0x7C71, 0x7C73, 0x7C75, 0x7C76, 0x7C77, 0x7C79,
     0x7C80, 0x7C81, 0x7C82, 0x7C83, 0x7C84, 0x7C86, 0x7C87, 0x7C90, 0x7C91, 0x7C92, 0x7C94, 0x7C95,
@@ -40,7 +40,7 @@ pub static PIDS: &[u16] = &[
 /// One board row: zone set, onboard LEDs behind the sync master and the minimum controller
 /// firmware (APROM) version upstream requires (0 = any).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BoardRow {
+pub(crate) struct BoardRow {
     pub id: u16,
     pub onboard_leds: usize,
     pub areas: &'static [Area],
@@ -53,9 +53,9 @@ use Area::{
 };
 
 /// 112 variant: upstream `zones_set` (7 onboard records; LEDs 0-5 drive slots 1-6).
-pub const AREAS_112: &[Area] = &[G1, R1, COR, ON];
+pub(crate) const AREAS_112: &[Area] = &[G1, R1, COR, ON];
 /// Onboard LEDs of the 112 variant that have their own record.
-pub const ONBOARD_112: usize = 6;
+pub(crate) const ONBOARD_112: usize = 6;
 
 const SET162_0: &[Area] = &[G1, G2, R1, COR, ON];
 const SET162_1: &[Area] = &[G1, G2, R1, ON];
@@ -72,7 +72,7 @@ const fn b162(id: u16, onboard_leds: usize, areas: &'static [Area]) -> BoardRow 
 }
 
 /// 162 variant board configurations (upstream `board_configs`).
-pub static BOARDS_162: &[BoardRow] = &[
+pub(crate) static BOARDS_162: &[BoardRow] = &[
     b162(0x1720, 10, SET162_0), // MPG Z390 GAMING EDGE AC
     b162(0x7B12, 10, SET162_0), // MEG Z390 ACE
     b162(0x7B17, 10, SET162_0), // MPG Z390 GAMING PRO CARBON
@@ -84,7 +84,7 @@ pub static BOARDS_162: &[BoardRow] = &[
 ];
 
 /// 162 default for boards not in [`BOARDS_162`]: 10 onboard LEDs, `zones_set0`.
-pub const DEFAULT_162: (usize, &[Area]) = (10, SET162_0);
+pub(crate) const DEFAULT_162: (usize, &[Area]) = (10, SET162_0);
 
 const SET185_ALL: &[Area] = &[G1, G2, R1, R2, COR, P1, P2, ON];
 const SET185_0: &[Area] = &[G1, G2, R1, R2, ON];
@@ -120,7 +120,7 @@ const fn b185(id: u16, onboard_leds: usize, areas: &'static [Area], min_firmware
 
 /// 185 variant board configurations (upstream `board_configs`; the per-LED columns are not
 /// used because this driver sets colours per zone).
-pub static BOARDS_185: &[BoardRow] = &[
+pub(crate) static BOARDS_185: &[BoardRow] = &[
     b185(0x7B93, 6, SET185_3, 0),  // MPG X570 GAMING PRO CARBON WIFI
     b185(0x7C34, 0, SET185_8, 0),  // MEG X570 GODLIKE
     b185(0x7C35, 0, SET185_9, 0),  // MEG X570 ACE
@@ -221,10 +221,10 @@ pub static BOARDS_185: &[BoardRow] = &[
 ];
 
 /// 185 default for boards not in [`BOARDS_185`]: 6 onboard LEDs, all zones.
-pub const DEFAULT_185: (usize, &[Area]) = (6, SET185_ALL);
+pub(crate) const DEFAULT_185: (usize, &[Area]) = (6, SET185_ALL);
 
 /// The row for board `id` of `layout`, else upstream's default for the variant.
-pub fn board_row(layout: Layout, id: u16) -> BoardRow {
+pub(crate) fn board_row(layout: Layout, id: u16) -> BoardRow {
     let (table, (onboard_leds, areas)): (&[BoardRow], _) = match layout {
         Layout::L112 => (&[], (ONBOARD_112, AREAS_112)),
         Layout::L162 => (BOARDS_162, DEFAULT_162),
@@ -243,7 +243,7 @@ pub fn board_row(layout: Layout, id: u16) -> BoardRow {
 }
 
 /// The board layout the driver writes for `row`.
-pub fn board(layout: Layout, row: BoardRow) -> Board {
+pub(crate) fn board(layout: Layout, row: BoardRow) -> Board {
     Board {
         layout,
         id: row.id,
@@ -254,7 +254,7 @@ pub fn board(layout: Layout, row: BoardRow) -> Board {
 
 /// Board id of a 185 board on the common `0db0:0076` controller: upstream reads it from the
 /// first four characters of the serial number, as hex.
-pub fn common_board_id(serial: Option<&str>) -> Option<u16> {
+pub(crate) fn common_board_id(serial: Option<&str>) -> Option<u16> {
     let head = serial?.get(..4)?;
     u16::from_str_radix(head, 16).ok()
 }

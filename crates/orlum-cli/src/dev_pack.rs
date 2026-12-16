@@ -20,13 +20,13 @@ use crate::output::{Output, SCHEMA_VERSION};
 const DEFAULT_DIR: &str = "assets/protocols";
 
 #[derive(Debug, Args)]
-pub struct PackArgs {
+pub(crate) struct PackArgs {
     #[command(subcommand)]
     pub command: PackCommand,
 }
 
 #[derive(Debug, Subcommand)]
-pub enum PackCommand {
+pub(crate) enum PackCommand {
     /// Validate protocol pack files and check their example vectors.
     Check {
         /// A pack file, or a folder searched for `*.toml` (default: `assets/protocols` in
@@ -79,7 +79,7 @@ struct CheckResult {
 }
 
 /// Run a `dev pack` subcommand.
-pub fn run(args: PackArgs, out: &Output) -> Result<()> {
+pub(crate) fn run(args: PackArgs, out: &Output) -> Result<()> {
     match args.command {
         PackCommand::Check { path } => {
             let path = pack_path(path)?;
@@ -232,7 +232,7 @@ fn pack_path(arg: Option<PathBuf>) -> Result<PathBuf> {
         return Ok(path);
     }
     let cwd = std::env::current_dir()
-        .map_err(|e| Error::internal(format!("cannot read the current folder: {e}")))?;
+        .map_err(|e| Error::internal("cannot read the current folder").with_source(e))?;
     for base in cwd.ancestors() {
         let candidate = base.join(DEFAULT_DIR);
         if candidate.is_dir() {
@@ -253,11 +253,13 @@ fn pack_files(path: &Path) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut dirs = vec![path.to_path_buf()];
     while let Some(dir) = dirs.pop() {
-        let entries = std::fs::read_dir(&dir)
-            .map_err(|e| Error::internal(format!("cannot read {}: {e}", dir.display())))?;
+        let entries = std::fs::read_dir(&dir).map_err(|e| {
+            Error::internal(format!("cannot read {}", dir.display())).with_source(e)
+        })?;
         for entry in entries {
-            let entry = entry
-                .map_err(|e| Error::internal(format!("cannot read {}: {e}", dir.display())))?;
+            let entry = entry.map_err(|e| {
+                Error::internal(format!("cannot read {}", dir.display())).with_source(e)
+            })?;
             let p = entry.path();
             if p.is_dir() {
                 dirs.push(p);

@@ -117,7 +117,8 @@ struct FailingBackend;
 
 impl Backend for FailingBackend {
     fn hosts(&self) -> Result<Vec<Host>> {
-        Err(Error::unsupported("PawnIO is not installed").with_reason(REASON_PAWNIO_MISSING))
+        Err(Error::unsupported("PawnIO is not installed")
+            .with_reason(orlum_core::reason::PAWNIO_MISSING))
     }
 }
 
@@ -214,6 +215,10 @@ impl EneRegs {
         }
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "answers like a fake bus handler, where `None` is a NACK"
+    )]
     fn handle(&mut self, op: &I2cOp) -> Option<Vec<u8>> {
         match *op {
             I2cOp::ReadByteData {
@@ -281,12 +286,12 @@ fn corsair_regs() -> Vec<(u8, u8)> {
 fn candidate(cands: &[Candidate], addr: u8) -> &Candidate {
     cands
         .iter()
-        .find(|c| smbus_candidate(c).is_some_and(|s| s.target.addr() == addr))
+        .find(|c| c.as_smbus().is_some_and(|s| s.target.addr() == addr))
         .unwrap_or_else(|| panic!("no candidate at 0x{addr:02x} in {cands:?}"))
 }
 
 fn target(c: &Candidate) -> Target {
-    smbus_candidate(c).unwrap().target
+    c.as_smbus().unwrap().target
 }
 
 fn open(bus: &SmbusBus, c: &Candidate) -> Result<Box<dyn Device>> {
@@ -470,7 +475,7 @@ fn scan_is_read_only_and_stays_on_the_allow_lists() {
 
     let ids: Vec<String> = cands
         .iter()
-        .map(|c| smbus_candidate(c).unwrap().id.to_string())
+        .map(|c| c.as_smbus().unwrap().id.to_string())
         .collect();
     assert!(
         ids.contains(&"smbus:1022:790b:p0-a77".to_owned()),
@@ -620,7 +625,7 @@ fn ddr5_with_unknown_slots_never_probes_ddr4_families_or_pmics_machine_wide() {
         let mut lock = host.lock();
         for addr in [0x10, 0x4E, 0x4F, 0x58, 0x5F, 0x50, 0x36] {
             let e = lock.write_byte_data(addr, 0, 0).unwrap_err();
-            assert_eq!(e.reason(), Some(guard::REASON_PROTECTED_ADDRESS));
+            assert_eq!(e.reason(), Some(orlum_core::reason::PROTECTED_ADDRESS));
         }
     }
     assert!(a.ops().iter().all(|o| !o.is_write()));
@@ -679,7 +684,7 @@ fn scan_without_backend_reports_the_reason_and_sends_nothing() {
     let bus = SmbusBus::with_backend(&SmbusConfig::default(), Box::new(FailingBackend));
     let err = bus.scan().unwrap_err();
     assert_eq!(err.code(), ErrorCode::Unsupported);
-    assert_eq!(err.reason(), Some(REASON_PAWNIO_MISSING));
+    assert_eq!(err.reason(), Some(orlum_core::reason::PAWNIO_MISSING));
 }
 
 #[test]
@@ -963,7 +968,7 @@ fn ene_writes_and_remap_are_refused_while_another_tool_runs() {
             .unwrap_err(),
     ] {
         assert_eq!(e.code(), ErrorCode::OwnershipConflict);
-        assert_eq!(e.reason(), Some(conflicts::REASON_SMBUS_TOOL_RUNNING));
+        assert_eq!(e.reason(), Some(orlum_core::reason::SMBUS_TOOL_RUNNING));
         assert!(e.hint().unwrap().contains("OpenRGB"));
     }
     assert!(fake.ops().is_empty());
@@ -1035,7 +1040,7 @@ fn ene_micron_modules_are_fenced() {
     fake.take_ops();
     let err = open(&bus, candidate(&cands, 0x77)).err().expect("fenced");
     assert_eq!(err.code(), ErrorCode::Unsupported);
-    assert_eq!(err.reason(), Some(ene::REASON_MICRON_FENCED));
+    assert_eq!(err.reason(), Some(orlum_core::reason::MICRON_FENCED));
     let ops = fake.ops();
     // Only register-pointer writes, and no remap even though it is allowed.
     assert!(
@@ -1057,7 +1062,11 @@ fn ene_unknown_or_misplaced_controllers_are_unsupported() {
         let cands = bus.scan().unwrap();
         let err = open(&bus, candidate(&cands, addr)).err().expect(string);
         assert_eq!(err.code(), ErrorCode::Unsupported, "{string}");
-        assert_eq!(err.reason(), Some(REASON_UNKNOWN_CONTROLLER), "{string}");
+        assert_eq!(
+            err.reason(),
+            Some(orlum_core::reason::UNKNOWN_CONTROLLER),
+            "{string}"
+        );
         let ops = fake.ops();
         assert!(
             ops.iter()
@@ -1078,7 +1087,7 @@ fn ene_inconsistent_config_table_is_unsupported() {
     let err = open(&bus, candidate(&cands, 0x77))
         .err()
         .expect("bad table");
-    assert_eq!(err.reason(), Some(REASON_UNKNOWN_CONTROLLER));
+    assert_eq!(err.reason(), Some(orlum_core::reason::UNKNOWN_CONTROLLER));
 }
 
 #[test]
@@ -1221,7 +1230,7 @@ fn ene_remap_with_opt_in_moves_dimms_and_rescans() {
     fake.take_ops();
 
     let err = open(&bus, candidate(&cands, 0x77)).err().expect("remapped");
-    assert_eq!(err.reason(), Some(ene::REASON_REMAPPED));
+    assert_eq!(err.reason(), Some(orlum_core::reason::REMAPPED));
     assert!(notified.load(Ordering::SeqCst));
     let (groups, ungrouped) = (fake.groups(), fake.ungrouped_writes());
     let ops = fake.take_ops();
@@ -1274,7 +1283,7 @@ fn ene_remap_with_opt_in_moves_dimms_and_rescans() {
     let cands = bus.scan().unwrap();
     let ids: Vec<String> = cands
         .iter()
-        .map(|c| smbus_candidate(c).unwrap().id.to_string())
+        .map(|c| c.as_smbus().unwrap().id.to_string())
         .collect();
     assert_eq!(
         ids,
@@ -1471,7 +1480,7 @@ fn fury_ddr5_has_twelve_leds_and_unknown_models_are_refused_without_writing() {
     let err = open(&bus, candidate(&cands, 0x61))
         .err()
         .expect("unknown model");
-    assert_eq!(err.reason(), Some(REASON_UNKNOWN_CONTROLLER));
+    assert_eq!(err.reason(), Some(orlum_core::reason::UNKNOWN_CONTROLLER));
     // Neither the scan nor either open() wrote anything.
     assert!(fake.ops().iter().all(|o| !o.is_write()));
 }
@@ -1528,7 +1537,7 @@ fn fury_without_visible_signature_gets_zero_writes_in_scan_and_open() {
             shared: Arc::clone(&bus.shared),
         });
         let err = open(&bus, &c).err().expect("no FURY");
-        assert_eq!(err.reason(), Some(REASON_SIGNATURE_MISMATCH));
+        assert_eq!(err.reason(), Some(orlum_core::reason::SIGNATURE_MISMATCH));
     }
     assert_eq!(*writes.lock().unwrap(), 0);
     assert!(fake.ops().iter().all(|o| !o.is_write()));
@@ -1633,7 +1642,10 @@ fn all_drivers_are_experimental_and_gated_by_default() {
             panic!("an smbus driver opened without being enabled");
         };
         let err = crate::gated_error(d, d.identify(c).as_ref());
-        assert_eq!(err.reason(), Some(crate::REASON_EXPERIMENTAL_DISABLED));
+        assert_eq!(
+            err.reason(),
+            Some(orlum_core::reason::EXPERIMENTAL_DISABLED)
+        );
     }
     assert!(fake.ops().is_empty());
 
@@ -1664,7 +1676,10 @@ fn blanket_experimental_does_not_open_smbus_drivers() {
         };
         assert!(d.requires_enable_by_name());
         let err = crate::gated_error(d, d.identify(c).as_ref());
-        assert_eq!(err.reason(), Some(crate::REASON_EXPERIMENTAL_DISABLED));
+        assert_eq!(
+            err.reason(),
+            Some(orlum_core::reason::EXPERIMENTAL_DISABLED)
+        );
         assert!(err.hint().unwrap().contains("enabled by name"), "{err:?}");
     }
     let report = crate::detect(&[&bus as &dyn Bus]);
@@ -1729,7 +1744,7 @@ fn paging_addresses_refuse_reads_too_and_ddr4_needs_all_three_spd_bytes() {
     fake.take_ops();
     for addr in 0x30..=0x37u8 {
         let e = host.lock().read_byte_data(addr, 0).unwrap_err();
-        assert_eq!(e.reason(), Some(guard::REASON_PROTECTED_ADDRESS));
+        assert_eq!(e.reason(), Some(orlum_core::reason::PROTECTED_ADDRESS));
         assert!(host.lock().read_byte(addr).is_err());
     }
     assert!(fake.ops().is_empty());

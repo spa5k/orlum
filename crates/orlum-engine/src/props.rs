@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crossbeam_channel::Receiver;
-use orlum_core::property::{REASON_OUT_OF_RANGE, REASON_UNKNOWN_PROPERTY, ids};
+use orlum_core::property::ids;
 use orlum_core::{
     DeviceId, DeviceInfo, DeviceKind, DeviceStatus, Error, ErrorCode, ParamValue,
     PropertyPersistence, Result,
@@ -94,7 +94,7 @@ fn unknown_property(device: &DeviceInfo, prop: &str) -> Error {
         format!("Its properties: {}.", known.join(", "))
     };
     Error::not_found(format!("device '{}' has no property '{prop}'", device.id))
-        .with_reason(REASON_UNKNOWN_PROPERTY)
+        .with_reason(orlum_core::reason::UNKNOWN_PROPERTY)
         .with_hint(hint)
 }
 
@@ -125,7 +125,7 @@ impl Engine {
                     return Err(Error::not_found(format!(
                         "no device matching '{selector}' has property '{prop}'"
                     ))
-                    .with_reason(REASON_UNKNOWN_PROPERTY)
+                    .with_reason(orlum_core::reason::UNKNOWN_PROPERTY)
                     .with_hint(PROP_LIST_HINT));
                 }
             }
@@ -225,7 +225,7 @@ impl Engine {
                     "no device matching '{}' has property '{prop}'",
                     p.selector
                 ))
-                .with_reason(REASON_UNKNOWN_PROPERTY)
+                .with_reason(orlum_core::reason::UNKNOWN_PROPERTY)
                 .with_hint(PROP_LIST_HINT));
             }
         }
@@ -440,7 +440,7 @@ impl Engine {
                 "this change would leave mouse '{}' without any button mapped to click",
                 info.id
             ))
-            .with_reason(REASON_OUT_OF_RANGE)
+            .with_reason(orlum_core::reason::OUT_OF_RANGE)
             .with_hint("Set another button to `click` first, then change this one."))
         }
     }

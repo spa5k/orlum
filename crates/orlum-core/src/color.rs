@@ -330,6 +330,12 @@ impl Rgb {
         Self { r, g, b }
     }
 
+    /// The channels as `[r, g, b]`. For another wire order use [`ChannelOrder::pack`].
+    pub const fn to_array(self) -> [u8; 3] {
+        let Self { r, g, b } = self;
+        [r, g, b]
+    }
+
     /// Convert from sRGB to linear light using the exact sRGB transfer function.
     pub const fn to_linear(self) -> LinearRgb {
         LinearRgb {
@@ -342,6 +348,51 @@ impl Rgb {
     /// Format as lowercase `#rrggbb`.
     pub fn to_hex(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
+    }
+}
+
+/// The order a device expects the three colour channels of an LED in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ChannelOrder {
+    #[default]
+    Rgb,
+    Rbg,
+    Grb,
+    Gbr,
+    Brg,
+    Bgr,
+}
+
+impl ChannelOrder {
+    /// Parse a permutation of `"rgb"` (lowercase), such as `"grb"`.
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "rgb" => Self::Rgb,
+            "rbg" => Self::Rbg,
+            "grb" => Self::Grb,
+            "gbr" => Self::Gbr,
+            "brg" => Self::Brg,
+            "bgr" => Self::Bgr,
+            _ => return None,
+        })
+    }
+
+    /// The three bytes of `c` in this order.
+    pub const fn pack(self, c: Rgb) -> [u8; 3] {
+        let Rgb { r, g, b } = c;
+        match self {
+            Self::Rgb => [r, g, b],
+            Self::Rbg => [r, b, g],
+            Self::Grb => [g, r, b],
+            Self::Gbr => [g, b, r],
+            Self::Brg => [b, r, g],
+            Self::Bgr => [b, g, r],
+        }
+    }
+
+    /// The bytes of `colors`, three per LED in this order.
+    pub fn pack_all(self, colors: &[Rgb]) -> impl Iterator<Item = u8> + '_ {
+        colors.iter().flat_map(move |&c| self.pack(c))
     }
 }
 
@@ -498,7 +549,7 @@ pub fn parse_color(input: &str) -> Result<Rgb> {
 
     // 4. Bare 6-digit hex (bare 3-digit hex is deliberately rejected)
     if lower.len() == 6 && lower.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return parse_hex6(&lower);
+        return Ok(parse_hex6(&lower));
     }
 
     // 5. Functional forms: rgb(), rgba(), hsl(), hsla()
@@ -521,7 +572,7 @@ pub(crate) fn parse_strict_hex6(s: &str) -> Option<Rgb> {
     if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    parse_hex6(hex).ok()
+    Some(parse_hex6(hex))
 }
 
 fn is_kelvin_literal(prefix: &str) -> bool {
@@ -587,19 +638,19 @@ fn parse_prefixed_hex(hex: &str, original: &str) -> Result<Rgb> {
             let b = hex_nibble(bytes[2]) * 17;
             Ok(Rgb { r, g, b })
         }
-        6 => parse_hex6(hex),
+        6 => Ok(parse_hex6(hex)),
         _ => Err(
             Error::invalid_params(format!("invalid hex color '{original}'")).with_hint(COLOR_HINT),
         ),
     }
 }
 
-fn parse_hex6(hex: &str) -> Result<Rgb> {
+fn parse_hex6(hex: &str) -> Rgb {
     let bytes = hex.as_bytes();
     let r = (hex_nibble(bytes[0]) << 4) | hex_nibble(bytes[1]);
     let g = (hex_nibble(bytes[2]) << 4) | hex_nibble(bytes[3]);
     let b = (hex_nibble(bytes[4]) << 4) | hex_nibble(bytes[5]);
-    Ok(Rgb { r, g, b })
+    Rgb { r, g, b }
 }
 
 fn hex_nibble(b: u8) -> u8 {
@@ -702,4 +753,33 @@ fn validate_rgb_components(inner: &str, original: &str) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn channel_orders_pack_and_parse() {
+        let c = Rgb::new(1, 2, 3);
+        assert_eq!(c.to_array(), [1, 2, 3]);
+        let cases = [
+            ("rgb", ChannelOrder::Rgb, [1, 2, 3]),
+            ("rbg", ChannelOrder::Rbg, [1, 3, 2]),
+            ("grb", ChannelOrder::Grb, [2, 1, 3]),
+            ("gbr", ChannelOrder::Gbr, [2, 3, 1]),
+            ("brg", ChannelOrder::Brg, [3, 1, 2]),
+            ("bgr", ChannelOrder::Bgr, [3, 2, 1]),
+        ];
+        for (name, order, bytes) in cases {
+            assert_eq!(ChannelOrder::parse(name), Some(order));
+            assert_eq!(order.pack(c), bytes);
+        }
+        for bad in ["", "rg", "rgbw", "rrb", "RGB"] {
+            assert_eq!(ChannelOrder::parse(bad), None, "{bad}");
+        }
+        let two = [Rgb::new(1, 2, 3), Rgb::new(4, 5, 6)];
+        let packed: Vec<u8> = ChannelOrder::Grb.pack_all(&two).collect();
+        assert_eq!(packed, [2, 1, 3, 5, 4, 6]);
+    }
 }

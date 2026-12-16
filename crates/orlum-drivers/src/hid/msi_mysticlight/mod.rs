@@ -11,8 +11,8 @@
 //! Upstream's detector sends an all-zero 761-byte `0x51` report as a probe; this driver
 //! does not.
 
-pub mod boards;
-pub mod device;
+pub(crate) mod boards;
+pub(crate) mod device;
 pub mod protocol;
 
 pub use boards::{BoardConfig, ZoneSet, board_config, config_key};
@@ -35,14 +35,6 @@ pub static DETECTOR: MysticLightDetector = MysticLightDetector;
 /// Claims `0db0:0076` candidates that expose the vendor lighting collection.
 pub struct MysticLightDetector;
 
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
-
 /// The lighting collection: usage page `0xFF00` usage `0x01` ("X870"), else the legacy
 /// `0x0001`/`0x00` collection ("Common"). Other interfaces are never opened.
 pub fn vendor_interface(h: &HidCandidate) -> Option<&HidInterface> {
@@ -62,22 +54,25 @@ impl Detector for MysticLightDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| h.vid == VID && h.pid == PID && vendor_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("msi_mysticlight: not a HID candidate"))?;
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("msi_mysticlight: not a HID candidate"))?;
         open_hid(h)
     }
 }
 
 fn unsupported(message: String, hint: impl Into<String>) -> Error {
     Error::unsupported(message)
-        .with_reason("unsupported")
+        .with_reason(orlum_core::reason::UNSUPPORTED)
         .with_hint(hint)
 }
 
@@ -117,7 +112,6 @@ pub fn board_name() -> Option<String> {
     None
 }
 
-#[cfg(windows)]
 fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
     use crate::hid::descriptor::ReportDescriptor;
     use crate::transport::Transport;
@@ -150,8 +144,7 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
         ));
     }
 
-    let what = format!("Mystic Light interface of {}", h.id);
-    let mut transport = crate::hid::transport::open_interface(&iface.path, &what)?;
+    let mut transport = super::open_device(h, iface, "Mystic Light")?;
 
     let descriptor = transport.report_descriptor()?;
     let variant = Variant::from_descriptor(&ReportDescriptor::parse(&descriptor));
@@ -203,12 +196,4 @@ fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
         "MSI Mystic Light opened (read-only probe)"
     );
     Ok(Box::new(dev))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(unsupported(
-        format!("HID devices are not supported on this OS ({})", h.id),
-        "MSI Mystic Light is only supported on Windows",
-    ))
 }

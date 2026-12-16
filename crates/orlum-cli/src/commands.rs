@@ -124,7 +124,7 @@ impl Drop for Session {
 }
 
 /// Run one parsed command. `Ok(())` maps to exit 0; an error's `exit_code()` is the exit code.
-pub async fn run(cli: Cli, out: &Output) -> Result<()> {
+pub(crate) async fn run(cli: Cli, out: &Output) -> Result<()> {
     let globals = Globals {
         standalone: cli.standalone,
         virtual_devices: cli.virtual_devices,
@@ -439,7 +439,7 @@ fn daemon_unavailable_hint(err: Error) -> Error {
         Some(hint) => format!("{hint}, or add `--standalone` to run without the daemon"),
         None => "add `--standalone` to run without the daemon".to_owned(),
     };
-    let err = Error::new(ErrorCode::DaemonUnavailable, err.message()).with_hint(hint);
+    let err = Error::new(ErrorCode::DaemonUnavailable, err.to_string()).with_hint(hint);
     match reason {
         Some(reason) => err.with_reason(reason),
         None => err,
@@ -462,10 +462,7 @@ async fn devices(client: &Client, selector: Option<String>, out: &Output) -> Res
             Ok(report) => conflict_warnings(&report, &mut warnings),
             Err(err) => warnings.push(Warning {
                 code: "conflict_check_failed".to_owned(),
-                message: format!(
-                    "could not check for conflicting lighting software: {}",
-                    err.message()
-                ),
+                message: format!("could not check for conflicting lighting software: {err}"),
                 hint: err.hint().map(str::to_owned),
             }),
         }
@@ -702,7 +699,7 @@ fn name_device(err: Error, result: &MutationResult) -> Error {
     let Some(id) = id else {
         return err;
     };
-    let message = err.message().to_owned();
+    let message = err.to_string();
     if message.contains(&id) {
         return err;
     }

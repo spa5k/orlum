@@ -52,24 +52,24 @@ use crate::sdk::device::{MAX_DEVICES_PER_BRIDGE, MAX_LEDS_PER_DEVICE};
 /// Signers accepted on `MysticLight_SDK_x64.dll`. The note records the company name of the
 /// version resource; the certificate's subject is not documented, so both spellings of the
 /// company are accepted.
-pub const SIGNERS: &[&str] = &[
+pub(super) const SIGNERS: &[&str] = &[
     "Micro-Star Int'l Co., Ltd.",
     "Micro-Star International Co., Ltd.",
 ];
 
 // MLAPI status values.
-pub const MLAPI_OK: i32 = 0;
-pub const MLAPI_ERROR: i32 = -1;
-pub const MLAPI_TIMEOUT: i32 = -2;
-pub const MLAPI_NO_IMPLEMENTED: i32 = -3;
-pub const MLAPI_NOT_INITIALIZED: i32 = -4;
-pub const MLAPI_INVALID_ARGUMENT: i32 = -101;
-pub const MLAPI_DEVICE_NOT_FOUND: i32 = -102;
-pub const MLAPI_NOT_SUPPORTED: i32 = -103;
+pub(super) const MLAPI_OK: i32 = 0;
+pub(super) const MLAPI_ERROR: i32 = -1;
+pub(super) const MLAPI_TIMEOUT: i32 = -2;
+pub(super) const MLAPI_NO_IMPLEMENTED: i32 = -3;
+pub(super) const MLAPI_NOT_INITIALIZED: i32 = -4;
+pub(super) const MLAPI_INVALID_ARGUMENT: i32 = -101;
+pub(super) const MLAPI_DEVICE_NOT_FOUND: i32 = -102;
+pub(super) const MLAPI_NOT_SUPPORTED: i32 = -103;
 
 /// The Mystic Light calls this backend makes. The real implementation is `ffi::Sdk`; tests
 /// use a fake. Codes are MLAPI status values.
-pub trait MysticApi {
+pub(super) trait MysticApi {
     /// `MLAPI_Initialize`.
     fn initialize(&mut self) -> i32;
     /// `MLAPI_GetDeviceInfo`: `(device type, LED area count as text)` pairs.
@@ -81,13 +81,13 @@ pub trait MysticApi {
 }
 
 /// Opens the SDK library at a path.
-pub type OpenMystic = Box<dyn FnMut(&Path) -> Result<Box<dyn MysticApi>>>;
+pub(super) type OpenMystic = Box<dyn FnMut(&Path) -> Result<Box<dyn MysticApi>>>;
 
 // ----- pure mapping ----------------------------------------------------------------------
 
 /// The Orlum kind of a device type string. Only `MSI_MB` is attested in the SDK
 /// material; everything else is `other` until observed.
-pub fn kind_for(device_type: &str) -> &'static str {
+pub(super) fn kind_for(device_type: &str) -> &'static str {
     match device_type {
         "MSI_MB" => "motherboard",
         _ => "other",
@@ -103,7 +103,7 @@ fn name_for(device_type: &str) -> String {
 
 /// One device type as this backend offers it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Mapped {
+pub(super) struct Mapped {
     pub device: BridgeDevice,
     pub device_type: String,
     pub areas: u32,
@@ -111,7 +111,7 @@ pub struct Mapped {
 
 /// Map `MLAPI_GetDeviceInfo` to offered devices. Types listed twice, without a valid count,
 /// with no area or more than 4096 are left out; at most 64 devices.
-pub fn map_devices(info: &[(String, String)]) -> Vec<Mapped> {
+pub(super) fn map_devices(info: &[(String, String)]) -> Vec<Mapped> {
     let mut seen = BTreeSet::new();
     let mut out: Vec<Mapped> = info
         .iter()
@@ -157,19 +157,19 @@ pub fn map_devices(info: &[(String, String)]) -> Vec<Mapped> {
 const NOT_RUNNING_HINT: &str = "Start MSI Center (with its Mystic Light module) and keep it running; the bridge retries on its own.";
 
 /// The error of a failed MLAPI call.
-pub fn status_error(code: i32, what: &str) -> Error {
+pub(super) fn status_error(code: i32, what: &str) -> Error {
     match code {
         MLAPI_NO_IMPLEMENTED => Error::not_found(format!(
             "{what}: no supported MSI Mystic Light application was found"
         ))
-        .with_reason("app_missing")
+        .with_reason(orlum_core::reason::APP_MISSING)
         .with_hint("Install or update MSI Center with the Mystic Light module."),
         MLAPI_TIMEOUT => Error::device_io(format!("{what}: the MSI application did not answer"))
-            .with_reason("app_not_running")
+            .with_reason(orlum_core::reason::APP_NOT_RUNNING)
             .with_hint(NOT_RUNNING_HINT),
         MLAPI_NOT_INITIALIZED => {
             Error::device_io(format!("{what}: the Mystic Light SDK lost its session"))
-                .with_reason("app_not_running")
+                .with_reason(orlum_core::reason::APP_NOT_RUNNING)
                 .with_hint(NOT_RUNNING_HINT)
         }
         MLAPI_INVALID_ARGUMENT => Error::device_io(format!("{what}: invalid argument")),
@@ -189,7 +189,7 @@ struct Entry {
     skip: BTreeSet<u32>,
 }
 
-pub struct Mystic {
+pub(super) struct Mystic {
     opts: BackendOptions,
     open: OpenMystic,
     api: Option<Box<dyn MysticApi>>,
@@ -213,7 +213,7 @@ fn open_library(_path: &Path) -> Result<Box<dyn MysticApi>> {
 }
 
 impl Mystic {
-    pub fn new(opts: BackendOptions, open: OpenMystic) -> Self {
+    pub(super) fn new(opts: BackendOptions, open: OpenMystic) -> Self {
         Self {
             opts,
             open,
@@ -265,12 +265,12 @@ impl SdkBackend for Mystic {
             return Err(Error::permission_denied(
                 "the MSI Mystic Light SDK needs administrator rights",
             )
-            .with_reason("elevation_required")
+            .with_reason(orlum_core::reason::ELEVATION_REQUIRED)
             .with_hint("Start `orlum bridge run --allow-elevated` from an administrator terminal to use sdk_mysticlight; autostart never elevates."));
         }
         let Some(path) = self.opts.library.clone() else {
             return Err(Error::not_found("the Mystic Light SDK library is not set")
-                .with_reason("app_missing")
+                .with_reason(orlum_core::reason::APP_MISSING)
                 .with_hint("Download the Mystic Light SDK from MSI and set `[bridges.mysticlight] library = 'C:\\...\\MysticLight_SDK_x64.dll'` in config.toml; Orlum does not ship MSI's library."));
         };
         self.api = Some((self.open)(&path)?);
@@ -381,7 +381,7 @@ mod ffi {
     /// `int MLAPI_SetLedColor(BSTR type, DWORD index, DWORD R, DWORD G, DWORD B)`.
     type SetLedColorFn = unsafe extern "C" fn(*const u16, u32, u32, u32, u32) -> i32;
 
-    pub struct Sdk {
+    pub(super) struct Sdk {
         initialize: InitializeFn,
         release: Option<ReleaseFn>,
         get_device_info: GetDeviceInfoFn,
@@ -392,7 +392,7 @@ mod ffi {
     impl Sdk {
         /// Load and resolve the library and initialise this thread as a single-threaded
         /// apartment. The library is never unloaded (MFC/ATL code may keep threads).
-        pub fn load(path: &Path) -> Result<Self> {
+        pub(super) fn load(path: &Path) -> Result<Self> {
             let lib = VendorLibrary::load(path, SignerPolicy::Signed(SIGNERS))?;
             // SAFETY: each type is the documented signature of the named export; the library
             // is leaked below, so the pointers never outlive it.

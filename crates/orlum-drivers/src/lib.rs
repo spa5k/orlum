@@ -18,6 +18,10 @@ pub mod sdk;
 pub mod smbus;
 #[cfg(all(test, any(feature = "net", feature = "sdk")))]
 mod test_net;
+// Separate `cfg`s: clippy treats only a plain `cfg(test)` as test code.
+#[cfg(test)]
+#[cfg(feature = "hid")]
+mod test_util;
 pub mod transport;
 #[cfg(feature = "virtual")]
 pub mod virt;
@@ -159,17 +163,54 @@ pub enum Candidate {
 }
 
 impl Candidate {
+    /// The HID candidate inside, if this is one.
+    #[cfg(feature = "hid")]
+    pub const fn as_hid(&self) -> Option<&hid::HidCandidate> {
+        match self {
+            Self::Hid(h) => Some(h),
+            // Only when another variant is compiled in; a HID-only build has none.
+            #[cfg(any(
+                feature = "virtual",
+                feature = "net",
+                feature = "smbus",
+                feature = "sdk",
+                all(windows, feature = "os-sensors")
+            ))]
+            _ => None,
+        }
+    }
+
+    /// The SMBus candidate inside, if this is one.
+    #[cfg(feature = "smbus")]
+    pub const fn as_smbus(&self) -> Option<&smbus::SmbusCandidate> {
+        match self {
+            Self::Smbus(s) => Some(s),
+            // Only when another variant is compiled in; an SMBus-only build has none.
+            #[cfg(any(
+                feature = "virtual",
+                feature = "hid",
+                feature = "net",
+                feature = "sdk",
+                all(windows, feature = "os-sensors")
+            ))]
+            _ => None,
+        }
+    }
+
     /// The product name the device itself reports during enumeration, if it has one.
     pub fn product_name(&self) -> Option<&str> {
-        match self {
-            #[cfg(feature = "hid")]
-            Self::Hid(c) => c
+        #[cfg(feature = "hid")]
+        {
+            self.as_hid()?
                 .product
                 .as_deref()
                 .map(str::trim)
-                .filter(|p| !p.is_empty()),
-            #[allow(unreachable_patterns)]
-            _ => None,
+                .filter(|p| !p.is_empty())
+        }
+        #[cfg(not(feature = "hid"))]
+        {
+            let _ = self;
+            None
         }
     }
 
@@ -259,9 +300,6 @@ impl DriverGate {
     }
 }
 
-/// Reason tag of the error a switched-off driver's device is published with.
-pub const REASON_EXPERIMENTAL_DISABLED: &str = "experimental_disabled";
-
 /// The error a device is published with when only a switched-off driver claims it. Nothing
 /// was opened or written.
 pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
@@ -288,7 +326,7 @@ pub fn gated_error(detector: &dyn Detector, id: Option<&DeviceId>) -> Error {
         ),
     };
     Error::unsupported(why)
-        .with_reason(REASON_EXPERIMENTAL_DISABLED)
+        .with_reason(orlum_core::reason::EXPERIMENTAL_DISABLED)
         .with_hint(how)
 }
 
@@ -536,16 +574,25 @@ pub fn check_frame_len(info: &DeviceInfo, frame: &Frame<'_>) -> Result<()> {
     Ok(())
 }
 
+/// Fail with `device_io` ("device '<id>' is closed") once a device has been closed.
+pub fn ensure_open(closed: bool, id: &DeviceId) -> Result<()> {
+    if closed {
+        return Err(Error::device_io(format!("device '{id}' is closed")));
+    }
+    Ok(())
+}
+
 /// Classify a driver open error into a [`DeviceStatus`] using its machine-readable `reason` tag.
 ///
 /// Drivers set `Error::with_reason` to `"busy"`, `"access_denied"`, `"offline"`, or
 /// `"unsupported"` when they want a failed open published with a specific device status.
 pub fn classify_open_error(e: &Error) -> Option<DeviceStatus> {
+    use orlum_core::reason;
     match e.reason()? {
-        "busy" => Some(DeviceStatus::Busy),
-        "access_denied" => Some(DeviceStatus::AccessDenied),
-        "offline" => Some(DeviceStatus::Offline),
-        "unsupported" | REASON_EXPERIMENTAL_DISABLED => Some(DeviceStatus::Unsupported),
+        reason::BUSY => Some(DeviceStatus::Busy),
+        reason::ACCESS_DENIED => Some(DeviceStatus::AccessDenied),
+        reason::OFFLINE => Some(DeviceStatus::Offline),
+        reason::UNSUPPORTED | reason::EXPERIMENTAL_DISABLED => Some(DeviceStatus::Unsupported),
         _ => None,
     }
 }
@@ -808,7 +855,7 @@ mod gate_tests {
         assert!(matches!(find_claim(&bus, &c), Some(Claim::Gated(d)) if d.name() == "exp"));
         assert!(find_detector(&bus, &c).is_none());
         let e = gated_error(&EXP, None);
-        assert_eq!(e.reason(), Some(REASON_EXPERIMENTAL_DISABLED));
+        assert_eq!(e.reason(), Some(orlum_core::reason::EXPERIMENTAL_DISABLED));
         assert!(e.hint().is_some_and(|h| h.contains("enable = [\"exp\"]")));
         assert_eq!(classify_open_error(&e), Some(DeviceStatus::Unsupported));
         static NONE: &[&dyn Detector] = &[&OTHER];

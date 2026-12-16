@@ -2,22 +2,24 @@
 // Copyright (c) 2026 Orlum contributors
 //! Network bus: WLED controllers over DDP, mDNS discovery and the firewall rule.
 
-pub mod ddp;
-pub mod discovery;
+pub(crate) mod ddp;
+pub(crate) mod discovery;
 #[cfg(windows)]
 pub mod firewall;
-pub mod http;
+pub(crate) mod http;
+mod http_util;
 pub mod hue;
 pub mod lights;
+mod mdns;
 pub mod openrgb;
-pub mod wled;
+pub(crate) mod wled;
 
 use std::sync::{Arc, Mutex};
 
 use orlum_core::{DeviceId, Error, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::net::discovery::{MdnsHandle, WledTable, start_mdns};
+use crate::net::discovery::{WledTable, start_mdns};
 use crate::net::http::UreqWledHttp;
 use crate::net::wled::WledDevice;
 use crate::{Bus, Candidate, Detector, Device, DriverGate};
@@ -123,7 +125,7 @@ type ChangeNotifierSlot = Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>;
 struct NetBus {
     table: Arc<WledTable>,
     notifier: ChangeNotifierSlot,
-    _mdns: Option<MdnsHandle>,
+    _mdns: Option<mdns::Browse>,
     lights: lights::Lights,
     hue: Option<hue::HueScan>,
 }

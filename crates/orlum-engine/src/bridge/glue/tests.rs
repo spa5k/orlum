@@ -342,7 +342,10 @@ fn only_bridge_clients_attach_and_poll_and_status_hides_the_host() {
         .expect_err("a cli client cannot attach");
     assert_eq!(
         (err.code(), err.reason()),
-        (ErrorCode::InvalidParams, Some(super::REASON_CLIENT_KIND))
+        (
+            ErrorCode::InvalidParams,
+            Some(orlum_core::reason::BRIDGE_CLIENT_KIND)
+        )
     );
     let h = host(201);
     let _guard = e.register_client(&h);

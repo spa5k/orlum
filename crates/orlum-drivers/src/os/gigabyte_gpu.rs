@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use orlum_core::{DeviceId, Result};
+use orlum_core::{DeviceId, Result, hex};
 
 use super::nvapi::i2c::NvapiI2c;
 use super::nvapi::{GpuHandle, NvApi};
@@ -133,7 +133,7 @@ pub(super) fn attach(
                 i2c = %label,
                 layout = card.layout.name(),
                 layout_source = ?card.source,
-                reply = %gigabyte::hex(&c.handshake_reply()),
+                reply = %hex::encode_spaced(&c.handshake_reply()),
                 "Gigabyte GPU lighting controller opened"
             );
             Attached {
@@ -153,7 +153,7 @@ pub(super) fn attach(
 }
 
 /// Read-only report of one GPU for `examples/gigabyte-gpu-probe.rs`.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct GigabyteProbeReport {
     /// NVAPI enumeration index.
     pub gpu: usize,
@@ -164,9 +164,9 @@ pub struct GigabyteProbeReport {
     /// Why no I2C transfer was made on this GPU, if none was.
     pub skipped: Option<String>,
     /// The plain 4-byte read at 0x75, or the error.
-    pub read: Option<std::result::Result<[u8; REPLY_LEN], String>>,
+    pub read: Option<Result<[u8; REPLY_LEN]>>,
     /// The handshake reply (only with `--handshake`), or the error.
-    pub handshake: Option<std::result::Result<[u8; REPLY_LEN], String>>,
+    pub handshake: Option<Result<[u8; REPLY_LEN]>>,
     /// Every I2C transfer made, in order, with its outcome.
     pub sent: Vec<String>,
 }
@@ -187,7 +187,7 @@ impl I2cBus for Recording<'_> {
         self.log.push(format!(
             "write to 0x{addr:02x}, {} bytes: {} -> {}",
             data.len(),
-            gigabyte::hex(data),
+            hex::encode_spaced(data),
             r.as_ref()
                 .map_or_else(|e| e.message().to_owned(), |()| "ok".to_owned())
         ));
@@ -200,7 +200,7 @@ impl I2cBus for Recording<'_> {
             "read from 0x{addr:02x}, {} bytes -> {}",
             buf.len(),
             r.as_ref()
-                .map_or_else(|e| e.message().to_owned(), |()| gigabyte::hex(buf))
+                .map_or_else(|e| e.message().to_owned(), |()| hex::encode_spaced(buf))
         ));
         r
     }
@@ -243,13 +243,13 @@ pub fn probe(handshake: bool) -> Result<Vec<GigabyteProbeReport>> {
             inner: &mut bus,
             log: Vec::new(),
         };
-        report.read = Some(gigabyte::detect(&mut rec).map_err(|e| e.message().to_owned()));
+        report.read = Some(gigabyte::detect(&mut rec));
         if handshake {
             let mut reply = [0u8; REPLY_LEN];
             let r = rec
                 .i2c_write(ADDRESS, &gigabyte::handshake_packet())
                 .and_then(|()| rec.i2c_read(ADDRESS, &mut reply));
-            report.handshake = Some(r.map(|()| reply).map_err(|e| e.message().to_owned()));
+            report.handshake = Some(r.map(|()| reply));
         }
         report.sent = rec.log;
         out.push(report);

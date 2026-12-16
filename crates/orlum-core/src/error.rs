@@ -104,8 +104,13 @@ impl FromStr for ErrorCode {
 }
 
 /// Core error type returned by Orlum library crates.
+///
+/// `Display` is the message followed by the attached cause, if any (`message: cause`), so a
+/// cause attached with [`Error::with_source`] reads the same as one formatted into the message
+/// and still shows in logs (`error = %e`), on the wire and in `--json`. [`Error::message`] is
+/// the message alone.
 #[derive(Debug, thiserror::Error)]
-#[error("{message}")]
+#[error("{message}{}", Cause(.source.as_deref()))]
 pub struct Error {
     code: ErrorCode,
     message: String,
@@ -183,7 +188,9 @@ impl Error {
         self
     }
 
-    /// Attach an underlying cause.
+    /// Attach the underlying cause instead of formatting it into the message: write
+    /// `Error::device_io("writing the frame").with_source(e)`, not
+    /// `Error::device_io(format!("writing the frame: {e}"))`. `Display` appends it.
     pub fn with_source(mut self, source: impl std::error::Error + Send + Sync + 'static) -> Self {
         self.source = Some(Box::new(source));
         self
@@ -210,5 +217,44 @@ impl Error {
     }
 }
 
+/// Formats an attached cause as `: <cause>` after the message.
+struct Cause<'a>(Option<&'a (dyn std::error::Error + Send + Sync + 'static)>);
+
+impl fmt::Display for Cause<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(source) => write!(f, ": {source}"),
+            None => Ok(()),
+        }
+    }
+}
+
 /// Convenience result alias using [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_appends_the_cause_and_message_stays_short() {
+        let io = std::io::Error::new(std::io::ErrorKind::NotFound, "no such file");
+        let e = Error::internal("failed to read 'x'").with_source(io);
+        assert_eq!(e.message(), "failed to read 'x'");
+        assert_eq!(e.to_string(), "failed to read 'x': no such file");
+        assert!(std::error::Error::source(&e).is_some());
+    }
+
+    #[test]
+    fn display_without_a_cause_is_the_message() {
+        assert_eq!(Error::not_found("gone").to_string(), "gone");
+    }
+
+    #[test]
+    fn a_wrapped_orlum_error_shows_its_own_cause_once() {
+        let inner =
+            Error::device_io("write failed").with_source(std::io::Error::other("pipe closed"));
+        let outer = Error::internal("saving state").with_source(inner);
+        assert_eq!(outer.to_string(), "saving state: write failed: pipe closed");
+    }
+}

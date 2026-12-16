@@ -70,7 +70,7 @@ impl Hotplug {
                     notify();
                 }
             })
-            .map_err(|e| Error::internal(format!("failed to spawn HID hotplug thread: {e}")))?;
+            .map_err(|e| Error::internal("failed to spawn HID hotplug thread").with_source(e))?;
 
         let context = Box::into_raw(Box::new(tx));
         let mut filter = CM_NOTIFY_FILTER {

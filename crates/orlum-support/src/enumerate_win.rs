@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::mem::size_of;
 
 use orlum_core::Result;
+use orlum_core::hex;
 use orlum_drivers::Candidate;
 use orlum_drivers::hid::{HID_DETECTORS, HidCandidate, scan_candidates};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
@@ -39,13 +40,13 @@ use windows::core::{PCWSTR, w};
 use crate::enumerate::{RawCollectionPath, RawEnumeratedDevice, normalize_arch};
 use crate::model::{
     CollectionInfo, DriverBinding, HostInfo, InterfaceInfo, OrlumInfo, ReportEntry, ReportSet,
-    hex_bytes, hex4, is_vendor_usage_page,
+    hex4, is_vendor_usage_page,
 };
 
 type DevInst = u32;
 
 /// Passive host OS and arch description from the registry (never includes username or hostname).
-pub fn host_info() -> HostInfo {
+pub(crate) fn host_info() -> HostInfo {
     let build = reg_sz(
         w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
         w!("CurrentBuildNumber"),
@@ -87,7 +88,7 @@ fn reg_sz(subkey: PCWSTR, value: PCWSTR) -> Option<String> {
 }
 
 /// Passively scan every connected USB/HID device using OS-cached descriptors only.
-pub fn scan_raw() -> Result<Vec<RawEnumeratedDevice>> {
+pub(crate) fn scan_raw() -> Result<Vec<RawEnumeratedDevice>> {
     let candidates = scan_candidates()?;
     let mut out = Vec::with_capacity(candidates.len());
     for cand in candidates {
@@ -186,7 +187,7 @@ fn inspect_candidate(cand: &HidCandidate) -> RawEnumeratedDevice {
             } else {
                 (
                     Some("reconstructed".to_owned()),
-                    Some(hex_bytes(&acc.descriptor_bytes)),
+                    Some(hex::encode_spaced(&acc.descriptor_bytes)),
                 )
             };
             InterfaceInfo {
@@ -433,8 +434,10 @@ fn extract_reports(
 
     // When a single report ID exists in this collection for this direction, Windows'
     // `HIDP_CAPS.*ReportByteLength` includes any trailing constant padding bits verbatim.
-    if bits_by_id.len() == 1 && max_byte_len > 0 {
-        let (&id, _) = bits_by_id.iter().next().unwrap();
+    if bits_by_id.len() == 1
+        && max_byte_len > 0
+        && let Some((&id, _)) = bits_by_id.iter().next()
+    {
         return vec![ReportEntry {
             id,
             bytes: max_byte_len,
@@ -690,7 +693,7 @@ fn parse_usb_class_triple(id: &str) -> Option<(u8, u8, u8)> {
 
 /// Walk the CfgMgr32 parent chain from `instance_id` up to its `USB\ROOT_HUB...` ancestor.
 /// Used by `support capture check` to tell the user which root hub holds the target device.
-pub fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
+pub(crate) fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
     let mut current = locate_devnode(instance_id)?;
     for _ in 0..16 {
         if let Some(id) = devnode_device_id(current) {
@@ -708,7 +711,7 @@ pub fn find_root_hub_instance_id(instance_id: &str) -> Option<String> {
 }
 
 /// High-resolution Windows monotonic performance counter value (`QueryPerformanceCounter`).
-pub fn qpc_now() -> u64 {
+pub(crate) fn qpc_now() -> u64 {
     let mut counter: i64 = 0;
     // SAFETY: `counter` is a valid out pointer.
     let _ = unsafe { QueryPerformanceCounter(&raw mut counter) };

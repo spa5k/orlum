@@ -22,7 +22,7 @@ const SHUTDOWN_BOUND: Duration = Duration::from_secs(3);
 
 /// Options for starting an in-process standalone engine.
 #[derive(Debug, Clone)]
-pub struct StandaloneOptions {
+pub(crate) struct StandaloneOptions {
     /// Optional explicit `--instance` name (`None` falls back to `ORLUM_INSTANCE`).
     pub instance: Option<String>,
     /// Whether `--virtual` was specified.
@@ -34,7 +34,7 @@ pub struct StandaloneOptions {
 
 impl StandaloneOptions {
     /// Options for the `orlum` binary (`cli:orlum-cli` attribution).
-    pub fn cli(instance: Option<String>, virtual_override: bool) -> Self {
+    pub(crate) fn cli(instance: Option<String>, virtual_override: bool) -> Self {
         Self {
             instance,
             virtual_override,
@@ -45,7 +45,7 @@ impl StandaloneOptions {
 }
 
 /// A running in-process engine with its hardware ownership guard and embedded client.
-pub struct StandaloneEngine {
+pub(crate) struct StandaloneEngine {
     pub engine: Arc<Engine>,
     pub guard: OwnershipGuard,
     pub client: Client,
@@ -58,7 +58,7 @@ impl StandaloneEngine {
     ///
     /// Standalone never applies on-exit behavior: the engine is built with `on_exit = keep`, so
     /// closing only releases handles (static colors and hardware modes stay on the devices).
-    pub fn shutdown(self) {
+    pub(crate) fn shutdown(self) {
         self.engine.shutdown(SHUTDOWN_BOUND);
         drop(self.client);
         drop(self.engine);
@@ -68,7 +68,7 @@ impl StandaloneEngine {
 
 /// Acquire hardware ownership, start the embedded engine, wait for the initial scan, and
 /// connect an embedded [`Client`].
-pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
+pub(crate) async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
     let instance = resolve_instance(opts.instance)?;
     let guard = acquire_ownership(instance.as_deref())?;
 
@@ -78,7 +78,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
     config.on_exit = OnExitConfig::default();
 
     // Standalone never installs state persistence: `state.toml` is neither read nor written.
-    let (effects, effect_warnings) = orlum_effects::config::host_from_config(&config);
+    let (effects, effect_warnings) = orlum_engine::effect_host::host_from_config(&config);
     let effect_provider: Arc<dyn EffectProvider> = effects;
     let profiles = ProfileStore::new(paths.profiles_dir());
     let engine = Engine::new(EngineOptions {
@@ -101,7 +101,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
     let scan_engine = Arc::clone(&engine);
     tokio::task::spawn_blocking(move || scan_engine.wait_scan(WAIT_SCAN_BOUND))
         .await
-        .map_err(|e| Error::internal(format!("initial device scan failed: {e}")))?;
+        .map_err(|e| Error::internal("initial device scan failed").with_source(e))?;
 
     let handler: Arc<dyn RequestHandler> = ProfilesHandler::new(Arc::clone(&engine), profiles);
     let rpc = Arc::clone(&handler);
@@ -124,7 +124,7 @@ pub async fn start(opts: StandaloneOptions) -> Result<StandaloneEngine> {
 }
 
 /// Resolve and validate `--instance`, falling back to `ORLUM_INSTANCE`.
-pub fn resolve_instance(explicit: Option<String>) -> Result<Option<String>> {
+pub(crate) fn resolve_instance(explicit: Option<String>) -> Result<Option<String>> {
     match explicit {
         Some(name) => {
             validate_instance(&name)?;

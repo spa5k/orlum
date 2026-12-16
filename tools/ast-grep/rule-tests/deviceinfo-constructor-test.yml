@@ -1,0 +1,16 @@
+id: deviceinfo-constructor
+valid:
+  - |
+    fn f(id: DeviceId) -> DeviceInfo {
+        DeviceInfo::new(id, DeviceKind::Keyboard, "Acme", "Board", "HID: 1")
+            .with_min_frame_interval(MIN_FRAME_INTERVAL)
+    }
+  - 'fn f(c: Caps) -> Caps { Caps { direct: true, ..c } }'
+invalid:
+  - |
+    fn f(id: DeviceId) -> DeviceInfo {
+        DeviceInfo { id, kind: DeviceKind::Keyboard, vendor: v, name: n, location: l, serial: None,
+            zones: Vec::new(), modes: Vec::new(), caps: Caps::default(), min_frame_interval: i,
+            keepalive_interval: None, model: None, firmware_version: None, properties: Vec::new() }
+    }
+  - 'fn f(i: DeviceInfo) -> DeviceInfo { orlum_core::DeviceInfo { name: n, ..i } }'

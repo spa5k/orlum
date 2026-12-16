@@ -23,16 +23,16 @@ use super::DRIVER;
 use super::boards;
 use super::protocol::{Board, Layout, REPORT_ID, Report};
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Feature reports are slow control transfers; the 185 variant sends three per frame.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Length of the firmware-version request and answer.
-pub const FW_REPORT_LEN: usize = 64;
+pub(crate) const FW_REPORT_LEN: usize = 64;
 const FW_TIMEOUT: Duration = Duration::from_millis(1000);
 
 /// Static description handed to [`open`].
-pub struct DeviceMeta {
+pub(crate) struct DeviceMeta {
     pub id: DeviceId,
     pub name: String,
     pub location: String,
@@ -41,7 +41,7 @@ pub struct DeviceMeta {
 }
 
 /// The firmware (APROM) version request upstream sends: `01 b0` then `cc` up to 64 bytes.
-pub fn firmware_request() -> Vec<u8> {
+pub(crate) fn firmware_request() -> Vec<u8> {
     let mut req = vec![0xCC; FW_REPORT_LEN];
     req[0] = 0x01;
     req[1] = 0xB0;
@@ -74,7 +74,7 @@ fn read_report(transport: &mut dyn Transport, layout: Layout) -> Result<Report> 
 /// Open the controller on `transport`, which the caller found to speak `layout`; `board_id`
 /// picks the board row. Reads the firmware version (only when the board row has a minimum)
 /// and the `0x52` report; writes nothing else.
-pub fn open(
+pub(crate) fn open(
     meta: DeviceMeta,
     mut transport: Box<dyn Transport>,
     layout: Layout,
@@ -92,7 +92,7 @@ pub fn open(
                 row.min_firmware >> 4,
                 row.min_firmware & 0x0F
             ))
-            .with_reason("unsupported")
+            .with_reason(orlum_core::reason::UNSUPPORTED)
             .with_hint("update the board's Mystic Light firmware (MSI Center) first; nothing was written to it"));
         }
         Some(format!("{}.{}", version >> 4, version & 0x0F))
@@ -110,7 +110,7 @@ pub fn open(
 }
 
 /// An opened legacy controller.
-pub struct LegacyDevice {
+pub(crate) struct LegacyDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     board: Board,
@@ -143,22 +143,20 @@ impl LegacyDevice {
         caps.hardware_brightness = false;
         caps.save_to_flash = false;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: meta.id,
-            kind: DeviceKind::Motherboard,
-            vendor: "MSI".into(),
-            name: meta.name,
-            location: meta.location,
-            serial: meta.serial,
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: meta.model,
-            firmware_version,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            meta.id,
+            DeviceKind::Motherboard,
+            "MSI",
+            meta.name,
+            meta.location,
+        )
+        .with_serial(meta.serial)
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_model(meta.model)
+        .with_firmware_version(firmware_version);
         info.validate()?;
         Ok(Self {
             info,
@@ -168,21 +166,6 @@ impl LegacyDevice {
             closed: false,
         })
     }
-
-    /// The board layout being driven.
-    pub fn board(&self) -> &Board {
-        &self.board
-    }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for LegacyDevice {
@@ -191,7 +174,7 @@ impl Device for LegacyDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -203,7 +186,7 @@ impl Device for LegacyDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params(

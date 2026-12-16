@@ -17,20 +17,20 @@ use super::schema::{ReadKind, ScopeKind, WriteKind};
 use super::validate::mode_params;
 use super::{Decode, Pack, PackDevice, PropertyRead, ZoneShapeSpec, ZoneSpec};
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// How often volatile pack properties are polled while watched.
 const PROPERTY_POLL: Duration = Duration::from_secs(5);
 
 /// Per-device data from enumeration.
-pub struct DeviceMeta {
+pub(crate) struct DeviceMeta {
     pub id: DeviceId,
     pub location: String,
     pub serial: Option<String>,
 }
 
 /// An opened pack device.
-pub struct PackHidDevice {
+pub(crate) struct PackHidDevice {
     pack: &'static Pack,
     dev: usize,
     info: DeviceInfo,
@@ -72,7 +72,7 @@ fn build_zone(z: &ZoneSpec) -> Result<Zone> {
 }
 
 /// The published description of device `dev` of `pack`.
-pub fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<DeviceInfo> {
+pub(crate) fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<DeviceInfo> {
     let zones = dev
         .zones
         .iter()
@@ -95,29 +95,28 @@ pub fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<D
     caps.hardware_brightness = false;
     caps.save_to_flash = false;
     caps.output_format = OutputFormat::Rgb;
-    let info = DeviceInfo {
-        id: meta.id.clone(),
-        kind: dev.kind,
-        vendor: dev.vendor.clone(),
-        name: dev.name.clone(),
-        location: meta.location.clone(),
-        serial: meta.serial.clone(),
-        zones,
-        modes,
-        caps,
-        min_frame_interval: pack.min_frame_interval,
-        keepalive_interval: pack.keepalive,
-        model: dev.model.clone(),
-        firmware_version: None,
-        properties: pack.properties.iter().map(|p| p.spec.clone()).collect(),
-    };
+    let info = DeviceInfo::new(
+        meta.id.clone(),
+        dev.kind,
+        dev.vendor.clone(),
+        dev.name.clone(),
+        meta.location.clone(),
+    )
+    .with_serial(meta.serial.clone())
+    .with_zones(zones)
+    .with_modes(modes)
+    .with_caps(caps)
+    .with_min_frame_interval(pack.min_frame_interval)
+    .with_keepalive_interval(pack.keepalive)
+    .with_model(dev.model.clone())
+    .with_properties(pack.properties.iter().map(|p| p.spec.clone()).collect());
     info.validate()?;
     Ok(info)
 }
 
 impl PackHidDevice {
     /// Wrap an opened transport. Sends nothing.
-    pub fn new(
+    pub(crate) fn new(
         pack: &'static Pack,
         dev: usize,
         meta: DeviceMeta,
@@ -148,7 +147,7 @@ impl PackHidDevice {
     /// report 0x08 or 20-byte report 0x13), and Windows pads or truncates a write of the
     /// wrong length instead of refusing it, so the frame of one would reach the other.
     #[must_use]
-    pub fn with_output_reports(mut self, reports: Vec<(u8, usize)>) -> Self {
+    pub(crate) fn with_output_reports(mut self, reports: Vec<(u8, usize)>) -> Self {
         self.output_reports = Some(reports);
         self
     }
@@ -172,16 +171,6 @@ impl PackHidDevice {
     fn layout(&self) -> Layout<'static> {
         let lens: Vec<usize> = self.info.zones.iter().map(Zone::len).collect();
         Layout::new(self.spec(), &lens)
-    }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
     }
 
     fn send(&mut self, p: &Packet) -> Result<()> {
@@ -302,7 +291,7 @@ impl Device for PackHidDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -333,7 +322,7 @@ impl Device for PackHidDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let direct = self.pack.direct.as_ref().ok_or_else(|| {
             Error::unsupported(format!(
                 "device '{}' has no direct mode; use a hardware mode",
@@ -383,7 +372,7 @@ impl Device for PackHidDevice {
     }
 
     fn resize_zone(&mut self, zone: &str, len: usize) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let id = self.info.id.clone();
         let target = self
             .info
@@ -412,7 +401,7 @@ impl Device for PackHidDevice {
     }
 
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let wanted: Vec<&'static PropertyRead> = self
             .pack
             .properties

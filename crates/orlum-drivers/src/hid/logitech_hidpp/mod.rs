@@ -11,7 +11,7 @@
 //!
 //! Protocol notes: docs/protocols/logitech.md
 
-pub mod session;
+pub(crate) mod session;
 
 use std::time::Duration;
 
@@ -22,38 +22,31 @@ use orlum_core::{
 };
 
 use super::{HidCandidate, HidInterface};
+use crate::hid::open_device;
 use crate::transport::Transport;
-use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len};
+use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 use session::{Battery, Features, Lighting};
 
 /// Driver name.
-pub const DRIVER: &str = "logitech_hidpp";
+pub(crate) const DRIVER: &str = "logitech_hidpp";
 /// Logitech USB vendor id.
-pub const VID: u16 = 0x046D;
+pub(crate) const VID: u16 = 0x046D;
 /// Each zone write waits for its reply; wireless round trips take several milliseconds.
-pub const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
+pub(crate) const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(100);
 /// Battery poll interval while a client watches properties.
-pub const POLL_INTERVAL: Duration = Duration::from_secs(30);
+pub(crate) const POLL_INTERVAL: Duration = Duration::from_secs(30);
 
 /// HID++ long-report collections: (usage page, usage).
 const LONG_COLLECTIONS: [(u16, u16); 2] = [(0xFF00, 0x0002), (0xFF43, 0x0202)];
 
 /// The Logitech HID++ detector.
-pub static DETECTOR: LogitechHidppDetector = LogitechHidppDetector;
+pub(crate) static DETECTOR: LogitechHidppDetector = LogitechHidppDetector;
 
 /// Claims Logitech candidates with a HID++ long-report collection.
-pub struct LogitechHidppDetector;
-
-fn hid(c: &Candidate) -> Option<&HidCandidate> {
-    #[allow(unreachable_patterns)]
-    match c {
-        Candidate::Hid(h) => Some(h),
-        _ => None,
-    }
-}
+pub(crate) struct LogitechHidppDetector;
 
 /// The HID++ long-report collection of `h`, if any.
-pub fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
+pub(crate) fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
     LONG_COLLECTIONS.iter().find_map(|&(page, usage)| {
         h.interfaces
             .iter()
@@ -63,7 +56,7 @@ pub fn long_interface(h: &HidCandidate) -> Option<&HidInterface> {
 
 /// Device kind from the candidate's HID collections: mouse if it has a generic-desktop
 /// mouse collection, else keyboard if it has a keyboard collection, else other.
-pub fn kind_from_usages(h: &HidCandidate) -> DeviceKind {
+pub(crate) fn kind_from_usages(h: &HidCandidate) -> DeviceKind {
     let has = |usage: u16| {
         h.interfaces
             .iter()
@@ -98,43 +91,31 @@ impl Detector for LogitechHidppDetector {
     }
 
     fn matches(&self, c: &Candidate) -> bool {
-        hid(c).is_some_and(|h| h.vid == VID && long_interface(h).is_some())
+        c.as_hid()
+            .is_some_and(|h| h.vid == VID && long_interface(h).is_some())
     }
 
     fn identify(&self, c: &Candidate) -> Option<DeviceId> {
-        hid(c).map(|h| h.id.clone())
+        c.as_hid().map(|h| h.id.clone())
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
-        let h = hid(c).ok_or_else(|| Error::internal("logitech_hidpp: not a HID candidate"))?;
-        open_hid(h)
+        let h = c
+            .as_hid()
+            .ok_or_else(|| Error::internal("logitech_hidpp: not a HID candidate"))?;
+        let iface = long_interface(h).ok_or_else(|| {
+            Error::unsupported(format!("{} has no HID++ long-report collection", h.id))
+                .with_reason(orlum_core::reason::UNSUPPORTED)
+        })?;
+        let transport = open_device(h, iface, "HID++")?;
+        let device = HidppDevice::open(Box::new(transport), &Meta::from_candidate(h))?;
+        Ok(Box::new(device))
     }
-}
-
-#[cfg(windows)]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    let iface = long_interface(h).ok_or_else(|| {
-        Error::unsupported(format!("{} has no HID++ long-report collection", h.id))
-            .with_reason("unsupported")
-    })?;
-    let what = format!("HID++ interface of {}", h.id);
-    let transport = super::transport::open_interface(&iface.path, &what)?;
-    let device = HidppDevice::open(Box::new(transport), &Meta::from_candidate(h))?;
-    Ok(Box::new(device))
-}
-
-#[cfg(not(windows))]
-fn open_hid(h: &HidCandidate) -> Result<Box<dyn Device>> {
-    Err(Error::unsupported(format!(
-        "HID devices are not supported on this OS ({})",
-        h.id
-    ))
-    .with_reason("unsupported"))
 }
 
 /// Enumeration data the device is built from.
 #[derive(Debug, Clone)]
-pub struct Meta {
+pub(crate) struct Meta {
     pub id: DeviceId,
     pub vid: u16,
     pub pid: u16,
@@ -145,7 +126,7 @@ pub struct Meta {
 }
 
 impl Meta {
-    pub fn from_candidate(h: &HidCandidate) -> Self {
+    pub(crate) fn from_candidate(h: &HidCandidate) -> Self {
         Self {
             id: h.id.clone(),
             vid: h.vid,
@@ -159,7 +140,7 @@ impl Meta {
 }
 
 /// An opened HID++ 2.0 device.
-pub struct HidppDevice {
+pub(crate) struct HidppDevice {
     info: DeviceInfo,
     transport: Box<dyn Transport>,
     index: u8,
@@ -189,12 +170,12 @@ fn zone_names(lighting: &Lighting) -> Vec<String> {
 impl HidppDevice {
     /// Run the open sequence (Root ping, feature lookup, zone / battery discovery; reads
     /// only) and build the device.
-    pub fn open(mut transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
+    pub(crate) fn open(mut transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
         let t = transport.as_mut();
         let index = session::find_device_index(t)?;
         let features = Features::lookup(t, index)?;
-        let lighting = Lighting::discover(t, index, &features)?.filter(|l| !l.zones.is_empty());
-        let battery = Battery::detect(t, index, &features)?;
+        let lighting = Lighting::discover(t, index, features)?.filter(|l| !l.zones.is_empty());
+        let battery = Battery::detect(t, index, features)?;
         if lighting.is_none() && battery.is_none() {
             return Err(Error::unsupported(format!(
                 "{}: HID++ device has no colour LED or battery feature",
@@ -278,23 +259,16 @@ impl HidppDevice {
         } else {
             format!("HID: {}", meta.location)
         };
-        let info = DeviceInfo {
-            id: meta.id.clone(),
-            kind,
-            vendor: "Logitech".into(),
-            // Behind a receiver the VID/PID name the receiver, not the device.
-            model: receiver.then(|| name.clone()),
-            name,
-            location,
-            serial: meta.serial.clone(),
-            zones,
-            modes,
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            firmware_version: None,
-            properties,
-        };
+        // Behind a receiver the VID/PID name the receiver, not the device.
+        let model = receiver.then(|| name.clone());
+        let info = DeviceInfo::new(meta.id.clone(), kind, "Logitech", name, location)
+            .with_model(model)
+            .with_serial(meta.serial.clone())
+            .with_zones(zones)
+            .with_modes(modes)
+            .with_caps(caps)
+            .with_min_frame_interval(MIN_FRAME_INTERVAL)
+            .with_properties(properties);
         info.validate()?;
         tracing::info!(
             device_id = %meta.id,
@@ -317,16 +291,6 @@ impl HidppDevice {
             closed: false,
         })
     }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
-    }
 }
 
 impl Device for HidppDevice {
@@ -335,7 +299,7 @@ impl Device for HidppDevice {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -346,7 +310,7 @@ impl Device for HidppDevice {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params("HID++ devices take RGB frames"));
@@ -377,7 +341,7 @@ impl Device for HidppDevice {
     }
 
     fn read_properties(&mut self, wanted: &[&str]) -> Result<Vec<(String, ParamValue)>> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mut out = Vec::new();
         let t = self.transport.as_mut();
         let wants = |id: &str| wanted.contains(&id);
@@ -432,26 +396,9 @@ impl Device for HidppDevice {
 mod tests {
     use super::session::{INDEX_DIRECT, encode};
     use super::*;
+    use crate::test_util::Shared;
     use crate::transport::{RecordingTransport, TransportOp};
     use std::sync::{Arc, Mutex};
-
-    /// Shares the recording with the test after the device takes the transport.
-    struct Shared(Arc<Mutex<RecordingTransport>>);
-
-    impl Transport for Shared {
-        fn write(&mut self, data: &[u8]) -> Result<usize> {
-            self.0.lock().expect("lock").write(data)
-        }
-        fn send_feature_report(&mut self, data: &[u8]) -> Result<()> {
-            self.0.lock().expect("lock").send_feature_report(data)
-        }
-        fn get_feature_report(&mut self, buf: &mut [u8]) -> Result<usize> {
-            self.0.lock().expect("lock").get_feature_report(buf)
-        }
-        fn read_timeout(&mut self, buf: &mut [u8], timeout: Duration) -> Result<usize> {
-            self.0.lock().expect("lock").read_timeout(buf, timeout)
-        }
-    }
 
     fn reply(index: u8, function: u8, params: &[u8]) -> Vec<u8> {
         encode(INDEX_DIRECT, index, function, params).to_vec()

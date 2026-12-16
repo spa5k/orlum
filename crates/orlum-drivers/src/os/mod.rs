@@ -241,10 +241,10 @@ impl OsBus {
             };
             let index = gpu.info.index;
             let id = DeviceId::new("os", pci.vendor, pci.device, format!("gpu{index}"))?;
-            let lighting = match adlx::lighting_for(&pci, &self.gate) {
+            let lighting = match adlx::lighting_for(pci, &self.gate) {
                 Ok(c) => c.map(|(driver, card)| adlx::LightingClaim { driver, card }),
-                Err(name) => {
-                    tracing::info!(device_id = %id, bus = "os", driver = name, "GPU lighting driver is switched off; no I2C access");
+                Err(gated) => {
+                    tracing::info!(device_id = %id, bus = "os", driver = gated.name, "GPU lighting driver is switched off; no I2C access");
                     None
                 }
             };

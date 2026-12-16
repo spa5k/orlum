@@ -17,7 +17,6 @@ embed-resource.workspace = true
 [dependencies]
 orlum-core = { workspace = true, features = ["logging"] }
 orlum-engine.workspace = true
-orlum-effects.workspace = true
 orlum-drivers.workspace = true
 orlum-proto = { workspace = true, features = ["tokio"] }
 orlum-client.workspace = true

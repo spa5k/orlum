@@ -4,71 +4,24 @@
 //! Expected bytes are written out from the protocol notes' offset table, not computed by the
 //! driver's own record mapping.
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-
 use orlum_core::{DeviceId, ErrorCode, Result, Rgb};
 
 use super::boards::{self, BOARDS_162, BOARDS_185};
 use super::device::{self, DeviceMeta, FW_REPORT_LEN, LegacyDevice};
 use super::protocol::{Board, Layout, Report};
 use super::*;
-use crate::hid::{HID_DETECTORS, HidCandidate, HidInterface};
-use crate::transport::{RecordingTransport, Transport, TransportOp};
+use crate::hid::HID_DETECTORS;
+use crate::test_util::{self, Shared};
+use crate::transport::TransportOp;
 use crate::{Bus, Claim, Detector, Device, DriverGate, Frame, find_claim};
 
-#[derive(Clone, Default)]
-struct Shared(Arc<Mutex<RecordingTransport>>);
-
-impl Shared {
-    fn new(reads: Vec<Vec<u8>>) -> Self {
-        Self(Arc::new(Mutex::new(RecordingTransport::with_reads(reads))))
-    }
-    fn push_read(&self, r: Vec<u8>) {
-        self.0.lock().expect("lock").push_read(r);
-    }
-    fn take_ops(&self) -> Vec<TransportOp> {
-        self.0.lock().expect("lock").take_ops()
-    }
-}
-
-impl Transport for Shared {
-    fn write(&mut self, data: &[u8]) -> Result<usize> {
-        self.0.lock().expect("lock").write(data)
-    }
-    fn send_feature_report(&mut self, data: &[u8]) -> Result<()> {
-        self.0.lock().expect("lock").send_feature_report(data)
-    }
-    fn get_feature_report(&mut self, buf: &mut [u8]) -> Result<usize> {
-        self.0.lock().expect("lock").get_feature_report(buf)
-    }
-    fn read_timeout(&mut self, buf: &mut [u8], timeout: Duration) -> Result<usize> {
-        self.0.lock().expect("lock").read_timeout(buf, timeout)
-    }
-}
-
+/// A HID candidate with interfaces `(usage page, usage)`, all on interface number 0.
 fn candidate(vid: u16, pid: u16, interfaces: &[(u16, u16)]) -> Candidate {
-    Candidate::Hid(HidCandidate {
-        id: DeviceId::new("hid", vid, pid, "test").expect("id"),
-        vid,
-        pid,
-        manufacturer: None,
-        product: None,
-        serial: None,
-        instance_id: "TEST".to_owned(),
-        location: "test".to_owned(),
-        interfaces: interfaces
-            .iter()
-            .map(|(page, usage)| HidInterface {
-                path: format!("path-{page}-{usage}"),
-                interface_number: 0,
-                usage_page: *page,
-                usage: *usage,
-                input_reports: Vec::new(),
-                output_reports: Vec::new(),
-            })
-            .collect(),
-    })
+    let interfaces: Vec<_> = interfaces
+        .iter()
+        .map(|&(page, usage)| (0, page, usage))
+        .collect();
+    test_util::candidate(vid, pid, &interfaces)
 }
 
 fn meta(pid: u16) -> DeviceMeta {

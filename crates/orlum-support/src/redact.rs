@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use orlum_core::hex;
 use orlum_core::{Error, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -104,7 +105,7 @@ impl HostIdentity {
 pub fn generate_salt_hex() -> String {
     let mut bytes = [0u8; 32];
     fastrand::fill(&mut bytes);
-    hex_lower(&bytes)
+    hex::encode(&bytes)
 }
 
 /// Decode a hex-encoded salt into raw bytes.
@@ -115,7 +116,7 @@ pub fn decode_salt_hex(hex: &str) -> Result<Vec<u8>> {
 /// Compute SHA-256 of `data` and return 64 lowercase hex characters.
 pub fn sha256_hex(data: &[u8]) -> String {
     let digest = Sha256::digest(data);
-    hex_lower(&digest)
+    hex::encode(&digest)
 }
 
 /// Pure-Rust HMAC-SHA256 (RFC 2104) built on `sha2::Sha256`.
@@ -148,15 +149,6 @@ pub fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
     let mut result = [0u8; 32];
     result.copy_from_slice(&out);
     result
-}
-
-fn hex_lower(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        use std::fmt::Write as _;
-        let _ = write!(out, "{b:02x}");
-    }
-    out
 }
 
 /// Stateful per-session redactor tracking hit counts per rule for `REVIEW.md` and `manifest.json`.
@@ -422,9 +414,10 @@ pub fn leftover_scan_dir(
         let full = dir.join(rel);
         let bytes = std::fs::read(&full).map_err(|e| {
             Error::internal(format!(
-                "cannot read staged file '{}' for leftover scan: {e}",
+                "cannot read staged file '{}' for leftover scan",
                 full.display()
             ))
+            .with_source(e)
         })?;
         loaded.push((rel.clone(), bytes));
     }
@@ -588,7 +581,9 @@ fn replace_ascii_ci_inner(
                 continue;
             }
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -666,7 +661,9 @@ fn redact_sids(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -711,7 +708,9 @@ fn redact_emails(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -775,7 +774,9 @@ fn redact_macs(text: &str) -> (String, usize) {
             i += 17;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -815,7 +816,9 @@ fn redact_ipv4(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -868,7 +871,9 @@ fn redact_ipv6(text: &str) -> (String, usize) {
             i = end;
             continue;
         }
-        let ch = text[i..].chars().next().unwrap();
+        let Some(ch) = text[i..].chars().next() else {
+            break;
+        };
         out.push(ch);
         i += ch.len_utf8();
     }

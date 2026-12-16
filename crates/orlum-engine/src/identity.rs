@@ -113,27 +113,12 @@ impl Identities {
 mod tests {
     use std::time::Duration;
 
-    use orlum_core::Caps;
-
     use super::*;
 
     fn info(id: &DeviceId, kind: DeviceKind, name: &str, model: Option<&str>) -> DeviceInfo {
-        DeviceInfo {
-            id: id.clone(),
-            kind,
-            vendor: "Aula".to_owned(),
-            name: name.to_owned(),
-            location: "port-1".to_owned(),
-            serial: None,
-            zones: Vec::new(),
-            modes: Vec::new(),
-            caps: Caps::default(),
-            min_frame_interval: Duration::from_millis(16),
-            keepalive_interval: None,
-            model: model.map(str::to_owned),
-            firmware_version: None,
-            properties: Vec::new(),
-        }
+        DeviceInfo::new(id.clone(), kind, "Aula", name.to_owned(), "port-1")
+            .with_min_frame_interval(Duration::from_millis(16))
+            .with_model(model.map(str::to_owned))
     }
 
     #[test]

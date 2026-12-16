@@ -342,7 +342,10 @@ fn pairing_waits_for_the_link_button_then_stores_keys() {
 
     let err = discovery::pair_with(&store, "127.0.0.1", "Test PC", &opts).unwrap_err();
     assert_eq!(err.code(), ErrorCode::PermissionDenied);
-    assert_eq!(err.reason(), Some(REASON_LINK_BUTTON));
+    assert_eq!(
+        err.reason(),
+        Some(orlum_core::reason::LINK_BUTTON_NOT_PRESSED)
+    );
     assert!(err.hint().unwrap().contains("30 seconds"));
     assert!(store.list().unwrap().is_empty());
 
@@ -401,7 +404,7 @@ fn pairing_a_device_that_is_not_a_bridge() {
     });
     let err = discovery::pair_with(&dir.store(), "127.0.0.1", "x", &opts).unwrap_err();
     assert_eq!(err.code(), ErrorCode::NotFound);
-    assert_eq!(err.reason(), Some(REASON_NO_BRIDGE));
+    assert_eq!(err.reason(), Some(orlum_core::reason::NO_BRIDGE));
 }
 
 #[test]
@@ -563,8 +566,7 @@ fn discovery_checks_configured_hosts() {
     let dir = TempDir::new("discover");
     let store = dir.store();
     let cfg = hue_cfg(&dir);
-    let found =
-        discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100)).unwrap();
+    let found = discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100));
     assert_eq!(
         found,
         vec![BridgeInfo {
@@ -576,8 +578,7 @@ fn discovery_checks_configured_hosts() {
         }]
     );
     let store = paired(&bridge, &dir);
-    let found =
-        discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100)).unwrap();
+    let found = discovery::discover_with(&cfg, &store, Duration::from_secs(3), &bridge.opts(2100));
     assert_eq!(found.len(), 1);
     assert!(found[0].paired);
     // Only unauthenticated config reads and the pairing POST were sent.

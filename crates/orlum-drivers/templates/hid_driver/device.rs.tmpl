@@ -13,7 +13,7 @@ use orlum_core::{
 
 use super::DRIVER;
 use crate::transport::Transport;
-use crate::{Device, Frame, check_frame_len};
+use crate::{Device, Frame, check_frame_len, ensure_open};
 
 // TODO(driver): tune minimum frame interval once measured on real hardware.
 const MIN_FRAME_INTERVAL: Duration = Duration::from_millis(33);
@@ -49,35 +49,24 @@ impl {{STRUCT_PREFIX}}Device {
         caps.save_to_flash = false;
         caps.output_format = OutputFormat::Rgb;
 
-        let info = DeviceInfo {
-            id: meta.id,
-            kind: DeviceKind::Other,
-            vendor: "{{VENDOR_NAME}}".into(),
-            name: meta.name,
-            location: meta.location,
-            serial: meta.serial,
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-        };
+        let info = DeviceInfo::new(
+            meta.id,
+            DeviceKind::Other,
+            "{{VENDOR_NAME}}",
+            meta.name,
+            meta.location,
+        )
+        .with_serial(meta.serial)
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL);
         info.validate()?;
         Ok(Self {
             info,
             transport,
             closed: false,
         })
-    }
-
-    fn check_open(&self) -> Result<()> {
-        if self.closed {
-            return Err(Error::device_io(format!(
-                "device '{}' is closed",
-                self.info.id
-            )));
-        }
-        Ok(())
     }
 }
 
@@ -87,7 +76,7 @@ impl Device for {{STRUCT_PREFIX}}Device {
     }
 
     fn set_mode(&mut self, index: usize, settings: &ModeSettings) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         let mode = self.info.modes.get(index).ok_or_else(|| {
             Error::not_found(format!(
                 "mode index {index} not found on device '{}'",
@@ -103,7 +92,7 @@ impl Device for {{STRUCT_PREFIX}}Device {
     }
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
-        self.check_open()?;
+        ensure_open(self.closed, &self.info.id)?;
         check_frame_len(&self.info, &frame)?;
         // TODO(driver): encode and send the confirmed color/direct report via `self.transport`,
         // calling `protocol::check_report` before every send.

@@ -270,7 +270,7 @@ impl KeyStore {
         self.ensure_dir()?;
         let text = Zeroizing::new(
             toml::to_string(&KeyFile::from_bridge(b))
-                .map_err(|e| Error::internal(format!("cannot encode a Hue key file: {e}")))?,
+                .map_err(|e| Error::internal("cannot encode a Hue key file").with_source(e))?,
         );
         let tmp = path.with_extension("toml.tmp");
         write_private_file(&tmp, text.as_bytes()).map_err(|e| io_err("write", &tmp, &e))?;

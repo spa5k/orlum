@@ -43,33 +43,34 @@ use super::packet::{REPORT_LEN, cmd, encode_packet, flags, split_message};
 
 /// Model byte returned at reply byte 10 (body byte 5) of command `0x05` for the Aula F75
 /// three-mode keyboard (`docs/protocols/aula.md`, sanshoku bench, OpenRGB #4232/#5166).
-pub const MODEL_AULA_F75: u8 = 0xCD;
+pub(crate) const MODEL_AULA_F75: u8 = 0xCD;
 
 /// Number of rows in the BY/G5KB matrix addressing formula (`slot = col * 6 + row`).
-pub const MATRIX_ROWS: usize = 6;
+pub(crate) const MATRIX_ROWS: usize = 6;
 /// Number of columns occupied by the Aula F75 keyed slots (`0..=14`, max slot 89).
-pub const F75_COLS: usize = 15;
+pub(crate) const F75_COLS: usize = 15;
 /// Number of keyed LED slots on the Aula F75 US layout.
-pub const F75_KEY_COUNT: usize = 80;
+pub(crate) const F75_KEY_COUNT: usize = 80;
 
 /// Largest body size in bytes that fits reliably in one `0x88` receiver message (measured
 /// on a real Aula F75 receiver in sanshoku spec 019).
-pub const MAX_FRAME_BODY_BYTES: usize = 228;
+pub(crate) const MAX_FRAME_BODY_BYTES: usize = 228;
 /// Group header overhead in mode-1 frames: `R, G, B, count`.
 const GROUP_HEADER_LEN: usize = 4;
 /// Maximum distinct non-black colours in one receiver frame: `(228 - 80) / 4 = 37`.
-pub const MAX_FRAME_COLORS: usize = (MAX_FRAME_BODY_BYTES - F75_KEY_COUNT) / GROUP_HEADER_LEN;
+pub(crate) const MAX_FRAME_COLORS: usize =
+    (MAX_FRAME_BODY_BYTES - F75_KEY_COUNT) / GROUP_HEADER_LEN;
 
 /// One physical key LED slot in the BY/G5KB matrix (`slot = col * 6 + row`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct KeySlot {
+pub(crate) struct KeySlot {
     pub slot: u8,
     pub name: &'static str,
 }
 
 /// A known keyboard model with a verified key-slot layout.
 #[derive(Debug, Clone, Copy)]
-pub struct KeyboardModel {
+pub(crate) struct KeyboardModel {
     pub model_byte: u8,
     pub vendor: &'static str,
     pub name: &'static str,
@@ -83,7 +84,7 @@ pub struct KeyboardModel {
 /// Source: sanshoku `aula/frame.go` (`f75Keys`), read from the F75's wired layer-0 key
 /// matrix (`0x83`) and verified on hardware. Slots 75, 76 (ISO-only keys) and 84 (knob
 /// press) have no key LED on the US board and are omitted.
-pub const F75_KEYS: [KeySlot; F75_KEY_COUNT] = [
+pub(crate) const F75_KEYS: [KeySlot; F75_KEY_COUNT] = [
     // Col 0
     KeySlot {
         slot: 0,
@@ -422,7 +423,7 @@ const _: () = {
 };
 
 /// Known BY relay keyboard models with verified key-slot layouts.
-pub const KNOWN_MODELS: &[KeyboardModel] = &[
+pub(crate) const KNOWN_MODELS: &[KeyboardModel] = &[
     // Aula F75 three-mode (docs/protocols/aula.md, sanshoku bench 2026-10).
     KeyboardModel {
         model_byte: MODEL_AULA_F75,
@@ -437,12 +438,12 @@ pub const KNOWN_MODELS: &[KeyboardModel] = &[
 /// Layout assumed when a keyboard on the receiver answers the battery query but not the
 /// model query: the Aula F75 three-mode, the keyboard `3554:fa09` with a 20-byte report
 /// `0x13` collection is matched for (`docs/protocols/aula.md`).
-pub fn receiver_default_model() -> &'static KeyboardModel {
+pub(crate) fn receiver_default_model() -> &'static KeyboardModel {
     &KNOWN_MODELS[0]
 }
 
 /// Look up a keyboard model with a known layout by its command `0x05` model byte.
-pub fn lookup_model(model_byte: u8) -> Option<&'static KeyboardModel> {
+pub(crate) fn lookup_model(model_byte: u8) -> Option<&'static KeyboardModel> {
     KNOWN_MODELS.iter().find(|m| m.model_byte == model_byte)
 }
 
@@ -450,7 +451,7 @@ pub fn lookup_model(model_byte: u8) -> Option<&'static KeyboardModel> {
 ///
 /// LED indices `0..model.keys.len()` follow `model.keys` order (ascending slot), and each
 /// key is mapped into the row-major `cols x rows` cell grid at `(slot / rows, slot % rows)`.
-pub fn build_zone(model: &KeyboardModel) -> Result<Zone> {
+pub(crate) fn build_zone(model: &KeyboardModel) -> Result<Zone> {
     let mut cells = vec![None; model.cols * model.rows];
     let mut names = Vec::with_capacity(model.keys.len());
     for (led_idx, key) in model.keys.iter().enumerate() {
@@ -548,7 +549,7 @@ fn reduce_groups(mut groups: Vec<ColorGroup>) -> Vec<ColorGroup> {
 /// - Otherwise groups non-black LEDs by colour (mode 1), reduces to at most
 ///   [`MAX_FRAME_BODY_BYTES`] bytes and [`MAX_FRAME_COLORS`] colours, and splits into
 ///   14-byte packets.
-pub fn encode_frame(colors: &[Rgb], keys: &[KeySlot]) -> Result<Vec<[u8; REPORT_LEN]>> {
+pub(crate) fn encode_frame(colors: &[Rgb], keys: &[KeySlot]) -> Result<Vec<[u8; REPORT_LEN]>> {
     if colors.len() != keys.len() || keys.is_empty() {
         return Err(Error::invalid_params(format!(
             "BY relay frame length {} does not match layout key count {}",
@@ -559,13 +560,7 @@ pub fn encode_frame(colors: &[Rgb], keys: &[KeySlot]) -> Result<Vec<[u8; REPORT_
 
     let first = colors[0];
     if colors.iter().all(|&c| c == first) {
-        let pkt = encode_packet(
-            cmd::LIVE_FRAME,
-            1,
-            0,
-            flags::FRAME_BOARD,
-            &[first.r, first.g, first.b],
-        )?;
+        let pkt = encode_packet(cmd::LIVE_FRAME, 1, 0, flags::FRAME_BOARD, &first.to_array())?;
         return Ok(vec![pkt]);
     }
 

@@ -156,7 +156,7 @@ impl Nvml {
     fn load_named(name: PCWSTR) -> Result<Self> {
         // SAFETY: the name is a NUL-terminated literal; the search is restricted to System32.
         let module = unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-            .map_err(|e| Error::unsupported(format!("nvml.dll is not available: {e}")))?;
+            .map_err(|e| Error::unsupported("nvml.dll is not available").with_source(e))?;
         // SAFETY: `module` is loaded and `nvmlInit_v2` takes no arguments.
         let init: Option<FnVoid> = unsafe { sym(module, c"nvmlInit_v2") };
         let (Some(init), Some(lib)) = (init, Self::resolve(module)) else {
@@ -518,27 +518,19 @@ impl GpuDevice {
             }
         }
 
-        let info = DeviceInfo {
-            id,
-            kind: DeviceKind::Gpu,
-            vendor: "NVIDIA".to_owned(),
-            name,
-            location,
-            serial: None,
-            zones: lighting.zones,
-            modes: lighting.modes,
-            caps: lighting.caps,
-            min_frame_interval: lighting.min_frame_interval,
-            keepalive_interval: None,
+        let info = DeviceInfo::new(id, DeviceKind::Gpu, "NVIDIA", name, location)
+            .with_zones(lighting.zones)
+            .with_modes(lighting.modes)
+            .with_caps(lighting.caps)
+            .with_min_frame_interval(lighting.min_frame_interval)
             // The board partner tells the catalog which card this is; NVML knows it even
             // when NVAPI was not asked.
-            model: board.model.or_else(|| {
+            .with_model(board.model.or_else(|| {
                 pci.as_ref()
                     .map(|p| nvapi::partner_model(p.pci_sub_system_id))
-            }),
-            firmware_version: lib.driver_version().map(|v| format!("driver {v}")),
-            properties,
-        };
+            }))
+            .with_firmware_version(lib.driver_version().map(|v| format!("driver {v}")))
+            .with_properties(properties);
         info.validate()?;
         Ok(Self {
             lib,

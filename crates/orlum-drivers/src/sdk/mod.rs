@@ -19,10 +19,10 @@
 //!
 //! The daemon never constructs a backend: only `orlum bridge run --worker` does.
 
-pub mod backend;
+pub(crate) mod backend;
 pub mod backends;
 pub mod device;
-pub mod endpoint;
+pub(crate) mod endpoint;
 #[cfg(windows)]
 pub mod host_os;
 pub mod loader;
