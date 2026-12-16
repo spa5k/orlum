@@ -67,8 +67,8 @@ public static class ReadingWords
         _ => "Nearly full",
     };
 
-    /// <summary>"48°C".</summary>
-    public static string Celsius(double value) => string.Create(CultureInfo.CurrentCulture, $"{Math.Round(value):0}°C");
+    /// <summary>"48 °C", with a space that does not break the line.</summary>
+    public static string Celsius(double value) => string.Create(CultureInfo.CurrentCulture, $"{Math.Round(value):0}\u00A0°C");
 
     /// <summary>"7%".</summary>
     public static string Percent(double value) => string.Create(CultureInfo.CurrentCulture, $"{Math.Round(value):0}%");
