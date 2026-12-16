@@ -44,34 +44,28 @@ A wireless device can show up under its receiver's name.
 ## 2. Turn on a driver that exists
 
 These drivers were written from protocol notes and never tried on the real device. Ask the user
-whether they want to try it. If so, `config.toml` needs the driver's name. It is in
-`%ProgramData%\Orlum\`, which everyone can read and only an administrator can change. Read it
-first and **add to** the `enable` list that is there; do not replace it:
-
-```toml
-[drivers]
-enable = ["already_there", "the_driver"]
-```
-
-The change counts after a restart of the service, from an administrator terminal:
+whether they want to try it, with the vendor's app closed. If so, they run this in an
+administrator terminal (`orlum driver list` shows the name):
 
 ```sh
-orlumd stop
-orlumd start
+orlum driver enable <driver>
 ```
+
+It works at once, without a restart, and other devices are not interrupted. Some network and
+SDK drivers answer with a `restart_required` warning; its hint says how.
 
 Then run `orlum --json devices` again. When the status is `ok`, set one plain color, ask the
 user what they see, and try a second color. Go to step 5 with the answer, good or bad.
 
-To undo it, take the name out of the list and restart again.
+To undo it: `orlum driver disable <driver>`.
 
 ## 3. No driver: is it a known protocol?
 
 Many models share one protocol and differ only in product id and light count.
 
 ```sh
-orlum --json dev pack list           # built-in packs with every vid:pid they cover
-orlum dev pack show <id>             # the full text of one
+orlum --json pack list --built-in    # built-in packs with every vid:pid they cover
+orlum pack show <id>                 # the full text of one
 ```
 
 Look for a pack of the same vendor and kind. Then look for evidence that this model speaks that
@@ -104,26 +98,37 @@ renders: they are the only test before real hardware. For a sister model of a bu
 its examples carry over, but they prove only that you copied it right. Say so to the user.
 
 ```sh
-orlum --json dev pack check <id>.toml     # sends nothing; exit 2 lists each problem
+orlum --json pack check <id>.toml     # sends nothing; exit 2 lists each problem
 ```
 
-Before loading it, show the user the pack, what it will send, and where the bytes come from.
-Loading is their decision and their step, in an administrator terminal:
+Before trying it, show the user the pack, what it will send, and where the bytes come from.
+Trying it is their decision and their step. With the vendor's app closed and the device plugged
+in, in an administrator terminal:
 
-1. Close the vendor's app.
-2. Make the folder `%ProgramData%\Orlum\protocols` if it is not there, and copy the file into it.
-3. In `config.toml`, under `[drivers]`, set `user_packs = true` and add the pack's `id` to
-   the `enable` list that is there.
-4. Run `orlumd stop`, then `orlumd start`.
+```sh
+orlum pack try <id>.toml
+```
 
-Then check:
+The pack now runs in memory for ten minutes and then goes away by itself. Orlum refuses it
+before anything is sent when the device does not declare a report it uses, or when a driver
+that is on already drives the device; the error says which. Correct the pack from the evidence
+and try again. Do not change lengths or ids only to get past the check.
 
-- `orlum --json daemon status`: a `pack_rejected` warning names what is wrong with the file.
+While it runs:
+
 - `orlum --json devices`: the device is listed with status `ok`.
 - One plain color, then a second one. Ask the user what they see after each.
 
-If anything looks wrong (frozen, wrong lights, keys not typing), have the user delete the file
-and restart the service, then unplug the device and plug it in again.
+Then the user decides, in the Orlum app (Devices > Add a device has Keep and Remove for it) or
+again in the administrator terminal:
+
+```sh
+orlum pack keep <id>       # it looks right: store it, and load it at every start
+orlum pack remove <id>     # it does not: end the trial now (also deletes a kept pack)
+```
+
+If anything looks wrong (frozen, wrong lights, keys not typing), run `pack remove` or wait for
+the ten minutes, then unplug the device and plug it in again.
 
 ## 5. Pass it on
 
@@ -131,5 +136,6 @@ A result helps the next person with the same device. Offer it, and let the user 
 down the exact model, `vid:pid`, the driver or pack id, what worked and what did not.
 
 - A driver that works moves from experimental to verified on such a report.
-- A pack that works can become a built-in one: the file, plus where its bytes come from.
+- A pack that works can become a built-in one. `orlum pack share <id>` writes the text with the
+  file and its source; it sends nothing.
 - `orlum support report` drafts the issue. It sends nothing unless the user tells it to.

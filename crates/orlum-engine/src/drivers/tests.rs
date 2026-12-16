@@ -642,8 +642,10 @@ fn three_failed_writes_end_a_trial_but_not_a_kept_pack() {
     r.broken.store(true, Ordering::SeqCst);
     r.light(LAMP, "#010101");
     r.light(KEPT, "#010101");
-    eventually("the trial ends", || r.packs().len() == 1);
-    assert_eq!(r.status(LAMP), None);
+    // The pack leaves the list first; its device is released right after.
+    eventually("the trial ends", || {
+        r.packs().len() == 1 && r.status(LAMP).is_none()
+    });
     assert_eq!(r.status(KEPT), Some(DeviceStatus::Error));
 }
 

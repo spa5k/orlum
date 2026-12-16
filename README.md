@@ -239,7 +239,7 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
   - **Philips Hue** through the bridge: `orlum hue pair`, then lights and entertainment areas.
   - **OEM wireless keyboards:** Aula F75 per-key lighting and battery on the Compx 2.4 GHz receiver; Akko / MonsGeek / Attack Shark / Epomaker boards of the Rongyuan family (hardware modes). See [docs/protocols/oem-keyboards.md](docs/protocols/oem-keyboards.md).
 
-  Enable one with `[drivers] enable = ["<driver>"]` in `config.toml`, or all with `experimental = true`.
+  Switch one on with `orlum driver enable <driver>` from an administrator terminal; no restart needed.
 
 See [docs/supported-devices.md](docs/supported-devices.md) for details, conflict detection, and limitations.
 

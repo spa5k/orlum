@@ -293,6 +293,10 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
     public Task<ConflictsResult> GetConflictsAsync(CancellationToken ct = default)
         => CallAsync<ConflictsResult>("diagnostics.conflicts", new { }, ct);
 
+    /// <summary><c>packs.list</c>: the protocol packs added to this PC, one being tried out first.</summary>
+    public Task<PacksListResult> ListPacksAsync(CancellationToken ct = default)
+        => CallAsync<PacksListResult>("packs.list", new { }, ct);
+
     /// <summary>
     /// <c>events.subscribe</c> (null = all non-volatile events; name <see cref="EventNames.PropertyChanged"/>
     /// explicitly to opt in to volatile readings). May be called repeatedly on the same connection to replace
