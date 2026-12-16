@@ -512,7 +512,7 @@ impl Drop for ICueLinkDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hid::corsair::test_util::{Shared, candidate, hid as hid_of, report};
+    use crate::test_util::{Shared, candidate, hid as hid_of, report};
 
     fn out(bytes: &[u8]) -> Vec<u8> {
         let mut w = vec![0x00, 0x00, 0x01];

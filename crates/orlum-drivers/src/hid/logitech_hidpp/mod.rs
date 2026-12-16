@@ -403,26 +403,9 @@ impl Device for HidppDevice {
 mod tests {
     use super::session::{INDEX_DIRECT, encode};
     use super::*;
+    use crate::test_util::Shared;
     use crate::transport::{RecordingTransport, TransportOp};
     use std::sync::{Arc, Mutex};
-
-    /// Shares the recording with the test after the device takes the transport.
-    struct Shared(Arc<Mutex<RecordingTransport>>);
-
-    impl Transport for Shared {
-        fn write(&mut self, data: &[u8]) -> Result<usize> {
-            self.0.lock().expect("lock").write(data)
-        }
-        fn send_feature_report(&mut self, data: &[u8]) -> Result<()> {
-            self.0.lock().expect("lock").send_feature_report(data)
-        }
-        fn get_feature_report(&mut self, buf: &mut [u8]) -> Result<usize> {
-            self.0.lock().expect("lock").get_feature_report(buf)
-        }
-        fn read_timeout(&mut self, buf: &mut [u8], timeout: Duration) -> Result<usize> {
-            self.0.lock().expect("lock").read_timeout(buf, timeout)
-        }
-    }
 
     fn reply(index: u8, function: u8, params: &[u8]) -> Vec<u8> {
         encode(INDEX_DIRECT, index, function, params).to_vec()

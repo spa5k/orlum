@@ -10,6 +10,7 @@ use orlum_core::{DeviceId, ErrorCode, ModeSettings, ParamValue, Rgb};
 use super::device::{DeviceMeta, PackHidDevice};
 use super::render::{self, Layout};
 use super::*;
+use crate::test_util::{Shared, candidate};
 use crate::transport::{RecordingTransport, TransportOp};
 use crate::{Device, Frame};
 
@@ -1060,24 +1061,6 @@ fn writes(ops: &[TransportOp]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// A device whose transport the test can inspect after the device is dropped.
-struct Shared(std::sync::Arc<Mutex<RecordingTransport>>);
-
-impl crate::transport::Transport for Shared {
-    fn write(&mut self, data: &[u8]) -> Result<usize> {
-        self.0.lock().expect("lock").write(data)
-    }
-    fn send_feature_report(&mut self, data: &[u8]) -> Result<()> {
-        self.0.lock().expect("lock").send_feature_report(data)
-    }
-    fn get_feature_report(&mut self, buf: &mut [u8]) -> Result<usize> {
-        self.0.lock().expect("lock").get_feature_report(buf)
-    }
-    fn read_timeout(&mut self, buf: &mut [u8], t: Duration) -> Result<usize> {
-        self.0.lock().expect("lock").read_timeout(buf, t)
-    }
-}
-
 type Handle = std::sync::Arc<Mutex<RecordingTransport>>;
 
 fn open(pack: &'static Pack, reads: Vec<Vec<u8>>) -> (PackHidDevice, Handle) {
@@ -1293,30 +1276,6 @@ fn unmatched_reply_makes_the_property_unavailable() {
 // ---------------------------------------------------------------------------------------
 // Detectors and user packs
 // ---------------------------------------------------------------------------------------
-
-fn candidate(vid: u16, pid: u16, interfaces: &[(i32, u16, u16)]) -> Candidate {
-    Candidate::Hid(HidCandidate {
-        id: DeviceId::new("hid", vid, pid, "test").expect("id"),
-        vid,
-        pid,
-        manufacturer: None,
-        product: None,
-        serial: None,
-        instance_id: "TEST".to_owned(),
-        location: "test".to_owned(),
-        interfaces: interfaces
-            .iter()
-            .map(|(n, page, usage)| HidInterface {
-                path: format!("path-{n}-{page}-{usage}"),
-                interface_number: *n,
-                usage_page: *page,
-                usage: *usage,
-                input_reports: Vec::new(),
-                output_reports: Vec::new(),
-            })
-            .collect(),
-    })
-}
 
 #[test]
 fn detector_table_order_and_matching() {
