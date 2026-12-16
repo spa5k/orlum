@@ -257,7 +257,8 @@ public sealed partial class DevicesPage : ShellPage
             return;
         }
         entry.PictureKey = key;
-        var source = await App.Catalog.GetImageAsync(catalog, CatalogImageRole.Tile, ArtStyles.For(this), PictureHeight,
+        // The light drawings are too faint at this size; the dark ones read well on both themes.
+        var source = await App.Catalog.GetImageAsync(catalog, CatalogImageRole.Tile, ArtStyles.For(dark: true), PictureHeight,
             XamlRoot?.RasterizationScale ?? 1);
         if (entry.PictureKey == key)
         {

@@ -50,7 +50,7 @@ public static class NavKeys
 /// scroll to and focus. This is the parameter every shell page receives in <c>OnNavigatedTo</c>.
 /// </summary>
 /// <param name="Key">Page key (<see cref="NavKeys"/>).</param>
-/// <param name="DeviceId">Device to show on a page that can show several (device kind pages, Cooling &amp; lights).</param>
+/// <param name="DeviceId">Device to show on a page that can show several.</param>
 /// <param name="Section">Section key to scroll to and focus (see <c>PageScaffold.RegisterSection</c>).</param>
 public sealed record NavRequest(string Key, string? DeviceId = null, string? Section = null);
 
