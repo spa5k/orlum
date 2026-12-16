@@ -51,22 +51,33 @@ public static class SceneService
     /// </summary>
     public static async Task<bool> LoadAsync(ProfileSummary scene)
     {
+        if (await LoadQuietlyAsync(scene) is not { } failed)
+        {
+            return false;
+        }
+        if (failed.Count > 0)
+        {
+            App.Shell.ShowMessage(InfoBarSeverity.Warning, $"{DisplayName(scene)} is on, but not on every device",
+                string.Join("\n", failed.Select(f => $"{f.Device}: {f.Why}")));
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Load a scene and return the devices that did not take it (name and plain reason) for the caller to show; null
+    /// when the call failed (that error is shown).
+    /// </summary>
+    public static async Task<IReadOnlyList<(string Device, string Why)>?> LoadQuietlyAsync(ProfileSummary scene)
+    {
         try
         {
             var result = await App.Connection.RequireClient().LoadProfileAsync(scene.Name, wait: true);
-            var failed = result.Devices.Where(d => d.Outcome == Outcome.Failed).ToList();
-            if (failed.Count > 0)
-            {
-                var lines = failed.Select(f => $"{App.Store.FindDevice(f.Id)?.Name ?? f.Id}: {f.Message ?? "it did not respond"}");
-                App.Shell.ShowMessage(InfoBarSeverity.Warning, $"{DisplayName(scene)} is on, but not on every device",
-                    string.Join("\n", lines));
-            }
-            return true;
+            return result.Failures.Select(f => (App.Store.FindDevice(f.Id)?.Name ?? f.Id, f.Message ?? "it did not respond")).ToList();
         }
         catch (OrlumException ex)
         {
             App.Shell.ShowError($"Couldn't switch to {DisplayName(scene)}", ex);
-            return false;
+            return null;
         }
     }
 
