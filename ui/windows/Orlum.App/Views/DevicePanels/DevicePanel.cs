@@ -88,7 +88,7 @@ internal sealed class DevicePanelContext : IDisposable
     public LightingEditor? Lighting { get; private set; }
 
     /// <summary>Make this build's lighting settings, for every device of the page.</summary>
-    public LightingEditor CreateLighting(LightingChoice? custom = null, Func<float, CancellationToken, Task>? setBrightness = null)
+    public LightingEditor CreateLighting(LightingChoice? custom = null, Func<float, CancellationToken, Task>? setBrightness = null, Func<bool, Task>? setOn = null)
     {
         Lighting?.Dispose();
         Lighting = new LightingEditor(Devices, string.Join(",", Devices.Select(d => d.Id)), new LightingEditorOptions
@@ -97,6 +97,7 @@ internal sealed class DevicePanelContext : IDisposable
             ZoneNames = Art.ZoneNames,
             Custom = custom,
             SetBrightness = setBrightness,
+            SetOn = setOn,
         });
         return Lighting;
     }
@@ -146,9 +147,6 @@ internal sealed class DevicePanelMemory
 
     /// <summary>Keyboards' light names by key.</summary>
     public KeyboardKeyNames KeyNames { get; }
-
-    /// <summary>Paint keys (true) or effect (false), per device.</summary>
-    public (string DeviceId, bool Paint)? KeyMode { get; set; }
 
     /// <summary>The chosen keys, per device.</summary>
     public (string DeviceId, string[] Keys)? KeySelection { get; set; }
