@@ -149,22 +149,17 @@ impl Detector for ByRelayDetector {
     /// until it answers the model query (the engine remembers that answer).
     fn offline_info(&self, c: &Candidate) -> Option<DeviceInfo> {
         let h = c.as_hid()?;
-        Some(DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::Keyboard,
-            vendor: String::new(),
-            name: UNKNOWN_MODEL_NAME.to_owned(),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones: Vec::new(),
-            modes: Vec::new(),
-            caps: Caps::default(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        })
+        Some(
+            DeviceInfo::new(
+                h.id.clone(),
+                DeviceKind::Keyboard,
+                String::new(),
+                UNKNOWN_MODEL_NAME.to_owned(),
+                format!("HID: {}", h.location),
+            )
+            .with_serial(h.serial.clone())
+            .with_min_frame_interval(MIN_FRAME_INTERVAL),
+        )
     }
 
     fn open(&self, c: &Candidate) -> Result<Box<dyn Device>> {
@@ -364,22 +359,21 @@ impl ByRelayDevice {
             }
         };
 
-        let info = DeviceInfo {
-            id: meta.id.clone(),
-            kind: DeviceKind::Keyboard,
+        let info = DeviceInfo::new(
+            meta.id.clone(),
+            DeviceKind::Keyboard,
             vendor,
             name,
-            location: format!("HID: {}", meta.location),
-            serial: meta.serial.clone(),
-            zones,
-            modes,
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval,
-            model: Some(model_tag.clone()),
-            firmware_version: None,
-            properties: battery_properties(),
-        };
+            format!("HID: {}", meta.location),
+        )
+        .with_serial(meta.serial.clone())
+        .with_zones(zones)
+        .with_modes(modes)
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(keepalive_interval)
+        .with_model(Some(model_tag.clone()))
+        .with_properties(battery_properties());
         info.validate()?;
 
         tracing::info!(

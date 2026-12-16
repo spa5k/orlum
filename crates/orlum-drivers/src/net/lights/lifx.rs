@@ -424,22 +424,19 @@ impl LifxDevice {
         caps.per_led = true;
         caps.output_format = OutputFormat::Rgb;
         let model = product.map(|p| format!("product {p}"));
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "LIFX".to_owned(),
-            name: pick_name(c, label.as_deref(), "LIFX light"),
-            location: c.host.clone(),
-            serial: Some(mac),
-            zones,
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "LIFX",
+            pick_name(c, label.as_deref(), "LIFX light"),
+            c.host.clone(),
+        )
+        .with_serial(Some(mac))
+        .with_zones(zones)
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(model);
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

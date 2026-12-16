@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use orlum_core::property::ids;
 use orlum_core::{
-    Caps, DeviceId, DeviceInfo, DeviceKind, Error, ModeSettings, ParamValue, PropertyGroup,
-    PropertySpec, PropertyUnit, Result,
+    DeviceId, DeviceInfo, DeviceKind, Error, ModeSettings, ParamValue, PropertyGroup, PropertySpec,
+    PropertyUnit, Result,
 };
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -131,21 +131,11 @@ impl HostDevice {
             Some(p) => format!("This PC ({p})"),
             None => "This PC".to_owned(),
         };
-        let info = DeviceInfo {
-            location: id.to_string(),
-            id,
-            kind: DeviceKind::System,
-            vendor,
-            name,
-            serial: None,
-            zones: Vec::new(),
-            modes: Vec::new(),
-            caps: Caps::default(),
-            min_frame_interval: Duration::from_secs(1),
-            keepalive_interval: None,
-            model: None,
-            firmware_version: bios_value("BIOSVersion"),
-            properties: vec![
+        let location = id.to_string();
+        let info = DeviceInfo::new(id, DeviceKind::System, vendor, name, location)
+            .with_min_frame_interval(Duration::from_secs(1))
+            .with_firmware_version(bios_value("BIOSVersion"))
+            .with_properties(vec![
                 PropertySpec::number(
                     &ids::load("cpu"),
                     PropertyGroup::Sensors,
@@ -164,8 +154,7 @@ impl HostDevice {
                 )
                 .with_unit(PropertyUnit::Percent)
                 .volatile(),
-            ],
-        };
+            ]);
         info.validate()?;
         Ok(Self {
             info,

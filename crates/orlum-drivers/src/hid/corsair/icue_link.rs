@@ -416,22 +416,20 @@ impl ICueLinkDevice {
             }
         };
         let (major, minor, patch) = session.firmware;
-        let info = DeviceInfo {
-            id: h.id.clone(),
-            kind: DeviceKind::FanHub,
-            vendor: "Corsair".into(),
-            name: "Corsair iCUE LINK System Hub".into(),
-            location: format!("HID: {}", h.location),
-            serial: h.serial.clone(),
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps: direct_caps(),
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: None,
-            firmware_version: Some(format!("{major}.{minor}.{patch}")),
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            h.id.clone(),
+            DeviceKind::FanHub,
+            "Corsair",
+            "Corsair iCUE LINK System Hub",
+            format!("HID: {}", h.location),
+        )
+        .with_serial(h.serial.clone())
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(direct_caps())
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_firmware_version(Some(format!("{major}.{minor}.{patch}")));
         info.validate()?;
         tracing::info!(
             device_id = %h.id,

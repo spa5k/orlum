@@ -265,28 +265,19 @@ impl LampArrayDevice {
     ) -> Result<Self> {
         let id = cand.id.clone();
         let mut dev = Self {
-            info: DeviceInfo {
-                id: id.clone(),
-                kind: DeviceKind::Other,
-                vendor: cand
-                    .manufacturer
+            info: DeviceInfo::new(
+                id.clone(),
+                DeviceKind::Other,
+                cand.manufacturer
                     .clone()
                     .unwrap_or_else(|| "Unknown".into()),
-                name: cand
-                    .product
+                cand.product
                     .clone()
                     .unwrap_or_else(|| format!("LampArray {:04x}:{:04x}", cand.vid, cand.pid)),
-                location: format!("HID: {}", cand.location),
-                serial: cand.serial.clone(),
-                zones: Vec::new(),
-                modes: Vec::new(),
-                caps: Caps::default(),
-                min_frame_interval: MIN_FRAME_INTERVAL_FLOOR,
-                keepalive_interval: None,
-                model: None,
-                firmware_version: None,
-                properties: Vec::new(),
-            },
+                format!("HID: {}", cand.location),
+            )
+            .with_serial(cand.serial.clone())
+            .with_min_frame_interval(MIN_FRAME_INTERVAL_FLOOR),
             transport,
             layout,
             lamps: Vec::new(),

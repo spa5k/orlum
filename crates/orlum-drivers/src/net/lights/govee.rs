@@ -285,22 +285,19 @@ impl GoveeDevice {
             .model
             .as_deref()
             .map_or_else(|| "Govee light".to_owned(), |m| format!("Govee {m}"));
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Govee".to_owned(),
-            name: pick_name(c, None, &fallback),
-            location: c.host.clone(),
-            serial: c.mac.clone(),
-            zones: vec![Zone::single("Light")?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: c.model.clone(),
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Govee",
+            pick_name(c, None, &fallback),
+            c.host.clone(),
+        )
+        .with_serial(c.mac.clone())
+        .with_zones(vec![Zone::single("Light")?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(c.model.clone());
         info.validate()?;
         tracing::info!(
             device_id = %info.id,

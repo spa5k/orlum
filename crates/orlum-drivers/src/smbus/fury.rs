@@ -393,39 +393,34 @@ pub fn open(
     };
     let leds = if ddr5 { LEDS_DDR5 } else { LEDS_DDR4 };
     let brightness = Some(0..=100);
-    let info = DeviceInfo {
+    let info = DeviceInfo::new(
         id,
-        kind: DeviceKind::Dram,
-        vendor: "Kingston".into(),
-        name: model_name(ddr5, model).into(),
+        DeviceKind::Dram,
+        "Kingston",
+        model_name(ddr5, model),
         location,
-        serial: None,
-        zones: vec![Zone::linear("DRAM", leds, None)?],
-        modes: vec![
-            ModeInfo::new(
-                "Direct",
-                ModeParams {
-                    brightness: brightness.clone(),
-                    ..ModeParams::default()
-                },
-            ),
-            ModeInfo::new("Off", ModeParams::default()),
-            ModeInfo::new(
-                "Static",
-                ModeParams {
-                    brightness,
-                    colors: 0..=1,
-                    ..ModeParams::default()
-                },
-            ),
-        ],
-        caps: super::caps(true, true),
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: None,
-        firmware_version: None,
-        properties: Vec::new(),
-    };
+    )
+    .with_zones(vec![Zone::linear("DRAM", leds, None)?])
+    .with_modes(vec![
+        ModeInfo::new(
+            "Direct",
+            ModeParams {
+                brightness: brightness.clone(),
+                ..ModeParams::default()
+            },
+        ),
+        ModeInfo::new("Off", ModeParams::default()),
+        ModeInfo::new(
+            "Static",
+            ModeParams {
+                brightness,
+                colors: 0..=1,
+                ..ModeParams::default()
+            },
+        ),
+    ])
+    .with_caps(super::caps(true, true))
+    .with_min_frame_interval(MIN_FRAME_INTERVAL);
     info.validate()?;
     Ok(FuryDevice {
         info,

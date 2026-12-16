@@ -66,6 +66,88 @@ pub struct DeviceInfo {
 }
 
 impl DeviceInfo {
+    /// A description with the required identity fields. Everything else starts empty: no
+    /// serial, zones, modes, model, firmware version or properties, default [`Caps`], no
+    /// frame interval limit and no keepalive. Set the rest with the `with_*` methods.
+    pub fn new(
+        id: DeviceId,
+        kind: DeviceKind,
+        vendor: impl Into<String>,
+        name: impl Into<String>,
+        location: impl Into<String>,
+    ) -> Self {
+        Self {
+            id,
+            kind,
+            vendor: vendor.into(),
+            name: name.into(),
+            location: location.into(),
+            serial: None,
+            zones: Vec::new(),
+            modes: Vec::new(),
+            caps: Caps::default(),
+            min_frame_interval: Duration::ZERO,
+            keepalive_interval: None,
+            model: None,
+            firmware_version: None,
+            properties: Vec::new(),
+        }
+    }
+
+    /// Set the serial number.
+    pub fn with_serial(mut self, serial: Option<String>) -> Self {
+        self.serial = serial;
+        self
+    }
+
+    /// Set the zones, in frame order.
+    pub fn with_zones(mut self, zones: Vec<Zone>) -> Self {
+        self.zones = zones;
+        self
+    }
+
+    /// Set the hardware modes.
+    pub fn with_modes(mut self, modes: Vec<ModeInfo>) -> Self {
+        self.modes = modes;
+        self
+    }
+
+    /// Set the capabilities.
+    pub const fn with_caps(mut self, caps: Caps) -> Self {
+        self.caps = caps;
+        self
+    }
+
+    /// Set the shortest interval between two frames.
+    pub const fn with_min_frame_interval(mut self, interval: Duration) -> Self {
+        self.min_frame_interval = interval;
+        self
+    }
+
+    /// Set how often the last frame is resent while nothing changes.
+    pub const fn with_keepalive_interval(mut self, interval: Option<Duration>) -> Self {
+        self.keepalive_interval = interval;
+        self
+    }
+
+    /// Set the driver-supplied model key.
+    pub fn with_model(mut self, model: Option<String>) -> Self {
+        self.model = model;
+        self
+    }
+
+    /// Set the firmware version text.
+    pub fn with_firmware_version(mut self, version: Option<String>) -> Self {
+        self.firmware_version = version;
+        self
+    }
+
+    /// Set the non-lighting property descriptors.
+    pub fn with_properties(mut self, properties: Vec<PropertySpec>) -> Self {
+        self.properties = properties;
+        self
+    }
+
     /// Total LED count across all zones in zone order.
     pub fn led_count(&self) -> usize {
         self.zones.iter().map(|z| z.leds().len()).sum()

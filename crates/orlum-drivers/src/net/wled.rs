@@ -101,22 +101,18 @@ impl WledDevice {
         caps.per_led = true;
         caps.output_format = output_format;
 
-        let device_info = DeviceInfo {
-            id: candidate.id.clone(),
-            kind: DeviceKind::LedStrip,
-            vendor: "WLED".to_owned(),
+        let device_info = DeviceInfo::new(
+            candidate.id.clone(),
+            DeviceKind::LedStrip,
+            "WLED",
             name,
-            location: host.clone(),
-            serial: mac.or_else(|| candidate.mac.clone()),
-            zones,
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: DEFAULT_MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(Duration::from_millis(keepalive_ms)),
-            model: None,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+            host.clone(),
+        )
+        .with_serial(mac.or_else(|| candidate.mac.clone()))
+        .with_zones(zones)
+        .with_caps(caps)
+        .with_min_frame_interval(DEFAULT_MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(Duration::from_millis(keepalive_ms)));
         device_info.validate()?;
 
         let udp_addr = resolve_ddp_addr(host)?;

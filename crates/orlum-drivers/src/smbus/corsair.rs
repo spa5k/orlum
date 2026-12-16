@@ -135,32 +135,27 @@ pub fn open(host: Arc<Host>, id: DeviceId, addr: u8, location: String) -> Result
             .with_reason(REASON_SIGNATURE_MISMATCH));
         }
     }
-    let info = DeviceInfo {
+    let info = DeviceInfo::new(
         id,
-        kind: DeviceKind::Dram,
-        vendor: "Corsair".into(),
-        name: "Corsair Vengeance RGB".into(),
+        DeviceKind::Dram,
+        "Corsair",
+        "Corsair Vengeance RGB",
         location,
-        serial: None,
-        zones: vec![Zone::single("DRAM")?],
-        modes: vec![
-            ModeInfo::new("Direct", ModeParams::default()),
-            ModeInfo::new("Off", ModeParams::default()),
-            ModeInfo::new(
-                "Static",
-                ModeParams {
-                    colors: 0..=1,
-                    ..ModeParams::default()
-                },
-            ),
-        ],
-        caps: super::caps(false, false),
-        min_frame_interval: MIN_FRAME_INTERVAL,
-        keepalive_interval: None,
-        model: None,
-        firmware_version: None,
-        properties: Vec::new(),
-    };
+    )
+    .with_zones(vec![Zone::single("DRAM")?])
+    .with_modes(vec![
+        ModeInfo::new("Direct", ModeParams::default()),
+        ModeInfo::new("Off", ModeParams::default()),
+        ModeInfo::new(
+            "Static",
+            ModeParams {
+                colors: 0..=1,
+                ..ModeParams::default()
+            },
+        ),
+    ])
+    .with_caps(super::caps(false, false))
+    .with_min_frame_interval(MIN_FRAME_INTERVAL);
     info.validate()?;
     Ok(CorsairDevice {
         info,

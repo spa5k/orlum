@@ -95,22 +95,21 @@ pub fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> Result<D
     caps.hardware_brightness = false;
     caps.save_to_flash = false;
     caps.output_format = OutputFormat::Rgb;
-    let info = DeviceInfo {
-        id: meta.id.clone(),
-        kind: dev.kind,
-        vendor: dev.vendor.clone(),
-        name: dev.name.clone(),
-        location: meta.location.clone(),
-        serial: meta.serial.clone(),
-        zones,
-        modes,
-        caps,
-        min_frame_interval: pack.min_frame_interval,
-        keepalive_interval: pack.keepalive,
-        model: dev.model.clone(),
-        firmware_version: None,
-        properties: pack.properties.iter().map(|p| p.spec.clone()).collect(),
-    };
+    let info = DeviceInfo::new(
+        meta.id.clone(),
+        dev.kind,
+        dev.vendor.clone(),
+        dev.name.clone(),
+        meta.location.clone(),
+    )
+    .with_serial(meta.serial.clone())
+    .with_zones(zones)
+    .with_modes(modes)
+    .with_caps(caps)
+    .with_min_frame_interval(pack.min_frame_interval)
+    .with_keepalive_interval(pack.keepalive)
+    .with_model(dev.model.clone())
+    .with_properties(pack.properties.iter().map(|p| p.spec.clone()).collect());
     info.validate()?;
     Ok(info)
 }

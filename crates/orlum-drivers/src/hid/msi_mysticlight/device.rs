@@ -86,22 +86,19 @@ impl MysticLightDevice {
         caps.hardware_brightness = false;
         caps.save_to_flash = false;
         caps.output_format = OutputFormat::Rgb;
-        let info = DeviceInfo {
-            id: meta.id,
-            kind: DeviceKind::Motherboard,
-            vendor: "MSI".into(),
-            name: meta.name,
-            location: meta.location,
-            serial: meta.serial,
-            zones,
-            modes: vec![ModeInfo::new("Direct", ModeParams::default())],
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: None,
-            model: meta.model,
-            firmware_version: None,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            meta.id,
+            DeviceKind::Motherboard,
+            "MSI",
+            meta.name,
+            meta.location,
+        )
+        .with_serial(meta.serial)
+        .with_zones(zones)
+        .with_modes(vec![ModeInfo::new("Direct", ModeParams::default())])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_model(meta.model);
         info.validate()?;
         let last_sent = vec![None; headers.len()];
         Ok(Self {

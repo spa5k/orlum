@@ -518,27 +518,19 @@ impl GpuDevice {
             }
         }
 
-        let info = DeviceInfo {
-            id,
-            kind: DeviceKind::Gpu,
-            vendor: "NVIDIA".to_owned(),
-            name,
-            location,
-            serial: None,
-            zones: lighting.zones,
-            modes: lighting.modes,
-            caps: lighting.caps,
-            min_frame_interval: lighting.min_frame_interval,
-            keepalive_interval: None,
+        let info = DeviceInfo::new(id, DeviceKind::Gpu, "NVIDIA", name, location)
+            .with_zones(lighting.zones)
+            .with_modes(lighting.modes)
+            .with_caps(lighting.caps)
+            .with_min_frame_interval(lighting.min_frame_interval)
             // The board partner tells the catalog which card this is; NVML knows it even
             // when NVAPI was not asked.
-            model: board.model.or_else(|| {
+            .with_model(board.model.or_else(|| {
                 pci.as_ref()
                     .map(|p| nvapi::partner_model(p.pci_sub_system_id))
-            }),
-            firmware_version: lib.driver_version().map(|v| format!("driver {v}")),
-            properties,
-        };
+            }))
+            .with_firmware_version(lib.driver_version().map(|v| format!("driver {v}")))
+            .with_properties(properties);
         info.validate()?;
         Ok(Self {
             lib,

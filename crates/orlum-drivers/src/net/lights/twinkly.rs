@@ -382,22 +382,20 @@ impl TwinklyDevice {
         } else {
             OutputFormat::Rgb
         };
-        let info = DeviceInfo {
-            id: c.id.clone(),
-            kind: DeviceKind::Light,
-            vendor: "Twinkly".to_owned(),
-            name: pick_name(c, g.name.as_deref(), "Twinkly"),
-            location: c.host.clone(),
-            serial: g.mac.clone(),
-            zones: vec![Zone::linear("Lights", g.leds, None)?],
-            modes: Vec::new(),
-            caps,
-            min_frame_interval: MIN_FRAME_INTERVAL,
-            keepalive_interval: Some(KEEPALIVE),
-            model: g.product.clone().or_else(|| c.model.clone()),
-            firmware_version: fw,
-            properties: Vec::new(),
-        };
+        let info = DeviceInfo::new(
+            c.id.clone(),
+            DeviceKind::Light,
+            "Twinkly",
+            pick_name(c, g.name.as_deref(), "Twinkly"),
+            c.host.clone(),
+        )
+        .with_serial(g.mac.clone())
+        .with_zones(vec![Zone::linear("Lights", g.leds, None)?])
+        .with_caps(caps)
+        .with_min_frame_interval(MIN_FRAME_INTERVAL)
+        .with_keepalive_interval(Some(KEEPALIVE))
+        .with_model(g.product.clone().or_else(|| c.model.clone()))
+        .with_firmware_version(fw);
         info.validate()?;
         let mut dev = Self {
             info,
