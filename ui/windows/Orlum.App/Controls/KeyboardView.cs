@@ -213,8 +213,8 @@ public sealed partial class KeyboardView : UserControl
             _case.BorderBrush = new SolidColorBrush(caseStroke);
             _shadow.Background = new SolidColorBrush(shadow);
         }
-        var accent = ThemeBrushes.Resolve(this, "LsAccentBrush");
-        var primary = ThemeBrushes.Resolve(this, "LsTextPrimaryBrush");
+        var accent = ThemeBrushes.Resolve(this, Res.Brush.Accent);
+        var primary = ThemeBrushes.Resolve(this, Res.Brush.TextPrimary);
         foreach (var k in _keys)
         {
             k.Ring.BorderBrush = accent;

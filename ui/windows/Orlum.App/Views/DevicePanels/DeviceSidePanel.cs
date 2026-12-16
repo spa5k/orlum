@@ -67,7 +67,7 @@ internal sealed class DeviceSidePanel : IDisposable
             _brightness = new Slider { Minimum = 1, Maximum = 100, StepFrequency = 1, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(_brightness, $"{noun} brightness");
             _brightness.ValueChanged += OnBrightness;
-            _brightnessText = new TextBlock { Style = UiFactory.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center, Width = 36, TextAlignment = TextAlignment.Right };
+            _brightnessText = new TextBlock { Style = UiFactory.S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center, Width = 36, TextAlignment = TextAlignment.Right };
             var bRow = UiFactory.SliderRow("Brightness", _brightness, _brightnessText);
             bRow.Margin = new Thickness(0, 10, 0, 0);
             _throttle = UiThrottle.WarnOnFailure(context.Owner.DispatcherQueue, $"Couldn't change the {_noun} lights");
@@ -94,7 +94,7 @@ internal sealed class DeviceSidePanel : IDisposable
             if (i > 0)
             {
                 var line = new Border { Height = 1, Margin = new Thickness(-20, 18, -20, 18) };
-                ThemeBrushes.Bind(line, Border.BackgroundProperty, "LsDividerBrush");
+                ThemeBrushes.Bind(line, Border.BackgroundProperty, Res.Brush.Divider);
                 panel.Children.Add(line);
             }
             panel.Children.Add(blocks[i]);
@@ -110,7 +110,7 @@ internal sealed class DeviceSidePanel : IDisposable
 
     private StackPanel BatteryBlock(PropertyEntry level, PropertyEntry? charging)
     {
-        var value = new TextBlock { Style = UiFactory.S("LsBodyStrongTextStyle") };
+        var value = new TextBlock { Style = UiFactory.S(Res.TextStyle.BodyStrong) };
         var bar = new ProgressBar { Minimum = 0, Maximum = 100, Margin = new Thickness(0, 10, 0, 0) };
         AutomationProperties.SetAccessibilityView(bar, AccessibilityView.Raw);
         var note = UiFactory.Caption();

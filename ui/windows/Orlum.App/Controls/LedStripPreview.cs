@@ -33,7 +33,7 @@ public sealed partial class LedStripPreview : UserControl
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(6, 5, 6, 5),
         };
-        ThemeBrushes.Bind(well, Border.BackgroundProperty, "LsWellBrush");
+        ThemeBrushes.Bind(well, Border.BackgroundProperty, Res.Brush.Well);
         Content = well;
     }
 
@@ -77,7 +77,7 @@ public sealed partial class LedStripPreview : UserControl
                 _grid.Children.Add(r);
             }
         }
-        var off = (Color)Application.Current.Resources["LsLedOffColor"];
+        var off = (Color)Application.Current.Resources[Res.Color.LedOff];
         for (var i = 0; i < n; i++)
         {
             var c = colors[colors.Count <= MaxLights ? i : (int)((long)i * colors.Count / n)];
@@ -101,7 +101,7 @@ public sealed partial class LedStripPreview : UserControl
                 well.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             }
         }
-        var off = (Color)Application.Current.Resources["LsLedOffColor"];
+        var off = (Color)Application.Current.Resources[Res.Color.LedOff];
         var stops = _gradient!.GradientStops;
         var n = Math.Max(1, colors.Count);
         if (stops.Count != n)

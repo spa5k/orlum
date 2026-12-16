@@ -12,11 +12,11 @@
 
     <!-- Card -->
     <Style TargetType="controls:Card">
-        <Setter Property="Background" Value="{ThemeResource LsCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
+        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource LsCardCornerRadius}" />
-        <Setter Property="Padding" Value="{StaticResource LsCardPadding}" />
+        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
+        <Setter Property="Padding" Value="{StaticResource OrlumCardPadding}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="IsTabStop" Value="False" />
@@ -65,13 +65,13 @@
                             x:Name="IconPart"
                             Glyph="{TemplateBinding Glyph}"
                             FontSize="18"
-                            Foreground="{ThemeResource LsTextSecondaryBrush}"
+                            Foreground="{ThemeResource OrlumTextSecondaryBrush}"
                             VerticalAlignment="Center"
                             AutomationProperties.AccessibilityView="Raw" />
                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <!-- Read through the row's name and help text, not twice. -->
-                            <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource LsBodyTextStyle}" AutomationProperties.AccessibilityView="Raw" />
-                            <TextBlock x:Name="DescriptionPart" Text="{TemplateBinding Description}" Style="{StaticResource LsCaptionTextStyle}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource OrlumBodyTextStyle}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="DescriptionPart" Text="{TemplateBinding Description}" Style="{StaticResource OrlumCaptionTextStyle}" AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
                         <ContentPresenter
                             x:Name="ContentPart"
@@ -88,10 +88,10 @@
 
     <!-- Settings group (card of rows) -->
     <Style TargetType="controls:SettingsGroup">
-        <Setter Property="Background" Value="{ThemeResource LsCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
+        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource LsCardCornerRadius}" />
+        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="ItemsPanel">
             <Setter.Value>
@@ -123,7 +123,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SettingsGroupItem">
                     <StackPanel>
-                        <Border x:Name="DividerPart" Height="1" Background="{ThemeResource LsDividerBrush}" Visibility="Collapsed" />
+                        <Border x:Name="DividerPart" Height="1" Background="{ThemeResource OrlumDividerBrush}" Visibility="Collapsed" />
                         <ContentPresenter
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -136,7 +136,7 @@
 
     <!-- Section header -->
     <Style TargetType="controls:SectionHeader">
-        <Setter Property="Margin" Value="{StaticResource LsSectionHeaderMargin}" />
+        <Setter Property="Margin" Value="{StaticResource OrlumSectionHeaderMargin}" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
@@ -148,8 +148,8 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
                             <!-- The control's peer is the heading; the text itself stays out of the tree. -->
-                            <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource LsSectionTitleTextStyle}" AutomationProperties.AccessibilityView="Raw" />
-                            <TextBlock x:Name="CaptionPart" Text="{TemplateBinding Caption}" Style="{StaticResource LsLabelTextStyle}" />
+                            <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource OrlumSectionTitleTextStyle}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="CaptionPart" Text="{TemplateBinding Caption}" Style="{StaticResource OrlumLabelTextStyle}" />
                         </StackPanel>
                         <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Content="{TemplateBinding Action}" />
                     </Grid>
@@ -160,7 +160,7 @@
 
     <!-- Segmented control -->
     <Style TargetType="controls:SegmentedControl">
-        <Setter Property="Background" Value="{ThemeResource LsInsetBrush}" />
+        <Setter Property="Background" Value="{ThemeResource OrlumInsetBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="3" />
@@ -191,7 +191,7 @@
     </Style>
 
     <Style TargetType="controls:SegmentedItem">
-        <Setter Property="Foreground" Value="{ThemeResource LsTextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource OrlumTextSecondaryBrush}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="14,5,14,6" />
         <Setter Property="MinWidth" Value="0" />
@@ -226,45 +226,45 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Pill.Background" Value="{ThemeResource LsHoverBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+                                        <Setter Target="Pill.Background" Value="{ThemeResource OrlumHoverBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource OrlumTextPrimaryBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Pill.Background" Value="{ThemeResource LsHoverBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LsTextSecondaryBrush}" />
+                                        <Setter Target="Pill.Background" Value="{ThemeResource OrlumHoverBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource OrlumTextSecondaryBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Selected">
                                     <VisualState.Setters>
-                                        <Setter Target="Pill.Background" Value="{ThemeResource LsRaisedBrush}" />
-                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+                                        <Setter Target="Pill.Background" Value="{ThemeResource OrlumRaisedBrush}" />
+                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource OrlumTextPrimaryBrush}" />
                                         <Setter Target="ContentPresenter.FontWeight" Value="SemiBold" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="SelectedUnfocused">
                                     <VisualState.Setters>
-                                        <Setter Target="Pill.Background" Value="{ThemeResource LsRaisedBrush}" />
-                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+                                        <Setter Target="Pill.Background" Value="{ThemeResource OrlumRaisedBrush}" />
+                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource OrlumTextPrimaryBrush}" />
                                         <Setter Target="ContentPresenter.FontWeight" Value="SemiBold" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="SelectedPointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Pill.Background" Value="{ThemeResource LsRaisedBrush}" />
-                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+                                        <Setter Target="Pill.Background" Value="{ThemeResource OrlumRaisedBrush}" />
+                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource OrlumTextPrimaryBrush}" />
                                         <Setter Target="ContentPresenter.FontWeight" Value="SemiBold" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="SelectedPressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Pill.Background" Value="{ThemeResource LsRaisedBrush}" />
-                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource LsTextPrimaryBrush}" />
+                                        <Setter Target="Pill.Background" Value="{ThemeResource OrlumRaisedBrush}" />
+                                        <Setter Target="Pill.BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource OrlumTextPrimaryBrush}" />
                                         <Setter Target="ContentPresenter.FontWeight" Value="SemiBold" />
                                     </VisualState.Setters>
                                 </VisualState>
@@ -287,8 +287,8 @@
     <!-- Status pill -->
     <Style TargetType="controls:StatusPill">
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="Background" Value="{ThemeResource LsInsetBrush}" />
-        <Setter Property="Foreground" Value="{ThemeResource LsTextSecondaryBrush}" />
+        <Setter Property="Background" Value="{ThemeResource OrlumInsetBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource OrlumTextSecondaryBrush}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Padding" Value="8,2,10,3" />
         <Setter Property="CornerRadius" Value="10" />
@@ -305,7 +305,7 @@
                         BorderBrush="Transparent"
                         x:Name="Shell">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse x:Name="DotPart" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource LsNeutralBrush}" />
+                            <Ellipse x:Name="DotPart" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource OrlumNeutralBrush}" />
                             <TextBlock
                                 Text="{TemplateBinding Text}"
                                 Foreground="{TemplateBinding Foreground}"
@@ -318,22 +318,22 @@
                                 <VisualState x:Name="Neutral" />
                                 <VisualState x:Name="Good">
                                     <VisualState.Setters>
-                                        <Setter Target="DotPart.Fill" Value="{ThemeResource LsGoodBrush}" />
+                                        <Setter Target="DotPart.Fill" Value="{ThemeResource OrlumGoodBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Warning">
                                     <VisualState.Setters>
-                                        <Setter Target="DotPart.Fill" Value="{ThemeResource LsWarnBrush}" />
+                                        <Setter Target="DotPart.Fill" Value="{ThemeResource OrlumWarnBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Bad">
                                     <VisualState.Setters>
-                                        <Setter Target="DotPart.Fill" Value="{ThemeResource LsBadBrush}" />
+                                        <Setter Target="DotPart.Fill" Value="{ThemeResource OrlumBadBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Accent">
                                     <VisualState.Setters>
-                                        <Setter Target="DotPart.Fill" Value="{ThemeResource LsAccentBrush}" />
+                                        <Setter Target="DotPart.Fill" Value="{ThemeResource OrlumAccentBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -344,7 +344,7 @@
         </Setter>
     </Style>
     <!-- DeviceArt labels: flat, no button chrome; hover tint and system focus visuals. -->
-    <Style x:Key="LsDeviceArtLabelStyle" TargetType="Button">
+    <Style x:Key="OrlumDeviceArtLabelStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
@@ -366,12 +366,12 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource LsHoverBrush}" />
+                                        <Setter Target="Root.Background" Value="{ThemeResource OrlumHoverBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource LsInsetBrush}" />
+                                        <Setter Target="Root.Background" Value="{ThemeResource OrlumInsetBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled" />
@@ -388,20 +388,20 @@
         ThemeResources and follow the theme chosen in Settings; code that read Application.Current.Resources got the
         Windows app-mode brushes instead.
     -->
-    <Style x:Key="LsSceneRowItemStyle" TargetType="ListViewItem">
+    <Style x:Key="OrlumSceneRowItemStyle" TargetType="ListViewItem">
         <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Background" Value="{ThemeResource LsCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
+        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource LsCardCornerRadius}" />
+        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
     </Style>
-    <Style x:Key="LsGalleryTileItemStyle" TargetType="GridViewItem">
+    <Style x:Key="OrlumGalleryTileItemStyle" TargetType="GridViewItem">
         <Setter Property="Margin" Value="0,0,8,8" />
-        <Setter Property="Background" Value="{ThemeResource LsCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource LsCardStrokeBrush}" />
+        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource LsCardCornerRadius}" />
+        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
     </Style>
 </ResourceDictionary>

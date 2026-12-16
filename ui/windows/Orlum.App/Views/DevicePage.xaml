@@ -38,10 +38,10 @@
                     </Grid>
                     <ContentControl x:Name="KeyboardHost" Visibility="Collapsed" IsTabStop="False"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
-                    <TextBlock x:Name="DeviceName" Style="{StaticResource LsSectionTitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DeviceName" Style="{StaticResource OrlumSectionTitleTextStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                     <StackPanel x:Name="Pills" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="ArtHint" Text="Choose a part of the mouse to change it" Style="{StaticResource LsCaptionTextStyle}"
-                               HorizontalAlignment="Center" Visibility="Collapsed" Foreground="{ThemeResource LsTextTertiaryBrush}" />
+                    <TextBlock x:Name="ArtHint" Text="Choose a part of the mouse to change it" Style="{StaticResource OrlumCaptionTextStyle}"
+                               HorizontalAlignment="Center" Visibility="Collapsed" Foreground="{ThemeResource OrlumTextTertiaryBrush}" />
                 </StackPanel>
             </controls:Card>
             <StackPanel x:Name="Sections" />

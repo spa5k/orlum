@@ -70,10 +70,10 @@ internal static class StripEffects
         else if (iconWithoutPreview)
         {
             var icon = new FontIcon { Glyph = Glyphs.Lighting, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 9) };
-            ThemeBrushes.Bind(icon, FontIcon.ForegroundProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(icon, FontIcon.ForegroundProperty, Res.Brush.TextSecondary);
             content.Children.Add(icon);
         }
-        content.Children.Add(new TextBlock { Text = name, Style = UiFactory.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
+        content.Children.Add(new TextBlock { Text = name, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis });
         var cap = UiFactory.Caption(caption);
         cap.TextTrimming = TextTrimming.CharacterEllipsis;
         content.Children.Add(cap);

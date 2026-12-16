@@ -318,7 +318,7 @@ public sealed partial class AddDevicePage : ShellPage
             ScanTitle.Text = "No devices found yet";
             ScanSummary.Text = _lastRescanMessage ?? "Plug your device in and select \"Look again\".";
             ScanStatusIcon.Glyph = Glyphs.Info;
-            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, "LsAccentTextBrush");
+            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, Res.Brush.AccentText);
         }
         else if (needAttention > 0 || hasConflict)
         {
@@ -338,7 +338,7 @@ public sealed partial class AddDevicePage : ShellPage
             }
             ScanSummary.Text = string.Join(" ", notes);
             ScanStatusIcon.Glyph = Glyphs.Warning;
-            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, "LsWarnBrush");
+            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, Res.Brush.Warn);
         }
         else
         {
@@ -347,7 +347,7 @@ public sealed partial class AddDevicePage : ShellPage
                 ? $"{_lastRescanMessage} Everything connected is ready to use."
                 : "Everything connected is ready to use.";
             ScanStatusIcon.Glyph = Glyphs.Check;
-            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, "LsGoodBrush");
+            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, Res.Brush.Good);
         }
     }
 
@@ -518,7 +518,7 @@ public sealed partial class AddDevicePage : ShellPage
                 Content = new TextBlock
                 {
                     Text = "Checking for other lighting apps…",
-                    Style = (Style)res["LsLabelTextStyle"],
+                    Style = (Style)res[Res.TextStyle.Label],
                 },
             });
             return;
@@ -531,7 +531,7 @@ public sealed partial class AddDevicePage : ShellPage
                 Content = new TextBlock
                 {
                     Text = "This version of the Orlum service doesn't check for conflicting apps.",
-                    Style = (Style)res["LsLabelTextStyle"],
+                    Style = (Style)res[Res.TextStyle.Label],
                 },
             });
             return;
@@ -598,7 +598,7 @@ public sealed partial class AddDevicePage : ShellPage
             {
                 Glyph = Glyphs.Check,
                 FontSize = 18,
-                Foreground = ThemeBrushes.Resolve(this, "LsGoodBrush"),
+                Foreground = ThemeBrushes.Resolve(this, Res.Brush.Good),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
@@ -608,14 +608,14 @@ public sealed partial class AddDevicePage : ShellPage
             text.Children.Add(new TextBlock
             {
                 Text = "No conflicting apps detected",
-                Style = (Style)res["LsBodyStrongTextStyle"],
+                Style = (Style)res[Res.TextStyle.BodyStrong],
             });
             text.Children.Add(new TextBlock
             {
                 Text = dlOff
                     ? "No other lighting apps are running, and Windows Dynamic Lighting is turned off."
                     : "No other lighting apps were found running on this PC.",
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
             });
 
             var row = new Grid { ColumnSpacing = 12 };
@@ -799,7 +799,7 @@ public sealed partial class AddDevicePage : ShellPage
             Text = number.ToString(CultureInfo.CurrentCulture),
             FontSize = 12,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = ThemeBrushes.Resolve(this, "LsAccentTextBrush"),
+            Foreground = ThemeBrushes.Resolve(this, Res.Brush.AccentText),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -810,8 +810,8 @@ public sealed partial class AddDevicePage : ShellPage
             Width = 24,
             Height = 24,
             CornerRadius = new CornerRadius(12),
-            Background = ThemeBrushes.Resolve(this, "LsAccentSoftBrush"),
-            BorderBrush = ThemeBrushes.Resolve(this, "LsCardStrokeBrush"),
+            Background = ThemeBrushes.Resolve(this, Res.Brush.AccentSoft),
+            BorderBrush = ThemeBrushes.Resolve(this, Res.Brush.CardStroke),
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 1, 0, 0),
@@ -819,8 +819,8 @@ public sealed partial class AddDevicePage : ShellPage
         };
 
         var text = new StackPanel { Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = title, Style = (Style)res["LsBodyStrongTextStyle"] });
-        text.Children.Add(new TextBlock { Text = description, Style = (Style)res["LsCaptionTextStyle"] });
+        text.Children.Add(new TextBlock { Text = title, Style = (Style)res[Res.TextStyle.BodyStrong] });
+        text.Children.Add(new TextBlock { Text = description, Style = (Style)res[Res.TextStyle.Caption] });
 
         var g = new Grid { ColumnSpacing = 16 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -862,7 +862,7 @@ public sealed partial class AddDevicePage : ShellPage
         line.Children.Add(copy);
 
         var block = new StackPanel { Spacing = 4 };
-        block.Children.Add(new TextBlock { Text = label, Style = (Style)res["LsCaptionTextStyle"] });
+        block.Children.Add(new TextBlock { Text = label, Style = (Style)res[Res.TextStyle.Caption] });
         block.Children.Add(line);
         return block;
     }
@@ -881,7 +881,7 @@ public sealed partial class AddDevicePage : ShellPage
             {
                 Glyph = glyph,
                 FontSize = 16,
-                Foreground = ThemeBrushes.Resolve(this, "LsTextSecondaryBrush"),
+                Foreground = ThemeBrushes.Resolve(this, Res.Brush.TextSecondary),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -892,15 +892,15 @@ public sealed partial class AddDevicePage : ShellPage
                 Width = 36,
                 Height = 36,
                 CornerRadius = new CornerRadius(8),
-                Background = ThemeBrushes.Resolve(this, "LsInsetBrush"),
+                Background = ThemeBrushes.Resolve(this, Res.Brush.Inset),
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 2, 0, 0),
                 Child = icon,
             };
 
             var text = new StackPanel { Spacing = 4 };
-            text.Children.Add(new TextBlock { Text = title, Style = (Style)res["LsBodyStrongTextStyle"] });
-            text.Children.Add(new TextBlock { Text = body, Style = (Style)res["LsCaptionTextStyle"] });
+            text.Children.Add(new TextBlock { Text = title, Style = (Style)res[Res.TextStyle.BodyStrong] });
+            text.Children.Add(new TextBlock { Text = body, Style = (Style)res[Res.TextStyle.Caption] });
 
             var g = new Grid { ColumnSpacing = 14 };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

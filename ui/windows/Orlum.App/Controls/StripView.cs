@@ -105,7 +105,7 @@ public sealed partial class StripView : UserControl
         foreach (var number in _numbersShown ? Numbers(count) : [])
         {
             var t = new TextBlock { Text = number.ToString(System.Globalization.CultureInfo.CurrentCulture), FontSize = 11, Tag = number };
-            ThemeBrushes.Bind(t, TextBlock.ForegroundProperty, "LsTextTertiaryBrush");
+            ThemeBrushes.Bind(t, TextBlock.ForegroundProperty, Res.Brush.TextTertiary);
             _canvas.Children.Add(t);
             _numbers.Add(t);
         }

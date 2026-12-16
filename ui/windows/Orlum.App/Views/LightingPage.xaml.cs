@@ -240,7 +240,7 @@ public sealed partial class LightingPage : ShellPage
         _targetGroup.Items.Add(_targetRow);
         _styleSection.Children.Add(_targetGroup);
 
-        _gallery.ItemContainerStyle = (Style)Application.Current.Resources["LsGalleryTileItemStyle"];
+        _gallery.ItemContainerStyle = (Style)Application.Current.Resources[Res.Style.GalleryTileItem];
         _styleSection.Children.Add(_gallery);
 
         // Colour: quick colours and a custom colour.
@@ -291,9 +291,9 @@ public sealed partial class LightingPage : ShellPage
     /// <summary>The settings column: the chosen look's name, its settings and "Save as scene" (the tiles and the device rows show the look).</summary>
     private void BuildSide()
     {
-        _sideTitle.Style = (Style)Application.Current.Resources["LsSectionTitleTextStyle"];
+        _sideTitle.Style = (Style)Application.Current.Resources[Res.TextStyle.SectionTitle];
         AutomationProperties.SetHeadingLevel(_sideTitle, AutomationHeadingLevel.Level2);
-        _sideCaption.Style = (Style)Application.Current.Resources["LsCaptionTextStyle"];
+        _sideCaption.Style = (Style)Application.Current.Resources[Res.TextStyle.Caption];
         var titles = new StackPanel { Spacing = 2, Margin = new Thickness(2, 0, 0, 0) };
         titles.Children.Add(_sideTitle);
         titles.Children.Add(_sideCaption);
@@ -351,18 +351,18 @@ public sealed partial class LightingPage : ShellPage
             var label = new TextBlock
             {
                 Text = tile.Name,
-                Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong],
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 196,
             };
             var caption = new TextBlock
             {
                 Text = tile.Description,
-                Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+                Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxWidth = 196,
             };
-            ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+            ThemeBrushes.Bind(caption, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
             AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
             AutomationProperties.SetAccessibilityView(caption, AccessibilityView.Raw);
             var content = new StackPanel { Spacing = 1, Padding = new Thickness(12, 12, 12, 10), Width = 216 };
@@ -451,20 +451,20 @@ public sealed partial class LightingPage : ShellPage
 
         var name = new HyperlinkButton
         {
-            Content = new TextBlock { Text = d.Name, Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis },
+            Content = new TextBlock { Text = d.Name, Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong], TextTrimming = TextTrimming.CharacterEllipsis },
             Padding = new Thickness(0),
         };
         AutomationProperties.SetName(name, $"Open {d.Name}");
         ToolTipService.SetToolTip(name, $"Open the {NavigationModel.KindNoun(d.Kind)} page");
         name.Click += (_, _) => App.Shell.OpenDevice(d, "lighting");
-        var kind = new TextBlock { Text = NavigationModel.KindTitle(d.Kind), Style = (Style)Application.Current.Resources["LsCaptionTextStyle"] };
+        var kind = new TextBlock { Text = NavigationModel.KindTitle(d.Kind), Style = (Style)Application.Current.Resources[Res.TextStyle.Caption] };
         var note = new TextBlock
         {
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
         };
-        ThemeBrushes.Bind(note, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        ThemeBrushes.Bind(note, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(name);
         texts.Children.Add(kind);
@@ -475,7 +475,7 @@ public sealed partial class LightingPage : ShellPage
         // as a count of lights, not as the look.
         var look = new TextBlock
         {
-            Style = (Style)Application.Current.Resources["LsCaptionTextStyle"],
+            Style = (Style)Application.Current.Resources[Res.TextStyle.Caption],
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 180,
@@ -485,7 +485,7 @@ public sealed partial class LightingPage : ShellPage
         chipContent.Children.Add(dot);
         chipContent.Children.Add(look);
         var chip = new Border { Child = chipContent, Padding = new Thickness(12, 5, 12, 6), CornerRadius = new CornerRadius(15), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
-        ThemeBrushes.Bind(chip, Border.BorderBrushProperty, "LsCardStrokeBrush");
+        ThemeBrushes.Bind(chip, Border.BorderBrushProperty, Res.Brush.CardStroke);
         AutomationProperties.SetAccessibilityView(chip, AccessibilityView.Raw);
         var choose = new Button { Content = "Change", VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(choose, $"Change the look of {d.Name}");
@@ -499,7 +499,7 @@ public sealed partial class LightingPage : ShellPage
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FontIcon { Glyph = NavigationModel.KindGlyph(d.Kind), FontSize = 16 },
         };
-        ThemeBrushes.Bind(icon, Border.BackgroundProperty, "LsInsetBrush");
+        ThemeBrushes.Bind(icon, Border.BackgroundProperty, Res.Brush.Inset);
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
 
         // Icon, name and kind; the current look; Change (per-device mode only); the device's lights switch on the right.
@@ -672,11 +672,11 @@ public sealed partial class LightingPage : ShellPage
         foreach (var item in _gallery.Items.OfType<GridViewItem>())
         {
             var selected = ((Tile)item.Tag).Id == tileId;
-            item.BorderBrush = ThemeBrushes.Resolve(this, selected ? "LsAccentBrush" : "LsCardStrokeBrush");
+            item.BorderBrush = ThemeBrushes.Resolve(this, selected ? Res.Brush.Accent : Res.Brush.CardStroke);
             item.BorderThickness = new Thickness(selected ? 2 : 1);
             if (item.Content is StackPanel { Children: [_, TextBlock label] })
             {
-                label.Style = (Style)Application.Current.Resources[selected ? "LsBodyStrongTextStyle" : "LsBodyTextStyle"];
+                label.Style = (Style)Application.Current.Resources[selected ? Res.TextStyle.BodyStrong : Res.TextStyle.Body];
             }
         }
         if (TileFor(tileId)?.Effect is { } effect && _paramsFor != effect.Id)

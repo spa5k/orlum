@@ -69,7 +69,7 @@ public sealed class LightingSection : IDisposable
         var group = new SettingsGroup();
         AutomationProperties.SetName(group, "Lighting");
 
-        _now.Style = (Style)Application.Current.Resources["LsBodyStrongTextStyle"];
+        _now.Style = (Style)Application.Current.Resources[Res.TextStyle.BodyStrong];
         group.Items.Add(new SettingsRow { Header = "Now", Glyph = Glyphs.Lighting, Content = _now });
 
         if (_device.Zones.Count > 1)

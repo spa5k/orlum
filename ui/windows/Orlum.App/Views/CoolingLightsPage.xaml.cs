@@ -379,9 +379,9 @@ public sealed partial class CoolingLightsPage : ShellPage
         foreach (var zone in d.Zones)
         {
             var name = ZoneTitle(zone.Name);
-            var title = new TextBlock { Text = name, Style = UiFactory.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var count = new TextBlock { Text = name == zone.Name ? LightCount(zone.LedCount) : $"{zone.Name}  ·  {LightCount(zone.LedCount)}", Style = UiFactory.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
-            ThemeBrushes.Bind(count, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+            var title = new TextBlock { Text = name, Style = UiFactory.S(Res.TextStyle.BodyStrong), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var count = new TextBlock { Text = name == zone.Name ? LightCount(zone.LedCount) : $"{zone.Name}  ·  {LightCount(zone.LedCount)}", Style = UiFactory.S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center };
+            ThemeBrushes.Bind(count, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
             var toggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -12, 0) };
             AutomationProperties.SetName(toggle, $"{name} lights");
             var zoneName = zone.Name;
@@ -446,7 +446,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         }
         var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10, Margin = new Thickness(0, 12, 0, 0) };
         UiFactory.LayTiles(grid, tiles, width => width >= 520 ? 3 : width >= 340 ? 2 : 1, 600);
-        var title = new TextBlock { Text = "Effects", Style = UiFactory.S("LsBodyStrongTextStyle") };
+        var title = new TextBlock { Text = "Effects", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         var panel = new StackPanel();
         panel.Children.Add(title);
@@ -615,7 +615,7 @@ public sealed partial class CoolingLightsPage : ShellPage
                     UseBrightness((float)(e.NewValue / 100.0));
                 }
             };
-            _brightnessText = new TextBlock { Style = UiFactory.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 34, TextAlignment = TextAlignment.Right };
+            _brightnessText = new TextBlock { Style = UiFactory.S(Res.TextStyle.Caption), VerticalAlignment = VerticalAlignment.Center, MinWidth = 34, TextAlignment = TextAlignment.Right };
             panel.Children.Add(UiFactory.SliderRow("Brightness", _brightness, _brightnessText));
         }
         var card = UiFactory.Surface(panel, new Thickness(20, 18, 20, 16));
@@ -690,7 +690,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         foreach (var (tile, key) in _tiles)
         {
             var on = key == current;
-            tile.BorderBrush = on ? ThemeBrushes.Resolve(this, "LsAccentBrush") : ThemeBrushes.Resolve(this, "LsCardStrokeBrush");
+            tile.BorderBrush = on ? ThemeBrushes.Resolve(this, Res.Brush.Accent) : ThemeBrushes.Resolve(this, Res.Brush.CardStroke);
             tile.BorderThickness = new Thickness(on ? 2 : 1);
             AutomationProperties.SetItemStatus(tile, on ? "Playing" : "");
         }
@@ -800,7 +800,7 @@ public sealed partial class CoolingLightsPage : ShellPage
         content.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Style = (Style)res["LsBodyTextStyle"],
+            Style = (Style)res[Res.TextStyle.Body],
             Text = "Light strips can't tell your PC how many lights they have, so Orlum starts with a typical number. "
                 + "If colours or effects don't line up, set the real number from a terminal opened as administrator. "
                 + "Count the lights on the strip, or look it up on the box.",
@@ -810,7 +810,7 @@ public sealed partial class CoolingLightsPage : ShellPage
             content.Children.Add(new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Style = (Style)res["LsBodyTextStyle"],
+                Style = (Style)res[Res.TextStyle.Body],
                 Text = "Copy the command for the strip, replace <number of lights> with the real number, and run it. The page updates by itself.",
             });
             foreach (var zone in _board.Zones)
@@ -835,7 +835,7 @@ public sealed partial class CoolingLightsPage : ShellPage
                     App.Shell.Announce($"Copied the command for {name}");
                     copy.Content = "Copied";
                 };
-                var label = new TextBlock { Text = $"{name} (now {LightCount(zone.LedCount)})", Style = (Style)res["LsLabelTextStyle"] };
+                var label = new TextBlock { Text = $"{name} (now {LightCount(zone.LedCount)})", Style = (Style)res[Res.TextStyle.Label] };
                 var line = new Grid { ColumnSpacing = 8 };
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -853,7 +853,7 @@ public sealed partial class CoolingLightsPage : ShellPage
             content.Children.Add(new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Style = (Style)res["LsCaptionTextStyle"],
+                Style = (Style)res[Res.TextStyle.Caption],
                 Text = "The Orlum service on this PC is too old to change light counts. Update Orlum first.",
             });
         }

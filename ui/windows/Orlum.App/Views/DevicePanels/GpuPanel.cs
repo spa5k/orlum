@@ -187,8 +187,8 @@ internal sealed class GpuPanel : DevicePanel
 
         // One sentence: why the numbers are what they are (mostly: why the fans read 0).
         var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-        var sentence = new TextBlock { Style = UiFactory.S("LsBodyTextStyle"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        ThemeBrushes.Bind(sentence, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
+        var sentence = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        ThemeBrushes.Bind(sentence, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
         var line = new Grid { ColumnSpacing = 10 };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -201,7 +201,7 @@ internal sealed class GpuPanel : DevicePanel
             var temp = Number(id, GpuTemp);
             sentence.Text = GpuSentence(temp, Number(id, GpuLoad), fans.Count > 0 ? FanState(id, fans) : null);
             line.Visibility = sentence.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            dot.Fill = ThemeBrushes.Resolve(Context.Owner, temp is >= 85 ? "LsWarnBrush" : "LsGoodBrush");
+            dot.Fill = ThemeBrushes.Resolve(Context.Owner, temp is >= 85 ? Res.Brush.Warn : Res.Brush.Good);
         });
 
         void UpdateAll()
@@ -276,7 +276,7 @@ internal sealed class GpuPanel : DevicePanel
 
     private Border BuildChart(List<(string Id, string Name, double Min, double Max, string Suffix, double Step)> charts)
     {
-        var title = new TextBlock { Text = "Last 10 minutes", Style = UiFactory.S("LsBodyStrongTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = "Last 10 minutes", Style = UiFactory.S(Res.TextStyle.BodyStrong), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var picker = new SegmentedControl();
         foreach (var c in charts)
@@ -364,7 +364,7 @@ internal sealed class GpuPanel : DevicePanel
             var duty = App.Properties.GetEntry(device.Id, $"fan.{n}.duty");
             var dot = new Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
-            var name = new TextBlock { Text = $"Fan {n}", Style = UiFactory.S("LsBodyStrongTextStyle") };
+            var name = new TextBlock { Text = $"Fan {n}", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
             var state = UiFactory.Caption();
             var texts = new StackPanel();
             texts.Children.Add(name);
@@ -389,7 +389,7 @@ internal sealed class GpuPanel : DevicePanel
                 {
                     state.Text = "No reading";
                 }
-                dot.Fill = ThemeBrushes.Resolve(Context.Owner, stopped ? "LsTextTertiaryBrush" : "LsAccentBrush");
+                dot.Fill = ThemeBrushes.Resolve(Context.Owner, stopped ? Res.Brush.TextTertiary : Res.Brush.Accent);
                 AutomationProperties.SetName(tile, $"Fan {n}, {state.Text}");
             }
             foreach (var e in new[] { rpm, duty }.OfType<PropertyEntry>())
