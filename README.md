@@ -234,7 +234,7 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
   - **Older MSI Mystic Light boards** (112, 162 and 185 byte variants).
   - **Network lights:** Govee (LAN control), Elgato Key Light, Nanoleaf, LIFX, WiZ, Yeelight, TP-Link Kasa, Twinkly.
   - **NVIDIA graphics card lighting** through the installed NVIDIA driver (NVAPI).
-  - **Gigabyte and Sapphire graphics card lighting** over the card's I2C bus (NVAPI or AMD ADLX).
+  - **Gigabyte and Sapphire graphics card lighting** over the card's I2C bus (NVAPI or AMD ADLX; AMD is off in the Windows service until `orlum driver enable adlx`, because AMD's library crashes it).
   - **Memory and motherboard SMBus lighting** (ENE / ASUS Aura, T-Force Xtreem, Kingston FURY, Corsair Vengeance) through PawnIO, if you have installed it and set `[smbus] enabled = true`.
   - **Philips Hue** through the bridge: `orlum hue pair`, then lights and entertainment areas.
   - **OEM wireless keyboards:** Aula F75 per-key lighting and battery on the Compx 2.4 GHz receiver; Akko / MonsGeek / Attack Shark / Epomaker boards of the Rongyuan family (hardware modes). See [docs/protocols/oem-keyboards.md](docs/protocols/oem-keyboards.md).
