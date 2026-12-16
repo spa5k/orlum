@@ -35,6 +35,7 @@ public sealed partial class DevicePage : ShellPage
     private DeviceItem? _device;
     private string _kind = DeviceKinds.Other;
     private string? _signature;
+    private List<DeviceItem> _watched = [];
 
     public DevicePage()
     {
@@ -102,23 +103,45 @@ public sealed partial class DevicePage : ShellPage
         {
             Detach();
             _device = device;
-            if (_device is not null)
-            {
-                _device.PropertyChanged += OnDeviceChanged;
-            }
             _signature = null;
         }
+        Watch();
         Rebuild();
+    }
+
+    /// <summary>Follow every device the page shows (all memory sticks, else the one device).</summary>
+    private void Watch()
+    {
+        var devices = PageDevices();
+        if (devices.SequenceEqual(_watched))
+        {
+            return;
+        }
+        Unwatch();
+        _watched = devices;
+        foreach (var d in _watched)
+        {
+            d.PropertyChanged += OnDeviceChanged;
+        }
+    }
+
+    private void Unwatch()
+    {
+        foreach (var d in _watched)
+        {
+            d.PropertyChanged -= OnDeviceChanged;
+        }
+        _watched = [];
     }
 
     private void Detach()
     {
-        if (_device is not null)
-        {
-            _device.PropertyChanged -= OnDeviceChanged;
-        }
+        Unwatch();
         TearDownPanel();
     }
+
+    /// <summary>True while any light the page draws moves.</summary>
+    private bool AnyAnimated() => _watched.Any(d => d.Status == DeviceStatus.Ok && EffectPreview.IsSourceAnimated(d.Source));
 
     /// <summary>Dispose the shown panel and its build (bindings, lighting section).</summary>
     private void TearDownPanel()
@@ -146,7 +169,7 @@ public sealed partial class DevicePage : ShellPage
             case nameof(DeviceItem.Source) or nameof(DeviceItem.Brightness):
                 if (_preview is not null)
                 {
-                    _preview.IsAnimated = EffectPreview.IsSourceAnimated(_device?.Source);
+                    _preview.IsAnimated = AnyAnimated();
                     _preview.Invalidate();
                 }
                 UpdateHeader();
@@ -290,12 +313,13 @@ public sealed partial class DevicePage : ShellPage
         }
 
         ApplyLayout(controls: plan.Mode == DevicePageMode.Controls);
-        About.Children.Add(BuildAbout(_device));
+        // Strips and memory show their number of lights on the page already.
+        About.Children.Add(BuildAbout(PageDevices() is { Count: > 1 } several ? several : [_device], lights: _panel is not (StripPanel or MemoryPanel)));
         UpdateHeader();
         UpdateCallouts();
         if (_preview is not null)
         {
-            _preview.IsAnimated = EffectPreview.IsSourceAnimated(_device.Source);
+            _preview.IsAnimated = AnyAnimated();
             _preview.Invalidate();
         }
     }
@@ -347,39 +371,53 @@ public sealed partial class DevicePage : ShellPage
         }
         var title = DeviceTitle(_device);
         PageLayout.Title = title;
-        Header.Title = NavigationModel.KindTitle(_kind);
+        Header.Title = _kind == DeviceKinds.Other ? "Device" : NavigationModel.KindTitle(_kind);
         Header.Caption = _device.Vendor is { Length: > 0 } v && !title.Contains(v, StringComparison.OrdinalIgnoreCase) ? v : null;
         Header.Update(_device);
+        if (_device.Status != DeviceStatus.Ok)
+        {
+            // The card under the header says what is wrong; the header doesn't say it again.
+            Header.SetFact("status", "", "", null);
+        }
+        _panel?.UpdateHeader(Header);
     }
 
-    /// <summary>"About this device": who made it, its model and firmware, and the id to quote when asking for help.</summary>
-    private static SettingsExpanderRow BuildAbout(DeviceItem device)
+    /// <summary>
+    /// "About this device": who made it, its model and firmware, and the id to quote when asking for help. Several
+    /// devices on one page (memory sticks) say each fact once, and per stick only where they differ.
+    /// </summary>
+    private static SettingsExpanderRow BuildAbout(IReadOnlyList<DeviceItem> devices, bool lights)
     {
-        var s = device.Summary;
+        var several = devices.Count > 1;
         var about = new SettingsExpanderRow
         {
-            Header = "About this device",
+            Header = several ? "About these devices" : "About this device",
             Description = "Model, version and the details to give when asking for help",
             Glyph = Glyphs.Info,
             Margin = new Thickness(0, 28, 0, 0),
         };
-        var rows = new List<object>();
-        void Row(string title, string? value)
+        var facts = devices.Select(device =>
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
+            var s = device.Summary;
+            IReadOnlyList<(string, string?)> list =
+            [
+                ("Name", s.Name),
+                ("Maker", s.Vendor),
+                ("Model", s.Model),
+                ("Firmware", s.FirmwareVersion),
+                ("Lights", lights && device.Zones.Sum(z => z.LedCount) is > 0 and var n ? $"{n}" : null),
+                ("Device id", device.Id),
+            ];
+            return list;
+        }).ToList();
+        var rows = new List<object>();
+        foreach (var (title, value) in LightGroupWords.Merge(facts))
+        {
             var text = UiFactory.Caption(value);
             text.IsTextSelectionEnabled = true;
+            text.TextWrapping = TextWrapping.Wrap;
             rows.Add(new SettingsRow { Header = title, Content = text });
         }
-        Row("Name", s.Name);
-        Row("Maker", s.Vendor);
-        Row("Model", s.Model);
-        Row("Firmware", s.FirmwareVersion);
-        Row("Lights", device.Zones.Sum(z => z.LedCount) is > 0 and var n ? $"{n}" : null);
-        Row("Device id", device.Id);
         about.Items = rows;
         return about;
     }
@@ -465,7 +503,8 @@ public sealed partial class DevicePage : ShellPage
         var art = PictureCard.Visibility == Visibility.Visible ? Art : Header.Art.Visibility == Visibility.Visible ? Header.Art : null;
         if (art is not null)
         {
-            _frame.Render(_device.Zones, _device.Source, _device.Brightness, t);
+            // A device that isn't working is drawn unlit: its lights don't show what was asked of them.
+            _frame.Render(_device.Zones, _device.Status == DeviceStatus.Ok ? _device.Source : null, _device.Brightness, t);
             if (ReferenceEquals(art.ZoneColors, _frame.ByZone))
             {
                 art.RefreshPreview();

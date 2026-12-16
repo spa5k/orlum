@@ -38,6 +38,9 @@ public sealed class LightingEditorOptions
 
     /// <summary>Leave out "Apply to" under a solid colour (the page gives each part its own colour).</summary>
     public bool HideZoneChoice { get; init; }
+
+    /// <summary>What the Effect card says while the devices show different looks; a sentence about devices by default.</summary>
+    public string? MixedLooks { get; init; }
 }
 
 /// <summary>A choice a page adds to the effect list.</summary>
@@ -257,7 +260,7 @@ public sealed class LightingEditor : IDisposable
         {
             var looks = _devices.Where(IsLit).Select(d => KeyOf(d.Source)).Distinct().Count();
             return looks == 0 ? "The lights are off"
-                : looks > 1 ? "Different looks. Choose one to use it on every device."
+                : looks > 1 ? _options.MixedLooks ?? "Different looks. Choose one to use it on every device."
                 : shown.Source is ExternalSource ? "Another app set these lights"
                 : "Orlum hasn't set these lights yet";
         }

@@ -45,22 +45,8 @@ public sealed partial class LedStripPreview : UserControl
     }
 
     /// <summary>Show one frame: one colour per light.</summary>
-    /// <summary>
-    /// Draw the colours as one continuous gradient instead of a row of separate lights (style swatches: the look,
-    /// not the number of lights).
-    /// </summary>
-    public bool IsSmooth { get; set; }
-
-    private Rectangle? _smooth;
-    private LinearGradientBrush? _gradient;
-
     public void SetColors(IReadOnlyList<Color> colors)
     {
-        if (IsSmooth)
-        {
-            SetSmooth(colors);
-            return;
-        }
         var n = Math.Min(colors.Count, MaxLights);
         if (n != _brushes.Count)
         {
@@ -82,40 +68,6 @@ public sealed partial class LedStripPreview : UserControl
         {
             var c = colors[colors.Count <= MaxLights ? i : (int)((long)i * colors.Count / n)];
             _brushes[i].Color = c.R + c.G + c.B < 24 ? off : c;
-        }
-    }
-
-    private void SetSmooth(IReadOnlyList<Color> colors)
-    {
-        if (_smooth is null)
-        {
-            _grid.Children.Clear();
-            _grid.ColumnDefinitions.Clear();
-            _brushes.Clear();
-            _gradient = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0.5), EndPoint = new Windows.Foundation.Point(1, 0.5) };
-            _smooth = new Rectangle { Fill = _gradient, RadiusX = 4, RadiusY = 4 };
-            _grid.Children.Add(_smooth);
-            if (Content is Border well)
-            {
-                well.Padding = new Thickness(0);
-                well.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            }
-        }
-        var off = (Color)Application.Current.Resources[Res.Color.LedOff];
-        var stops = _gradient!.GradientStops;
-        var n = Math.Max(1, colors.Count);
-        if (stops.Count != n)
-        {
-            stops.Clear();
-            for (var i = 0; i < n; i++)
-            {
-                stops.Add(new GradientStop { Offset = n == 1 ? 0 : (double)i / (n - 1) });
-            }
-        }
-        for (var i = 0; i < n; i++)
-        {
-            var c = colors.Count == 0 ? off : colors[i];
-            stops[i].Color = c.R + c.G + c.B < 24 ? off : c;
         }
     }
 
