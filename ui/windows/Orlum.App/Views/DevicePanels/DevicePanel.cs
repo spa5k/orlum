@@ -35,7 +35,7 @@ internal interface IDevicePanel : IDisposable
     /// <summary>Build the sections; false when this layout can't show the device (the page then uses the generic one).</summary>
     bool TryBuild(DevicePagePlan plan);
 
-    /// <summary>The device's look (source, brightness) or the active scene changed.</summary>
+    /// <summary>The device's look (source, brightness) or the active profile changed.</summary>
     void UpdateLook();
 
     /// <summary>Draw one preview frame of what the panel draws itself (<see cref="DevicePanelContext.Stage"/>).</summary>

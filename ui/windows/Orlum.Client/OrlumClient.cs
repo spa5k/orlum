@@ -210,6 +210,17 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
     public async Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync(CancellationToken ct = default)
         => (await CallAsync<ProfilesListResult>("profiles.list", new { }, ct).ConfigureAwait(false)).Profiles;
 
+    /// <summary>The looks that come with Orlum (requires <see cref="Client.Capabilities.ReadyMadeProfiles"/>).</summary>
+    public async Task<IReadOnlyList<ReadyMadeProfile>> ListReadyMadeProfilesAsync(CancellationToken ct = default)
+        => (await CallAsync<ProfilesReadyMadeResult>("profiles.ready_made", new { }, ct).ConfigureAwait(false)).Profiles;
+
+    /// <summary>
+    /// Save ready-made profiles by name (requires <see cref="Client.Capabilities.ReadyMadeProfiles"/>). No light changes;
+    /// profiles that exist are kept.
+    /// </summary>
+    public Task<ProfilesAddResult> AddProfilesAsync(IEnumerable<string> names, CancellationToken ct = default)
+        => CallAsync<ProfilesAddResult>("profiles.add", new { names = names.ToArray(), overwrite = false }, ct);
+
     public Task<MutationResult> LoadProfileAsync(string name, bool? wait = null, CancellationToken ct = default)
         => CallAsync<MutationResult>("profiles.load", new { name, wait }, ct);
 
@@ -230,7 +241,7 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
             new { name, overwrite, selector, display_name = displayName, icon, order }, ct);
 
     /// <summary>
-    /// <c>profiles.set_meta</c> (requires <see cref="Client.Capabilities.SceneMeta"/>): update scene metadata
+    /// <c>profiles.set_meta</c> (requires <see cref="Client.Capabilities.ProfileMeta"/>): update profile metadata
     /// without changing saved sources or <c>active_profile</c>. Each field is three-state:
     /// <see cref="MetaField{T}.Unchanged"/> leaves it alone, <see cref="MetaField{T}.Clear"/> clears it, and
     /// <see cref="MetaField{T}.Set"/> sets a new value.

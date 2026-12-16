@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `profiles.*` wire types and scene metadata checks.
+//! `profiles.*` wire types and profile metadata checks.
 
-use orlum_core::{Error, Rgb};
+use orlum_core::{Error, Rgb, Source};
 use serde::{Deserialize, Serialize};
 
 /// Parameters for `profiles.list`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfilesListParams {}
 
-/// Summary of one profile file in `profiles.list` (a "scene" in user-facing text).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Summary of one profile file in `profiles.list`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfileSummary {
     pub name: String,
     pub modified: String,
@@ -20,10 +20,10 @@ pub struct ProfileSummary {
     pub valid: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    /// Human-readable scene name from the file's `[meta]` table.
+    /// Human-readable profile name from the file's `[meta]` table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
-    /// Scene icon id (one of [`SCENE_ICONS`]).
+    /// Profile icon id (one of [`PROFILE_ICONS`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     /// Sort key; lists sort by `order`, then `name`, entries without `order` last.
@@ -31,38 +31,48 @@ pub struct ProfileSummary {
     pub order: Option<i32>,
     /// Colour preview computed by the daemon (valid profiles only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preview: Option<ScenePreview>,
+    pub preview: Option<ProfilePreview>,
 }
 
-/// Colour preview of a saved scene: 1-16 representative colours with brightness applied.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ScenePreview {
+/// Colour preview of a saved profile: 1-16 representative colours with brightness applied.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProfilePreview {
     pub colors: Vec<Rgb>,
     pub lights_on: bool,
+    /// What the lit devices show, when all of them show the same, so a UI can draw it moving.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<ProfileLook>,
 }
 
-/// Scene icon ids accepted in `[meta] icon` and `profiles.set_meta`. UIs map each to a glyph
+/// A source with its brightness.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProfileLook {
+    pub source: Source,
+    pub brightness: f32,
+}
+
+/// Profile icon ids accepted in `[meta] icon` and `profiles.set_meta`. UIs map each to a glyph
 /// and fall back to `scene` for an id they do not know.
-pub const SCENE_ICONS: &[&str] = &[
+pub const PROFILE_ICONS: &[&str] = &[
     "scene", "power", "work", "moon", "sun", "game", "film", "music", "focus", "party", "sleep",
-    "heart",
+    "heart", "fire", "water", "star", "leaf", "cloud",
 ];
 
-/// Longest scene display name, in characters, after trimming.
-pub const SCENE_DISPLAY_NAME_MAX: usize = 48;
+/// Longest display name, in characters, after trimming.
+pub const PROFILE_DISPLAY_NAME_MAX: usize = 48;
 
-/// Validate a scene display name: 1-48 characters after trimming, no control characters.
+/// Validate a display name: 1-48 characters after trimming, no control characters.
 /// Returns the trimmed name.
-pub fn check_scene_display_name(value: &str) -> orlum_core::Result<String> {
+pub fn check_profile_display_name(value: &str) -> orlum_core::Result<String> {
     let trimmed = value.trim();
     let len = trimmed.chars().count();
     if len == 0 {
         return Err(Error::invalid_params("display_name cannot be empty")
             .with_hint("Use 1-48 characters, for example \"Evening\"."));
     }
-    if len > SCENE_DISPLAY_NAME_MAX {
+    if len > PROFILE_DISPLAY_NAME_MAX {
         return Err(Error::invalid_params(format!(
-            "display_name is {len} characters; the limit is {SCENE_DISPLAY_NAME_MAX}"
+            "display_name is {len} characters; the limit is {PROFILE_DISPLAY_NAME_MAX}"
         ))
         .with_hint("Use 1-48 characters."));
     }
@@ -74,18 +84,18 @@ pub fn check_scene_display_name(value: &str) -> orlum_core::Result<String> {
     Ok(trimmed.to_owned())
 }
 
-/// Validate a scene icon id against [`SCENE_ICONS`].
-pub fn check_scene_icon(value: &str) -> orlum_core::Result<()> {
-    if SCENE_ICONS.contains(&value) {
+/// Validate a profile icon id against [`PROFILE_ICONS`].
+pub fn check_profile_icon(value: &str) -> orlum_core::Result<()> {
+    if PROFILE_ICONS.contains(&value) {
         Ok(())
     } else {
         Err(Error::invalid_params(format!("unknown icon '{value}'"))
-            .with_hint(format!("Valid icons: {}.", SCENE_ICONS.join(", "))))
+            .with_hint(format!("Valid icons: {}.", PROFILE_ICONS.join(", "))))
     }
 }
 
 /// Result of `profiles.list`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProfilesListResult {
     pub profiles: Vec<ProfileSummary>,
 }
@@ -146,6 +156,48 @@ where
     T: Deserialize<'de>,
 {
     Option::<T>::deserialize(deserializer).map(Some)
+}
+
+/// Parameters for `profiles.ready_made`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfilesReadyMadeParams {}
+
+/// One look that comes with Orlum. `profiles.add` saves it as a profile of the same name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadyMadeProfile {
+    pub name: String,
+    pub display_name: String,
+    /// One short line on how it looks.
+    pub description: String,
+    /// Icon id (one of [`PROFILE_ICONS`]).
+    pub icon: String,
+    /// What every light shows; an effect's `params` hold only those that are not the default.
+    pub source: Source,
+    pub brightness: f32,
+}
+
+/// Result of `profiles.ready_made`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProfilesReadyMadeResult {
+    pub profiles: Vec<ReadyMadeProfile>,
+}
+
+/// Parameters for `profiles.add`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfilesAddParams {
+    /// Names from `profiles.ready_made`.
+    pub names: Vec<String>,
+    /// Replace profiles that already have these names.
+    #[serde(default)]
+    pub overwrite: bool,
+}
+
+/// Result of `profiles.add`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfilesAddResult {
+    pub created: Vec<String>,
+    /// Left alone because a profile of that name exists.
+    pub skipped: Vec<String>,
 }
 
 /// Result of `profiles.save`.

@@ -26,7 +26,7 @@ and need no download:
 
 | Skill | For |
 | --- | --- |
-| `orlum` | Lights, scenes, device settings and readings |
+| `orlum` | Lights, profiles, device settings and readings |
 | `orlum-add-device` | A device Orlum does not light yet: turn on a driver, write a protocol pack, or record what the vendor app sends |
 
 ```pwsh
@@ -267,7 +267,7 @@ Set matched devices or zones to one static color (stops any running effect on ta
 Run a built-in software lighting effect on devices supporting Direct mode (devices without Direct mode are `skipped` under broad selectors). Subject to the shared 10 calls/s session rate limit.
 
 - **Inputs:**
-  - `effect` *(string, required)* — one of the five contract effect ids below.
+  - `effect` *(string, required)* — an effect id from the table below.
   - `selector` *(string, optional, default `"all"`)* — whole-device target selector.
   - `params` *(object, optional)* — parameter overrides by key (omitted keys take defaults).
   - `brightness` *(number `0.0`–`1.0`, optional)* — desired-state brightness.
@@ -291,13 +291,58 @@ Built-in effects:
 | `gradient` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff0000", "#0000ff"]` |
 | | `direction` | enum | `horizontal`, `vertical` | `"horizontal"` |
 | | `speed` | number | `0`–`2`, step `0.05` (cycles/s) | `0.0` |
+| `color-fade` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff0055", "#7a00ff", "#00c8ff"]` |
+| | `period_s` | number | `0.5`–`60`, step `0.1` (s) | `4.0` |
+| `heartbeat` | `color` | color | `#rrggbb` | `"#ff1e3c"` |
+| | `period_s` | number | `0.8`–`10`, step `0.1` (s) | `1.4` |
+| | `min_level` | number | `0`–`1`, step `0.01` | `0.08` |
+| `candle` | `color` | color | `#rrggbb` | `"#ff8a2b"` |
+| | `period_s` | number | `1`–`20`, step `0.1` (s) | `3.0` |
+| | `min_level` | number | `0`–`1`, step `0.01` | `0.35` |
+| `fire` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff1500", "#ff6a00", "#ffc23a"]` |
+| | `period_s` | number | `0.5`–`10`, step `0.1` (s) | `1.5` |
+| | `height` | number | `0.1`–`1`, step `0.05` | `0.7` |
+| `aurora` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#00ff87", "#00c3ff", "#7a00ff"]` |
+| | `period_s` | number | `2`–`120`, step `0.5` (s) | `12.0` |
+| `rain` | `color` | color | `#rrggbb` | `"#4aa8ff"` |
+| | `background` | color | `#rrggbb` | `"#000818"` |
+| | `period_s` | number | `1`–`10`, step `0.1` (s) | `1.6` |
+| | `density` | number | `0.05`–`1`, step `0.05` | `0.5` |
+| `twinkle` | `color` | color | `#rrggbb` | `"#ffffff"` |
+| | `background` | color | `#rrggbb` | `"#020828"` |
+| | `period_s` | number | `0.5`–`20`, step `0.1` (s) | `3.0` |
+| | `density` | number | `0.05`–`1`, step `0.05` | `0.35` |
+| `ripple` | `color` | color | `#rrggbb` | `"#00b7ff"` |
+| | `background` | color | `#rrggbb` | `"#000a1e"` |
+| | `period_s` | number | `0.5`–`20`, step `0.1` (s) | `2.5` |
+| | `width` | number | `0.1`–`1`, step `0.05` | `0.35` |
+| `comet` | `color` | color | `#rrggbb` | `"#00c8ff"` |
+| | `background` | color | `#rrggbb` | `"#000000"` |
+| | `period_s` | number | `0.5`–`30`, step `0.1` (s) | `2.5` |
+| | `tail` | number | `0.1`–`1`, step `0.05` | `0.4` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `"right"` |
+| `scanner` | `color` | color | `#rrggbb` | `"#ff1414"` |
+| | `background` | color | `#rrggbb` | `"#000000"` |
+| | `period_s` | number | `1`–`30`, step `0.1` (s) | `3.0` |
+| | `width` | number | `0.05`–`1`, step `0.05` | `0.25` |
+| | `direction` | enum | `horizontal`, `vertical` | `"horizontal"` |
+| `stripes` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff0000", "#ffffff"]` |
+| | `period_s` | number | `0.5`–`30`, step `0.1` (s) | `2.0` |
+| | `width` | number | `0.05`–`1`, step `0.05` | `0.25` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `"right"` |
+| `color-wipe` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff0055", "#00c8ff", "#ffb000"]` |
+| | `period_s` | number | `0.5`–`30`, step `0.1` (s) | `2.0` |
+| | `direction` | enum | `left`, `right`, `up`, `down` | `"right"` |
+| `confetti` | `colors` | color_list | 2–8 `#rrggbb` colors | `["#ff2d55", "#ffcc00", "#34c759", "#0a84ff", "#af52de"]` |
+| | `period_s` | number | `0.5`–`20`, step `0.1` (s) | `1.5` |
+| | `density` | number | `0.05`–`1`, step `0.05` | `0.6` |
 
 ### `load_profile`
 
 Apply a saved lighting profile by name.
 
 - **Inputs:**
-  - `name` *(string, required)* — stored profile name, or the scene's display name.
+  - `name` *(string, required)* — profile name or display name.
 - **Output:**
   - `name`: the name you gave.
   - `devices`: per-device mutation outcomes `[{id, outcome, code?, message?}]` (disconnected devices are `absent`).
@@ -703,16 +748,22 @@ The following features are intentionally out of scope for the MVP and are not av
 - `[agents]` policy configuration in `config.toml`
 - Streamable-HTTP (or any non-stdio) MCP transport
 
-## Scenes are profiles
+## Profiles from a shell
 
-The Orlum app and CLI call a saved profile a **scene**. They are the same thing: the
-`load_profile` and `save_profile` tools work on scenes, under the profile `name` (lowercase,
-`a-z 0-9 - _`). A scene can also have a display name ("Movie night"), an icon and an order. `load_profile` takes either name; a name wins over another scene's display name, and two
-scenes with the same display name are an error that lists their names. To list scenes
-with their display names from a shell, use `orlum --json scene list` (same output as
-`orlum --json profile list`). Changing a display name, icon or order is
-`orlum scene edit <name> --display-name "..." --icon <id> --order <n>`; there is no MCP
-tool for it.
+A profile is a saved look for the lights. Besides its `name` (`a-z 0-9 - _`) it can have a display
+name ("Movie night"), an icon and an order. `load_profile` takes either name; a name wins over
+another profile's display name, and two profiles with the same display name are an error that lists
+their names. Some things have no MCP tool:
+
+```sh
+orlum --json profile list                          # names, display names, colors
+orlum --json profile add                           # the ready-made profiles
+orlum --json profile add fireplace ocean           # add some; the lights do not change
+orlum --json profile edit <name> --display-name "..." --icon <id> --order <n>
+```
+
+Older versions called a profile a **scene**; `orlum scene ...` still works. A user who says
+"scene" means a profile.
 
 ## Wrong number of lights on a strip (zone resize)
 

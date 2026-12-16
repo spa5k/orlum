@@ -29,11 +29,12 @@ public readonly record struct NormalizedPoint(float X, float Y);
 
 /// <summary>
 /// Pure C# port of the built-in Orlum effect maths (<c>static</c>, <c>breathing</c>,
-/// <c>spectrum-cycle</c>, <c>rainbow-wave</c>, <c>gradient</c>), colour-space conversions
+/// <c>spectrum-cycle</c>, <c>rainbow-wave</c>, <c>gradient</c>; the patterns are in
+/// <c>EffectPreview.Patterns.cs</c>), colour-space conversions
 /// (sRGB EOTF, Oklab, HSV), and spatial layout builder from <c>crates/orlum-effects</c>.
 /// Contains no timers or WinUI dependencies (design D7, task 2.4).
 /// </summary>
-public static class EffectPreview
+public static partial class EffectPreview
 {
     /// <summary>Recommended preview refresh rate in frames per second (design D7).</summary>
     public const int TargetFps = 30;
@@ -73,7 +74,7 @@ public static class EffectPreview
             SpectrumCycleId => true,
             RainbowWaveId => true,
             GradientId => GetNumber(parameters, "speed", 0.0, 0.0, 2.0) > 0.0,
-            _ => false,
+            _ => IsPattern(effectId),
         };
 
     /// <summary>Whether a desired-state <see cref="Source"/> needs frame-by-frame preview updates.</summary>
@@ -156,6 +157,10 @@ public static class EffectPreview
                 RenderGradient(parameters, t, positions, destination, scale);
                 break;
             default:
+                if (RenderPattern(effectId, parameters, t, positions, destination, scale))
+                {
+                    break;
+                }
                 destination[..positions.Length].Fill(Quantize(ScaleLinear(SrgbToLinear(SrgbColor.Neutral), scale)));
                 break;
         }

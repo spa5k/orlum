@@ -4,7 +4,7 @@
 <!--
     Lighting, like Windows' Personalisation > Dynamic Lighting: a row of tiles ("All devices", then every device with
     lights showing its current colours), then the chosen tile's Lights, Brightness and Effect cards (LightingEditor)
-    and "Save this look as a scene". Built in code (LightingPage.xaml.cs).
+    and "Save this look as a profile". Built in code (LightingPage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.LightingPage"

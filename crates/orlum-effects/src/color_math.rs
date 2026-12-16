@@ -4,7 +4,7 @@
 use orlum_core::LinearRgb;
 
 /// Perceptually uniform Oklab color (Björn Ottosson, 2020).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct Oklab {
     pub l: f32,
     pub a: f32,

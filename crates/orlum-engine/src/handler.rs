@@ -155,7 +155,9 @@ impl RequestHandler for Engine {
             | Request::ProfilesLoad(_)
             | Request::ProfilesSave(_)
             | Request::ProfilesDelete(_)
-            | Request::ProfilesSetMeta(_) => Err(Error::unsupported(
+            | Request::ProfilesSetMeta(_)
+            | Request::ProfilesReadyMade(_)
+            | Request::ProfilesAdd(_) => Err(Error::unsupported(
                 "profiles are not available in this build",
             )
             .with_hint("Profiles arrive in a later Orlum version.")),
@@ -529,6 +531,35 @@ impl Engine {
         let pending = self.commit(client, method, plan, None, wait)?;
         drop(guard);
         self.finish(pending)
+    }
+
+    /// `source` for every light Orlum knows that can show it, connected or not, without
+    /// applying anything (`profiles.add`).
+    pub(crate) fn entries_for_every_light(
+        &self,
+        source: &Source,
+        brightness: f32,
+    ) -> DesiredSnapshot {
+        let entry = DesiredEntry {
+            source: Some(source.clone()),
+            brightness,
+            ..DesiredEntry::default()
+        };
+        let devices = self.read_devices();
+        let mut out: DesiredSnapshot = self
+            .desired_snapshot()
+            .into_iter()
+            .filter(|(id, e)| {
+                !devices.contains_key(id) && !matches!(e.source, None | Some(Source::External))
+            })
+            .map(|(id, _)| (id, entry.clone()))
+            .collect();
+        for (id, shared) in devices.iter() {
+            if !crate::props::is_zoneless(shared) && self.plan_entry(shared, &entry).is_ok() {
+                out.insert(id.clone(), entry.clone());
+            }
+        }
+        out
     }
 
     fn plan_entry(&self, shared: &Arc<WorkerShared>, entry: &DesiredEntry) -> Result<Apply> {

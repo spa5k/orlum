@@ -11,9 +11,19 @@ namespace Orlum.App.Services;
 /// </summary>
 public static class EffectWords
 {
-    /// <summary>The built-in effects in the order lists show them.</summary>
-    public static readonly IReadOnlyList<string> Order =
-        [EffectPreview.StaticId, EffectPreview.BreathingId, EffectPreview.RainbowWaveId, EffectPreview.SpectrumCycleId, EffectPreview.GradientId];
+    /// <summary>The built-in effects in the order lists show them, in groups.</summary>
+    public static readonly IReadOnlyList<(string Title, IReadOnlyList<string> Ids)> Groups =
+    [
+        ("Simple", [EffectPreview.StaticId, EffectPreview.GradientId, EffectPreview.BreathingId, EffectPreview.HeartbeatId, EffectPreview.ColorFadeId, EffectPreview.SpectrumCycleId]),
+        ("Nature", [EffectPreview.CandleId, EffectPreview.FireId, EffectPreview.AuroraId, EffectPreview.RainId, EffectPreview.TwinkleId, EffectPreview.RippleId]),
+        ("Moving", [EffectPreview.RainbowWaveId, EffectPreview.CometId, EffectPreview.ScannerId, EffectPreview.StripesId, EffectPreview.ColorWipeId, EffectPreview.ConfettiId]),
+    ];
+
+    /// <summary>The built-in effects in list order.</summary>
+    public static readonly IReadOnlyList<string> Order = [.. Groups.SelectMany(g => g.Ids)];
+
+    /// <summary>The heading an effect is listed under; null for one the app does not know.</summary>
+    public static string? Group(string id) => Groups.FirstOrDefault(g => g.Ids.Contains(id)).Title;
 
     /// <summary>Name and one-line caption of a built-in effect; null for others, which use their own.</summary>
     public static (string Name, string Caption)? For(string id) => id switch
@@ -23,8 +33,29 @@ public static class EffectWords
         EffectPreview.RainbowWaveId => ("Rainbow wave", "Colours run along the lights"),
         EffectPreview.SpectrumCycleId => ("Colour cycle", "All lights change colour together"),
         EffectPreview.GradientId => ("Colour blend", "Colours blend from one end to the other"),
+        EffectPreview.ColorFadeId => ("Colour fade", "All lights fade through the colours you choose"),
+        EffectPreview.HeartbeatId => ("Heartbeat", "Two quick beats, then a rest"),
+        EffectPreview.CandleId => ("Candle", "A soft, uneven flicker"),
+        EffectPreview.FireId => ("Fire", "Flames that rise from the bottom"),
+        EffectPreview.AuroraId => ("Aurora", "Colours drift slowly, like northern lights"),
+        EffectPreview.RainId => ("Rain", "Drops fall down the lights"),
+        EffectPreview.TwinkleId => ("Twinkle", "Single lights shine up like stars"),
+        EffectPreview.RippleId => ("Ripple", "Rings spread from the middle"),
+        EffectPreview.CometId => ("Comet", "A bright dot with a tail flies past"),
+        EffectPreview.ScannerId => ("Scanner", "A glow sweeps back and forth"),
+        EffectPreview.StripesId => ("Stripes", "Bands of colour move along the lights"),
+        EffectPreview.ColorWipeId => ("Colour wipe", "Each colour pushes the last one out"),
+        EffectPreview.ConfettiId => ("Confetti", "Single lights pop up in different colours"),
         _ => null,
     };
+
+    /// <summary>
+    /// True for an effect that looks right only in colours of its own (fire, aurora): choosing it starts with those,
+    /// not with the colour the lights have now.
+    /// </summary>
+    public static bool HasOwnColours(string id) => Group(id) == "Nature"
+        || id is EffectPreview.ColorFadeId or EffectPreview.StripesId or EffectPreview.ColorWipeId or EffectPreview.ConfettiId
+            or EffectPreview.ScannerId or EffectPreview.HeartbeatId;
 
     /// <summary>An effect's name: ours, else the service's.</summary>
     public static string Name(string id, IReadOnlyList<EffectInfo>? effects) =>
@@ -41,11 +72,16 @@ public static class EffectWords
     public static (string Title, string? Description) Setting(ParamSpec spec) => spec.Key switch
     {
         "color" => ("Colour", null),
-        "colors" => ("Colours", "The lights blend through these from one end to the other"),
+        "colors" => ("Colours", null),
+        "background" => ("Background", "The lights in between"),
         EffectSpeed.PeriodKey or EffectSpeed.FrequencyKey => ("Speed", null),
-        "min_level" => ("How dark it gets", "The dimmest point between two breaths"),
+        "min_level" => ("How dark it gets", "The dimmest the lights go"),
         "wavelength" => ("Rainbow width", "Narrow shows more colours at once"),
         "direction" => ("Direction", null),
+        "tail" => ("Tail", "How long the light behind it is"),
+        "width" => ("Width", null),
+        "height" => ("Flame height", "How far up the flames reach"),
+        "density" => ("How many", "The share of lights that are lit at once"),
         _ => (spec.Label.Length > 0 ? spec.Label : Readable(spec.Key), spec.Description),
     };
 

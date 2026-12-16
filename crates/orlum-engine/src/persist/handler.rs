@@ -6,18 +6,23 @@ use std::any::Any;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use orlum_core::{DeviceId, Error, Result, Source};
+use orlum_core::{DeviceId, EffectInfo, Error, Result, Source};
 use orlum_proto::session::{CallerPrivilege, RequestHandler};
 use orlum_proto::types::{
     ClientInfo, DevicesListParams, EffectsListParams, Notification, ProfileAction,
-    ProfilesDeleteParams, ProfilesDeleteResult, ProfilesListResult, ProfilesLoadParams,
-    ProfilesSaveParams, ProfilesSetMetaParams, Request, Response, capabilities,
+    ProfilesAddParams, ProfilesAddResult, ProfilesDeleteParams, ProfilesDeleteResult,
+    ProfilesListResult, ProfilesLoadParams, ProfilesReadyMadeResult, ProfilesSaveParams,
+    ProfilesSetMetaParams, ReadyMadeProfile, Request, Response, capabilities,
 };
 
 use crate::Engine;
 use crate::hooks::DesiredSnapshot;
 use crate::persist::profiles::{MetaPatch, ProfileStore, normalize_name};
+use crate::persist::ready_made;
 use crate::persist::schema::validate_effect_against_infos;
+
+/// Gap between the `order` values of added profiles.
+const ORDER_STEP: i32 = 10;
 
 /// Wraps [`Engine`] and handles `profiles.*`; every other method is delegated unchanged.
 pub struct ProfilesHandler {
@@ -30,6 +35,7 @@ impl ProfilesHandler {
     pub fn new(engine: Arc<Engine>, store: ProfileStore) -> Arc<Self> {
         engine.add_capability(capabilities::PROFILES);
         engine.add_capability(capabilities::SCENE_META);
+        engine.add_capability(capabilities::READY_MADE_PROFILES);
         Arc::new(Self { engine, store })
     }
 
@@ -157,7 +163,7 @@ impl ProfilesHandler {
         Ok(Response::ProfilesDelete(ProfilesDeleteResult {}))
     }
 
-    /// `profiles.set_meta` (add-scenes design D3): change scene metadata only. The saved
+    /// `profiles.set_meta` (add-scenes design D3): change profile metadata only. The saved
     /// sources and the active profile are left alone.
     fn handle_set_meta(&self, p: ProfilesSetMetaParams) -> Result<Response> {
         let normalized = normalize_name(&p.name)?;
@@ -176,6 +182,94 @@ impl ProfilesHandler {
             action: ProfileAction::Updated,
         });
         Ok(Response::ProfilesSetMeta(summary))
+    }
+
+    /// `profiles.add`: save ready-made profiles for every light Orlum knows, after the profiles
+    /// there are. Nothing is applied. An unknown name fails before anything is written.
+    fn handle_add(&self, p: &ProfilesAddParams) -> Result<ProfilesAddResult> {
+        let ready = ready_made::all();
+        let mut chosen = Vec::new();
+        for name in &p.names {
+            let wanted = name.trim();
+            let Some(found) = ready.iter().find(|r| {
+                r.name.eq_ignore_ascii_case(wanted) || r.display_name.eq_ignore_ascii_case(wanted)
+            }) else {
+                let names: Vec<&str> = ready.iter().map(|r| r.name.as_str()).collect();
+                return Err(Error::not_found(format!(
+                    "no ready-made profile is called '{wanted}'"
+                ))
+                .with_hint(format!("Ready-made profiles: {}.", names.join(", "))));
+            };
+            if !chosen.contains(&found) {
+                chosen.push(found);
+            }
+        }
+        if chosen.is_empty() {
+            return Err(Error::invalid_params("'names' is empty")
+                .with_hint("`profiles.ready_made` lists the names."));
+        }
+
+        let existing = self
+            .store
+            .list_with_previews(self.engine.effect_provider.as_deref())?;
+        let mut order = existing.iter().filter_map(|s| s.order).max().unwrap_or(0);
+        let effects = self
+            .engine
+            .effect_provider
+            .as_ref()
+            .map_or_default(|e| e.list());
+        let mut result = ProfilesAddResult::default();
+        for ready in chosen {
+            let exists = existing.iter().any(|s| s.name == ready.name);
+            if exists && !p.overwrite {
+                result.skipped.push(ready.name.clone());
+                continue;
+            }
+            let snapshot = self.ready_made_snapshot(ready, &effects)?;
+            let place = if exists {
+                None
+            } else {
+                order = order.saturating_add(ORDER_STEP);
+                Some(Some(order))
+            };
+            let patch = MetaPatch {
+                display_name: Some(Some(ready.display_name.clone())),
+                icon: Some(Some(ready.icon.clone())),
+                order: place,
+            };
+            self.store
+                .save_with_meta(&ready.name, &snapshot, p.overwrite, &patch)?;
+            self.engine.publish(Notification::ProfileChanged {
+                name: ready.name.clone(),
+                action: ProfileAction::Saved,
+            });
+            result.created.push(ready.name.clone());
+        }
+        Ok(result)
+    }
+
+    fn ready_made_snapshot(
+        &self,
+        ready: &ReadyMadeProfile,
+        effects: &[EffectInfo],
+    ) -> Result<DesiredSnapshot> {
+        let mut snapshot = self
+            .engine
+            .entries_for_every_light(&ready.source, ready.brightness);
+        if snapshot.is_empty() {
+            return Err(
+                Error::not_found("no lighting devices are connected").with_hint(
+                    "Connect a device with lights (`orlum devices` lists them), then try again.",
+                ),
+            );
+        }
+        for (id, entry) in &mut snapshot {
+            if let Some(Source::Effect { effect_id, params }) = &mut entry.source {
+                *params =
+                    validate_effect_against_infos(&ready.name, id, effect_id, params, effects)?;
+            }
+        }
+        Ok(snapshot)
     }
 
     fn resolve_selector(
@@ -206,7 +300,11 @@ impl RequestHandler for ProfilesHandler {
 
     fn capabilities(&self) -> Vec<String> {
         let mut caps = self.engine.capabilities();
-        for cap in [capabilities::PROFILES, capabilities::SCENE_META] {
+        for cap in [
+            capabilities::PROFILES,
+            capabilities::SCENE_META,
+            capabilities::READY_MADE_PROFILES,
+        ] {
             if !caps.iter().any(|c| c == cap) {
                 caps.push(cap.to_owned());
             }
@@ -225,6 +323,12 @@ impl RequestHandler for ProfilesHandler {
             Request::ProfilesLoad(p) => self.handle_load(client, p),
             Request::ProfilesDelete(p) => self.handle_delete(p),
             Request::ProfilesSetMeta(p) => self.handle_set_meta(p),
+            Request::ProfilesReadyMade(_) => {
+                Ok(Response::ProfilesReadyMade(ProfilesReadyMadeResult {
+                    profiles: ready_made::all(),
+                }))
+            }
+            Request::ProfilesAdd(p) => self.handle_add(&p).map(Response::ProfilesAdd),
             other => self.engine.handle(client, other),
         }
     }
@@ -240,7 +344,9 @@ impl RequestHandler for ProfilesHandler {
             | Request::ProfilesSave(_)
             | Request::ProfilesLoad(_)
             | Request::ProfilesDelete(_)
-            | Request::ProfilesSetMeta(_) => self.handle(client, request),
+            | Request::ProfilesSetMeta(_)
+            | Request::ProfilesReadyMade(_)
+            | Request::ProfilesAdd(_) => self.handle(client, request),
             other => self.engine.handle_as(client, privilege, other),
         }
     }

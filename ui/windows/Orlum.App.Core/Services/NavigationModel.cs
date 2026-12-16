@@ -25,7 +25,7 @@ public static class NavKeys
     /// <summary>The System page: processor, memory, graphics card, fans.</summary>
     public const string Health = "health";
     public const string Lighting = "lighting";
-    public const string Scenes = "scenes";
+    public const string Profiles = "profiles";
     public const string AddDevice = "add";
     public const string Settings = "settings";
     public const string Search = "search";
@@ -72,7 +72,7 @@ public static class NavigationModel
 
     /// <summary>
     /// Build the sidebar for devices given as (kind, has zones): Home, Devices, Lighting (when some device has lights),
-    /// Scenes, System (when the PC reports itself), and Settings at the bottom.
+    /// Profiles, System (when the PC reports itself), and Settings at the bottom.
     /// </summary>
     public static IReadOnlyList<NavEntry> Build(IEnumerable<(string Kind, bool HasZones)> devices)
     {
@@ -86,7 +86,7 @@ public static class NavigationModel
         {
             entries.Add(new(NavKeys.Lighting, "Lighting", Glyphs.Lighting, NavGroup.Main));
         }
-        entries.Add(new(NavKeys.Scenes, "Scenes", Glyphs.Scenes, NavGroup.Main));
+        entries.Add(new(NavKeys.Profiles, "Profiles", Glyphs.Profiles, NavGroup.Main));
         if (list.Any(d => d.Kind == DeviceKinds.System))
         {
             entries.Add(new(NavKeys.Health, "System", Glyphs.System, NavGroup.Main));
@@ -177,7 +177,7 @@ public static class Glyphs
     public const string Board = "";
     public const string Health = "";
     public const string Lighting = "";
-    public const string Scenes = "";
+    public const string Profiles = "";
     public const string Add = "";
     public const string Settings = "";
     public const string Info = "";

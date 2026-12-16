@@ -71,7 +71,7 @@ pub trait EffectProvider: Send + Sync {
     /// Stop rendering for these devices.
     fn stop(&self, devices: &[DeviceId]);
     /// Render one still frame of an effect at `t = 0` across `samples` positions spread evenly
-    /// left to right, for scene previews (add-scenes design D4). Never touches a device.
+    /// left to right, for profile previews (add-scenes design D4). Never touches a device.
     /// `None` when the effect is unknown, its params are invalid, or previews are unsupported.
     fn preview(
         &self,

@@ -347,11 +347,11 @@
     </Style>
 
     <!--
-        Card-looking list items built in code (Scenes tiles, Lighting gallery tiles). Defined here so the brushes are
+        Card-looking list items built in code (Profiles tiles, Lighting gallery tiles). Defined here so the brushes are
         ThemeResources and follow the theme chosen in Settings; code that read Application.Current.Resources got the
         Windows app-mode brushes instead.
     -->
-    <Style x:Key="OrlumSceneTileItemStyle" TargetType="GridViewItem">
+    <Style x:Key="OrlumProfileTileItemStyle" TargetType="GridViewItem">
         <Setter Property="Margin" Value="0,0,8,8" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />

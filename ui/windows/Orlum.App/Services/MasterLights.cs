@@ -6,8 +6,8 @@ namespace Orlum.App.Services;
 
 /// <summary>
 /// The master lights switch (design D4; Home task 4.1, reused by the Lighting page 4.7). Off remembers every lit
-/// device's source and brightness (and the current scene) in the UI settings, then calls <c>state.off</c> for
-/// <c>all</c>. On loads the remembered scene when there was one, otherwise puts each device's remembered source back
+/// device's source and brightness (and the current profile) in the UI settings, then calls <c>state.off</c> for
+/// <c>all</c>. On loads the remembered profile when there was one, otherwise puts each device's remembered source back
 /// with <c>state.set_*</c>; with nothing remembered it turns the lights on in warm white.
 /// </summary>
 public static class MasterLights
@@ -78,9 +78,9 @@ public static class MasterLights
         try
         {
             var client = App.Connection.RequireClient();
-            if (remembered?.ActiveProfile is { } scene && App.Store.Profiles.Any(p => p.Name == scene))
+            if (remembered?.ActiveProfile is { } profile && App.Store.Profiles.Any(p => p.Name == profile))
             {
-                App.Shell.ReportMutation(await client.LoadProfileAsync(scene), "Lights on");
+                App.Shell.ReportMutation(await client.LoadProfileAsync(profile), "Lights on");
             }
             else if (remembered is { Devices.Count: > 0 })
             {

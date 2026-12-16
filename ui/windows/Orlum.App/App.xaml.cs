@@ -83,7 +83,7 @@ public partial class App : Application
     /// <summary>Navigation in the main window's frame; set when <see cref="MainWindow"/> is created.</summary>
     public static NavigationService Navigation { get; internal set; } = null!;
 
-    /// <summary>The shell (sidebar, messages, scene switcher); set when <see cref="MainWindow"/> is created.</summary>
+    /// <summary>The shell (sidebar, messages, profile switcher); set when <see cref="MainWindow"/> is created.</summary>
     public static MainWindow Shell { get; internal set; } = null!;
 
     /// <summary>

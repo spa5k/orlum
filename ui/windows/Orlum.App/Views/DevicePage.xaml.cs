@@ -203,7 +203,7 @@ public sealed partial class DevicePage : ShellPage
         }
     }
 
-    /// <summary>The lights panel names the scene that is on.</summary>
+    /// <summary>The lights panel names the profile that is on.</summary>
     private void OnStoreChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(LightingStore.ActiveProfile))

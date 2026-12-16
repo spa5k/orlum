@@ -18,7 +18,7 @@ namespace Orlum.App.Views;
 /// Lighting, like Windows' Personalisation › Dynamic Lighting: a row of tiles, "All devices" first and then every
 /// device with lights, each device drawn with the colours its lights have now. Under the row, the chosen tile's
 /// lighting (<see cref="LightingEditor"/>: Lights, Brightness, Effect with its settings), a link to the device's own
-/// page, and "Save this look as a scene". With "All devices" chosen, the tiles say which device has a different
+/// page, and "Save this look as a profile". With "All devices" chosen, the tiles say which device has a different
 /// look and which one keeps its own look because it only has the effects built into it.
 /// Sections for search and navigation: <c>devices</c> (the tiles) and <c>effects</c> (the cards).
 /// </summary>
@@ -407,15 +407,15 @@ public sealed partial class LightingPage : ShellPage
         }
 
         var save = new Button { Content = "Save" };
-        save.Click += (_, _) => App.Shell.SaveCurrentAsScene();
+        save.Click += (_, _) => App.Shell.SaveCurrentAsProfile();
         var saveRow = new SettingsRow
         {
-            Header = "Save this look as a scene",
+            Header = "Save this look as a profile",
             Description = "Keeps how every device looks now, to switch back to later",
             Glyph = Glyphs.Save,
             Content = save,
         };
-        AutomationProperties.SetName(save, "Save this look as a scene");
+        AutomationProperties.SetName(save, "Save this look as a profile");
         _editor.Group.Items.Add(saveRow);
         _cards.Children.Add(_editor.Group);
     }

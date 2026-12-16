@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Scene colour previews computed from a saved profile (add-scenes design D4).
+//! Profile colour previews computed from a saved profile (add-scenes design D4).
 //!
 //! Pure computation: nothing here talks to a device.
 
 use orlum_core::{LinearRgb, Rgb, Source};
-use orlum_proto::types::ScenePreview;
+use orlum_proto::types::{ProfileLook, ProfilePreview};
 
 use crate::hooks::{DesiredSnapshot, EffectProvider};
 
@@ -20,7 +20,7 @@ const NEUTRAL_GREY: Rgb = Rgb::new(0x80, 0x80, 0x80);
 pub(crate) fn compute(
     snapshot: &DesiredSnapshot,
     effects: Option<&dyn EffectProvider>,
-) -> ScenePreview {
+) -> ProfilePreview {
     let mut colors: Vec<Rgb> = Vec::new();
     for entry in snapshot.values() {
         let brightness = entry.brightness.clamp(0.0, 1.0);
@@ -49,15 +49,30 @@ pub(crate) fn compute(
 
     let lights_on = colors.iter().any(|c| *c != Rgb::BLACK);
     if !lights_on {
-        return ScenePreview {
+        return ProfilePreview {
             colors: vec![Rgb::BLACK],
             lights_on: false,
+            look: None,
         };
     }
-    ScenePreview {
+    ProfilePreview {
         colors: sample_evenly(&colors, PREVIEW_MAX),
         lights_on,
+        look: common_look(snapshot),
     }
+}
+
+/// The source every lit device shows, with the first one's brightness; `None` when they differ.
+fn common_look(snapshot: &DesiredSnapshot) -> Option<ProfileLook> {
+    let mut lit = snapshot.values().filter_map(|e| match &e.source {
+        None | Some(Source::Off | Source::External) => None,
+        Some(source) => Some((source, e.brightness)),
+    });
+    let (source, brightness) = lit.next()?;
+    lit.all(|(other, _)| other == source).then(|| ProfileLook {
+        source: source.clone(),
+        brightness,
+    })
 }
 
 fn scale(c: LinearRgb, brightness: f32) -> Rgb {
@@ -73,4 +88,33 @@ fn sample_evenly(items: &[Rgb], max: usize) -> Vec<Rgb> {
     (0..max)
         .map(|i| items[(i * last + (max - 1) / 2) / (max - 1)])
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hooks::DesiredEntry;
+
+    #[test]
+    fn a_look_is_given_only_when_every_lit_device_shows_it() {
+        let entry = |source: Source| DesiredEntry {
+            source: Some(source),
+            brightness: 0.5,
+            ..DesiredEntry::default()
+        };
+        let solid = |c: Rgb| entry(Source::Static { colors: vec![c] });
+        let of = |entries: Vec<DesiredEntry>| {
+            let snapshot = (0u32..)
+                .zip(entries)
+                .map(|(i, e)| (format!("virtual:0000:0001:d{i}").parse().expect("id"), e))
+                .collect();
+            compute(&snapshot, None).look
+        };
+        let red = solid(Rgb::new(255, 0, 0));
+        let look = of(vec![red.clone(), entry(Source::Off), red.clone()]).expect("same");
+        assert_eq!(Some(look.source), red.source);
+        assert_eq!(look.brightness, 0.5);
+        assert_eq!(of(vec![red, solid(Rgb::new(0, 0, 255))]), None);
+        assert_eq!(of(vec![entry(Source::Off)]), None);
+    }
 }

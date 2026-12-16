@@ -23,7 +23,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="S" Modifiers="Control,Shift" Invoked="OnScenesAccelerator" />
+            <KeyboardAccelerator Key="S" Modifiers="Control,Shift" Invoked="OnProfilesAccelerator" />
             <KeyboardAccelerator Key="F6" Invoked="OnF6Accelerator" />
             <KeyboardAccelerator Key="E" Modifiers="Control" Invoked="OnSearchAccelerator" />
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchAccelerator" />
@@ -87,7 +87,7 @@
             <NavigationView.AutoSuggestBox>
                 <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Find a setting" QueryIcon="Find" UpdateTextOnSelect="False"
                                 ItemTemplate="{StaticResource SearchResultTemplate}"
-                                AutomationProperties.Name="Search" AutomationProperties.HelpText="Find a page, a setting, a device or a scene (Ctrl+E)"
+                                AutomationProperties.Name="Search" AutomationProperties.HelpText="Find a page, a setting, a device or a profile (Ctrl+E)"
                                 TextChanged="OnSearchTextChanged" QuerySubmitted="OnSearchQuerySubmitted" GotFocus="OnSearchGotFocus" />
             </NavigationView.AutoSuggestBox>
 
@@ -96,7 +96,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <!-- Messages for the current page (failed scene switches, rejected changes). Cleared on navigation. -->
+                <!-- Messages for the current page (failed profile switches, rejected changes). Cleared on navigation. -->
                 <StackPanel x:Name="MessagesPanel" Spacing="8" Padding="36,8,36,0" MaxWidth="1072" HorizontalAlignment="Stretch" />
                 <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
                 <!-- In place of the page while the service is unavailable. The sidebar stays (paused) and the frame

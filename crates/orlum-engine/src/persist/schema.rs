@@ -46,7 +46,7 @@ struct PersistedFile<'a> {
     properties: BTreeMap<DeviceId, BTreeMap<String, ParamValue>>,
 }
 
-/// Optional `[meta]` table of a profile file: scene metadata (add-scenes design D2).
+/// Optional `[meta]` table of a profile file: profile metadata (add-scenes design D2).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct ProfileMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -379,29 +379,32 @@ fn parse_meta_lenient(profile_name: &str, table: &toml::Table) -> ProfileMeta {
     };
 
     if let Some(v) = raw.get("display_name") {
-        match v.as_str().map(orlum_proto::types::check_scene_display_name) {
+        match v
+            .as_str()
+            .map(orlum_proto::types::check_profile_display_name)
+        {
             Some(Ok(name)) => meta.display_name = Some(name),
             Some(Err(err)) => tracing::warn!(
                 profile = profile_name,
                 error = %err.message(),
-                "ignoring invalid scene display_name"
+                "ignoring invalid profile display_name"
             ),
             None => tracing::warn!(
                 profile = profile_name,
-                "ignoring scene display_name: expected a string, got {}",
+                "ignoring profile display_name: expected a string, got {}",
                 v.type_str()
             ),
         }
     }
     if let Some(v) = raw.get("icon") {
         match v.as_str() {
-            Some(icon) if orlum_proto::types::check_scene_icon(icon).is_ok() => {
+            Some(icon) if orlum_proto::types::check_profile_icon(icon).is_ok() => {
                 meta.icon = Some(icon.to_owned());
             }
             _ => tracing::warn!(
                 profile = profile_name,
                 icon = %v,
-                "ignoring unknown scene icon"
+                "ignoring unknown profile icon"
             ),
         }
     }
@@ -411,7 +414,7 @@ fn parse_meta_lenient(profile_name: &str, table: &toml::Table) -> ProfileMeta {
             None => tracing::warn!(
                 profile = profile_name,
                 order = %v,
-                "ignoring scene order: expected a 32-bit integer"
+                "ignoring profile order: expected a 32-bit integer"
             ),
         }
     }

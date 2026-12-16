@@ -1,24 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Built-in software lighting effects and shared parameter helpers.
 
+mod aurora;
 mod breathing;
+mod candle;
+mod color_fade;
+mod color_wipe;
+mod comet;
+mod confetti;
+mod fire;
 mod gradient;
+mod heartbeat;
+mod params;
+mod pattern;
+mod rain;
 mod rainbow_wave;
+mod ripple;
+mod scanner;
 mod spectrum_cycle;
 mod static_effect;
+mod stripes;
+mod twinkle;
 
 use orlum_core::{EffectInfo, Error, ParamValue, Result, Rgb};
 
-use crate::Registry;
+use crate::{Effect, Registry};
 
+use aurora::AuroraEffect;
 use breathing::BreathingEffect;
+use candle::CandleEffect;
+use color_fade::ColorFadeEffect;
+use color_wipe::ColorWipeEffect;
+use comet::CometEffect;
+use confetti::ConfettiEffect;
+use fire::FireEffect;
 use gradient::GradientEffect;
+use heartbeat::HeartbeatEffect;
+use rain::RainEffect;
 use rainbow_wave::RainbowWaveEffect;
+use ripple::RippleEffect;
+use scanner::ScannerEffect;
 use spectrum_cycle::SpectrumCycleEffect;
 use static_effect::StaticEffect;
+use stripes::StripesEffect;
+use twinkle::TwinkleEffect;
 
-/// Register the five built-in effects in contract order:
-/// `static`, `breathing`, `spectrum-cycle`, `rainbow-wave`, `gradient`.
+/// Register the built-in effects in contract order (`openspec/config.yaml`, "Effect ids").
 pub(crate) fn register_builtins(reg: &mut Registry) {
     reg.register(StaticEffect::effect_info().clone(), || {
         Box::new(StaticEffect::new())
@@ -35,6 +62,23 @@ pub(crate) fn register_builtins(reg: &mut Registry) {
     reg.register(GradientEffect::effect_info().clone(), || {
         Box::new(GradientEffect::new())
     });
+    add::<ColorFadeEffect>(reg);
+    add::<HeartbeatEffect>(reg);
+    add::<CandleEffect>(reg);
+    add::<FireEffect>(reg);
+    add::<AuroraEffect>(reg);
+    add::<RainEffect>(reg);
+    add::<TwinkleEffect>(reg);
+    add::<RippleEffect>(reg);
+    add::<CometEffect>(reg);
+    add::<ScannerEffect>(reg);
+    add::<StripesEffect>(reg);
+    add::<ColorWipeEffect>(reg);
+    add::<ConfettiEffect>(reg);
+}
+
+fn add<E: Effect + Default + 'static>(reg: &mut Registry) {
+    reg.register(E::default().info().clone(), || Box::new(E::default()));
 }
 
 pub(crate) fn unknown_param(info: &EffectInfo, key: &str) -> Error {

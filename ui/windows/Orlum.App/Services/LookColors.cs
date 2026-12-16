@@ -6,7 +6,7 @@ using Windows.UI;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// The colours a look shows, as solid swatches and dots (Home, Scenes): sampled over a few seconds, at full strength,
+/// The colours a look shows, as solid swatches and dots (Home, Profiles): sampled over a few seconds, at full strength,
 /// without near-duplicates.
 /// </summary>
 public static class LookColors

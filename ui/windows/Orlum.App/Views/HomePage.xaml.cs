@@ -19,15 +19,15 @@ namespace Orlum.App.Views;
 /// Home, after Windows Settings' Home page:
 /// <list type="bullet">
 /// <item>The greeting, with one status line under it (how many devices, whether anything needs attention).</item>
-/// <item>A calm summary of the lights: the scene that is on (or "Lights on"/"Lights off"), what the lights show in
+/// <item>A calm summary of the lights: the profile that is on (or "Lights on"/"Lights off"), what the lights show in
 /// words, their colours as small dots, and the switch for every light. With no devices it welcomes the person and
 /// offers Add a device instead.</item>
 /// <item>Needs attention, only while something does: a device that isn't working, another lighting app, a battery
 /// that is running out, a warning from the service. Each says what to do and offers the button that does it.</item>
-/// <item>Lighting: switch scene (the main place to do it), brightness of every light, colours and effects.</item>
+/// <item>Lighting: switch profile (the main place to do it), brightness of every light, colours and effects.</item>
 /// <item>Devices: one card each that opens the device's page (memory sticks are one card; this PC is on System).</item>
 /// </list>
-/// Each fact is shown once: the scene and look in the summary, batteries and temperatures on the device cards.
+/// Each fact is shown once: the profile and look in the summary, batteries and temperatures on the device cards.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "WinUI never disposes pages; this page releases its disposables in OnNavigatedFrom.")]
 public sealed partial class HomePage : ShellPage
@@ -61,8 +61,8 @@ public sealed partial class HomePage : ShellPage
     // Lighting
     private readonly StackPanel _lighting = new();
     private readonly SettingsGroup _lightingRows = new();
-    private readonly ComboBox _scenes = new() { MinWidth = 200, PlaceholderText = "Choose a scene" };
-    private readonly SettingsRow _sceneRow;
+    private readonly ComboBox _profiles = new() { MinWidth = 200, PlaceholderText = "Choose a profile" };
+    private readonly SettingsRow _profileRow;
     private readonly SettingsRow _starterRow;
     private readonly SettingsRow _saveRow;
     private readonly SettingsRow _brightnessRow;
@@ -89,15 +89,13 @@ public sealed partial class HomePage : ShellPage
         Body.Children.Add(_attention);
 
         // Lighting
-        _scenes.SelectionChanged += OnSceneChosen;
-        _sceneRow = new SettingsRow { Header = "Scene", Description = "Change every light at once", Glyph = Glyphs.Scenes, Content = _scenes };
-        var starter = new Button { Content = "Create starter scenes" };
-        AutomationProperties.SetName(starter, "Create starter scenes");
-        starter.Click += OnCreateStarterScenes;
-        _starterRow = new SettingsRow { Header = "Scenes", Description = "Save looks you like and switch between them here", Glyph = Glyphs.Scenes, Content = starter };
-        var save = new Button { Content = "Save as scene" };
-        AutomationProperties.SetName(save, "Save as scene");
-        save.Click += (_, _) => App.Shell.SaveCurrentAsScene();
+        _profiles.SelectionChanged += OnProfileChosen;
+        _profileRow = new SettingsRow { Header = "Profile", Description = "Change every light at once", Glyph = Glyphs.Profiles, Content = _profiles };
+        _starterRow = SettingsRow.Link("Profiles", "Looks for all your lights at once: ready-made ones, and your own", Glyphs.Profiles,
+            () => App.Shell.NavigateTo(new NavRequest(NavKeys.Profiles)));
+        var save = new Button { Content = "Save as profile" };
+        AutomationProperties.SetName(save, "Save as profile");
+        save.Click += (_, _) => App.Shell.SaveCurrentAsProfile();
         _saveRow = new SettingsRow { Header = "Save this look", Description = "Keep how every light looks now, to switch back to it later", Glyph = Glyphs.Save, Content = save };
         (var brightness, _brightness, _brightnessText) = UiFactory.ValueSlider("Brightness of every light", 1, 100, 1);
         _brightness.ValueChanged += OnBrightnessChanged;
@@ -105,7 +103,7 @@ public sealed partial class HomePage : ShellPage
         _effectsRow = SettingsRow.Link("Colours and effects", "Choose what each device shows", Glyphs.Lighting,
             () => App.Shell.NavigateTo(new NavRequest(NavKeys.Lighting)));
         AutomationProperties.SetName(_lightingRows, "Lighting");
-        _lightingRows.Items.Add(_sceneRow);
+        _lightingRows.Items.Add(_profileRow);
         _lightingRows.Items.Add(_starterRow);
         _lightingRows.Items.Add(_saveRow);
         _lightingRows.Items.Add(_brightnessRow);
@@ -122,7 +120,7 @@ public sealed partial class HomePage : ShellPage
 
         PageLayout.RegisterSection("lights", "Lights", _summary);
         PageLayout.RegisterSection("attention", "Needs attention", _attention);
-        PageLayout.RegisterSection("lighting", "Scene and brightness", _lighting);
+        PageLayout.RegisterSection("lighting", "Profile and brightness", _lighting);
         PageLayout.RegisterSection("devices", "Devices", _devices);
     }
 
@@ -219,7 +217,7 @@ public sealed partial class HomePage : ShellPage
         var entries = Entries();
         var lit = MasterLights.LightingDevices.ToList();
         var shown = lit.Where(d => d.Source is not null and not OffSource).ToList();
-        var scene = App.Store.ActiveProfile is { } active ? App.Store.Profiles.FirstOrDefault(p => p.Name == active) : null;
+        var profile = App.Store.ActiveProfile is { } active ? App.Store.Profiles.FirstOrDefault(p => p.Name == active) : null;
 
         string glyph;
         if (entries.Count == 0)
@@ -238,7 +236,7 @@ public sealed partial class HomePage : ShellPage
         {
             glyph = Glyphs.Lighting;
             var (title, line) = HomeWords.Lights(shown.Select(d => DevicePreview.Describe(d.Source, App.Store.Effects)).ToList(),
-                lit.Count, scene is null ? null : SceneService.DisplayName(scene));
+                lit.Count, profile is null ? null : ProfileService.DisplayName(profile));
             _summaryTitle.Text = title;
             _summaryLine.Text = shown.Count > 0 ? line : "Turn them on to show your last look again.";
         }
@@ -262,7 +260,7 @@ public sealed partial class HomePage : ShellPage
         AutomationProperties.SetName(_summary, entries.Count == 0 ? "No devices yet" : "Lights");
         AutomationProperties.SetHelpText(_summary, entries.Count == 0 ? "" : $"{_summaryTitle.Text}. {_summaryLine.Text}".TrimEnd(' ', '.'));
         UpdateSwitch();
-        UpdateLighting(lit.Count, shown, scene);
+        UpdateLighting(lit.Count, shown, profile);
     }
 
     /// <summary>The icon is in the accent colour while lights are on. Painted again when the theme changes.</summary>
@@ -277,20 +275,20 @@ public sealed partial class HomePage : ShellPage
     private void UpdateLighting(int lit, List<DeviceItem> shown, ProfileSummary? active)
     {
         _lighting.Visibility = lit > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var scenes = SceneService.Ordered(App.Store.Profiles);
+        var profiles = ProfileService.Ordered(App.Store.Profiles);
         _updating = true;
-        var names = scenes.Select(SceneService.DisplayName).ToList();
-        if (_scenes.Items.Count != scenes.Count || !_scenes.Items.OfType<ComboBoxItem>().Select(i => (string)i.Content).SequenceEqual(names))
+        var names = profiles.Select(ProfileService.DisplayName).ToList();
+        if (_profiles.Items.Count != profiles.Count || !_profiles.Items.OfType<ComboBoxItem>().Select(i => (string)i.Content).SequenceEqual(names))
         {
-            _scenes.Items.Clear();
-            foreach (var s in scenes)
+            _profiles.Items.Clear();
+            foreach (var s in profiles)
             {
-                _scenes.Items.Add(new ComboBoxItem { Content = SceneService.DisplayName(s), Tag = s.Name });
+                _profiles.Items.Add(new ComboBoxItem { Content = ProfileService.DisplayName(s), Tag = s.Name });
             }
         }
-        _scenes.SelectedItem = _scenes.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == active?.Name);
-        _sceneRow.Visibility = scenes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _starterRow.Visibility = scenes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _profiles.SelectedItem = _profiles.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == active?.Name);
+        _profileRow.Visibility = profiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _starterRow.Visibility = profiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _saveRow.Visibility = shown.Count > 0 && active is null ? Visibility.Visible : Visibility.Collapsed;
         _brightnessRow.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (shown.Count > 0)
@@ -341,41 +339,25 @@ public sealed partial class HomePage : ShellPage
         return tcs.Task;
     }
 
-    private async void OnSceneChosen(object sender, SelectionChangedEventArgs e)
+    private async void OnProfileChosen(object sender, SelectionChangedEventArgs e)
     {
-        if (_updating || _scenes.SelectedItem is not ComboBoxItem { Tag: string name }
-            || name == App.Store.ActiveProfile || App.Store.Profiles.FirstOrDefault(p => p.Name == name) is not { } scene)
+        if (_updating || _profiles.SelectedItem is not ComboBoxItem { Tag: string name }
+            || name == App.Store.ActiveProfile || App.Store.Profiles.FirstOrDefault(p => p.Name == name) is not { } profile)
         {
             return;
         }
         try
         {
-            if (await SceneService.LoadAsync(scene))
+            if (await ProfileService.LoadAsync(profile))
             {
-                App.Shell.Announce($"Scene {SceneService.DisplayName(scene)} is on");
+                App.Shell.Announce($"Profile {ProfileService.DisplayName(profile)} is on");
             }
         }
         catch (Exception ex)
         {
-            AppLog.Error("Switching scene", ex);
+            AppLog.Error("Switching profile", ex);
         }
         UpdateSummary();
-    }
-
-    private async void OnCreateStarterScenes(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (await SceneService.CreateStarterScenesAsync() is var n && n > 0)
-            {
-                App.Shell.Announce($"Created {n} starter scenes");
-                _scenes.Focus(FocusState.Programmatic);
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Adding scenes", ex);
-        }
     }
 
     // ------------------------------------------------------------------ needs attention

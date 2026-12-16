@@ -59,7 +59,7 @@ internal static class Res
     internal static class Style
     {
         public const string DeviceArtLabel = "OrlumDeviceArtLabelStyle";
-        public const string SceneTileItem = "OrlumSceneTileItemStyle";
+        public const string ProfileTileItem = "OrlumProfileTileItemStyle";
         public const string SettingsGroupCardItem = "OrlumSettingsGroupCardItemStyle";
     }
 

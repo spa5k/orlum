@@ -56,7 +56,7 @@ public sealed record LightingChoice(string Name, string Caption, Func<bool> IsCu
 /// The lighting settings of one device, or of several at once, the way Windows' Dynamic Lighting page has them: a
 /// Lights switch, Brightness, and an Effect expander whose list has the app's effects and the device's own together.
 /// Choosing anything shows on the lights at once; the rows in the expander are the chosen effect's settings in plain
-/// words (<see cref="EffectWords"/>). It follows changes made elsewhere (scenes, the command line, another page).
+/// words (<see cref="EffectWords"/>). It follows changes made elsewhere (profiles, the command line, another page).
 /// Colours, speeds and brightness go through the latest-wins throttle.
 /// </summary>
 public sealed class LightingEditor : IDisposable
@@ -117,7 +117,7 @@ public sealed class LightingEditor : IDisposable
         Group.Items.Add(_brightnessRow);
 
         _effects.SelectionChanged += OnEffectPicked;
-        _effectRow = new SettingsExpanderRow { Header = "Effect", Glyph = Glyphs.Scenes, Content = _effects };
+        _effectRow = new SettingsExpanderRow { Header = "Effect", Glyph = Glyphs.Profiles, Content = _effects };
         Group.Items.Add(_effectRow);
 
         foreach (var d in _devices)
@@ -300,8 +300,14 @@ public sealed class LightingEditor : IDisposable
         {
             _effects.Items.Add(Choice(EffectWords.Name(EffectPreview.StaticId, null), EffectPrefix + EffectPreview.StaticId));
         }
+        string? group = null;
         foreach (var e in effects)
         {
+            if (EffectWords.Group(e.Id) is var g && g != group)
+            {
+                group = g;
+                _effects.Items.Add(Heading(g ?? "More"));
+            }
             _effects.Items.Add(Choice(EffectWords.Name(e.Id, App.Store.Effects), EffectPrefix + e.Id));
         }
         if (modes.Count == 0)
@@ -311,9 +317,7 @@ public sealed class LightingEditor : IDisposable
         var builtIn = $"Built into the {_options.Noun}";
         if (_effects.Items.Count > 0)
         {
-            var heading = new ComboBoxItem { Content = new TextBlock { Text = builtIn, Style = UiFactory.S(Res.TextStyle.Caption) }, IsEnabled = false };
-            AutomationProperties.SetName(heading, builtIn);
-            _effects.Items.Add(heading);
+            _effects.Items.Add(Heading(builtIn));
         }
         foreach (var m in modes)
         {
@@ -321,6 +325,14 @@ public sealed class LightingEditor : IDisposable
             AutomationProperties.SetName(item, $"{EffectWords.Readable(m)}, built into the {_options.Noun}");
             _effects.Items.Add(item);
         }
+    }
+
+    /// <summary>A title between the entries of the list, which can't be chosen.</summary>
+    private static ComboBoxItem Heading(string title)
+    {
+        var heading = new ComboBoxItem { Content = new TextBlock { Text = title, Style = UiFactory.S(Res.TextStyle.Caption) }, IsEnabled = false };
+        AutomationProperties.SetName(heading, title);
+        return heading;
     }
 
     private static ComboBoxItem Choice(string name, string key) => new() { Content = name, Tag = key };
@@ -376,15 +388,22 @@ public sealed class LightingEditor : IDisposable
         Run(name, client => client.SetEffectAsync(_selector, id, parameters, brightness));
     }
 
-    /// <summary>Settings for an effect just chosen: its defaults, in the colour the lights have now.</summary>
+    /// <summary>
+    /// Settings for an effect just chosen: its defaults, in the colour the lights have now unless it has colours of its
+    /// own (a fire starts red and orange).
+    /// </summary>
     private static Dictionary<string, object?> StartParams(string id, string colour)
     {
         var p = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (EffectWords.HasOwnColours(id))
+        {
+            return p;
+        }
         foreach (var spec in App.Store.Effects.FirstOrDefault(e => e.Id == id)?.Params ?? [])
         {
             switch (spec.Type)
             {
-                case ParamTypes.Color:
+                case ParamTypes.Color when spec.Key == "color":
                     p[spec.Key] = colour;
                     break;
                 case ParamTypes.ColorList:

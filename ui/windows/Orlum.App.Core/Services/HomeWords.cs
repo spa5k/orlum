@@ -45,15 +45,15 @@ public static class HomeWords
     }
 
     /// <summary>
-    /// The lights summary: a title that says what is on now and a line that says where. With a scene on, the scene is
+    /// The lights summary: a title that says what is on now and a line that says where. With a profile on, the profile is
     /// the title and the line says what it shows ("Evening", "Breathing, orange on all 3 devices"); without one, the
     /// look is the title ("Rainbow wave", "On both devices"). The switch beside it already says on or off, so a title
     /// never says "Lights on".
     /// </summary>
     /// <param name="looks">The look of every device whose lights are on (<c>DevicePreview.Describe</c>); empty when off.</param>
     /// <param name="lit">How many devices have lights at all.</param>
-    /// <param name="scene">The name of the scene that is on, or null.</param>
-    public static (string Title, string Line) Lights(IReadOnlyList<string> looks, int lit, string? scene)
+    /// <param name="profile">The name of the profile that is on, or null.</param>
+    public static (string Title, string Line) Lights(IReadOnlyList<string> looks, int lit, string? profile)
     {
         if (looks.Count == 0)
         {
@@ -64,9 +64,9 @@ public static class HomeWords
         var where = lit <= 1 ? ""
             : looks.Count >= lit ? (lit == 2 ? "on both devices" : $"on all {lit} devices")
             : $"on {looks.Count} of {lit} devices";
-        if (scene is not null)
+        if (profile is not null)
         {
-            return (scene, where.Length > 0 ? $"{what} {where}" : what);
+            return (profile, where.Length > 0 ? $"{what} {where}" : what);
         }
         return (what, where.Length > 0 ? char.ToUpperInvariant(where[0]) + where[1..] : "");
     }

@@ -16,7 +16,7 @@ public sealed class NavigationModelTests
             (DeviceKinds.Motherboard, true), (DeviceKinds.Mouse, false), (DeviceKinds.Keyboard, false),
         ]);
         Assert.Equal(
-            [NavKeys.Home, NavKeys.Devices, NavKeys.Lighting, NavKeys.Scenes, NavKeys.Health, NavKeys.Settings],
+            [NavKeys.Home, NavKeys.Devices, NavKeys.Lighting, NavKeys.Profiles, NavKeys.Health, NavKeys.Settings],
             entries.Select(e => e.Key));
         Assert.Equal(NavGroup.Footer, entries[^1].Group);
     }
@@ -24,7 +24,7 @@ public sealed class NavigationModelTests
     [Fact]
     public void Build_LeavesOutLightingAndSystemWhenNothingNeedsThem()
     {
-        string[] expected = [NavKeys.Home, NavKeys.Devices, NavKeys.Scenes, NavKeys.Settings];
+        string[] expected = [NavKeys.Home, NavKeys.Devices, NavKeys.Profiles, NavKeys.Settings];
         Assert.Equal(expected, NavigationModel.Build([(DeviceKinds.Headset, false)]).Select(e => e.Key));
         Assert.Equal(expected, NavigationModel.Build([]).Select(e => e.Key));
     }
@@ -49,6 +49,6 @@ public sealed class NavigationModelTests
         Assert.Equal(NavKeys.Devices, NavKeys.ParentOf(NavKeys.PageFor(DeviceKinds.Mouse)));
         Assert.Equal(NavKeys.Devices, NavKeys.ParentOf(NavKeys.AddDevice));
         Assert.Equal(NavKeys.Health, NavKeys.ParentOf(NavKeys.PageFor(DeviceKinds.System)));
-        Assert.Equal(NavKeys.Scenes, NavKeys.ParentOf(NavKeys.Scenes));
+        Assert.Equal(NavKeys.Profiles, NavKeys.ParentOf(NavKeys.Profiles));
     }
 }
