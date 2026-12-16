@@ -22,4 +22,4 @@
 
 - [x] 4.1 Run the app against virtual devices: add one, add all, click the current one again, pick new effects; dark, light and narrow.
 - [x] 4.2 All CI commands pass.
-- [ ] 4.3 Installed on the owner's PC; their lighting is unchanged.
+- [x] 4.3 Installed on the owner's PC; their lighting is unchanged.
