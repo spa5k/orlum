@@ -141,9 +141,6 @@ internal sealed class DevicePanelMemory
     /// <summary>The headset tab shown.</summary>
     public string HeadsetTab { get; set; } = HeadsetPanel.TabSound;
 
-    /// <summary>The graphics card reading in the chart.</summary>
-    public string? GpuChartId { get; set; }
-
     /// <summary>Keyboards' light names by key.</summary>
     public KeyboardKeyNames KeyNames { get; }
 
