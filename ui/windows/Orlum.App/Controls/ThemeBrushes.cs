@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Media;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// Resolves <c>Ls*Brush</c> theme resources for an element's live <see cref="FrameworkElement.ActualTheme"/>
+/// Resolves <c>Orlum*Brush</c> theme resources for an element's live <see cref="FrameworkElement.ActualTheme"/>
 /// (and Windows high-contrast mode), so code-built elements follow live Light/Dark theme switches without restart.
 /// </summary>
 internal static class ThemeBrushes

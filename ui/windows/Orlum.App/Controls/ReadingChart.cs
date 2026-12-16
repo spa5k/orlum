@@ -15,7 +15,7 @@ namespace Orlum.App.Controls;
 
 /// <summary>
 /// A lightweight 60-second time-series chart drawn with plain XAML shapes (grid lines, area polygon, polyline and
-/// live point dot — no chart library, no animations). Colours come strictly from <c>Ls*Brush</c> theme resources so
+/// live point dot — no chart library, no animations). Colours come strictly from <c>Orlum*Brush</c> theme resources so
 /// light, dark and high-contrast themes work automatically. Keyboard focusable with a UI Automation
 /// <see cref="IValueProvider"/> text alternative describing the current value and 1-minute range (design D11).
 /// Periodic updates never raise live-region announcements.
