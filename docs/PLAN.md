@@ -640,8 +640,8 @@ of P6); per-LED colours over IPC (per-key keyboard painting); downloadable asset
 - HyperX Cloud Alpha Wireless: believed to be covered by an open-source project;
   that, its licence terms and coverage of this exact PID are unverified. Whether the
   equalizer lives in the headset at all is unknown.
-- Razer Seiren V3 Mini: gain and mute are probably standard USB Audio controls owned
-  by Windows rather than a HID protocol; a spike decides where they belong.
+- Razer Seiren V3 Mini: gain and mute are standard USB Audio controls owned by Windows.
+  The Windows app handles them (change `add-windows-microphones`).
 - MSI board fans and temperatures: need Super I/O access through PawnIO; the chip on
   this board is not verified.
 - Processor temperature on AMD: needs kernel-level access; not in phase 2.

@@ -15,7 +15,7 @@ namespace Orlum.App.Views.DevicePanels;
 /// <summary>
 /// Headsets, microphones and speakers, laid out like a sound device's page in Windows Settings (System › Sound ›
 /// a device): plain groups of cards. "Sound" has what the device plays, "Microphone" (on a microphone: "Your voice")
-/// the microphone volume with its mute button, "Hear my voice" and "Test my microphone", then the lights and "Power".
+/// the microphone volume with its mute button (on a microphone a switch of its own), "Hear my voice" and "Test my microphone", then the lights and "Power".
 /// Only what the device reports is shown, and never the equalizer. A headset that only reports its battery (and its
 /// link, which the header already shows) gets a page that leads with the battery instead, and the header leaves the
 /// battery out.
@@ -25,6 +25,7 @@ internal sealed class HeadsetPanel : DevicePanel
     private const string HeadsetShape = "shapes/headset-gaming";
     private const string MicGlyph = "";
     private const string MicOffGlyph = "";
+    private const string VolumeGlyph = "";
     private const string HeadphoneGlyph = "";
     private const string TestGlyph = "";
     private const string SwitchGlyph = "";
@@ -80,9 +81,15 @@ internal sealed class HeadsetPanel : DevicePanel
         var autoOff = Entry(PropertyIds.PowerAutoOffMinutes);
 
         var micRows = new List<FrameworkElement>();
-        if (gain is not null || mute is not null)
+        // On a microphone being on or off comes first; elsewhere it is a button beside the volume.
+        var ownSwitch = Kind == DeviceKinds.Microphone && mute is { Spec.IsWritable: true, Spec.Type: PropertyType.Bool };
+        if (ownSwitch)
         {
-            micRows.Add(VolumeRow(gain, mute));
+            micRows.Add(MicrophoneSwitchRow(mute!));
+        }
+        if (gain is not null || (mute is not null && !ownSwitch))
+        {
+            micRows.Add(VolumeRow(gain, ownSwitch ? null : mute));
         }
         if (hear is not null || sidetoneLevel is not null)
         {
@@ -210,6 +217,32 @@ internal sealed class HeadsetPanel : DevicePanel
 
     // ------------------------------------------------------------------ microphone
 
+    /// <summary>A microphone's own switch: on, or muted.</summary>
+    private SettingsRow MicrophoneSwitchRow(PropertyEntry mute)
+    {
+        var toggle = new ToggleSwitch { OnContent = "On", OffContent = "Muted", MinWidth = 0 };
+        AutomationProperties.SetName(toggle, "Microphone");
+        var row = new SettingsRow { Header = "Microphone", Glyph = MicGlyph, Content = toggle, Tag = mute.Id };
+        var updating = false;
+        Context.Bindings.Track(mute, () =>
+        {
+            var muted = mute.BoolValue == true;
+            updating = true;
+            toggle.IsOn = !muted;
+            updating = false;
+            row.Description = SoundWording.SwitchWords(muted);
+            row.Glyph = muted ? MicOffGlyph : MicGlyph;
+        });
+        toggle.Toggled += (_, _) =>
+        {
+            if (!updating)
+            {
+                App.Properties.SetProperty(Device.Id, mute.Id, !toggle.IsOn);
+            }
+        };
+        return row;
+    }
+
     /// <summary>
     /// "Microphone volume" as Windows shows a volume: the mute button, the value and the slider. Without a volume it is
     /// the mute switch alone; a mute the app can't change is said in the description.
@@ -231,7 +264,7 @@ internal sealed class HeadsetPanel : DevicePanel
         var spec = gain.Spec;
         var step = spec.Step is > 0 ? spec.Step.Value : 1;
         var (panel, slider, value) = UiFactory.ValueSlider("Microphone volume", spec.Min!.Value, spec.Max!.Value, step);
-        var volume = new SettingsRow { Header = "Microphone volume", Glyph = MicGlyph, Content = panel, Tag = gain.Id };
+        var volume = new SettingsRow { Header = "Microphone volume", Glyph = mute is null ? VolumeGlyph : MicGlyph, Content = panel, Tag = gain.Id };
         Button? muteButton = null;
         if (canMute)
         {
