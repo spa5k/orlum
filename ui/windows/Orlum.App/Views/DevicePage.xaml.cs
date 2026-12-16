@@ -41,7 +41,7 @@ public sealed partial class DevicePage : ShellPage
     public DevicePage()
     {
         InitializeComponent();
-        _memory = new DevicePanelMemory(new KeyboardKeyNames(DispatcherQueue, OnKeyNamesKnown, () => CancellationToken.None));
+        _memory = new DevicePanelMemory(new KeyboardKeyNames(DispatcherQueue, OnKeyNamesKnown, () => NavigationToken));
     }
 
     /// <summary>The device shown (null when no device of the kind is connected).</summary>

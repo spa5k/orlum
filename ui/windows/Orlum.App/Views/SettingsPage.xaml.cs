@@ -308,7 +308,7 @@ public sealed partial class SettingsPage : ShellPage
 
         try
         {
-            var status = await client.GetStatusAsync();
+            var status = await client.GetStatusAsync(NavigationToken);
             _lastStatus = status;
             RenderStatus(status);
             LastUpdatedText.Text = $"Updated {DateTime.Now.ToString("T", CultureInfo.CurrentCulture)}";
