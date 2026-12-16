@@ -58,10 +58,14 @@ pub struct DeviceSummary {
     /// Non-lighting property descriptors; empty for lighting-only devices.
     #[serde(default)]
     pub properties: Vec<PropertySpec>,
+    /// Its driver was written from protocol notes and has not been confirmed on real hardware.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub experimental: bool,
 }
 
 impl DeviceSummary {
-    /// Build a [`DeviceSummary`] from a core [`DeviceInfo`] and [`StatusInfo`].
+    /// Build a [`DeviceSummary`] from a core [`DeviceInfo`] and [`StatusInfo`]. The caller
+    /// sets `experimental`, which neither of them says.
     pub fn from_info(info: &DeviceInfo, status: &StatusInfo) -> Self {
         let zones = info
             .zones
@@ -100,6 +104,7 @@ impl DeviceSummary {
             model: info.model.clone(),
             firmware_version: info.firmware_version.clone(),
             properties: info.properties.clone(),
+            experimental: false,
         }
     }
 }

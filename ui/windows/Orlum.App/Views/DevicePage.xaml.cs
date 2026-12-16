@@ -260,7 +260,7 @@ public sealed partial class DevicePage : ShellPage
         var signature = string.Join("|", d.Status, d.Hint, d.Model, App.Capabilities.HasProperties,
             string.Join(",", d.Zones.Select(z => $"{z.Name}:{z.LedCount}")),
             string.Join(",", App.Properties.GetSpecs(d.Id).Select(p => $"{p.Id}:{p.Access}:{p.Type}:{p.Options.Count}")),
-            string.Join(",", PageDevices().Select(x => $"{x.Id}:{x.Status}")));
+            string.Join(",", PageDevices().Select(x => $"{x.Id}:{x.Status}:{x.Summary.Experimental}")));
         if (!force && signature == _signature)
         {
             UpdateHeader();
@@ -272,6 +272,11 @@ public sealed partial class DevicePage : ShellPage
         Sections.Children.Clear();
         PageLayout.ClearSections();
         About.Children.Clear();
+        Notice.Children.Clear();
+        if (PageDevices().Any(x => x.Summary.Experimental))
+        {
+            Notice.Children.Add(BuildExperimentalNotice());
+        }
         _build = new DevicePanelContext
         {
             Device = _device,
@@ -324,6 +329,21 @@ public sealed partial class DevicePage : ShellPage
         }
     }
 
+    /// <summary>Says that the driver is untested and asks how it went; the only way it becomes a tested one.</summary>
+    private static SettingsRow BuildExperimentalNotice()
+    {
+        var tell = new HyperlinkButton { Content = "Tell us how it works", NavigateUri = new Uri(SupportCliLocator.DriverReportUrl) };
+        AutomationProperties.SetName(tell, "Tell us how it works, on GitHub");
+        return new SettingsRow
+        {
+            Header = DeviceListWording.ExperimentalLabel,
+            Description = DeviceListWording.ExperimentalText,
+            Glyph = Glyphs.Info,
+            Content = tell,
+            Margin = new Thickness(0, 0, 0, 16),
+        };
+    }
+
     private static FrameworkElement Spaced(FrameworkElement e)
     {
         e.Margin = new Thickness(0, 4, 0, 0);
@@ -340,6 +360,7 @@ public sealed partial class DevicePage : ShellPage
         Stage.Visibility = Visibility.Collapsed;
         Sections.Children.Clear();
         About.Children.Clear();
+        Notice.Children.Clear();
         PageLayout.ClearSections();
         var card = DeviceNotice.Create(
             new DeviceStatusPresentation("Not connected", $"No {NavigationModel.KindNoun(_kind)} is connected right now.", null, ShowHelpLink: true),

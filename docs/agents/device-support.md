@@ -60,7 +60,7 @@ Inspect the chosen device in full detail:
 - CLI: `orlum --json support enumerate --vid <vid4> --pid <pid4>`
 - MCP: `support_enumerate` with `{ "vid": "<vid4>", "pid": "<pid4>" }`
 
-Check `orlum.known` and `orlum.status`. If `known` is `true`, a capture is not needed: tell the user which driver handles the device. With `status` `"experimental"` that driver has never been tested on real hardware and is off until the user runs `orlum driver enable <driver>` in an administrator terminal. It works without a restart.
+Check `orlum.known` and `orlum.status`. If `known` is `true`, a capture is not needed: tell the user which driver handles the device. With `status` `"experimental"` that driver has never been tested on real hardware. It is on by default, so ask the user whether the lights react and offer a Driver report. If `orlum devices` shows the device as `unsupported`, the driver was switched off: `orlum driver enable <driver>` in an administrator terminal, no restart.
 
 ### Step 2 — Start a session
 

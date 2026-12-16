@@ -236,10 +236,6 @@ impl Hub {
             .allows_named(spec.driver, Stability::Experimental)
     }
 
-    fn any_enabled(&self) -> bool {
-        self.specs().any(|s| self.enabled(s))
-    }
-
     fn prefs(&self, bridge: &str) -> BridgePrefs {
         self.cfg.prefs.get(bridge).cloned().unwrap_or_default()
     }
@@ -983,9 +979,11 @@ impl Hub {
         ))
     }
 
-    /// `bridge_host_missing` while a bridge is enabled and no host is attached.
+    /// `bridge_host_missing` while a bridge the user enabled by name has no host. They are all
+    /// on by default, which alone is no reason to warn somebody who uses none.
     pub fn warning(&self) -> Option<Warning> {
-        if !self.any_enabled() || self.lock().host.is_some() {
+        let chosen = |s: &BridgeSpec| self.enabled(s) && self.cfg.gate.enable.contains(s.driver);
+        if !self.specs().any(chosen) || self.lock().host.is_some() {
             return None;
         }
         let signed_in = self

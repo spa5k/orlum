@@ -1314,7 +1314,7 @@ fn detector_table_order_and_matching() {
     );
     let c = huntsman((2, 0x01, 0x02));
     assert_eq!(razer.identify(&c).map(|id| id.vid()), Some(0x1532));
-    // The engine's gate keeps the experimental pack switched off by default.
+    // A gate without experimental drivers keeps the pack switched off.
     struct OneBus(&'static [&'static dyn Detector]);
     impl crate::Bus for OneBus {
         fn name(&self) -> &'static str {
@@ -1624,25 +1624,6 @@ fn a_user_pack_needs_every_report_declared() {
         i.feature_reports = vec![(4, 2)];
     }
     check_candidate(&pack, &h).expect("declared as feature");
-}
-
-#[test]
-fn an_undeclared_report_is_not_written_at_run_time_either() {
-    let pack = leak(user_pack(&zone_pack(ZONE_DIRECT)));
-    let h = strip_with(&[(1, 4), (2, 70)]);
-    let iface = h.interfaces.first().expect("interface");
-    let (dev, handle) = open(pack, Vec::new());
-    let mut dev = dev.restricted_to(Declared::of_interface(iface));
-    let frame = vec![rgb(1); dev.info().led_count()];
-    let e = dev
-        .write_frame(Frame::Rgb(&frame))
-        .expect_err("the commit report is not declared");
-    assert_eq!(e.code(), ErrorCode::InvalidParams);
-    let ids: Vec<u8> = writes(&take(&handle))
-        .iter()
-        .filter_map(|w| w.first().copied())
-        .collect();
-    assert!(!ids.contains(&3), "{ids:?}");
 }
 
 #[test]

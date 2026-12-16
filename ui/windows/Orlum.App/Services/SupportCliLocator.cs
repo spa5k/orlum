@@ -12,6 +12,9 @@ public static class SupportCliLocator
     public const string DeviceSupportGuideUrl = RepositoryUrl + "/blob/main/docs/device-support/README.md";
     public const string AttributionUrl = RepositoryUrl + "/blob/main/assets/devices/ATTRIBUTION.md";
 
+    /// <summary>The form for "this driver works / doesn't work on my device".</summary>
+    public const string DriverReportUrl = RepositoryUrl + "/issues/new?template=driver-report.yml";
+
     private const string CliFileName = "orlum.exe";
 
     /// <summary>True when <c>orlum.exe</c> is installed beside the app (or its install folder) or on <c>PATH</c>.</summary>

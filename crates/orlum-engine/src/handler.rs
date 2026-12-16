@@ -105,9 +105,12 @@ impl RequestHandler for Engine {
                     Error::not_found(format!("device '{}' not found", p.id))
                         .with_hint("Run `orlum devices` to list device ids.")
                 })?;
-                Ok(Response::DevicesGet(DevicesGetResult {
-                    device: DeviceDetail::from_info(&info, &status),
-                }))
+                let mut device = DeviceDetail::from_info(&info, &status);
+                device.summary.experimental = self
+                    .read_devices()
+                    .get(&p.id)
+                    .is_some_and(|d| d.is_experimental());
+                Ok(Response::DevicesGet(DevicesGetResult { device }))
             }
             Request::DevicesRescan(_) => Ok(Response::DevicesRescan(self.rescan())),
             Request::DevicesResizeZone(_)

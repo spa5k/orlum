@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! What a user pack may send (runtime-device-packs design D4): only reports that the matched
-//! interface declares, with the same report id and length. Repository packs were reviewed and
-//! are not checked here.
+//! Compares what a user pack sends with the reports the matched interface declares
+//! (runtime-device-packs design D4). The result is a hint for the author of the pack: some
+//! vendor apps send reports their device does not declare.
 
 use std::collections::BTreeSet;
 
@@ -116,7 +116,7 @@ fn report_id(t: &Template, dev: &PackDevice) -> Option<u8> {
     }
 }
 
-/// Check that `pack` sends only reports in `declared` when it drives `pack.devices[index]`.
+/// Check whether `pack` sends only reports in `declared` when it drives `pack.devices[index]`.
 /// Nothing is sent.
 pub fn check_declared(pack: &Pack, index: usize, declared: &Declared) -> Result<()> {
     let dev = pack
@@ -151,27 +151,13 @@ fn undeclared(
         pack.id
     ))
     .with_hint(format!(
-        "Declared {name} reports: {}. Lengths include the report id byte. Nothing was sent to the device.",
+        "Declared {name} reports: {}. Lengths include the report id byte. If the device does not react, compare them with the pack.",
         declared.describe(kind)
     ))
 }
 
-/// The same rule for one rendered report, checked right before it is written.
-pub(super) fn check_packet(
-    pack: &Pack,
-    kind: WriteKind,
-    bytes: &[u8],
-    declared: &Declared,
-) -> Result<()> {
-    let id = bytes.first().copied().unwrap_or(0);
-    if declared.allows(kind, id, bytes.len()) {
-        return Ok(());
-    }
-    Err(undeclared(pack, "packet", kind, id, bytes.len(), declared))
-}
-
-/// Check that `pack` may drive the connected device `h`: it matches, and it declares every
-/// report the pack can send. Opens the interface to read its report descriptor, and sends
+/// Check whether the connected device `h` matches `pack` and declares every report the pack
+/// can send. Opens the interface to read its report descriptor, and sends
 /// nothing.
 pub fn check_candidate(pack: &Pack, h: &HidCandidate) -> Result<()> {
     let (index, iface) = pack.find(h).ok_or_else(|| {

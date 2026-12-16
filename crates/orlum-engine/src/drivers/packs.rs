@@ -3,8 +3,8 @@
 //! `packs.*`: try a protocol pack while the daemon runs, then keep it or let it go (openspec
 //! change add-runtime-device-packs, design D3, D4).
 //!
-//! A trial lives in memory only. It ends after [`TRIAL`], on `packs.remove`, when the daemon
-//! stops, or when the device fails [`WRITE_STRIKES`] writes in a row.
+//! A trial lives in memory only. It ends after [`TRIAL`], on `packs.remove`, or when the
+//! daemon stops.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -27,8 +27,6 @@ use crate::persist::atomic_write;
 
 /// How long a pack runs without `packs.keep`.
 pub(super) const TRIAL: Duration = Duration::from_secs(600);
-/// Failed writes in a row that end a trial.
-pub(super) const WRITE_STRIKES: u32 = 3;
 /// Largest pack text accepted. The biggest repository pack is far below it.
 const MAX_PACK_TEXT: usize = 256 * 1024;
 
@@ -46,6 +44,8 @@ struct Wanted {
     devices: Vec<HidCandidate>,
     /// Switched-off drivers that know one of them.
     switched_off: Vec<&'static str>,
+    /// Untested drivers, on by default, that the pack takes one of them from.
+    replaced: Vec<&'static str>,
 }
 
 impl Engine {
@@ -156,9 +156,18 @@ impl Engine {
             }));
         }
         let wanted = self.wanted_devices(bus, &new, running.as_deref())?;
-        for h in &wanted.devices {
-            pack::check_candidate(&new, h)?;
-        }
+        // The length in a descriptor is often not what the vendor's own app sends, so this is a
+        // hint for whoever writes the pack and not a reason to refuse it.
+        let mut warnings: Vec<Warning> = wanted
+            .devices
+            .iter()
+            .filter_map(|h| pack::check_candidate(&new, h).err())
+            .map(|e| Warning {
+                code: "undeclared_report".to_owned(),
+                message: e.message().to_owned(),
+                hint: e.hint().map(str::to_owned),
+            })
+            .collect();
 
         let id = new.id.clone();
         let hash = new.hash.clone();
@@ -191,17 +200,20 @@ impl Engine {
         );
         self.start_trial_timer(ends_at, stop);
 
-        let warnings = wanted
-            .switched_off
-            .iter()
-            .map(|driver| Warning {
+        warnings.extend(wanted.switched_off.iter().map(|driver| Warning {
                 code: "driver_switched_off".to_owned(),
                 message: format!("the driver '{driver}' knows this device but is switched off"),
                 hint: Some(format!(
                     "It may work without a new pack: `orlum pack remove {id}`, then `orlum driver enable {driver}`."
                 )),
-            })
-            .collect();
+            }));
+        warnings.extend(wanted.replaced.iter().map(|driver| Warning {
+            code: "driver_replaced".to_owned(),
+            message: format!(
+                "the pack takes the device from the untested driver '{driver}', which returns when the pack is removed"
+            ),
+            hint: None,
+        }));
         Ok(PackResult {
             pack: self.pack_entry(added),
             warnings,
@@ -209,12 +221,13 @@ impl Engine {
     }
 
     /// The connected devices `new` matches. Fails when there is none, or when a driver that
-    /// is on already drives one. `running` is the pack on trial, which `new` replaces.
+    /// is verified or was chosen by the user drives one. `running` is the pack on trial, which `new` replaces.
     fn wanted_devices(&self, bus: &dyn Bus, new: &Pack, running: Option<&str>) -> Result<Wanted> {
         let gate = self.gate.get();
         let mut wanted = Wanted {
             devices: Vec::new(),
             switched_off: Vec::new(),
+            replaced: Vec::new(),
         };
         for cand in bus.scan()? {
             let Some(h) = cand.as_hid() else {
@@ -227,7 +240,7 @@ impl Engine {
                 if running == Some(d.name()) || !d.matches(&cand) {
                     continue;
                 }
-                if gate.allows(*d) {
+                if gate.prefers(*d) {
                     let name = d.name();
                     return Err(Error::already_exists(format!(
                         "device '{}' already works with the driver '{name}'",
@@ -237,8 +250,13 @@ impl Engine {
                         "To try the pack instead, switch that driver off first: `orlum driver disable {name}`. Nothing was sent to the device."
                     )));
                 }
-                if !wanted.switched_off.contains(&d.name()) {
-                    wanted.switched_off.push(d.name());
+                let list = if gate.allows(*d) {
+                    &mut wanted.replaced
+                } else {
+                    &mut wanted.switched_off
+                };
+                if !list.contains(&d.name()) {
+                    list.push(d.name());
                 }
             }
             wanted.devices.push(h.clone());
@@ -455,33 +473,6 @@ impl Engine {
             });
         if let Err(e) = spawned {
             tracing::error!(bus = "hid", driver = "pack", error = %e, "no timer for the trial; it ends with Orlum");
-        }
-    }
-
-    /// Called by a worker after every failed write. A pack on trial that fails
-    /// [`WRITE_STRIKES`] times in a row is taken out, on another thread: this one belongs to
-    /// the device that has to close.
-    pub(crate) fn device_write_failed(&self, driver: &str, in_a_row: u32) {
-        if in_a_row < WRITE_STRIKES || !self.on_trial(driver) {
-            return;
-        }
-        let Some(me) = self.me.upgrade() else {
-            return;
-        };
-        let id = driver.to_owned();
-        let spawned = std::thread::Builder::new()
-            .name("orlum-pack-trial".to_owned())
-            .spawn(move || {
-                let Ok((_, table)) = me.pack_bus() else {
-                    return;
-                };
-                let _changes = lock(&me.driver_changes);
-                if me.on_trial(&id) && !me.is_shutting_down() {
-                    me.end_trial_locked(table, "three writes in a row failed");
-                }
-            });
-        if let Err(e) = spawned {
-            tracing::error!(bus = "hid", driver, error = %e, "could not end the trial of a failing pack");
         }
     }
 }

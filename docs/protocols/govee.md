@@ -1,8 +1,7 @@
 # Govee LAN API
 
-Driver: `govee` (`crates/orlum-drivers/src/net/lights/govee.rs`), experimental, off by
-default. Enable with `[govee] enabled = true` and the driver gate (`[drivers] enable =
-["govee"]`).
+Driver: `govee` (`crates/orlum-drivers/src/net/lights/govee.rs`), experimental. Its
+network search is off by default: set `[govee] enabled = true`.
 
 ## Device identification
 

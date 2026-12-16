@@ -1,6 +1,6 @@
 ---
 name: orlum-add-device
-description: Get a keyboard, mouse, headset, light strip or other RGB device working in Orlum when Orlum does not show or light it yet. Use when the user asks to add or support a device, says a device is missing or "unsupported" in Orlum, wants to turn on an experimental driver, write a protocol pack, or record what a vendor app sends so that support can be built.
+description: Get a keyboard, mouse, headset, light strip or other RGB device working in Orlum when Orlum does not show or light it yet. Use when the user asks to add or support a device, says a device is missing or "unsupported" in Orlum, says an "Experimental" device does not light correctly, wants to write a protocol pack, or record what a vendor app sends so that support can be built.
 ---
 
 # Add a device to Orlum
@@ -35,29 +35,27 @@ its `orlum` block in the second output:
 | `orlum` | Case |
 | --- | --- |
 | `known: true`, `status: "verified"` | It should work already. Read `status` and `hint` in `devices`: asleep, or held by another app. |
-| `known: true`, `status: "experimental"` | The driver exists. If `devices` lists the device as `ok`, it is on already. If it says `unsupported`, the driver is off: go to step 2. |
+| `known: true`, `status: "experimental"` | A driver exists and is on by default, but nobody has confirmed it on this device. Go to step 2. |
 | `known: false` | No driver. Go to step 3. |
-| Not in the list | Ask whether it is plugged in and awake. If it is, it is not a USB HID device. Memory, graphics cards, Hue, WLED and other network lights have their own switches: see "Supported hardware" in Orlum's README. |
+| Not in the list | Ask whether it is plugged in and awake. If it is, it is not a USB HID device. Memory, graphics cards, Hue, WLED and other network lights have their own sections in `config.toml`: see "Supported hardware" in Orlum's README. |
 
 A wireless device can show up under its receiver's name.
 
-## 2. Turn on a driver that exists
+## 2. Test a driver that exists
 
-These drivers were written from protocol notes and never tried on the real device. Ask the user
-whether they want to try it, with the vendor's app closed. If so, they run this in an
-administrator terminal (`orlum driver list` shows the name):
+These drivers were written from protocol notes and never tried on the real device. They are on by
+default, and the app marks their devices "Experimental". With the vendor's app closed, check that
+`devices` lists the device as `ok`, set one plain color, ask the user what they see, and try a
+second color. Go to step 5 with the answer, good or bad.
 
-```sh
-orlum driver enable <driver>
-```
+- `unsupported`: someone switched the driver off. `orlum driver enable <driver>` switches it on
+  (`orlum driver list` shows the name).
+- It misbehaves: `orlum driver disable <driver>` releases the device.
+- It lights wrongly, and you have evidence for other bytes: write a pack (step 4). It takes the
+  device over from the untested driver for the trial.
 
-It works at once, without a restart, and other devices are not interrupted. Some network and
-SDK drivers answer with a `restart_required` warning; its hint says how.
-
-Then run `orlum --json devices` again. When the status is `ok`, set one plain color, ask the
-user what they see, and try a second color. Go to step 5 with the answer, good or bad.
-
-To undo it: `orlum driver disable <driver>`.
+Both commands need an administrator terminal and work at once, without a restart. Some network
+and SDK drivers answer with a `restart_required` warning; its hint says how.
 
 ## 3. No driver: is it a known protocol?
 
@@ -68,19 +66,23 @@ orlum --json pack list --built-in    # built-in packs with every vid:pid they co
 orlum pack show <id>                 # the full text of one
 ```
 
-Look for a pack of the same vendor and kind. Then look for evidence that this model speaks that
-protocol: public protocol notes or source code that name this `vid:pid`, or a capture. The same
-vendor alone is not evidence. If the user says that such notes exist, ask for the link and read
+Look for a pack of the same vendor and kind of device, and for public protocol notes or source
+code that name this `vid:pid`. If the user says that such notes exist, ask for the link and read
 them. From OpenRGB, use only files marked `GPL-2.0-or-later`.
 
-With evidence, write a pack (step 4). Without it, tell the user that it will not work today and
-let them choose:
+- **Notes or a capture for this model:** write a pack (step 4).
+- **Only a sister model has a pack:** you may try its layout unchanged (step 4) when the device has an
+  interface with the same usage page and a report of the same id and length (`support enumerate
+  --vid <vid> --pid <pid>` lists them). Tell the user that it is a guess about the model, not
+  about the bytes, and say so in `notes`. If several packs fit, try one at a time, the newest
+  model first.
+- **Neither:** tell the user that it will not work today and let them choose:
 
-- **Record what the vendor app sends.** This needs USBPcap, a capture driver, and some guided
-  clicking. It is what support can be built from, and its analysis is evidence for a pack.
-- **Send a request without a recording.** Quick, but someone else has to have the device.
+  - **Record what the vendor app sends.** This needs USBPcap, a capture driver, and some guided
+    clicking. It is what support can be built from, and its analysis is evidence for a pack.
+  - **Send a request without a recording.** Quick, but someone else has to have the device.
 
-Both are in `references/device-support.md`. Both end in a redacted bundle that the user reviews
+Both of these are in `references/device-support.md`. Both end in a redacted bundle that the user reviews
 and can send to Orlum's maintainers.
 
 A pack can describe a fixed byte layout with colors and a checksum. A device that needs a
@@ -109,10 +111,10 @@ in, in an administrator terminal:
 orlum pack try <id>.toml
 ```
 
-The pack now runs in memory for ten minutes and then goes away by itself. Orlum refuses it
-before anything is sent when the device does not declare a report it uses, or when a driver
-that is on already drives the device; the error says which. Correct the pack from the evidence
-and try again. Do not change lengths or ids only to get past the check.
+The pack now runs in memory for ten minutes and then goes away by itself. A warning
+`undeclared_report` means that the device does not list a report with that id and length: the
+first thing to look at when nothing lights up. Correct it from the evidence, not by trying
+lengths. Orlum refuses the pack when a verified driver already drives the device.
 
 While it runs:
 

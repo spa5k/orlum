@@ -281,8 +281,8 @@ count outside the zone's range is clamped and `daemon status` shows a `config_in
 
 ## Drivers and protocol packs
 
-Orlum has drivers that nobody has tried on the real device yet. They are off until you switch
-them on.
+Orlum has drivers that nobody has tried on the real device yet. They are on as well; their
+devices are marked `(experimental)` in `orlum devices` (`"experimental": true` with `--json`).
 
 | Command | Effect |
 | --- | --- |
@@ -306,10 +306,10 @@ them on.
 - **Elevation:** against the Windows service, `driver enable|disable` and `pack
   try|keep|remove` need an elevated terminal, otherwise they exit 5 (`permission_denied`, reason
   `not_elevated`) and change nothing.
-- An unknown driver or pack exits 3. `pack try` exits 2 for a pack with a problem (also when it
-  would send a report that the device does not declare), 3 when no connected device matches, and
-  9 when a driver that is on already drives the device or the id is taken. Nothing is sent in any
-  of these cases. See [Try a pack](protocol-packs.md#try-a-pack).
+- An unknown driver or pack exits 3. `pack try` exits 2 for a pack with a problem, 3 when no
+  connected device matches, and 9 when the id is taken, or when a verified driver or one that you
+  switched on by name drives the device. Nothing is sent in any of these cases. See
+  [Try a pack](protocol-packs.md#try-a-pack).
 - `pack try|keep|remove` need the service or `orlumd run`; with `--standalone` they exit 2 or 8.
 
 ```sh
@@ -379,15 +379,12 @@ and the name it was given in the Hue app. `--json` prints the `hue.discover`/`hu
   never reads stdin; Ctrl+C stops it. With `--json`, stdout holds only the envelope.
 - **After pairing** the daemon rescans at once, so the bridge's lights show up in
   `orlum devices` without a restart. Pairing works while `[hue]` is switched off; the
-  result then carries a `hue_disabled` warning that names the lines `config.toml` still needs
+  result then carries a `hue_disabled` warning that names what `config.toml` still needs
   before the lights are controlled:
 
   ```toml
   [hue]
   enabled = true
-
-  [drivers]
-  enable = ["hue"]   # the Hue driver is experimental until it is confirmed on real hardware
   ```
 
   Restart Orlum after editing `config.toml`, or run the command again with
@@ -466,12 +463,13 @@ a normal user program that loads the SDKs, connects to the service, and carries 
 from the service to the vendor app. Bridge devices show up on the `sdk` bus like any other
 device.
 
-Every bridge is experimental and off by default. None has been confirmed against the vendor's
-software yet. To turn one on:
+Every bridge is experimental: none has been confirmed against the vendor's software yet. They do
+nothing until the bridge host runs. To use them:
 
-1. Switch its driver on (`sdk_icue`, `sdk_chroma`, `sdk_logitech`, `sdk_gamesense`, `sdk_aura`
-   or `sdk_mysticlight`) from an elevated terminal with `orlum driver enable sdk_chroma`, and
-   restart Orlum. iCUE and Mystic Light also need a line in `config.toml`:
+1. iCUE and Mystic Light need a line in `config.toml` and a restart. The others need nothing. To
+   keep a bridge out, switch its driver off (`sdk_icue`, `sdk_chroma`, `sdk_logitech`,
+   `sdk_gamesense`, `sdk_aura` or `sdk_mysticlight`) with `orlum driver disable sdk_chroma` from an
+   elevated terminal, and restart Orlum.
 
    ```toml
    # Only iCUE and Mystic Light: the SDK DLL comes with the vendor's SDK download.
@@ -516,11 +514,13 @@ offers.
 | `vendor_software_running` | `devices` | Another RGB application (for example iCUE or SignalRGB) is running |
 | `dynamic_lighting_enabled` | `devices` | Windows Dynamic Lighting is on; the hint names the Windows setting |
 | `conflict_check_failed` | `devices` | The conflict check failed; the device list is still printed |
-| `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is not allowed in `[drivers]`; the hint names the lines to add |
+| `hue_disabled` | `hue pair` | The bridge is paired, but `[hue]` is off or the `hue` driver is switched off in `[drivers]`; the hint names the lines to change |
 | `restart_required` | `driver enable\|disable`, `pack keep\|remove` | Saved, but this driver takes full effect after a restart; the hint says how |
 | `driver_switched_off` | `pack try` | A built-in driver that is off knows this device; try that one first |
+| `driver_replaced` | `pack try` | The pack took the device from an untested built-in driver; `pack remove` gives it back |
+| `undeclared_report` | `pack try` | The pack sends a report that the device does not list, with that id and length; a likely reason when nothing happens |
 | `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
-| `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled but no bridge host is attached; the hint names `orlum bridge run` |
+| `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled by name but no bridge host is attached; the hint names `orlum bridge run` |
 | `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
 
 Warnings never change the exit code. In human mode they are `warning:` lines (plus `hint:`) on
@@ -560,7 +560,7 @@ See [docs/device-support/README.md](device-support/README.md) for the user guide
 
 | Command | Level | Effect |
 | --- | --- | --- |
-| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices with the Orlum driver that matches and its status (`experimental` drivers are off until `orlum driver enable`), or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
+| `support enumerate [<device-id> \| --vid H --pid H]` | 0 Passive | List all USB HID devices with the Orlum driver that matches and its status (`experimental`: never tried on the real device), or dump redacted descriptors, interfaces, collections, and report sizes for one device (OS-cached only; sends nothing) |
 | `support probe [<device> \| --vid H --pid H] [--session S] --read-reports --yes` | 1 Read | Issue read-only HID `GET_FEATURE` / `GET_INPUT` for declared report IDs only, once each, ≤ 10/s; saves `probe.json` |
 | `support session start [<device> \| --vid H --pid H] [--name SLUG]` | 0 Passive | Create a session folder with `session.json` (random per-session redaction salt) and redacted `enumerate.json` |
 | `support session list` | 0 Passive | List local support sessions and their status |

@@ -321,6 +321,8 @@ public record DeviceSummary
     public string? FirmwareVersion { get; init; }
     /// <summary>Non-lighting property descriptors; empty for lighting-only devices.</summary>
     public IReadOnlyList<PropertySpec> Properties { get; init; } = [];
+    /// <summary>Its driver was written from protocol notes and has not been confirmed on real hardware.</summary>
+    public bool Experimental { get; init; }
 }
 
 /// <summary>Hardware mode parameter ranges (<c>ModeParams</c>).</summary>

@@ -1,8 +1,7 @@
 # Yeelight Inter-Operation protocol
 
-Driver: `yeelight` (`crates/orlum-drivers/src/net/lights/yeelight.rs`), experimental,
-off by default. Enable with `[yeelight] enabled = true` and the driver gate (`[drivers]
-enable = ["yeelight"]`).
+Driver: `yeelight` (`crates/orlum-drivers/src/net/lights/yeelight.rs`), experimental. Its
+network search is off by default: set `[yeelight] enabled = true`.
 
 ## Device identification
 

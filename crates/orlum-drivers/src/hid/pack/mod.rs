@@ -640,19 +640,6 @@ fn open_hid(
             None
         }
     };
-    // A user pack sends only what the interface declares (runtime-device-packs D4). Checked
-    // before the first byte, and again for every report.
-    let declared = if pack.user {
-        let mut declared = Declared::of_interface(iface);
-        if let Some(d) = &descriptor {
-            declared = declared.with_descriptor(d);
-        }
-        check_declared(pack, index, &declared)
-            .map_err(|e| e.with_reason(orlum_core::reason::UNSUPPORTED))?;
-        Some(declared)
-    } else {
-        None
-    };
     let meta = device::DeviceMeta {
         id: h.id.clone(),
         location: format!("HID: {}", h.location),
@@ -665,9 +652,6 @@ fn open_hid(
                 .map(|r| (r.id, 1 + r.byte_len()))
                 .collect(),
         );
-    }
-    if let Some(declared) = declared {
-        dev = dev.restricted_to(declared);
     }
     tracing::info!(
         device_id = %h.id,

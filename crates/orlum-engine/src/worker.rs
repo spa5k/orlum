@@ -166,6 +166,8 @@ pub(crate) struct WorkerShared {
     detected_kind: OnceLock<DeviceKind>,
     /// How the device was claimed when it was published (add-runtime-device-packs D1).
     claim: OnceLock<ClaimId>,
+    /// The driver, or a part of the device, is untested.
+    experimental: AtomicBool,
     /// Set when the worker has closed the device and returned.
     closed: Mutex<bool>,
     closed_cv: Condvar,
@@ -219,6 +221,7 @@ impl WorkerShared {
             link_error: Mutex::new(None),
             detected_kind: OnceLock::new(),
             claim: OnceLock::new(),
+            experimental: AtomicBool::new(false),
             closed: Mutex::new(false),
             closed_cv: Condvar::new(),
         });
@@ -228,6 +231,15 @@ impl WorkerShared {
     /// Record the kind the detector knows without opening the device.
     pub(crate) fn set_detected_kind(&self, kind: DeviceKind) {
         let _ = self.detected_kind.set(kind);
+    }
+
+    /// Mark the device as driven by untested code.
+    pub(crate) fn set_experimental(&self, yes: bool) {
+        self.experimental.store(yes, Ordering::SeqCst);
+    }
+
+    pub(crate) fn is_experimental(&self) -> bool {
+        self.experimental.load(Ordering::SeqCst)
     }
 
     pub(crate) fn set_claim(&self, claim: ClaimId) {
@@ -362,7 +374,10 @@ impl WorkerShared {
     }
 
     pub(crate) fn summary(&self) -> DeviceSummary {
-        DeviceSummary::from_info(&self.info(), &self.status())
+        DeviceSummary {
+            experimental: self.is_experimental(),
+            ..DeviceSummary::from_info(&self.info(), &self.status())
+        }
     }
 
     fn set_info(&self, info: DeviceInfo) {
@@ -770,8 +785,6 @@ pub(crate) struct Worker {
     read_failures: u32,
     /// The current `error` status was set by failed reads (cleared by the next good read).
     read_error: bool,
-    /// Consecutive failed writes.
-    write_failures: u32,
 }
 
 /// Run the worker loop on the current thread until it is stopped.
@@ -817,7 +830,6 @@ impl Worker {
             last_volatile_emit: None,
             read_failures: 0,
             read_error: false,
-            write_failures: 0,
             dev,
         }
     }
@@ -1240,7 +1252,6 @@ impl Worker {
             Ok(()) => {
                 self.dirty = false;
                 self.force = false;
-                self.write_failures = 0;
                 self.shared().mark_applied(self.dirty_seq);
                 if self.recovering {
                     self.recovered();
@@ -1314,7 +1325,6 @@ impl Worker {
         match dev.write_frame(enc.as_frame()) {
             Ok(()) => {
                 self.last_write = Some(Instant::now());
-                self.write_failures = 0;
                 if self.recovering {
                     self.recovered();
                 }
@@ -1362,10 +1372,6 @@ impl Worker {
         }
         self.dirty = self.current.is_some();
         self.next_reopen = Some(Instant::now() + self.backoff.next());
-        self.write_failures = self.write_failures.saturating_add(1);
-        if let Some(engine) = self.ctx.engine.upgrade() {
-            engine.device_write_failed(self.shared().driver, self.write_failures);
-        }
     }
 
     fn try_reopen(&mut self) {

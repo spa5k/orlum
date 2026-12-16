@@ -1659,45 +1659,16 @@ fn all_drivers_are_experimental_and_gated_by_default() {
 }
 
 #[test]
-fn blanket_experimental_does_not_open_smbus_drivers() {
+fn smbus_drivers_follow_the_gate() {
     let (bus, fake) = setup(crowded_ddr4(), amd_host(host::PCI_SUBSYS_ASUS), false);
     let cands = bus.scan().unwrap();
     fake.take_ops();
-    // `[drivers] experimental = true` alone: every smbus candidate stays gated.
-    let gate = DriverGate {
-        experimental: true,
-        ..DriverGate::default()
-    };
-    let bus = WithGate(bus, gate);
     assert!(!cands.is_empty());
+    let bus = WithGate(bus, DriverGate::allow_all());
     for c in &cands {
-        let Some(Claim::Gated(d)) = find_claim(&bus, c) else {
-            panic!("an smbus driver opened under the blanket experimental switch");
-        };
-        assert!(d.requires_enable_by_name());
-        let err = crate::gated_error(d, d.identify(c).as_ref());
-        assert_eq!(
-            err.reason(),
-            Some(orlum_core::reason::EXPERIMENTAL_DISABLED)
-        );
-        assert!(err.hint().unwrap().contains("enabled by name"), "{err:?}");
+        assert!(matches!(find_claim(&bus, c), Some(Claim::Open(_))));
     }
-    let report = crate::detect(&[&bus as &dyn Bus]);
-    assert!(report.devices.is_empty());
-    assert!(fake.ops().is_empty(), "a gated driver touched the bus");
-
-    // Named, it opens; `disable` still wins.
-    let mut gate = DriverGate::allow_all();
-    gate.enable.insert(fury::DRIVER.to_owned());
-    let bus = WithGate(bus.0, gate);
-    assert!(matches!(
-        find_claim(&bus, candidate(&cands, 0x58)),
-        Some(Claim::Open(_))
-    ));
-    assert!(matches!(
-        find_claim(&bus, candidate(&cands, 0x77)),
-        Some(Claim::Gated(_))
-    ));
+    // `disable` wins.
     let mut gate = bus.1.clone();
     gate.disable.insert(fury::DRIVER.to_owned());
     let bus = WithGate(bus.0, gate);
@@ -1705,15 +1676,7 @@ fn blanket_experimental_does_not_open_smbus_drivers() {
         find_claim(&bus, candidate(&cands, 0x58)),
         Some(Claim::Gated(_))
     ));
-
-    // `buses()` gives the smbus bus a gate without the blanket switch (nothing is loaded or
-    // scanned by building it).
-    let mut cfg = DriversConfig::new();
-    cfg.gate.set(DriverGate::allow_all());
-    cfg.smbus = Some(smbus_config(false));
-    let built = crate::buses(&cfg);
-    let smbus = built.iter().find(|b| b.name() == BUS).unwrap();
-    assert!(!smbus.gate().experimental);
+    assert!(fake.ops().is_empty(), "a claim touches nothing");
 }
 
 #[test]

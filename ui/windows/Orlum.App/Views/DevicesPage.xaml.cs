@@ -169,12 +169,13 @@ public sealed partial class DevicesPage : ShellPage
     {
         var entry = new Entry();
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(entry.Experimental);
         right.Children.Add(entry.Problem);
         right.Children.Add(entry.BatteryIcon);
         right.Children.Add(entry.BatteryText);
         ThemeBrushes.Bind(entry.Problem, IconElement.ForegroundProperty, Res.Brush.Warn);
         ThemeBrushes.Bind(entry.BatteryText, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        foreach (var part in new FrameworkElement[] { entry.Problem, entry.BatteryIcon, entry.BatteryText })
+        foreach (var part in new FrameworkElement[] { entry.Experimental, entry.Problem, entry.BatteryIcon, entry.BatteryText })
         {
             AutomationProperties.SetAccessibilityView(part, AccessibilityView.Raw);
         }
@@ -202,6 +203,7 @@ public sealed partial class DevicesPage : ShellPage
 
         SetIfChanged(entry.Row, SettingsCard.HeaderProperty, name);
         SetIfChanged(entry.Row, SettingsCard.DescriptionProperty, words.Line);
+        entry.Experimental.Visibility = d.Summary.Experimental ? Visibility.Visible : Visibility.Collapsed;
         entry.Problem.Visibility = words.Tone == DeviceRowTone.Problem ? Visibility.Visible : Visibility.Collapsed;
         // Resting devices are drawn a little quieter, like a paired device that isn't connected in Windows.
         entry.Picture.Opacity = words.Tone == DeviceRowTone.Resting ? 0.55 : 1;
@@ -212,6 +214,10 @@ public sealed partial class DevicesPage : ShellPage
         var showBattery = reading is not null && words.Tone != DeviceRowTone.Problem;
         entry.BatteryIcon.Visibility = entry.BatteryText.Visibility = showBattery ? Visibility.Visible : Visibility.Collapsed;
         var help = words.Line ?? "";
+        if (d.Summary.Experimental)
+        {
+            help = help.Length == 0 ? DeviceListWording.ExperimentalLabel : $"{DeviceListWording.ExperimentalLabel}. {help}";
+        }
         if (showBattery)
         {
             entry.BatteryIcon.Glyph = DeviceHeader.BatteryGlyph(battery!.NumberValue, charging);
@@ -221,7 +227,7 @@ public sealed partial class DevicesPage : ShellPage
             var said = charging ? $"Battery {reading}, charging" : $"Battery {reading}";
             help = help.Length == 0 ? said : $"{help}. {said}";
         }
-        // The battery isn't in the description, so screen readers hear it from the card's help text.
+        // The label and the battery aren't in the description, so screen readers hear it from the card's help text.
         AutomationProperties.SetHelpText(entry.Row, help);
         LoadPictureAsync(entry).SafeFireAndForget("Loading a device picture");
     }
@@ -346,6 +352,13 @@ public sealed partial class DevicesPage : ShellPage
         public int Count { get; set; } = 1;
         public string? PictureKey { get; set; }
         public ImageIcon Picture { get; } = new() { Width = PictureWidth, Height = PictureHeight };
+        public StatusPill Experimental { get; } = new()
+        {
+            Text = DeviceListWording.ExperimentalLabel,
+            ShowDot = false,
+            Visibility = Visibility.Collapsed,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         public FontIcon Problem { get; } = new() { Glyph = Glyphs.Warning, FontSize = 16, Visibility = Visibility.Collapsed };
         public FontIcon BatteryIcon { get; } = new() { FontSize = 16, Visibility = Visibility.Collapsed };
         public TextBlock BatteryText { get; } = new() { VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
