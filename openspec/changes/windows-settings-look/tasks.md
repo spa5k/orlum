@@ -25,4 +25,4 @@
 - [x] 3.1 Re-capture and re-rate every page; each at least 9 out of 10.
 - [ ] 3.2 Keyboard and screen reader pass over the new pages.
 - [x] 3.3 Update the screenshots and UI text in `docs/` and `README.md`.
-- [ ] 3.4 App build without warnings, all app tests and the repository checks.
+- [x] 3.4 App build without warnings, all app tests and the repository checks.
