@@ -459,7 +459,7 @@ public sealed partial class SystemHealthPage : ShellPage
         Sections.Children.Add(BuildFacts(readings));
         var chart = BuildChartCard();
         var list = BuildList(readings);
-        var layout = DevicePage.SideBySide(chart, list);
+        var layout = UiFactory.SideBySide(chart, list);
         Sections.Children.Add(layout);
         PageLayout.RegisterSection("readings", "Last 10 minutes", chart);
         PageLayout.RegisterSection("temperatures", "Temperatures", list);
@@ -493,7 +493,7 @@ public sealed partial class SystemHealthPage : ShellPage
 
         void Add(string label, Func<(string Value, string Note)> read)
         {
-            var (block, value, note) = DevicePage.Fact(label);
+            var (block, value, note) = UiFactory.Fact(label);
             _factUpdates.Add(() =>
             {
                 (value.Text, note.Text) = read();
@@ -539,7 +539,7 @@ public sealed partial class SystemHealthPage : ShellPage
         }
         _summaryDot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAccessibilityView(_summaryDot, AccessibilityView.Raw);
-        _summaryText = new TextBlock { Style = DevicePage.S("LsBodyTextStyle"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        _summaryText = new TextBlock { Style = UiFactory.S("LsBodyTextStyle"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         ThemeBrushes.Bind(_summaryText, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         line.Children.Add(_summaryDot);
@@ -555,7 +555,7 @@ public sealed partial class SystemHealthPage : ShellPage
             VerticalScrollMode = ScrollMode.Disabled,
         });
         panel.Children.Add(line);
-        var card = DevicePage.Surface(panel, new Thickness(28, 22, 28, 22));
+        var card = UiFactory.Surface(panel, new Thickness(28, 22, 28, 22));
         AutomationProperties.SetName(card, "System health summary");
         return card;
     }
@@ -566,9 +566,9 @@ public sealed partial class SystemHealthPage : ShellPage
 
     private Border BuildChartCard()
     {
-        _chartTitle = new TextBlock { Style = DevicePage.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
+        _chartTitle = new TextBlock { Style = UiFactory.S("LsBodyStrongTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetHeadingLevel(_chartTitle, AutomationHeadingLevel.Level2);
-        var span = new TextBlock { Text = "Last 10 minutes", Style = DevicePage.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        var span = new TextBlock { Text = "Last 10 minutes", Style = UiFactory.S("LsCaptionTextStyle"), VerticalAlignment = VerticalAlignment.Center };
         ThemeBrushes.Bind(span, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -577,14 +577,14 @@ public sealed partial class SystemHealthPage : ShellPage
         Grid.SetColumn(span, 1);
         head.Children.Add(span);
         _chart = new ReadingChart { WindowSeconds = ChartSeconds, Margin = new Thickness(0, 12, 0, 0) };
-        _chartNote = new TextBlock { Style = DevicePage.S("LsCaptionTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        _chartNote = new TextBlock { Style = UiFactory.S("LsCaptionTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         ThemeBrushes.Bind(_chartNote, TextBlock.ForegroundProperty, "LsTextSecondaryBrush");
         AutomationProperties.SetAccessibilityView(_chartNote, AccessibilityView.Raw);
         var panel = new StackPanel();
         panel.Children.Add(head);
         panel.Children.Add(_chart);
         panel.Children.Add(_chartNote);
-        var card = DevicePage.Surface(panel, new Thickness(20, 16, 20, 16));
+        var card = UiFactory.Surface(panel, new Thickness(20, 16, 20, 16));
         AutomationProperties.SetName(card, "Last 10 minutes");
         return card;
     }
@@ -599,14 +599,14 @@ public sealed partial class SystemHealthPage : ShellPage
             var name = new TextBlock
             {
                 Text = ShortTitle(desc),
-                Style = DevicePage.S("LsCaptionTextStyle"),
+                Style = UiFactory.S("LsCaptionTextStyle"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             var line = new Polyline { StrokeThickness = 1.6, StrokeLineJoin = PenLineJoin.Round, Width = SparkWidth, Height = SparkHeight, VerticalAlignment = VerticalAlignment.Center };
             ThemeBrushes.Bind(line, Shape.StrokeProperty, "LsAccentTextBrush");
             AutomationProperties.SetAccessibilityView(line, AccessibilityView.Raw);
-            var value = new TextBlock { Style = DevicePage.S("LsBodyStrongTextStyle"), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var value = new TextBlock { Style = UiFactory.S("LsBodyStrongTextStyle"), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var grid = new Grid { ColumnSpacing = 10 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -632,7 +632,7 @@ public sealed partial class SystemHealthPage : ShellPage
             list.Children.Add(button);
             _rows.Add(new HealthRow { Descriptor = desc, Root = button, Value = value, Line = line });
         }
-        var card = DevicePage.Surface(list, new Thickness(6));
+        var card = UiFactory.Surface(list, new Thickness(6));
         AutomationProperties.SetName(card, "All readings");
         return card;
     }

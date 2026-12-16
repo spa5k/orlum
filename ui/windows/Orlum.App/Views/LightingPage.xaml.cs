@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using Orlum.App.Controls;
+using Orlum.App.Views.DevicePanels;
 using Orlum.App.Services;
 using Orlum.Client;
 using Microsoft.UI.Xaml;
@@ -37,7 +38,6 @@ public sealed partial class LightingPage : ShellPage
     private const string ColorTile = "color";
     private const string OffTile = "off";
     private const int TileLights = 24;
-    private static readonly TimeSpan ThrottleInterval = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(800);
 
     // Kept for the app session so the page looks the same when the user comes back.
@@ -94,7 +94,7 @@ public sealed partial class LightingPage : ShellPage
     public LightingPage()
     {
         InitializeComponent();
-        _throttle = new LatestWinsThrottle<Func<CancellationToken, Task>>(ThrottleInterval, (work, ct) => work(ct), OnThrottleError);
+        _throttle = UiThrottle.ReportLightsErrors(DispatcherQueue);
         AutomationProperties.SetName(_gallery, "Style");
         AutomationProperties.SetName(_target, "Change the look of");
         AutomationProperties.SetName(_brightness, "Brightness");
@@ -245,21 +245,9 @@ public sealed partial class LightingPage : ShellPage
 
         // Colour: quick colours and a custom colour.
         var colours = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (name, hex) in QuickColours)
+        foreach (var (name, hex) in QuickColours.Wide)
         {
-            var b = new Button
-            {
-                Width = 28,
-                Height = 28,
-                Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(14),
-                Background = new SolidColorBrush(Parse(hex)),
-            };
-            ThemeBrushes.Bind(b, Control.BorderBrushProperty, "LsCardStrokeBrush");
-            AutomationProperties.SetName(b, name);
-            ToolTipService.SetToolTip(b, name);
-            b.Click += (_, _) => OnColorPicked(hex);
-            colours.Children.Add(b);
+            colours.Children.Add(UiFactory.FlatSwatch(name, hex, () => OnColorPicked(hex)));
         }
         var custom = ParamEditor.CreateColorSwatchButton(s_color, OnColorPicked);
         AutomationProperties.SetName(custom, "Pick a colour");
@@ -337,7 +325,7 @@ public sealed partial class LightingPage : ShellPage
         foreach (var e in App.Store.Effects.Where(e => e.Id != EffectPreview.StaticId)
                      .OrderBy(e => Array.IndexOf(order, e.Id) is var i and >= 0 ? i : order.Length))
         {
-            var words = DevicePage.StripEffectWords(e.Id);
+            var words = StripEffects.Words(e.Id);
             yield return new Tile(e.Id, words?.Name ?? e.Name, words?.Caption ?? e.Description, e);
         }
         yield return new Tile(OffTile, "Off", "Lights off", null);
@@ -1017,32 +1005,11 @@ public sealed partial class LightingPage : ShellPage
         App.Shell.Announce(on ? "Lights on" : "Lights off");
     }
 
-    private void OnThrottleError(Exception ex)
-    {
-        if (ex is OrlumException le)
-        {
-            DispatcherQueue.TryEnqueue(() => App.Shell.ShowError("Couldn't change the lights", le));
-        }
-    }
 
     // ------------------------------------------------------------------ helpers
 
     private float Brightness => (float)Math.Clamp(_brightness.Value / 100.0, 0, 1);
 
-    private static readonly (string Name, string Hex)[] QuickColours =
-    [
-        ("Warm white", "#fff1dc"),
-        ("Orange", "#ff7a00"),
-        ("Red", "#ff0000"),
-        ("Pink", "#ff3fa4"),
-        ("Purple", "#8a2be2"),
-        ("Blue", "#1f5bff"),
-        ("Teal", "#00c2c7"),
-        ("Green", "#00d04a"),
-    ];
-
-    private static Color Parse(string hex) =>
-        ColorUtil.TryParseHex(hex, out var r, out var g, out var b) ? Color.FromArgb(255, r, g, b) : Microsoft.UI.Colors.White;
 
 
     private sealed partial class PercentFormatter : Microsoft.UI.Xaml.Data.IValueConverter

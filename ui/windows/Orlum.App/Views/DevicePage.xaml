@@ -4,11 +4,11 @@
 <!--
     Device kind page (task 4.4): Mouse, Keyboard, Headset, Microphone, Graphics card and the generic page for every
     other kind. Built from data (design D5, D6): the catalog picture with callouts and a light preview, then one
-    section per data group the device has, or the shared "can't control this yet" / status notice. The Mouse uses the
-    "Mouse B+C" layout (DevicePage.Mouse.cs): the part chosen on the picture and the settings beside battery and lights. A keyboard
-    whose lights are named after its keys is drawn and painted key by key (DevicePage.Keyboard.cs). The Headset shows
-    its battery, sound and microphone beside the picture, then its settings in tabs (DevicePage.Headset.cs). A light
-    strip is drawn light by light with its effects as tiles (DevicePage.Strip.cs).
+    section per data group the device has, or the shared "can't control this yet" / status notice. The sections come
+    from one panel per device kind (Views/DevicePanels): the Mouse uses the "Mouse B+C" layout (MousePanel); a keyboard
+    whose lights are named after its keys is drawn and painted key by key (KeyboardPanel); the Headset shows its
+    battery, sound and microphone beside the picture, then its settings in tabs (HeadsetPanel); a light strip is drawn
+    light by light with its effects as tiles (StripPanel); a graphics card shows its readings (GpuPanel).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.DevicePage"

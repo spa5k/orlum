@@ -789,8 +789,8 @@ public sealed partial class ScenesPage : ShellPage
     {
         try
         {
-            var name = await AskTextAsync("Save current lighting as a scene", "Saves how all your lights look right now.",
-                "Scene name", "", "Save");
+            var name = await SceneNameDialog.AskAsync(this, "Save current lighting as a scene", "Saves how all your lights look right now.",
+                "", "Save", withHeader: true);
             if (name is null)
             {
                 return;
@@ -858,7 +858,7 @@ public sealed partial class ScenesPage : ShellPage
             return;
         }
         var old = SceneService.DisplayName(scene);
-        var name = await AskTextAsync($"Rename {old}", "The new name shows here, in the sidebar and in the tray menu.", "Scene name", old, "Rename");
+        var name = await SceneNameDialog.AskAsync(this, $"Rename {old}", "The new name shows here, in the sidebar and in the tray menu.", old, "Rename", withHeader: true);
         if (name is null || name == old)
         {
             return;
@@ -1056,41 +1056,13 @@ public sealed partial class ScenesPage : ShellPage
 
     // ------------------------------------------------------------------ dialogs
 
-    private ContentDialog Dialog(string title, object content, string primary) => new()
-    {
-        XamlRoot = XamlRoot,
-        Title = title,
-        Content = content,
-        PrimaryButtonText = primary,
-        CloseButtonText = "Cancel",
-        DefaultButton = ContentDialogButton.Primary,
-        RequestedTheme = ActualTheme,
-    };
+    private ContentDialog Dialog(string title, object content, string primary) => SceneNameDialog.Create(this, title, content, primary);
 
     private async Task<bool> ConfirmAsync(string title, string message, string primary)
     {
         var dialog = Dialog(title, new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }, primary);
         dialog.DefaultButton = ContentDialogButton.Close;
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
-    }
-
-    private async Task<string?> AskTextAsync(string title, string hint, string label, string initial, string primary)
-    {
-        var box = new TextBox { Text = initial, PlaceholderText = "For example: Movie night", MaxLength = 48, Header = label };
-        AutomationProperties.SetName(box, label);
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["LsCaptionTextStyle"] });
-        content.Children.Add(box);
-        var dialog = Dialog(title, content, primary);
-        dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(initial);
-        box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
-        dialog.Opened += (_, _) =>
-        {
-            box.Focus(FocusState.Programmatic);
-            box.SelectAll();
-        };
-        var result = await dialog.ShowAsync();
-        return result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text) ? box.Text.Trim() : null;
     }
 
     private static string IconLabel(string id) => id switch
