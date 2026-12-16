@@ -39,7 +39,6 @@ internal static class Res
     /// <summary>Theme colours.</summary>
     internal static class Color
     {
-        public const string Accent = "OrlumAccentColor";
         public const string LedOff = "OrlumLedOffColor";
     }
 
@@ -60,8 +59,8 @@ internal static class Res
     internal static class Style
     {
         public const string DeviceArtLabel = "OrlumDeviceArtLabelStyle";
-        public const string GalleryTileItem = "OrlumGalleryTileItemStyle";
-        public const string SceneRowItem = "OrlumSceneRowItemStyle";
+        public const string SceneTileItem = "OrlumSceneTileItemStyle";
+        public const string SettingsGroupCardItem = "OrlumSettingsGroupCardItemStyle";
     }
 
     /// <summary>Font families.</summary>

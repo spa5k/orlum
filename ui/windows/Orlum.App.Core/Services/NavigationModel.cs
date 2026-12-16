@@ -4,26 +4,25 @@ using Orlum.Client;
 
 namespace Orlum.App.Services;
 
-/// <summary>Sidebar group an item belongs to (design D2). Groups appear in this order.</summary>
+/// <summary>Where a sidebar item sits.</summary>
 public enum NavGroup
 {
-    /// <summary>Home (top, no header).</summary>
-    Top,
-    /// <summary>Lighting and Scenes, under Home (no header).</summary>
-    Lighting,
-    /// <summary>"Devices": one item per connected device kind.</summary>
-    Devices,
-    /// <summary>"This PC": Cooling &amp; lights, System health.</summary>
-    ThisPc,
-    /// <summary>Footer: Add a device, Settings (the scene switcher sits above them).</summary>
+    /// <summary>The list at the top.</summary>
+    Main,
+    /// <summary>The bottom of the sidebar (Settings).</summary>
     Footer,
 }
 
-/// <summary>Stable keys of the sidebar items and pages. Device kind pages use <see cref="ForKind"/>.</summary>
+/// <summary>
+/// Stable keys of the pages. The sidebar has only the main ones; a device's page (<see cref="ForKind"/>) and Add a
+/// device open from Devices (<see cref="ParentOf"/>).
+/// </summary>
 public static class NavKeys
 {
     public const string Home = "home";
-    public const string Cooling = "cooling";
+    public const string Devices = "devices";
+
+    /// <summary>The System page: processor, memory, graphics card, fans.</summary>
     public const string Health = "health";
     public const string Lighting = "lighting";
     public const string Scenes = "scenes";
@@ -31,13 +30,19 @@ public static class NavKeys
     public const string Settings = "settings";
     public const string Search = "search";
 
-    /// <summary>Prefix of the device kind pages: <c>device:mouse</c>, <c>device:led_strip</c>, …</summary>
+    /// <summary>Prefix of the device pages: <c>device:mouse</c>, <c>device:led_strip</c>, …</summary>
     public const string DevicePrefix = "device:";
 
     public static string ForKind(string kind) => DevicePrefix + kind;
 
     /// <summary>The device kind of a <c>device:&lt;kind&gt;</c> key, or null.</summary>
     public static string? KindOf(string key) => key.StartsWith(DevicePrefix, StringComparison.Ordinal) ? key[DevicePrefix.Length..] : null;
+
+    /// <summary>The page that shows a device of this kind (This PC has the System page).</summary>
+    public static string PageFor(string kind) => kind == DeviceKinds.System ? Health : ForKind(kind);
+
+    /// <summary>The sidebar page a page belongs to: Devices for a device and for Add a device, else itself.</summary>
+    public static string ParentOf(string key) => key == AddDevice || KindOf(key) is not null ? Devices : key;
 }
 
 /// <summary>
@@ -45,7 +50,7 @@ public static class NavKeys
 /// scroll to and focus. This is the parameter every shell page receives in <c>OnNavigatedTo</c>.
 /// </summary>
 /// <param name="Key">Page key (<see cref="NavKeys"/>).</param>
-/// <param name="DeviceId">Device to show on a page that can show several (device kind pages, Cooling &amp; lights).</param>
+/// <param name="DeviceId">Device to show on a page that can show several.</param>
 /// <param name="Section">Section key to scroll to and focus (see <c>PageScaffold.RegisterSection</c>).</param>
 public sealed record NavRequest(string Key, string? DeviceId = null, string? Section = null);
 
@@ -53,75 +58,58 @@ public sealed record NavRequest(string Key, string? DeviceId = null, string? Sec
 public sealed record NavEntry(string Key, string Title, string Glyph, NavGroup Group);
 
 /// <summary>
-/// Pure navigation builder (design D2, task 3.2): which sidebar items exist for the devices the daemon knows, in a
-/// fixed order so items only appear and disappear, never move.
+/// Pure navigation builder: the sidebar (short and fixed, like Windows Settings: devices are listed on the Devices page,
+/// not here) and the plain names, icons and order of the device kinds.
 /// </summary>
 public static class NavigationModel
 {
-    /// <summary>Kinds with a tailored page, in sidebar order.</summary>
-    public static readonly IReadOnlyList<string> TailoredKinds =
-        [DeviceKinds.Mouse, DeviceKinds.Keyboard, DeviceKinds.Headset, DeviceKinds.Microphone, DeviceKinds.Gpu];
+    /// <summary>Kinds with the most to set up, listed first.</summary>
+    public static readonly IReadOnlyList<string> LeadingKinds =
+        [DeviceKinds.Mouse, DeviceKinds.Keyboard, DeviceKinds.Headset, DeviceKinds.Microphone, DeviceKinds.Gpu, DeviceKinds.Motherboard];
 
-    /// <summary>Kinds shown on Cooling &amp; lights instead of a device item.</summary>
-    public static readonly IReadOnlySet<string> CoolingKinds =
-        new HashSet<string>(StringComparer.Ordinal) { DeviceKinds.Motherboard, DeviceKinds.Cooler, DeviceKinds.FanHub };
+    /// <summary>Kinds whose devices share one page and one entry in the device list: a PC has several memory sticks.</summary>
+    public static readonly IReadOnlySet<string> GroupedKinds = new HashSet<string>(StringComparer.Ordinal) { DeviceKinds.Dram };
 
     /// <summary>
-    /// Build the sidebar for devices given as (kind, has zones). Order: Home; Lighting; Scenes; Devices (tailored kinds, then every other
-    /// kind in <see cref="DeviceKinds.All"/> order, then unknown kinds alphabetically); This PC;
-    /// footer. <paramref name="devices"/> may contain offline devices: an item stays until the daemon removes the device.
+    /// Build the sidebar for devices given as (kind, has zones): Home, Devices, Lighting (when some device has lights),
+    /// Scenes, System (when the PC reports itself), and Settings at the bottom.
     /// </summary>
     public static IReadOnlyList<NavEntry> Build(IEnumerable<(string Kind, bool HasZones)> devices)
     {
         var list = devices.ToList();
-        var kinds = list.Select(d => d.Kind).ToHashSet(StringComparer.Ordinal);
-        var entries = new List<NavEntry> { new(NavKeys.Home, "Home", Glyphs.Home, NavGroup.Top) };
-        // Lighting and Scenes act on every device, so they sit with Home above the per-device groups.
+        var entries = new List<NavEntry>
+        {
+            new(NavKeys.Home, "Home", Glyphs.Home, NavGroup.Main),
+            new(NavKeys.Devices, "Devices", Glyphs.Devices, NavGroup.Main),
+        };
         if (list.Any(d => d.HasZones))
         {
-            entries.Add(new(NavKeys.Lighting, "Lighting", Glyphs.Lighting, NavGroup.Lighting));
+            entries.Add(new(NavKeys.Lighting, "Lighting", Glyphs.Lighting, NavGroup.Main));
         }
-        entries.Add(new(NavKeys.Scenes, "Scenes", Glyphs.Scenes, NavGroup.Lighting));
-
-        foreach (var kind in DeviceKindOrder(kinds))
+        entries.Add(new(NavKeys.Scenes, "Scenes", Glyphs.Scenes, NavGroup.Main));
+        if (list.Any(d => d.Kind == DeviceKinds.System))
         {
-            entries.Add(new(NavKeys.ForKind(kind), KindTitle(kind), KindGlyph(kind), NavGroup.Devices));
+            entries.Add(new(NavKeys.Health, "System", Glyphs.System, NavGroup.Main));
         }
-        if (kinds.Overlaps(CoolingKinds))
-        {
-            entries.Add(new(NavKeys.Cooling, "Cooling & lights", Glyphs.Board, NavGroup.ThisPc));
-        }
-        if (kinds.Contains(DeviceKinds.System))
-        {
-            entries.Add(new(NavKeys.Health, "System health", Glyphs.Health, NavGroup.ThisPc));
-        }
-        entries.Add(new(NavKeys.AddDevice, "Add a device", Glyphs.Add, NavGroup.Footer));
         entries.Add(new(NavKeys.Settings, "Settings", Glyphs.Settings, NavGroup.Footer));
         return entries;
     }
 
-    /// <summary>The kinds that get a Devices item, in their fixed order.</summary>
-    public static IEnumerable<string> DeviceKindOrder(IReadOnlySet<string> kinds)
+    /// <summary>
+    /// Position of a kind in lists of devices: <see cref="LeadingKinds"/>, then <see cref="DeviceKinds.All"/> order,
+    /// then unknown kinds. Sort stably by this so devices of one kind keep the daemon's order.
+    /// </summary>
+    public static int KindOrder(string kind)
     {
-        var excluded = new HashSet<string>(CoolingKinds, StringComparer.Ordinal) { DeviceKinds.System };
-        foreach (var k in TailoredKinds)
+        for (var i = 0; i < LeadingKinds.Count; i++)
         {
-            if (kinds.Contains(k))
+            if (LeadingKinds[i] == kind)
             {
-                yield return k;
+                return i;
             }
         }
-        foreach (var k in DeviceKinds.All)
-        {
-            if (kinds.Contains(k) && !TailoredKinds.Contains(k) && !excluded.Contains(k))
-            {
-                yield return k;
-            }
-        }
-        foreach (var k in kinds.Where(k => !DeviceKinds.All.Contains(k) && !excluded.Contains(k)).Order(StringComparer.Ordinal))
-        {
-            yield return k;
-        }
+        var at = DeviceKinds.All.ToList().IndexOf(kind);
+        return LeadingKinds.Count + (at >= 0 ? at : DeviceKinds.All.Count);
     }
 
     /// <summary>Plain-language name of a device kind, as the sidebar and page titles show it.</summary>
@@ -184,6 +172,8 @@ public static class NavigationModel
 public static class Glyphs
 {
     public const string Home = "";
+    public const string Devices = "";
+    public const string System = "";
     public const string Board = "";
     public const string Health = "";
     public const string Lighting = "";

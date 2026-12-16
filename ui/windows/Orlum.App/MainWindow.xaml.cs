@@ -18,9 +18,8 @@ using Microsoft.UI.Xaml.Navigation;
 namespace Orlum.App;
 
 /// <summary>
-/// The shell (task 3.2): Mica, custom title bar, a navigation pane built from the connected devices (design D2,
-/// <see cref="NavigationModel"/>), the scene switcher (design D3), page messages, and the Disconnected page while
-/// the service is unavailable. Available to pages as <see cref="App.Shell"/>:
+/// The shell: Mica, title bar, a short sidebar (<see cref="NavigationModel"/>) with search on top, page messages, and
+/// the Disconnected page in place of the page while the service is unavailable. Available to pages as <see cref="App.Shell"/>:
 /// <list type="bullet">
 /// <item><see cref="NavigateTo"/>: open a page by key, optionally one device on it and a section.</item>
 /// <item><see cref="ShowMessage"/> / <see cref="ShowError"/> / <see cref="ReportMutation"/>: an InfoBar over the
@@ -32,13 +31,12 @@ namespace Orlum.App;
 public sealed partial class MainWindow : Window
 {
     private const string DevCatalogKey = "dev:catalog";
-    private const string DevCoolingKey = "dev:cooling";
 
     /// <summary>Page type for each page key (device kinds all use <see cref="DevicePage"/>).</summary>
     private static readonly Dictionary<string, Type> PagesByKey = new()
     {
         [NavKeys.Home] = typeof(HomePage),
-        [NavKeys.Cooling] = typeof(CoolingLightsPage),
+        [NavKeys.Devices] = typeof(DevicesPage),
         [NavKeys.Health] = typeof(SystemHealthPage),
         [NavKeys.Lighting] = typeof(LightingPage),
         [NavKeys.Scenes] = typeof(ScenesPage),
@@ -50,6 +48,7 @@ public sealed partial class MainWindow : Window
     private readonly HashSet<DeviceItem> _watchedDevices = [];
     private bool _syncingSelection;
     private bool _wasConnected;
+    private bool _closed;
 
     public MainWindow()
     {
@@ -62,9 +61,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 800));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            // Design D11: usable down to 960 × 640.
-            presenter.PreferredMinimumWidth = 960;
-            presenter.PreferredMinimumHeight = 640;
+            // Cards wrap and the sidebar folds away, so half a small screen is enough.
+            presenter.PreferredMinimumWidth = 640;
+            presenter.PreferredMinimumHeight = 480;
         }
         AppWindow.Closing += (sender, args) => App.Current.OnMainWindowClosing(sender, args);
         AppWindow.Changed += (_, args) =>
@@ -74,6 +73,8 @@ public sealed partial class MainWindow : Window
                 UpdateWindowVisible();
             }
         };
+        // After Close the window still raises Activated (deactivated), but its AppWindow is gone and throws.
+        Closed += (_, _) => _closed = true;
         VisibilityChanged += (_, _) => UpdateWindowVisible();
         Activated += (_, _) => UpdateWindowVisible();
 
@@ -103,15 +104,29 @@ public sealed partial class MainWindow : Window
     public string? InstanceText => App.Connection.Instance is { } i ? $"instance: {i}" : null;
 
     /// <summary>Ask for a name and save the current lighting as a scene.</summary>
-    public void SaveCurrentAsScene() => SceneSwitcher.SaveCurrentAsScene();
+    public async void SaveCurrentAsScene()
+    {
+        try
+        {
+            if (await Controls.SceneNameDialog.SaveCurrentAsync(RootGrid) is { } saved
+                && App.Store.Profiles.FirstOrDefault(p => p.Name == saved) is var scene)
+            {
+                Announce(scene is null ? "Scene saved" : $"Saved scene {SceneService.DisplayName(scene)}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Saving the current scene", ex);
+        }
+    }
 
     /// <summary>The page currently shown (null before the first navigation).</summary>
     public Page? CurrentPage => ContentFrame.Content as Page;
 
-    /// <summary>The navigation pane's search box (task 4.11 wires it up).</summary>
+    /// <summary>The search box at the top of the sidebar.</summary>
     public AutoSuggestBox Search => SearchBox;
 
-    /// <summary>The sidebar items that exist right now (search indexes them, task 4.11).</summary>
+    /// <summary>The sidebar items that exist right now (search indexes them).</summary>
     public IReadOnlyList<NavEntry> CurrentEntries { get; private set; } = [];
 
     // ------------------------------------------------------------------ navigation
@@ -140,17 +155,9 @@ public sealed partial class MainWindow : Window
         return ContentFrame.Navigate(type, request, transition);
     }
 
-    /// <summary>Open the page that shows <paramref name="device"/> (its kind page, Cooling &amp; lights or System health).</summary>
-    public bool OpenDevice(DeviceItem device, string? section = null)
-    {
-        var key = device.Kind switch
-        {
-            _ when NavigationModel.CoolingKinds.Contains(device.Kind) => NavKeys.Cooling,
-            DeviceKinds.System => NavKeys.Health,
-            _ => NavKeys.ForKind(device.Kind),
-        };
-        return NavigateTo(new NavRequest(key, device.Id, section));
-    }
+    /// <summary>Open the page that shows <paramref name="device"/> (its own page, or System for this PC).</summary>
+    public bool OpenDevice(DeviceItem device, string? section = null) =>
+        NavigateTo(new NavRequest(NavKeys.PageFor(device.Kind), device.Id, section));
 
     private static Type? PageTypeFor(string key)
     {
@@ -166,10 +173,6 @@ public sealed partial class MainWindow : Window
         {
             return typeof(CatalogTestPage);
         }
-        if (key == DevCoolingKey)
-        {
-            return typeof(CoolingLightsPage);
-        }
         return null;
     }
 
@@ -179,15 +182,17 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        if (key == DevCoolingKey)
-        {
-            // Developer item: Cooling & lights for the first lighting device (virtual daemons have no motherboard).
-            var dev = App.Store.Devices.FirstOrDefault(d => d.Zones.Count > 0 && d.Kind == DeviceKinds.LedStrip)
-                ?? App.Store.Devices.FirstOrDefault(d => d.Zones.Count > 0);
-            NavigateTo(new NavRequest(DevCoolingKey, dev?.Id));
-            return;
-        }
         NavigateTo(new NavRequest(key));
+    }
+
+    /// <summary>The selected item again: from a device's page, "Devices" goes back to the list.</summary>
+    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is NavigationViewItem { Tag: string key }
+            && ContentFrame.Content is ShellPage page && page.Request.Key != key && NavKeys.ParentOf(page.Request.Key) == key)
+        {
+            NavigateTo(new NavRequest(key));
+        }
     }
 
     private void OnTitleBarBackRequested(TitleBar sender, object args) => App.Navigation.GoBack();
@@ -198,15 +203,16 @@ public sealed partial class MainWindow : Window
     {
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         ClearMessages();
-        SyncSelection();
+        // The page learns its request only after this event.
+        SyncSelection(e.Parameter as NavRequest);
     }
 
-    /// <summary>Select the sidebar item of the current page (without navigating again).</summary>
-    private void SyncSelection()
+    /// <summary>Select the sidebar item the current page belongs to (without navigating again).</summary>
+    private void SyncSelection(NavRequest? request = null)
     {
         string? key = ContentFrame.Content switch
         {
-            ShellPage p => p.Request.Key,
+            ShellPage p => NavKeys.ParentOf((request ?? p.Request).Key),
             CatalogTestPage => DevCatalogKey,
             _ => null,
         };
@@ -219,7 +225,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // ------------------------------------------------------------------ sidebar built from devices (design D2)
+    // ------------------------------------------------------------------ sidebar
 
     private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildNavigation();
 
@@ -250,34 +256,19 @@ public sealed partial class MainWindow : Window
         CurrentEntries = entries;
         var menu = new List<object>();
         var footer = new List<object>();
-        NavGroup? lastGroup = null;
         foreach (var entry in entries)
         {
-            if (entry.Group != lastGroup)
-            {
-                switch (entry.Group)
-                {
-                    case NavGroup.Devices:
-                        menu.Add(Header("hdr:devices", "Devices"));
-                        break;
-                    case NavGroup.ThisPc:
-                        menu.Add(Header("hdr:thispc", "This PC"));
-                        break;
-                }
-                lastGroup = entry.Group;
-            }
-            var item = Item(entry.Key, entry.Title, entry.Glyph);
-            (entry.Group == NavGroup.Footer ? footer : menu).Add(item);
+            (entry.Group == NavGroup.Footer ? footer : menu).Add(Item(entry.Key, entry.Title, entry.Glyph));
         }
 
         if (CatalogTestPage.IsDevEnabled)
         {
-            footer.Insert(0, Item(DevCoolingKey, "Developer: Cooling & lights", ""));
-            footer.Insert(0, Item(DevCatalogKey, "Developer: catalog", ""));
+            footer.Insert(0, Item(DevCatalogKey, "Developer: catalog", "\uE943"));
         }
 
         Reconcile(NavView.MenuItems, menu);
         Reconcile(NavView.FooterMenuItems, footer);
+        PauseSidebar();
         SyncSelection();
     }
 
@@ -319,66 +310,19 @@ public sealed partial class MainWindow : Window
         return item;
     }
 
-    private NavigationViewItemHeader Header(string key, string title)
+    // ------------------------------------------------------------------ narrow windows and shortcuts
+
+    /// <summary>On a narrow window the sidebar hides behind a button in the title bar.</summary>
+    private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) =>
+        AppTitleBar.IsPaneToggleButtonVisible = args.DisplayMode != NavigationViewDisplayMode.Expanded;
+
+    private void OnScenesAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (_items.TryGetValue(key, out var o) && o is NavigationViewItemHeader h)
+        if (App.Connection.IsConnected)
         {
-            return h;
+            // "scenes": the page puts keyboard focus on the scene that is on, so one can be chosen at once.
+            args.Handled = NavigateTo(new NavRequest(NavKeys.Scenes, Section: "scenes"));
         }
-        // The template shows Content through a TextBlock (Text="{TemplateBinding Content}"), so Content stays a string
-        // and the quieter caption look (12 px, secondary) is applied to that TextBlock once the template is up: group
-        // headers should not read as one more item.
-        var header = new NavigationViewItemHeader { Content = title, Margin = new Thickness(0, 6, 0, 0) };
-        header.Loaded += (_, _) =>
-        {
-            if (FindChild<TextBlock>(header, "HeaderText") is { } text)
-            {
-                text.FontSize = 12;
-            }
-        };
-        AutomationProperties.SetHeadingLevel(header, AutomationHeadingLevel.Level2);
-        _items[key] = header;
-        return header;
-    }
-
-    private static T? FindChild<T>(DependencyObject parent, string name) where T : FrameworkElement
-    {
-        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
-            if (child is T t && t.Name == name)
-            {
-                return t;
-            }
-            if (FindChild<T>(child, name) is { } found)
-            {
-                return found;
-            }
-        }
-        return null;
-    }
-
-    // ------------------------------------------------------------------ scene switcher in the pane
-
-    private void OnPaneChanged(NavigationView sender, object args) => UpdateSwitcherCompact();
-
-    private void OnNavDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => UpdateSwitcherCompact();
-
-    private void UpdateSwitcherCompact() =>
-        DispatcherQueue.TryEnqueue(() => SceneSwitcher.IsCompact = !NavView.IsPaneOpen);
-
-    private void OnSceneSwitcherAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (!App.Connection.IsConnected)
-        {
-            return;
-        }
-        args.Handled = true;
-        if (NavView.DisplayMode == NavigationViewDisplayMode.Minimal && !NavView.IsPaneOpen)
-        {
-            NavView.IsPaneOpen = true;
-        }
-        SceneSwitcher.Open();
     }
 
     /// <summary>F6 moves focus between the navigation pane and the page (design D11).</summary>
@@ -491,6 +435,10 @@ public sealed partial class MainWindow : Window
 
     private void UpdateWindowVisible()
     {
+        if (_closed)
+        {
+            return;
+        }
         var minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
         App.SetWindowVisible(AppWindow.IsVisible && !minimized);
     }
@@ -508,13 +456,27 @@ public sealed partial class MainWindow : Window
     private void UpdateConnectionState()
     {
         var c = App.Connection;
-        NavView.Visibility = c.IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        var shown = c.IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        ContentFrame.Visibility = shown;
+        MessagesPanel.Visibility = shown;
         DisconnectedView.Visibility = c.IsConnected ? Visibility.Collapsed : Visibility.Visible;
+        PauseSidebar();
 
         if (c.IsConnected != _wasConnected)
         {
             _wasConnected = c.IsConnected;
             Announce(c.IsConnected ? "Connected to the Orlum service" : "Lost the connection to the Orlum service");
+        }
+    }
+
+    /// <summary>While the service is unavailable the sidebar stays in place, its items and search paused.</summary>
+    private void PauseSidebar()
+    {
+        var enabled = App.Connection.IsConnected;
+        SearchBox.IsEnabled = enabled;
+        foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
+        {
+            item.IsEnabled = enabled;
         }
     }
 

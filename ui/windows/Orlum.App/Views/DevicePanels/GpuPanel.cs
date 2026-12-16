@@ -6,49 +6,38 @@ using Orlum.App.Models;
 using Orlum.App.Services;
 using Orlum.App.Views.Sections;
 using Orlum.Client;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Shapes;
+using Microsoft.UI.Xaml.Automation.Peers;
 
 namespace Orlum.App.Views.DevicePanels;
 
 /// <summary>
-/// The Graphics card page layout (design sample "Graphics card A"): a small picture with temperature, load, memory and
-/// fans in big words beside it and one sentence on what that means, then one 10-minute chart (temperature, load or
-/// memory) and a tile per fan, next to the side panel. Each fan's speed and rpm are one line. Only what the card
-/// reports is shown.
+/// The graphics card page: the card's picture with its temperature and load now, then its fans in one card (that
+/// opens to each fan's speed), its memory, any other reading it reports and, only when it has lights, the lighting.
+/// How readings change over time is on System: a card here links to it. Numbers keep their width and are not
+/// announced as they change.
 /// </summary>
 internal sealed class GpuPanel : DevicePanel
 {
-    private const double WindowSeconds = SensorHistory.RetentionSeconds;
     private const string GpuTemp = "temp.gpu";
     private const string GpuLoad = "load.gpu";
     private const string GpuMemory = "load.gpu_memory";
 
-    /// <summary>The charts offered, in order: id, tab name, axis (min, max, suffix, step).</summary>
-    private static readonly (string Id, string Name, double Min, double Max, string Suffix, double Step)[] Charts =
-    [
-        (GpuTemp, "Temperature", 30, 60, "°", 10),
-        (GpuLoad, "Load", 0, 100, "%", 10),
-        (GpuMemory, "Memory", 0, 20, "%", 10),
-    ];
+    /// <summary>Segoe Fluent Icons "Speed high": the closest it has to a fan.</summary>
+    private const string FanGlyph = "";
 
-    private ReadingChart? _chart;
-    private TextBlock? _chartNote;
-    private DispatcherQueueTimer? _timer;
-    private DeviceSidePanel? _side;
+    private readonly PreviewFrame _frame = new();
+    private DeviceArt? _picture;
 
     public GpuPanel(DevicePanelContext context)
         : base(context)
     {
     }
 
-    public override bool FactsBesidePicture => Built;
-
-    public override double ArtHeight => Built ? 200 : 300;
+    /// <summary>The picture is drawn beside the readings, so the header has none.</summary>
+    public override bool ShowsHeaderPicture => false;
 
     /// <summary>The 3D picture for the card's number of fans: its catalog entry's count, else the fans it reports.</summary>
     public override string? CatalogShape(CatalogDevice catalog) =>
@@ -62,148 +51,199 @@ internal sealed class GpuPanel : DevicePanel
             .Order()
             .ToList();
 
-    private static double? Number(string deviceId, string propertyId) => App.Properties.GetEntry(deviceId, propertyId)?.NumberValue;
+    private static PropertyEntry? Entry(string deviceId, string propertyId) => App.Properties.GetEntry(deviceId, propertyId);
 
     protected override bool Build(DevicePagePlan plan)
     {
         var device = Device;
-        Art.ShowCallouts = false;
-        Context.HeroSide.Content = BuildFacts(device);
+        Context.Stage.Content = BuildHero(device);
 
-        var left = new StackPanel { Spacing = 12 };
-        var charts = Charts.Where(c => App.Properties.GetEntry(device.Id, c.Id) is not null).ToList();
-        if (charts.Count > 0)
-        {
-            var card = BuildChart(charts);
-            left.Children.Add(card);
-            Context.Register("readings", "Last 10 minutes", card);
-        }
+        var group = new SettingsGroup { Margin = new Thickness(0, 16, 0, 0) };
+        AutomationProperties.SetName(group, "Readings");
         var fans = FanNumbers(device.Id);
         if (fans.Count > 0)
         {
-            var section = BuildFans(device, fans);
-            left.Children.Add(section);
-            Context.Register("fans", "Fans", section);
+            var row = BuildFans(device, fans);
+            group.Items.Add(row);
+            Context.Register("fans", "Fans", row);
+        }
+        if (Entry(device.Id, GpuMemory) is { } memory)
+        {
+            var row = BuildMemory(memory);
+            group.Items.Add(row);
+            Context.Register("memory", "Video memory", row);
         }
 
-        // Readings not shown above (another temperature, power, clocks, …) stay available as rows.
-        var shown = new HashSet<string>(Charts.Select(c => c.Id), StringComparer.Ordinal);
-        var more = plan.Sections.Where(s => s.Kind is DeviceSectionKind.Sensors or DeviceSectionKind.Fans)
+        // Any other reading the card reports (power, clocks, …) as a row of its own.
+        var shown = new HashSet<string>(StringComparer.Ordinal) { GpuTemp, GpuLoad, GpuMemory };
+        foreach (var entry in plan.Sections.Where(s => s.Kind is DeviceSectionKind.Sensors or DeviceSectionKind.Fans)
             .SelectMany(s => s.Properties)
             .Where(p => !shown.Contains(p.Id) && !SensorHistory.IsFanRpm(p.Id) && !SensorHistory.IsFanDuty(p.Id))
-            .Select(p => App.Properties.GetEntry(device.Id, p.Id))
-            .OfType<PropertyEntry>()
-            .ToList();
-        if (more.Count > 0)
+            .Select(p => Entry(device.Id, p.Id))
+            .OfType<PropertyEntry>())
         {
-            var rows = Rows("More readings", more);
-            left.Children.Add(rows);
-            Context.Register("more-readings", "More readings", rows);
+            group.Items.Add(PropertySections.Row(entry, Kind, Context.Bindings));
         }
+
+        // How the readings changed: on System, which keeps them (when this PC has that page).
+        if (App.Store.Devices.Any(d => d.Kind == DeviceKinds.System))
+        {
+            group.Items.Add(SettingsRow.Link("Readings over time", "Temperature and load in the last minutes, on System", Glyphs.Health,
+                () => App.Shell.NavigateTo(new NavRequest(NavKeys.Health, Section: "graphics"))));
+        }
+        if (group.Items.Count > 0)
+        {
+            Context.Sections.Children.Add(group);
+        }
+
+        // The rest the card has: lighting first (only when it has lights), then its other settings.
         foreach (var section in plan.Sections.Where(s => s.Kind is not (DeviceSectionKind.Sensors or DeviceSectionKind.Fans or DeviceSectionKind.Battery)))
         {
             if (section.Kind == DeviceSectionKind.Lighting)
             {
-                Context.AddTo(left, new BuiltSection("lighting", "Lighting", Context.CreateLighting().Element));
+                if (device.Zones.Count > 0)
+                {
+                    Context.AddTo(Context.Sections, new BuiltSection("lighting", "Lighting", Context.CreateLighting().Section()));
+                }
                 continue;
             }
             foreach (var built in PropertySections.Build(section, device.Id, Kind, Context.Bindings))
             {
-                Context.AddTo(left, built);
+                Context.AddTo(Context.Sections, built);
             }
         }
-
-        Action? moreLighting = device.Zones.Count > 0 ? () => Context.Layout.BringSectionIntoView("lighting") : null;
-        _side = new DeviceSidePanel(Context, moreLighting, battery: false);
-        Context.Sections.Children.Add(UiFactory.SideBySide(left, _side.Element));
-        UpdateLook();
-
-        _timer = Context.Owner.DispatcherQueue.CreateTimer();
-        _timer.Interval = TimeSpan.FromSeconds(2);
-        _timer.Tick += (_, _) => RefreshChart();
-        _timer.Start();
-        RefreshChart();
         return true;
     }
 
-    public override void UpdateLook() => _side?.Update();
+    // ------------------------------------------------------------------ the picture with temperature and load
 
-    // ------------------------------------------------------------------ beside the picture
-
-    /// <summary>Temperature, load, memory and fans in big words, then what they mean in one sentence.</summary>
-    private StackPanel BuildFacts(DeviceItem device)
+    private FrameworkElement BuildHero(DeviceItem device)
     {
-        var id = device.Id;
-        var facts = new List<FrameworkElement>();
-        var tracked = new List<PropertyEntry>();
-        var updates = new List<Action>();
-
-        void AddFact(string label, string propertyId, Func<double, string> note)
+        _picture = new DeviceArt
         {
-            if (App.Properties.GetEntry(id, propertyId) is not { } entry)
+            Device = Art.Device,
+            ZoneNames = Art.ZoneNames,
+            ArtHeight = 150,
+            ShowCallouts = false,
+            ShowConnectors = false,
+            MaxWidth = 320,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetAccessibilityView(_picture, AccessibilityView.Raw);
+
+        var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 40, VerticalAlignment = VerticalAlignment.Center };
+        var updates = new List<Action>();
+        void AddNumber(string propertyId, string label, Func<double, string> format, Func<double, string> word)
+        {
+            if (Entry(device.Id, propertyId) is not { } entry)
             {
                 return;
             }
-            var (block, value, noteText) = UiFactory.Fact(label);
-            updates.Add(() =>
+            var value = new TextBlock { Style = UiFactory.S(Res.TextStyle.BigNumber) };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
+            var caption = UiFactory.Caption();
+            // A fixed width, so a number or word that changes doesn't move what is beside it.
+            var block = new StackPanel { Width = 170 };
+            block.Children.Add(value);
+            block.Children.Add(caption);
+            numbers.Children.Add(block);
+            void Update()
             {
-                value.Text = entry.Reading ?? "–";
-                noteText.Text = entry.NumberValue is { } v ? note(v) : "";
-                AutomationProperties.SetName(block, $"{label.ToLowerInvariant()} {value.Text}{(noteText.Text.Length > 0 ? $", {noteText.Text.ToLowerInvariant()}" : "")}");
-            });
-            tracked.Add(entry);
-            facts.Add(block);
-        }
-        AddFact("TEMPERATURE", GpuTemp, TempWord);
-        AddFact("LOAD", GpuLoad, LoadWord);
-        AddFact("MEMORY", GpuMemory, _ => "In use");
-
-        var fans = FanNumbers(id);
-        if (fans.Count > 0)
-        {
-            var (block, value, note) = UiFactory.Fact("FANS");
-            updates.Add(() =>
-            {
-                var (spinning, rpm) = FanState(id, fans);
-                value.Text = spinning == 0 ? "Stopped" : string.Create(CultureInfo.CurrentCulture, $"{rpm:N0} rpm");
-                note.Text = fans.Count == 1 ? (spinning == 0 ? "The fan" : "Spinning")
-                    : spinning == 0 || spinning == fans.Count ? $"All {fans.Count} fans" : $"{spinning} of {fans.Count} fans spinning";
-                AutomationProperties.SetName(block, $"Fans {value.Text}, {note.Text.ToLowerInvariant()}");
-            });
-            foreach (var n in fans)
-            {
-                tracked.AddRange(new[] { $"fan.{n}.rpm", $"fan.{n}.duty" }.Select(p => App.Properties.GetEntry(id, p)).OfType<PropertyEntry>());
+                var v = entry.NumberValue;
+                value.Text = v is { } n ? format(n) : "–";
+                caption.Text = v is { } m ? $"{label} · {word(m)}" : label;
             }
-            facts.Add(block);
+            Context.Bindings.Track(entry, Update);
+            updates.Add(Update);
         }
-
-        var factsGrid = new Grid { ColumnSpacing = 36 };
-        for (var i = 0; i < facts.Count; i++)
+        AddNumber(GpuTemp, "Temperature", ReadingWords.Celsius, ReadingWords.Temperature);
+        AddNumber(GpuLoad, "Load", ReadingWords.Percent, ReadingWords.Load);
+        foreach (var u in updates)
         {
-            factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(facts[i], i);
-            factsGrid.Children.Add(facts[i]);
+            u();
         }
 
-        // One sentence: why the numbers are what they are (mostly: why the fans read 0).
-        var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-        var sentence = new TextBlock { Style = UiFactory.S(Res.TextStyle.Body), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        ThemeBrushes.Bind(sentence, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
-        var line = new Grid { ColumnSpacing = 10 };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        line.Children.Add(dot);
-        Grid.SetColumn(sentence, 1);
-        line.Children.Add(sentence);
-        AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
+        var grid = new Grid { ColumnSpacing = 40, RowSpacing = 16 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.Children.Add(_picture);
+        if (numbers.Children.Count > 0)
+        {
+            grid.Children.Add(numbers);
+        }
+        // Side by side when there is room; the numbers under the picture on narrow windows.
+        void Arrange(double width)
+        {
+            var wide = width >= 600;
+            Grid.SetColumn(numbers, wide ? 1 : 0);
+            Grid.SetRow(numbers, wide ? 0 : 1);
+            Grid.SetColumnSpan(_picture, wide ? 1 : 2);
+            Grid.SetColumnSpan(numbers, wide ? 1 : 2);
+            numbers.HorizontalAlignment = wide ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        }
+        grid.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
+        Arrange(800);
+        var card = UiFactory.Surface(grid, new Thickness(24, 20, 32, 20));
+        AutomationProperties.SetName(card, "Temperature and load");
+        return card;
+    }
+
+    public override void RenderPreview(double timeSeconds)
+    {
+        if (_picture is null || Device.Zones.Count == 0)
+        {
+            return;
+        }
+        _frame.Render(Device.Zones, Device.Source, Device.Brightness, timeSeconds);
+        if (ReferenceEquals(_picture.ZoneColors, _frame.ByZone))
+        {
+            _picture.RefreshPreview();
+        }
+        else
+        {
+            _picture.ZoneColors = _frame.ByZone;
+        }
+    }
+
+    // ------------------------------------------------------------------ fans and memory
+
+    /// <summary>All fans in one card ("Resting" when none spins), each fan's speed inside.</summary>
+    private SettingsExpanderRow BuildFans(DeviceItem device, List<int> fans)
+    {
+        var meter = new ReadingMeter();
+        var row = new SettingsExpanderRow { Header = "Fans", Glyph = FanGlyph, Content = meter.Element };
+        var entries = fans.Select(n => (Rpm: Entry(device.Id, $"fan.{n}.rpm"), Duty: Entry(device.Id, $"fan.{n}.duty"))).ToList();
+        var items = new List<object>();
+        var updates = new List<Action>();
+        for (var i = 0; i < fans.Count; i++)
+        {
+            var (rpm, duty) = entries[i];
+            var fanMeter = new ReadingMeter();
+            items.Add(new SettingsRow { Header = $"Fan {fans[i]}", Content = fanMeter.Element });
+            updates.Add(() =>
+            {
+                var r = rpm?.NumberValue;
+                var d = duty?.NumberValue;
+                var text = r is > 0 ? ReadingWords.Rpm(r.Value, CultureInfo.CurrentCulture) : r is 0 || d is 0 ? "Resting" : d is { } dv ? ReadingWords.Percent(dv) : "–";
+                fanMeter.Set(text, d);
+            });
+        }
+        row.Items = items;
         updates.Add(() =>
         {
-            var temp = Number(id, GpuTemp);
-            sentence.Text = GpuSentence(temp, Number(id, GpuLoad), fans.Count > 0 ? FanState(id, fans) : null);
-            line.Visibility = sentence.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            dot.Fill = ThemeBrushes.Resolve(Context.Owner, temp is >= 85 ? Res.Brush.Warn : Res.Brush.Good);
+            var readings = entries.Select(e => (e.Rpm?.NumberValue, e.Duty?.NumberValue)).ToList();
+            var (value, detail) = ReadingWords.Fans(readings, CultureInfo.CurrentCulture);
+            var duties = readings.Select(r => r.Item2).OfType<double>().ToList();
+            meter.Set(value, duties.Count > 0 ? duties.Average() : null);
+            var description = value == "Resting" ? "They start by themselves when the card warms up" : detail;
+            if (row.Description as string != description)
+            {
+                row.Description = description;
+            }
         });
-
         void UpdateAll()
         {
             foreach (var u in updates)
@@ -211,210 +251,32 @@ internal sealed class GpuPanel : DevicePanel
                 u();
             }
         }
-        foreach (var e in tracked.Distinct())
+        foreach (var e in entries.SelectMany(e => new[] { e.Rpm, e.Duty }).OfType<PropertyEntry>())
         {
             Context.Bindings.Track(e, UpdateAll);
         }
         UpdateAll();
-
-        var panel = new StackPanel { Spacing = 20, Margin = new Thickness(0, 8, 0, 8) };
-        if (facts.Count > 0)
-        {
-            panel.Children.Add(factsGrid);
-        }
-        panel.Children.Add(line);
-        return panel;
+        return row;
     }
 
-    internal static string TempWord(double c) => c switch { < 50 => "Cool", < 75 => "Warm", < 88 => "Hot", _ => "Very hot" };
-
-    internal static string LoadWord(double pct) => pct switch { < 10 => "Nearly idle", < 50 => "Light work", < 85 => "Busy", _ => "Working flat out" };
-
-    /// <summary>How many fans spin and their average rpm (from rpm, else from speed when there is no rpm).</summary>
-    private static (int Spinning, double Rpm) FanState(string deviceId, List<int> fans)
+    private SettingsRow BuildMemory(PropertyEntry memory)
     {
-        var spinning = 0;
-        var rpms = new List<double>();
-        foreach (var n in fans)
+        // The width of an expander's chevron at the right, so this meter lines up with the fans' meters.
+        var meter = new ReadingMeter();
+        meter.Element.Margin = new Thickness(0, 0, 28, 0);
+        var row = new SettingsRow { Header = "Video memory", Glyph = NavigationModel.KindGlyph(DeviceKinds.Dram), Content = meter.Element };
+        void Update()
         {
-            var rpm = Number(deviceId, $"fan.{n}.rpm");
-            var duty = Number(deviceId, $"fan.{n}.duty");
-            if (rpm is > 0 || rpm is null && duty is > 0)
+            var v = memory.NumberValue;
+            meter.Set(v is { } n ? ReadingWords.Percent(n) : "–", v);
+            var description = v is { } m ? $"{ReadingWords.MemoryUse(m)} for games and apps" : "Waiting for a reading";
+            if (row.Description as string != description)
             {
-                spinning++;
-                if (rpm is { } r)
-                {
-                    rpms.Add(r);
-                }
+                row.Description = description;
             }
         }
-        return (spinning, rpms.Count > 0 ? Math.Round(rpms.Average() / 10) * 10 : 0);
-    }
-
-    internal static string GpuSentence(double? temp, double? load, (int Spinning, double Rpm)? fans)
-    {
-        if (temp is null && load is null)
-        {
-            return "";
-        }
-        var idle = load is < 10;
-        if (fans is { Spinning: 0 })
-        {
-            return temp is < 60
-                ? $"Quiet and cool. The card is {(idle ? "nearly idle" : "lightly used")}, so its fans are stopped."
-                : "The fans are stopped. They start by themselves when the card needs cooling.";
-        }
-        if (fans is { } f)
-        {
-            var rpm = f.Rpm > 0 ? string.Create(CultureInfo.CurrentCulture, $" at about {f.Rpm:N0} rpm") : "";
-            return temp is >= 85 ? $"Running hot. The fans are working{rpm} to cool it." : $"The fans are cooling the card{rpm}.";
-        }
-        return temp is { } t ? $"{TempWord(t)} and {LoadWord(load ?? 0).ToLowerInvariant()}." : "";
-    }
-
-    // ------------------------------------------------------------------ chart
-
-    private Border BuildChart(List<(string Id, string Name, double Min, double Max, string Suffix, double Step)> charts)
-    {
-        var title = new TextBlock { Text = "Last 10 minutes", Style = UiFactory.S(Res.TextStyle.BodyStrong), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        var picker = new SegmentedControl();
-        foreach (var c in charts)
-        {
-            picker.Items.Add(c.Name);
-        }
-        AutomationProperties.SetName(picker, "Show");
-        var head = new Grid { ColumnSpacing = 12 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(title);
-        Grid.SetColumn(picker, 1);
-        head.Children.Add(picker);
-
-        var chart = new ReadingChart { WindowSeconds = WindowSeconds, Margin = new Thickness(0, 12, 0, 0) };
-        _chart = chart;
-        _chartNote = UiFactory.Caption();
-        _chartNote.TextWrapping = TextWrapping.Wrap;
-        _chartNote.Margin = new Thickness(0, 6, 0, 0);
-
-        void Show(int index)
-        {
-            var c = charts[Math.Clamp(index, 0, charts.Count - 1)];
-            Context.Memory.GpuChartId = c.Id;
-            chart.AccessibleName = $"{c.Name} over the last 10 minutes";
-            chart.ConfigureAxis(c.Min, c.Max, c.Suffix, autoExpandMax: true, autoShrinkMin: true, expandStep: c.Step, hardMax: c.Suffix == "%" ? 100 : 120);
-            RefreshChart();
-        }
-        picker.SelectionChanged += (_, _) =>
-        {
-            if (picker.SelectedIndex >= 0)
-            {
-                Show(picker.SelectedIndex);
-            }
-        };
-        var start = Math.Max(0, charts.FindIndex(c => c.Id == Context.Memory.GpuChartId));
-        picker.SelectedIndex = start;
-        Show(start);
-
-        var panel = new StackPanel();
-        panel.Children.Add(head);
-        panel.Children.Add(chart);
-        panel.Children.Add(_chartNote);
-        var card = UiFactory.Surface(panel, new Thickness(20, 16, 20, 16));
-        AutomationProperties.SetName(card, "Last 10 minutes");
-        return card;
-    }
-
-    private void RefreshChart()
-    {
-        if (_chart is null || _chartNote is null || Context.Memory.GpuChartId is not { } pid)
-        {
-            return;
-        }
-        var entry = App.Properties.GetEntry(Device.Id, pid);
-        var window = SensorHistory.Shared.GetWindow(Device.Id, pid, liveValue: entry?.NumberValue, windowSeconds: WindowSeconds);
-        var name = Charts.First(c => c.Id == pid).Name.ToLowerInvariant();
-        string Format(double v) => pid == GpuTemp ? $"{v:0}°C" : $"{v:0.#}%";
-        string note;
-        if (window.Max is not { } max || window.Current is not { } now)
-        {
-            note = "Waiting for a reading.";
-        }
-        else
-        {
-            // History is kept while Orlum is open; until it has 10 minutes, say how far back it goes.
-            var since = window.Points.Count > 0 ? window.Points[0].OffsetSeconds : 0;
-            var span = since > 30 ? $"in the last {Math.Max(1, (int)Math.Round((WindowSeconds - since) / 60))} min" : "in the last 10 minutes";
-            note = Math.Abs(max - now) < 0.5 ? $"Now {Format(now)}, the highest {span}." : $"Highest {span}: {Format(max)}.";
-        }
-        _chart.Update(window, $"{name} {(window.Current is { } c ? Format(c) : "unknown")}. {note}");
-        _chartNote.Text = note;
-    }
-
-    // ------------------------------------------------------------------ fans
-
-    private StackPanel BuildFans(DeviceItem device, List<int> fans)
-    {
-        var header = new SectionHeader { Title = "Fans", Margin = new Thickness(0, 12, 0, 10) };
-        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
-        var tiles = new List<FrameworkElement>();
-        foreach (var n in fans)
-        {
-            var rpm = App.Properties.GetEntry(device.Id, $"fan.{n}.rpm");
-            var duty = App.Properties.GetEntry(device.Id, $"fan.{n}.duty");
-            var dot = new Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
-            var name = new TextBlock { Text = $"Fan {n}", Style = UiFactory.S(Res.TextStyle.BodyStrong) };
-            var state = UiFactory.Caption();
-            var texts = new StackPanel();
-            texts.Children.Add(name);
-            texts.Children.Add(state);
-            var row = new Grid { ColumnSpacing = 12 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(dot);
-            Grid.SetColumn(texts, 1);
-            row.Children.Add(texts);
-            var tile = UiFactory.Surface(row, new Thickness(16, 12, 16, 12));
-            void Update()
-            {
-                var r = rpm?.NumberValue;
-                var d = duty?.NumberValue;
-                var stopped = r is 0 || r is null && d is 0;
-                var rpmText = r is { } rv ? string.Create(CultureInfo.CurrentCulture, $"{rv:N0} rpm") : null;
-                var dutyText = d is { } dv ? string.Create(CultureInfo.CurrentCulture, $"{dv:0}%") : null;
-                state.Text = stopped ? "Stopped"
-                    : string.Join(" · ", new[] { rpmText, dutyText }.Where(t => t is not null));
-                if (state.Text.Length == 0)
-                {
-                    state.Text = "No reading";
-                }
-                dot.Fill = ThemeBrushes.Resolve(Context.Owner, stopped ? Res.Brush.TextTertiary : Res.Brush.Accent);
-                AutomationProperties.SetName(tile, $"Fan {n}, {state.Text}");
-            }
-            foreach (var e in new[] { rpm, duty }.OfType<PropertyEntry>())
-            {
-                Context.Bindings.Track(e, Update);
-            }
-            Update();
-            tiles.Add(tile);
-        }
-        UiFactory.LayTiles(grid, tiles, width => Math.Min(tiles.Count, width >= 560 ? 3 : width >= 360 ? 2 : 1), 700);
-        var panel = new StackPanel();
-        panel.Children.Add(header);
-        panel.Children.Add(grid);
-        AutomationProperties.SetName(panel, "Fans");
-        return panel;
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _timer?.Stop();
-            _timer = null;
-            _side?.Dispose();
-        }
-        base.Dispose(disposing);
+        Context.Bindings.Track(memory, Update);
+        Update();
+        return row;
     }
 }

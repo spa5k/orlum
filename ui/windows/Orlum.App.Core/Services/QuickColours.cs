@@ -5,7 +5,7 @@ namespace Orlum.App.Services;
 /// <summary>The quick colours offered as swatches across the app, so every page offers the same ones.</summary>
 public static class QuickColours
 {
-    /// <summary>Warm white, the primaries and purple: the device panels, the lighting section and Cooling &amp; lights.</summary>
+    /// <summary>Warm white, the primaries and purple: the lighting settings.</summary>
     public static IReadOnlyList<(string Name, string Hex)> Standard { get; } =
     [
         ("Warm white", "#fff1dc"),

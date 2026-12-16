@@ -2,9 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    System health (task 4.6, design D4, D8, D11): live reading cards for temperatures, loads and fans from the
-    system and gpu devices, each with a 60-second in-memory chart and plain-text accessible alternative. Cards
-    appear only for readings that exist; never shows mock data.
+    System: how this PC is doing in one line, then one card per part (processor, graphics card, memory, fans) with its
+    value now, each opening to a chart of the last minutes. Only readings the PC reports; never made-up data.
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.SystemHealthPage"
@@ -14,8 +13,7 @@
     xmlns:controls="using:Orlum.App.Controls">
     <controls:PageScaffold
         x:Name="PageLayout"
-        Title="System health"
-        Subtitle="This PC">
+        Title="System">
         <StackPanel x:Name="Sections" Spacing="0" />
     </controls:PageScaffold>
 </views:ShellPage>

@@ -332,34 +332,38 @@ public static class DeviceSectionPlanner
             };
             return new(title, message, null, ShowHelpLink: false, badge);
         }
-        return StatusByWord(status, hint);
+        return StatusByWord(status, hint, NavigationModel.KindNoun(kind is { Length: > 0 } ? kind : DeviceKinds.Other));
     }
 
-    private static DeviceStatusPresentation StatusByWord(DeviceStatus status, string? hint) => status switch
+    /// <summary>
+    /// What is wrong and what to do, in plain words. The service's own reason stays in <see cref="DeviceStatusPresentation.Hint"/>
+    /// for the page's Details.
+    /// </summary>
+    private static DeviceStatusPresentation StatusByWord(DeviceStatus status, string? hint, string noun) => status switch
     {
         DeviceStatus.Offline => new(
             "Offline",
-            "This device isn't connected right now.",
+            $"This {noun} isn't connected right now. Plug it in or turn it on, and this page comes back by itself.",
             hint,
             ShowHelpLink: false),
         DeviceStatus.Busy => new(
             "In use by another app",
-            "Another app is controlling this device. Close it to use Orlum.",
+            $"Another app is controlling this {noun}, often the maker's own lighting app. Close that app and Orlum takes over again.",
             hint,
             ShowHelpLink: true),
         DeviceStatus.AccessDenied => new(
             "Permission needed",
-            "Orlum couldn't open this device.",
+            $"Windows didn't let Orlum open this {noun}. Restarting your PC usually fixes this.",
             hint,
             ShowHelpLink: true),
         DeviceStatus.Unsupported => new(
             "Not supported yet",
-            "Orlum can see this device but doesn't support it yet.",
+            $"Orlum can see this {noun} but can't control it yet.",
             hint,
             ShowHelpLink: true),
         _ => new(
-            "Couldn't reach this device",
-            "Something went wrong talking to this device.",
+            "Not responding",
+            $"This {noun} stopped answering Orlum. Unplug it and plug it back in. If that doesn't help, restart your PC.",
             hint,
             ShowHelpLink: true),
     };

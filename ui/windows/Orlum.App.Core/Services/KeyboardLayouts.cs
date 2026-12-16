@@ -305,22 +305,16 @@ public static partial class KeyboardLayouts
         _ => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id),
     };
 
-    // ------------------------------------------------------------------ groups
+    // ------------------------------------------------------------------ quick selections
 
-    private static readonly HashSet<string> NavIds = ["insert", "home", "page up", "delete", "end", "page down", "print screen", "scroll lock", "pause"];
-    private static readonly HashSet<string> ModifierIds = ["left shift", "right shift", "left ctrl", "right ctrl", "left alt", "right alt", "left win", "right win", "fn", "menu", "caps lock", "tab"];
-
-    /// <summary>Selection groups, in the order the page shows them.</summary>
+    /// <summary>The quick selections of the keyboard page, in the order it shows them.</summary>
     public static readonly IReadOnlyList<(string Name, Func<string, bool> Contains)> Groups =
     [
-        ("All keys", _ => true),
-        ("Letters", id => id.Length == 1 && id[0] is >= 'a' and <= 'z'),
-        ("Numbers", id => id.Length == 1 && char.IsAsciiDigit(id[0])),
-        ("F-keys", id => id.Length is 2 or 3 && id[0] == 'f' && char.IsAsciiDigit(id[1])),
+        ("All", _ => true),
         ("WASD", id => id is "w" or "a" or "s" or "d"),
         ("Arrows", id => id is "up" or "down" or "left" or "right"),
-        ("Navigation", NavIds.Contains),
-        ("Modifiers", ModifierIds.Contains),
-        ("Number pad", id => id.StartsWith("numpad ", StringComparison.Ordinal) || id == "num lock"),
+        ("Letters", id => id.Length == 1 && id[0] is >= 'a' and <= 'z'),
+        ("Number row", id => id is "`" or "-" or "=" || (id.Length == 1 && char.IsAsciiDigit(id[0]))),
+        ("Function row", id => id == "esc" || (id.Length is 2 or 3 && id[0] == 'f' && char.IsAsciiDigit(id[1]))),
     ];
 }

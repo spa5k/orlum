@@ -399,6 +399,23 @@ change `redesign-windows-ui` rebuilds `Orlum.App` on it:
 Where the sample differs from the OpenSpec changes (scenes on Home, editable light
 counts, art drawn in code, mock readings, automations, fan curves), the changes win.
 
+#### 11.3c Windows Settings look (current, supersedes the sidebar and page layouts above)
+
+The owner asked for the app to copy Windows 11 Settings, with device pages that differ by
+device. The change `windows-settings-look` does that:
+
+- **Sidebar:** search on top; Home, Devices, Lighting, Scenes, System; Settings at the
+  bottom. Devices is one list, and each device opens under a "Devices › name" title. Add a
+  device is on Devices.
+- **Pages are Windows Settings cards** (Windows Community Toolkit `SettingsCard` and
+  `SettingsExpander`) in the Windows accent colour. One lighting editor is shared by the
+  Lighting page and every device.
+- **Scenes are switched on Home and Scenes**; the sidebar's scene switcher is gone.
+- **Technical details** (device ids, service state, error text) are only under "About this
+  device", "Details" and "Service & diagnostics".
+
+Scenes by name, catalog art, read-only light counts and real data only stay as above.
+
 ### 11.4 Linux UI (`ui/gtk`): gtk4-rs + libadwaita, the same pages, links `orlum-client` directly.
 ### 11.5 macOS UI (`ui/macos`): SwiftUI and a menu-bar extra, with a UniFFI Swift package (XCFramework).
 

@@ -2,7 +2,24 @@
 # Copyright (C) Orlum contributors
 """Run after mouse_render.py: python tools/art/install_mouse_render.py <render dir> assets/devices
 Copy the ray-marched mouse renders into assets/devices/shapes/mouse-<kind>/ and write their device.json."""
-import json, pathlib, shutil, sys
+import json, pathlib, sys
+
+import numpy as np
+from PIL import Image
+
+
+def install(src, dst):
+    """Copy a render, fading the see-through shadow out before the image edge (cut off, it shows as a grey box)."""
+    px = np.asarray(Image.open(src).convert('RGBA')).astype(np.float32)
+    h, w = px.shape[:2]
+    y, x = np.mgrid[0:h, 0:w]
+    to_edge = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) / (0.12 * min(w, h))
+    ramp = np.clip(to_edge, 0, 1)
+    ramp = ramp * ramp * (3 - 2 * ramp)
+    alpha = px[..., 3]
+    px[..., 3] = np.where(alpha < 200, alpha * ramp, alpha)
+    Image.fromarray(np.round(px).astype(np.uint8), 'RGBA').save(dst, optimize=True)
+
 
 RENDER = pathlib.Path(sys.argv[1])
 ASSETS = pathlib.Path(sys.argv[2])
@@ -24,7 +41,7 @@ for kind, tpl in templates.items():
         pngs = {}
         for scale in (1, 2, 4):
             name = f'hero-{theme}-{scale}x.png'
-            shutil.copyfile(RENDER / f'{kind}-{theme}-{scale}x.png', folder / name)
+            install(RENDER / f'{kind}-{theme}-{scale}x.png', folder / name)
             pngs[f'{scale}x'] = name
         variants[theme] = {'png': pngs}
     callouts = []

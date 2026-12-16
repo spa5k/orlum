@@ -8,7 +8,7 @@ namespace Orlum.App.Tests.Core;
 public sealed class NavigationModelTests
 {
     [Fact]
-    public void Build_OrdersTheSidebar()
+    public void Build_HasTheSameShortSidebarHoweverManyDevicesThereAre()
     {
         var entries = NavigationModel.Build(
         [
@@ -16,21 +16,24 @@ public sealed class NavigationModelTests
             (DeviceKinds.Motherboard, true), (DeviceKinds.Mouse, false), (DeviceKinds.Keyboard, false),
         ]);
         Assert.Equal(
-            [
-                NavKeys.Home, NavKeys.Lighting, NavKeys.Scenes,
-                "device:mouse", "device:keyboard", "device:led_strip", "device:zzz",
-                NavKeys.Cooling, NavKeys.Health, NavKeys.AddDevice, NavKeys.Settings,
-            ],
+            [NavKeys.Home, NavKeys.Devices, NavKeys.Lighting, NavKeys.Scenes, NavKeys.Health, NavKeys.Settings],
             entries.Select(e => e.Key));
-        Assert.Equal(NavGroup.Devices, entries.Single(e => e.Key == "device:zzz").Group);
+        Assert.Equal(NavGroup.Footer, entries[^1].Group);
     }
 
     [Fact]
-    public void Build_WithoutLightsOrDevices_KeepsTheFixedItemsOnly()
+    public void Build_LeavesOutLightingAndSystemWhenNothingNeedsThem()
     {
-        var entries = NavigationModel.Build([(DeviceKinds.Headset, false)]);
-        Assert.Equal([NavKeys.Home, NavKeys.Scenes, "device:headset", NavKeys.AddDevice, NavKeys.Settings], entries.Select(e => e.Key));
-        Assert.Equal([NavKeys.Home, NavKeys.Scenes, NavKeys.AddDevice, NavKeys.Settings], NavigationModel.Build([]).Select(e => e.Key));
+        string[] expected = [NavKeys.Home, NavKeys.Devices, NavKeys.Scenes, NavKeys.Settings];
+        Assert.Equal(expected, NavigationModel.Build([(DeviceKinds.Headset, false)]).Select(e => e.Key));
+        Assert.Equal(expected, NavigationModel.Build([]).Select(e => e.Key));
+    }
+
+    [Fact]
+    public void KindOrder_PutsTheMostUsedKindsFirstAndUnknownKindsLast()
+    {
+        string[] kinds = ["zzz", DeviceKinds.Dram, DeviceKinds.Gpu, DeviceKinds.Keyboard, DeviceKinds.Mouse];
+        Assert.Equal([DeviceKinds.Mouse, DeviceKinds.Keyboard, DeviceKinds.Gpu, DeviceKinds.Dram, "zzz"], kinds.OrderBy(NavigationModel.KindOrder));
     }
 
     [Fact]
@@ -38,5 +41,14 @@ public sealed class NavigationModelTests
     {
         Assert.Equal(DeviceKinds.FanHub, NavKeys.KindOf(NavKeys.ForKind(DeviceKinds.FanHub)));
         Assert.Null(NavKeys.KindOf(NavKeys.Settings));
+    }
+
+    [Fact]
+    public void NavKeys_DevicePagesBelongToDevices()
+    {
+        Assert.Equal(NavKeys.Devices, NavKeys.ParentOf(NavKeys.PageFor(DeviceKinds.Mouse)));
+        Assert.Equal(NavKeys.Devices, NavKeys.ParentOf(NavKeys.AddDevice));
+        Assert.Equal(NavKeys.Health, NavKeys.ParentOf(NavKeys.PageFor(DeviceKinds.System)));
+        Assert.Equal(NavKeys.Scenes, NavKeys.ParentOf(NavKeys.Scenes));
     }
 }

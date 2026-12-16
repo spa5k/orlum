@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Home (task 4.1, design D4; layout from design sample "Home A+C"): greeting and status line, "Now showing" (the
-    lights switch, the scene, its colours, change look, save as scene, brightness) beside "Needs attention" (only
-    when something does), then devices beside scenes. Each fact is shown once. Built in code (HomePage.xaml.cs).
+    Home, like Windows Settings' Home: the greeting and one status line, a calm summary of the lights with the switch
+    for all of them, "Needs attention" only when something does, then Lighting (scene, brightness) and the devices as
+    whole-card links. Built in code (HomePage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.HomePage"
@@ -12,7 +12,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
-    <controls:PageScaffold x:Name="PageLayout" ContentMaxWidth="1180">
-        <StackPanel x:Name="Body" Spacing="16" />
+    <controls:PageScaffold x:Name="PageLayout">
+        <StackPanel x:Name="Body" />
     </controls:PageScaffold>
 </views:ShellPage>

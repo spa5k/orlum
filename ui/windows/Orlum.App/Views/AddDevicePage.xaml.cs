@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Orlum contributors
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Globalization;
 using Orlum.App.Controls;
 using Orlum.App.Services;
 using Orlum.Client;
@@ -17,194 +16,149 @@ using Windows.ApplicationModel.DataTransfer;
 namespace Orlum.App.Views;
 
 /// <summary>
-/// Add a device / Help page (task 4.9, design D4): lets the user rescan for devices (<c>devices.rescan</c>),
-/// lists devices Orlum sees but cannot control yet with their hints, shows conflicts from
-/// <c>diagnostics.conflicts</c>, explains what to do when a device is not listed (with copyable
-/// <c>orlum support …</c> commands when the CLI is installed, else a link to the guide — never running any
-/// command itself), and offers plain-language troubleshooting.
+/// Add a device, like Windows Settings' "Add a device": one obvious "Look again" card that shows its progress and its
+/// result, then only what helps. Devices Orlum found but can't control say why and what to do; apps that get in the way
+/// are listed only when there are some; "My device isn't listed" has the things to try, and asking for support keeps
+/// its commands to copy inside an expander. Never runs a command itself.
 /// </summary>
 public sealed partial class AddDevicePage : ShellPage
 {
-    private const double TwoColumnBreakWidth = 640.0;
-
     private static readonly (string Label, string Command)[] SupportCommands =
     [
-        ("1. List connected USB devices (read-only)", "orlum support enumerate"),
-        ("2. Start a support session (use VID and PID from step 1)", "orlum support session start --vid <vid> --pid <pid> --name my-device"),
-        ("3. Build a redacted bundle", "orlum support bundle"),
-        ("4. Inspect every file in the bundle", "orlum support review"),
-        ("5. Approve the bundle after reviewing it", "orlum support review --approve"),
-        ("6. Create a GitHub device-request draft", "orlum support report --template device-request"),
+        ("List the USB devices on this PC", "orlum support enumerate"),
+        ("Start a session for your device, with the numbers from the list", "orlum support session start --vid <vid> --pid <pid> --name my-device"),
+        ("Make a bundle with personal details removed", "orlum support bundle"),
+        ("Check every file in the bundle", "orlum support review"),
+        ("Approve the bundle", "orlum support review --approve"),
+        ("Write a device request to post on GitHub", "orlum support report --template device-request"),
     ];
 
-    private static readonly (string Glyph, string Title, string Body)[] TroubleshootingItems =
-    [
-        (
-            "\uE7F4",
-            "The lights show the wrong colours",
-            "Open Cooling & lights and check the number of lights on each strip. If the count is too high or too low, colours and effects won't line up."
-        ),
-        (
-            "\uE701",
-            "A wireless device keeps dropping out",
-            "Move its receiver closer, ideally to a port on the front of your PC, and check the battery level on the device's page."
-        ),
-        (
-            Glyphs.Warning,
-            "Another app keeps taking over my lights",
-            "Close vendor lighting apps (including in the notification area) and check Windows Dynamic Lighting under Windows Settings."
-        ),
-        (
-            Glyphs.Power,
-            "The lights stay on when I leave",
-            "Turn off the Lights switch on Home, or pick a Lights off scene from the sidebar or notification area."
-        ),
-    ];
+    private readonly SettingsRow _scan = new() { Glyph = Glyphs.Devices };
+    private readonly Button _lookAgain = new() { Content = "Look again", MinWidth = 120 };
+    private readonly ProgressRing _ring = new() { Width = 20, Height = 20, IsActive = false, Visibility = Visibility.Collapsed };
 
-    private readonly HashSet<DeviceItem> _watchedDevices = [];
+    private readonly StackPanel _attention = new() { Visibility = Visibility.Collapsed };
+    private readonly SettingsGroup _attentionList = new();
+    private readonly StackPanel _conflictsSection = new() { Visibility = Visibility.Collapsed };
+    private readonly SettingsGroup _conflictsList = new();
+    private readonly StackPanel _help = new();
+    private readonly SettingsExpanderRow _notListed = new()
+    {
+        Header = "My device isn't listed",
+        Description = "Things to try first",
+        Glyph = Glyphs.Help,
+    };
+    private readonly SettingsExpanderRow _support = new()
+    {
+        Header = "Ask for support for your device",
+        Description = "Collect safe details about it so it can be added. Nothing is sent until you've checked it.",
+        Glyph = "\uE8F2",
+    };
+
+    private readonly HashSet<DeviceItem> _watched = [];
     private ConflictsResult? _conflicts;
     private string? _conflictsError;
-    private bool _conflictsUnsupported;
-    private bool _conflictsLoaded;
-    private bool _isScanning;
-    private bool _isCheckingConflicts;
-    private string? _lastRescanMessage;
-    private int _troubleshootingCols = -1;
+    private bool _scanning;
+    private bool _checking;
+    private DevicesRescanResult? _result;
+    private string _attentionSignature = "";
 
     public AddDevicePage()
     {
         InitializeComponent();
-        ScanGrid.SizeChanged += OnScanGridSizeChanged;
-        TroubleshootingGrid.SizeChanged += (_, e) => LayoutTroubleshooting(e.NewSize.Width);
-        ActualThemeChanged += (_, _) =>
-        {
-            UpdateScanHeader();
-            RebuildConflictsUi();
-            BuildNotListedSteps();
-            BuildTroubleshootingCards();
-        };
-        BuildNotListedSteps();
-        BuildTroubleshootingCards();
+        PageLayout.Breadcrumbs = [Crumb.Devices];
+
+        _lookAgain.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        AutomationProperties.SetName(_lookAgain, "Look again");
+        _lookAgain.Click += (_, _) => RunLookAgainAsync().SafeFireAndForget("Looking for devices");
+        var action = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(_ring, AccessibilityView.Raw);
+        action.Children.Add(_ring);
+        action.Children.Add(_lookAgain);
+        _scan.Content = action;
+        Body.Children.Add(_scan);
+
+        AutomationProperties.SetName(_attentionList, "Found, but Orlum can't control them");
+        _attention.Children.Add(new SectionHeader { Title = "Found, but Orlum can't control them" });
+        _attention.Children.Add(_attentionList);
+        Body.Children.Add(_attention);
+
+        AutomationProperties.SetName(_conflictsList, "Apps that get in the way");
+        _conflictsSection.Children.Add(new SectionHeader { Title = "Apps that get in the way" });
+        _conflictsSection.Children.Add(_conflictsList);
+        Body.Children.Add(_conflictsSection);
+
+        var helpList = new SettingsGroup();
+        AutomationProperties.SetName(helpList, "Help");
+        _notListed.Items = BuildNotListedSteps();
+        _support.Items = BuildSupportSteps();
+        helpList.Items.Add(_notListed);
+        helpList.Items.Add(_support);
+        _help.Children.Add(new SectionHeader { Title = "Help" });
+        _help.Children.Add(helpList);
+        Body.Children.Add(_help);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        PageLayout.RegisterSection("scan", "Look for devices", ScanCard);
-        PageLayout.RegisterSection("uncontrollable", "Needs attention", AttentionSection);
-        PageLayout.RegisterSection("conflicts", "Other apps getting in the way", ConflictsSection);
-        PageLayout.RegisterSection("devices", "Ready to use", ReadySection);
-        PageLayout.RegisterSection("not-listed", "My device isn't listed", NotListedSection);
-        PageLayout.RegisterSection("troubleshooting", "Troubleshooting", TroubleshootingSection);
+        PageLayout.RegisterSection("look-again", "Look again", _scan);
+        PageLayout.RegisterSection("uncontrollable", "Found, but Orlum can't control them", _attention);
+        PageLayout.RegisterSection("conflicts", "Apps that get in the way", _conflictsSection);
+        PageLayout.RegisterSection("not-listed", "My device isn't listed", _notListed);
+        PageLayout.RegisterSection("support", "Ask for support for your device", _support);
+        PageLayout.RegisterSection("troubleshooting", "Help", _help);
 
         App.Store.Devices.CollectionChanged += OnDevicesChanged;
-        App.Store.Refreshed += OnStoreRefreshed;
+        App.Store.Refreshed += OnRefreshed;
         App.Properties.DescriptorsChanged += OnDescriptorsChanged;
         App.Capabilities.Changed += OnCapabilitiesChanged;
 
-        RebuildDeviceLists();
-        LoadConflictsAsync().SafeFireAndForget("LoadConflicts");
+        RebuildAttention();
+        UpdateScan();
+        CheckConflictsAsync().SafeFireAndForget("Checking for other lighting apps");
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
         App.Store.Devices.CollectionChanged -= OnDevicesChanged;
-        App.Store.Refreshed -= OnStoreRefreshed;
+        App.Store.Refreshed -= OnRefreshed;
         App.Properties.DescriptorsChanged -= OnDescriptorsChanged;
         App.Capabilities.Changed -= OnCapabilitiesChanged;
-        DetachWatchedDevices();
+        foreach (var d in _watched)
+        {
+            d.PropertyChanged -= OnDeviceChanged;
+        }
+        _watched.Clear();
     }
 
     public override bool NavigateToSection(string section)
     {
         if (string.Equals(section, "not-listed", StringComparison.OrdinalIgnoreCase))
         {
-            NotListedExpander.IsExpanded = true;
+            _notListed.IsExpanded = true;
+        }
+        else if (string.Equals(section, "support", StringComparison.OrdinalIgnoreCase))
+        {
+            _support.IsExpanded = true;
         }
         return base.NavigateToSection(section);
     }
 
-    // ------------------------------------------------------------------ responsive scan header
+    // ------------------------------------------------------------------ Look again
 
-    private void OnScanGridSizeChanged(object sender, SizeChangedEventArgs e)
+    /// <summary>
+    /// Ask the service to look for devices again, then reload the list. Returns what changed, or null when it failed
+    /// (the error is shown).
+    /// </summary>
+    internal static async Task<DevicesRescanResult?> LookAgainAsync()
     {
-        var stack = e.NewSize.Width < 520;
-        Grid.SetRow(LookAgainButton, stack ? 1 : 0);
-        Grid.SetColumn(LookAgainButton, stack ? 1 : 2);
-        LookAgainButton.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-    }
-
-    // ------------------------------------------------------------------ store events
-
-    private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildDeviceLists();
-
-    private void OnStoreRefreshed(object? sender, EventArgs e)
-    {
-        RebuildDeviceLists();
-        LoadConflictsAsync().SafeFireAndForget("LoadConflicts");
-    }
-
-    private void OnDescriptorsChanged(object? sender, string deviceId) => RebuildDeviceLists();
-
-    private void OnCapabilitiesChanged(object? sender, EventArgs e)
-    {
-        RebuildDeviceLists();
-        LoadConflictsAsync().SafeFireAndForget("LoadConflicts");
-    }
-
-    private void OnWatchedDeviceChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(DeviceItem.Summary))
-        {
-            RebuildDeviceLists();
-        }
-    }
-
-    private void SyncWatchedDevices(IReadOnlyList<DeviceItem> devices)
-    {
-        var current = devices.ToHashSet();
-        foreach (var gone in _watchedDevices.Where(d => !current.Contains(d)).ToList())
-        {
-            gone.PropertyChanged -= OnWatchedDeviceChanged;
-            _watchedDevices.Remove(gone);
-        }
-        foreach (var added in current.Where(d => _watchedDevices.Add(d)))
-        {
-            added.PropertyChanged += OnWatchedDeviceChanged;
-        }
-    }
-
-    private void DetachWatchedDevices()
-    {
-        foreach (var d in _watchedDevices)
-        {
-            d.PropertyChanged -= OnWatchedDeviceChanged;
-        }
-        _watchedDevices.Clear();
-    }
-
-    // ------------------------------------------------------------------ Look again (devices.rescan)
-
-    private async void OnLookAgainClicked(object sender, RoutedEventArgs e)
-    {
-        if (_isScanning)
-        {
-            return;
-        }
-        _isScanning = true;
-        _lastRescanMessage = null;
-        UpdateScanHeader();
-
         try
         {
-            var client = App.Connection.RequireClient();
-            var result = await client.RescanAsync();
+            var result = await App.Connection.RequireClient().RescanAsync();
             await App.Store.RefreshAsync();
-            await LoadConflictsAsync();
-
-            _lastRescanMessage = DescribeRescanResult(result, App.Store.Devices.Count);
-            App.Shell.Announce(_lastRescanMessage);
+            return result;
         }
         catch (OrlumException ex)
         {
@@ -215,732 +169,388 @@ public sealed partial class AddDevicePage : ShellPage
             AppLog.Error("Looking for devices", ex);
             App.Shell.ShowMessage(InfoBarSeverity.Error, "Couldn't look for devices", ex.Message);
         }
-        finally
-        {
-            _isScanning = false;
-            RebuildDeviceLists();
-        }
+        return null;
     }
 
-    private static string DescribeRescanResult(DevicesRescanResult result, int totalDevices)
+    /// <summary>The result of looking again in one sentence.</summary>
+    internal static string Describe(DevicesRescanResult result, int needsHelp = 0) =>
+        DeviceListWording.RescanResult(result.Added.Count, result.Opening.Count, result.Removed.Count, ListedCount(), needsHelp);
+
+    /// <summary>How many entries the Devices list has (memory sticks are one, This PC isn't listed).</summary>
+    private static int ListedCount() => App.Store.Devices.Where(d => d.Kind != DeviceKinds.System)
+        .Select(d => NavigationModel.GroupedKinds.Contains(d.Kind) ? d.Kind : d.Id).Distinct().Count();
+
+    private async Task RunLookAgainAsync()
     {
-        var parts = new List<string>();
-        if (result.Added.Count > 0)
+        if (_scanning)
         {
-            parts.Add(result.Added.Count == 1 ? "found 1 new device" : $"found {result.Added.Count} new devices");
+            return;
         }
-        if (result.Opening.Count > 0)
+        _scanning = true;
+        _result = null;
+        UpdateScan();
+        // A look that ends at once still shows that it happened.
+        var shown = Task.Delay(TimeSpan.FromMilliseconds(900));
+        var result = await LookAgainAsync();
+        await CheckConflictsAsync();
+        await shown;
+        _scanning = false;
+        _result = result;
+        RebuildAttention();
+        UpdateScan();
+        if (result is not null)
         {
-            parts.Add(result.Opening.Count == 1 ? "1 device is still starting up" : $"{result.Opening.Count} devices are still starting up");
+            App.Shell.Announce($"{_scan.Header}. {_scan.Description}");
         }
-        if (result.Removed.Count > 0)
-        {
-            parts.Add(result.Removed.Count == 1 ? "1 device is no longer connected" : $"{result.Removed.Count} devices are no longer connected");
-        }
-        if (parts.Count == 0)
-        {
-            return totalDevices == 0
-                ? "Looked again — no devices were found."
-                : "Looked again — no new devices were found.";
-        }
-        var joined = string.Join(", ", parts);
-        return $"Looked again — {joined}.";
+        _lookAgain.Focus(FocusState.Programmatic);
     }
 
-    // ------------------------------------------------------------------ device lists (attention vs ready)
-
-    private void RebuildDeviceLists()
+    private void UpdateScan()
     {
-        var devices = App.Store.Devices.ToList();
-        SyncWatchedDevices(devices);
-
-        var attention = new List<(DeviceItem Device, DevicePagePlan Plan)>();
-        var ready = new List<DeviceItem>();
-
-        foreach (var d in devices)
+        _lookAgain.IsEnabled = !_scanning && App.Connection.IsConnected;
+        _lookAgain.Content = _scanning ? "Looking…" : "Look again";
+        _ring.IsActive = _scanning;
+        _ring.Visibility = _scanning ? Visibility.Visible : Visibility.Collapsed;
+        if (_scanning)
         {
-            var plan = DeviceSectionPlanner.Plan(
-                d.Summary,
-                App.Capabilities.HasProperties,
-                App.Properties.GetValues(d.Id),
-                App.Properties.GetUnavailable(d.Id));
-
-            // A sleeping wireless device needs no attention.
-            if ((d.Status != DeviceStatus.Ok && !DeviceWording.IsAsleep(d.Status, d.Kind, d.Id))
-                || (d.Status == DeviceStatus.Ok && plan.Mode != DevicePageMode.Controls))
-            {
-                attention.Add((d, plan));
-            }
-            else
-            {
-                ready.Add(d);
-            }
-        }
-
-        AttentionGroup.Items.Clear();
-        foreach (var (d, plan) in attention)
-        {
-            AttentionGroup.Items.Add(BuildAttentionRow(d, plan));
-        }
-        AttentionSection.Visibility = attention.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        ReadyGroup.Items.Clear();
-        foreach (var d in ready)
-        {
-            ReadyGroup.Items.Add(BuildReadyRow(d));
-        }
-        ReadySection.Visibility = ready.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        UpdateScanHeader(devices.Count, attention.Count);
-    }
-
-    private void UpdateScanHeader(int? totalCount = null, int? attentionCount = null)
-    {
-        var total = totalCount ?? App.Store.Devices.Count;
-        var needAttention = attentionCount ?? AttentionGroup.Items.Count;
-
-        LookAgainButton.IsEnabled = !_isScanning && App.Connection.IsConnected;
-        LookAgainButton.Content = _isScanning ? "Looking…" : "Look again";
-        ScanSpinner.IsActive = _isScanning && PreviewTimer.AnimationsEnabled;
-        ScanSpinner.Visibility = _isScanning ? Visibility.Visible : Visibility.Collapsed;
-        ScanStatusIcon.Visibility = _isScanning ? Visibility.Collapsed : Visibility.Visible;
-
-        if (_isScanning)
-        {
-            ScanTitle.Text = "Looking for devices…";
-            ScanSummary.Text = "Checking USB, wireless receivers and the inside of this PC.";
+            _scan.Header = "Looking for devices…";
+            _scan.Description = "Checking USB, wireless receivers and the inside of this PC";
             return;
         }
 
-        var hasConflict = HasActiveConflict();
+        var total = ListedCount();
+        var attention = _attentionList.Items.Count;
+        var notes = new List<string>();
+        if (_result is not null)
+        {
+            notes.Add(Describe(_result, attention));
+        }
         if (total == 0)
         {
-            ScanTitle.Text = "No devices found yet";
-            ScanSummary.Text = _lastRescanMessage ?? "Plug your device in and select \"Look again\".";
-            ScanStatusIcon.Glyph = Glyphs.Info;
-            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, Res.Brush.AccentText);
+            notes.Add("Plug your device in and switch it on, then look again.");
         }
-        else if (needAttention > 0 || hasConflict)
+        else if (attention > 0)
         {
-            ScanTitle.Text = total == 1 ? "Found 1 device" : $"Found {total} devices";
-            var notes = new List<string>();
-            if (_lastRescanMessage is not null)
-            {
-                notes.Add(_lastRescanMessage);
-            }
-            if (needAttention > 0)
-            {
-                notes.Add(needAttention == 1 ? "1 device needs attention below." : $"{needAttention} devices need attention below.");
-            }
-            if (hasConflict)
-            {
-                notes.Add("Another lighting app or Windows setting may be getting in the way.");
-            }
-            ScanSummary.Text = string.Join(" ", notes);
-            ScanStatusIcon.Glyph = Glyphs.Warning;
-            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, Res.Brush.Warn);
+            notes.Add(attention == 1 ? "1 device needs your help below." : $"{attention} devices need your help below.");
         }
-        else
+        if (_conflictsList.Items.Count > 0)
         {
-            ScanTitle.Text = total == 1 ? "Found 1 device" : $"Found {total} devices";
-            ScanSummary.Text = _lastRescanMessage is not null
-                ? $"{_lastRescanMessage} Everything connected is ready to use."
-                : "Everything connected is ready to use.";
-            ScanStatusIcon.Glyph = Glyphs.Check;
-            ScanStatusIcon.Foreground = ThemeBrushes.Resolve(this, Res.Brush.Good);
+            notes.Add("Another app may be in the way.");
+        }
+        else if (total > 0 && attention == 0 && _result is null)
+        {
+            notes.Add("Orlum finds most devices on its own. Plug a new one in, then look again.");
+        }
+        _scan.Header = DeviceListWording.FoundCount(total);
+        _scan.Description = string.Join(" ", notes);
+    }
+
+    // ------------------------------------------------------------------ Found, but can't control
+
+    private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Refresh();
+
+    private void OnRefreshed(object? sender, EventArgs e) => Refresh();
+
+    private void OnDescriptorsChanged(object? sender, string deviceId) => Refresh();
+
+    private void OnCapabilitiesChanged(object? sender, EventArgs e)
+    {
+        Refresh();
+        CheckConflictsAsync().SafeFireAndForget("Checking for other lighting apps");
+    }
+
+    private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DeviceItem.Summary))
+        {
+            Refresh();
         }
     }
 
-    private SettingsRow BuildAttentionRow(DeviceItem d, DevicePagePlan plan)
+    private void Refresh()
     {
-        var isCantControl = d.Status == DeviceStatus.Ok && plan.Mode == DevicePageMode.CantControlYet;
-        var statusText = isCantControl ? "Can't control yet" : DeviceNotice.StatusWords(d.Status, d.Kind, d.Id);
-        var statusKind = isCantControl ? StatusKind.Neutral : DeviceNotice.StatusKindFor(d.Status);
-
-        var pres = plan.EmptyOrStatusState ?? DeviceSectionPlanner.StatusPresentation(d.Status, d.Hint, d.Kind, d.Id);
-        var descParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(d.Vendor) && !d.Name.Contains(d.Vendor, StringComparison.OrdinalIgnoreCase))
+        if (_scanning)
         {
-            descParts.Add(d.Vendor);
+            return; // the result is shown once the scan is over
         }
-        descParts.Add(pres.Message);
-        if (!string.IsNullOrWhiteSpace(d.Hint))
-        {
-            descParts.Add(d.Hint!);
-        }
-
-        var open = new Button { Content = "Open", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(open, $"Open {d.Name}");
-        open.Click += (_, _) => App.Shell.OpenDevice(d);
-
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(new StatusPill { Text = statusText, Kind = statusKind });
-        right.Children.Add(open);
-
-        return new SettingsRow
-        {
-            Header = d.Name,
-            Description = string.Join(" ", descParts),
-            Glyph = NavigationModel.KindGlyph(d.Kind),
-            Content = right,
-            StackBelowWidth = 560,
-        };
+        RebuildAttention();
+        UpdateScan();
     }
 
-    private SettingsRow BuildReadyRow(DeviceItem d)
+    private void RebuildAttention()
     {
-        var kindTitle = NavigationModel.KindTitle(d.Kind);
-        var descParts = new List<string> { kindTitle };
-        if (!string.IsNullOrWhiteSpace(d.Vendor) && !d.Name.Contains(d.Vendor, StringComparison.OrdinalIgnoreCase))
+        var devices = App.Store.Devices.ToList();
+        foreach (var d in devices.Where(d => _watched.Add(d)))
         {
-            descParts.Add(d.Vendor);
-        }
-        if (App.Capabilities.HasProperties
-            && App.Properties.GetEntry(d.Id, PropertyIds.ConnectionType) is { HasValue: true } conn)
-        {
-            descParts.Add(conn.DisplayValue);
+            d.PropertyChanged += OnDeviceChanged;
         }
 
-        var open = new Button { Content = "Open", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(open, $"Open {d.Name}");
-        open.Click += (_, _) => App.Shell.OpenDevice(d);
-
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(new StatusPill { Text = "Ready", Kind = StatusKind.Good });
-        right.Children.Add(open);
-
-        return new SettingsRow
+        var found = new List<(DeviceItem Device, DeviceTrouble Trouble)>();
+        foreach (var d in devices)
         {
-            Header = d.Name,
-            Description = string.Join(" · ", descParts),
-            Glyph = NavigationModel.KindGlyph(d.Kind),
-            Content = right,
-            StackBelowWidth = 520,
-        };
-    }
+            if (DeviceWording.IsAsleep(d.Status, d.Kind, d.Id))
+            {
+                continue; // asleep is fine
+            }
+            if (d.Status != DeviceStatus.Ok)
+            {
+                found.Add((d, DeviceListWording.Trouble(d.Kind, d.Status)));
+                continue;
+            }
+            var plan = DeviceSectionPlanner.Plan(d.Summary, App.Capabilities.HasProperties,
+                App.Properties.GetValues(d.Id), App.Properties.GetUnavailable(d.Id));
+            if (plan.Mode != DevicePageMode.Controls)
+            {
+                found.Add((d, DeviceListWording.Trouble(d.Kind, DeviceStatus.Unsupported)));
+            }
+        }
 
-    // ------------------------------------------------------------------ conflicts (diagnostics.conflicts)
-
-    private void OnCheckConflictsClicked(object sender, RoutedEventArgs e) => LoadConflictsAsync(announce: true).SafeFireAndForget("LoadConflicts");
-
-    private async Task LoadConflictsAsync(bool announce = false)
-    {
-        if (_isCheckingConflicts)
+        // Rebuild only when something changed, so an open expander stays open.
+        var signature = string.Join("|", found.Select(f => $"{f.Device.Id}:{f.Device.Name}:{f.Device.Status}:{f.Device.Hint}:{f.Trouble.What}"));
+        if (signature == _attentionSignature)
         {
             return;
         }
-        if (!App.Capabilities.Has(Capabilities.DiagnosticsConflicts))
+        _attentionSignature = signature;
+        _attentionList.Items.Clear();
+        foreach (var (d, trouble) in found)
         {
-            _conflictsUnsupported = true;
-            _conflictsError = null;
+            _attentionList.Items.Add(AttentionRow(d, trouble));
+        }
+        _attention.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static FrameworkElement AttentionRow(DeviceItem d, DeviceTrouble trouble)
+    {
+        var glyph = NavigationModel.KindGlyph(d.Kind);
+        var open = SettingsRow.Link("Open its page", null, null, () => App.Shell.OpenDevice(d));
+        if (string.IsNullOrWhiteSpace(d.Hint))
+        {
+            return SettingsRow.Link(d.Name, trouble.Sentence, glyph, () => App.Shell.OpenDevice(d));
+        }
+        // What the service said is technical: it stays inside, for whoever wants it.
+        return new SettingsExpanderRow
+        {
+            Header = d.Name,
+            Description = trouble.Sentence,
+            Glyph = glyph,
+            Items = [DetailsRow("What Orlum was told", d.Hint!), open],
+        };
+    }
+
+    // ------------------------------------------------------------------ Apps that get in the way
+
+    private async Task CheckConflictsAsync()
+    {
+        if (_checking)
+        {
+            return;
+        }
+        if (!App.Capabilities.Has(Capabilities.DiagnosticsConflicts) || App.Connection.Client is not { IsConnected: true } client)
+        {
             _conflicts = null;
-            _conflictsLoaded = true;
-            RebuildConflictsUi();
-            UpdateScanHeader();
+            _conflictsError = null;
+            RebuildConflicts();
             return;
         }
-        if (App.Connection.Client is not { IsConnected: true } client)
-        {
-            return;
-        }
-
-        _isCheckingConflicts = true;
-        CheckConflictsButton.IsEnabled = false;
-        CheckConflictsButton.Content = "Checking…";
+        _checking = true;
         try
         {
             _conflicts = await client.GetConflictsAsync(NavigationToken);
-            _conflictsUnsupported = false;
             _conflictsError = null;
-            _conflictsLoaded = true;
-            if (announce)
-            {
-                App.Shell.Announce(HasActiveConflict()
-                    ? "Conflict check finished. Conflicting software or settings were found."
-                    : "Conflict check finished. No conflicts were found.");
-            }
         }
         catch (OrlumException ex) when (ex.Code == ErrorCodes.Unsupported)
         {
-            _conflictsUnsupported = true;
-            _conflictsError = null;
             _conflicts = null;
-            _conflictsLoaded = true;
+            _conflictsError = null;
         }
         catch (OrlumException ex)
         {
-            _conflictsUnsupported = false;
-            _conflictsError = string.IsNullOrWhiteSpace(ex.Hint) ? ex.Message : $"{ex.Message}\n{ex.Hint}";
             _conflicts = null;
-            _conflictsLoaded = true;
+            _conflictsError = string.IsNullOrWhiteSpace(ex.Hint) ? ex.Message : $"{ex.Message} {ex.Hint}";
         }
         finally
         {
-            _isCheckingConflicts = false;
-            CheckConflictsButton.IsEnabled = App.Connection.IsConnected;
-            CheckConflictsButton.Content = "Check again";
-            RebuildConflictsUi();
-            UpdateScanHeader();
+            _checking = false;
+        }
+        RebuildConflicts();
+        if (!_scanning)
+        {
+            UpdateScan();
         }
     }
 
-    private bool HasActiveConflict()
+    private void RebuildConflicts()
     {
-        if (_conflicts is null)
-        {
-            return false;
-        }
-        if (_conflicts.Software is { Count: > 0 })
-        {
-            return true;
-        }
-        if (_conflicts.DynamicLighting is { State: var st }
-            && string.Equals(st, "enabled", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-        if (_conflicts.Software is null && _conflicts.DynamicLighting is null && _conflicts.Conflicts.Count > 0)
-        {
-            return true;
-        }
-        return false;
-    }
-
-    private void RebuildConflictsUi()
-    {
-        ConflictsBody.Children.Clear();
-        var res = Application.Current.Resources;
-
-        if (!_conflictsLoaded)
-        {
-            ConflictsBody.Children.Add(new Card
-            {
-                Content = new TextBlock
-                {
-                    Text = "Checking for other lighting apps…",
-                    Style = (Style)res[Res.TextStyle.Label],
-                },
-            });
-            return;
-        }
-
-        if (_conflictsUnsupported)
-        {
-            ConflictsBody.Children.Add(new Card
-            {
-                Content = new TextBlock
-                {
-                    Text = "This version of the Orlum service doesn't check for conflicting apps.",
-                    Style = (Style)res[Res.TextStyle.Label],
-                },
-            });
-            return;
-        }
-
+        _conflictsList.Items.Clear();
         if (_conflictsError is not null)
         {
-            ConflictsBody.Children.Add(new InfoBar
+            _conflictsList.Items.Add(new SettingsRow
             {
-                Severity = InfoBarSeverity.Warning,
-                IsOpen = true,
-                IsClosable = false,
-                Title = "Couldn't check for conflicting apps",
-                Message = _conflictsError,
-            });
-            return;
-        }
-
-        var c = _conflicts;
-        if (c is null)
-        {
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(c.Hint))
-        {
-            ConflictsBody.Children.Add(new InfoBar
-            {
-                Severity = InfoBarSeverity.Informational,
-                IsOpen = true,
-                IsClosable = false,
-                Title = "Note",
-                Message = c.Hint,
+                Header = "Couldn't check for other lighting apps",
+                Description = "Look again to try once more.",
+                Glyph = Glyphs.Warning,
             });
         }
-
-        var rows = new List<FrameworkElement>();
-        var hasDetailed = c.Software is not null || c.DynamicLighting is not null;
-        if (hasDetailed)
+        else if (_conflicts is { } c)
         {
-            if (c.Software is { Count: > 0 } software)
+            if (c.Software is not null || c.DynamicLighting is not null)
             {
-                foreach (var sw in software)
+                foreach (var sw in c.Software ?? [])
                 {
-                    rows.Add(BuildSoftwareConflictRow(sw));
+                    _conflictsList.Items.Add(SoftwareRow(sw));
+                }
+                if (c.DynamicLighting is { } dl && string.Equals(dl.State, "enabled", StringComparison.OrdinalIgnoreCase))
+                {
+                    _conflictsList.Items.Add(DynamicLightingRow(dl));
                 }
             }
-            if (c.DynamicLighting is { } dl && string.Equals(dl.State, "enabled", StringComparison.OrdinalIgnoreCase))
+            else
             {
-                rows.Add(BuildDynamicLightingRow(dl));
+                foreach (var entry in c.Conflicts)
+                {
+                    var name = string.IsNullOrWhiteSpace(entry.Name) ? "Another lighting app" : entry.Name;
+                    _conflictsList.Items.Add(new SettingsRow
+                    {
+                        Header = name,
+                        Description = "Close it so Orlum can control your devices.",
+                        Glyph = Glyphs.Warning,
+                    });
+                }
             }
         }
-        else
-        {
-            foreach (var entry in c.Conflicts)
-            {
-                rows.Add(BuildBaseConflictRow(entry));
-            }
-        }
-
-        if (rows.Count == 0)
-        {
-            var icon = new FontIcon
-            {
-                Glyph = Glyphs.Check,
-                FontSize = 18,
-                Foreground = ThemeBrushes.Resolve(this, Res.Brush.Good),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
-
-            var dlOff = c.DynamicLighting is { State: var s } && string.Equals(s, "disabled", StringComparison.OrdinalIgnoreCase);
-            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock
-            {
-                Text = "No conflicting apps detected",
-                Style = (Style)res[Res.TextStyle.BodyStrong],
-            });
-            text.Children.Add(new TextBlock
-            {
-                Text = dlOff
-                    ? "No other lighting apps are running, and Windows Dynamic Lighting is turned off."
-                    : "No other lighting apps were found running on this PC.",
-                Style = (Style)res[Res.TextStyle.Caption],
-            });
-
-            var row = new Grid { ColumnSpacing = 12 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(icon);
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-
-            var card = new Card { Content = row };
-            AutomationProperties.SetName(card, "No conflicting apps detected");
-            ConflictsBody.Children.Add(card);
-            return;
-        }
-
-        var group = new SettingsGroup();
-        AutomationProperties.SetName(group, "Conflicting apps");
-        foreach (var r in rows)
-        {
-            group.Items.Add(r);
-        }
-        ConflictsBody.Children.Add(group);
+        _conflictsSection.Visibility = _conflictsList.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private SettingsRow BuildSoftwareConflictRow(SoftwareConflict sw)
+    private static string Affected(IReadOnlyList<string> ids)
     {
-        var name = string.IsNullOrWhiteSpace(sw.Name) ? sw.Id : sw.Name;
-        var parts = new List<string>
+        var names = ids.Select(id => App.Store.FindDevice(id)?.Name).OfType<string>().Distinct().ToList();
+        return names.Count switch
         {
-            $"Close {name} (including in the notification area) so Orlum can control those devices.",
+            0 => "your devices",
+            1 => names[0],
+            _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
         };
-        if (!string.IsNullOrWhiteSpace(sw.Hint) && !sw.Hint.Contains("Quit", StringComparison.OrdinalIgnoreCase))
-        {
-            parts.Add(sw.Hint!);
-        }
-        if (sw.AffectedDevices.Count > 0)
-        {
-            var names = sw.AffectedDevices.Select(id => App.Store.FindDevice(id)?.Name ?? id);
-            parts.Add($"Affects: {string.Join(", ", names)}.");
-        }
-        var details = new List<string>();
-        if (sw.Processes.Count > 0)
-        {
-            details.Add($"Running: {string.Join(", ", sw.Processes)}");
-        }
-        if (sw.Services.Count > 0)
-        {
-            details.Add($"Service: {string.Join(", ", sw.Services)}");
-        }
-        if (details.Count > 0)
-        {
-            parts.Add(string.Join(" · ", details));
-        }
+    }
 
-        return new SettingsRow
+    private static FrameworkElement SoftwareRow(SoftwareConflict sw)
+    {
+        var name = string.IsNullOrWhiteSpace(sw.Name) ? "Another lighting app" : sw.Name;
+        var description = $"It can hold on to {Affected(sw.AffectedDevices)}. Close it, also from the notification area, then look again.";
+        var running = sw.Processes.Concat(sw.Services).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (running.Count == 0)
+        {
+            return new SettingsRow { Header = name, Description = description, Glyph = Glyphs.Warning };
+        }
+        return new SettingsExpanderRow
         {
             Header = name,
-            Description = string.Join(" ", parts),
+            Description = description,
             Glyph = Glyphs.Warning,
-            Content = new StatusPill { Text = "Running", Kind = StatusKind.Warning },
-            StackBelowWidth = 520,
+            Items = [DetailsRow("What's running", string.Join(", ", running))],
         };
     }
 
-    private SettingsRow BuildDynamicLightingRow(DynamicLightingConflict dl)
+    private static SettingsRow DynamicLightingRow(DynamicLightingConflict dl)
     {
-        var parts = new List<string>
-        {
-            "Windows Dynamic Lighting is turned on and can take over compatible lighting devices.",
-        };
-        if (!string.IsNullOrWhiteSpace(dl.Hint))
-        {
-            parts.Add(dl.Hint!);
-        }
-        if (dl.AffectedDevices.Count > 0)
-        {
-            var names = dl.AffectedDevices.Select(id => App.Store.FindDevice(id)?.Name ?? id);
-            parts.Add($"Affects: {string.Join(", ", names)}.");
-        }
-
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(new StatusPill { Text = "Turned on", Kind = StatusKind.Warning });
-        var settingsLink = new HyperlinkButton
-        {
-            Content = "Windows settings",
-            NavigateUri = new Uri("ms-settings:personalization-lighting"),
-            Padding = new Thickness(6, 4, 6, 4),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetName(settingsLink, "Open Windows Dynamic Lighting settings");
-        right.Children.Add(settingsLink);
-
+        var open = new HyperlinkButton { Content = "Open Windows settings", NavigateUri = new Uri("ms-settings:personalization-lighting") };
+        AutomationProperties.SetName(open, "Open Dynamic Lighting in Windows settings");
         return new SettingsRow
         {
             Header = "Windows Dynamic Lighting",
-            Description = string.Join(" ", parts),
+            Description = $"It's turned on and can take over {Affected(dl.AffectedDevices)}. Turn it off in Windows settings.",
             Glyph = Glyphs.Warning,
-            Content = right,
-            StackBelowWidth = 600,
+            Content = open,
         };
     }
 
-    private static SettingsRow BuildBaseConflictRow(ConflictEntry entry)
-    {
-        var name = string.IsNullOrWhiteSpace(entry.Name) ? "Conflicting software" : entry.Name;
-        var detail = string.IsNullOrWhiteSpace(entry.Detail)
-            ? $"Close {name} so Orlum can control those devices."
-            : $"{entry.Detail}. Close {name} so Orlum can control those devices.";
-        return new SettingsRow
+    // ------------------------------------------------------------------ Help
+
+    private static List<object> BuildNotListedSteps() =>
+    [
+        new SettingsRow
         {
-            Header = name,
-            Description = detail,
-            Glyph = Glyphs.Warning,
-            Content = new StatusPill { Text = "Conflict", Kind = StatusKind.Warning },
-            StackBelowWidth = 520,
-        };
-    }
-
-    // ------------------------------------------------------------------ "My device isn't listed"
-
-    private void BuildNotListedSteps()
-    {
-        NotListedSteps.Children.Clear();
-        NotListedSteps.Children.Add(BuildStep(1,
-            "Check the cable or wireless receiver",
-            "Unplug it, wait a few seconds and plug it back in. Try another USB port if you can."));
-        NotListedSteps.Children.Add(BuildStep(2,
-            "Close other lighting apps",
-            "Apps from the device's maker can hold on to the device so Orlum can't reach it."));
-        NotListedSteps.Children.Add(BuildStep(3,
-            "Look again",
-            "Select \"Look again\" at the top of this page."));
-
-        var cliInstalled = SupportCliLocator.IsCliInstalled();
-        if (cliInstalled)
+            Header = "Plug it in again",
+            Description = "Unplug it, wait a few seconds and plug it back in, straight into the PC rather than a hub.",
+        },
+        new SettingsRow
         {
-            NotListedSteps.Children.Add(BuildStep(4,
-                "Collect details to request support",
-                "Run these commands in a terminal to gather safe, redacted details about your device. "
-                + "Personal information and serial numbers are removed automatically, and nothing is sent without your review."));
+            Header = "Wireless? Check its receiver",
+            Description = "Make sure the receiver is plugged in and the device is switched on and charged.",
+        },
+        new SettingsRow
+        {
+            Header = "Close other lighting apps",
+            Description = "Apps from the device's maker can hold on to it. Close them, then look again.",
+        },
+        new SettingsRow
+        {
+            Header = "Still not listed?",
+            Description = "Orlum may not know your device yet. Ask for support for it below.",
+        },
+    ];
 
-            var cmdPanel = new StackPanel { Spacing = 10, Margin = new Thickness(40, 0, 0, 0) };
+    private static List<object> BuildSupportSteps()
+    {
+        var items = new List<object>();
+        if (SupportCliLocator.IsCliInstalled())
+        {
+            items.Add(new SettingsRow
+            {
+                Header = "Run these in a terminal, one after the other",
+                Description = "Personal details and serial numbers are removed for you.",
+            });
             foreach (var (label, command) in SupportCommands)
             {
-                cmdPanel.Children.Add(BuildCopyableCommand(label, command));
+                items.Add(CommandRow(label, command));
             }
-            var guideLink = new HyperlinkButton
-            {
-                Content = "Read the full device-support guide",
-                NavigateUri = new Uri(SupportCliLocator.DeviceSupportGuideUrl),
-                Padding = new Thickness(0, 4, 0, 4),
-            };
-            AutomationProperties.SetName(guideLink, "Read the full device-support guide on GitHub");
-            cmdPanel.Children.Add(guideLink);
-            NotListedSteps.Children.Add(cmdPanel);
         }
-        else
+        var guide = new HyperlinkButton { Content = "Open the guide", NavigateUri = new Uri(SupportCliLocator.DeviceSupportGuideUrl) };
+        AutomationProperties.SetName(guide, "Open the device support guide");
+        items.Add(new SettingsRow
         {
-            NotListedSteps.Children.Add(BuildStep(4,
-                "Ask for support for your device",
-                "Follow the device-support guide to learn how to share safe, redacted device details so support can be added."));
-
-            var linkPanel = new StackPanel { Margin = new Thickness(40, 0, 0, 0) };
-            var guideLink = new HyperlinkButton
-            {
-                Content = "Open the device-support guide",
-                NavigateUri = new Uri(SupportCliLocator.DeviceSupportGuideUrl),
-                Padding = new Thickness(0, 4, 0, 4),
-            };
-            AutomationProperties.SetName(guideLink, "Open the device-support guide on GitHub");
-            linkPanel.Children.Add(guideLink);
-            NotListedSteps.Children.Add(linkPanel);
-        }
+            Header = "Device support guide",
+            Description = "Every step explained, on GitHub",
+            Content = guide,
+        });
+        return items;
     }
 
-    private FrameworkElement BuildStep(int number, string title, string description)
+    private static SettingsRow CommandRow(string label, string command)
     {
-        var res = Application.Current.Resources;
-        var numText = new TextBlock
-        {
-            Text = number.ToString(CultureInfo.CurrentCulture),
-            FontSize = 12,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = ThemeBrushes.Resolve(this, Res.Brush.AccentText),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetAccessibilityView(numText, AccessibilityView.Raw);
-
-        var badge = new Border
-        {
-            Width = 24,
-            Height = 24,
-            CornerRadius = new CornerRadius(12),
-            Background = ThemeBrushes.Resolve(this, Res.Brush.AccentSoft),
-            BorderBrush = ThemeBrushes.Resolve(this, Res.Brush.CardStroke),
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 1, 0, 0),
-            Child = numText,
-        };
-
-        var text = new StackPanel { Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = title, Style = (Style)res[Res.TextStyle.BodyStrong] });
-        text.Children.Add(new TextBlock { Text = description, Style = (Style)res[Res.TextStyle.Caption] });
-
-        var g = new Grid { ColumnSpacing = 16 };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.Children.Add(badge);
-        Grid.SetColumn(text, 1);
-        g.Children.Add(text);
-        return g;
-    }
-
-    private FrameworkElement BuildCopyableCommand(string label, string command)
-    {
-        var res = Application.Current.Resources;
-        var box = new TextBox
+        var text = new TextBlock
         {
             Text = command,
-            IsReadOnly = true,
             FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 12,
+            IsTextSelectionEnabled = true,
             TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 0),
         };
-        AutomationProperties.SetName(box, label);
-
-        var copy = new Button { Content = "Copy", VerticalAlignment = VerticalAlignment.Top };
-        AutomationProperties.SetName(copy, $"Copy command: {label}");
+        ThemeBrushes.Bind(text, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        var copy = new Button { Content = "Copy", MinWidth = 80 };
+        AutomationProperties.SetName(copy, $"Copy: {command}");
+        AutomationProperties.SetHelpText(copy, label);
         copy.Click += (_, _) =>
         {
             var package = new DataPackage();
             package.SetText(command);
             Clipboard.SetContent(package);
             copy.Content = "Copied";
-            App.Shell.Announce($"Copied command for {label}");
+            App.Shell.Announce("Copied");
         };
-
-        var line = new Grid { ColumnSpacing = 8 };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.Children.Add(box);
-        Grid.SetColumn(copy, 1);
-        line.Children.Add(copy);
-
-        var block = new StackPanel { Spacing = 4 };
-        block.Children.Add(new TextBlock { Text = label, Style = (Style)res[Res.TextStyle.Caption] });
-        block.Children.Add(line);
-        return block;
+        var row = new SettingsRow { Header = label, Description = text, Content = copy };
+        AutomationProperties.SetHelpText(row, command);
+        return row;
     }
 
-    // ------------------------------------------------------------------ Troubleshooting
-
-    private void BuildTroubleshootingCards()
+    /// <summary>A row with technical text people may want to read or copy.</summary>
+    private static SettingsRow DetailsRow(string title, string text)
     {
-        TroubleshootingGrid.Children.Clear();
-        _troubleshootingCols = -1;
-        var res = Application.Current.Resources;
-
-        foreach (var (glyph, title, body) in TroubleshootingItems)
-        {
-            var icon = new FontIcon
-            {
-                Glyph = glyph,
-                FontSize = 16,
-                Foreground = ThemeBrushes.Resolve(this, Res.Brush.TextSecondary),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
-
-            var plate = new Border
-            {
-                Width = 36,
-                Height = 36,
-                CornerRadius = new CornerRadius(8),
-                Background = ThemeBrushes.Resolve(this, Res.Brush.Inset),
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 2, 0, 0),
-                Child = icon,
-            };
-
-            var text = new StackPanel { Spacing = 4 };
-            text.Children.Add(new TextBlock { Text = title, Style = (Style)res[Res.TextStyle.BodyStrong] });
-            text.Children.Add(new TextBlock { Text = body, Style = (Style)res[Res.TextStyle.Caption] });
-
-            var g = new Grid { ColumnSpacing = 14 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.Children.Add(plate);
-            Grid.SetColumn(text, 1);
-            g.Children.Add(text);
-
-            var card = new Card { Content = g, Padding = new Thickness(16) };
-            AutomationProperties.SetName(card, title);
-            TroubleshootingGrid.Children.Add(card);
-        }
-
-        LayoutTroubleshooting(TroubleshootingGrid.ActualWidth > 0 ? TroubleshootingGrid.ActualWidth : TwoColumnBreakWidth);
-    }
-
-    private void LayoutTroubleshooting(double width)
-    {
-        var cols = width < TwoColumnBreakWidth ? 1 : 2;
-        if (cols == _troubleshootingCols)
-        {
-            return;
-        }
-        _troubleshootingCols = cols;
-        TroubleshootingGrid.ColumnDefinitions.Clear();
-        TroubleshootingGrid.RowDefinitions.Clear();
-        for (var c = 0; c < cols; c++)
-        {
-            TroubleshootingGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-        var rows = (int)Math.Ceiling(TroubleshootingGrid.Children.Count / (double)cols);
-        for (var r = 0; r < rows; r++)
-        {
-            TroubleshootingGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        }
-        for (var i = 0; i < TroubleshootingGrid.Children.Count; i++)
-        {
-            var child = (FrameworkElement)TroubleshootingGrid.Children[i];
-            Grid.SetRow(child, i / cols);
-            Grid.SetColumn(child, i % cols);
-        }
+        var body = new TextBlock { Text = text, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        ThemeBrushes.Bind(body, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+        var row = new SettingsRow { Header = title, Description = body };
+        AutomationProperties.SetHelpText(row, text);
+        return row;
     }
 }

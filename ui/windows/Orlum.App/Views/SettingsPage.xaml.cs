@@ -11,55 +11,57 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace Orlum.App.Views;
 
 /// <summary>
-/// Settings page (task 4.10, design D4, D10): theme (live via <see cref="App.Settings"/>), Start with Windows
-/// (via <see cref="AutostartService"/>, touching only Orlum's own HKCU Run value), Keep running in the tray,
-/// conditional notification toggles (low battery only when a device reports <c>battery.level</c>; device
-/// disconnected always), Service &amp; diagnostics (ported from the old Status page: daemon status, warnings,
-/// clients and last changes with attribution), and About with versions, licence and catalog artwork credits.
+/// Settings, like Windows 11 Settings: App theme (live via <see cref="App.Settings"/>), Start with Windows (via
+/// <see cref="AutostartService"/>, only Orlum's own HKCU Run value), Keep running in the tray, notifications (low
+/// battery only when a device reports <c>battery.level</c>), About (version, licence, source code, picture credits)
+/// and, last and closed, Service &amp; diagnostics with everything technical. The diagnostics refresh every few seconds
+/// while that card is open; the card itself only says whether the service runs and its version.
 /// </summary>
 public sealed partial class SettingsPage : ShellPage
 {
-    private const double DetailsTwoColumnBreakWidth = 540.0;
+    private const int ThemeLight = 0;
+    private const int ThemeDark = 1;
+    private const int ThemeSystem = 2;
+    private const int MaxChanges = 5;
+    private const string LicenceUrl = SupportCliLocator.RepositoryUrl + "/blob/main/LICENSE";
 
     private readonly DispatcherQueueTimer _refreshTimer;
     private readonly string _appVersion;
     private StatusResult? _lastStatus;
+    private string _shownDiagnostics = "";
     private bool _syncingControls;
     private bool _isRefreshing;
-    private int _detailsCols = -1;
 
     public SettingsPage()
     {
         InitializeComponent();
         _appVersion = ReadAppVersion();
-        SourceCodeLink.NavigateUri = new Uri(SupportCliLocator.RepositoryUrl);
 
         _refreshTimer = DispatcherQueue.CreateTimer();
         _refreshTimer.Interval = TimeSpan.FromSeconds(5);
         _refreshTimer.IsRepeating = true;
         _refreshTimer.Tick += (_, _) => RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
 
-        ServiceDetailsGrid.SizeChanged += (_, e) => LayoutServiceDetails(e.NewSize.Width);
-        UpdateAboutVersion();
+        BuildAbout();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        PageLayout.RegisterSection("general", "General", GeneralSection);
-        PageLayout.RegisterSection("appearance", "Appearance", AppearanceSection);
+        // The keys search uses (SearchIndex.FixedSections).
+        PageLayout.RegisterSection("theme", "App theme", ThemeRow);
+        PageLayout.RegisterSection("startup", "Start with Windows", StartupRow);
+        PageLayout.RegisterSection("tray", "Keep running in the tray", TrayRow);
         PageLayout.RegisterSection("notifications", "Notifications", NotificationsSection);
-        PageLayout.RegisterSection("diagnostics", "Service & diagnostics", DiagnosticsSection);
-        PageLayout.RegisterSection("about", "About", AboutSection);
+        PageLayout.RegisterSection("about", "About", AboutExpander);
+        PageLayout.RegisterSection("service", "Service & diagnostics", ServiceExpander);
 
         App.Settings.Changed += OnSettingsChanged;
-        App.Connection.Connected += OnConnectionRestored;
         App.Connection.PropertyChanged += OnConnectionPropertyChanged;
         App.Store.Devices.CollectionChanged += OnDevicesChanged;
         App.Store.Refreshed += OnStoreRefreshed;
@@ -69,8 +71,7 @@ public sealed partial class SettingsPage : ShellPage
         SyncAllSettingsControls();
         SyncAutostartControl();
         UpdateNotificationVisibility();
-        UpdateConnectionUi();
-        RenderStatus(_lastStatus);
+        RenderDiagnostics();
         if (IsActive)
         {
             RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
@@ -82,7 +83,6 @@ public sealed partial class SettingsPage : ShellPage
         base.OnNavigatedFrom(e);
         _refreshTimer.Stop();
         App.Settings.Changed -= OnSettingsChanged;
-        App.Connection.Connected -= OnConnectionRestored;
         App.Connection.PropertyChanged -= OnConnectionPropertyChanged;
         App.Store.Devices.CollectionChanged -= OnDevicesChanged;
         App.Store.Refreshed -= OnStoreRefreshed;
@@ -97,15 +97,25 @@ public sealed partial class SettingsPage : ShellPage
         {
             SyncAutostartControl();
             RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
-            _refreshTimer.Start();
         }
-        else
-        {
-            _refreshTimer.Stop();
-        }
+        UpdateTimer();
     }
 
-    // ------------------------------------------------------------------ settings controls
+    /// <summary>Search opens the card it points at.</summary>
+    public override bool NavigateToSection(string section)
+    {
+        if (string.Equals(section, "service", StringComparison.OrdinalIgnoreCase))
+        {
+            ServiceExpander.IsExpanded = true;
+        }
+        else if (string.Equals(section, "about", StringComparison.OrdinalIgnoreCase))
+        {
+            AboutExpander.IsExpanded = true;
+        }
+        return base.NavigateToSection(section);
+    }
+
+    // ------------------------------------------------------------------ settings
 
     private void OnSettingsChanged(object? sender, UiSettings settings) =>
         DispatcherQueue.TryEnqueue(() => SyncAllSettingsControls(settings));
@@ -117,11 +127,11 @@ public sealed partial class SettingsPage : ShellPage
         try
         {
             KeepInTraySwitch.IsOn = s.KeepInTray;
-            ThemeSegmented.SelectedIndex = s.Theme switch
+            ThemeCombo.SelectedIndex = s.Theme switch
             {
-                AppThemePreference.Light => 1,
-                AppThemePreference.Dark => 2,
-                _ => 0,
+                AppThemePreference.Light => ThemeLight,
+                AppThemePreference.Dark => ThemeDark,
+                _ => ThemeSystem,
             };
             LowBatterySwitch.IsOn = s.Notifications.LowBattery;
             DeviceDisconnectedSwitch.IsOn = s.Notifications.DeviceDisconnected;
@@ -159,55 +169,51 @@ public sealed partial class SettingsPage : ShellPage
         }
         catch (Exception ex)
         {
-            App.Shell.ShowMessage(InfoBarSeverity.Error, "Couldn't update startup setting", ex.Message, key: "autostart");
+            App.Shell.ShowMessage(InfoBarSeverity.Error, "Couldn't change Start with Windows", ex.Message, key: "autostart");
             SyncAutostartControl();
         }
     }
 
     private void OnKeepInTrayToggled(object sender, RoutedEventArgs e)
     {
-        if (_syncingControls)
+        if (!_syncingControls)
         {
-            return;
+            TrySaveSetting(() => App.Settings.SetKeepInTray(KeepInTraySwitch.IsOn));
         }
-        TrySaveSetting(() => App.Settings.SetKeepInTray(KeepInTraySwitch.IsOn));
     }
 
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_syncingControls || ThemeSegmented.SelectedIndex < 0)
+        if (_syncingControls || ThemeCombo.SelectedIndex < 0)
         {
             return;
         }
-        var pref = ThemeSegmented.SelectedIndex switch
+        var pref = ThemeCombo.SelectedIndex switch
         {
-            1 => AppThemePreference.Light,
-            2 => AppThemePreference.Dark,
+            ThemeLight => AppThemePreference.Light,
+            ThemeDark => AppThemePreference.Dark,
             _ => AppThemePreference.System,
         };
-        if (pref == App.Settings.Current.Theme)
+        if (pref != App.Settings.Current.Theme)
         {
-            return;
+            TrySaveSetting(() => App.Settings.SetTheme(pref));
         }
-        TrySaveSetting(() => App.Settings.SetTheme(pref));
     }
 
     private void OnLowBatteryToggled(object sender, RoutedEventArgs e)
     {
-        if (_syncingControls)
+        if (!_syncingControls)
         {
-            return;
+            TrySaveSetting(() => App.Settings.SetLowBatteryNotifications(LowBatterySwitch.IsOn));
         }
-        TrySaveSetting(() => App.Settings.SetLowBatteryNotifications(LowBatterySwitch.IsOn));
     }
 
     private void OnDeviceDisconnectedToggled(object sender, RoutedEventArgs e)
     {
-        if (_syncingControls)
+        if (!_syncingControls)
         {
-            return;
+            TrySaveSetting(() => App.Settings.SetDeviceDisconnectedNotifications(DeviceDisconnectedSwitch.IsOn));
         }
-        TrySaveSetting(() => App.Settings.SetDeviceDisconnectedNotifications(DeviceDisconnectedSwitch.IsOn));
     }
 
     private void TrySaveSetting(Action save)
@@ -223,23 +229,21 @@ public sealed partial class SettingsPage : ShellPage
         }
     }
 
-    // ------------------------------------------------------------------ conditional notifications
+    // ------------------------------------------------------------------ notifications
 
     private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateNotificationVisibility();
 
     private void OnStoreRefreshed(object? sender, EventArgs e)
     {
         UpdateNotificationVisibility();
-        if (_lastStatus is not null)
-        {
-            RenderChanges(_lastStatus.LastChanges);
-        }
+        RenderDiagnostics();
     }
 
     private void OnDescriptorsChanged(object? sender, string deviceId) => UpdateNotificationVisibility();
 
     private void OnCapabilitiesChanged(object? sender, EventArgs e) => UpdateNotificationVisibility();
 
+    /// <summary>"Low battery" only when a device reports a battery.</summary>
     private void UpdateNotificationVisibility()
     {
         var hasBattery = App.Capabilities.HasProperties
@@ -249,401 +253,225 @@ public sealed partial class SettingsPage : ShellPage
         LowBatteryRow.Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // ------------------------------------------------------------------ Service & diagnostics
+    // ------------------------------------------------------------------ About
 
-    private void OnConnectionRestored(object? sender, EventArgs e)
+    private void BuildAbout()
     {
-        UpdateConnectionUi();
-        UpdateAboutVersion();
-        RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
+        AboutExpander.Description = $"Version {_appVersion}";
+        var licence = Link("Read the licence", LicenceUrl, "Read Orlum's licence");
+        var source = Link("github.com/spa5k/orlum", SupportCliLocator.RepositoryUrl, "Open Orlum's source code");
+        AboutExpander.Items = new List<object>
+        {
+            new SettingsRow
+            {
+                Header = "Licence",
+                Description = "Free software under the GNU General Public License, version 3 or later",
+                Content = licence,
+            },
+            new SettingsRow { Header = "Source code", Description = "Read the code, report a problem or ask for a device", Content = source },
+            SettingsRow.Link("Picture credits", "Who drew the device pictures", null, () => ShowPictureCreditsAsync().SafeFireAndForget("PictureCredits")),
+        };
     }
+
+    private static HyperlinkButton Link(string text, string url, string name)
+    {
+        // The link's text, not its padding, lines up with the values in the other rows.
+        var link = new HyperlinkButton { Content = text, NavigateUri = new Uri(url), Margin = new Thickness(0, 0, -11, 0) };
+        AutomationProperties.SetName(link, name);
+        return link;
+    }
+
+    // ------------------------------------------------------------------ Service & diagnostics
 
     private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        UpdateConnectionUi();
-        UpdateAboutVersion();
+        if (e.PropertyName is nameof(ConnectionService.IsConnected))
+        {
+            if (App.Connection.IsConnected)
+            {
+                RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
+            }
+            RenderDiagnostics();
+        }
     }
 
-    private void OnRefreshDiagnosticsClicked(object sender, RoutedEventArgs e) =>
-        RefreshDiagnosticsAsync(announce: true).SafeFireAndForget("RefreshDiagnostics");
-
-    private void UpdateConnectionUi()
+    private void OnServiceExpanded(object? sender, EventArgs e)
     {
-        var c = App.Connection;
-        if (c.IsConnected)
+        RefreshDiagnosticsAsync().SafeFireAndForget("RefreshDiagnostics");
+        UpdateTimer();
+    }
+
+    private void OnServiceCollapsed(object? sender, EventArgs e) => UpdateTimer();
+
+    /// <summary>Refresh every few seconds only while the page is shown and the card is open.</summary>
+    private void UpdateTimer()
+    {
+        if (IsActive && ServiceExpander.IsExpanded)
         {
-            ConnectionPill.Text = "Connected";
-            ConnectionPill.Kind = StatusKind.Good;
-        }
-        else if (c.IsConnecting)
-        {
-            ConnectionPill.Text = "Connecting…";
-            ConnectionPill.Kind = StatusKind.Warning;
+            _refreshTimer.Start();
         }
         else
         {
-            ConnectionPill.Text = "Disconnected";
-            ConnectionPill.Kind = StatusKind.Bad;
+            _refreshTimer.Stop();
         }
-        RefreshDiagnosticsButton.IsEnabled = !_isRefreshing && c.IsConnected;
     }
 
-    private async Task RefreshDiagnosticsAsync(bool announce = false)
+    private async Task RefreshDiagnosticsAsync()
     {
-        if (_isRefreshing)
+        if (_isRefreshing || App.Connection.Client is not { IsConnected: true } client)
         {
             return;
         }
-        if (App.Connection.Client is not { IsConnected: true } client)
-        {
-            UpdateConnectionUi();
-            return;
-        }
-
         _isRefreshing = true;
-        RefreshDiagnosticsButton.IsEnabled = false;
-        RefreshSpinner.IsActive = PreviewTimer.AnimationsEnabled;
-        RefreshSpinner.Visibility = Visibility.Visible;
-        RefreshIcon.Visibility = Visibility.Collapsed;
-
         try
         {
-            var status = await client.GetStatusAsync(NavigationToken);
-            _lastStatus = status;
-            RenderStatus(status);
-            LastUpdatedText.Text = $"Updated {DateTime.Now.ToString("T", CultureInfo.CurrentCulture)}";
-            UpdateAboutVersion();
-            if (announce)
-            {
-                App.Shell.Announce("Service status refreshed");
-            }
+            _lastStatus = await client.GetStatusAsync(NavigationToken);
+            RenderDiagnostics();
         }
-        catch (OrlumException ex)
+        catch (OrlumException)
         {
-            App.Shell.ShowError("Couldn't load service status", ex);
+            // The card says "Not connected" when the connection is gone; a failed refresh keeps the last answer.
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left.
         }
         finally
         {
             _isRefreshing = false;
-            RefreshSpinner.IsActive = false;
-            RefreshSpinner.Visibility = Visibility.Collapsed;
-            RefreshIcon.Visibility = Visibility.Visible;
-            UpdateConnectionUi();
         }
     }
 
-    private void RenderStatus(StatusResult? status)
+    /// <summary>The card's summary and, when the content changed, its rows (so an open card does not flicker).</summary>
+    private void RenderDiagnostics()
     {
-        // Warnings
-        WarningsPanel.Children.Clear();
-        if (status is { Warnings.Count: > 0 })
+        var connected = App.Connection.IsConnected;
+        var status = _lastStatus;
+        var version = status?.DaemonVersion is { Length: > 0 } v ? v : App.Connection.Hello?.DaemonVersion;
+        ServiceExpander.Description = DiagnosticsWording.Summary(connected, version, status?.Warnings.Count ?? 0);
+
+        var rows = new List<(string Header, string? Description, string? Value, string? Folder, bool Warning)>();
+        if (status is not null)
         {
             foreach (var w in status.Warnings)
             {
-                var msg = string.IsNullOrWhiteSpace(w.Hint) ? w.Message : $"{w.Message}\n{w.Hint}";
-                WarningsPanel.Children.Add(new InfoBar
-                {
-                    Severity = InfoBarSeverity.Warning,
-                    IsOpen = true,
-                    IsClosable = false,
-                    Title = string.IsNullOrWhiteSpace(w.Code) ? "Warning" : w.Code,
-                    Message = msg,
-                });
+                rows.Add((w.Message, string.IsNullOrWhiteSpace(w.Hint) ? null : w.Hint, null, null, true));
             }
-            WarningsPanel.Visibility = Visibility.Visible;
+            rows.Add(("Service version", null, $"{status.DaemonVersion} (protocol {status.Protocol.ToString(CultureInfo.InvariantCulture)})", null, false));
+            rows.Add(("Runs as", null, $"{DiagnosticsWording.Mode(status.Mode)}, process {status.Pid.ToString(CultureInfo.InvariantCulture)}", null, false));
+            rows.Add(("Running since", null, FormatTimestamp(status.StartedAt) ?? "Unknown", null, false));
+            rows.Add(("Devices found", null, DiagnosticsWording.DeviceCounts(status.Devices), null, false));
+            rows.Add(("Connection", null, PipeName.For(status.Instance is { Length: > 0 } i ? i : App.Connection.Instance), null, false));
+            if (!string.IsNullOrWhiteSpace(status.DataDir))
+            {
+                rows.Add(("Data folder", status.DataDir, null, status.DataDir, false));
+            }
+            if (!string.IsNullOrWhiteSpace(status.LogDir))
+            {
+                rows.Add(("Logs", status.LogDir, null, status.LogDir, false));
+            }
+            rows.Add(("Apps using the service", ClientLines(status.Clients), status.Clients.Count.ToString(CultureInfo.CurrentCulture), null, false));
+            rows.Add(("Last changes", ChangeLines(status.LastChanges), null, null, false));
         }
         else
         {
-            WarningsPanel.Visibility = Visibility.Collapsed;
+            rows.Add((connected ? "Loading…" : "Orlum isn't connected to its service", null, null, null, false));
         }
 
-        // Service detail pairs
-        var items = new List<(string Label, string Value, bool Monospace)>
+        var signature = string.Join("\u001f", rows.Select(r => $"{r.Header}|{r.Description}|{r.Value}|{r.Folder}|{r.Warning}"));
+        if (signature == _shownDiagnostics)
         {
-            ("Service version", status is null || string.IsNullOrWhiteSpace(status.DaemonVersion) ? "—" : $"v{status.DaemonVersion}", false),
-            ("Protocol", status is null ? "—" : $"v{status.Protocol}", false),
-            ("Mode", status is null ? "—" : FormatMode(status.Mode), false),
-            ("Process ID", status is null ? "—" : status.Pid.ToString(CultureInfo.InvariantCulture), true),
-            ("Uptime", status is null ? "—" : FormatUptime(status.UptimeS), false),
-            ("Started at", status is null ? "—" : FormatTimestamp(status.StartedAt), false),
-            ("Scan state", status is null || string.IsNullOrWhiteSpace(status.Scan) ? "—" : status.Scan, false),
-            ("Devices", status is null ? "—" : FormatDeviceCounts(status.Devices), false),
-        };
-        if (status is { Instance.Length: > 0 })
-        {
-            items.Add(("Instance", status.Instance, true));
+            return;
         }
+        _shownDiagnostics = signature;
+        ServiceExpander.Items = rows.Select(r => (object)DiagnosticsRow(r.Header, r.Description, r.Value, r.Folder, r.Warning)).ToList();
+    }
 
-        var res = Application.Current.Resources;
-        ServiceDetailsGrid.Children.Clear();
-        _detailsCols = -1;
-        foreach (var (label, value, mono) in items)
+    private static SettingsRow DiagnosticsRow(string header, string? description, string? value, string? folder, bool warning)
+    {
+        var row = new SettingsRow { Header = header, Description = description!, Glyph = warning ? Glyphs.Warning : null };
+        if (folder is not null)
         {
-            var block = new StackPanel { Spacing = 2 };
-            block.Children.Add(new TextBlock { Text = label, Style = (Style)res[Res.TextStyle.Caption] });
-            var valText = new TextBlock
+            var open = new Button { Content = "Open" };
+            AutomationProperties.SetName(open, $"Open {header.ToLowerInvariant()}");
+            open.Click += (_, _) => _ = Windows.System.Launcher.LaunchFolderPathAsync(folder);
+            row.Content = open;
+        }
+        else if (value is not null)
+        {
+            var text = new TextBlock
             {
                 Text = value,
-                Style = (Style)res[Res.TextStyle.Body],
                 IsTextSelectionEnabled = true,
+                TextWrapping = TextWrapping.Wrap,
+                Style = UiFactory.S(Res.TextStyle.Body),
             };
-            if (mono)
-            {
-                valText.FontFamily = new FontFamily("Cascadia Mono, Consolas");
-            }
-            block.Children.Add(valText);
-            ServiceDetailsGrid.Children.Add(block);
+            ThemeBrushes.Bind(text, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+            row.Content = text;
         }
-        LayoutServiceDetails(ServiceDetailsGrid.ActualWidth > 0 ? ServiceDetailsGrid.ActualWidth : DetailsTwoColumnBreakWidth);
-
-        DataDirText.Text = status is null || string.IsNullOrWhiteSpace(status.DataDir) ? "—" : status.DataDir;
-        LogDirText.Text = status is null || string.IsNullOrWhiteSpace(status.LogDir) ? "—" : status.LogDir;
-
-        RenderClients(status?.Clients ?? []);
-        RenderChanges(status?.LastChanges ?? []);
+        return row;
     }
 
-    private void LayoutServiceDetails(double width)
+    private static string ClientLines(IReadOnlyList<ConnectedClient> clients) =>
+        clients.Count == 0
+            ? "None"
+            : string.Join("\n", clients.Select(c =>
+                $"{(string.IsNullOrWhiteSpace(c.Name) ? "Unnamed" : c.Name)} ({DiagnosticsWording.ClientKind(c.Kind).ToLowerInvariant()}), since {FormatTimestamp(c.ConnectedAt) ?? "unknown"}"));
+
+    private static string ChangeLines(IReadOnlyList<LastChange> changes)
     {
-        var cols = width < DetailsTwoColumnBreakWidth ? 1 : 2;
-        if (cols == _detailsCols)
-        {
-            return;
-        }
-        _detailsCols = cols;
-        ServiceDetailsGrid.ColumnDefinitions.Clear();
-        ServiceDetailsGrid.RowDefinitions.Clear();
-        for (var c = 0; c < cols; c++)
-        {
-            ServiceDetailsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-        var rows = (int)Math.Ceiling(ServiceDetailsGrid.Children.Count / (double)cols);
-        for (var r = 0; r < rows; r++)
-        {
-            ServiceDetailsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        }
-        for (var i = 0; i < ServiceDetailsGrid.Children.Count; i++)
-        {
-            var child = (FrameworkElement)ServiceDetailsGrid.Children[i];
-            Grid.SetRow(child, i / cols);
-            Grid.SetColumn(child, i % cols);
-        }
-    }
-
-    private void RenderClients(IReadOnlyList<ConnectedClient> clients)
-    {
-        var res = Application.Current.Resources;
-        ClientsList.Children.Clear();
-        ClientsCountText.Text = clients.Count switch
-        {
-            0 => "None",
-            1 => "1 connected",
-            var n => $"{n} connected",
-        };
-        if (clients.Count == 0)
-        {
-            ClientsList.Children.Add(new TextBlock
-            {
-                Text = "No connected clients reported.",
-                Style = (Style)res[Res.TextStyle.Caption],
-            });
-            return;
-        }
-
-        foreach (var c in clients)
-        {
-            var name = string.IsNullOrWhiteSpace(c.Name) ? "Unnamed client" : c.Name;
-            var kind = string.IsNullOrWhiteSpace(c.Kind) ? "other" : c.Kind;
-            var since = FormatTimestamp(c.ConnectedAt);
-
-            var row = new Grid { ColumnSpacing = 12, RowSpacing = 4 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            var nameBlock = new TextBlock { Text = name, Style = (Style)res[Res.TextStyle.Body], VerticalAlignment = VerticalAlignment.Center };
-            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-            right.Children.Add(new StatusPill { Text = kind, Kind = StatusKind.Neutral, ShowDot = false });
-            right.Children.Add(new TextBlock { Text = since, Style = (Style)res[Res.TextStyle.Caption], VerticalAlignment = VerticalAlignment.Center });
-
-            row.Children.Add(nameBlock);
-            Grid.SetColumn(right, 1);
-            row.Children.Add(right);
-            row.SizeChanged += (_, e) =>
-            {
-                var narrow = e.NewSize.Width < 420;
-                Grid.SetRow(right, narrow ? 1 : 0);
-                Grid.SetColumn(right, narrow ? 0 : 1);
-                right.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            };
-            ClientsList.Children.Add(row);
-        }
-    }
-
-    private void RenderChanges(IReadOnlyList<LastChange> changes)
-    {
-        var res = Application.Current.Resources;
-        ChangesList.Children.Clear();
         if (changes.Count == 0)
         {
-            ChangesList.Children.Add(new TextBlock
-            {
-                Text = "No recent lighting changes recorded yet.",
-                Style = (Style)res[Res.TextStyle.Caption],
-            });
-            return;
+            return "No changes yet";
         }
-
-        var ordered = changes
-            .Select((c, idx) => (Change: c, Index: idx, Parsed: TryParseTimestamp(c.At)))
-            .OrderByDescending(x => x.Parsed ?? DateTimeOffset.MinValue)
-            .ThenByDescending(x => x.Change.At, StringComparer.Ordinal)
-            .ThenByDescending(x => x.Index);
-
-        foreach (var entry in ordered)
-        {
-            var c = entry.Change;
-            var deviceName = App.Store.FindDevice(c.DeviceId)?.Name;
-            var hasName = !string.IsNullOrWhiteSpace(deviceName);
-            var clientLabel = string.IsNullOrWhiteSpace(c.Client) ? "unknown" : c.Client;
-            var methodLabel = string.IsNullOrWhiteSpace(c.Method) ? "—" : c.Method;
-            var timeLabel = FormatTimestamp(c.At);
-
-            var left = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            left.Children.Add(new TextBlock
+        return string.Join("\n", changes
+            .Select((c, i) => (Change: c, Index: i, At: TryParseTimestamp(c.At)))
+            .OrderByDescending(x => x.At ?? DateTimeOffset.MinValue)
+            .ThenByDescending(x => x.Index)
+            .Take(MaxChanges)
+            .Select(x =>
             {
-                Text = hasName ? deviceName! : c.DeviceId,
-                Style = (Style)res[Res.TextStyle.BodyStrong],
-            });
-            if (hasName)
-            {
-                left.Children.Add(new TextBlock
-                {
-                    Text = c.DeviceId,
-                    Style = (Style)res[Res.TextStyle.Caption],
-                    FontFamily = new FontFamily("Cascadia Mono, Consolas"),
-                    IsTextSelectionEnabled = true,
-                });
-            }
-
-            var attribution = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            var clientText = new TextBlock
-            {
-                Text = clientLabel,
-                FontFamily = new FontFamily("Cascadia Mono, Consolas"),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
-            var methodText = new TextBlock
-            {
-                Text = $"{methodLabel} · {timeLabel}",
-                Style = (Style)res[Res.TextStyle.Caption],
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
-            attribution.Children.Add(clientText);
-            attribution.Children.Add(methodText);
-
-            var row = new Grid { ColumnSpacing = 16, RowSpacing = 4 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            row.Children.Add(left);
-            Grid.SetColumn(attribution, 1);
-            row.Children.Add(attribution);
-            row.SizeChanged += (_, e) =>
-            {
-                var narrow = e.NewSize.Width < 500;
-                Grid.SetRow(attribution, narrow ? 1 : 0);
-                Grid.SetColumn(attribution, narrow ? 0 : 1);
-                var align = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                attribution.HorizontalAlignment = align;
-                clientText.HorizontalAlignment = align;
-                methodText.HorizontalAlignment = align;
-            };
-            ChangesList.Children.Add(row);
-        }
+                var c = x.Change;
+                var device = App.Store.FindDevice(c.DeviceId)?.Name ?? c.DeviceId;
+                var by = string.IsNullOrWhiteSpace(c.Client) ? "unknown" : c.Client;
+                var how = string.IsNullOrWhiteSpace(c.Method) ? "" : $" ({c.Method})";
+                return $"{device}: {by}{how}, {FormatTimestamp(c.At) ?? "unknown time"}";
+            }));
     }
 
-    // ------------------------------------------------------------------ About & artwork credits
+    // ------------------------------------------------------------------ picture credits
 
-    private void UpdateAboutVersion()
+    private async Task ShowPictureCreditsAsync()
     {
-        var daemonVer = _lastStatus?.DaemonVersion;
-        if (string.IsNullOrWhiteSpace(daemonVer))
-        {
-            daemonVer = App.Connection.Hello?.DaemonVersion;
-        }
-        AboutVersionText.Text = string.IsNullOrWhiteSpace(daemonVer)
-            ? $"App version v{_appVersion}"
-            : $"App version v{_appVersion} · Service v{daemonVer}";
-    }
-
-    private async void OnViewArtworkCreditsClicked(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await ShowArtworkCreditsAsync();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Showing the artwork credits", ex);
-        }
-    }
-
-    private async Task ShowArtworkCreditsAsync()
-    {
-        var res = Application.Current.Resources;
         var content = new StackPanel { Spacing = 14, MaxWidth = 580 };
         var files = FindAttributionFiles();
-
         if (files.Count == 0)
         {
             content.Children.Add(new TextBlock
             {
-                Text = "No local catalog attribution file was found beside the app. You can read the artwork credits online.",
-                Style = (Style)res[Res.TextStyle.Body],
+                Text = "The credits file isn't installed with this copy of Orlum. You can read the credits online.",
+                Style = UiFactory.S(Res.TextStyle.Body),
+                TextWrapping = TextWrapping.Wrap,
             });
         }
-        else
+        foreach (var (heading, path) in files)
         {
-            foreach (var (heading, path) in files)
+            if (files.Count > 1)
             {
-                if (!string.IsNullOrWhiteSpace(heading))
-                {
-                    content.Children.Add(new TextBlock
-                    {
-                        Text = heading,
-                        Style = (Style)res[Res.TextStyle.SectionTitle],
-                    });
-                }
-                RenderAttributionFile(content, path, res);
+                content.Children.Add(new TextBlock { Text = heading, Style = UiFactory.S(Res.TextStyle.SectionTitle) });
             }
+            RenderAttributionFile(content, path);
         }
-
-        var link = new HyperlinkButton
-        {
-            Content = "View ATTRIBUTION.md on GitHub",
-            NavigateUri = new Uri(SupportCliLocator.AttributionUrl),
-            Padding = new Thickness(0, 4, 0, 4),
-        };
-        AutomationProperties.SetName(link, "View catalog artwork credits on GitHub");
+        var link = Link("Read the credits online", SupportCliLocator.AttributionUrl, "Read the picture credits online");
+        link.Padding = new Thickness(0, 4, 0, 4);
+        link.Margin = default;
         content.Children.Add(link);
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Artwork credits",
-            Content = new ScrollViewer
-            {
-                Content = content,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                MaxHeight = 460,
-            },
+            Title = "Picture credits",
+            Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 460 },
             CloseButtonText = "Close",
             DefaultButton = ContentDialogButton.Close,
             RequestedTheme = ActualTheme,
@@ -655,32 +483,28 @@ public sealed partial class SettingsPage : ShellPage
     {
         var found = new List<(string, string)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
         foreach (var root in App.Catalog.Roots)
         {
             var path = Path.Combine(root.Dir, "ATTRIBUTION.md");
             if (File.Exists(path) && seen.Add(Path.GetFullPath(path)))
             {
-                var heading = root.IsPack && root.Pack is { } pack
-                    ? $"Asset pack: {pack.Name} ({pack.Version}, {pack.License})"
-                    : "Built-in device catalog";
+                var heading = root.IsPack && root.Pack is { } pack ? $"{pack.Name} ({pack.License})" : "Built-in pictures";
                 found.Add((heading, path));
             }
         }
-
         if (App.Catalog.Locations.BuiltIn is { } builtIn)
         {
             var path = Path.Combine(builtIn, "ATTRIBUTION.md");
             if (File.Exists(path) && seen.Add(Path.GetFullPath(path)))
             {
-                found.Add(("Built-in device catalog", path));
+                found.Add(("Built-in pictures", path));
             }
         }
-
         return found;
     }
 
-    private static void RenderAttributionFile(StackPanel target, string path, ResourceDictionary res)
+    /// <summary>The credits file's table as one entry per picture: name, then licence · author · source.</summary>
+    private static void RenderAttributionFile(StackPanel target, string path)
     {
         string[] lines;
         try
@@ -689,11 +513,7 @@ public sealed partial class SettingsPage : ShellPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            target.Children.Add(new TextBlock
-            {
-                Text = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}",
-                Style = (Style)res[Res.TextStyle.Caption],
-            });
+            target.Children.Add(new TextBlock { Text = "The credits file couldn't be read.", Style = UiFactory.S(Res.TextStyle.Caption) });
             return;
         }
 
@@ -701,35 +521,26 @@ public sealed partial class SettingsPage : ShellPage
         string[]? headers = null;
         foreach (var raw in lines)
         {
+            // Only the table: the file's prose (catalog policy) is for contributors.
             var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("<!--", StringComparison.Ordinal) || line.StartsWith("# ", StringComparison.Ordinal))
+            if (!line.StartsWith('|') || !line.EndsWith('|'))
             {
                 continue;
             }
-            if (line.StartsWith('|') && line.EndsWith('|'))
+            var cells = line.Trim('|').Split('|').Select(c => c.Trim().Trim('`')).ToArray();
+            if (cells.All(c => c.Length > 0 && c.All(ch => ch is '-' or ':')))
             {
-                var cells = line.Trim('|').Split('|').Select(c => c.Trim().Trim('`')).ToArray();
-                if (cells.All(c => c.Length > 0 && c.All(ch => ch is '-' or ':')))
-                {
-                    continue; // Markdown table separator row
-                }
-                if (headers is null)
-                {
-                    headers = cells;
-                }
-                else
-                {
-                    rows.Add(cells);
-                }
-                continue;
+                continue; // table separator row
             }
-            target.Children.Add(new TextBlock
+            if (headers is null)
             {
-                Text = line.Replace("`", "", StringComparison.Ordinal),
-                Style = (Style)res[Res.TextStyle.Body],
-            });
+                headers = cells;
+            }
+            else
+            {
+                rows.Add(cells);
+            }
         }
-
         if (rows.Count == 0)
         {
             return;
@@ -737,7 +548,6 @@ public sealed partial class SettingsPage : ShellPage
 
         int Col(string name) =>
             headers is null ? -1 : Array.FindIndex(headers, h => string.Equals(h, name, StringComparison.OrdinalIgnoreCase));
-
         var nameIdx = Col("Name");
         var entryIdx = Col("Entry");
         var artIdx = Col("Art");
@@ -749,22 +559,17 @@ public sealed partial class SettingsPage : ShellPage
         foreach (var r in rows)
         {
             string Cell(int idx) => idx >= 0 && idx < r.Length ? r[idx] : "";
-            var title = Cell(nameIdx);
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                title = Cell(entryIdx);
-            }
-            var meta = new[] { Cell(licenceIdx), Cell(authorIdx), Cell(artIdx), Cell(sourceIdx) }
-                .Where(s => !string.IsNullOrWhiteSpace(s));
+            var title = Cell(nameIdx) is { Length: > 0 } n ? n : Cell(entryIdx);
+            var meta = new[] { Cell(licenceIdx), Cell(authorIdx), Cell(artIdx), Cell(sourceIdx) }.Where(s => !string.IsNullOrWhiteSpace(s));
             var item = new StackPanel { Spacing = 1 };
-            item.Children.Add(new TextBlock { Text = title, Style = (Style)res[Res.TextStyle.BodyStrong] });
-            item.Children.Add(new TextBlock { Text = string.Join(" · ", meta), Style = (Style)res[Res.TextStyle.Caption] });
+            item.Children.Add(new TextBlock { Text = title, Style = UiFactory.S(Res.TextStyle.BodyStrong) });
+            item.Children.Add(new TextBlock { Text = string.Join(" · ", meta), Style = UiFactory.S(Res.TextStyle.Caption), TextWrapping = TextWrapping.Wrap });
             list.Children.Add(item);
         }
         target.Children.Add(list);
     }
 
-    // ------------------------------------------------------------------ formatting helpers
+    // ------------------------------------------------------------------ formatting
 
     private static string ReadAppVersion()
     {
@@ -774,51 +579,7 @@ public sealed partial class SettingsPage : ShellPage
         {
             infoVer = infoVer[..plus];
         }
-        return !string.IsNullOrWhiteSpace(infoVer)
-            ? infoVer
-            : asm.GetName().Version?.ToString(3) ?? "0.0.0";
-    }
-
-    private static string FormatMode(string? mode) => mode switch
-    {
-        "service" => "Windows service",
-        "run" => "Foreground daemon",
-        null or "" => "—",
-        var other => other,
-    };
-
-    private static string FormatUptime(ulong seconds)
-    {
-        var ts = TimeSpan.FromSeconds(seconds);
-        if (ts.Days > 0)
-        {
-            return $"{ts.Days}d {ts.Hours}h {ts.Minutes}m";
-        }
-        if (ts.Hours > 0)
-        {
-            return $"{ts.Hours}h {ts.Minutes}m {ts.Seconds}s";
-        }
-        if (ts.Minutes > 0)
-        {
-            return $"{ts.Minutes}m {ts.Seconds}s";
-        }
-        return $"{ts.Seconds}s";
-    }
-
-    private static string FormatDeviceCounts(DeviceCounts counts)
-    {
-        if (counts.Total == 0)
-        {
-            return "0 devices";
-        }
-        if (counts.ByStatus.Count == 0)
-        {
-            return counts.Total == 1 ? "1 device" : $"{counts.Total} devices";
-        }
-        var breakdown = string.Join(", ", counts.ByStatus
-            .OrderBy(kv => kv.Key, StringComparer.Ordinal)
-            .Select(kv => $"{kv.Value} {kv.Key.Replace('_', ' ')}"));
-        return $"{counts.Total} total ({breakdown})";
+        return !string.IsNullOrWhiteSpace(infoVer) ? infoVer : asm.GetName().Version?.ToString(3) ?? "0.0.0";
     }
 
     private static DateTimeOffset? TryParseTimestamp(string? raw) =>
@@ -827,14 +588,6 @@ public sealed partial class SettingsPage : ShellPage
             ? dto
             : null;
 
-    private static string FormatTimestamp(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return "—";
-        }
-        return TryParseTimestamp(raw) is { } dto
-            ? dto.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
-            : raw;
-    }
+    private static string? FormatTimestamp(string? raw) =>
+        TryParseTimestamp(raw) is { } dto ? dto.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : null;
 }

@@ -40,98 +40,61 @@
         </Setter>
     </Style>
 
-    <!-- Settings row -->
-    <Style TargetType="controls:SettingsRow">
-        <Setter Property="Padding" Value="20,10,20,10" />
-        <Setter Property="MinHeight" Value="64" />
-        <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Right" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="controls:SettingsRow">
-                    <Grid Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}" Background="{TemplateBinding Background}" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <FontIcon
-                            x:Name="IconPart"
-                            Glyph="{TemplateBinding Glyph}"
-                            FontSize="18"
-                            Foreground="{ThemeResource OrlumTextSecondaryBrush}"
-                            VerticalAlignment="Center"
-                            AutomationProperties.AccessibilityView="Raw" />
-                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                            <!-- Read through the row's name and help text, not twice. -->
-                            <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource OrlumBodyTextStyle}" AutomationProperties.AccessibilityView="Raw" />
-                            <TextBlock x:Name="DescriptionPart" Text="{TemplateBinding Description}" Style="{StaticResource OrlumCaptionTextStyle}" AutomationProperties.AccessibilityView="Raw" />
-                        </StackPanel>
-                        <ContentPresenter
-                            x:Name="ContentPart"
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Right"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}" />
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+    <!--
+        Settings rows are the Windows Community Toolkit's SettingsCard and SettingsExpander (Controls/SettingsRow.cs,
+        Controls/SettingsExpanderRow.cs) with their own default styles. A settings group stacks them with the small gap
+        Windows Settings uses; anything else put in a group is drawn on a card of its own.
+    -->
+    <!-- These name the two row types for the XAML type system, which can't style a class no XAML mentions. -->
+    <Style TargetType="controls:SettingsRow" />
+    <Style TargetType="controls:SettingsExpanderRow" />
 
-    <!-- Settings group (card of rows) -->
     <Style TargetType="controls:SettingsGroup">
-        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
-                    <StackPanel />
+                    <StackPanel Spacing="4" />
                 </ItemsPanelTemplate>
             </Setter.Value>
         </Setter>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SettingsGroup">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="OrlumSettingsGroupItemBaseStyle" TargetType="controls:SettingsGroupItem">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:SettingsGroupItem">
                     <Border
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{TemplateBinding CornerRadius}"
-                        Padding="{TemplateBinding Padding}">
-                        <ItemsPresenter />
+                        CornerRadius="{StaticResource OrlumCardCornerRadius}">
+                        <ContentPresenter
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Stretch" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <Style TargetType="controls:SettingsGroupItem">
-        <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="controls:SettingsGroupItem">
-                    <StackPanel>
-                        <Border x:Name="DividerPart" Height="1" Background="{ThemeResource OrlumDividerBrush}" Visibility="Collapsed" />
-                        <ContentPresenter
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Stretch" />
-                    </StackPanel>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+    <Style TargetType="controls:SettingsGroupItem" BasedOn="{StaticResource OrlumSettingsGroupItemBaseStyle}" />
+
+    <!-- The chrome of a group item that isn't a settings card already. -->
+    <Style x:Key="OrlumSettingsGroupCardItemStyle" TargetType="controls:SettingsGroupItem" BasedOn="{StaticResource OrlumSettingsGroupItemBaseStyle}">
+        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
 
     <!-- Section header -->
@@ -164,7 +127,7 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="3" />
-        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="CornerRadius" Value="6" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="ItemsPanel">
@@ -206,7 +169,7 @@
                     <Grid x:Name="Root" Background="Transparent">
                         <Border
                             x:Name="Pill"
-                            CornerRadius="5"
+                            CornerRadius="4"
                             BorderThickness="1"
                             BorderBrush="Transparent"
                             Background="Transparent" />
@@ -384,21 +347,15 @@
     </Style>
 
     <!--
-        Card-looking list items built in code (Scenes rows, Lighting gallery tiles). Defined here so the brushes are
+        Card-looking list items built in code (Scenes tiles, Lighting gallery tiles). Defined here so the brushes are
         ThemeResources and follow the theme chosen in Settings; code that read Application.Current.Resources got the
         Windows app-mode brushes instead.
     -->
-    <Style x:Key="OrlumSceneRowItemStyle" TargetType="ListViewItem">
-        <Setter Property="Margin" Value="0,0,0,8" />
+    <Style x:Key="OrlumSceneTileItemStyle" TargetType="GridViewItem">
+        <Setter Property="Margin" Value="0,0,8,8" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
-    </Style>
-    <Style x:Key="OrlumGalleryTileItemStyle" TargetType="GridViewItem">
-        <Setter Property="Margin" Value="0,0,8,8" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />

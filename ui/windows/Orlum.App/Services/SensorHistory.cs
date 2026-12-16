@@ -23,7 +23,7 @@ public sealed record SensorWindow(
 /// </summary>
 public sealed class SensorHistory
 {
-    /// <summary>Rolling window duration shown on System health charts.</summary>
+    /// <summary>Rolling window duration shown on System charts.</summary>
     public const double WindowSeconds = 60.0;
 
     /// <summary>How long readings are kept: the longest window a page shows (the graphics card's 10 minutes).</summary>
@@ -50,7 +50,7 @@ public sealed class SensorHistory
     /// <summary>Monotonic clock in seconds for stamping and querying readings.</summary>
     public static double NowSeconds => Clock.Elapsed.TotalSeconds;
 
-    /// <summary>Whether <paramref name="propertyId"/> is a temperature, load or fan reading shown on System health.</summary>
+    /// <summary>Whether <paramref name="propertyId"/> is a temperature, load or fan reading shown on System.</summary>
     public static bool IsHealthReading(string propertyId) =>
         propertyId.StartsWith("temp.", StringComparison.Ordinal)
         || propertyId.StartsWith("load.", StringComparison.Ordinal)

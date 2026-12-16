@@ -11,75 +11,55 @@ using Microsoft.UI.Xaml.Media;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// The shared notice for a device page that has nothing to control (design D5, task 3.6), driven by
-/// <see cref="DeviceSectionPlanner"/>'s <see cref="DeviceStatusPresentation"/>:
-/// <list type="bullet">
-/// <item>"can't control this yet": status <c>ok</c> but no zones and no properties. "Orlum can see this device
-/// but can't control it yet." with a link to Add a device / Help.</item>
-/// <item>status / hint: status not <c>ok</c> (offline, busy, permission needed, …): the status in words (also as a
-/// pill, never colour only), the daemon's hint, and the help link where it helps.</item>
-/// </list>
-/// A <see cref="Card"/> named after its title, so screen readers announce it as a group; the hint text is selectable.
+/// The shared notice for a device page that has nothing to control, driven by <see cref="DeviceSectionPlanner"/>'s
+/// <see cref="DeviceStatusPresentation"/>: one calm card, like Windows Settings' cards, that says in plain words what
+/// is wrong and what to do, with "Get help" on the right where it helps. The service's own reason (the hint) is not
+/// on the card: it is inside the card's Details, selectable, for when someone asks for help.
 /// </summary>
 public static class DeviceNotice
 {
     /// <summary>Build the notice card for a device page plan's <see cref="DevicePagePlan.EmptyOrStatusState"/>.</summary>
-    public static Card Create(DeviceStatusPresentation presentation, DevicePageMode mode, DeviceStatus status)
+    public static FrameworkElement Create(DeviceStatusPresentation presentation, DevicePageMode mode, DeviceStatus status)
     {
-        var res = Application.Current.Resources;
-        var isStatus = mode == DevicePageMode.StatusHint;
+        ArgumentNullException.ThrowIfNull(presentation);
         // A sleeping device (it has its own badge) is a state, not a problem.
-        var isProblem = isStatus && presentation.Badge is null;
-        var panel = new StackPanel { Spacing = 8 };
-
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        head.Children.Add(new FontIcon
-        {
-            Glyph = isProblem ? Glyphs.Warning : Glyphs.Info,
-            FontSize = 20,
-            Foreground = (Brush)res[isProblem ? Res.Brush.Warn : Res.Brush.AccentText],
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        var title = new TextBlock
-        {
-            Text = presentation.Title,
-            Style = (Style)res[Res.TextStyle.SectionTitle],
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        head.Children.Add(title);
-        if (isStatus)
-        {
-            head.Children.Add(new StatusPill { Text = presentation.Badge ?? StatusWords(status), Kind = StatusKindFor(status), VerticalAlignment = VerticalAlignment.Center });
-        }
-        panel.Children.Add(head);
-
-        panel.Children.Add(new TextBlock { Text = presentation.Message, Style = (Style)res[Res.TextStyle.Body], TextWrapping = TextWrapping.Wrap });
-        if (!string.IsNullOrWhiteSpace(presentation.Hint))
-        {
-            var hint = new TextBlock
-            {
-                Text = presentation.Hint,
-                Style = (Style)res[Res.TextStyle.Caption],
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            };
-            panel.Children.Add(hint);
-        }
+        var isProblem = mode == DevicePageMode.StatusHint && presentation.Badge is null && status != DeviceStatus.Offline;
+        var glyph = isProblem ? Glyphs.Warning : Glyphs.Info;
+        HyperlinkButton? help = null;
         if (presentation.ShowHelpLink)
         {
-            var link = new HyperlinkButton
-            {
-                Content = isProblem ? "Get help with this device" : "How to help add support",
-                Padding = new Thickness(0),
-                Margin = new Thickness(0, 4, 0, 0),
-            };
-            link.Click += (_, _) => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice));
-            panel.Children.Add(link);
+            help = new HyperlinkButton { Content = isProblem ? "Get help" : "How to help add support" };
+            AutomationProperties.SetName(help, isProblem ? "Get help with this device" : "How to help add support");
+            help.Click += (_, _) => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice));
         }
-        var card = new Card { Content = panel };
-        AutomationProperties.SetName(card, presentation.Title);
+
+        FrameworkElement card;
+        if (string.IsNullOrWhiteSpace(presentation.Hint))
+        {
+            card = new SettingsRow { Header = presentation.Title, Description = presentation.Message, Glyph = glyph, Content = help! };
+        }
+        else
+        {
+            var details = new TextBlock
+            {
+                Text = presentation.Hint,
+                Style = UiFactory.S(Res.TextStyle.Caption),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                MaxWidth = 520,
+            };
+            ThemeBrushes.Bind(details, TextBlock.ForegroundProperty, Res.Brush.TextSecondary);
+            AutomationProperties.SetName(details, presentation.Hint);
+            card = new SettingsExpanderRow
+            {
+                Header = presentation.Title,
+                Description = presentation.Message,
+                Glyph = glyph,
+                Content = help!,
+                Items = [new SettingsRow { Header = "Details", Description = "The technical reason, for when you ask for help", Content = details }],
+            };
+        }
+        AutomationProperties.SetHeadingLevel(card, AutomationHeadingLevel.Level2);
         return card;
     }
 

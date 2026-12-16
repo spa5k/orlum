@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Lighting (task 4.7, design D4): the master lights switch, "All devices / Each device", a gallery of the effects the daemon
-    reports (plus a solid colour and Off) with a parameter editor from each effect's ParamSpec, brightness, and every
-    device with lights with its preview and a note when it kept its look. Built in code (LightingPage.xaml.cs).
+    Lighting, like Windows' Personalisation > Dynamic Lighting: a row of tiles ("All devices", then every device with
+    lights showing its current colours), then the chosen tile's Lights, Brightness and Effect cards (LightingEditor)
+    and "Save this look as a scene". Built in code (LightingPage.xaml.cs).
 -->
 <views:ShellPage
     x:Class="Orlum.App.Views.LightingPage"
@@ -12,19 +12,37 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Orlum.App.Views"
     xmlns:controls="using:Orlum.App.Controls">
-    <controls:PageScaffold x:Name="PageLayout" Title="Lighting" Subtitle="One look for every device, or a different look for each." ContentMaxWidth="1180">
-        <controls:PageScaffold.HeaderContent>
-            <!-- Who the look goes to (one segmented choice instead of a "Sync all devices" switch), and all lights on/off. -->
-            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                <controls:SegmentedControl x:Name="ScopeChoice" AutomationProperties.Name="Apply the look to"
-                                           AutomationProperties.HelpText="All devices: one look for every device. Each device: choose a look per device."
-                                           SelectionChanged="OnScopeChanged">
-                    <controls:SegmentedItem Content="All devices" />
-                    <controls:SegmentedItem Content="Each device" />
-                </controls:SegmentedControl>
-                <ToggleSwitch x:Name="MasterSwitch" OnContent="Lights on" OffContent="Lights off" MinWidth="0" AutomationProperties.Name="All lights" Toggled="OnMasterToggled" />
-            </StackPanel>
-        </controls:PageScaffold.HeaderContent>
-        <StackPanel x:Name="Sections" />
+    <controls:PageScaffold x:Name="PageLayout" Title="Lighting">
+        <StackPanel x:Name="Sections">
+            <ListView x:Name="Tiles"
+                      AutomationProperties.Name="Devices with lights"
+                      SelectionMode="Single"
+                      Padding="0"
+                      Margin="0,0,0,8"
+                      ScrollViewer.HorizontalScrollMode="Enabled"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      ScrollViewer.VerticalScrollMode="Disabled"
+                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                      ScrollViewer.IsHorizontalRailEnabled="True">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Margin" Value="0,0,8,12" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinWidth" Value="0" />
+                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Background" Value="{ThemeResource OrlumCardBrush}" />
+                        <Setter Property="BorderBrush" Value="{ThemeResource OrlumCardStrokeBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="CornerRadius" Value="{StaticResource OrlumCardCornerRadius}" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+            </ListView>
+        </StackPanel>
     </controls:PageScaffold>
 </views:ShellPage>
