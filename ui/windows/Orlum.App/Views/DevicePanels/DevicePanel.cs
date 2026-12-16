@@ -46,6 +46,9 @@ internal interface IDevicePanel : IDisposable
 
     /// <summary>Show a section the panel hides (a tab); true when handled.</summary>
     bool NavigateToSection(string section);
+
+    /// <summary>A change was refused and has gone back; true when the panel said why itself (no page message then).</summary>
+    bool ExplainRejection(PropertyRejection rejection);
 }
 
 /// <summary>What a panel builds into, for one device and one page build. Disposed with the build.</summary>
@@ -136,9 +139,6 @@ internal sealed class DevicePanelMemory
         KeyNames = keyNames;
     }
 
-    /// <summary>The mouse part shown under the picture.</summary>
-    public string? MousePart { get; set; }
-
     /// <summary>The headset tab shown.</summary>
     public string HeadsetTab { get; set; } = HeadsetPanel.TabSound;
 
@@ -199,6 +199,8 @@ internal abstract class DevicePanel : IDevicePanel
     public virtual bool SelectFromPicture(string binds) => false;
 
     public virtual bool NavigateToSection(string section) => false;
+
+    public virtual bool ExplainRejection(PropertyRejection rejection) => false;
 
     public void Dispose()
     {
