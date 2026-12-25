@@ -1125,6 +1125,18 @@ Owner request: a code-quality pass, strict linting, and a plan to make future wo
   tracing spans, error sources, file splits, crate layering, app tests) are tasks in the
   OpenSpec change `improve-code-health`. Details: `docs/linting.md`.
 
+## 18l. First alpha release (2026-12-25)
+
+- **Version:** `0.1.0-alpha.1` in `Cargo.toml` and `ui/windows/Directory.Build.props`. The tag is
+  `v0.1.0-alpha.1`; a tag with a `-` is published as a GitHub pre-release.
+- **Dependencies** are current as of this date, including `mdns-sd` 0.23 and the test packages of
+  the Windows app.
+- **Before tagging:** GitHub Actions must be able to start jobs again (see the open questions),
+  because the release is built and published by `.github/workflows/release.yml`.
+- **After tagging:** run `docs/release-checklist.md` on a clean Windows 11 machine. `v0.1.0`
+  waits for that.
+
+## 19. Open questions
 
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter

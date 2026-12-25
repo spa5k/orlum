@@ -7,7 +7,7 @@ Manual smoke test for a clean Windows 11 machine (physical or VM).
 ## Prerequisites
 
 - Clean Windows 11 `x86_64` machine or VM with no Visual C++ Redistributable installed and no prior Orlum installation.
-- Release assets downloaded from the pre-release tag (e.g. `v0.1.0-rc.1`): `orlum-<tag>-windows-x64.zip` and `SHA256SUMS.txt`.
+- Release assets downloaded from the pre-release tag (e.g. `v0.1.0-alpha.1`): `orlum-<tag>-windows-x64.zip` and `SHA256SUMS.txt`.
 - Claude Code installed (for Step 6).
 - Supported RGB hardware attached, **or** virtual devices enabled in `%ProgramData%\Orlum\config.toml` (`[virtual]` / `enabled = true`, followed by elevated `orlumd stop` and `orlumd start`) if testing on a VM without physical hardware.
 
@@ -91,7 +91,7 @@ orlum state
    ```pwsh
    claude mcp add orlum -- orlum mcp
    ```
-2. Verify Claude Code lists the `orlum` MCP server with **eight tools**: the six lighting tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`) and the two property tools (`get_properties`, `set_property`).
+2. Verify Claude Code lists the `orlum` MCP server with **15 tools**: the six lighting tools (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`), the two property tools (`get_properties`, `set_property`) and the seven `support_*` tools.
 3. Ask Claude Code: *"make all my devices blue"*.
 4. Run:
    ```pwsh
@@ -121,7 +121,7 @@ Copy this block into the release tracking issue or release notes:
 ```markdown
 ### MVP Acceptance Checklist Record
 
-- **Release tag:** `v0.1.0-rc.1`
+- **Release tag:** `v0.1.0-alpha.1`
 - **Date:** YYYY-MM-DD
 - **Tester:** @handle
 - **Machine / OS:** Windows 11 <version/build> (clean VM / physical)
