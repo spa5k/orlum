@@ -18,8 +18,8 @@ namespace Orlum.App.Views.DevicePanels;
 /// The Mouse page, after Windows Settings › Bluetooth &amp; devices › Mouse, led by the mouse itself: its picture beside
 /// one row per button ("Left button", "Wheel button", ...) with a drop-down each. Pointing at a row lights its button
 /// on the picture, and pointing at a button on the picture marks its row. A mouse with many buttons keeps the side
-/// grid under "Side buttons". Then Pointer (pointer speed with the DPI steps, polling rate), Lighting when it has
-/// lights, and Power. Battery and connection are in the header and not repeated. A mouse without buttons to change
+/// grid under "Side buttons". Then Pointer (pointer speed with the DPI steps, polling rate, the wheel), how the
+/// buttons click, Lighting when it has lights, and Power. Battery and connection are in the header and not repeated. A mouse without buttons to change
 /// (only a battery and a polling rate) gets the picture on its own and its pointer rows.
 /// </summary>
 internal sealed class MousePanel : DevicePanel
@@ -87,6 +87,14 @@ internal sealed class MousePanel : DevicePanel
             return e;
         }
 
+        // The rows of everything in a group that has no row of its own.
+        List<FrameworkElement> TakeGroup(PropertyGroup group)
+        {
+            var rest = entries.Where(e => e.Spec.Group == group && !handled.Contains(e.Id)).ToList();
+            handled.UnionWith(rest.Select(e => e.Id));
+            return rest.Select(e => (FrameworkElement)PropertySections.Row(e, Kind, Context.Bindings)).ToList();
+        }
+
         foreach (var e in entries.Where(e => PropertyIds.IsButtonAction(e.Id)))
         {
             _buttons[MouseWording.ButtonNumber(e.Id)] = e;
@@ -110,23 +118,32 @@ internal sealed class MousePanel : DevicePanel
         {
             pointer.Add(PollingRateRow(polling, hasBattery));
         }
+        // Who sets the speed comes first: the rows under it depend on it.
+        if (Take(PropertyIds.PointerSettingsSource) is { } source)
+        {
+            pointer.Insert(0, PropertySections.Row(source, Kind, Context.Bindings));
+        }
+        pointer.AddRange(TakeGroup(PropertyGroup.Pointer));
         AddGroup("pointer", "Pointer", pointer);
+        // How the buttons click, on mice that let you set it. What they do is beside the picture.
+        AddGroup(_buttons.Count == 0 ? "buttons" : "button-feel", "Button feel", TakeGroup(PropertyGroup.Buttons));
 
         if (plan.Sections.Any(s => s.Kind == DeviceSectionKind.Lighting))
         {
             Context.AddLighting();
         }
 
+        var power = TakeGroup(PropertyGroup.Power);
         if (sleep is not null)
         {
-            AddGroup("power", "Power", [SleepRow(sleep)]);
+            power.Insert(0, SleepRow(sleep));
         }
+        AddGroup("power", "Power", power);
 
-        var rest = entries.Where(e => !handled.Contains(e.Id)).Select(e => e.Spec).ToList();
-        if (rest.Count > 0)
+        foreach (var section in plan.Sections)
         {
-            var other = new DevicePageSection(DeviceSectionKind.Other, DeviceSectionPlanner.SectionTitle(DeviceSectionKind.Other), rest);
-            foreach (var built in PropertySections.Build(other, Device.Id, Kind, Context.Bindings))
+            var rest = section with { Properties = section.Properties.Where(p => !handled.Contains(p.Id)).ToList() };
+            foreach (var built in PropertySections.Build(rest, Device.Id, Kind, Context.Bindings))
             {
                 Context.AddTo(Context.Sections, built);
             }

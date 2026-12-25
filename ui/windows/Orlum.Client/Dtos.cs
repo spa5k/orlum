@@ -42,6 +42,10 @@ public enum PropertyGroup
     Power,
     Fans,
     Sensors,
+    /// <summary>What a keyboard's keys do (media keys first, turn off Caps Lock).</summary>
+    Keys,
+    /// <summary>Lighting settings the device has beside its colours (brightness, backlight mode).</summary>
+    Lighting,
     Unknown,
 }
 
@@ -168,6 +172,7 @@ public static class PropertyIds
     public const string ConnectionLink = "connection.link";
     public const string PointerDpi = "pointer.dpi";
     public const string PointerPollingRateHz = "pointer.polling_rate_hz";
+    public const string PointerSettingsSource = "pointer.settings_source";
     public const string AudioSidetone = "audio.sidetone";
     public const string AudioSidetoneLevel = "audio.sidetone_level";
     public const string AudioEqPreset = "audio.eq_preset";

@@ -21,8 +21,8 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | `asus_rog_mouse` | ASUS | experimental | 9 | per-LED colours | `docs/protocols/asus.md` |
 | `asus_ryuo_ryujin` | ASUS | experimental | 2 | per-LED colours; hardware modes | `docs/protocols/asus.md` |
 | `asus_strix_lc` | ASUS | experimental | 1 | per-LED colours; hardware modes | `docs/protocols/asus.md` |
-| `aula_sc900` | Aula | experimental | 2 | readings: `battery.charging`, `battery.level`, `pointer.polling_rate_hz` | `docs/protocols/aula.md` |
-| `compx_keyboard_battery` | Compx | experimental | 3 | readings: `battery.charging`, `battery.level` | `docs/protocols/compx.md` |
+| `aula_sc900` | Aula | experimental | 2 | readings and settings: `battery.charging`, `battery.level`, `pointer.polling_rate_hz` | `docs/protocols/aula.md` |
+| `compx_keyboard_battery` | Compx | experimental | 3 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/compx.md` |
 | `coolermaster_masterkeys_v1` | Cooler Master | experimental | 3 | per-LED colours; hardware modes | `docs/protocols/cooler-master.md` |
 | `coolermaster_mastermouse` | Cooler Master | experimental | 3 | per-LED colours; hardware modes | `docs/protocols/cooler-master.md` |
 | `coolermaster_mm711` | Cooler Master | experimental | 1 | per-LED colours; hardware modes | `docs/protocols/cooler-master.md` |
@@ -31,23 +31,23 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | `corsair_lighting_node` | Corsair | experimental | 7 | per-LED colours | `docs/protocols/corsair.md` |
 | `corsair_mm800` | Corsair | experimental | 1 | per-LED colours | `docs/protocols/corsair.md` |
 | `corsair_st100` | Corsair | experimental | 1 | per-LED colours | `docs/protocols/corsair.md` |
-| `corsair_virtuoso` | Corsair | experimental | 3 | readings: `battery.charging`, `battery.level` | `docs/protocols/corsair.md` |
-| `corsair_virtuoso_xt_wired` | Corsair | experimental | 1 | readings: `battery.charging`, `battery.level` | `docs/protocols/corsair.md` |
-| `corsair_void` | Corsair | experimental | 17 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/corsair.md` |
+| `corsair_virtuoso` | Corsair | experimental | 3 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/corsair.md` |
+| `corsair_virtuoso_xt_wired` | Corsair | experimental | 1 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/corsair.md` |
+| `corsair_void` | Corsair | experimental | 17 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/corsair.md` |
 | `ducky_one2_rgb` | Ducky | experimental | 2 | per-LED colours | `docs/protocols/ducky.md` |
 | `ducky_one_series` | Ducky | experimental | 1 | per-LED colours; hardware modes | `docs/protocols/ducky.md` |
-| `epos_h3pro_hybrid` | EPOS | experimental | 2 | readings: `battery.level` | `HeadsetControl lib/devices/epos_h3pro_hybrid.hpp (no Orlum brand note)` |
-| `fifine_ht6` | FIFINE | experimental | 1 | readings: `battery.charging`, `battery.level` | `HeadsetControl lib/devices/fifine_ht6.hpp (no Orlum brand note)` |
+| `epos_h3pro_hybrid` | EPOS | experimental | 2 | readings and settings: `battery.level` | `HeadsetControl lib/devices/epos_h3pro_hybrid.hpp (no Orlum brand note)` |
+| `fifine_ht6` | FIFINE | experimental | 1 | readings and settings: `battery.charging`, `battery.level` | `HeadsetControl lib/devices/fifine_ht6.hpp (no Orlum brand note)` |
 | `gigabyte_rgb_fusion2_usb` | Gigabyte | experimental | 5 | per-LED colours; hardware modes | `docs/protocols/gigabyte.md` |
 | `hp_omen_30l` | HP | experimental | 1 | per-LED colours; hardware modes | `docs/protocols/hp-omen.md` |
 | `hyperx_alloy_elite` | HyperX | experimental | 2 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_alloy_elite2` | HyperX | experimental | 2 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_alloy_origins` | HyperX | experimental | 2 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_alloy_origins_60_65` | HyperX | experimental | 3 | per-LED colours | `docs/protocols/hyperx.md` |
-| `hyperx_cloud_2_wireless` | HyperX | experimental | 2 | readings: `battery.charging`, `battery.level` | `docs/protocols/hyperx.md` |
-| `hyperx_cloud_3s_wireless` | HyperX | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
-| `hyperx_cloud_alpha_2_wireless` | HyperX | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
-| `hyperx_cloud_alpha_wireless` | HyperX | verified | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
+| `hyperx_cloud_2_wireless` | HyperX | experimental | 2 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/hyperx.md` |
+| `hyperx_cloud_3s_wireless` | HyperX | experimental | 1 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
+| `hyperx_cloud_alpha_2_wireless` | HyperX | experimental | 1 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
+| `hyperx_cloud_alpha_wireless` | HyperX | verified | 1 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/hyperx.md` |
 | `hyperx_eve1800` | HyperX | experimental | 1 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_mousemat` | HyperX | experimental | 3 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_origins2_65` | HyperX | experimental | 1 | per-LED colours | `docs/protocols/hyperx.md` |
@@ -58,27 +58,27 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | `hyperx_quadcast_2s` | HyperX | experimental | 1 | per-LED colours | `docs/protocols/hyperx.md` |
 | `hyperx_quadcast_s` | HyperX | experimental | 8 | per-LED colours | `docs/protocols/hyperx.md` |
 | `lenovo_legion_4zone` | Lenovo | experimental | 11 | per-LED colours; hardware modes | `docs/protocols/lenovo-legion.md` |
-| `lenovo_wireless_voip` | Lenovo | experimental | 1 | readings: `battery.level` | `HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Orlum brand note)` |
+| `lenovo_wireless_voip` | Lenovo | experimental | 1 | readings and settings: `battery.level` | `HeadsetControl lib/devices/lenovo_wireless_voip.hpp (no Orlum brand note)` |
 | `lianli_ga2_trinity` | Lian Li | experimental | 2 | per-LED colours; hardware modes | `docs/protocols/lian-li.md` |
 | `lianli_strimer_l_connect` | Lian Li | experimental | 1 | per-LED colours | `docs/protocols/lian-li.md` |
 | `lianli_uni_fan_al` | Lian Li | experimental | 1 | per-LED colours | `docs/protocols/lian-li.md` |
 | `lianli_uni_fan_sl` | Lian Li | experimental | 1 | per-LED colours | `docs/protocols/lian-li.md` |
 | `lianli_uni_fan_sl_infinity` | Lian Li | experimental | 1 | per-LED colours | `docs/protocols/lian-li.md` |
 | `lianli_uni_fan_sl_v2` | Lian Li | experimental | 3 | per-LED colours | `docs/protocols/lian-li.md` |
-| `logitech_astro_a50` | Logitech | experimental | 1 | readings: `battery.charging`, `battery.level` | `docs/protocols/logitech.md` |
-| `logitech_astro_a50_gen4` | Logitech | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/logitech.md` |
-| `mchose_headset` | MCHOSE | experimental | 2 | readings: `battery.level` | `HeadsetControl lib/devices/mchose_x9.hpp (no Orlum brand note)` |
-| `moondrop_gm01_pro` | Moondrop | experimental | 1 | readings: `battery.level`, `connection.link` | `HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Orlum brand note)` |
+| `logitech_astro_a50` | Logitech | experimental | 1 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/logitech.md` |
+| `logitech_astro_a50_gen4` | Logitech | experimental | 1 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/logitech.md` |
+| `mchose_headset` | MCHOSE | experimental | 2 | readings and settings: `battery.level` | `HeadsetControl lib/devices/mchose_x9.hpp (no Orlum brand note)` |
+| `moondrop_gm01_pro` | Moondrop | experimental | 1 | readings and settings: `battery.level`, `connection.link` | `HeadsetControl lib/devices/moondrop_gm01_pro.hpp (no Orlum brand note)` |
 | `msi_3zone_laptop` | MSI | experimental | 1 | per-LED colours | `docs/protocols/msi.md` |
 | `nzxt_hue2` | NZXT | experimental | 11 | per-LED colours; hardware modes | `docs/protocols/nzxt.md` |
-| `nzxt_kraken_2023` | NZXT | experimental | 3 | readings: `fans.fan_duty`, `fans.fan_speed`, `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
-| `nzxt_kraken_x3` | NZXT | experimental | 2 | per-LED colours; readings: `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
-| `nzxt_kraken_z3` | NZXT | experimental | 1 | per-LED colours; readings: `fans.fan_duty`, `fans.fan_speed`, `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
+| `nzxt_kraken_2023` | NZXT | experimental | 3 | readings and settings: `fans.fan_duty`, `fans.fan_speed`, `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
+| `nzxt_kraken_x3` | NZXT | experimental | 2 | per-LED colours; readings and settings: `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
+| `nzxt_kraken_z3` | NZXT | experimental | 1 | per-LED colours; readings and settings: `fans.fan_duty`, `fans.fan_speed`, `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
 | `nzxt_rgb_controller` | NZXT | experimental | 2 | per-LED colours | `docs/protocols/nzxt.md` |
-| `razer_chroma_ext` | Razer | experimental | 107 | per-LED colours; hardware modes; readings: `battery.charging`, `battery.level`, `keys.switch_mode`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
-| `razer_chroma_onerow` | Razer | experimental | 7 | per-LED colours; readings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
-| `razer_chroma_std` | Razer | experimental | 49 | per-LED colours; readings: `pointer.dpi`, `pointer.polling_rate_hz` | `docs/protocols/razer.md` |
-| `razer_mouse` | Razer | experimental | 77 | readings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
+| `razer_chroma_ext` | Razer | experimental | 107 | per-LED colours; hardware modes; readings and settings: `battery.charging`, `battery.level`, `keys.switch_mode`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
+| `razer_chroma_onerow` | Razer | experimental | 7 | per-LED colours; readings and settings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
+| `razer_chroma_std` | Razer | experimental | 49 | per-LED colours; readings and settings: `pointer.dpi`, `pointer.polling_rate_hz` | `docs/protocols/razer.md` |
+| `razer_mouse` | Razer | experimental | 77 | readings and settings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
 | `roccat_burst_kone_pro` | Roccat | experimental | 3 | per-LED colours | `docs/protocols/roccat.md` |
 | `roccat_burst_pro_air` | Roccat | experimental | 1 | per-LED colours | `docs/protocols/roccat.md` |
 | `roccat_horde_aimo` | Roccat | experimental | 1 | per-LED colours | `docs/protocols/roccat.md` |
@@ -94,16 +94,16 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | `steelseries_apex_m750` | SteelSeries | experimental | 1 | per-LED colours | `docs/protocols/steelseries.md` |
 | `steelseries_apex_og` | SteelSeries | experimental | 2 | per-LED colours | `docs/protocols/steelseries.md` |
 | `steelseries_arctis5` | SteelSeries | experimental | 2 | per-LED colours | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_1` | SteelSeries | experimental | 4 | readings: `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_7` | SteelSeries | experimental | 4 | readings: `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_7_plus` | SteelSeries | experimental | 4 | readings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_9` | SteelSeries | experimental | 2 | readings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_nova_5` | SteelSeries | experimental | 4 | readings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_nova_7` | SteelSeries | experimental | 6 | readings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_nova_7_pct` | SteelSeries | experimental | 9 | readings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_nova_pro` | SteelSeries | experimental | 2 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_nova_pro_omni` | SteelSeries | experimental | 1 | readings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/steelseries.md` |
-| `steelseries_arctis_pro_wireless` | SteelSeries | experimental | 1 | readings: `battery.level`, `connection.link` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_1` | SteelSeries | experimental | 4 | readings and settings: `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_7` | SteelSeries | experimental | 4 | readings and settings: `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_7_plus` | SteelSeries | experimental | 4 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_9` | SteelSeries | experimental | 2 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_nova_5` | SteelSeries | experimental | 4 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_nova_7` | SteelSeries | experimental | 6 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_nova_7_pct` | SteelSeries | experimental | 9 | readings and settings: `battery.charging`, `battery.level` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_nova_pro` | SteelSeries | experimental | 2 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_nova_pro_omni` | SteelSeries | experimental | 1 | readings and settings: `battery.charging`, `battery.level`, `connection.link` | `docs/protocols/steelseries.md` |
+| `steelseries_arctis_pro_wireless` | SteelSeries | experimental | 1 | readings and settings: `battery.level`, `connection.link` | `docs/protocols/steelseries.md` |
 | `steelseries_qck_prism` | SteelSeries | experimental | 9 | per-LED colours | `docs/protocols/steelseries.md` |
 | `steelseries_rival` | SteelSeries | experimental | 12 | per-LED colours | `docs/protocols/steelseries.md` |
 | `steelseries_rival3` | SteelSeries | experimental | 2 | per-LED colours | `docs/protocols/steelseries.md` |
