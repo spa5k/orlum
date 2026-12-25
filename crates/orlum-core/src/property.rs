@@ -34,6 +34,7 @@ pub mod ids {
     pub const LIGHTING_BRIGHTNESS: &str = "lighting.brightness";
     pub const LIGHTING_BACKLIGHT_MODE: &str = "lighting.backlight_mode";
     pub const KEYS_MEDIA_FIRST: &str = "keys.media_first";
+    pub const KEYS_SWITCH_MODE: &str = "keys.switch_mode";
     pub const AUDIO_SIDETONE: &str = "audio.sidetone";
     pub const AUDIO_SIDETONE_LEVEL: &str = "audio.sidetone_level";
     pub const AUDIO_EQ_PRESET: &str = "audio.eq_preset";
@@ -96,6 +97,7 @@ pub mod ids {
         "buttons.<n>.rapid_trigger",
         "buttons.<n>.haptics",
         "keys.media_first",
+        "keys.switch_mode",
         "keys.disable_<key>",
         "lighting.brightness",
         "lighting.backlight_mode",

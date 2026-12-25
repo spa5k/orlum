@@ -1,6 +1,6 @@
-# What OpenRazer sends to change each setting of each mouse:
+# What OpenRazer sends to change each setting of each mouse and keyboard:
 #   product id, property, value, then every report without its trailing zeros, ":" and its crc.
-# Recorded by compiling driver/razermouse_driver.c and driver/razerchromacommon.c (OpenRazer,
+# Recorded by compiling driver/razermouse_driver.c, driver/razerkbd_driver.c and driver/razerchromacommon.c (OpenRazer,
 # GPL-2.0-or-later, @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd) with the USB calls replaced by
 # a recorder. See docs/protocols/razer.md.
 0024 pointer.dpi 1600 00ff0000000704050106400640:07
@@ -629,3 +629,60 @@
 00e6 pointer.polling_rate_hz 8000 001f0000000200400001:43 001f0000000200400101:42
 00e6 power.auto_off_minutes 5 001f000000020703012c:2b
 00e6 power.low_battery_percent 15 001f00000001070126:21
+025a power.low_battery_percent 15 00ff00000001070126:21
+025c power.low_battery_percent 15 00ff00000001070126:21
+026b pointer.polling_rate_hz 125 001f0000000200400040:02
+026b pointer.polling_rate_hz 250 001f0000000200400020:62
+026b pointer.polling_rate_hz 500 001f0000000200400010:52
+026b pointer.polling_rate_hz 1000 001f0000000200400008:4a
+026b pointer.polling_rate_hz 2000 001f0000000200400004:46
+026b pointer.polling_rate_hz 4000 001f0000000200400002:40
+026b pointer.polling_rate_hz 8000 001f0000000200400001:43
+026b keys.switch_mode typing 001f00000004020200140028:38 001f0000000502150100140028:2f
+026b keys.switch_mode gaming 001f000000040202:04 001f00000005021501:13
+026c pointer.polling_rate_hz 125 001f0000000200400040:02
+026c pointer.polling_rate_hz 250 001f0000000200400020:62
+026c pointer.polling_rate_hz 500 001f0000000200400010:52
+026c pointer.polling_rate_hz 1000 001f0000000200400008:4a
+026c pointer.polling_rate_hz 2000 001f0000000200400004:46
+026c pointer.polling_rate_hz 4000 001f0000000200400002:40
+026c pointer.polling_rate_hz 8000 001f0000000200400001:43
+026c keys.switch_mode typing 001f00000004020200140028:38 001f0000000502150100140028:2f
+026c keys.switch_mode gaming 001f000000040202:04 001f00000005021501:13
+0287 pointer.polling_rate_hz 125 001f0000000200400040:02
+0287 pointer.polling_rate_hz 250 001f0000000200400020:62
+0287 pointer.polling_rate_hz 500 001f0000000200400010:52
+0287 pointer.polling_rate_hz 1000 001f0000000200400008:4a
+0287 pointer.polling_rate_hz 2000 001f0000000200400004:46
+0287 pointer.polling_rate_hz 4000 001f0000000200400002:40
+0287 pointer.polling_rate_hz 8000 001f0000000200400001:43
+028d pointer.polling_rate_hz 125 001f0000000200400040:02
+028d pointer.polling_rate_hz 250 001f0000000200400020:62
+028d pointer.polling_rate_hz 500 001f0000000200400010:52
+028d pointer.polling_rate_hz 1000 001f0000000200400008:4a
+028d pointer.polling_rate_hz 2000 001f0000000200400004:46
+028d pointer.polling_rate_hz 4000 001f0000000200400002:40
+028d pointer.polling_rate_hz 8000 001f0000000200400001:43
+02a5 pointer.polling_rate_hz 125 001f0000000200400040:02
+02a5 pointer.polling_rate_hz 250 001f0000000200400020:62
+02a5 pointer.polling_rate_hz 500 001f0000000200400010:52
+02a5 pointer.polling_rate_hz 1000 001f0000000200400008:4a
+02a5 pointer.polling_rate_hz 2000 001f0000000200400004:46
+02a5 pointer.polling_rate_hz 4000 001f0000000200400002:40
+02a5 pointer.polling_rate_hz 8000 001f0000000200400001:43
+02d2 pointer.polling_rate_hz 125 009f0000000200400040:02
+02d2 pointer.polling_rate_hz 250 009f0000000200400020:62
+02d2 pointer.polling_rate_hz 500 009f0000000200400010:52
+02d2 pointer.polling_rate_hz 1000 009f0000000200400008:4a
+02d4 pointer.polling_rate_hz 125 001f0000000200400040:02
+02d4 pointer.polling_rate_hz 250 001f0000000200400020:62
+02d4 pointer.polling_rate_hz 500 001f0000000200400010:52
+02d4 pointer.polling_rate_hz 1000 001f0000000200400008:4a
+02d5 pointer.polling_rate_hz 125 009f0000000200400040:02
+02d5 pointer.polling_rate_hz 250 009f0000000200400020:62
+02d5 pointer.polling_rate_hz 500 009f0000000200400010:52
+02d5 pointer.polling_rate_hz 1000 009f0000000200400008:4a
+02d7 pointer.polling_rate_hz 125 001f0000000200400040:02
+02d7 pointer.polling_rate_hz 250 001f0000000200400020:62
+02d7 pointer.polling_rate_hz 500 001f0000000200400010:52
+02d7 pointer.polling_rate_hz 1000 001f0000000200400008:4a

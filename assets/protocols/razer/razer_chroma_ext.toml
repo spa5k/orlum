@@ -75,6 +75,10 @@ tid_low = 0x1f
 tid_low_wr = 0x1f
 scroll = 0
 wait = 10
+key_rate = 0
+key_rate_8k = 0
+tid_key = 0x1f
+key_mode = 0
 
 [[device]]
 name = "Razer Huntsman"
@@ -506,7 +510,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x025a
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+params = { tid = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 # Transaction id from OpenRazer; OpenRGB uses 0x3f.
@@ -516,7 +520,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x025c
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
@@ -544,7 +548,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x026c
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f, key_mode = 1 }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
@@ -703,7 +707,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d2
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1, key_rate = 1, tid_key = 0x9f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 [[device]]
@@ -712,7 +716,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d4
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, key_rate = 1, tid_key = 0x1f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 [[device]]
@@ -721,7 +725,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d5
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1, key_rate = 1, tid_key = 0x9f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 [[device]]
@@ -730,7 +734,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d7
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, key_rate = 1, tid_key = 0x1f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 # OpenRGB only (OpenRazer has no driver for it).
@@ -926,6 +930,165 @@ interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
 zones = [{ name = "LED Strip", rows = 1, cols = 15 }]
 
+# The usage page differs between firmware versions.
+[[device]]
+name = "Razer BlackWidow V4"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0287
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 23 },
+  { name = "Underglow", rows = 2, cols = 23, params = { row0 = 6 } },
+]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 16.
+[[device]]
+name = "Razer BlackWidow V4 75%"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a5
+interface = { number = 3, usage_page = 0x01, usage = 0x00 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer BlackWidow V4 Mini HyperSpeed (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b9
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, charging = 1, tid_batt = 0x1f }
+zones = [{ name = "Keyboard", rows = 5, cols = 14 }]
+
+[[device]]
+name = "Razer BlackWidow V4 Mini HyperSpeed (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02ba
+interface = { number = 3 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, charging = 1, tid_batt = 0x9f }
+zones = [{ name = "Keyboard", rows = 5, cols = 14 }]
+
+# The usage page differs between firmware versions.
+[[device]]
+name = "Razer BlackWidow V4 Pro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x028d
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 23 },
+  { name = "Underglow", rows = 2, cols = 23, params = { row0 = 6 } },
+]
+
+[[device]]
+name = "Razer Cynosa Chroma Pro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x022c
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman Mini JP"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0269
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 15 }]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 8 x 22.
+[[device]]
+name = "Razer Huntsman V2 Analog"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0266
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 22 },
+  { name = "Underglow", rows = 3, cols = 22, params = { row0 = 6 } },
+]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 18.
+[[device]]
+name = "Razer Huntsman V2 Tenkeyless"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x026b
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f, key_mode = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Razer Huntsman V3 HE Magnetic Tenkeyless 8KHz"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02ea
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman V3 Pro 8KHz"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02cf
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman V3 Pro Mini"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b0
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 15 }]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 22.
+[[device]]
+name = "Razer Huntsman V3 Pro TKL"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a7
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 19 }]
+
+[[device]]
+name = "Razer Joro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02cd
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, charging = 1, tid_batt = 0x1f }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Ornata"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x021f
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Reclusa X Mini 65%"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02e3
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 16 }]
+
 [direct]
 order = "rgb"
 scope = "zone"
@@ -1080,6 +1243,51 @@ value = { offset = 10 }
 write = { persistence = "daemon", packets = [
   { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x17, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
 ], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x17]], skip = 8, wait_ms = "wait" } }
+
+# Keyboards get the polling rate once, mice twice.
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "key_rate"
+type = "enum"
+map = { "64" = "125", "32" = "250", "16" = "500", "8" = "1000" }
+labels = { "125" = "125 Hz", "250" = "250 Hz", "500" = "500 Hz", "1000" = "1000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x01, 0x00, 0xc0], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0xc0]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x00, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x40]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "key_rate_8k"
+type = "enum"
+map = { "64" = "125", "32" = "250", "16" = "500", "8" = "1000", "4" = "2000", "2" = "4000", "1" = "8000" }
+labels = { "125" = "125 Hz", "250" = "250 Hz", "500" = "500 Hz", "1000" = "1000 Hz", "2000" = "2000 Hz", "4000" = "4000 Hz", "8000" = "8000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x01, 0x00, 0xc0], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0xc0]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x00, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x40]], skip = 8, wait_ms = "wait" } }
+
+# Optical switches (Huntsman V2): one report sets it, the second one stores it.
+[[property]]
+id = "keys.switch_mode"
+label = "Key response"
+when = "key_mode"
+type = "enum"
+map = { "20" = "typing", "0" = "gaming" }
+labels = { "typing" = "Typing", "gaming" = "Gaming" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x04, 0x02, 0x82], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x82]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "device", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x04, 0x02, 0x02, 0x00, "value", 0x00, "value * 2"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x05, 0x02, 0x15, 0x01, 0x00, "value", 0x00, "value * 2"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x02]], skip = 8, wait_ms = "wait" } }
 
 # Basilisk V3 (transaction id 0x1f), one 11-LED row, then the apply packet.
 [[example]]
@@ -1283,4 +1491,32 @@ property = "power.low_battery_percent"
 value = 15
 expect = [
   "00 00 ff 00 00 00 01 07 01 26 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 21 00",
+]
+
+[[example]]
+device = 50
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "8000"
+expect = [
+  "00 00 1f 00 00 00 02 00 40 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 43 00",
+]
+
+[[example]]
+device = 50
+what = "property"
+property = "keys.switch_mode"
+value = "typing"
+expect = [
+  "00 00 1f 00 00 00 04 02 02 00 14 00 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38 00",
+  "00 00 1f 00 00 00 05 02 15 01 00 14 00 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 2f 00",
+]
+
+[[example]]
+device = 67
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "250"
+expect = [
+  "00 00 9f 00 00 00 02 00 40 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 62 00",
 ]
