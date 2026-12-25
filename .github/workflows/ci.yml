@@ -59,7 +59,7 @@ jobs:
           dotnet-version: "11.0.x"
 
       - name: Test Windows UI
-        run: dotnet test ui/windows/Orlum.sln -c Release -p:Platform=x64
+        run: dotnet test --solution ui/windows/Orlum.sln -c Release -p:Platform=x64
 
   portable:
     name: Portable crates (Ubuntu)
