@@ -56,7 +56,7 @@ list is in `AGENTS.md` under "CI Commands". For the Windows app:
 
 ```pwsh
 dotnet build ui/windows/Orlum.sln
-dotnet test ui/windows/Orlum.sln
+dotnet test --solution ui/windows/Orlum.sln
 ```
 
 Hosted CI may not run, so do not count on it: put your local results in the pull request.

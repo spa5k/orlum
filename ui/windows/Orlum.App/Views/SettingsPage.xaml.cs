@@ -523,7 +523,7 @@ public sealed partial class SettingsPage : ShellPage
         {
             // Only the table: the file's prose (catalog policy) is for contributors.
             var line = raw.Trim();
-            if (!line.StartsWith('|') || !line.EndsWith('|'))
+            if (!line.StartsWith('|', StringComparison.Ordinal) || !line.EndsWith('|', StringComparison.Ordinal))
             {
                 continue;
             }

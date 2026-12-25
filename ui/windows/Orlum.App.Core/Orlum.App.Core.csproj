@@ -8,7 +8,7 @@
     <OutputType>Library</OutputType>
     <RootNamespace>Orlum.App</RootNamespace>
     <AssemblyName>Orlum.App.Core</AssemblyName>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <TargetPlatformMinVersion></TargetPlatformMinVersion>
     <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
     <RuntimeIdentifier></RuntimeIdentifier>
