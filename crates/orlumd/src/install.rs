@@ -170,19 +170,23 @@ pub fn install(force: bool) -> Result<()> {
     Ok(())
 }
 
-/// `orlumd uninstall [--purge]`.
-pub fn uninstall(purge: bool) -> Result<()> {
+/// `orlumd uninstall [--purge]`. With `keep_files` (used by the MSI, which removes the program
+/// files itself) a missing service is not an error, so the other steps still run.
+pub fn uninstall(purge: bool, keep_files: bool) -> Result<()> {
     require_elevated()?;
 
     let manager = manager(ServiceManagerAccess::CONNECT)?;
-    let service = open_service(&manager, ServiceAccess::ALL_ACCESS)?.ok_or_else(not_installed)?;
-
-    stop_and_wait(&service)?;
-    service
-        .delete()
-        .map_err(|e| ws_error("cannot delete the Orlum service", e))?;
-    drop(service);
-    println!("Removed the Orlum service.");
+    match open_service(&manager, ServiceAccess::ALL_ACCESS)? {
+        Some(service) => {
+            stop_and_wait(&service)?;
+            service
+                .delete()
+                .map_err(|e| ws_error("cannot delete the Orlum service", e))?;
+            println!("Removed the Orlum service.");
+        }
+        None if keep_files => println!("The Orlum service is not registered."),
+        None => return Err(not_installed()),
+    }
 
     for hook in hooks().iter().rev() {
         if let Err(e) = (hook.uninstall)() {
@@ -202,7 +206,9 @@ pub fn uninstall(purge: bool) -> Result<()> {
         Err(e) => eprintln!("warning: {}", e.message()),
     }
 
-    if remove_dir_or_schedule(&install_dir) {
+    if keep_files {
+        println!("Kept the program files in {}.", install_dir.display());
+    } else if remove_dir_or_schedule(&install_dir) {
         println!(
             "Some files in {} are in use and will be deleted at the next reboot.",
             install_dir.display()

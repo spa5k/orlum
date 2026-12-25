@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Orlum contributors -->
+<!-- The Windows installer. Needs a folder with the built programs:
+     dotnet build installer -c Release -p:Version=0.1.0-alpha.1 -p:Stage=<folder> -o <out>
+     WiX stays on 5.x: from 6.0 its binaries come under a separate paid-maintenance agreement. -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>Orlum-$(Version)-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DebugType>none</DebugType>
+    <!-- Windows Installer versions are numbers only: 0.1.0-alpha.1 becomes 0.1.0. -->
+    <NumericVersion>$(Version.Split('-')[0])</NumericVersion>
+    <DefineConstants>Stage=$([System.IO.Path]::GetFullPath('$(Stage)'));NumericVersion=$(NumericVersion)</DefineConstants>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- ICE03: odd language tags inside Microsoft's own DLLs. ICE40: REINSTALLMODE is set on purpose.
+         ICE61: replacing a build of the same number is wanted (alpha.1 to alpha.2). -->
+    <SuppressIces>ICE03;ICE40;ICE61</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>
