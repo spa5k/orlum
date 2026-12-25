@@ -37,7 +37,7 @@ public static class MicLevel
     {
         var name = windowsName.Trim();
         var open = name.IndexOf(" (", StringComparison.Ordinal);
-        if (open > 0 && name.EndsWith(')'))
+        if (open > 0 && name.EndsWith(')', StringComparison.Ordinal))
         {
             name = name[(open + 2)..^1];
         }

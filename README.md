@@ -122,7 +122,7 @@ orlum zone resize <device> <zone> --default     # back to the driver default
 
 - **Launch after install:** open **Orlum** from the Start Menu, or run `%ProgramFiles%\Orlum\ui\Orlum.UI.exe`.
 - **Service connection:** the app connects to the `Orlum` service over the same local named pipe as the CLI and requires the service to be installed (`orlumd install` from an elevated prompt).
-- **Build from source:** requires the .NET 10 SDK and Visual Studio Build Tools with the Windows SDK (no Visual Studio IDE needed):
+- **Build from source:** requires the .NET 11 SDK and Visual Studio Build Tools with the Windows SDK (no Visual Studio IDE needed):
 
   ```pwsh
   dotnet build ui/windows/Orlum.sln
