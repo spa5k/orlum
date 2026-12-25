@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Philips Hue bridge pairing: `hue.discover`, `hue.pair`, `hue.list` and `hue.forget`
-//! (openspec change add-smbus-gpu-hue-devices, design D5).
+//! Philips Hue bridge pairing: `hue.discover`, `hue.pair`, `hue.list` and `hue.forget`.
 //!
 //! Pairing needs a press on the bridge's link button, so a user starts it (CLI or UI),
 //! never a scan, and each `hue.pair` call is one attempt. The engine only picks the bridge

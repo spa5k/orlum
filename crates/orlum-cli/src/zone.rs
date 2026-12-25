@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum zone ...` (openspec change add-zone-resize-cli, design D6).
+//! `orlum zone ...`.
 
 use clap::{Args, Subcommand};
 use orlum_client::Client;

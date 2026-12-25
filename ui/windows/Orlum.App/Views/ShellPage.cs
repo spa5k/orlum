@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Navigation;
 namespace Orlum.App.Views;
 
 /// <summary>
-/// Base class of every page of the redesigned shell (task 3.2). It gives the page:
+/// Base class of every page of the redesigned shell. It gives the page:
 /// <list type="bullet">
 /// <item><see cref="Request"/>: the <see cref="NavRequest"/> the shell navigated with (page key, device, section).</item>
 /// <item><see cref="IsActive"/> and <see cref="OnActiveChanged"/>: true while this is the current page AND the main

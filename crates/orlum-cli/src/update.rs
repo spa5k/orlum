@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum update [--check]` (openspec change windows-installer): newer versions from the
+//! `orlum update [--check]`: newer versions from the
 //! project's GitHub releases. The app runs this command too, so there is one implementation.
 //! No daemon, no device access.
 //!
@@ -20,6 +20,8 @@ use sha2::{Digest, Sha256};
 
 use crate::output::Output;
 
+/// The installer's name in every release.
+const INSTALLER: &str = "Orlum-x64.msi";
 /// `https://github.com/<owner>/<name>`, from `Cargo.toml`.
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 /// Larger downloads are refused. The installer is about 75 MB.
@@ -150,12 +152,11 @@ fn newest(releases: &[Release], current: &Version) -> Option<Update> {
             if version <= *current || (test_version && current.pre.is_empty()) {
                 return None;
             }
-            let file_name = format!("Orlum-{version}-x64.msi");
-            let asset = r.assets.iter().find(|a| a.name == file_name)?;
+            let asset = r.assets.iter().find(|a| a.name == INSTALLER)?;
             Some(Update {
                 version,
                 page: r.html_url.clone(),
-                file_name,
+                file_name: asset.name.clone(),
                 url: asset.browser_download_url.clone(),
                 size: asset.size,
                 sha256: asset
@@ -280,14 +281,13 @@ mod tests {
     use super::*;
 
     fn release(tag: &str, prerelease: bool) -> Release {
-        let version = tag.trim_start_matches('v');
         Release {
             tag_name: tag.into(),
             html_url: format!("https://example.test/{tag}"),
             draft: false,
             prerelease,
             assets: vec![Asset {
-                name: format!("Orlum-{version}-x64.msi"),
+                name: INSTALLER.into(),
                 browser_download_url: format!("https://example.test/{tag}.msi"),
                 size: 5,
                 digest: Some("sha256:ABCD".into()),
@@ -370,7 +370,7 @@ mod tests {
         Update {
             version: Version::new(0, 2, 0),
             page: String::new(),
-            file_name: "Orlum-0.2.0-x64.msi".into(),
+            file_name: INSTALLER.into(),
             url,
             size: 5,
             sha256: sha256.map(Into::into),
@@ -399,7 +399,7 @@ mod tests {
     fn reads_githubs_answer() {
         let url = serve(
             br#"[{"tag_name":"v9.0.0","html_url":"https://example.test/r","draft":false,"prerelease":false,"name":"x",
-                "assets":[{"name":"Orlum-9.0.0-x64.msi","browser_download_url":"https://example.test/m","size":7,"digest":"sha256:AB"}]}]"#,
+                "assets":[{"name":"Orlum-x64.msi","browser_download_url":"https://example.test/m","size":7,"digest":"sha256:AB"}]}]"#,
         );
         let found = newest(&fetch_releases(&url).unwrap(), &Version::new(0, 1, 0)).unwrap();
         assert_eq!(found.version, Version::new(9, 0, 0));

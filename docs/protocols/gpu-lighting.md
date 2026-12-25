@@ -1,8 +1,7 @@
 # GPU lighting: NVIDIA illumination zones through NVAPI
 
 Research notes for the experimental `nvapi_illum` driver
-(`crates/orlum-drivers/src/os/nvapi.rs`, openspec change `add-broad-device-support`,
-design D8). **Unverified on hardware.** Written from NVIDIA's public NVAPI SDK headers; no
+(`crates/orlum-drivers/src/os/nvapi.rs`). **Unverified on hardware.** Written from NVIDIA's public NVAPI SDK headers; no
 call into `nvapi64.dll` was made while writing it.
 
 ## Device identification
@@ -301,7 +300,7 @@ Run `cargo run -p orlum-drivers --example nvapi-probe` (read-only) to see what a
 reports through illumination, and `cargo run -p orlum-drivers --example gigabyte-gpu-probe`
 (one 4-byte I2C read per Gigabyte GPU; `-- --handshake` adds the handshake) for the I2C side.
 
-Other partners (`nvapi_i2c_<partner>` names in design D8) are not implemented.
+Other partners are not implemented.
 
 ## Sources and licences
 

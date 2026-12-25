@@ -1,8 +1,7 @@
 # Logitech HID++ 2.0 (`logitech_hidpp` driver)
 
 Protocol notes for the experimental `logitech_hidpp` driver
-(`crates/orlum-drivers/src/hid/logitech_hidpp/`, openspec change
-`add-broad-device-support`, design D6). Written in our own words; no code was copied.
+(`crates/orlum-drivers/src/hid/logitech_hidpp/`). Written in our own words; no code was copied.
 
 ## Device identification
 
@@ -93,7 +92,7 @@ index 1, red: `11 FF 0B 3A 00 01 FF 00 00 02 00 00 00 00 00 00 00 00 00 00`.
 
 ## Settings
 
-Added by the openspec change `add-logitech-razer-features`. The device says which features it
+The device says which features it
 has, so there is no table of models: a G PRO X Superlight 2 gets speed, lift-off distance and
 8000 Hz because it answers for `0x2202` and `0x8061`, a Superstrike gets the click settings
 because it answers for `0x1B0C`. Everything is written to the device's RAM and kept by the
@@ -123,7 +122,7 @@ and then ignore it. After such a write the driver reads the value back; if the m
 the write fails with a hint to set `pointer.settings_source` to `software`. While the source is
 `device`, kept speeds and rates are not sent.
 
-Not done: the equalizer (`0x8310`; the owner does not want it for now), `0x8090` mode status and `0x80E0` (jump assist), for which no open source was found;
+Not done: the equalizer (`0x8310`), `0x8090` mode status and `0x80E0` (jump assist), for which no open source was found;
 button remapping; the onboard profiles themselves.
 
 ## Sequences the driver uses

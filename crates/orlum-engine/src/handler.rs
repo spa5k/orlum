@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The shared request handler and the plan-then-commit mutation path (design D15).
+//! The shared request handler and the plan-then-commit mutation path.
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -479,7 +479,7 @@ impl Engine {
         self.finish(pending)
     }
 
-    /// Apply a whole set of desired entries (mvp-04 `profiles.load`). Devices that are not
+    /// Apply a whole set of desired entries (`profiles.load`). Devices that are not
     /// connected get their entry recorded and the outcome `absent`; devices that cannot take
     /// their entry are `skipped`.
     pub fn apply_entries(
@@ -505,7 +505,7 @@ impl Engine {
                 .get(&id)
                 .is_some_and(|d| crate::props::is_zoneless(d))
             {
-                // Devices without zones are not lighting targets (device-model D4).
+                // Devices without zones are not lighting targets.
                 continue;
             }
             let Some(shared) = devices.get(&id) else {

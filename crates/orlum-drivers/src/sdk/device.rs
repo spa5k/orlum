@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Attach validation, text cleaning, limits and the `sdk` device id scheme (design D2, D3).
+//! Attach validation, text cleaning, limits and the `sdk` device id scheme.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
@@ -288,7 +288,7 @@ fn device(spec: &'static BridgeSpec, dev: &BridgeDevice, id: DeviceId) -> Result
     })
 }
 
-/// Validate and clean a `bridge.attach` request (design D2 limits). `enabled` says whether
+/// Validate and clean a `bridge.attach` request. `enabled` says whether
 /// a bridge's driver is allowed by `[drivers]`; `loopback` admits the loopback bridge.
 /// Any violation fails the whole attach with `invalid_params`.
 pub fn validate_attach(

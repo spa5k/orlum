@@ -325,7 +325,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>F6 moves focus between the navigation pane and the page (design D11).</summary>
+    /// <summary>F6 moves focus between the navigation pane and the page.</summary>
     private void OnF6Accelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (!App.Connection.IsConnected)

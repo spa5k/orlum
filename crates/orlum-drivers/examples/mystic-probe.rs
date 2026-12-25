@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Read-only probe of the MSI Mystic Light controller (`0db0:0076`), openspec change
-//! add-msi-mysticlight-driver task 1.2.
+//! Read-only probe of the MSI Mystic Light controller (`0db0:0076`).
 //!
 //! `cargo run -p orlum-drivers --example mystic-probe`
 //!

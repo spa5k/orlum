@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Zone LED counts: precedence resolver, `[zones."<device-id>"]` writer and desired-state
-//! refit (openspec change add-zone-resize-cli, design D2, D4, D5).
+//! refit.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -41,7 +41,7 @@ pub struct Resolved {
     pub clamped_from: Option<usize>,
 }
 
-/// Resolve the LED count of a resizable zone (design D4): `[zones]` > legacy section >
+/// Resolve the LED count of a resizable zone: `[zones]` > legacy section >
 /// driver default > the controller-reported count (`zone`'s current length). The result is
 /// clamped to the zone's resizable range. Returns `None` for zones that are not resizable.
 pub fn resolve(zone: &Zone, configured: Option<usize>, legacy: Option<usize>) -> Option<Resolved> {
@@ -221,7 +221,7 @@ pub fn edit_zone_count(
     Ok(doc.to_string())
 }
 
-/// Whether `devices.resize_zone` is allowed (design D3): any caller in `run` and standalone
+/// Whether `devices.resize_zone` is allowed: any caller in `run` and standalone
 /// mode (the current user owns the data directory), only elevated Administrators in service
 /// scope.
 pub fn resize_allowed(mode: HostMode, privilege: CallerPrivilege) -> bool {

@@ -2,9 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Developer page (tasks 2.1, 2.3, 3.1): every built-in category image in light, dark and contrast colours at 100 %
+    Developer page : every built-in category image in light, dark and contrast colours at 100 %
     and 200 % scale, the DeviceArt control, catalog resolution, and the shared controls. Reached from the
-    "Developer: catalog" navigation item, shown only when ORLUM_UI_DEV=1. Not part of the redesigned navigation.
+    "Developer: catalog" navigation item, shown only when ORLUM_UI_DEV=1.
 -->
 <Page
     x:Class="Orlum.App.Views.CatalogTestPage"
@@ -21,7 +21,7 @@
             </controls:SegmentedControl>
             <TextBlock x:Name="SummaryText" Style="{StaticResource OrlumLabelTextStyle}" Margin="0,8,0,0" IsTextSelectionEnabled="True" />
 
-            <controls:SectionHeader Title="Shared controls" Caption="Card, grouped rows, section header, segmented control and status pills (task 3.1)." />
+            <controls:SectionHeader Title="Shared controls" Caption="Card, grouped rows, section header, segmented control and status pills." />
             <controls:SettingsGroup AutomationProperties.Name="Shared controls">
                 <controls:SettingsRow Header="A switch" Description="Rows give their control the row title as its name." Glyph="&#xE7E8;">
                     <ToggleSwitch OnContent="" OffContent="" MinWidth="0" />

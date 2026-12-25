@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Support session storage, lifecycle, and consent log (design D4).
+//! Support session storage, lifecycle, and consent log.
 //!
 //! Sessions always live under the invoking user's profile (`%LOCALAPPDATA%\Orlum\support\`
 //! or `$ORLUM_HOME\support\`), never under `%ProgramData%`.

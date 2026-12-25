@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Filtered target-only `.pcapng` writer for `--include-pcap` (design D7).
+//! Filtered target-only `.pcapng` writer for `--include-pcap`.
 //!
 //! Safety invariants:
 //! - Never copies the raw capture directly; rewrites a clean pcapng with no host metadata.

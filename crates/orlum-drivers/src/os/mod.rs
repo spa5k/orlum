@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The `os` bus (add-device-capabilities design D10): devices read from the operating system
+//! The `os` bus: devices read from the operating system
 //! or a vendor library instead of a device protocol. The sensors are **read-only**; the only
 //! writes are GPU lighting from the experimental `nvapi_illum` and `gigabyte_gpu` drivers.
 //!
 //! - `os:0000:0000:host` ("This PC", kind `system`): processor and memory load.
 //! - `os:10de:<pid4>:gpu<n>` (kind `gpu`): NVIDIA readings through the system's `nvml.dll`,
-//!   loaded at run time from System32 (the vendor-library rule in `openspec/config.yaml`).
+//!   loaded at run time from System32.
 //!   With `[sensors] nvapi = true` and `nvapi_illum` allowed by `[drivers]`, also the board
-//!   partner and the illumination zones through `nvapi64.dll` (add-broad-device-support D8).
+//!   partner and the illumination zones through `nvapi64.dll`.
 //!   With `gigabyte_gpu` allowed, Gigabyte boards get RGB Fusion 2 zones over NVAPI I2C
 //!   (`gigabyte_gpu.rs`, protocol in `crate::gpu_i2c::gigabyte`).
 //! - `os:1002:<pid4>:gpu<n>` (kind `gpu`): AMD GPUs through the system's `amdadlx64.dll`

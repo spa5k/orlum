@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum driver list|enable|disable` (openspec change add-runtime-device-packs, design D1).
+//! `orlum driver list|enable|disable`.
 
 use clap::{Args, Subcommand};
 use orlum_client::Client;

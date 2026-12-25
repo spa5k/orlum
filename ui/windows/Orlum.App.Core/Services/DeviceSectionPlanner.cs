@@ -5,7 +5,7 @@ using Orlum.Client;
 
 namespace Orlum.App.Services;
 
-/// <summary>Top-level view state for a device page (design D5).</summary>
+/// <summary>Top-level view state for a device page.</summary>
 public enum DevicePageMode
 {
     /// <summary>Device status is <c>ok</c> and at least one section has data to render.</summary>
@@ -16,7 +16,7 @@ public enum DevicePageMode
     StatusHint,
 }
 
-/// <summary>Data-driven section kinds rendered on device pages (design D4, D5, D6).</summary>
+/// <summary>Data-driven section kinds rendered on device pages.</summary>
 public enum DeviceSectionKind
 {
     Lighting,
@@ -53,7 +53,7 @@ public sealed record DeviceStatusPresentation(
     bool ShowHelpLink,
     string? Badge = null);
 
-/// <summary>Pure decision result describing what a device page should render (design D5).</summary>
+/// <summary>Pure decision result describing what a device page should render.</summary>
 public sealed record DevicePagePlan(
     DevicePageMode Mode,
     IReadOnlyList<DevicePageSection> Sections,
@@ -61,7 +61,7 @@ public sealed record DevicePagePlan(
     bool HasCoolingReadings);
 
 /// <summary>
-/// Pure section decision function (design D5, D6, D12): given a device's kind, status, zones, and
+/// Pure section decision function: given a device's kind, status, zones, and
 /// property descriptors/values, decides which sections a device page shows and when to display the
 /// "can't control this device yet" state or the status/hint view.
 /// </summary>

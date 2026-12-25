@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `HidTransport`: the driver [`Transport`] over a hidapi device, plus open-failure
-//! classification (design D5).
+//! classification.
 //!
 //! HID I/O is Windows-only. Elsewhere [`open_interface`] fails with `unsupported` and a
 //! [`HidTransport`] can never exist, so drivers need no per-OS open code.
@@ -34,7 +34,7 @@ fn os_code(e: &HidError) -> Option<i32> {
     }
 }
 
-/// Map an OS error code from opening a HID interface onto a classified [`Error`] (D5).
+/// Map an OS error code from opening a HID interface onto a classified [`Error`].
 #[cfg(windows)]
 pub(crate) fn classify_open(code: Option<i32>, what: &str, detail: &str) -> Error {
     match code {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Corsair code drivers for the protocols that negotiate at run time (openspec change
-//! add-native-drivers-round-3, design D3). All experimental.
+//! Corsair code drivers for the protocols that negotiate at run time. All experimental.
 //!
 //! - [`bragi`] (`corsair_bragi`): Bragi V2 keyboards, mice, mousepads and Slipstream
 //!   receivers.

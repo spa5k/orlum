@@ -11,7 +11,7 @@ using Microsoft.Windows.AppLifecycle;
 namespace Orlum.App;
 
 /// <summary>
-/// Application entry. Owns the app-wide singletons (design D4: no DI container): <see cref="Connection"/>,
+/// Application entry. Owns the app-wide singletons (no DI container): <see cref="Connection"/>,
 /// <see cref="Store"/>, <see cref="Settings"/>, <see cref="Capabilities"/>, <see cref="Properties"/>,
 /// <see cref="Catalog"/>, <see cref="Navigation"/>, <see cref="Shell"/> and <see cref="MainWindow"/>.
 /// Pages read them directly (<c>App.Store.Devices</c>, <c>App.Properties.SetProperty(...)</c>).
@@ -69,10 +69,10 @@ public partial class App : Application
     /// <summary>Observable devices/state/profiles/effects that pages bind to.</summary>
     public static LightingStore Store { get; private set; } = null!;
 
-    /// <summary>UI settings (<c>%LOCALAPPDATA%\Orlum\ui\settings.json</c>, design D10).</summary>
+    /// <summary>UI settings (<c>%LOCALAPPDATA%\Orlum\ui\settings.json</c>).</summary>
     public static SettingsService Settings { get; private set; } = null!;
 
-    /// <summary>Capabilities of the connected daemon (design D12). Gate every phase 2 call on it.</summary>
+    /// <summary>Capabilities of the connected daemon. Gate every optional call on it.</summary>
     public static CapabilityService Capabilities { get; private set; } = null!;
 
     /// <summary>Device properties (descriptors, values, throttled writes, visibility-driven subscription).</summary>
@@ -94,8 +94,8 @@ public partial class App : Application
     public static MainWindow Shell { get; internal set; } = null!;
 
     /// <summary>
-    /// True while the main window is shown and not minimized. Drives the <c>property.changed</c> subscription
-    /// (design D8) and the preview timers (design D7). Changes raise <see cref="WindowVisibilityChanged"/>.
+    /// True while the main window is shown and not minimized. Drives the <c>property.changed</c> subscription and the
+    /// preview timers. Changes raise <see cref="WindowVisibilityChanged"/>.
     /// </summary>
     public static bool IsWindowVisible { get; private set; }
 
@@ -120,14 +120,14 @@ public partial class App : Application
     /// <summary>The tray icon, or null if it could not be created (then closing the window quits).</summary>
     public TrayService? Tray { get; private set; }
 
-    /// <summary>Low-battery and device-disconnected notifications (task 5.2); null without a tray icon.</summary>
+    /// <summary>Low-battery and device-disconnected notifications; null without a tray icon.</summary>
     public NotificationService? Notifications { get; private set; }
 
     private DispatcherQueue _dispatcher = null!;
 
     /// <summary>
     /// Set to true by <see cref="ExitApplication"/>. While false, <see cref="OnMainWindowClosing"/> may keep the
-    /// app alive (close-to-tray, task 5.1).
+    /// app alive (close-to-tray).
     /// </summary>
     public bool IsExiting { get; private set; }
 

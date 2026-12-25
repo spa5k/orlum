@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Provider hooks for state persistence and effects (design D8). mvp-04 implements both.
+//! Provider hooks for state persistence and effects.
 
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -17,8 +17,8 @@ pub struct DesiredEntry {
     pub source: Option<Source>,
     #[serde(default = "default_brightness")]
     pub brightness: f32,
-    /// Property values with persistence `daemon`, reapplied after open and resume
-    /// (add-device-capabilities design D6). Never saved into profiles.
+    /// Property values with persistence `daemon`, reapplied after open and resume. Never saved into
+    /// profiles.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub properties: BTreeMap<String, ParamValue>,
 }
@@ -40,7 +40,7 @@ impl Default for DesiredEntry {
 /// Desired state of every device the engine knows about, keyed by device id.
 pub type DesiredSnapshot = BTreeMap<DeviceId, DesiredEntry>;
 
-/// Persists desired state across restarts (mvp-04's `state.toml`).
+/// Persists desired state across restarts (`state.toml`).
 pub trait StatePersistence: Send + Sync {
     /// Initial entries, read once at start.
     fn load(&self) -> Result<DesiredSnapshot>;
@@ -50,7 +50,7 @@ pub trait StatePersistence: Send + Sync {
     fn flush(&self, deadline: Instant);
 }
 
-/// Runs software effects and pushes frames into device slots (mvp-04's effect host).
+/// Runs software effects and pushes frames into device slots (the effect host).
 pub trait EffectProvider: Send + Sync {
     fn list(&self) -> Vec<EffectInfo>;
     /// Validate and normalize raw params for an effect id (`not_found` for an unknown id,
@@ -71,7 +71,7 @@ pub trait EffectProvider: Send + Sync {
     /// Stop rendering for these devices.
     fn stop(&self, devices: &[DeviceId]);
     /// Render one still frame of an effect at `t = 0` across `samples` positions spread evenly
-    /// left to right, for profile previews (add-scenes design D4). Never touches a device.
+    /// left to right, for profile previews. Never touches a device.
     /// `None` when the effect is unknown, its params are invalid, or previews are unsupported.
     fn preview(
         &self,

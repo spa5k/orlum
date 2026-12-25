@@ -12,5 +12,5 @@
 
 <!--
 For a protocol pack or a driver, also: where every byte comes from, and which model it was
-tried on. Never attach raw captures. If an agent wrote this, say so.
+tried on. Never attach raw captures.
 -->

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `[govee]`, `[elgato]`, `[nanoleaf]` (add-broad-device-support D9) and the LAN light
-//! sections `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]`
-//! (add-native-drivers-round-3 D5): one shape for all of them.
+//! `[govee]`, `[elgato]`, `[nanoleaf]` and the LAN light
+//! sections `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]`: one shape for all of them.
 
 use orlum_drivers::net::lights::{NetLightConfig, NetLightDeviceConfig};
 use orlum_proto::types::Warning;

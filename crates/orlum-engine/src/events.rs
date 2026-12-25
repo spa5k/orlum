@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Event fan-out with per-subscriber bounded, coalescing queues (design D7).
+//! Event fan-out with per-subscriber bounded, coalescing queues.
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
@@ -67,7 +67,7 @@ impl Subscription {
 
     /// Returns `true` if the notification was enqueued (and the waker should run).
     /// `volatile` marks a `property.changed` carrying sensor/battery readings, which only
-    /// subscribers that named the event receive (add-device-capabilities design D5).
+    /// subscribers that named the event receive.
     fn push(&self, n: &Notification, volatile: bool) -> bool {
         let mut st = lock(&self.state);
         if st.closed || st.overflowed {
@@ -87,7 +87,7 @@ impl Subscription {
             return false;
         }
         // Under pressure, property updates merge into a queued one for the same device or
-        // are dropped, before anything else is (design D5).
+        // are dropped, before anything else is.
         if is_property && st.queue.len() >= COALESCE_AT {
             if let Notification::PropertyChanged { id, values } = n
                 && let Some(Notification::PropertyChanged { values: queued, .. }) =

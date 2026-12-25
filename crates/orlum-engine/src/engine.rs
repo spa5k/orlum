@@ -96,7 +96,7 @@ pub(crate) struct ScanState {
     pending: usize,
     pub(crate) opening: BTreeSet<DeviceId>,
     /// The opens in `opening` that an enabled driver makes, with the kind the detector knows
-    /// before the open (SDK bridge ownership, add-sdk-bridges D4).
+    /// before the open (SDK bridge ownership).
     pub(crate) opening_native: BTreeMap<DeviceId, Option<DeviceKind>>,
     pub(crate) initial_done: bool,
 }
@@ -140,13 +140,13 @@ pub struct Engine {
     bg_rescan: AtomicU8,
     pub(crate) conflict_state: ConflictState,
     /// Live `[zones."<device-id>"]` counts: loaded from `config.toml`, updated by
-    /// `devices.resize_zone` (zone-resize D2).
+    /// `devices.resize_zone`.
     pub(crate) zone_config: RwLock<ZonesConfig>,
     /// `<device-id>/<zone>` keys already warned about (both sections set, clamped value).
     zone_warned: Mutex<BTreeSet<String>>,
-    /// SDK bridge hub (add-sdk-bridges).
+    /// SDK bridge hub.
     pub(crate) bridge: Arc<crate::bridge::Hub>,
-    /// The gate every bus reads (add-runtime-device-packs D1).
+    /// The gate every bus reads.
     pub(crate) gate: LiveGate,
     /// `[drivers]` as it is now, and the protocol pack on trial.
     pub(crate) drivers: Mutex<crate::drivers::DriversState>,
@@ -393,7 +393,7 @@ impl Engine {
         self.instance.as_deref()
     }
 
-    /// Subscribe to notifications (design D7). An empty `events` list means every event.
+    /// Subscribe to notifications. An empty `events` list means every event.
     pub fn subscribe(
         &self,
         events: Vec<String>,
@@ -445,7 +445,7 @@ impl Engine {
         lock(&self.capabilities).clone()
     }
 
-    /// Register a listener for session-change events (mvp-03 console-user tracking).
+    /// Register a listener for session-change events.
     pub fn add_session_listener(&self, listener: SessionListener) {
         lock(&self.session_listeners).push(listener);
     }
@@ -657,7 +657,7 @@ impl Engine {
                 .get(&d.id)
                 .and_then(|e| e.source.as_ref())
                 .is_some_and(|s| !matches!(s, Source::External));
-            // The bridge host releases `sdk` devices itself when it loses the daemon (D3).
+            // The bridge host releases `sdk` devices itself when it loses the daemon.
             let action = if managed && d.bus != orlum_drivers::sdk::BUS {
                 self.config.on_exit.for_device(&d.id).clone()
             } else {
@@ -747,7 +747,7 @@ impl Engine {
             let mut all_identified = true;
             for cand in candidates {
                 // A device only a switched-off driver claims is published as `unsupported`
-                // with a hint and never opened (add-broad-device-support D1).
+                // with a hint and never opened.
                 let (detector, allowed) = match find_claim(bus.as_ref(), &cand) {
                     Some(Claim::Open(d)) => (d, true),
                     Some(Claim::Gated(d)) => (d, false),
@@ -979,7 +979,7 @@ impl Engine {
                     } else {
                         tracing::info!(candidate = %label, "device has a switched-off driver; published as unsupported");
                     }
-                    // A bridge device keeps its real zones while it is offline (D3).
+                    // A bridge device keeps its real zones while it is offline.
                     let mut info = detector.offline_info(&cand).unwrap_or_else(|| {
                         synthesized_info(id.clone(), cand.product_name(), &label)
                     });
@@ -1015,7 +1015,7 @@ impl Engine {
         }
         {
             let mut devices = self.write_devices();
-            // R3 (add-sdk-bridges D4): the brand may have gone to its SDK bridge while this
+            // R3: the brand may have gone to its SDK bridge while this
             // open ran. Checked under the devices lock (lock order: devices, then hub), so
             // the hand-over's removal pass either sees this device or this check sees the
             // hand-over: never two writers.
@@ -1075,7 +1075,7 @@ impl Engine {
         true
     }
 
-    /// Resolved LED count of one zone of a device (design D4), or `None` when the zone is
+    /// Resolved LED count of one zone of a device, or `None` when the zone is
     /// not resizable.
     pub(crate) fn resolve_zone_count(
         &self,
@@ -1159,7 +1159,7 @@ impl Engine {
     /// Called when a device has a live handle. On the first open, apply its desired entry
     /// (restored by a provider or recorded while it was unavailable).
     pub(crate) fn device_opened(&self, shared: &Arc<WorkerShared>, initial: bool) {
-        // Values the device forgets on power loss come back after every open (design D6).
+        // Values the device forgets on power loss come back after every open.
         self.reapply_properties(shared);
         // The PC and its graphics cards are always there, under their own names.
         if shared.bus != "os" {
@@ -1172,7 +1172,7 @@ impl Engine {
             let mut store = lock(&self.store);
             let n = shared.info().led_count();
             store.entries.get_mut(&shared.id).map(|e| {
-                // A state saved at another zone length is refitted (zone-resize D5).
+                // A state saved at another zone length is refitted.
                 crate::resize::refit_entry_colors(&mut e.source, n);
                 e.clone()
             })

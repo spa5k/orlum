@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `[sensors]`: the read-only `os` bus (add-device-capabilities design D10).
+//! `[sensors]`: the read-only `os` bus.
 
 use orlum_proto::types::Warning;
 
@@ -11,7 +11,7 @@ pub const SENSORS_DEFAULT_INTERVAL_MS: u64 = 2000;
 /// Floor for `[sensors] interval_ms`.
 pub const SENSORS_MIN_INTERVAL_MS: u64 = 1000;
 
-/// `[sensors]`: the read-only `os` bus (add-device-capabilities design D10).
+/// `[sensors]`: the read-only `os` bus.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SensorsConfig {
     /// `enabled` as written; `None` when absent. Absent means on, except in a named test

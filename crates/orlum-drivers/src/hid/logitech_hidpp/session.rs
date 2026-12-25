@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! HID++ 2.0 session over the long-report collection: framing, reply matching, device
-//! index probing, feature lookup, colour LED zones and battery (openspec change
-//! add-broad-device-support, design D6). Pure protocol code over `&mut dyn Transport`;
+//! index probing, feature lookup, colour LED zones and battery. Pure protocol code over `&mut dyn
+//! Transport`;
 //! builds on every OS.
 //!
 //! Protocol notes: docs/protocols/logitech.md

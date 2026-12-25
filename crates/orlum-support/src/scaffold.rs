@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Draft HID driver scaffolding (`orlum dev new-driver`, design D13).
+//! Draft HID driver scaffolding (`orlum dev new-driver`).
 //!
 //! Safety invariants:
 //! - Refuses to write anywhere outside `--repo <checkout>`.

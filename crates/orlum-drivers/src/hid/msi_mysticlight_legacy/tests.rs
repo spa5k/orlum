@@ -138,7 +138,7 @@ fn verified_path_unchanged_while_legacy_driver_is_off() {
     assert!(legacy_at < verified_at);
 
     let off = DriverGate::default();
-    // Every 0db0:0076 shape: the owner's X870 board (0xFF00/0x01 only), a legacy board, both
+    // Every 0db0:0076 shape: the test X870 board (0xFF00/0x01 only), a legacy board, both
     // collections, and a device with neither.
     let common = [
         candidate(0x0DB0, 0x0076, &[(0xFF00, 0x01)]),

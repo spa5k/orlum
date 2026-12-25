@@ -5,7 +5,8 @@
      WiX stays on 5.x: from 6.0 its binaries come under a separate paid-maintenance agreement. -->
 <Project Sdk="WixToolset.Sdk/5.0.2">
   <PropertyGroup>
-    <OutputName>Orlum-$(Version)-x64</OutputName>
+    <!-- No version in the name, so releases/latest/download/Orlum-x64.msi always works. -->
+    <OutputName>Orlum-x64</OutputName>
     <InstallerPlatform>x64</InstallerPlatform>
     <DebugType>none</DebugType>
     <!-- Windows Installer versions are numbers only: 0.1.0-alpha.1 becomes 0.1.0. -->

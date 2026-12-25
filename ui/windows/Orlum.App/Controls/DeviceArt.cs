@@ -38,7 +38,7 @@ public sealed class DeviceArtItemEventArgs(DeviceArtItemKind kind, string id, st
 }
 
 /// <summary>
-/// The device illustration (redesign D4, D7, D11; task 2.3): the catalog image for the device, labels with leader
+/// The device illustration: the catalog image for the device, labels with leader
 /// lines (callouts bound to values, and connectors), and a light preview drawn over the catalog's zone layouts.
 /// All data comes in through plain properties, so the control knows nothing about the daemon:
 /// <list type="bullet">
@@ -601,7 +601,7 @@ public sealed partial class DeviceArt : UserControl
         }
         if (_preview.Children.Count > 0)
         {
-            // An approximation drawn by the app from the desired state, not a read-back (design D7).
+            // An approximation drawn by the app from the desired state, not a read-back.
             ToolTipService.SetToolTip(_image, "Preview");
             _preview.Description = PreviewDescription;
         }

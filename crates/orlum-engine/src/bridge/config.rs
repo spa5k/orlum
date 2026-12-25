@@ -14,7 +14,7 @@ use orlum_proto::types::Warning;
 
 use crate::config::field::{invalid, unknown, warning as warn};
 
-/// Which writer wins when a native driver and a bridge reach the same brand (design D4).
+/// Which writer wins when a native driver and a bridge reach the same brand.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Prefer {
     #[default]

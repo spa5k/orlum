@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Orlum contributors
 // Ported from NVIDIA NVAPI SDK: nvapi.h, nvapi_lite_common.h, nvapi_interface.h @ 51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e (upstream MIT)
 // Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
-//! NVIDIA GPU illumination zones and board partner through NVAPI (add-broad-device-support
-//! design D8). Experimental driver name: `nvapi_illum`.
+//! NVIDIA GPU illumination zones and board partner through NVAPI. Experimental driver name:
+//! `nvapi_illum`.
 //!
 //! Protocol notes: docs/protocols/gpu-lighting.md
 //!

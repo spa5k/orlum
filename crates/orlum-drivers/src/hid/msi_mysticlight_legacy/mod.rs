@@ -2,7 +2,7 @@
 // Ported from OpenRGB: Controllers/MSIMotherboardController/MSIMotherboardControllerDetect.cpp @ fbe93df29f3362c0b9b787700989ee6106deb1b6 (upstream GPL-2.0-or-later)
 // Upstream: part of the OpenRGB project (no individual author line in this file).
 //! MSI Mystic Light motherboard controllers that use the legacy `0x52` feature report
-//! (112, 162 and 185 byte variants), openspec change add-native-drivers-round-3, design D4.
+//! (112, 162 and 185 byte variants).
 //! Experimental.
 //!
 //! Claims the board PIDs under `1462` that upstream registers, and the common `0db0:0076`

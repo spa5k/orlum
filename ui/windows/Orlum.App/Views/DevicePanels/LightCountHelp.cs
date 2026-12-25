@@ -12,7 +12,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace Orlum.App.Views.DevicePanels;
 
 /// <summary>
-/// "Wrong number of lights?": light counts are read-only in the app (the owner's decision). The dialog explains why a
+/// "Wrong number of lights?": light counts are read-only in the app. The dialog explains why a
 /// count can be wrong and offers, per part of the device, the <c>orlum zone resize</c> command to copy and run from a
 /// terminal opened as administrator. A count changed that way updates the page by itself (<c>device.changed</c>).
 /// </summary>

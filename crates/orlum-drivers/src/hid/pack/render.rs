@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! The pack renderer: pack + device layout + frame or mode settings -> the ordered packets
-//! to send (design D3/D4). Pure and portable: no I/O.
+//! to send. Pure and portable: no I/O.
 
 use std::collections::BTreeMap;
 use std::time::Duration;

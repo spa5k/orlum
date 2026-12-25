@@ -721,7 +721,7 @@ fn a_new_layout_reopens_the_device_and_old_frames_are_refused() {
 
 #[test]
 fn reattach_while_reachable_resends_the_last_frame() {
-    // Design D3: a device that stays reachable across an attach (the host reconnected its
+    // A device that stays reachable across an attach (the host reconnected its
     // SDK after sleep) gets its last frame again; devices that went offline get theirs from
     // the worker re-applying on reopen.
     let f = fixture();

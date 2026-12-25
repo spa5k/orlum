@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Deterministic auto-generated spatial layout across a group of devices (design D4).
+//! Deterministic auto-generated spatial layout across a group of devices.
 
 use std::ops::Range;
 

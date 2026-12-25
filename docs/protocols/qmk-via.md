@@ -1,8 +1,7 @@
 # QMK / VIA raw HID lighting (`qmk_via` driver)
 
 Protocol notes for the experimental `qmk_via` driver
-(`crates/orlum-drivers/src/hid/qmk_via/`, openspec change `add-broad-device-support`,
-design D5). Written in our own words from the sources below; no code was copied.
+(`crates/orlum-drivers/src/hid/qmk_via/`). Written in our own words from the sources below; no code was copied.
 
 ## Device identification
 

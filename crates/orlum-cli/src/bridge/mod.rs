@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum bridge ...`: the SDK bridge host (openspec change add-sdk-bridges).
+//! `orlum bridge ...`: the SDK bridge host.
 //!
 //! `bridge run` is the supervisor; it starts `bridge run --worker`, which holds the daemon
-//! connection and runs every enabled bridge on its own thread (design D1). `bridge status`
+//! connection and runs every enabled bridge on its own thread. `bridge status`
 //! and `bridge autostart` are ordinary commands.
 
 mod autostart;
@@ -104,7 +104,7 @@ fn resolve_instance(flag: Option<String>) -> Result<Option<String>> {
     }
 }
 
-/// The host refuses an elevated token unless `--allow-elevated` is given (design D1).
+/// The host refuses an elevated token unless `--allow-elevated` is given.
 fn refuse_elevated(allowed: bool) -> Result<()> {
     if !allowed && is_elevated() {
         return Err(Error::permission_denied(

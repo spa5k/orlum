@@ -20,7 +20,7 @@ with a fully readable command enum (16 = device info … 66 = LED data, 128–13
 in the device-info payload (offsets 17/18) and piggybacked on dongle colour reads, and RGB565
 big-endian per-key colours over the dongle. It names many new Aula ids on VID `0x38a6`
 (NOVA99 wired `38a6:2741`; 275c–2768 class) and confirms `05ac:024f`/`0c45:fefe/fefc/fefa/fef9`
-as the shared dongle ids. The owner's F75 anchor receiver `3554:fa09` belongs to neither
+as the shared dongle ids. The test F75 anchor receiver `3554:fa09` belongs to neither
 program documented here; it stays with the BYCOMBO4/relay family of [`aula.md`](aula.md).
 
 ## Sources
@@ -289,7 +289,7 @@ This program speaks the **sonix04** family already documented in [`aula.md`](aul
 
 ### Where the F75 anchor fits
 
-Neither of the two programs documented here is the owner's F75 receiver program: the anchor
+Neither of the two programs documented here is the test F75 receiver program: the anchor
 receiver `3554:fa09` (`ff02:0002`, 20-byte report `0x13`) is driven by the **OemDrv/BYCOMBO4**
 family (already tabulated) and by the M HUB / Aula HUB 2.2.3 matchers documented in
 [`aula.md`](aula.md). The f75max DeviceDriver.exe and the HFD Electron stack never mention

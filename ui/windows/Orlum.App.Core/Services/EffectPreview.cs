@@ -32,17 +32,17 @@ public readonly record struct NormalizedPoint(float X, float Y);
 /// <c>spectrum-cycle</c>, <c>rainbow-wave</c>, <c>gradient</c>; the patterns are in
 /// <c>EffectPreview.Patterns.cs</c>), colour-space conversions
 /// (sRGB EOTF, Oklab, HSV), and spatial layout builder from <c>crates/orlum-effects</c>.
-/// Contains no timers or WinUI dependencies (design D7, task 2.4).
+/// Contains no timers or WinUI dependencies.
 /// </summary>
 public static partial class EffectPreview
 {
-    /// <summary>Recommended preview refresh rate in frames per second (design D7).</summary>
+    /// <summary>Recommended preview refresh rate in frames per second.</summary>
     public const int TargetFps = 30;
 
     /// <summary>Recommended interval between preview frames at <see cref="TargetFps"/>.</summary>
     public static readonly TimeSpan FrameInterval = TimeSpan.FromSeconds(1.0 / TargetFps);
 
-    // Built-in effect ids (kebab-case, openspec/config.yaml).
+    // Built-in effect ids (kebab-case).
     public const string StaticId = "static";
     public const string BreathingId = "breathing";
     public const string SpectrumCycleId = "spectrum-cycle";
@@ -55,7 +55,7 @@ public static partial class EffectPreview
     private static readonly float[] SrgbToLinearLut = BuildSrgbToLinearLut();
 
     /// <summary>
-    /// Decide whether a live preview animation timer should run (design D7, D11).
+    /// Decide whether a live preview animation timer should run.
     /// Returns true only when the main window is visible, the preview's page is active, Windows reduced
     /// motion is off, and the source/effect is animated.
     /// </summary>
@@ -167,7 +167,7 @@ public static partial class EffectPreview
     }
 
     /// <summary>
-    /// Render a preview approximation for any desired-state <see cref="Source"/> (design D7):
+    /// Render a preview approximation for any desired-state <see cref="Source"/>:
     /// static colours directly, built-in effects via their maths, hardware modes from their colour params,
     /// off as black, and unmanaged (<c>null</c>) as black.
     /// </summary>
@@ -238,7 +238,7 @@ public static partial class EffectPreview
 
             case HardwareModeSource h:
             {
-                // Desired-state brightness does not scale hardware modes (openspec/config.yaml).
+                // Desired-state brightness does not scale hardware modes.
                 var colors = h.Params.Colors;
                 if (colors is null || colors.Count == 0)
                 {

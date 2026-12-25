@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The bridge hub (design D2, D3): the attached host, its offered devices, pending frames,
+//! The bridge hub: the attached host, its offered devices, pending frames,
 //! ownership and status. The hub never calls into the engine; every method that changes what
 //! the engine must do returns [`Effects`], which the engine applies after the hub lock is
 //! released (lock order: `rescan_lock`, then `devices`, then the hub lock).
@@ -71,7 +71,7 @@ impl Clock for SystemClock {
     }
 }
 
-/// The interactive console, for the service-mode session check (design D2).
+/// The interactive console, for the service-mode session check.
 pub trait ConsoleOracle: Send + Sync {
     /// The active console session, `None` when there is none. Called often; must be cheap.
     fn session(&self) -> Option<u32>;
@@ -394,7 +394,7 @@ impl Hub {
         Ok((BridgeAttachResult { devices }, fx))
     }
 
-    /// Replace everything the host offered before with `offers` (design D2, D3). Returns the
+    /// Replace everything the host offered before with `offers`. Returns the
     /// known devices whose layout (zones, LED count) changed: their workers must reopen.
     ///
     /// Growth is bounded (review): only an `ok` offer adds devices; a bridge that is not `ok`
@@ -965,7 +965,7 @@ impl Hub {
             .any(|r| r.dev.bridge.owns_usb(id.vid(), id.pid()))
     }
 
-    /// The `busy` hint for a native device whose brand has an enabled bridge (design D4).
+    /// The `busy` hint for a native device whose brand has an enabled bridge.
     pub fn busy_hint(&self, id: &DeviceId) -> Option<String> {
         if id.bus() == BUS {
             return None;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Protocol packs: data-driven HID lighting drivers (openspec change add-broad-device-support,
-//! design D3/D4, format reference in `docs/protocol-packs.md`).
+//! Protocol packs: data-driven HID lighting drivers (format reference:
+//! `docs/protocol-packs.md`).
 //!
 //! A pack is a TOML file that lists devices and describes their packets as byte templates.
 //! Repository packs (`assets/protocols/**/*.toml`) are compiled in by `build.rs`; user packs
@@ -842,8 +842,7 @@ struct TableState {
     detectors: &'static [&'static dyn Detector],
 }
 
-/// The detector table of a HID bus, whose user packs can change while the bus runs
-/// (runtime-device-packs D1).
+/// The detector table of a HID bus, whose user packs can change while the bus runs.
 pub struct PackTable {
     rongyuan: Option<super::rongyuan::RongyuanConfig>,
     opener: Option<PackOpener>,

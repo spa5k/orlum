@@ -13,7 +13,7 @@ use orlum_core::{LedPos, LinearRgb, ParamKind, ParamValue, Rgb};
 use orlum_effects::{Effect, NormalizedParams, Registry, validate};
 use serde_json::{Value, json};
 
-/// Effect ids in contract order (`openspec/config.yaml`).
+/// Effect ids in contract order.
 const IDS: [&str; 18] = [
     "static",
     "breathing",

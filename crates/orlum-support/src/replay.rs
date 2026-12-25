@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Level 2 fenced replay planner and executor (`support replay`, design D8).
+//! Level 2 fenced replay planner and executor (`support replay`).
 //!
 //! Binding safety invariants enforced in code:
 //! - Only host-to-device reports present in this session's `analysis.json`, sent byte-identically

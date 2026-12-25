@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Passive USB/HID device enumeration orchestration (design D2, D3).
+//! Passive USB/HID device enumeration orchestration.
 //!
 //! Enumeration is Level 0 (passive): it reads only OS-cached descriptors and properties and
 //! never issues any GET/SET report or USB control request to the device.
@@ -292,8 +292,7 @@ pub fn find_matching_device<'a>(
     }
 }
 
-/// Format an `EnumerateSummary` as a human-readable inventory table (same style as
-/// `docs/hardware-inventory.md`).
+/// Format an `EnumerateSummary` as a human-readable inventory table.
 pub fn render_summary_table(summary: &EnumerateSummary) -> String {
     if summary.devices.is_empty() {
         return "No USB HID devices found.\n".to_owned();

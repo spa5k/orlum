@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Non-lighting capability descriptors: `PropertySpec`, `PropertyAccess`,
-//! `PropertyPersistence` (openspec change add-device-capabilities, design D1-D3).
+//! `PropertyPersistence`.
 //!
 //! A device publishes a list of [`PropertySpec`]; clients render and validate from the
 //! descriptors. Values reuse [`ParamValue`], restricted to `bool`, `number` and `enum`.
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::params::ParamValue;
 
-/// Well-known property ids from `openspec/config.yaml` ("Properties"). Drivers use these when
+/// Well-known property ids (docs/protocol.md). Drivers use these when
 /// the meaning matches and may add others under the same group prefixes.
 pub mod ids {
     pub const BATTERY_LEVEL: &str = "battery.level";
@@ -59,7 +59,7 @@ pub mod ids {
         format!("fan.{n}.rpm")
     }
 
-    /// `fan.<n>.duty` (read-only in this change, design D8).
+    /// `fan.<n>.duty` (read-only in this change).
     pub fn fan_duty(n: u32) -> String {
         format!("fan.{n}.duty")
     }
@@ -132,7 +132,7 @@ pub enum PropertyAccess {
     ReadWrite,
 }
 
-/// Where a written value lives (design D6).
+/// Where a written value lives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PropertyPersistence {
@@ -460,7 +460,7 @@ impl PropertySpec {
         }
     }
 
-    /// Validate a value for a write: access, type, range, step and options (design D4).
+    /// Validate a value for a write: access, type, range, step and options.
     /// Strings are coerced to the descriptor's type first. Returns the normalized value.
     pub fn validate(&self, value: &ParamValue) -> Result<ParamValue> {
         if !self.is_writable() {

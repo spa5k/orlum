@@ -6,8 +6,8 @@ using Orlum.Client;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// Tracks the capabilities advertised by the connected daemon in <c>daemon.hello</c> (design D12, task 3.4).
-/// Feature-gated code queries this service (or calls <see cref="Require"/>) so that no phase 2 IPC method is
+/// Tracks the capabilities advertised by the connected daemon in <c>daemon.hello</c>.
+/// Feature-gated code queries this service (or calls <see cref="Require"/>) so that no optional IPC method is
 /// ever sent to an older daemon that did not announce it.
 /// </summary>
 public sealed partial class CapabilityService : ObservableObject, IDisposable

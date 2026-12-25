@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `state.toml` autosave and startup restore (design D7, D8, D11).
+//! `state.toml` autosave and startup restore.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,9 +20,9 @@ use crate::persist::schema::{
     serialize_snapshot,
 };
 
-/// Default debounce window after the last desired-state change (design D7).
+/// Default debounce window after the last desired-state change.
 pub const DEFAULT_DEBOUNCE: Duration = Duration::from_secs(1);
-/// Default maximum delay from the first unsaved change in a continuous stream (design D7).
+/// Default maximum delay from the first unsaved change in a continuous stream.
 pub const DEFAULT_MAX_DELAY: Duration = Duration::from_secs(10);
 
 /// Warning code emitted when `state.toml` cannot be restored (corrupt, unreadable, or newer schema).
@@ -227,7 +227,7 @@ pub struct StateFileStore {
 
 impl StateFileStore {
     /// Create a store for `state_file` and spawn its debounced writer thread
-    /// (1 s debounce, 10 s max delay per design D7).
+    /// (1 s debounce, 10 s max delay).
     pub fn new(state_file: PathBuf) -> Arc<Self> {
         Self::with_timing(state_file, DEFAULT_DEBOUNCE, DEFAULT_MAX_DELAY)
     }

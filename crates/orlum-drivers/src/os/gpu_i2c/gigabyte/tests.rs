@@ -417,7 +417,7 @@ fn description_per_layout() {
 #[test]
 fn card_matching() {
     let none = LayoutOverrides::new();
-    // The owner's card is in no table: same-generation default.
+    // The test card is in no table: same-generation default.
     let m = match_card(OWNER, &none).unwrap();
     assert_eq!(
         (m.layout, m.source, m.name),

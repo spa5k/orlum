@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Per-device worker: latest-frame slot, bounded command queue and deadline loop (design D2).
+//! Per-device worker: latest-frame slot, bounded command queue and deadline loop.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -31,7 +31,7 @@ const BACKOFF_MAX: Duration = Duration::from_secs(30);
 const OFFLINE_BACKOFF_START: Duration = Duration::from_secs(5);
 const OFFLINE_BACKOFF_MAX: Duration = Duration::from_secs(60);
 
-/// Floor for property polling and for volatile `property.changed` per device (design D5).
+/// Floor for property polling and for volatile `property.changed` per device.
 pub(crate) const PROPERTY_MIN_INTERVAL: Duration = Duration::from_secs(1);
 /// Consecutive failed property reads before the device reports `error` (system-sensors spec).
 const READ_STRIKES: u32 = 3;
@@ -41,7 +41,7 @@ const READ_STRIKES: u32 = 3;
 pub(crate) type ReadReply = Result<BTreeMap<String, ParamValue>>;
 
 /// The device description the engine publishes: the driver's info with its property
-/// descriptors (add-device-capabilities design D4).
+/// descriptors.
 /// The `ok` status of an open device, with the driver's hint if it has one.
 pub(crate) fn ok_status(dev: &dyn Device) -> StatusInfo {
     match dev.status_hint() {
@@ -83,14 +83,14 @@ pub(crate) enum Command {
         settings: ModeSettings,
         seq: u64,
     },
-    /// Change a resizable zone's LED count (zone-resize design D5). Ordered with frames and
+    /// Change a resizable zone's LED count. Ordered with frames and
     /// mode changes through this queue.
     Resize {
         zone: String,
         len: usize,
         reply: Sender<ResizeReply>,
     },
-    /// Read property values (add-device-capabilities design D4), ordered with frames.
+    /// Read property values, ordered with frames.
     ReadProperties {
         ids: Vec<String>,
         reply: Sender<ReadReply>,
@@ -159,12 +159,12 @@ pub(crate) struct WorkerShared {
     exit_action: Mutex<Option<OnExit>>,
     props: Mutex<PropState>,
     /// Set when the device's link went down outside a write (an SDK bridge host left); the
-    /// worker fails the open device with it (add-sdk-bridges D3).
+    /// worker fails the open device with it.
     link_error: Mutex<Option<Error>>,
     /// The kind the detector knew before any open (published without a handle), for the SDK
     /// bridge ownership rules.
     detected_kind: OnceLock<DeviceKind>,
-    /// How the device was claimed when it was published (add-runtime-device-packs D1).
+    /// How the device was claimed when it was published.
     claim: OnceLock<ClaimId>,
     /// The driver, or a part of the device, is untested.
     experimental: AtomicBool,
@@ -1137,7 +1137,7 @@ impl Worker {
     }
 
     /// Poll volatile properties at the device's interval, but only while a subscriber named
-    /// `property.changed` (design D5): otherwise nothing is sent to the device.
+    /// `property.changed`: otherwise nothing is sent to the device.
     fn poll_properties(&mut self, now: Instant) {
         let Some(interval) = self.ctx.shared.poll_interval() else {
             return;
@@ -1363,7 +1363,7 @@ impl Worker {
         );
         self.shared().mark_failed(self.dirty_seq, &e.to_string());
         // A bridge device that is unreachable for now (host gone, vendor app stopped) is
-        // `offline` with the hint and no `device.error` event (add-sdk-bridges D3). Other
+        // `offline` with the hint and no `device.error` event. Other
         // buses keep reporting `error`.
         let offline = self.shared().bus == orlum_drivers::sdk::BUS
             && classify_open_error(e) == Some(DeviceStatus::Offline);

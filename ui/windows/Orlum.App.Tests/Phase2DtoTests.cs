@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //
-// Round-trip tests for the phase 2 DTOs of task 1.2 (redesign-windows-ui task 1.3). Wire names come from
-// openspec/config.yaml ("Phase 2 contracts") and crates/orlum-proto/src/types.rs; the samples below are
+// Round-trip tests for the device property and capability DTOs. Wire names come from
+// crates/orlum-proto/src/types; the samples below are
 // shaped like what the daemon's serde types emit (snake_case, optional fields omitted when absent).
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -138,7 +138,7 @@ public sealed class Phase2DtoTests
     [Fact]
     public void DeviceSummary_without_phase2_fields_uses_defaults()
     {
-        // A phase 1 daemon omits model, firmware_version and properties.
+        // An older daemon omits model, firmware_version and properties.
         const string old = """
             { "id": "virtual:strip0", "kind": "led_strip", "vendor": "Orlum", "name": "Strip",
               "location": "virtual", "status": "ok", "zones": [], "modes": [], "caps": {}, "min_frame_interval_ms": 0 }

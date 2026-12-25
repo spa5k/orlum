@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! add-sdk-bridges task 5.4: a `ORLUM_INSTANCE` daemon (in process, temporary data root),
+//! SDK bridge end to end: an `ORLUM_INSTANCE` daemon (in process, temporary data root),
 //! the loopback bridge in a real `orlum bridge run` host, a colour set through the CLI
 //! arriving in the loopback file, the device going `offline` when the host is killed and
 //! coming back with its colour after a restart. Only processes this test starts are stopped.

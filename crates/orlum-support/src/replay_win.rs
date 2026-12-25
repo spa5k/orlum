@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Windows HID write backend for `support replay` (design D8).
+//! Windows HID write backend for `support replay`.
 
 use std::collections::BTreeMap;
 

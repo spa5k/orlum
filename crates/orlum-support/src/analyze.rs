@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Deterministic capture analyzer: transfer classification, mark segmentation, deduplication,
-//! cross-label byte diffs, candidate annotations, and firmware/save flagging (design D6).
+//! cross-label byte diffs, candidate annotations, and firmware/save flagging.
 //!
 //! Safety invariant: payload bytes of segments with kind `firmware` or flagged
 //! `possible_firmware` are NEVER written to `analysis.json` or `notes.md`.

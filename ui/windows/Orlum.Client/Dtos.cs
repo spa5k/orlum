@@ -163,7 +163,7 @@ public static class ProfileIcons
         [Standard, Power, Work, Moon, Sun, Star, Cloud, Water, Fire, Leaf, Game, Film, Music, Focus, Party, Sleep, Heart];
 }
 
-/// <summary>Well-known device property ids (<c>openspec/config.yaml</c>).</summary>
+/// <summary>Well-known device property ids.</summary>
 public static class PropertyIds
 {
     public const string BatteryLevel = "battery.level";

@@ -24,7 +24,7 @@ pub(crate) const USAGE: u16 = 0x0002;
 /// How long one read query waits for its reply (measured in `docs/protocols/aula.md`).
 pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(300);
 /// How long one model query attempt waits for its reply. Longer than [`REPLY_TIMEOUT`]
-/// because the model reply has never been timed on the owner's receiver.
+/// because the model reply has never been timed on the test receiver.
 pub(crate) const MODEL_REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 /// Pause before retrying a silent battery query once (a keyboard just switched to 2.4 GHz
 /// misses the first question).
@@ -201,7 +201,7 @@ pub(crate) enum Presence {
 }
 
 /// Probe for the keyboard with the battery query (`13 4a 01 00 … 5e`), the one read the
-/// owner's F75 receiver is measured to answer, retrying once after `retry_wait`.
+/// test F75 receiver is measured to answer, retrying once after `retry_wait`.
 pub(crate) fn probe_presence(t: &mut dyn Transport, retry_wait: Duration) -> Result<Presence> {
     let outcome = match query_reply(t, cmd::BATTERY, REPLY_TIMEOUT)? {
         QueryOutcome::Timeout => {
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn decode_battery_handles_battery_cable_and_invalid_states() {
-        // Measured on owner's F75: 100%, on battery.
+        // Measured on test F75: 100%, on battery.
         assert_eq!(
             decode_battery(&[0x64, 0x01]),
             Some(BatteryReading {

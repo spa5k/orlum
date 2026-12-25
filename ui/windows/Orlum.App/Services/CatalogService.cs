@@ -14,7 +14,7 @@ using Windows.Storage.Streams;
 
 namespace Orlum.App.Services;
 
-/// <summary>Where the catalog lives (catalog design D9). <see cref="Default"/> for the app; explicit paths for tools.</summary>
+/// <summary>Where the catalog lives. <see cref="Default"/> for the app; explicit paths for tools.</summary>
 /// <param name="BuiltIn">The built-in catalog (<c>&lt;app dir&gt;\assets\devices\</c>), or null when none was found.</param>
 /// <param name="PackRoots">Folders that hold packs, highest priority first (per user, then per machine).</param>
 /// <param name="CacheDir">Raster cache, or null for memory only.</param>
@@ -78,7 +78,7 @@ public sealed record CatalogLocations(string? BuiltIn, IReadOnlyList<string> Pac
 public sealed record CatalogArtStyle(bool Dark, ArtPalette Palette);
 
 /// <summary>
-/// The device catalog for the app (catalog design D9, redesign D7): loads the index files of the built-in
+/// The device catalog for the app: loads the index files of the built-in
 /// catalog and the asset packs, resolves a live device to an entry exactly like <c>orlum dev catalog resolve</c>,
 /// and rasterizes art (token-substituted SVG through Win2D, or the best PNG) with an in-memory LRU and a disk cache.
 /// Nothing here throws for bad catalog data: broken packs are skipped and broken images fall back down the chain.
@@ -188,7 +188,7 @@ public sealed class CatalogService : IDisposable
     }
 
     /// <summary>
-    /// Resolve a device (catalog design D4): (1) bus+vid+pid+model, (2) bus+vid+pid without model — across roots,
+    /// Resolve a device: (1) bus+vid+pid+model, (2) bus+vid+pid without model — across roots,
     /// specificity first, then root priority; then the chain entry → inherited → <c>categories/&lt;kind&gt;</c> →
     /// <c>categories/other</c>. Same inputs, same result as <c>orlum dev catalog resolve</c>.
     /// </summary>

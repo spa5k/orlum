@@ -155,7 +155,7 @@ public sealed partial class PageScaffold : UserControl
     /// <summary>The scroll area (for pages that need to restore or reset the scroll position).</summary>
     public ScrollViewer ScrollViewer => _scroll;
 
-    /// <summary>Sections registered on this page, in registration order (search uses them, task 4.11).</summary>
+    /// <summary>Sections registered on this page, in registration order (search uses them).</summary>
     public IReadOnlyList<(string Key, string Title)> Sections => _sections.Select(s => (s.Key, s.Title)).ToList();
 
     /// <summary>

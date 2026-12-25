@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `[hue]`: Philips Hue bridges (add-smbus-gpu-hue-devices).
+//! `[hue]`: Philips Hue bridges.
 
 use orlum_drivers::net::hue::{HueBridgeConfig, HueConfig};
 use orlum_proto::types::Warning;

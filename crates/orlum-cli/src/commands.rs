@@ -21,7 +21,7 @@ use crate::cli::{Cli, Command, DaemonCommand, EffectCommand, FixCommand};
 use crate::output::Output;
 use crate::standalone::{self, StandaloneEngine, StandaloneOptions};
 
-/// Dynamic Lighting fix strategy (mvp-03 design D14), decided by the registry spike.
+/// Dynamic Lighting fix strategy, decided by the registry spike.
 ///
 /// The registry values are not verified yet, so the command changes nothing, prints the manual
 /// steps and exits `unsupported` (8). A later change adds a `Registry` variant here.

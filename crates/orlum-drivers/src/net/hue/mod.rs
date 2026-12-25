@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Philips Hue through the bridge (change `add-smbus-gpu-hue-devices`, design D5): local
+//! Philips Hue through the bridge: local
 //! REST (CLIP v2) and Entertainment API v2 streaming. Experimental driver name `hue`.
 //!
 //! This file is the public surface the engine and the CLI use. Protocol facts:

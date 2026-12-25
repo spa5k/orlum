@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Client-side verification of the pipe server's identity (design D14).
+//! Client-side verification of the pipe server's identity.
 //!
 //! The server must run as the client's own user or as LocalSystem. A standard user cannot open
 //! a SYSTEM process's token, so in that case the server pid must equal the pid of the running

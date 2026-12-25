@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Privacy redaction engine and fail-closed leftover scanner (design D7).
+//! Privacy redaction engine and fail-closed leftover scanner.
 //!
 //! Serial numbers, container IDs, USB port chains, and device instance paths are mapped to
 //! deterministic per-session `redacted:<8hex>` tokens using HMAC-SHA256 with a random

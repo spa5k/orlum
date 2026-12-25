@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!--
-    Default (implicit) styles of the shared controls in Controls/ (task 3.1), ported from the design sample's Ui.cs.
+    Default (implicit) styles of the shared controls in Controls/.
     Brushes come from Styles/Theme.xaml, so light, dark and high contrast follow the system without restart.
 -->
 <ResourceDictionary

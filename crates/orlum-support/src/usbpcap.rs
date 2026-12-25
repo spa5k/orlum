@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Portable USBPcap / pcap / pcapng packet parser and target-device selector (design D6).
+//! Portable USBPcap / pcap / pcapng packet parser and target-device selector.
 //!
 //! Parses USBPcap link-layer headers (`DLT_USBPCAP = 249`) in pure Rust without calling
 //! Wireshark or tshark, identifies the target device's `(bus, device)` USB address, maps

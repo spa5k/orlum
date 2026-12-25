@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Orlum contributors
 //! I2C / SMBus access shared by every driver that talks to a register-file lighting
 //! controller: motherboard SMBus hosts (through PawnIO), and the I2C masters of graphics
-//! cards (NVAPI, AMD ADLX). Change `add-smbus-gpu-hue-devices`, design D1.
+//! cards (NVAPI, AMD ADLX).
 //!
-//! Safety model (docs/PLAN.md §5 "SMBus safety rules"):
+//! Safety model:
 //!
 //! - There is deliberately **no SMBus quick-write** and no bus scan helper. A driver names
 //!   every address it touches.

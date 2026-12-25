@@ -14,7 +14,7 @@
 # - V3 firmware (usage page 0xFF55, "multi-report"): `05 D1 DA 0B` + 252 bytes in report id 5,
 #   2047 bytes written (wooting_usb_send_buffer_v3). OpenRGB writes report id 4 with 2046
 #   bytes and magic D1 here; the SDK comment says report 4 is one byte too short for the frame,
-#   so the vendor SDK is followed (see the round 3 corrections in docs/protocols/wooting.md).
+#   so the vendor SDK is followed (see the corrections in docs/protocols/wooting.md).
 # Models narrower than 21 columns (One and 80HE 6 x 17, 60HE family 6 x 14, UwU RGB 5 x 7) have
 # their rows x columns matrix zone placed in that grid with a `wire` table; the other cells are
 # sent black, as the SDK's zero-initialised buffer does. The matrix sizes are the SDK's

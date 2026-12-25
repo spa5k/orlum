@@ -10,8 +10,7 @@ using Microsoft.UI.Dispatching;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// Low-battery and device-disconnected notifications (task 5.2, design D8, spec "Live readings follow window
-/// visibility"), shown from the tray icon and only when the matching setting in <see cref="App.Settings"/> is on.
+/// Low-battery and device-disconnected notifications, shown from the tray icon and only when the matching setting in <see cref="App.Settings"/> is on.
 /// <list type="bullet">
 /// <item>Low battery: a device whose <c>battery.level</c> drops below 15 % gets one notification, and no other until it
 /// has charged above 20 % (hysteresis). Levels come from the property store while the window is visible; while it is

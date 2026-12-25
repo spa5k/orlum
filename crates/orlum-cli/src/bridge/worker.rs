@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! `orlum bridge run --worker`: the process that holds the daemon connection and runs every
-//! enabled bridge on its own thread (design D1).
+//! enabled bridge on its own thread.
 //!
 //! Each bridge thread owns its [`SdkBackend`] and is the only thread that calls it. Frames
 //! reach it through an inbox that keeps one pending command per device (newest wins), so a

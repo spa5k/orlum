@@ -21,7 +21,7 @@ You do not need to write Rust, and you are welcome to let an AI agent do the wor
 - **You work in this repository:** agents read [AGENTS.md](AGENTS.md) (the binding rules) and
   the `orlum-contribute` skill in `.claude/skills/` and `.agents/skills/`.
 - Work written by an agent is held to the same rules as any other, and you answer for it. Say
-  in the pull request that an agent wrote it, what you checked yourself and what nobody tested.
+  in the pull request what you checked yourself and what nobody tested.
 
 ## Development Setup
 
@@ -32,7 +32,7 @@ You do not need to write Rust, and you are welcome to let an AI agent do the wor
 
 ## Workflow
 
-1. **Plan with OpenSpec.** New behaviour is proposed and tracked under `openspec/changes/<name>/` (`proposal.md`, `design.md`, `specs/`, `tasks.md`). Shared crate names, IPC contracts, error codes, paths, and conventions live in `openspec/config.yaml` (see also [AGENTS.md](AGENTS.md)). A bug fix, a protocol pack or a docs fix does not need one.
+1. **Talk first about new behaviour.** Open an issue before you add a command, an IPC method or a setting. A bug fix, a protocol pack or a docs fix needs none. The conventions are in [AGENTS.md](AGENTS.md).
 2. **Develop with virtual devices.** A named instance has its own pipe and data folder and sees only virtual devices, so it runs beside an installed Orlum and never touches your hardware:
    ```pwsh
    $env:ORLUM_HOME = "$env:TEMP\orlum-dev"; $env:ORLUM_INSTANCE = "dev"

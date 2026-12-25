@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum hue discover|pair|list|forget` (openspec change add-smbus-gpu-hue-devices).
+//! `orlum hue discover|pair|list|forget`.
 //!
 //! Pairing needs a press on the bridge's round link button, so `hue pair` says so on stderr
 //! and asks `hue.pair` again about once a second until the bridge accepts or `--wait` runs

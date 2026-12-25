@@ -1,7 +1,7 @@
 # Compx 2.4G keyboard receiver (3554:fa09): battery reading, 20-byte variant.
 #
 # Protocol facts from docs/protocols/compx.md (HaloBattery docs/protocols.md, GPL-3.0-or-later;
-# MCHOSE M HUB getBattery template) and checked on the owner's AULA F75 (2026-12-13): the
+# MCHOSE M HUB getBattery template) and checked on the test AULA F75 (2026-12-13): the
 # receiver's vendor collection ff02:0002 declares one 20-byte report, id 0x13, in both
 # directions. The query is the output report `13 4a 01`, zero body, and a last byte that is the
 # low byte of the sum of bytes 0..18 (0x5e). The reply is a 20-byte input report

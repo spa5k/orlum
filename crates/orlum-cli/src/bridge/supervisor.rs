@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum bridge run`: the supervisor (design D1). It loads no SDK and holds no daemon
+//! `orlum bridge run`: the supervisor. It loads no SDK and holds no daemon
 //! connection. It starts the worker in a kill-on-close job, reads its heartbeat and call
 //! breadcrumbs, terminates it when a vendor call or the heartbeat stops for 10 s, and restarts
 //! it with backoff. A bridge that crashed or hung twice within 10 minutes is left out.

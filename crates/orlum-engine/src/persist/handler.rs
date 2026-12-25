@@ -163,7 +163,7 @@ impl ProfilesHandler {
         Ok(Response::ProfilesDelete(ProfilesDeleteResult {}))
     }
 
-    /// `profiles.set_meta` (add-scenes design D3): change profile metadata only. The saved
+    /// `profiles.set_meta`: change profile metadata only. The saved
     /// sources and the active profile are left alone.
     fn handle_set_meta(&self, p: ProfilesSetMetaParams) -> Result<Response> {
         let normalized = normalize_name(&p.name)?;

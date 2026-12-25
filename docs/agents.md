@@ -740,15 +740,11 @@ orlum --json color "kind:keyboard, kind:mouse" blue
 - **User responsibility.** If a user points their agent at Orlum, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
 - **No per-LED streaming.** Single lights can be set to a static colour with `led:<device-id>/<zone-name>/<led-name>`, but there is no per-LED animation stream.
 
-### Deferred past the MVP
+### Not available
 
-The following features are intentionally out of scope for the MVP and are not available yet:
-
-- Undo / undo stack
-- MCP resources and MCP prompts (and additional tools such as `describe_layout`, `set_leds`, `set_mode`, `list_effects`, `set_effect_param`, `list_profiles`, `delete_profile`, `undo`, `rescan`)
-- `orlum schema`
-- `[agents]` policy configuration in `config.toml`
-- Streamable-HTTP (or any non-stdio) MCP transport
+- Undo
+- Changing hardware modes, or deleting profiles, over MCP: use `orlum mode` and `orlum profile delete`
+- Any MCP transport other than stdio
 
 ## Profiles from a shell
 

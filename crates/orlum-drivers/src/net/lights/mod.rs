@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Network room lights on the `net` bus: Govee LAN, Elgato lights and Nanoleaf (openspec
-//! change add-broad-device-support, design D9); LIFX, WiZ, Yeelight, TP-Link Kasa and Twinkly
-//! (add-native-drivers-round-3, design D5).
+//! Network room lights on the `net` bus: Govee LAN, Elgato lights and Nanoleaf; LIFX, WiZ,
+//! Yeelight, TP-Link Kasa and Twinkly.
 //!
 //! Each vendor is enabled only by its own config section (`[govee]`, `[elgato]`,
 //! `[nanoleaf]`, `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]`) and, being experimental, also needs the driver gate. With nothing enabled no
@@ -92,7 +91,7 @@ pub struct LightsConfig {
     pub govee: NetLightConfig,
     pub elgato: NetLightConfig,
     pub nanoleaf: NetLightConfig,
-    /// `[lifx]` (add-native-drivers-round-3 D5).
+    /// `[lifx]`.
     pub lifx: NetLightConfig,
     /// `[wiz]`.
     pub wiz: NetLightConfig,
@@ -105,7 +104,7 @@ pub struct LightsConfig {
 }
 
 impl LightsConfig {
-    /// Section names of the round 3 vendors (same keys as `[govee]`).
+    /// Section names of the other vendors (same keys as `[govee]`).
     pub const LAN_SECTIONS: [&'static str; 5] = ["lifx", "wiz", "yeelight", "kasa", "twinkly"];
 
     /// Whether any vendor is enabled.

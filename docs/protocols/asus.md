@@ -648,7 +648,7 @@ Nothing in this file has been tested on hardware by Orlum.
 - **Never implement / guard against:** every save command - keyboard `0x50 0x55`, mouse/mousepad `0x50 0x03`, headset stand `0x50 0x55`, ROG Ally `0x5A 0xB4`, TUF WMI magic `0xB4`/save bit, ENE apply register value `0xAA`, GPU apply-as-save quirk. Orlum's driver layer should treat these ids as forbidden constants.
 - **Optional bridge:** Aura SDK COM (`aura.sdk.1`) could be a Windows-only fallback backend when the user already runs Armoury Crate/LightingService, but it should never be the primary path (service dependency, exclusive control, no Linux support).
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 Verified against OpenRGB (`@ fbe93df29f3362c0b9b787700989ee6106deb1b6`) and `liquidctl` (`@ 292dc561361cfbc0cdee155c26662131fe160989`):
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! HID enumeration through hidapi plus devnode-based merging (design D2). Opens no handles
+//! HID enumeration through hidapi plus devnode-based merging. Opens no handles
 //! beyond what hidapi's own enumeration needs.
 
 use std::collections::BTreeMap;

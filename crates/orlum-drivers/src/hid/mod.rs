@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! HID bus: enumeration, interface merging, stable ids, hotplug and the generic LampArray
-//! driver (openspec change mvp-03-hardware, design D1–D7).
+//! driver.
 //!
 //! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
 
@@ -41,7 +41,7 @@ pub struct HidConfig {
     pub debounce_ms: u64,
     /// `[hid.msi_mysticlight]`: LED count per ARGB header zone (e.g. `"JARGB 1" = 30`).
     /// Legacy fallback: `[zones."<device-id>"]` wins; headers listed in neither get the
-    /// driver default (the engine resolves the count, zone-resize design D4).
+    /// driver default (the engine resolves the count).
     pub msi_mysticlight: std::collections::BTreeMap<String, usize>,
     /// User protocol pack folder (`<data_root>\protocols`). Set by the engine only when
     /// `[drivers] user_packs = true`; `None` reads no user packs.
@@ -99,7 +99,7 @@ impl HidInterface {
     }
 }
 
-/// One physical HID device with all its interfaces merged (design D2).
+/// One physical HID device with all its interfaces merged.
 #[derive(Debug, Clone, Serialize)]
 pub struct HidCandidate {
     /// Stable id derived from enumeration data alone.

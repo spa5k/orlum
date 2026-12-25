@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! One full effect tick for each built-in (mvp-04-effects-profiles 5.7): render 500 LEDs,
+//! One full effect tick for each built-in: render 500 LEDs,
 //! slice them into 5 device workers of 100 LEDs, and have each worker apply brightness,
 //! encode and write its frame.
 //!

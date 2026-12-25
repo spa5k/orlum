@@ -3,7 +3,7 @@
 // Ported from OpenRGB: Controllers/MSIMotherboardController/MSIMotherboard761Controller/RGBController_MSIMotherboard761.cpp @ efb0857028a05ed28ad186a5c0ca322935bc89e9 (upstream GPL-2.0-or-later)
 // Upstream author: rom4ster (11 Jun 2025, direct mode based on the SignalRGB project).
 // Part of the OpenRGB project.
-//! The live MSI Mystic Light device (761 variant), design D4/D5.
+//! The live MSI Mystic Light device (761 variant).
 //!
 //! Write safety: the `0x50` setup report is only ever sent as a modified copy of the shadow
 //! read from the controller (rows of exposed headers: direct-mode bytes and LED count;
@@ -28,7 +28,7 @@ use crate::{Device, Frame, check_frame_len, ensure_open};
 
 /// Driver default LED count of each ARGB header (`JAF`, `JARGB 1..3`), used when nothing is
 /// configured. The per-LED report has a fixed size, so a count above the real strip costs
-/// nothing on the wire (openspec change add-zone-resize-cli, design D4).
+/// nothing on the wire.
 pub(crate) const DEFAULT_LEDS: usize = 60;
 
 /// Feature reports are slow control transfers; up to four 727-byte reports per frame.
@@ -69,7 +69,7 @@ impl MysticLightDevice {
             .iter()
             .map(|h| {
                 // Opened with the count the controller reports; the engine then resolves the
-                // configured count, falling back to the driver default (zone-resize D4).
+                // configured count, falling back to the driver default.
                 Zone::linear(
                     h.name,
                     usize::from(shadow.led_count(h.row)).min(MAX_LEDS),
@@ -235,7 +235,7 @@ impl Device for MysticLightDevice {
 
     fn close(&mut self) -> Result<()> {
         // Nothing is restored or saved; the controller keeps the volatile state until a
-        // power cycle (design D5).
+        // power cycle.
         if !self.closed {
             self.closed = true;
             tracing::info!(

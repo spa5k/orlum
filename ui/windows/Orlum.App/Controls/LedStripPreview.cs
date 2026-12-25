@@ -12,7 +12,7 @@ namespace Orlum.App.Controls;
 
 /// <summary>
 /// A light strip preview: one small light per LED (sampled down to <see cref="MaxLights"/>) in a dark well, like the
-/// design's strip rows. It is an approximation of the desired state (design D7). For screen readers it is an image
+/// design's strip rows. It is an approximation of the desired state. For screen readers it is an image
 /// whose name is <see cref="Description"/> ("Preview: 60 lights, red"); colours update without announcements.
 /// </summary>
 public sealed partial class LedStripPreview : UserControl

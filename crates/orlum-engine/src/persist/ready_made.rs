@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The ready-made profiles (openspec change more-effects-and-profiles, design D4): looks people
+//! The ready-made profiles: looks people
 //! can add to their own profiles. Adding one only writes a profile file; no light changes.
 
 use std::collections::BTreeMap;

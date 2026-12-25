@@ -46,7 +46,7 @@ public sealed record EffectSource(string EffectId, IReadOnlyDictionary<string, J
     public override string Describe() => $"Effect {EffectId}";
 }
 
-/// <summary><c>{"kind":"external"}</c> (reserved, unused in the MVP).</summary>
+/// <summary><c>{"kind":"external"}</c> (reserved, not used).</summary>
 public sealed record ExternalSource() : Source("external")
 {
     public override string Describe() => "External";

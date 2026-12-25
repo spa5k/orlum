@@ -48,11 +48,11 @@ pub struct DeviceSummary {
     pub min_frame_interval_ms: u64,
     #[serde(default)]
     pub keepalive_interval_ms: Option<u64>,
-    /// Driver-supplied stable model key (add-device-catalog-assets D6); absent for most
+    /// Driver-supplied stable model key; absent for most
     /// devices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    /// Firmware version text, when the driver knows it (add-device-capabilities).
+    /// Firmware version text, when the driver knows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firmware_version: Option<String>,
     /// Non-lighting property descriptors; empty for lighting-only devices.

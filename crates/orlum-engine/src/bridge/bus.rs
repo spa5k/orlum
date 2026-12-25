@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The `sdk` bus: the devices the bridge host offers, as the engine scans them (design D3).
+//! The `sdk` bus: the devices the bridge host offers, as the engine scans them.
 
 use std::sync::Arc;
 

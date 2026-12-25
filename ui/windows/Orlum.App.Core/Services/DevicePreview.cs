@@ -6,7 +6,7 @@ using Orlum.Client;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// Light previews for one device (design D7): renders its desired source with <see cref="EffectPreview"/> over the
+/// Light previews for one device: renders its desired source with <see cref="EffectPreview"/> over the
 /// device's zones (in daemon zone order, like the daemon's own layout) and splits the frame per zone, for
 /// the device art and the strip previews. Also describes a source in plain words for screen readers and
 /// summaries. These are approximations, labelled "Preview"; they are not read back from the device.

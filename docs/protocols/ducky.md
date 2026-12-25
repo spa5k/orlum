@@ -129,7 +129,7 @@ Ducky's own configurator for the One 3 is a WebHID web app; the OpenKey project 
 - **`ducky_oneseries` needs real code**: session state machine (config vs paint mode), chunking (15 keys/report), timing, and the effects' per-effect speed tables. Worth it — it is the only Ducky family with a clean, volatile, hardware-blanking direct mode plus real hardware effects. Restrict Orlum to the paint path + `51 28 … FE` off; never `50 55` / `0xB0` (persistent).
 - **Skip** the One 3 until someone publishes captures; the WebHID app would make a capture straightforward if an owner contributes one.
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 Checked against OpenRGB `fbe93df29f3362c0b9b787700989ee6106deb1b6` while writing
 `assets/protocols/ducky/ducky_one_series.toml`. Where this section and the text above
@@ -147,7 +147,7 @@ disagree, this section wins.
   and the `0xFE` stop marker. Per-key paint reports need a per-LED index byte (`fwindex`,
   R, G, B), which the pack format lacks.
 - One Series zone: 120 firmware LED slots (0-119), wire order = slot number, not row-major.
-- Round 3, after the pack format gained per-LED entries and colour byte windows:
+- With per-LED entries and colour byte windows in the pack format:
   `ducky_one_series` has Direct (the init sequence and paint-mode entry once, then eight
   `C0 01 <count> 00` reports of 15 `fwindex, R, G, B` entries per frame). It sends all 120
   slots; OpenRGB skips the slots its layout table marks unwired and sends a single fill report

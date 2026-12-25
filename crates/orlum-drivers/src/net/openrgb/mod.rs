@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! OpenRGB bridge: drives the controllers of a user-run OpenRGB SDK server (design D7).
+//! OpenRGB bridge: drives the controllers of a user-run OpenRGB SDK server.
 //!
 //! The `openrgb` bus connects at scan time and keeps one connection shared by its devices
 //! behind a mutex. A dead connection is dropped; devices then report `device_io` with reason

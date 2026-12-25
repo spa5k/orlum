@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Data tokens, expressions and checksums of protocol pack templates (design D3).
+//! Data tokens, expressions and checksums of protocol pack templates.
 //!
 //! An expression is a chain of terms joined left to right by `+ - * | & ^ << >>`, without
 //! precedence or parentheses. A term is a decimal or `0x` literal or a variable (an optional

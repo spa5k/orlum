@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! `orlum pack check|show` and `pack list --built-in`, also as the older `orlum dev pack`:
-//! validate protocol pack files and run their `[[example]]` vectors (openspec change
-//! add-broad-device-support, design D3). Pure file processing: no daemon, no device access.
+//! validate protocol pack files and run their `[[example]]` vectors. Pure file processing: no
+//! daemon, no device access.
 
 use std::collections::BTreeMap;
 use std::io::{self, Write};

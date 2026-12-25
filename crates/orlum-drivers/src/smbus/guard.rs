@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The address guard every SMBus driver goes through (docs/PLAN.md §5 "SMBus safety rules").
+//! The address guard every SMBus driver goes through.
 //!
 //! - A driver names the addresses it may touch; any transaction to another address is an
 //!   `internal` error that never reaches the bus (reads included).

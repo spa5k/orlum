@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Print every merged HID candidate as JSON (hardware inventory, design D13).
+//! Print every merged HID candidate as JSON (hardware inventory).
 //!
 //! `cargo run -p orlum-drivers --example hid-inventory`
 //!

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! `properties.get` / `properties.set`, `daemon`-persistence reapply, the primary-click guard
-//! and the "zoneless devices are not lighting targets" rule (openspec change
-//! add-device-capabilities, design D4-D8).
+//! and the "zoneless devices are not lighting targets" rule.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -32,7 +31,7 @@ type Values = Vec<(String, ParamValue)>;
 const PROP_LIST_HINT: &str = "Run `orlum prop list` to see each device's property ids.";
 
 /// Leave devices without zones out of a lighting request: silently under a broad selector,
-/// `unsupported` for an exact id (phase 2 device model). A device that never opened keeps its
+/// `unsupported` for an exact id. A device that never opened keeps its
 /// placeholder description and is not treated as zoneless.
 pub(crate) fn lighting_only(
     targets: BTreeMap<DeviceId, Target>,
@@ -107,7 +106,7 @@ fn wait_read(rx: &Receiver<ReadReply>, deadline: Instant) -> Option<BTreeMap<Str
 }
 
 impl Engine {
-    /// `properties.get {selector?, ids?}` (design D5). Never changes a device setting.
+    /// `properties.get {selector?, ids?}`. Never changes a device setting.
     pub(crate) fn properties_get(&self, p: PropertiesGetParams) -> Result<PropertiesGetResult> {
         let selector = p.selector.unwrap_or_else(|| "all".to_owned());
         let devices = self.read_devices().clone();
@@ -192,7 +191,7 @@ impl Engine {
         Ok(PropertiesGetResult { devices: out })
     }
 
-    /// `properties.set {selector, values}` (design D6): validated against the descriptors,
+    /// `properties.set {selector, values}`: validated against the descriptors,
     /// all-or-nothing per device, serialized with other device I/O on the worker.
     pub(crate) fn properties_set(
         &self,
@@ -391,7 +390,7 @@ impl Engine {
         }
     }
 
-    /// Design D8 rule 1: a write to `buttons.*` on a mouse may not leave no button mapped to
+    /// A write to `buttons.*` on a mouse may not leave no button mapped to
     /// `click`. Uses the cached map plus the write (reading missing values first).
     fn check_primary_click(
         &self,
@@ -446,7 +445,7 @@ impl Engine {
     }
 
     /// Write stored `daemon`-persistence values back after the device opens or the machine
-    /// resumes (design D6). Values that no longer match a descriptor are skipped.
+    /// resumes. Values that no longer match a descriptor are skipped.
     pub(crate) fn reapply_properties(&self, shared: &Arc<WorkerShared>) {
         let stored = lock(&self.store)
             .entries

@@ -73,7 +73,7 @@ pub(crate) struct ReceiverEntry {
 /// `0x13`, so older `3554:fa09` units declaring a 17-byte report `0x08` are never matched.
 pub(crate) const RECEIVERS: &[ReceiverEntry] = &[
     // Compx 2.4G Wireless Receiver (Aula F75 / F99, MCHOSE G75 Pro / K87, KZZI K75);
-    // source: docs/protocols/aula.md & docs/protocols/compx.md (owner's F75 passive
+    // source: docs/protocols/aula.md & docs/protocols/compx.md (test F75 passive
     // descriptor 2026-12-13, sanshoku Windows bench 2026-10, OpenRGB #5166, MCHOSE M HUB).
     ReceiverEntry {
         vid: 0x3554,
@@ -132,7 +132,7 @@ impl Detector for ByRelayDetector {
     }
 
     fn stability(&self) -> Stability {
-        // Verified 2026-12-13 on the owner's Aula F75: model query, battery and live red frame.
+        // Verified 2026-12-13 on the test Aula F75: model query, battery and live red frame.
         Stability::Verified
     }
 
@@ -253,7 +253,7 @@ pub(crate) struct ByRelayDevice {
 impl ByRelayDevice {
     /// Run the read-only open sequence and construct the device.
     ///
-    /// 1. Presence: the battery query `0x4A` (asked twice), the one read the owner's F75
+    /// 1. Presence: the battery query `0x4A` (asked twice), the one read the test F75
     ///    receiver is measured to answer. Silence fails with reason `"offline"` so the
     ///    engine keeps retrying.
     /// 2. Identity: the model query `0x05` (two request forms, see
@@ -845,7 +845,7 @@ mod tests {
 
     #[test]
     fn battery_read_golden_bytes_charging_and_rate_limiting() {
-        // Measured on owner's F75: 100%, on battery (0x01).
+        // Measured on test F75: 100%, on battery (0x01).
         let rec = script([model_reply(MODEL_AULA_F75), battery_reply(0x64, 0x01)]);
         let mut dev = open_fresh(&rec);
         rec.lock().expect("lock").clear();

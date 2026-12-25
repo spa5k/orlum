@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Serde types of a protocol pack file, schema 1 (openspec change add-broad-device-support,
-//! design D3). These are the raw file contents; `validate` turns them into a checked
+//! Serde types of a protocol pack file, schema 1. These are the raw file contents; `validate` turns
+//! them into a checked
 //! [`super::Pack`]. Every table rejects unknown keys.
 
 use std::collections::BTreeMap;

@@ -168,7 +168,7 @@ The TT RGB Plus family is an excellent fit for a generic data-driven HID protoco
 
 Avoid: `32 53` (save-to-flash) on all TT RGB Plus devices; anything beyond the documented `FE 31`-family frames on DPS-G PSUs.
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 A second pass over OpenRGB while writing the Riing packs found these errors in the sections
 above. Where the two disagree, this section wins.

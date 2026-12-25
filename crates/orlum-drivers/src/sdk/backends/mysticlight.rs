@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! MSI Mystic Light SDK bridge (`sdk_mysticlight`, task 6.7). Deliberately minimal (design
-//! D6): initialise, list device types with their LED area counts, set one colour per LED
+//! MSI Mystic Light SDK bridge (`sdk_mysticlight`). Deliberately minimal: initialise, list device
+//! types with their LED area counts, set one colour per LED
 //! area, release. Nothing else: no styles, brightness, speed or per-LED calls.
 //!
 //! # Source and licence

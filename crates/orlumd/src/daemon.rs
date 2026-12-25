@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `Daemon::start`: the startup sequence shared by the service and `orlumd run` (design D10),
+//! `Daemon::start`: the startup sequence shared by the service and `orlumd run`,
 //! the host-event loop and graceful shutdown.
 
 use std::sync::Arc;

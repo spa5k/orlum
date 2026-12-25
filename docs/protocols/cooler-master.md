@@ -311,7 +311,7 @@ Needs real code: Gen 2 A1 (request/response with ack matching, 3-packet streamin
 
 Avoid entirely in v1: `0xB0` save on Gen 2 A1, `50 55` save on keyboards/mice, `54 81 01` save on MM712 — all persist state to flash. None of the documented families need a keepalive except Gen 2 A1's realtime scheduler (a soft 40 ms cadence, not a liveness requirement).
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 A second pass over OpenRGB while checking the LED controllers and the Wraith Prism for protocol
 packs found these errors in the sections above. Where the two disagree, this section wins. None

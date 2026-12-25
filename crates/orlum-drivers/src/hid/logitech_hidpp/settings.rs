@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Settings of a HID++ 2.0 device: pointer speed, report rate, scroll wheel, sidetone, keys
-//! and so on (openspec change add-logitech-razer-features).
+//! and so on.
 //!
 //! A HID++ device says itself which features it has, so there is no table of models. One
 //! [`Block`] is one feature the device answered for; it publishes one or more properties. All

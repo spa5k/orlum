@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The MVP tools: argument/result types and the logic that maps them onto IPC calls.
+//! The lighting tools: argument/result types and the logic that maps them onto IPC calls.
 //!
 //! This module uses only our own types; rmcp stays in `server`.
 

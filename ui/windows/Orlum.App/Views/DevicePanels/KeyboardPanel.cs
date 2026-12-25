@@ -14,7 +14,7 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Orlum.App.Views.DevicePanels;
 
 /// <summary>
-/// The Keyboard page for keyboards whose lights are named after their keys (add-per-key-lighting): the keyboard drawn
+/// The Keyboard page for keyboards whose lights are named after their keys: the keyboard drawn
 /// key by key in its own form factor, as wide as the page, always showing what its lights do; under it the shared
 /// lighting cards. "Paint each key" is one entry of the Effect list: while it is chosen the keys can be chosen on the
 /// drawing (click, drag, keyboard) or by quick selection and painted, every step can be undone, and the painted look is

@@ -6,8 +6,8 @@ USB ids each one covers, and which Orlum driver or pack speaks it. The frame lay
 live in the notes each row links to.
 
 Everything here comes from static reading of official vendor downloads (unpacked, never run
-or installed), public open-source projects and the passive descriptor listing of the owner's
-own receiver. Only the rows marked **hardware** were checked on a real device.
+or installed), public open-source projects and the passive descriptor listing of one
+receiver. Only the rows marked **hardware** were checked on a real device.
 
 ## How the families were found
 
@@ -24,7 +24,7 @@ own receiver. Only the rows marked **hardware** were checked on a real device.
 
 | Family | OEM / chip | Transport | Brands | Orlum | Notes |
 | --- | --- | --- | --- | --- | --- |
-| **by-relay** (20-byte report `0x13`) | SinoWealth "BY" firmware behind a Compx 2.4 GHz receiver | `ff02:0002`, output and input report id `0x13`, 20 bytes, sum8 checksum | Aula, MCHOSE, Redragon, LEOBOG, Kreo and other BYCOMBO4 boards on the dongle | driver `by_relay_keyboard` (lighting, experimental); pack `compx_keyboard_battery` (battery, **hardware**: owner's F75) | [`aula.md`](aula.md), [`compx.md`](compx.md) |
+| **by-relay** (20-byte report `0x13`) | SinoWealth "BY" firmware behind a Compx 2.4 GHz receiver | `ff02:0002`, output and input report id `0x13`, 20 bytes, sum8 checksum | Aula, MCHOSE, Redragon, LEOBOG, Kreo and other BYCOMBO4 boards on the dongle | driver `by_relay_keyboard` (lighting, experimental); pack `compx_keyboard_battery` (battery, **hardware**: test F75) | [`aula.md`](aula.md), [`compx.md`](compx.md) |
 | **g5kb** (BYCOMBO4 cable protocol) | SinoWealth SH68F9x, vendor program `OemDrv.exe` (`Appdir=BYCOMBO4`, `Fw=24`) | `258a:010c`, `ff00:0001`, 520-byte feature reports, id 6 | Aula F-series, MCHOSE G75 Pro / GX87 / K87, Redragon K673 Pro class, Machenike | not implemented: the wired id is shared by many boards and every setting write is flash-backed | [`aula.md`](aula.md), [`oem-keyboards-redragon-machenike-compx.md`](oem-keyboards-redragon-machenike-compx.md) |
 | **by-fw26** (newer BYCOMBO generation) | SinoWealth, `OemDrv.exe` with `Fw=26` | cable `258a:019d`, dongle `258a:0150` | Weikav WK68 / WK75 (model ids `0038`, `003a`) | not implemented: same data schema as the `Fw=24` boards, frames not established | [`oem-keyboards-epomaker-rk-ajazz-weikav.md`](oem-keyboards-epomaker-rk-ajazz-weikav.md) |
 | **rk** | SinoWealth, RK's program with one `Dev\<pid>\KB.ini` per model | VID `258a`, 195 product ids (`002a` to `024a`), three firmware generations | Royal Kludge (model names per id in the group note) | not implemented: the data files hold no frame bytes; a capture is needed | [`oem-keyboards-epomaker-rk-ajazz-weikav.md`](oem-keyboards-epomaker-rk-ajazz-weikav.md), [`oem-chipsets.md`](oem-chipsets.md) section 11 |
@@ -49,7 +49,7 @@ installers (`Psd=3,0,0,0,<hi>,<lo>`), from the MCHOSE M HUB model map and from s
 
 | Model | Model id | Cable id | Dongle id | Source |
 | --- | --- | --- | --- | --- |
-| Aula F75 | `00cd` (cable-only build `00e1`) | `258a:010c` | `3554:fa09` | Aula F75 installer; **hardware** (owner's receiver answers the battery query) |
+| Aula F75 | `00cd` (cable-only build `00e1`) | `258a:010c` | `3554:fa09` | Aula F75 installer; **hardware** (test receiver answers the battery query) |
 | Aula F75 KR | `0191` | `258a:010c` | `3554:fa09` | Aula F75 installer |
 | Aula F65 | `01aa` | `258a:010c` | `3554:fa09` | Aula F65 installer |
 | Aula F65 Pro | `0315` | `258a:010c` | `3554:fa09` | Aula F65 Pro installer |
@@ -68,7 +68,7 @@ installers (`Psd=3,0,0,0,<hi>,<lo>`), from the MCHOSE M HUB model map and from s
 What a driver may rely on:
 
 - The 20-byte frame, its checksum and the battery query are **hardware**-checked on the
-  owner's F75 and reported independently for MCHOSE boards.
+  test F75 and reported independently for MCHOSE boards.
 - Live lighting (`13 88`) is implemented from sanshoku's description and key table for the
   F75 (model byte `cd`) only. The driver asks the model first; every other model of the
   family opens with battery readings and its model byte, and receives no lighting frame

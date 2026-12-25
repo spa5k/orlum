@@ -10,7 +10,7 @@ namespace Orlum.App.Views.DevicePanels;
 internal sealed record KeyLight(string Zone, string Led, int ZoneIndex);
 
 /// <summary>
-/// Keyboards' lights by key id (add-per-key-lighting), from <c>devices.get</c> once per device and zone set. Null for a
+/// Keyboards' lights by key id, from <c>devices.get</c> once per device and zone set. Null for a
 /// keyboard whose light names are not known yet (they are fetched, then <c>onKnown</c> runs) or too few of which are keys.
 /// </summary>
 internal sealed class KeyboardKeyNames

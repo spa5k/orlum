@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum skill ...` (openspec change agent-ready): the agent skills built into this binary,
+//! `orlum skill ...`: the agent skills built into this binary,
 //! so that they always match its version and need no download. No daemon, no device access.
 
 use std::io;

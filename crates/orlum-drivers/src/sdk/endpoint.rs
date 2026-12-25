@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The loopback rule for HTTP bridges (design D6): the Chroma session URI and the GameSense
+//! The loopback rule for HTTP bridges: the Chroma session URI and the GameSense
 //! address must name `localhost`, `127.0.0.1` or `::1`, otherwise the bridge reports
 //! `error` and sends nothing.
 //!
@@ -103,7 +103,7 @@ impl Reply {
     }
 }
 
-/// Blocking HTTP client for vendor services on this computer (design D6). Proxies from
+/// Blocking HTTP client for vendor services on this computer. Proxies from
 /// the environment are ignored, redirects are not followed, every request is bounded by
 /// [`CONNECT_TIMEOUT`] and [`REQUEST_TIMEOUT`], and a non-2xx status is returned, not
 /// raised, so the caller can read the vendor's error body.

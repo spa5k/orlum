@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Install/uninstall hooks run by `orlumd install` and `uninstall`. Later changes register
-//! here (mvp-03: the inbound "Orlum (mDNS)" firewall rule).
+//! here (the inbound "Orlum (mDNS)" firewall rule).
 
 use orlum_core::Result;
 

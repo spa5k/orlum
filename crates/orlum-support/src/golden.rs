@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Golden-packet export (`orlum dev pcap2golden`, design D13).
+//! Golden-packet export (`orlum dev pcap2golden`).
 //!
 //! Writes one `.golden` text file per `normal` (non-firmware, non-save) mark in a format that
 //! maps 1:1 onto `orlum_drivers::transport::RecordingTransport` operations.

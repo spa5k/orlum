@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Reference resolver (design D4, D9): the entry a live device resolves to, and the
+//! Reference resolver: the entry a live device resolves to, and the
 //! fallback chain a UI walks when an image is missing. UI resolvers are tested against it.
 
 use std::path::{Path, PathBuf};
@@ -68,7 +68,7 @@ pub(super) fn resolve(dir: &Path, packs: &[PathBuf], q: &Query) -> Result<Resolu
         let mut scratch = Report::default();
         match load::load(p, &mut scratch) {
             Ok(c) => roots.push(c),
-            // A pack that cannot be read is skipped, never an error (design D9).
+            // A pack that cannot be read is skipped, never an error.
             Err(e) if p != dir => {
                 tracing::warn!(pack = %p.display(), error = %e, "skipping unreadable asset pack");
             }

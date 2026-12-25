@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Logitech HID++ 2.0 devices (VID `0x046D`, long-report collection), openspec change
-//! add-broad-device-support, design D6. Experimental.
+//! Logitech HID++ 2.0 devices (VID `0x046D`, long-report collection). Experimental.
 //!
 //! The device index is found with a Root ping (`0xFF`, then `0x01` for the first device of
 //! a Lightspeed receiver, up to `0x06` for a Unifying or Bolt one); feature indices are looked

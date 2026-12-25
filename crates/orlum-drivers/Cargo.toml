@@ -76,7 +76,7 @@ os-sensors = ["dep:windows"]
 # Experimental `smbus` bus (DIMM / motherboard lighting through PawnIO on Windows). Off
 # unless `[smbus] enabled = true`; the PawnIO backend is Windows only.
 smbus = ["dep:windows", "dep:sha2"]
-# SDK bridges (add-sdk-bridges): attach validation, the proxy device, the backend registry;
+# SDK bridges: attach validation, the proxy device, the backend registry;
 # Windows-only parts (library loader, host helpers) behind cfg(windows).
 sdk = ["dep:orlum-proto", "dep:windows", "dep:ureq", "dep:serde_json"]
 

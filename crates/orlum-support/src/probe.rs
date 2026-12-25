@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Level 1 read-only HID report probe (`support probe --read-reports --yes`, design D2).
+//! Level 1 read-only HID report probe (`support probe --read-reports --yes`).
 //!
 //! Safety invariants:
 //! - Requires BOTH `--read-reports` and `--yes` (`invalid_params` / `consent_required` otherwise).

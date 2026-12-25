@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Catalog rules that need no file contents beyond `device.json` (design D3, D4, D8),
+//! Catalog rules that need no file contents beyond `device.json`,
 //! plus the per-file art rules in [`super::art`].
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,8 +12,8 @@ use super::art::{self, FileUse};
 use super::entry::{ENTRY_SCHEMA, Entry, Layout, Point, Tint};
 use super::load::{Catalog, DEVICE_JSON, ROOT_FILES};
 
-/// Licences allowed for catalog art and metadata (design D7). Enforcement is deferred by
-/// the owner, so anything else only warns.
+/// Licences allowed for catalog art and metadata. Anything else
+/// only warns for now.
 pub(super) const ALLOWED_LICENSES: &[&str] =
     &["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later"];
 
@@ -701,7 +701,7 @@ fn check_entry(
         }
     }
 
-    // Licence (warnings only: owner decision 2026-12-12, PLAN §18e).
+    // Licence (warnings only for now).
     match &e.license {
         None => report.warn(
             id,

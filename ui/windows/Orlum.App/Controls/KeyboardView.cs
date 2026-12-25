@@ -14,7 +14,7 @@ using Windows.UI;
 namespace Orlum.App.Controls;
 
 /// <summary>
-/// A drawn keyboard (add-per-key-lighting): one keycap per key of a <see cref="KeyboardForm"/>, each coloured with its
+/// A drawn keyboard: one keycap per key of a <see cref="KeyboardForm"/>, each coloured with its
 /// light's preview colour and labelled in dark or white, whichever reads better on it. Keys the device does not report
 /// are drawn faint and cannot be chosen. The arrow keys move from key to key and say each key's name and colour. When
 /// <see cref="IsPaintable"/> is set, keys are chosen by click, by dragging across them, or from the keyboard (Space or

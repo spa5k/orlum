@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum prop list|get|set` (openspec change add-device-capabilities, design D7).
+//! `orlum prop list|get|set`.
 
 use std::collections::BTreeMap;
 

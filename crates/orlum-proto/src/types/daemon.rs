@@ -17,7 +17,7 @@ pub enum ClientKind {
     Cli,
     Mcp,
     Other,
-    /// The SDK bridge host (`orlum bridge run`, add-sdk-bridges).
+    /// The SDK bridge host (`orlum bridge run`).
     Bridge,
 }
 

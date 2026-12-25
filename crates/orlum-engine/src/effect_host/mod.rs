@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Dedicated OS thread hosting effect groups and pushing linear frames into engine workers
-//! (mvp-04-effects-profiles designs D1 and D2). The effects themselves live in
+//! Dedicated OS thread hosting effect groups and pushing linear frames into engine workers.
+//! The effects themselves live in
 //! `orlum-effects`.
 
 use std::collections::{BTreeMap, BTreeSet};

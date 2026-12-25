@@ -30,7 +30,7 @@ public sealed record OrlumClientOptions
 }
 
 /// <summary>
-/// One connection to the Orlum daemon over its named pipe (design D3). Thread-safe: requests may be
+/// One connection to the Orlum daemon over its named pipe. Thread-safe: requests may be
 /// issued concurrently; writes are serialized and one background reader demultiplexes responses (by id)
 /// and notifications. <see cref="NotificationReceived"/> and <see cref="Disconnected"/> are raised on the
 /// reader thread — marshal to the UI thread yourself (the app's ConnectionService does this).

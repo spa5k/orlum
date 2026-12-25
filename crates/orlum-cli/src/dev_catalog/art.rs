@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! SVG subset and PNG checks (design D5): forbidden content, size, theme token colours,
+//! SVG subset and PNG checks: forbidden content, size, theme token colours,
 //! image aspect, and a soft vendor-name scan.
 
 use std::path::Path;
@@ -16,7 +16,7 @@ const MAX_PNG_SIDE: u32 = 2048;
 /// Allowed aspect deviation (2 %).
 const ASPECT_TOLERANCE: f64 = 0.02;
 
-/// Theme token colours (design D5): outline, surface, raised, detail, lit area.
+/// Theme token colours: outline, surface, raised, detail, lit area.
 pub(super) const TOKENS: &[&str] = &["#010101", "#020202", "#030303", "#040404", "#050505"];
 
 /// Elements a catalog SVG must not contain.

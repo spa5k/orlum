@@ -18,7 +18,7 @@ using Windows.UI.ViewManagement;
 namespace Orlum.App.Views;
 
 /// <summary>
-/// Developer page for the catalog and the shared controls (tasks 2.1, 2.3, 3.1). Shown only when
+/// Developer page for the catalog and the shared controls. Shown only when
 /// <c>ORLUM_UI_DEV=1</c>. The sample values on this page exist only here, to exercise the controls; real pages
 /// take their values from the service.
 /// </summary>
@@ -86,7 +86,7 @@ public sealed partial class CatalogTestPage : Page
 
     private void OnStoreRefreshed(object? sender, EventArgs e) => BuildLive();
 
-    /// <summary>Task 2.1: render one token SVG through Win2D. On failure the app falls back to PNG-only art.</summary>
+    /// <summary>Render one token SVG through Win2D. On failure the app falls back to PNG-only art.</summary>
     private async Task<string> SvgSpikeAsync()
     {
         const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" fill=\"none\"><rect x=\"1\" y=\"1\" width=\"8\" height=\"8\" fill=\"#020202\" stroke=\"#010101\"/></svg>";

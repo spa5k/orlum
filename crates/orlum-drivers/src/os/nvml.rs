@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! NVIDIA GPU readings through the NVIDIA Management Library (add-device-capabilities D10).
+//! NVIDIA GPU readings through the NVIDIA Management Library.
 //! When the experimental `nvapi_illum` driver is enabled, the same device also carries the
-//! board partner (`model`) and the GPU's illumination zones from NVAPI (`nvapi.rs`,
-//! add-broad-device-support D8). On Gigabyte boards with the experimental `gigabyte_gpu`
+//! board partner (`model`) and the GPU's illumination zones from NVAPI (`nvapi.rs`). On Gigabyte
+//! boards with the experimental `gigabyte_gpu`
 //! driver enabled, it carries the RGB Fusion 2 zones driven over NVAPI I2C instead
 //! (`gigabyte_gpu.rs`); NVAPI illumination zones win when the card reports any.
 //!
@@ -496,7 +496,7 @@ impl GpuDevice {
         for fan in 0..fans {
             let n = fan + 1;
             if lib.fan_duty(dev, fan).is_ok() {
-                // Read-only in this change (design D8: fan control waits for add-fan-control).
+                // Read-only: Orlum does not control fans yet.
                 properties.push(
                     PropertySpec::number(
                         &ids::fan_duty(n),
@@ -686,7 +686,7 @@ mod tests {
 
     use super::*;
 
-    /// A missing library is reported as `unsupported`, never a panic (task 5.3).
+    /// A missing library is reported as `unsupported`, never a panic.
     #[test]
     fn missing_library_is_unsupported() {
         let err = Nvml::load_named(w!("orlum-no-such-library.dll")).unwrap_err();

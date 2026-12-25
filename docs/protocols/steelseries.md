@@ -422,9 +422,9 @@ sections above. Where the two disagree, this section wins.
 - Arctis 1 and Arctis 9: status byte 0xFF is marked unused by HeadsetControl; it does not mean charging or offline.
 - Arctis 7+ and GameBuds are Nova-class, not "legacy 31-byte". The 7+ (offline flag in byte 1), Nova 7 (state in byte 3) and Nova 5 / 3P (level in byte 3, charging in byte 4) have different reply layouts.
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
-A third pass over OpenRGB and HeadsetControl while writing the round 3 packs found these
+A third pass over OpenRGB and HeadsetControl while writing the packs found these
 errors in the sections above. Where the two disagree, this section wins.
 
 - QcK Prism: the fourth `0x01` flag is at offset 0x19, not 0x13 (0x13 is the green byte of

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Orlum contributors
 namespace Orlum.Client;
 
-/// <summary>Stable snake_case error codes (<c>error.data.code</c>), as in <c>openspec/config.yaml</c>.</summary>
+/// <summary>Stable snake_case error codes (<c>error.data.code</c>).</summary>
 public static class ErrorCodes
 {
     public const string Internal = "internal";

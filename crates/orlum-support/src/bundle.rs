@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Deterministic redacted support bundle staging and zip creation (design D7).
+//! Deterministic redacted support bundle staging and zip creation.
 //!
 //! Safety invariants:
 //! - `capture.pcapng` (raw capture) and `session.json` (redaction salt & raw secrets) are NEVER

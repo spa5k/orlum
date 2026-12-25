@@ -9,7 +9,7 @@ using Microsoft.UI.Dispatching;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// The notification-area icon (design D6; redesign task 5.1). <c>H.NotifyIcon</c>'s core <see cref="TrayIcon"/> owns
+/// The notification-area icon. <c>H.NotifyIcon</c>'s core <see cref="TrayIcon"/> owns
 /// the <c>Shell_NotifyIconW</c> registration (including re-adding the icon after an Explorer restart); the context
 /// menu is a native Win32 popup menu built fresh every time it opens, so the profiles (display names, sidebar order,
 /// the current one checked) and the enabled state always match <see cref="App.Store"/> and <see cref="App.Connection"/>.
@@ -149,7 +149,7 @@ public sealed class TrayService : IDisposable
             return;
         }
         var connected = App.Connection.IsConnected;
-        // Profiles in the same order and with the same names as the sidebar switcher (design D3, task 5.1).
+        // Profiles in the same order and with the same names as the sidebar switcher.
         var profiles = connected ? ProfileService.Ordered(App.Store.Profiles).ToList() : [];
         var active = App.Store.ActiveProfile;
 

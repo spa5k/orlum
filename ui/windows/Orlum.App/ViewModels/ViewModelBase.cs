@@ -5,7 +5,7 @@ using Orlum.App.Services;
 
 namespace Orlum.App.ViewModels;
 
-/// <summary>Base for page view models: shortcuts to the app-wide singletons (design D4, no DI container).</summary>
+/// <summary>Base for page view models: shortcuts to the app-wide singletons (no DI container).</summary>
 public abstract partial class ViewModelBase : ObservableObject
 {
     public ConnectionService Connection => App.Connection;

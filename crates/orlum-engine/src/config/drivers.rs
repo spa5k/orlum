@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `[drivers]`: which drivers may open devices (add-broad-device-support design D2).
+//! `[drivers]`: which drivers may open devices.
 
 use orlum_proto::types::Warning;
 
 use super::field::{boolean, string_list, table, unknown};
 
-/// `[drivers]`: which drivers may open devices (add-broad-device-support design D2).
+/// `[drivers]`: which drivers may open devices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriversSection {
     /// Allow every experimental driver. On by default.

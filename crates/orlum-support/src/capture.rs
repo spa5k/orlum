@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Capture environment checks, USBPcap control, and manual pcap/pcapng import (design D5).
+//! Capture environment checks, USBPcap control, and manual pcap/pcapng import.
 //!
 //! Orlum never installs USBPcap or Wireshark. Automated capture requires USBPcap to be
 //! installed (`unsupported`/`usbpcap_not_installed` otherwise) and an elevated terminal

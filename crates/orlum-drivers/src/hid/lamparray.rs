@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Generic HID LampArray driver (HID Usage Tables, "Lighting and Illumination" page 0x59),
-//! design D7. Implemented from the public usage tables; report ids and field layouts are
+//! Generic HID LampArray driver (HID Usage Tables, "Lighting and Illumination" page 0x59).
+//! Implemented from the public usage tables; report ids and field layouts are
 //! taken from each device's report descriptor.
 
 use std::time::Duration;

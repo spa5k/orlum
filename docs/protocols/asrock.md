@@ -303,7 +303,7 @@ Nothing in this file has been tested on hardware by Orlum.
 - **Real code needed:** the SMBus family (block transfers, the mode-as-register-address quirk, per-generation mode tables and speed ranges, ~1 ms inter-op delays), the GPU block protocol (raw I2C block writes with 20 ms turnaround, channel bitmap discovery), and Polychrome USB zone reconfiguration (only if explicitly requested - it touches potentially persistent config).
 - **Never implement / guard against:** USB commit `0x12` (flash), GPU commit `0x12` (flash), vendor firmware-update flows (`AsrISP`, `wICPFLASHADSBv2`, `nu51_*` images), and unsolicited zone-resize writes (`0x15` table `0x02` / SMBus `0x33`).
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 Verified against OpenRGB (`ASRockPolychromeUSBController.cpp` / `.h` and `RGBController_ASRockPolychromeUSB.cpp` @ `fbe93df29f3362c0b9b787700989ee6106deb1b6`):
 

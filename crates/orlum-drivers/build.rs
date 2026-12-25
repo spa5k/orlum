@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Embeds the repository protocol packs (`assets/protocols/**/*.toml`, openspec change
-//! add-broad-device-support, design D4) into `OUT_DIR/packs.rs` as `include_str!` entries.
+//! Embeds the repository protocol packs (`assets/protocols/**/*.toml`) into `OUT_DIR/packs.rs` as
+//! `include_str!` entries.
 //! The folder may be missing or empty.
 
 use std::fmt::Write as _;

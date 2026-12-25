@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `config.toml` loader: typed sections, lenient validation and warnings (design D9).
+//! `config.toml` loader: typed sections, lenient validation and warnings.
 //!
 //! Loading never fails. A bad value falls back to its default with `config_invalid`, an
 //! unknown key gives `config_unknown_key`, unparseable TOML gives `config_parse_error` with
@@ -74,19 +74,19 @@ pub struct EngineConfig {
     pub hid: HidConfig,
     /// `[wled]`, validated (defaults when absent; entries with an empty host dropped).
     pub wled: WledConfig,
-    /// `[zones."<device-id>"]`: configured LED count per zone name (zone-resize D2).
+    /// `[zones."<device-id>"]`: configured LED count per zone name.
     pub zones: ZonesConfig,
-    /// `[sensors]` (add-device-capabilities).
+    /// `[sensors]`.
     pub sensors: SensorsConfig,
-    /// `[drivers]` (add-broad-device-support).
+    /// `[drivers]`.
     pub drivers: DriversSection,
-    /// `[openrgb]`: the OpenRGB bridge (add-broad-device-support D7).
+    /// `[openrgb]`: the OpenRGB bridge.
     pub openrgb: OpenRgbConfig,
-    /// `[govee]`: Govee LAN lights (add-broad-device-support D9).
+    /// `[govee]`: Govee LAN lights.
     pub govee: NetLightConfig,
-    /// `[elgato]`: Elgato lights (add-broad-device-support D9).
+    /// `[elgato]`: Elgato lights.
     pub elgato: NetLightConfig,
-    /// `[nanoleaf]`: Nanoleaf panels (add-broad-device-support D9).
+    /// `[nanoleaf]`: Nanoleaf panels.
     pub nanoleaf: NetLightConfig,
     /// `[gigabyte_gpu]`: layout overrides for Gigabyte graphics-card lighting.
     pub gigabyte_gpu: GigabyteGpuConfig,
@@ -96,10 +96,10 @@ pub struct EngineConfig {
     pub hue: HueConfig,
     /// `[smbus]`: the experimental SMBus (DRAM / motherboard) bus through PawnIO.
     pub smbus: SmbusConfig,
-    /// `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]` (add-native-drivers-round-3 D5);
+    /// `[lifx]`, `[wiz]`, `[yeelight]`, `[kasa]`, `[twinkly]`;
     /// its `govee`, `elgato` and `nanoleaf` stay default (they have their own fields).
     pub lan_lights: LightsConfig,
-    /// `[bridges.<name>]`: SDK bridge ownership settings (add-sdk-bridges D4).
+    /// `[bridges.<name>]`: SDK bridge ownership settings.
     pub bridges: crate::bridge::BridgesConfig,
     raw_sections: BTreeMap<String, toml::Value>,
 }

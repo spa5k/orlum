@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! ASUS Aura SDK bridge (`sdk_aura`, task 6.6).
+//! ASUS Aura SDK bridge (`sdk_aura`).
 //!
 //! # Source and licence
 //!

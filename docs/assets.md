@@ -214,10 +214,8 @@ instead, so the page never shows a broken image.
 
 ## Licence policy
 
-> **Enforcement is deferred** (owner decision 2026-12-12, `docs/PLAN.md` §18e). Until
-> before the first public release, `dev catalog check` only *warns* about licence
-> problems, and a missing `license` block is allowed. Still record the source of
-> everything you add.
+> `dev catalog check` only *warns* about licence problems for now, and a missing `license`
+> block is allowed. Still record the source of everything you add.
 
 - **Allowed:** original art by the contributor (or with the author's written
   permission), under `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` or `GPL-3.0-or-later`. You may

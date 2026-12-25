@@ -4,8 +4,7 @@ severity: error
 message: Use an `orlum_core::reason` constant, not a string literal, for an error reason.
 note: |
   Reasons are wire contract (`error.data.reason`); clients branch on them. Every one lives in
-  `orlum_core::reason` with the error code it comes with. Add a constant there (and to
-  `openspec/config.yaml` when it is new on the wire). Tests may assert the literal value.
+  `orlum_core::reason` with the error code it comes with. Add a constant there. Tests may assert the literal value.
 rule:
   any:
     # .with_reason("x")

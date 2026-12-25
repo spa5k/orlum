@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `[openrgb]`: the OpenRGB bridge (add-broad-device-support D7).
+//! `[openrgb]`: the OpenRGB bridge.
 
 use orlum_drivers::net::openrgb::OpenRgbConfig;
 use orlum_proto::types::Warning;

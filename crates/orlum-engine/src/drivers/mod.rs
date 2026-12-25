@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `drivers.list` and `drivers.set`: switch a driver while the daemon runs (openspec change
-//! add-runtime-device-packs, design D1, D2). Protocol packs are in [`packs`].
+//! `drivers.list` and `drivers.set`: switch a driver while the daemon runs. Protocol packs are in
+//! [`packs`].
 
 mod edit;
 mod packs;

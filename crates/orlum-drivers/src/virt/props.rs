@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Properties of virtual devices (add-device-capabilities task 5.1): descriptors, values
+//! Properties of virtual devices: descriptors, values
 //! held in memory, and slowly varying synthetic readings for the volatile ones.
 
 use std::collections::BTreeMap;

@@ -9,7 +9,8 @@ namespace Orlum.App.Services;
 
 /// <summary>
 /// Profile operations shared by Home, the Profiles page and the tray: ordering, display names, icons, loading with
-/// outcome reporting, saving the current lighting and adding ready-made profiles; metadata is only sent when the daemon announced <c>scene_meta</c> (design D12).
+/// outcome reporting, saving the current lighting and adding ready-made profiles; metadata is only sent when the daemon
+/// announced <c>scene_meta</c>.
 /// </summary>
 public static class ProfileService
 {

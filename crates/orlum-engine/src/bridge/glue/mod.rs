@@ -128,7 +128,7 @@ impl Engine {
     }
 
     /// `bridge.status`; the host's pid and user only for the host itself and privileged
-    /// callers (design D2).
+    /// callers.
     pub(crate) fn bridge_status(
         &self,
         client: &ClientInfo,
@@ -147,7 +147,7 @@ impl Engine {
         }
     }
 
-    /// The `busy` hint naming `prefer = "bridge"` (design D4).
+    /// The `busy` hint naming `prefer = "bridge"`.
     pub(crate) fn bridge_busy_hint(&self, id: &DeviceId) -> Option<String> {
         if self.mode == HostMode::Standalone {
             None
@@ -171,7 +171,7 @@ impl Engine {
         }
     }
 
-    /// Devices of the other buses for the ownership rules (design D4, rule R2): every device
+    /// Devices of the other buses for the ownership rules (rule R2): every device
     /// an enabled native driver claims, in any status. A device only a switched-off driver
     /// claims (`unsupported`) is left out: nothing drives it natively. A device that has not
     /// opened yet (still opening, `busy`, `access_denied`) has the kind its detector knows,
@@ -323,7 +323,7 @@ impl Engine {
     }
 }
 
-/// One published device as rule R2 sees it (design D4), or `None` when it does not count:
+/// One published device as rule R2 sees it, or `None` when it does not count:
 /// a bridge device, or a device no enabled driver claims (status `unsupported`: switched-off
 /// driver or no driver for it). `kind` is `None` while the kind is not known.
 pub(crate) fn native_for_ownership(

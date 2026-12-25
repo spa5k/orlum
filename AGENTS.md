@@ -61,7 +61,7 @@ Lint rules: `#![forbid(unsafe_code)]` in `orlum-core`, `orlum-proto`, `orlum-eff
 
 ## Shared Contracts
 
-All shared contracts come from `openspec/config.yaml` (crate names, IPC methods and notifications, wire shapes, error codes, selectors, color input, paths, licensing). Use those names verbatim; do not invent aliases.
+The names that cross a crate or reach a user are stable: IPC methods, notifications, wire shapes and selectors (`docs/protocol.md`, types in `orlum-proto` and `orlum-core`), CLI commands and exit codes (`docs/cli.md`), error reasons (`orlum_core::reason`) and property ids (`orlum_core::property::ids`). Use them verbatim, do not invent aliases, and update the document together with the code.
 
 ## Error Codes
 
@@ -101,7 +101,7 @@ Layout under the resolved root: `config.toml` (admin-writable only in service sc
 
 ## Vendor and System Libraries
 
-Working hardware is the goal. Any vendor or system library, SDK or driver that makes a device work may be used (NVML, NVAPI, AMD ADL/ADLX, vendor HID/USB SDK DLLs, PawnIO, and similar). Prefer loading the copy installed on the user's system at run time; bundle a vendor binary only if its licence allows redistribution. Never drop or defer a feature just because it needs such a library. See "Vendor and system libraries" in `openspec/config.yaml`.
+Working hardware is the goal. Any vendor or system library, SDK or driver that makes a device work may be used (NVML, NVAPI, AMD ADL/ADLX, vendor HID/USB SDK DLLs, PawnIO, and similar). Prefer loading the copy installed on the user's system at run time; bundle a vendor binary only if its licence allows redistribution. Never drop or defer a feature just because it needs such a library.
 
 ## Licensing, SPDX Headers, and OpenRGB Porting
 
@@ -132,10 +132,7 @@ or by running the foreground daemon with:
 orlumd run --virtual
 ```
 
-## OpenSpec Workflow
+## Keep the Repository Clean
 
-All changes go through OpenSpec under `openspec/changes/<name>/`:
-
-- Planning artifacts: `proposal.md`, `design.md`, `specs/<capability>/spec.md`, and `tasks.md`.
-- Apply tasks in order from `tasks.md` and check off each task (`- [x]`) as it is completed and verified.
-- Check `openspec/config.yaml` before adding or renaming any cross-crate symbol or contract.
+Commit only what a user or a contributor needs. Plans, design notes, decision logs, status reports and research dumps
+stay out of the repository, and code comments say what the code does, not which task or discussion it came from.

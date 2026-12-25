@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! The daemon side of a bridge device: a proxy [`Device`] that hands frames to an
-//! [`SdkLink`] (the engine's bridge hub), the `sdk` candidate and the bridge detectors
-//! (design D3).
+//! [`SdkLink`] (the engine's bridge hub), the `sdk` candidate and the bridge detectors.
 
 use std::fmt;
 use std::sync::Arc;

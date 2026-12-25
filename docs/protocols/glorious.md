@@ -185,7 +185,7 @@ VIA protocol summary (identical to [qmk-via.md](qmk-via.md)): usage page `0xFF60
 - **Reuse VIA driver:** GMMK 2 / Numpad after the user flashes QMK+VIA (VIA def `qmk_rgblight`); GMMK Pro once it has QMK (but expect no lighting menu — verify per unit). Nothing new to write beyond [qmk-via.md](qmk-via.md).
 - **Avoid:** stock GMMK keyboards (no protocol), DFU command `0x75`, macro command `0x30`, and never write a blob that was not fully read from the device first (the zero-blob incident class).
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 Checked against OpenRGB `fbe93df29f3362c0b9b787700989ee6106deb1b6` and libratbag
 `f77322f9c8fa3d6ef27685628a5bed8080954ac9` while looking for Glorious protocol packs. Where

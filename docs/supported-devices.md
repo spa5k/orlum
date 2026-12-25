@@ -10,8 +10,8 @@
 | `hid` | `msi_mysticlight` | MSI Mystic Light motherboard controller `0db0:0076` (761 protocol variant) | Yes (per-LED) | No | No | — | Smoke-tested on MAG X870E TOMAHAWK WIFI; 60 LEDs per header by default, change with `orlum zone resize` |
 | `hid` | `lamparray` | Generic HID Usage Page `0x59` (LampArray) | Yes | No | No | — | Compile & golden-tested only (no hardware test yet) |
 | `net` | `wled` | WLED controllers (DDP over UDP `4048`) | Yes | No | Yes (auto-detected) | — | Unit & fake-controller tested (no ESP32 hardware test yet) |
-| `os` | `host` | This PC (Windows): processor and memory load | — | — | — | `load.cpu`, `load.memory` (read-only) | Verified as a user on the owner's PC |
-| `os` | `nvml` | NVIDIA GPUs through the driver's `nvml.dll` | — | — | — | `temp.gpu`, `load.gpu`, `load.gpu_memory`, `fan.<n>.duty`, `fan.<n>.rpm` (read-only) | Verified as a user on the owner's PC; service (LocalSystem) check pending |
+| `os` | `host` | This PC (Windows): processor and memory load | — | — | — | `load.cpu`, `load.memory` (read-only) | Verified as a user on the test PC |
+| `os` | `nvml` | NVIDIA GPUs through the driver's `nvml.dll` | — | — | — | `temp.gpu`, `load.gpu`, `load.gpu_memory`, `fan.<n>.duty`, `fan.<n>.rpm` (read-only) | Verified as a user on the test PC; service (LocalSystem) check pending |
 | `hid` | protocol packs (one driver per pack) | See [supported-devices-packs.md](supported-devices-packs.md) | Per pack | Per pack | No | Per pack (battery and similar, read-only) | **Experimental**: golden-byte tested only, no hardware test |
 | `hid` | `qmk_via` | Any keyboard exposing the VIA raw HID interface (usage page `0xFF60`, usage `0x61`), VIA protocol 9 and later with RGB matrix or rgblight | One colour for the whole keyboard | No | No | — | **Experimental**: golden-byte tested only |
 | `hid` | `logitech_hidpp` | Logitech (`046d`) devices that speak HID++ 2.0 with colour LED zones (`0x8070`/`0x8071`), a battery or settings: G and MX mice, keyboards, headsets | One colour per LED zone | No | No | `battery.*`, pointer speed, polling rate, lift-off, wheel, click feel (Superstrike), sidetone, sleep, brightness, Fn and lock keys: [what the device has](protocols/logitech.md#settings) | **Experimental**: golden-byte tested only |
@@ -21,7 +21,7 @@
 | `net` | `nanoleaf` | Nanoleaf panels (OpenAPI, needs a pairing token) | One colour per panel | No | No | — | **Experimental**: fake-server tested only |
 | `os` | `nvapi_illum` | NVIDIA GPUs with illumination zones, through the driver's `nvapi64.dll` (mostly Founders Edition cards) | One colour per zone, added to the GPU's `os:` device | No | RGBW zones written with W = 0 | Board partner as `model` | **Experimental**: struct layouts unit-tested, never run against a GPU |
 | `os` | `gigabyte_gpu` | Gigabyte graphics cards with RGB Fusion 2 at I2C address `0x75` (NVIDIA through `nvapi64.dll`, Radeon through ADLX); unknown Gigabyte subsystem ids get the all-zones layout | One colour per zone | Yes | No | — | **Experimental**: golden-byte tested only. Detection is a PCI id match plus one I2C read |
-| `os` | `adlx` | AMD GPUs through the driver's `amdadlx64.dll` (`[sensors] adlx`, default on) | — | — | — | Name and board partner as `model` | Enumeration run once on the owner's PC (integrated GPU); no lighting of its own |
+| `os` | `adlx` | AMD GPUs through the driver's `amdadlx64.dll` (`[sensors] adlx`, default on) | — | — | — | Name and board partner as `model` | Enumeration run once on the test PC (integrated GPU); no lighting of its own |
 | `os` | `sapphire_nitro_glow` | Sapphire Nitro+ Radeon cards (Nitro Glow V1 at `0x55`, V3 at `0x28`) through ADLX I2C | One colour for the card | Yes | No | — | **Experimental**: golden-byte tested only |
 | `smbus` | `ene_smbus`, `tforce_xtreem_dram`, `kingston_fury_dram`, `corsair_vengeance_dram` | Memory modules and ASUS Aura motherboard controllers on the chipset SMBus, through PawnIO (off unless `[smbus] enabled = true`) | Per-LED where the controller has it | Yes | No | — | **Experimental**: fake-bus tested only. See "SMBus lighting" below |
 | `net` | `hue` | Philips Hue bridges (off unless `[hue] enabled = true`): lights over the local REST API, entertainment areas over the Entertainment API | One colour per light; per-channel streaming for entertainment areas | No | No | — | **Experimental**: fake-bridge and loopback DTLS tested only |
@@ -31,7 +31,7 @@
 | `hid` | `msi_mysticlight_legacy` | Older MSI boards whose Mystic Light controller uses the 112, 162 or 185 byte report (109 board ids under `1462`, and `0db0:0076` controllers without the interface the verified driver uses) | One colour per zone | No | No | — | **Experimental**: golden-byte tested only. Never saves to the board. The verified `msi_mysticlight` driver is unchanged |
 | `net` | `lifx`, `wiz`, `yeelight`, `kasa`, `twinkly` | LAN lights (see [LAN lights](#lan-lights-net-bus)) | One colour per light; LIFX strips and tiles and Twinkly per-LED | No | Twinkly RGBW | — | **Experimental**: loopback tested only |
 | `sdk` | `sdk_icue`, `sdk_chroma`, `sdk_logitech`, `sdk_gamesense`, `sdk_aura`, `sdk_mysticlight` | Devices of a running vendor app, through its SDK (see [Vendor SDK bridges](#vendor-sdk-bridges-sdk-bus)) | Yes | No | No | — | **Experimental**: tested against fakes only, never against the vendor software |
-| `hid` | `by_relay_keyboard` | Keyboards behind the Compx 2.4 GHz receiver `3554:fa09` with the 20-byte report `0x13` (Aula F75 and its family) | Per-key on the Aula F75; other models battery only | No | No | `battery.level`, `battery.charging` (read-only) | **Verified** on the owner's Aula F75 (2026-12-13): model `0xcd`, battery and per-key live lighting. On by default; other models on this receiver are battery only |
+| `hid` | `by_relay_keyboard` | Keyboards behind the Compx 2.4 GHz receiver `3554:fa09` with the 20-byte report `0x13` (Aula F75 and its family) | Per-key on the Aula F75; other models battery only | No | No | `battery.level`, `battery.charging` (read-only) | **Verified** on the test Aula F75 (2026-12-13): model `0xcd`, battery and per-key live lighting. On by default; other models on this receiver are battery only |
 | `hid` | `rongyuan_keyboard` | Akko, MonsGeek, Attack Shark, Epomaker and other keyboards of the Rongyuan OEM family that expose the vendor collection `ffff:0002` (126 USB ids; see [protocols/rongyuan.md](protocols/rongyuan.md)) | No | Yes (16 modes, colour, speed, brightness) | No | `battery.level`, `battery.charging` on four ids (read-only) | **Experimental**: golden-byte tested only. The board is identified by a query before anything else is sent |
 
 ## Experimental drivers
@@ -251,7 +251,7 @@ The virtual devices keep written property values in memory and record each write
 
 ## MSI Mystic Light (`hid` bus)
 
-The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor collection (usage page `0xFF00` usage `0x01`, or `0x0001`/`0x00`) and opens nothing else. It is ported from OpenRGB (`GPL-2.0-or-later` files, see [hardware-inventory.md](hardware-inventory.md)).
+The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor collection (usage page `0xFF00` usage `0x01`, or `0x0001`/`0x00`) and opens nothing else. It is ported from OpenRGB (`GPL-2.0-or-later` files, named at the top of each source file).
 
 - **Variant:** chosen from the report descriptor. Only the 761 variant (feature `0x50` setup 290 bytes, `0x51` per-LED 727 bytes) is driven. Legacy 112/162/185-byte controllers (report `0x52`) and unknown layouts are published as `unsupported` with a hint; nothing is written.
 - **Board config:** from `HKLM\HARDWARE\DESCRIPTION\System\BIOS\BaseBoardProduct`, matched against the upstream 761 board table. Unknown boards, and boards with an IO Shield (JPIPE 1) zone, are published as `unsupported` with the board name in the hint.
@@ -259,7 +259,7 @@ The `msi_mysticlight` driver claims VID `0x0DB0` / PID `0x0076` on its vendor co
 - **Modes:** `Direct` only (per-LED). The 761 protocol has no hardware effects upstream.
 - **Safety:** opening is read-only. Writes are built from the setup report read at open (only the header rows' direct-mode bytes and LED counts change; the trailing presumed save byte is forced to 0), sent only when they differ, and every report's id and exact length are checked before sending. `save_to_flash` returns `unsupported`. Close restores nothing; a power cycle brings back the board's own lighting.
 - **Conflicts:** MSI Center, OpenRGB and SignalRGB drive the same controller; quit them first.
-- **Current status:** read-only probe verified on the owner's MAG X870E TOMAHAWK WIFI; **live writes not yet tested**.
+- **Current status:** read-only probe verified on the test MAG X870E TOMAHAWK WIFI; **live writes not yet tested**.
 
 ## Default LED counts
 
@@ -288,7 +288,7 @@ The `lamparray` driver claims any HID device exposing a **HID Usage Page `0x59` 
 - Reads `LampArrayAttributes` and per-lamp attributes, excludes non-programmable lamps, maps `LampArrayKind` to Orlum's device kind, and exposes all programmable lamps as a `Lamps` zone with normalized 2D coordinates.
 - Switches `AutonomousMode` off on acquire and back on when released (close, unplug, or daemon shutdown).
 - Writes frames using `LampMultiUpdate` (or `LampRangeUpdate` when all lamps share level counts and the frame is uniform).
-- **Current status:** Always driven when matched. **Compile-verified and golden-packet tested only — not yet tested on physical LampArray hardware** (no `0x59` device was attached to the development machine; see [docs/hardware-inventory.md](hardware-inventory.md)).
+- **Current status:** Always driven when matched. **Compile-verified and golden-packet tested only — not yet tested on physical LampArray hardware**.
 
 ### Windows Dynamic Lighting interplay
 
@@ -296,7 +296,7 @@ When Windows Dynamic Lighting is enabled for the active console user, Windows ma
 
 - `orlumd` reads the active console user's Dynamic Lighting state (`HKEY_USERS\<SID>\Software\Microsoft\Lighting`) and watches for changes without polling.
 - `orlum devices` adds a `dynamic_lighting_enabled` warning and `diagnostics.conflicts` reports `dynamic_lighting.state = "enabled"` with affected LampArray device ids.
-- `orlum fix dynamic-lighting --yes` is provided to turn off Dynamic Lighting for the current user account without elevation or the daemon. In the current build (pending the registry verification spike), it writes nothing, prints the exact manual steps (`Settings > Personalization > Dynamic Lighting > turn off 'Use Dynamic Lighting on my devices'`), and exits `8` (`unsupported`).
+- `orlum fix dynamic-lighting --yes` is provided to turn off Dynamic Lighting for the current user account without elevation or the daemon. It currently writes nothing, prints the exact manual steps (`Settings > Personalization > Dynamic Lighting > turn off 'Use Dynamic Lighting on my devices'`), and exits `8` (`unsupported`).
 
 ## WLED network controllers (`net` bus)
 
@@ -329,10 +329,6 @@ keepalive_ms = 1000      # optional (default 1000)
 ```
 
 Manual entries receive deterministic ids (`net:0000:0000:h<hash>` derived from the lowercased host string), are published immediately as `offline` if unreachable at startup, and are deduplicated against mDNS discoveries by MAC address (keeping the manual entry's id).
-
-## Vendor-specific HID drivers
-
-No vendor-specific HID drivers are included yet. Vendor detectors sit ahead of the generic LampArray detector in `HID_DETECTORS` and are only shipped once they pass golden-packet tests, a physical hardware checklist, and Orlum's `GPL-2.0-or-later` provenance rule. See [docs/hardware-inventory.md](hardware-inventory.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Operational notes
 

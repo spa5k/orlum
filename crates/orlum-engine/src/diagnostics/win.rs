@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Win32 parts of conflict detection: process/service snapshots, the interactive-user SID
-//! and the Dynamic Lighting registry values (design D9/D10). Read-only.
+//! and the Dynamic Lighting registry values. Read-only.
 
 use std::collections::BTreeSet;
 use std::ffi::c_void;

@@ -1956,7 +1956,7 @@ fn property_request_needs_a_declared_output_report() {
 }
 
 // ---------------------------------------------------------------------------------------
-// What a user pack may send (runtime-device-packs D4)
+// What a user pack may send
 // ---------------------------------------------------------------------------------------
 
 /// The test strip, whose interface declares these output reports.

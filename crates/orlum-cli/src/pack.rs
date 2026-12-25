@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! `orlum pack ...`: check protocol packs, try one on a device while Orlum runs, and keep it,
-//! remove it or share it (openspec change add-runtime-device-packs, design D3, D5).
+//! remove it or share it.
 
 use std::path::{Path, PathBuf};
 

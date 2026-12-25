@@ -47,7 +47,7 @@ public sealed class SectionBindings : IDisposable
 }
 
 /// <summary>
-/// Property section views (design D6, task 4.2): one section per property group (battery, connection, pointer,
+/// Property section views: one section per property group (battery, connection, pointer,
 /// buttons, audio with "Hear my voice" and the equalizer, microphone, power, sensors, fans, "Other settings"), each
 /// rendered from the <see cref="PropertySpec"/>s the device reports:
 /// <list type="bullet">

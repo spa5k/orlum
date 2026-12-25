@@ -8,11 +8,6 @@
 //! constants with [`Error::with_reason`](crate::Error::with_reason) and when matching
 //! [`Error::reason`](crate::Error::reason), never a string literal (ast-grep rule
 //! `no-literal-reason`).
-//!
-//! The first group is listed in `openspec/config.yaml`; the rest are used on the wire but not
-//! listed there yet.
-
-// --- Listed in openspec/config.yaml -------------------------------------------------------
 
 /// `permission_denied`: the pipe server is neither LocalSystem nor the client's own user.
 pub const UNTRUSTED_SERVER: &str = "untrusted_server";
@@ -69,8 +64,6 @@ pub const BRIDGE_HOST_ATTACHED: &str = "bridge_host_attached";
 pub const BRIDGE_NOT_CONSOLE_SESSION: &str = "bridge_not_console_session";
 /// `invalid_params`: `bridge.attach` or `bridge.poll` from a client whose kind is not `bridge`.
 pub const BRIDGE_CLIENT_KIND: &str = "bridge_client_kind";
-
-// --- Used on the wire, not listed in openspec/config.yaml yet ------------------------------
 
 /// `unsupported` (or `internal`): the device, driver or operation is not supported here.
 pub const UNSUPPORTED: &str = "unsupported";

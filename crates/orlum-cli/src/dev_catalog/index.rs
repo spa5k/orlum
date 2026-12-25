@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Deterministic `catalog.index.json` and `ATTRIBUTION.md` (design D8).
+//! Deterministic `catalog.index.json` and `ATTRIBUTION.md`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

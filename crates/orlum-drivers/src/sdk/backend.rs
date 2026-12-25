@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The [`SdkBackend`] trait: one vendor SDK as the bridge host drives it (design D6).
+//! The [`SdkBackend`] trait: one vendor SDK as the bridge host drives it.
 
 use std::path::PathBuf;
 use std::time::Duration;

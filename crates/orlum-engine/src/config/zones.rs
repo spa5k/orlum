@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `[zones."<device-id>"]`: configured LED count per zone (zone-resize D2).
+//! `[zones."<device-id>"]`: configured LED count per zone.
 
 use std::collections::BTreeMap;
 

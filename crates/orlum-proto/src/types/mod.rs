@@ -36,25 +36,23 @@ pub mod capabilities {
     pub const PROFILES: &str = "profiles";
     pub const EVENTS: &str = "events";
     pub const DIAGNOSTICS_CONFLICTS: &str = "diagnostics.conflicts";
-    /// `devices.resize_zone` is available (add-zone-resize-cli).
+    /// `devices.resize_zone` is available.
     pub const ZONE_RESIZE: &str = "zone_resize";
     /// Profile metadata (`profiles.set_meta`, `display_name`/`icon`/`order`/`preview` on
-    /// profile summaries) is available (add-scenes).
+    /// profile summaries) is available.
     pub const SCENE_META: &str = "scene_meta";
-    /// `profiles.ready_made` and `profiles.add` are available (more-effects-and-profiles).
+    /// `profiles.ready_made` and `profiles.add` are available.
     pub const READY_MADE_PROFILES: &str = "ready_made_profiles";
     /// `properties.get`/`properties.set`, `property.changed` and `properties` on device
-    /// records are available (add-device-capabilities).
+    /// records are available.
     pub const PROPERTIES: &str = "properties";
-    /// `hue.discover`, `hue.pair`, `hue.list` and `hue.forget` are available
-    /// (add-smbus-gpu-hue-devices).
+    /// `hue.discover`, `hue.pair`, `hue.list` and `hue.forget` are available.
     pub const HUE: &str = "hue";
     /// `bridge.config`/`bridge.attach`/`bridge.poll`/`bridge.status` and client kind
-    /// `bridge` are available (add-sdk-bridges).
+    /// `bridge` are available.
     pub const BRIDGES: &str = "bridges";
-    /// `drivers.list` and `drivers.set` are available (add-runtime-device-packs).
+    /// `drivers.list` and `drivers.set` are available.
     pub const DRIVERS: &str = "drivers";
-    /// `packs.list`, `packs.try`, `packs.keep` and `packs.remove` are available
-    /// (add-runtime-device-packs).
+    /// `packs.list`, `packs.try`, `packs.keep` and `packs.remove` are available.
     pub const PACKS: &str = "packs";
 }

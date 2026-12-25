@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Named profile storage under `profiles\<name>.toml` (design D8, D10, D12).
+//! Named profile storage under `profiles\<name>.toml`.
 
 use std::collections::HashMap;
 use std::io;
@@ -74,7 +74,7 @@ const ALLOWED_CHARS_DETAIL: &str =
 pub struct ProfileStore {
     profiles_dir: PathBuf,
     io_lock: Mutex<()>,
-    /// `profiles.list` parse and preview cache by profile name (add-scenes design D4).
+    /// `profiles.list` parse and preview cache by profile name.
     cache: Mutex<HashMap<String, CachedSummary>>,
 }
 
@@ -279,7 +279,7 @@ impl ProfileStore {
     }
 
     /// [`ProfileStore::save`] with profile metadata. On overwrite, metadata fields the patch
-    /// leaves out keep their stored values (add-scenes design D3).
+    /// leaves out keep their stored values.
     pub fn save_with_meta(
         &self,
         name: &str,
@@ -396,7 +396,7 @@ impl ProfileStore {
         }
     }
 
-    /// The single validated name-to-path mapping (design D12).
+    /// The single validated name-to-path mapping.
     fn profile_path(&self, name: &str) -> Result<(String, PathBuf)> {
         let normalized = normalize_name(name)?;
         let path = self.profiles_dir.join(format!("{normalized}.toml"));

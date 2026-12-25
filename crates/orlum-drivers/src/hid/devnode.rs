@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! CfgMgr32 devnode lookups used to merge HID interfaces and derive stable ids (design D2).
+//! CfgMgr32 devnode lookups used to merge HID interfaces and derive stable ids.
 
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_PropertyW, CM_Get_Device_IDW, CM_Get_Device_Interface_PropertyW, CM_Get_Parent,

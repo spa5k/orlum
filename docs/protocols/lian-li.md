@@ -344,7 +344,7 @@ sections above. Where the two disagree, this section wins.
 
 - Strimer L Connect brightness: OpenRGB's Direct mode sends brightness byte 0x08, which the table above calls 0%. Unresolved; the pack keeps the bytes OpenRGB sends and is rated low confidence.
 
-A third pass (round 3, while writing the UNI FAN hub and GA II Trinity packs) found these.
+A third pass (while writing the UNI FAN hub and GA II Trinity packs) found these.
 They win over the sections above as well.
 
 - Uni Hub SL (section 2): the brightness table is wrong. OpenRGB's SL driver has no `0x04 = 0 %`

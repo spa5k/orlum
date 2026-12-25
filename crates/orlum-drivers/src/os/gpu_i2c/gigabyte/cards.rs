@@ -311,7 +311,7 @@ pub struct CardMatch {
 /// Gigabyte cards known to have no RGB lighting at all (`(device, subsystem)`): never claimed,
 /// never hinted. Overrides in `[gigabyte_gpu.layout]` still win.
 const NO_LIGHTING: &[(u16, u16)] = &[
-    // GeForce RTX 5070 Ti WINDFORCE SFF OC 16G (owner's card, confirmed 2026-12-13).
+    // GeForce RTX 5070 Ti WINDFORCE SFF OC 16G (test card, confirmed 2026-12-13).
     (0x2c05, 0x4183),
 ];
 

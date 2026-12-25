@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Wire types of the SDK bridge methods (`bridge.config`, `bridge.attach`, `bridge.poll`,
-//! `bridge.status`; openspec change add-sdk-bridges, design D2).
+//! `bridge.status`).
 
 use orlum_core::{DeviceId, Error, Result, Rgb};
 use serde::{Deserialize, Serialize};
@@ -124,7 +124,7 @@ impl BridgeZone {
     }
 }
 
-/// One device a bridge offers (`BridgeDevice` in design D2).
+/// One device a bridge offers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BridgeDevice {
     pub key: String,
@@ -165,8 +165,8 @@ pub struct BridgeOffer {
 }
 
 /// What the pipe server knows about the caller of `bridge.attach`. Never read from the
-/// request: the daemon fills it after decoding (design D2, "the host's pid and user come
-/// from the pipe").
+/// request: the daemon fills it after decoding, because the host's pid and user come from
+/// the pipe.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BridgeCaller {
     pub pid: Option<u32>,

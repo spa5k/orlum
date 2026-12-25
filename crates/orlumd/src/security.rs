@@ -206,7 +206,7 @@ pub fn is_elevated() -> bool {
 }
 
 /// Whether the client of the named pipe `pipe` (a connected server-end handle on which a
-/// message has been read) holds an elevated Administrators token (zone-resize design D3).
+/// message has been read) holds an elevated Administrators token.
 ///
 /// Impersonates the client just long enough to open its token, then reverts. The token is
 /// checked as-is: under UAC a filtered (non-elevated) admin token carries Administrators as

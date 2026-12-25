@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum profile ...`, also reachable as `orlum scene ...`, its name before openspec change
-//! more-effects-and-profiles.
+//! `orlum profile ...`, also reachable as `orlum scene ...`, its old name.
 
 use clap::{Args, Subcommand, ValueEnum};
 use orlum_client::Client;

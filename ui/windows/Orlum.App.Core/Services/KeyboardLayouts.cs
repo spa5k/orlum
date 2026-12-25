@@ -24,7 +24,7 @@ public sealed record KeyCap(string Id, double X, double Y, double W, double H)
 }
 
 /// <summary>
-/// The keyboards the Keyboard page draws (add-per-key-lighting design D4): key geometry for each form factor,
+/// The keyboards the Keyboard page draws: key geometry for each form factor,
 /// a normalised key name for the many ways drivers name keys ("Key: Left Control", "LCtrl", "Number Pad 7"),
 /// the form factor a device's key names indicate, plain legends and the selection groups.
 /// </summary>
@@ -228,7 +228,7 @@ public static partial class KeyboardLayouts
         return Synonyms.TryGetValue(s, out var syn) ? syn : s;
     }
 
-    /// <summary>The form factor a set of key ids indicates (design D4).</summary>
+    /// <summary>The form factor a set of key ids indicates.</summary>
     public static KeyboardForm Detect(IReadOnlySet<string> ids)
     {
         var numpad = ids.Contains("numpad 5");

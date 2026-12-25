@@ -94,7 +94,7 @@ pub trait Device: Send {
         )))
     }
 
-    /// Non-lighting property descriptors (add-device-capabilities design D4). Defaults to
+    /// Non-lighting property descriptors. Defaults to
     /// the descriptors in [`Device::info`] (empty for lighting-only devices).
     fn properties(&self) -> Vec<PropertySpec> {
         self.info().properties.clone()
@@ -114,7 +114,7 @@ pub trait Device: Send {
     /// Write already-validated values (the engine checked type, range, step, options and
     /// access against the descriptors). Runs on the worker, ordered with frames and modes.
     /// A driver writes to the device's persistent memory only for properties it declares
-    /// with persistence `device` (design D8).
+    /// with persistence `device`.
     fn write_properties(&mut self, values: &[(String, ParamValue)]) -> Result<()> {
         let _ = values;
         Err(Error::unsupported(format!(
@@ -261,11 +261,10 @@ impl Candidate {
     }
 }
 
-/// How far a driver has been confirmed on real hardware (openspec change
-/// add-broad-device-support, design D1).
+/// How far a driver has been confirmed on real hardware.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Stability {
-    /// Confirmed on real hardware by a maintainer or the owner. On by default.
+    /// Confirmed on real hardware by a maintainer or a user. On by default.
     Verified,
     /// Written from protocol notes only. On by default, and marked experimental
     /// in every client.
@@ -321,7 +320,7 @@ impl DriverGate {
     }
 }
 
-/// A [`DriverGate`] that can be replaced while the buses run (runtime-device-packs D1).
+/// A [`DriverGate`] that can be replaced while the buses run.
 /// Clones share the gate: the engine keeps one and every bus reads the current value.
 #[derive(Debug, Clone, Default)]
 pub struct LiveGate(Arc<RwLock<Arc<DriverGate>>>);

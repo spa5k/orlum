@@ -1,6 +1,6 @@
 # Razer protocol notes
 
-Almost every RGB-capable Razer device (keyboards, mice, mousepads, laptop matrices, most accessories, the Seiren Emote microphone) is driven by a single HID **feature-report protocol with a fixed 90-byte packet**: an 8-byte header, 80 argument bytes, an XOR checksum and one reserved byte. Inside that protocol there are two lighting dialects - **standard matrix** (command class `0x03`, ids `0x0A`/`0x0B`) and **extended matrix** (command class `0x0f`, ids `0x02`/`0x03`) - plus a handful of side command classes for device info (`0x00`), DPI (`0x04`), battery (`0x07`) and Blade laptop brightness (`0x0e`). Every device additionally has a per-device **transaction id** (`0x1f`, `0x3f`, `0x9f` or `0xff`), which is the single most important per-model constant. Outside the 90-byte world live: the Chroma Addressable RGB controller (a second, 320-byte feature-report format for ARGB fan/strip channels), the Kraken headset line (three successive output-report protocols with RAM/EEPROM addressing), the Hanbo Chroma AIO, and genuinely legacy or device-specific commands for pre-Chroma hardware. Recommended order of implementation: extended matrix first (covers the majority of devices in the table), standard matrix and one-row "linear" pads second, the ARGB controller and the battery/DPI/polling reads as quick wins; Kraken headsets and the ARGB controller need their own small drivers. Orlum note: the owner's Razer Seiren V3 Mini has **no addressable lighting at all** (only a red/green mute LED), so there is nothing to drive on it beyond exposing mute state via its consumer-control HID interface.
+Almost every RGB-capable Razer device (keyboards, mice, mousepads, laptop matrices, most accessories, the Seiren Emote microphone) is driven by a single HID **feature-report protocol with a fixed 90-byte packet**: an 8-byte header, 80 argument bytes, an XOR checksum and one reserved byte. Inside that protocol there are two lighting dialects - **standard matrix** (command class `0x03`, ids `0x0A`/`0x0B`) and **extended matrix** (command class `0x0f`, ids `0x02`/`0x03`) - plus a handful of side command classes for device info (`0x00`), DPI (`0x04`), battery (`0x07`) and Blade laptop brightness (`0x0e`). Every device additionally has a per-device **transaction id** (`0x1f`, `0x3f`, `0x9f` or `0xff`), which is the single most important per-model constant. Outside the 90-byte world live: the Chroma Addressable RGB controller (a second, 320-byte feature-report format for ARGB fan/strip channels), the Kraken headset line (three successive output-report protocols with RAM/EEPROM addressing), the Hanbo Chroma AIO, and genuinely legacy or device-specific commands for pre-Chroma hardware. Recommended order of implementation: extended matrix first (covers the majority of devices in the table), standard matrix and one-row "linear" pads second, the ARGB controller and the battery/DPI/polling reads as quick wins; Kraken headsets and the ARGB controller need their own small drivers. Orlum note: the test Razer Seiren V3 Mini has **no addressable lighting at all** (only a red/green mute LED), so there is nothing to drive on it beyond exposing mute state via its consumer-control HID interface.
 
 ## Sources
 
@@ -45,7 +45,7 @@ Web sources:
 
 ## Device table
 
-312 rows (311 PIDs from the OpenRazer/OpenRGB union plus the owner's Seiren V3 Mini). Transport column: "HID feature 90 B" = the 90-byte feature-report protocol described below; `iface` values quoted in the protocol-family section are per-device and shown in `<research>\razer\razer_devices_full.tsv` (201 rows carry interface/usage data from OpenRGB detectors). Transaction ids per device are also in that file.
+312 rows (311 PIDs from the OpenRazer/OpenRGB union plus the test Seiren V3 Mini). Transport column: "HID feature 90 B" = the 90-byte feature-report protocol described below; `iface` values quoted in the protocol-family section are per-device and shown in `<research>\razer\razer_devices_full.tsv` (201 rows carry interface/usage data from OpenRGB detectors). Transaction ids per device are also in that file.
 
 | Device | Kind | VID:PID | Transport | Protocol family | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -485,7 +485,7 @@ Transport: the cooler's pump/LED unit sits on interface 0 with usage page **`0xf
 ### 7. Microphones
 
 - **Seiren Emote (1532:0f1b)**: ordinary extended-matrix device - 4 rows x 16 columns, transaction id `0x3f`, matched on any interface with usage page `0x000c` usage `0x0001`. Works with the standard 90-byte protocol including custom frames.
-- **Seiren V3 Mini (1532:056a) - the owner's device**: per Razer's spec and independent reviews it has **no addressable RGB**: its only light is a fixed red/green mute status LED. The HID interface 2 (usage page `0x000c` usage `0x0001`) is the consumer-control interface for the tap-to-mute sensor and volume commands, not a lighting channel. **No open project drives its lighting** - there is no Chroma zone to drive: OpenRazer has no Seiren support at all (feature request #2652 for 1532:056a was closed as duplicate), OpenRGB only supports the Seiren Emote, SignalRGB supports the Seiren V3 / V3 Chroma but not the Mini, and the MIT-licensed razer-seiren-macos project explicitly hides its lighting feature when a Mini is attached. Recommended Orlum behaviour: list the device (audio), expose mute state via the consumer-control interface if desired, and do not claim lighting control. The lighting-capable siblings (Seiren V3 Chroma) would need fresh protocol work; no open-source implementation exists yet.
+- **Seiren V3 Mini (1532:056a) - the test device**: per Razer's spec and independent reviews it has **no addressable RGB**: its only light is a fixed red/green mute status LED. The HID interface 2 (usage page `0x000c` usage `0x0001`) is the consumer-control interface for the tap-to-mute sensor and volume commands, not a lighting channel. **No open project drives its lighting** - there is no Chroma zone to drive: OpenRazer has no Seiren support at all (feature request #2652 for 1532:056a was closed as duplicate), OpenRGB only supports the Seiren Emote, SignalRGB supports the Seiren V3 / V3 Chroma but not the Mini, and the MIT-licensed razer-seiren-macos project explicitly hides its lighting feature when a Mini is attached. Recommended Orlum behaviour: list the device (audio), expose mute state via the consumer-control interface if desired, and do not claim lighting control. The lighting-capable siblings (Seiren V3 Chroma) would need fresh protocol work; no open-source implementation exists yet.
 
 ### 8. Legacy and device-specific leftovers
 
@@ -539,7 +539,7 @@ only. How the 36 are lit, in order of preference:
 
 ## Settings
 
-Added by the openspec change `add-logitech-razer-features`. Pointer speed, polling rate, sleep,
+Pointer speed, polling rate, sleep,
 low battery warning, scroll wheel (Basilisk V3 family), and on keyboards the polling rate and the
 key response of the Huntsman V2. `razer_mouse.toml` has the mice that take no lighting frames
 and explains the parameters; the `razer_chroma_*` packs have the same settings for their devices.
@@ -614,9 +614,9 @@ Needs real code (small, isolated):
 - Chroma ARGB controller (1532:0f1f): second HID handle on interface 1 and the 320-byte frame format + channel-size configuration; worth a dedicated driver since it unlocks a whole accessory ecosystem.
 - Kraken classic/V3/V4 headsets and Hanbo Chroma: each has its own tiny protocol; implement later, per family.
 - Response polling for receiver-relayed devices (wait for status != busy) as a shared helper.
-- Seiren V3 Mini (1532:056a): enumerate and expose mute state only; no lighting driver. Seen on the owner's device (2026-12-17): each tap sends input report `05 11 01` (muted) or `05 11 00` (not muted), padded to 64 bytes, on interface 2; Windows' own mute doesn't change. GET_REPORT for input report 5 fails. The Windows app reads this (`MuteButton.cs`).
+- Seiren V3 Mini (1532:056a): enumerate and expose mute state only; no lighting driver. Seen on the test device (2026-12-17): each tap sends input report `05 11 01` (muted) or `05 11 00` (not muted), padded to 64 bytes, on interface 2; Windows' own mute doesn't change. GET_REPORT for input report 5 fails. The Windows app reads this (`MuteButton.cs`).
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 A third pass over OpenRazer and OpenRGB while writing `razer_chroma_onerow` found these
 errors in the sections above. Where the two disagree, this section wins.

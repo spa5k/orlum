@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Privacy review and content-bound approval for support bundles (design D7).
+//! Privacy review and content-bound approval for support bundles.
 
 #![forbid(unsafe_code)]
 

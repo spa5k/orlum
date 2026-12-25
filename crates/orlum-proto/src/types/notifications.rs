@@ -26,7 +26,7 @@ pub const PROPERTY_CHANGED: &str = "property.changed";
 
 /// Internal subscription filter entry (never on the wire) used when `events.subscribe` names
 /// no events: the subscriber gets non-volatile `property.changed` only. Volatile readings go
-/// only to subscribers that named `property.changed` (add-device-capabilities design D5).
+/// only to subscribers that named `property.changed`.
 pub const PROPERTY_CHANGED_NON_VOLATILE: &str = "property.changed#non_volatile";
 
 /// Parameters for `events.subscribe`.
@@ -78,7 +78,7 @@ pub enum Notification {
     },
     #[serde(rename = "profile.changed")]
     ProfileChanged { name: String, action: ProfileAction },
-    /// Only the changed values (add-device-capabilities design D5).
+    /// Only the changed values.
     #[serde(rename = "property.changed")]
     PropertyChanged {
         id: DeviceId,

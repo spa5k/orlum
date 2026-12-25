@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Data types for the `orlum.support.v1` device support schema (design D3).
+//! Data types for the `orlum.support.v1` device support schema.
 
 #![forbid(unsafe_code)]
 

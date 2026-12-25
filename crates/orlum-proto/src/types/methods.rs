@@ -163,7 +163,7 @@ mod tests {
     use super::*;
     use crate::rpc::{RpcId, decode_request};
 
-    /// The contract method names, in order (`openspec/config.yaml`). The `methods!` table
+    /// The contract method names, in order. The `methods!` table
     /// must produce exactly these strings.
     const CONTRACT: &[&str] = &[
         "daemon.hello",

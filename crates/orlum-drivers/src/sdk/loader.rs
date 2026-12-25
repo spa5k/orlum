@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Loading a vendor SDK library safely (design D6, "Loading vendor code safely").
+//! Loading a vendor SDK library safely.
 //!
 //! A library is loaded only by absolute path from the vendor's install location
 //! ([`check_library_path`]), with `LoadLibraryExW` and

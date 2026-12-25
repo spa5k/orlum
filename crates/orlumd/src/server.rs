@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Named-pipe IPC server: hardened pipe creation, the accept loop and per-connection sessions
-//! (design D4, D6, D7).
+//! Named-pipe IPC server: hardened pipe creation, the accept loop and per-connection sessions.
 
 use std::io;
 use std::os::windows::io::AsRawHandle;
@@ -307,9 +306,9 @@ async fn handle_frame(
     Step::Reply(encode_response(id, &result))
 }
 
-/// Caller privilege for one request (zone-resize design D3). Only `devices.resize_zone`, the
-/// methods that change drivers (add-runtime-device-packs D2) and `bridge.status` (the host's
-/// pid and user, add-sdk-bridges D2) in service scope need it, so only then is the client's
+/// Caller privilege for one request. Only `devices.resize_zone`, the
+/// methods that change drivers and `bridge.status` (the host's
+/// pid and user) in service scope need it, so only then is the client's
 /// token checked. The `run` pipe is owner-only, so its caller is
 /// the user who started the daemon.
 fn caller_privilege(mode: HostMode, raw_pipe: usize, request: &Request) -> CallerPrivilege {

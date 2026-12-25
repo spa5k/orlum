@@ -4,7 +4,7 @@
 //! motherboard's SMBus, reached on Windows through PawnIO (docs/protocols/smbus-dram.md).
 //!
 //! Off unless `[smbus] enabled = true`. Every driver here is `experimental` and follows
-//! `[drivers]` like any other. Safety model (docs/PLAN.md §5):
+//! `[drivers]` like any other. Safety model:
 //!
 //! - Only hosts on the PCI allow-list ([`host::HOST_ALLOW_LIST`]) are bound; the AMD
 //!   auxiliary port only with `[smbus] piix4_aux_port = true`.

@@ -34,7 +34,7 @@ public sealed record RememberedDeviceLighting
     public float Brightness { get; init; } = 1f;
 }
 
-/// <summary>Lighting snapshot remembered when the master lights switch turns all lights off (design D4).</summary>
+/// <summary>Lighting snapshot remembered when the master lights switch turns all lights off.</summary>
 public sealed record RememberedLighting
 {
     /// <summary>Active profile name at the time lights were turned off, if any.</summary>
@@ -45,7 +45,7 @@ public sealed record RememberedLighting
         = new Dictionary<string, RememberedDeviceLighting>();
 }
 
-/// <summary>UI settings persisted to <c>%LOCALAPPDATA%\Orlum\ui\settings.json</c> (design D10).</summary>
+/// <summary>UI settings persisted to <c>%LOCALAPPDATA%\Orlum\ui\settings.json</c>.</summary>
 public sealed record UiSettings
 {
     public const int CurrentSchema = 1;

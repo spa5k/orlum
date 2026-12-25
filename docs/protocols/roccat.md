@@ -254,7 +254,7 @@ sections above. Where the two disagree, this section wins.
   - No volatile per-zone path fits fixed templates for Kone Aimo (`R G B pad` slots), Kone XP
     (`R G B FF FF FF` slots), Burst Pro Air (5-byte slots) or Sense Aimo (`R G B FF` per zone):
     they need a per-LED stride in the pack format. Kova has only the profile write.
-  - Round 3: the pack format's per-LED entries now cover Kone Aimo (`roccat_kone_aimo`), Kone XP
+  - The pack format's per-LED entries now cover Kone Aimo (`roccat_kone_aimo`), Kone XP
     (`roccat_kone_xp`) and Burst Pro Air (`roccat_burst_pro_air`). Kone Aimo skips OpenRGB's
     opening 3-byte read. Kone XP sends only the volatile switch and the direct report; OpenRGB
     first writes mode Direct (0x0B) into the stored profile, which the pack never does, so frames

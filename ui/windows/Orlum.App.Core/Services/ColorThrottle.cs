@@ -5,7 +5,7 @@ using System.Diagnostics;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// Latest-wins rate throttle (design D5): ensures at most one async send is in flight at a time,
+/// Latest-wins rate throttle: ensures at most one async send is in flight at a time,
 /// enforces a minimum interval between sends (e.g. 50 ms), drops intermediate values while busy or
 /// waiting, and always delivers the final value. Intended for UI-thread callers.
 /// </summary>

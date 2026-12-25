@@ -16,10 +16,9 @@ skill is the short path through them.
 | A driver was confirmed on real hardware | `status = "verified"`, with who tested which model in the pull request |
 | A device needs state, a handshake or encryption | A Rust driver. Start with `orlum dev new-driver`; see `docs/device-support/maintainers.md`. |
 | A bug | A test that fails, then the fix |
-| A new command, IPC method or setting | An OpenSpec change first, and the name in `openspec/config.yaml` |
+| A new command, IPC method or setting | An issue first, then the code together with `docs/cli.md` or `docs/protocol.md` |
 
-A bug fix, a pack or a docs fix needs no OpenSpec change. New behaviour does:
-`openspec/changes/<name>/` with `proposal.md`, `design.md`, `specs/` and `tasks.md`.
+Keep plans, design notes and research out of the repository.
 
 ## Try it without touching real devices
 
@@ -65,5 +64,4 @@ Hosted CI may not run, so do not count on it: put your local results in the pull
 
 - Say what changes for the user, and how you know it works.
 - Say what you did not test. "Not tried on real hardware" is fine; leaving it out is not.
-- Never include captures, serial numbers or bundles that the owner has not reviewed.
-- If an agent wrote it, say so.
+- Never include captures, serial numbers or bundles that the device's owner has not reviewed.

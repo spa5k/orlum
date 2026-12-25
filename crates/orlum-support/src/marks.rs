@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Timestamped capture marks (`marks.jsonl`, design D4).
+//! Timestamped capture marks (`marks.jsonl`).
 
 #![forbid(unsafe_code)]
 

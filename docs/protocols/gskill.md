@@ -79,7 +79,7 @@ Transport: SMBus routed through the DDR5 **SPD5 hub** side band (JEDEC-defined; 
 
 ## Vendor software
 
-Nothing was downloaded for this brand, by explicit decision: the only official distribution is the G.Skill download page above, and during 30 Nov - 5 Dec 2026 its installer links were hijacked to serve malware from `gskill[.]cfd` (unsigned ~105 MB MSI posing as Trident Z Lighting Control v1.00.38, real size 7.5 MB; known malicious SHA-256s published by incident responders). G.Skill removed the links on 5 Dec 2026 and the page now offers only the v1.19g (2019) PDF user guide. Task rules allow downloads only from the vendor's own site and forbid mirrors, so no clean installer was obtainable.
+Nothing was downloaded for this brand: the only official distribution is the G.Skill download page above, and during 30 Nov - 5 Dec 2026 its installer links were hijacked to serve malware from `gskill[.]cfd` (unsigned ~105 MB MSI posing as Trident Z Lighting Control v1.00.38, real size 7.5 MB; known malicious SHA-256s published by incident responders). G.Skill removed the links on 5 Dec 2026 and the page now offers only the v1.19g (2019) PDF user guide. Do not use mirrors.
 
 Consequences:
 

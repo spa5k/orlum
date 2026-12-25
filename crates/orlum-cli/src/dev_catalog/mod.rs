@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! `orlum dev catalog check|index|resolve`: hidden developer tools for the device
-//! catalog in `assets/devices/` and for asset packs (openspec change
-//! add-device-catalog-assets, design D8). Pure file processing: no daemon, no Windows-only
+//! catalog in `assets/devices/` and for asset packs. Pure file processing: no daemon, no
+//! Windows-only
 //! code.
 
 mod art;

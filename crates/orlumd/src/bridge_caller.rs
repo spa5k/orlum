@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Who is on the other end of a pipe connection, for `bridge.attach` (add-sdk-bridges D2): the
+//! Who is on the other end of a pipe connection, for `bridge.attach`: the
 //! client's process id and session from the pipe, the user from its (identification-level)
 //! impersonation token. Nothing here trusts the request params.
 

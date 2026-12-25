@@ -209,7 +209,7 @@ impl Client {
         Ok(())
     }
 
-    /// `profiles.ready_made`: the looks that come with Orlum (more-effects-and-profiles).
+    /// `profiles.ready_made`: the looks that come with Orlum.
     pub async fn profiles_ready_made(&self) -> Result<ProfilesReadyMadeResult> {
         self.call(Request::ProfilesReadyMade(ProfilesReadyMadeParams {}))
             .await
@@ -220,12 +220,12 @@ impl Client {
         self.call(Request::ProfilesAdd(p)).await
     }
 
-    /// `properties.get` (add-device-capabilities).
+    /// `properties.get`.
     pub async fn properties_get(&self, p: PropertiesGetParams) -> Result<PropertiesGetResult> {
         self.call(Request::PropertiesGet(p)).await
     }
 
-    /// `properties.set` (add-device-capabilities).
+    /// `properties.set`.
     pub async fn properties_set(&self, p: PropertiesSetParams) -> Result<MutationResult> {
         self.call(Request::PropertiesSet(p)).await
     }
@@ -255,7 +255,7 @@ impl Client {
         .await
     }
 
-    /// `bridge.config` (add-sdk-bridges).
+    /// `bridge.config`.
     pub async fn bridge_config(
         &self,
         p: orlum_proto::bridge::BridgeConfigParams,
@@ -263,7 +263,7 @@ impl Client {
         self.call(Request::BridgeConfig(p)).await
     }
 
-    /// `bridge.attach` (add-sdk-bridges).
+    /// `bridge.attach`.
     pub async fn bridge_attach(
         &self,
         p: orlum_proto::bridge::BridgeAttachParams,
@@ -271,7 +271,7 @@ impl Client {
         self.call(Request::BridgeAttach(p)).await
     }
 
-    /// `bridge.poll` (add-sdk-bridges).
+    /// `bridge.poll`.
     pub async fn bridge_poll(
         &self,
         p: orlum_proto::bridge::BridgePollParams,
@@ -279,7 +279,7 @@ impl Client {
         self.call(Request::BridgePoll(p)).await
     }
 
-    /// `bridge.status` (add-sdk-bridges).
+    /// `bridge.status`.
     pub async fn bridge_status(&self) -> Result<orlum_proto::bridge::BridgeStatusResult> {
         self.call(Request::BridgeStatus(
             orlum_proto::bridge::BridgeStatusParams {},

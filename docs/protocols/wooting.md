@@ -160,7 +160,7 @@ Per-key direct: either one full frame per update (preferred; one report), or per
 - VID `03eb` legacy support is optional (old firmware only); VID `31e3` with usage-page-driven generation choice is the main target. Skip the UwU non-RGB PID `1500`.
 - Read battery/polling etc. through the analog SDK domain if ever needed — the RGB protocol exposes only the layout byte (command 19).
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 Checked against the wooting-rgb-sdk source (MPL-2.0; the research copy under
 `<research>\sdk\wooting` is byte-identical, by git blob hash, to upstream
@@ -180,7 +180,7 @@ this section wins.
 - No full-frame path fits the protocol-pack format: V2/V3 need an RGB565 colour token, V1
   needs a scattered planar memory map, a gamma table and CRC-16/CCITT-FALSE. The pack drives
   the single-colour command (30) per key instead, plus init (33) and reset all (32).
-- Later in round 3 the pack format gained RGB565 tokens and zone `wire` tables, so the
+- The pack format has since gained RGB565 tokens and zone `wire` tables, so the
   single-report frames now fit: `assets/protocols/wooting/wooting_rgb_frame.toml` sends
   per-key Direct frames for every V3 board (report id 5, 2047 bytes) and the V2 boards whose
   SDK meta says big packets (257 bytes). Models narrower than 21 columns place their

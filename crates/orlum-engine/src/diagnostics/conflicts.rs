@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Conflict detection (design D9/D10): competing vendor RGB software and Windows Dynamic
+//! Conflict detection: competing vendor RGB software and Windows Dynamic
 //! Lighting. Strictly read-only. The OS parts are Windows-only; other OSes get an empty
 //! report with Dynamic Lighting state `unavailable`.
 
@@ -24,8 +24,7 @@ use crate::events::lock;
 /// How long a `diagnostics.conflicts` report is reused.
 pub const CACHE_TTL: Duration = Duration::from_secs(5);
 
-/// Registry key (under the user's hive) holding the Dynamic Lighting switches (D9,
-/// unverified by a spike).
+/// Registry key (under the user's hive) holding the Dynamic Lighting switches.
 pub const LIGHTING_KEY: &str = r"Software\Microsoft\Lighting";
 /// Global "Use Dynamic Lighting on my devices" DWORD.
 pub const LIGHTING_ENABLED_VALUE: &str = "AmbientLightingEnabled";
@@ -35,7 +34,7 @@ pub const DYNAMIC_LIGHTING_MIN_BUILD: u32 = 22621;
 /// Driver name of LampArray devices (the ones Dynamic Lighting can also control).
 const LAMPARRAY_DRIVER: &str = "lamparray";
 
-/// One row of the competing-software table (D10). Data, not code.
+/// One row of the competing-software table. Data, not code.
 #[derive(Debug, Clone, Copy)]
 pub struct SoftwareEntry {
     pub id: &'static str,
@@ -48,7 +47,7 @@ pub struct SoftwareEntry {
     pub vids: &'static [u16],
 }
 
-/// Competing RGB software (D10; entries unverified, task 6.4).
+/// Competing RGB software.
 pub const SOFTWARE_TABLE: &[SoftwareEntry] = &[
     SoftwareEntry {
         id: "icue",

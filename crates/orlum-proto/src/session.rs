@@ -12,8 +12,8 @@ use crate::types::{
     PROPERTY_CHANGED_NON_VOLATILE, Request, Response, SubscribeParams, SubscribeResult,
 };
 
-/// What the transport knows about the caller's privilege, passed with each request
-/// (add-zone-resize-cli design D3). Only `devices.resize_zone` reads it, and only in service
+/// What the transport knows about the caller's privilege, passed with each request. Only
+/// `devices.resize_zone` reads it, and only in service
 /// scope. The default is "not elevated" so an unknown caller fails closed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct CallerPrivilege {
@@ -219,7 +219,7 @@ fn handle_subscribe(params: SubscribeParams) -> SessionReply {
         subscribed: events.clone(),
     });
     // Volatile readings are opt-in: a subscription that named no events gets only the
-    // non-volatile `property.changed` (add-device-capabilities design D5).
+    // non-volatile `property.changed`.
     let events = if default_list {
         events
             .into_iter()

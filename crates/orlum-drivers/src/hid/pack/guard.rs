@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Compares what a user pack sends with the reports the matched interface declares
-//! (runtime-device-packs design D4). The result is a hint for the author of the pack: some
+//! Compares what a user pack sends with the reports the matched interface declares. The result is a
+//! hint for the author of the pack: some
 //! vendor apps send reports their device does not declare.
 
 use std::collections::BTreeSet;

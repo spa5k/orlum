@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! SDK bridges (openspec change add-sdk-bridges): everything about bridges that is not the
+//! SDK bridges: everything about bridges that is not the
 //! daemon's hub or the host process.
 //!
 //! - [`spec`]: the fixed bridge table (names, driver names, USB vendor ids, applications and

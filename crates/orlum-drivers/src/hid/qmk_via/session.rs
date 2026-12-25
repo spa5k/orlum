@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! VIA raw-HID session: command framing, reply matching, lighting channel probing and the
-//! colour writes (openspec change add-broad-device-support, design D5). Pure protocol code
+//! colour writes. Pure protocol code
 //! over `&mut dyn Transport`; builds on every OS.
 //!
 //! Protocol notes: docs/protocols/qmk-via.md

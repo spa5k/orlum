@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Pipe tests for the bridge methods (add-sdk-bridges task 4.4): an in-process `run`-mode
+//! Pipe tests for the bridge methods: an in-process `run`-mode
 //! daemon on a test instance with a temporary data root, and two pipe clients. Only the
 //! loopback bridge is enabled; nothing touches hardware or a vendor SDK.
 #![cfg(windows)]

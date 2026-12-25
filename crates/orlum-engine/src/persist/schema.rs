@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Versioned TOML schema (schema 1), serialization, migration, and validation (design D8).
+//! Versioned TOML schema (schema 1), serialization, migration, and validation.
 
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -40,13 +40,13 @@ struct PersistedFile<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     meta: Option<&'a ProfileMeta>,
     devices: BTreeMap<DeviceId, PersistedEntry>,
-    /// `state.toml` only: `[properties."<device-id>"]` values with persistence `daemon`
-    /// (add-device-capabilities design D6). Never written into profiles.
+    /// `state.toml` only: `[properties."<device-id>"]` values with persistence `daemon`. Never
+    /// written into profiles.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     properties: BTreeMap<DeviceId, BTreeMap<String, ParamValue>>,
 }
 
-/// Optional `[meta]` table of a profile file: profile metadata (add-scenes design D2).
+/// Optional `[meta]` table of a profile file: profile metadata.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct ProfileMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -363,7 +363,7 @@ pub(crate) fn parse_profile_file(profile_name: &str, text: &str) -> Result<Parse
 }
 
 /// Read the optional `[meta]` table. Bad values are dropped with a warning; they never make
-/// the profile invalid (add-scenes design D2).
+/// the profile invalid.
 fn parse_meta_lenient(profile_name: &str, table: &toml::Table) -> ProfileMeta {
     let mut meta = ProfileMeta::default();
     let Some(raw) = table.get("meta") else {

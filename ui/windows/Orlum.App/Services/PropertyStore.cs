@@ -185,7 +185,7 @@ public sealed partial class PropertyEntry : ObservableObject
 }
 
 /// <summary>
-/// App-wide observable store of per-device non-lighting property descriptors and values (design D6, D8, D12; task 3.5).
+/// App-wide observable store of per-device non-lighting property descriptors and values.
 /// Applies <c>property.changed</c> notifications, throttles <c>properties.set</c> with latest-wins semantics,
 /// reverts optimistic values on rejection, and manages the visibility-driven <c>property.changed</c> subscription
 /// so the daemon stops volatile polling whenever the window is hidden. UI thread only.
@@ -267,7 +267,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
     public event EventHandler<PropertyRejection>? PropertyRejected;
 
     /// <summary>
-    /// Pure helper deciding the <c>events.subscribe</c> list for visibility-driven polling (design D8, D12):
+    /// Pure helper deciding the <c>events.subscribe</c> list for visibility-driven polling:
     /// includes <see cref="EventNames.PropertyChanged"/> only when something visible needs it AND the daemon
     /// advertised the <c>properties</c> capability.
     /// </summary>
@@ -276,13 +276,13 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
             ? EventNames.AllEvents
             : EventNames.BaseEvents;
 
-    // ------------------------------------------------------------------ visibility-driven subscription (D8)
+    // ------------------------------------------------------------------ visibility-driven subscription
 
     /// <summary>Whether any visible consumer currently wants live <c>property.changed</c> updates.</summary>
     public bool WantsLiveUpdates => _isWindowVisible || _liveLeaseCount > 0;
 
     /// <summary>
-    /// Notify the store whether the main window is visible (design D8). When visible (and the daemon supports
+    /// Notify the store whether the main window is visible. When visible (and the daemon supports
     /// <c>properties</c>), re-subscribes with <c>property.changed</c> and refreshes current values. When hidden,
     /// re-subscribes without <c>property.changed</c> so the daemon stops volatile polling.
     /// </summary>
@@ -532,7 +532,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// One-shot battery read for hidden-window low-battery notifications (design D8: at most once every 10 minutes).
+    /// One-shot battery read for hidden-window low-battery notifications (at most once every 10 minutes).
     /// Returns an empty dictionary without calling IPC if no device has <c>battery.level</c> or <c>properties</c>
     /// is unsupported.
     /// </summary>
@@ -577,7 +577,7 @@ public sealed partial class PropertyStore : ObservableObject, IDisposable
 
     /// <summary>
     /// Optimistically update <paramref name="propertyId"/> on <paramref name="deviceId"/> and send
-    /// <c>properties.set</c> through a per-property latest-wins throttle (design D6). If the daemon rejects
+    /// <c>properties.set</c> through a per-property latest-wins throttle. If the daemon rejects
     /// the write, the value reverts to the last confirmed value and <see cref="PropertyRejected"/> is raised.
     /// </summary>
     public void SetProperty(string deviceId, string propertyId, object value)

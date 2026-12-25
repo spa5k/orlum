@@ -12,7 +12,7 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Orlum.ico</ApplicationIcon>
-    <!-- Custom Main in Program.cs: single instance (design D6). -->
+    <!-- Custom Main in Program.cs: single instance. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
@@ -22,7 +22,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- The Windows Settings cards and expanders (MIT); wrapped by Controls/SettingsRow and SettingsExpanderRow. -->
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
-    <!-- Win2D: rasterizes the token-coloured catalog SVGs (CanvasSvgDocument), design D7. -->
+    <!-- Win2D: rasterizes the token-coloured catalog SVGs (CanvasSvgDocument). -->
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
   </ItemGroup>
   <ItemGroup>
@@ -31,7 +31,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The built-in device catalog, installed beside the app as assets\devices\ (catalog design D9). -->
+    <!-- The built-in device catalog, installed beside the app as assets\devices\. -->
     <Content Include="..\..\..\assets\devices\**" Link="assets\devices\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

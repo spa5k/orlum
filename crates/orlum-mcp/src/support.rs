@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! MCP device-support tools and the `device_support` prompt (design D10, D11).
+//! MCP device-support tools and the `device_support` prompt.
 //!
 //! Safety invariant: ONLY the seven local/passive/read-only support tools are exposed here:
 //! `support_enumerate`, `support_start_session`, `support_status`, `support_mark`,

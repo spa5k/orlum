@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Windows Level 0 passive HID/USB enumerator (design D2, D3).
+//! Windows Level 0 passive HID/USB enumerator.
 //!
 //! Safety invariant: NO report request (`HidD_GetFeature`, `HidD_GetInputReport`,
 //! `HidD_SetFeature`, `HidD_SetOutputReport`, `ReadFile`, `WriteFile`) is imported or callable

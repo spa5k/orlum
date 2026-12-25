@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Typed `device.json` and `pack.json` (openspec change add-device-catalog-assets, design
-//! D3 and D9). These mirror `assets/devices/catalog.schema.json`; both reject unknown
+//! Typed `device.json` and `pack.json`. These mirror `assets/devices/catalog.schema.json`; both reject unknown
 //! fields so the two stay in step.
 
 use std::collections::BTreeMap;
@@ -109,7 +108,7 @@ impl Images {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Tint {
-    /// Token colours, recoloured to the theme (design D5).
+    /// Token colours, recoloured to the theme.
     Theme,
     /// Full-colour art drawn as is.
     None,
@@ -179,7 +178,7 @@ pub(super) enum Side {
     Bottom,
 }
 
-/// Connector types (design D3).
+/// Connector types.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum ConnectorType {
@@ -252,7 +251,7 @@ pub(super) struct Callout {
     pub binds: Option<String>,
 }
 
-/// Licence record (design D7; enforcement deferred, so problems only warn).
+/// Licence record (problems only warn for now).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct License {
@@ -263,7 +262,7 @@ pub(super) struct License {
     pub notes: Option<String>,
 }
 
-/// `pack.json` (design D9).
+/// `pack.json`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Pack {

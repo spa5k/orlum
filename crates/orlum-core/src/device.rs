@@ -53,13 +53,13 @@ pub struct DeviceInfo {
     )]
     pub keepalive_interval: Option<Duration>,
     /// Driver-supplied stable model key, set only where bus, VID and PID do not identify
-    /// the product (e.g. the motherboard name; add-device-catalog-assets D6).
+    /// the product (e.g. the motherboard name).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    /// Firmware version text, when the driver knows it (add-device-capabilities D2).
+    /// Firmware version text, when the driver knows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firmware_version: Option<String>,
-    /// Non-lighting capability descriptors (add-device-capabilities D1). Empty for
+    /// Non-lighting capability descriptors. Empty for
     /// lighting-only devices.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<PropertySpec>,
@@ -209,7 +209,7 @@ impl DeviceInfo {
             })
     }
 
-    /// `true` for a device without zones: not a lighting target (phase 2 device model).
+    /// `true` for a device without zones: not a lighting target.
     pub fn is_zoneless(&self) -> bool {
         self.zones.is_empty()
     }

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Orlum.App.Services;
 
-/// <summary>Selectors for single lights, in the selector grammar of <c>openspec/config.yaml</c>.</summary>
+/// <summary>Selectors for single lights, in Orlum's selector grammar (<c>docs/protocol.md</c>).</summary>
 public static class LedSelectors
 {
     /// <summary><c>led:&lt;id&gt;/&lt;zone&gt;/&lt;light&gt;</c> with the selector grammar's quoting.</summary>

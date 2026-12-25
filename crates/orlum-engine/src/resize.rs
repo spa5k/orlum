@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `devices.resize_zone` (openspec change add-zone-resize-cli, design D1, D3, D5).
+//! `devices.resize_zone`.
 
 use std::sync::Arc;
 
@@ -171,7 +171,7 @@ impl Engine {
         })
     }
 
-    /// Refit the desired state of a device whose zone `zone` changed length (design D5) and
+    /// Refit the desired state of a device whose zone `zone` changed length and
     /// announce the new device record.
     fn after_resize(
         &self,
@@ -249,7 +249,7 @@ impl Engine {
 }
 
 /// Fit a desired entry's static colour list to a device of `n` LEDs (profiles and restored
-/// state saved at another length, design D5). Returns `true` if it changed.
+/// state saved at another length). Returns `true` if it changed.
 pub(crate) fn refit_entry_colors(source: &mut Option<Source>, n: usize) -> bool {
     if let Some(Source::Static { colors }) = source
         && colors.len() > 1

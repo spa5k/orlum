@@ -5,7 +5,7 @@ using Orlum.Client;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// The master lights switch (design D4; Home task 4.1, reused by the Lighting page 4.7). Off remembers every lit
+/// The master lights switch. Off remembers every lit
 /// device's source and brightness (and the current profile) in the UI settings, then calls <c>state.off</c> for
 /// <c>all</c>. On loads the remembered profile when there was one, otherwise puts each device's remembered source back
 /// with <c>state.set_*</c>; with nothing remembered it turns the lights on in warm white.

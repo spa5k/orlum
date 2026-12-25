@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `drivers.*` and `packs.*` (openspec change add-runtime-device-packs): switch drivers and
+//! `drivers.*` and `packs.*`: switch drivers and
 //! try protocol packs while the daemon runs.
 
 use orlum_core::{DeviceId, DeviceStatus};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! SDK bridges on the daemon side (openspec change add-sdk-bridges): the `[bridges]` config,
+//! SDK bridges on the daemon side: the `[bridges]` config,
 //! the hub that the bridge host attaches to, the ownership rules and the `sdk` bus.
 
 mod bus;

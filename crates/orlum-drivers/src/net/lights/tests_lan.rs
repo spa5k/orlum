@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Tests of the round 3 network lights (LIFX, WiZ, Yeelight, Kasa, Twinkly): golden bytes and
+//! Tests of the network lights (LIFX, WiZ, Yeelight, Kasa, Twinkly): golden bytes and
 //! JSON, and lifecycles against in-process fakes. Nothing leaves 127.0.0.1.
 
 use std::io::{BufRead, BufReader, Read, Write};

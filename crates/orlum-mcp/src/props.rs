@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `get_properties` and `set_property` (openspec change add-device-capabilities, design D7).
+//! `get_properties` and `set_property`.
 
 use std::collections::BTreeMap;
 

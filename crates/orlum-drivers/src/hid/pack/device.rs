@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The pack [`Device`]: drives one opened HID interface with the packets a pack describes
-//! (design D3/D4). It never sends a packet the pack does not describe, and never saves to
+//! The pack [`Device`]: drives one opened HID interface with the packets a pack describes. It never
+//! sends a packet the pack does not describe, and never saves to
 //! flash.
 
 use std::collections::BTreeMap;
@@ -202,7 +202,7 @@ impl PackHidDevice {
             let report_id = d
                 .report_id
                 .unwrap_or_else(|| p.bytes.first().copied().unwrap_or(0));
-            // A failed drain read is ignored (design D3).
+            // A failed drain read is ignored.
             let _ = self.read(d.read, d.len, d.timeout, report_id);
         }
         if let Some(delay) = p.delay {

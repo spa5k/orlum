@@ -9,7 +9,7 @@ using Microsoft.Windows.AppLifecycle;
 namespace Orlum.App;
 
 /// <summary>
-/// Custom entry point (<c>DISABLE_XAML_GENERATED_MAIN</c>, design D6, task 5.1): single instance per
+/// Custom entry point (<c>DISABLE_XAML_GENERATED_MAIN</c>): single instance per
 /// <c>ORLUM_INSTANCE</c>. A second launch redirects its activation to the running instance (which shows
 /// its window, or exits for <c>--exit</c>) and quits before any UI is created.
 /// </summary>

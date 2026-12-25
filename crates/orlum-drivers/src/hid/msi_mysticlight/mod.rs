@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Ported from OpenRGB: Controllers/MSIMotherboardController/MSIMotherboardControllerDetect.cpp @ efb0857028a05ed28ad186a5c0ca322935bc89e9 (upstream GPL-2.0-or-later)
 // Upstream: part of the OpenRGB project (no individual author line in this file).
-//! MSI Mystic Light motherboard controller (`0db0:0076`), openspec change
-//! add-msi-mysticlight-driver.
+//! MSI Mystic Light motherboard controller (`0db0:0076`).
 //!
-//! Only the 761 protocol variant is driven (design D2). Opening is read-only: it reads the
+//! Only the 761 protocol variant is driven. Opening is read-only: it reads the
 //! report descriptor and the `0x50` setup report and resolves the board config from the
-//! registry (`HKLM\HARDWARE\DESCRIPTION\System\BIOS\BaseBoardProduct`, design D3). Any
+//! registry (`HKLM\HARDWARE\DESCRIPTION\System\BIOS\BaseBoardProduct`). Any
 //! mismatch is returned as an `unsupported`-reason error with a hint and nothing is written.
 //! Upstream's detector sends an all-zero 761-byte `0x51` report as a probe; this driver
 //! does not.

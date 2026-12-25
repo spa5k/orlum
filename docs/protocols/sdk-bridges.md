@@ -43,7 +43,7 @@ Licence: the GitHub repository has no licence file (GitHub API reports none). He
 - "You may not transfer or assign all or any portion of the Software, or any rights granted in this Agreement, to any other person."
 - "You will not reverse engineer, decompile, translate, disassemble, or otherwise attempt to discover the source code of the Software."
 
-The EULA has no clause that grants redistribution of the DLL. The package nevertheless ships a `redist` folder ("redist contains both 32 and 64 bit .dll files"). Whether Orlum may ship the DLL is a question for the owner, not answered by the text.
+The EULA has no clause that grants redistribution of the DLL. The package nevertheless ships a `redist` folder ("redist contains both 32 and 64 bit .dll files"). So Orlum does not ship the DLL.
 
 ### 1b. Finding it at run time
 
@@ -1009,7 +1009,7 @@ The device type string plus the device index used by `MLAPI_GetDeviceNameEx`, wi
 
 ## 7. Wooting RGB SDK
 
-Orlum has no Wooting bridge (decision of 2026-12-13, design D6 of `add-sdk-bridges`): the SDK below talks HID directly with no vendor application behind it, so Wooting keyboards get a native driver instead. The notes stay as reference for that driver.
+Orlum has no Wooting bridge: the SDK below talks HID directly with no vendor application behind it, so Wooting keyboards get a native driver instead. The notes stay as reference for that driver.
 
 ### 7a. Sources and licence
 
@@ -1178,8 +1178,7 @@ Reading of the licence text on disk (not legal advice):
 
 - MPL-2.0 section 3.3: "If the Larger Work is a combination of Covered Software with a work governed by one or more Secondary Licenses, and the Covered Software is not Incompatible With Secondary Licenses, this License permits You to additionally distribute such Covered Software under the terms of such Secondary License(s)". Secondary Licenses in MPL-2.0 include the GNU GPL version 2.0 or later. The Wooting files carry the plain Exhibit A notice and no Exhibit B notice, so this route is open: Wooting code may be combined into and distributed with a GPL-3.0-or-later program.
 - A Rust translation of a Wooting file is a Modification of Covered Software. It stays available under MPL-2.0 as well (file-level copyleft), and section 3.4 forbids removing the licence notices. A ported file therefore needs the Wooting copyright line and the MPL notice next to the project header, in effect "MPL-2.0, additionally distributed under GPL-3.0-or-later".
-- This does not fit Orlum's current header rule as written (line 1 must be exactly `// SPDX-License-Identifier: GPL-3.0-or-later`, and the porting rule in `AGENTS.md` speaks only of OpenRGB). A port would need the owner to extend the rule.
-- Alternative that needs no rule change: write the driver from the protocol description (constants, report layouts and the CRC parameters are facts), which is what `docs/protocols/wooting.md` already supports, partly through OpenRGB files tagged GPL-2.0-or-later.
+- Orlum does not port it: write the driver from the protocol description (constants, report layouts and the CRC parameters are facts), which is what `docs/protocols/wooting.md` already supports, partly through OpenRGB files tagged GPL-2.0-or-later.
 - Loading the unmodified DLL from a GPL program is the plain "Larger Work" case and is allowed.
 
 ---

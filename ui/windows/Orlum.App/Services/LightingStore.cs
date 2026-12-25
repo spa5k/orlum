@@ -7,7 +7,7 @@ using Orlum.Client;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// App-wide observable model of devices, state, profiles and effects (design D3). Reloads everything on
+/// App-wide observable model of devices, state, profiles and effects. Reloads everything on
 /// every (re)connect and applies <c>device.*</c>, <c>state.changed</c> and <c>profile.changed</c>
 /// notifications. UI thread only. Available as <see cref="App.Store"/>.
 /// </summary>

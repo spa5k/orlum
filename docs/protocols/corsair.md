@@ -476,7 +476,7 @@ sections above. Where the two disagree, this section wins.
 - Void V2 receivers: HeadsetControl opens interface 4 with no usage, not usage page FF42.
 - Virtuoso SE receiver: interface 3.
 
-## Corrections found while writing the code drivers (round 3)
+## Corrections found while writing the code drivers
 
 Found while writing `corsair_bragi`, `corsair_commander_core` and `corsair_icue_link`
 against OpenRGB @ `fbe93df29f3362c0b9b787700989ee6106deb1b6`, liquidctl and (facts only)
@@ -550,7 +550,7 @@ General:
 - OpenRGB's `CorsairDeviceGuard` is a named Windows mutex, shared across processes. The
   Orlum drivers use a lock inside the Orlum process only.
 
-## Corrections found while writing the packs (round 3)
+## Corrections found while writing the packs
 
 Checked against OpenRGB (`fbe93df29f3362c0b9b787700989ee6106deb1b6`, `GPL-2.0-or-later`),
 liquidctl (`292dc561361cfbc0cdee155c26662131fe160989`, `GPL-3.0-or-later`) and ckb-next
@@ -595,7 +595,7 @@ liquidctl (`292dc561361cfbc0cdee155c26662131fe160989`, `GPL-3.0-or-later`) and c
   constant sequence numbers can hang the cooler), and OpenRGB serializes HID I/O with Windows
   mutex `Global\CorsairLinkReadWriteGuardMutex`.
 
-## Corrections found while writing the legacy and Hydro Platinum code drivers (round 3)
+## Corrections found while writing the legacy and Hydro Platinum code drivers
 
 Found while writing `corsair_legacy` and `corsair_hydro_platinum` against OpenRGB
 (`fbe93df29f3362c0b9b787700989ee6106deb1b6`, files tagged `GPL-2.0-or-later`) and liquidctl

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Corsair iCUE SDK v4 bridge (`sdk_icue`, task 6.2).
+//! Corsair iCUE SDK v4 bridge (`sdk_icue`).
 //!
 //! # Source and licence
 //!

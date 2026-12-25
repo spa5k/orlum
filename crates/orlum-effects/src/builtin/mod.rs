@@ -45,7 +45,7 @@ use static_effect::StaticEffect;
 use stripes::StripesEffect;
 use twinkle::TwinkleEffect;
 
-/// Register the built-in effects in contract order (`openspec/config.yaml`, "Effect ids").
+/// Register the built-in effects in contract order.
 pub(crate) fn register_builtins(reg: &mut Registry) {
     reg.register(StaticEffect::effect_info().clone(), || {
         Box::new(StaticEffect::new())

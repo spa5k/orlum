@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! VIA keyboards (QMK raw HID, usage page `0xFF60` usage `0x61`), openspec change
-//! add-broad-device-support, design D5. Experimental.
+//! VIA keyboards (QMK raw HID, usage page `0xFF60` usage `0x61`). Experimental.
 //!
 //! The keyboard is one zone "Keyboard" with one LED. A frame sets the firmware's own
 //! lighting to "solid colour" with the frame's colour through the volatile VIA lighting

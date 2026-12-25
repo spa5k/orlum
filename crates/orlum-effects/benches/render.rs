@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Render each built-in effect over 500 LEDs (mvp-04-effects-profiles 3.7).
+//! Render each built-in effect over 500 LEDs.
 //!
 //! `cargo bench -p orlum-effects --bench render`
 

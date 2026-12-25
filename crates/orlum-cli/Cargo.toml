@@ -41,8 +41,7 @@ orlumd.workspace = true
 name = "orlum"
 path = "src/main.rs"
 
-# Window-less launcher of `orlum bridge run`, named by the per-user Run value
-# (add-sdk-bridges D7).
+# Window-less launcher of `orlum bridge run`, named by the per-user Run value.
 [[bin]]
 name = "orlum-bridge"
 path = "src/bridge_launcher.rs"

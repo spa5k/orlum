@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! The fixed bridge table and the kind groups of the ownership rules (design D4, D5).
+//! The fixed bridge table and the kind groups of the ownership rules.
 
 use orlum_core::DeviceKind;
 use orlum_proto::bridge::BridgeState;
@@ -85,7 +85,7 @@ pub fn takes_library(name: &str) -> bool {
 
 /// The six vendor bridges, in table order. There is deliberately no Wooting bridge: the
 /// Wooting RGB SDK is plain HID with no vendor application behind it, so a bridge would add
-/// nothing and would fight a native driver (design D6, "Decision: no Wooting bridge").
+/// nothing and would fight a native driver.
 pub static BRIDGES: &[BridgeSpec] = &[
     BridgeSpec {
         name: "icue",
@@ -138,7 +138,7 @@ pub static BRIDGES: &[BridgeSpec] = &[
 ];
 
 /// The loopback bridge: tests and end-to-end checks without a vendor app. It exists only
-/// under `ORLUM_INSTANCE` (design D6).
+/// under `ORLUM_INSTANCE`.
 pub static LOOPBACK: BridgeSpec = BridgeSpec {
     name: "loopback",
     driver: "sdk_loopback",
@@ -159,7 +159,7 @@ pub fn spec(name: &str, loopback: bool) -> Option<&'static BridgeSpec> {
     specs(loopback).find(|s| s.name == name)
 }
 
-/// Device kinds compared by the ownership rules (design D4).
+/// Device kinds compared by the ownership rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum KindGroup {
     Keyboard,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Device catalog installation (openspec change add-device-catalog-assets, task 5.3): the
+//! Device catalog installation: the
 //! built-in catalog goes to `<install dir>\ui\assets\devices\` next to the app.
 
 use std::path::{Path, PathBuf};

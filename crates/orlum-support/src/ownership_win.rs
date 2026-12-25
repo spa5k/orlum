@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Machine-wide hardware ownership mutex (`Global\Orlum.HardwareOwner`) used exclusively
-//! by `support replay` (design D8) so replay never collides with the running Orlum service
+//! by `support replay` so replay never collides with the running Orlum service
 //! or daemon.
 
 use std::sync::mpsc;

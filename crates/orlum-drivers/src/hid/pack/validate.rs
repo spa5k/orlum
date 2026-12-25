@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! Pack validation: turns a parsed [`PackFile`] into a checked [`Pack`] or reports the first
-//! problem with its field (design D3, spec "Packs are validated before use").
+//! problem with its field.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::Duration;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Atomic file writes, timestamped backup rotation, and I/O helpers (design D7, D12).
+//! Atomic file writes, timestamped backup rotation, and I/O helpers.
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};

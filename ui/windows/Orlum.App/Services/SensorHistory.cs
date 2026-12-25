@@ -17,9 +17,9 @@ public sealed record SensorWindow(
     double? Max);
 
 /// <summary>
-/// In-memory history (the last <see cref="RetentionSeconds"/>) of numeric sensor and fan readings from <c>system</c> and <c>gpu</c> devices
-/// (design D4, task 4.6). Keeps nothing on disk; drops stale history when the connection drops, a device is
-/// removed, or the window hides to the tray (when volatile polling stops, design D8). UI thread only.
+/// In-memory history (the last <see cref="RetentionSeconds"/>) of numeric sensor and fan readings from <c>system</c>
+/// and <c>gpu</c> devices. Keeps nothing on disk; drops stale history when the connection drops, a device is
+/// removed, or the window hides to the tray (when volatile polling stops). UI thread only.
 /// </summary>
 public sealed class SensorHistory
 {
@@ -272,7 +272,7 @@ public sealed class SensorHistory
         App.Connection.Disconnected += (_, _) => history.Clear();
         App.WindowVisibilityChanged += (_, _) =>
         {
-            // When the window hides to the tray, volatile polling stops (design D8); drop pre-hide samples so
+            // When the window hides to the tray, volatile polling stops; drop pre-hide samples so
             // restoring the window never draws a stale flat line across the unmonitored gap.
             if (!App.IsWindowVisible)
             {

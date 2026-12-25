@@ -2,12 +2,12 @@
 
 <img src="assets/brand/orlum/app-icon/orlum-256.png" width="96" alt="Orlum logo">
 
-# Orlum
+# Orlum: RGB lighting your AI agent can control
 
-**One app for all your RGB, on Windows 11.**
+**One Windows 11 app for all your RGB. Click it yourself, or just ask Claude Code, Codex or any MCP client.**
 Free, open source, and no vendor software running in the background.
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows%2011-f2a33a?style=for-the-badge&labelColor=1a1714)](https://github.com/spa5k/orlum/releases)
+[![Download for Windows 11](https://img.shields.io/badge/Download-Windows%2011%20(.msi)-f2a33a?style=for-the-badge&labelColor=1a1714)](https://github.com/spa5k/orlum/releases/latest/download/Orlum-x64.msi)
 
 [![CI](https://github.com/spa5k/orlum/actions/workflows/ci.yml/badge.svg)](https://github.com/spa5k/orlum/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
@@ -15,11 +15,33 @@ Free, open source, and no vendor software running in the background.
 [![950+ USB device ids](https://img.shields.io/badge/USB_device_ids-950%2B-8a2be2)](#supported-devices)
 [![Made with Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)](Cargo.toml)
 
-[Install](#install) · [Supported devices](#supported-devices) · [Command line](#command-line) · [AI agents](#ai-agents) · [Contributing](CONTRIBUTING.md)
+[Install](#install) · [AI agents](#ask-your-ai-agent) · [Supported devices](#supported-devices) · [Command line](#command-line) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
-![The Orlum app: a keyboard lit in sunset colours, with the profiles and home pages behind it](assets/release/release-hero.png)
+![The Orlum app: a keyboard lit in sunset colours, with the profiles and home pages behind it](docs/images/hero.png)
+
+## Ask your AI agent
+
+Orlum has an MCP server built in. With Orlum installed, one command connects Claude Code:
+
+```pwsh
+claude mcp add orlum -- orlum mcp
+```
+
+Then say what you want:
+
+![Claude Code in a terminal. Asked to make the desk look like a sunset, it calls Orlum and sets the light strip, keyboard, memory, mouse, graphics card and headset to sunset colours](docs/images/claude-sunset.png)
+
+It reads your devices too, not only their lights:
+
+![Claude Code in a terminal. It dims every light to 30%, then reports the graphics card's temperature and the mouse's battery](docs/images/claude-status.png)
+
+- **Codex, Claude Desktop, Cursor and others:** add a stdio MCP server with the command `orlum` and the argument `mcp`.
+- **No MCP?** `orlum skill install --agent claude` (or `codex`) teaches your agent the `orlum` command instead.
+- **Device not supported yet?** One of the skills helps your agent add it.
+
+All tools and settings: [docs/agents.md](docs/agents.md).
 
 ## Why Orlum
 
@@ -27,12 +49,12 @@ Free, open source, and no vendor software running in the background.
 - **A real Windows app.** Native WinUI 3, light and dark, no browser engine. Lights keep running when the app is closed.
 - **More than colours.** Mouse speed, polling rate, battery, sidetone, temperatures and fan speeds, where the device offers them.
 - **18 effects and 20 ready-made profiles**, and you can paint a keyboard key by key.
-- **Built for scripts and AI agents.** Everything works from the `orlum` command with JSON output, or through the built-in MCP server.
+- **Made for scripts.** Everyday control works from the `orlum` command, with JSON output.
 - **Private.** No account and no telemetry. The only thing it asks the internet is whether there is a new version, and you can turn that off.
 
 ## Install
 
-1. Download **`Orlum-<version>-x64.msi`** from the [releases page](https://github.com/spa5k/orlum/releases).
+1. Download **[Orlum-x64.msi](https://github.com/spa5k/orlum/releases/latest/download/Orlum-x64.msi)**, always the latest version.
 2. Open it and choose **Install**.
 3. Open **Orlum** from the Start menu.
 
@@ -41,8 +63,8 @@ Close other lighting software (iCUE, Synapse, Armoury Crate, OpenRGB) first, so 
 
 > [!NOTE]
 > The installer is not signed yet, so Windows may show "Windows protected your PC". Before you choose **More info > Run anyway**,
-> compare the file with `SHA256SUMS.txt` from the same release, because it installs a service that runs as `LocalSystem`:
-> `Get-FileHash .\Orlum-<version>-x64.msi`
+> compare the file with `SHA256SUMS.txt` from the [same release](https://github.com/spa5k/orlum/releases/latest), because it installs a service that runs as `LocalSystem`:
+> `Get-FileHash .\Orlum-x64.msi`
 
 | | |
 | --- | --- |
@@ -129,18 +151,6 @@ orlum update                                   # install the latest version
 Add `--json` to any command for one stable JSON document, with [documented exit codes](docs/cli.md#exit-codes).
 Full reference: [docs/cli.md](docs/cli.md).
 
-## AI agents
-
-Let Claude Code, Codex or any other MCP client control your lights:
-
-```pwsh
-claude mcp add orlum -- orlum mcp
-orlum skill install --agent claude             # or: --agent codex
-```
-
-Then just ask: *"make my desk look like a sunset"*. One of the skills also helps your agent add a device Orlum does
-not know yet. More in [docs/agents.md](docs/agents.md).
-
 ## Help us support your device
 
 - **An experimental driver covers it?** Try it and send a [driver report](https://github.com/spa5k/orlum/issues/new?template=driver-report.yml).
@@ -164,7 +174,7 @@ checks and the workflow, and the [installer project](installer/Orlum.wixproj) fo
 ## Status
 
 Orlum is in **alpha**, for Windows 11 on x64. Expect bugs, and expect settings and commands to change between versions.
-Linux and macOS are planned; see the [plan](docs/PLAN.md). It was formerly called Lightsmith.
+There is no Linux or macOS version yet.
 
 ## Documentation
 

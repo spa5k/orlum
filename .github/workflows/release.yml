@@ -46,7 +46,7 @@ jobs:
     env:
       TAG: v${{ needs.version.outputs.version }}
       VERSION: ${{ needs.version.outputs.version }}
-      MSI: Orlum-${{ needs.version.outputs.version }}-x64.msi
+      MSI: Orlum-x64.msi # same name every time, for the download link in the README
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -95,5 +95,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (Get-Content .github/release-notes.md -Raw).Replace('__TAG__', $env:TAG) | Set-Content notes.md
-          $pre = @(if ($env:TAG -like '*-*') { '--prerelease' })
-          gh release create $env:TAG $env:MSI SHA256SUMS.txt --title "Orlum $env:TAG" --notes-file notes.md @pre
+          # Never marked as a pre-release: GitHub's "latest" link, which the README uses, skips those.
+          gh release create $env:TAG $env:MSI SHA256SUMS.txt --title "Orlum $env:TAG" --notes-file notes.md --latest

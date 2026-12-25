@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlum bridge autostart enable|disable|status` (design D7): one per-user value under
+//! `orlum bridge autostart enable|disable|status`: one per-user value under
 //! `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` naming `orlum-bridge.exe`. The text
 //! of the value is built and read by pure functions; only [`run`] touches the registry.
 

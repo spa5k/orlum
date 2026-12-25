@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `orlumd install|uninstall|start|stop` (design D13).
+//! `orlumd install|uninstall|start|stop`.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStrExt;
@@ -39,7 +39,7 @@ const SERVICE_DISPLAY_NAME: &str = "Orlum";
 const SERVICE_DESCRIPTION: &str = "Orlum RGB lighting controller: owns the lighting hardware and serves the orlum CLI over a local named pipe.";
 const DAEMON_EXE: &str = "orlumd.exe";
 const CLI_EXE: &str = "orlum.exe";
-/// Window-less launcher of `orlum bridge run` (add-sdk-bridges D7); copied when present.
+/// Window-less launcher of `orlum bridge run`; copied when present.
 const BRIDGE_EXE: &str = "orlum-bridge.exe";
 const WAIT: Duration = Duration::from_secs(10);
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";

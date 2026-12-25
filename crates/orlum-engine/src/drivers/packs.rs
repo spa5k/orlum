@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! `packs.*`: try a protocol pack while the daemon runs, then keep it or let it go (openspec
-//! change add-runtime-device-packs, design D3, D4).
+//! `packs.*`: try a protocol pack while the daemon runs, then keep it or let it go.
 //!
 //! A trial lives in memory only. It ends after [`TRIAL`], on `packs.remove`, or when the
 //! daemon stops.

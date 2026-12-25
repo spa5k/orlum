@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! GitHub issue body rendering and opt-in submission (`support report`, design D9).
+//! GitHub issue body rendering and opt-in submission (`support report`).
 //!
 //! Draft rendering needs no approval and never starts any external program.
 //! Submitting (`--open --yes` or `--gh --yes`) requires an approved bundle (`not_reviewed`

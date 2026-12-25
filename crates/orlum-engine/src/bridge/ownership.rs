@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! One writer per device: ownership rules R1-R4 (design D4). Pure functions; the hub
+//! One writer per device: ownership rules R1-R4. Pure functions; the hub
 //! applies them on every attach, rescan and native add/remove, and runs the 10 s / 30 s
 //! hand-over timers of rule R3.
 

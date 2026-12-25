@@ -7,7 +7,7 @@ MCHOSE boards run the **M HUB** stack: the G75 Pro / GX87 / K87 mechanical class
 [`aula.md`](aula.md) — the vendor app stores per-model settings blobs that end in the
 `5A A5` signature — while the newer MCHOSE boards (Ace/Jet/GT hall series, G87 V2, G98 V2,
 UT98, K99, G75 V2) use MCHOSE's own VID `3837` or `41e4` receivers and a "cizhou" frame
-protocol with report id `0x4D`, a 7-byte header and an XOR checksum. The owner's anchor
+protocol with report id `0x4D`, a 7-byte header and an XOR checksum. The test anchor
 receiver `3554:fa09` (20-byte `13 4a` battery frame on `ff02:0002`, 8-byte feature report 6
 on `ff04:0002`) is M HUB's dongle for the whole G75 Pro / GX87 / K87 class: M HUB matches
 `3554:fa09` on usage page **0xFF04** and names the keyboard behind the dongle from the
@@ -265,7 +265,7 @@ plus one-off OEM VIDs (`0738` Mad Catz, `347a` Feker, `379a` DrunkDeer, `145f` A
 
 ### 2. mchose-g5kb — SinoWealth BYCOMBO settings-blob family (G75 Pro / GX87 / K87; the anchor family)
 
-**Matches the owner's anchor layout.** Wired `258a:010c` (`ff00:0001`, 520-byte feature
+**Matches the test anchor layout.** Wired `258a:010c` (`ff00:0001`, 520-byte feature
 reports) and the dongles `3554:fa09` (M HUB matches it on **`ff04:0002`**, the 8-byte
 feature report id 6 collection) and `05ac:024f` (K87). M HUB identifies the model from the
 product string behind the dongle and from per-model settings blobs.
@@ -391,7 +391,7 @@ rongyuan   | keymatrix page    | ffff:0002 or 01:06 | feature, id 0 | 65 | 89 <l
 rongyuan   | per-key RGB       | ffff:0002 or 01:06 | feature, id 0 | 65 | 0C <slot...> 56-B chunks, 3 B RGB per matrix slot | Open-Akko; vendor bundle (9×56 writer) | medium
 epomaker   | LED update (F6 wrapper) | feature, id 0 | 65 | F6 0A then 07 <mode> <speed> <bright> <flags> <R> <G> <B> <2^ceil(log2(sum))-sum-1> | OpenRGB/kmiit GPL-2.0-or-later | high
 mchose-g5kb| settings/LED blob | ff00:0001 (wired 258a:010c) | feature, id 6 | 521 | 06 <cmd|80> <sub> 00 <total> <idx> <lenLo> <lenHi> <data..> (LED page 04, sig 5A A5; blob tail 5A A5) | aula.md (open-aula, AulaToolkit, vendor KB.ini); M HUB blob schema | high (frames) / medium (MCHOSE blob field map)
-mchose-g5kb| dongle config relay | ff04:0002 (3554:fa09) | feature, id 6 | 8+ | (8-byte feature report exists; contents not established) | owner's descriptor; M HUB matcher | low — capture first
+mchose-g5kb| dongle config relay | ff04:0002 (3554:fa09) | feature, id 6 | 8+ | (8-byte feature report exists; contents not established) | test descriptor; M HUB matcher | low — capture first
 compx20    | battery query     | ff02:0002 (fa09 / 41e4) | output, id 0x13 | 20 | 13 4A 01 00 00 ... 00 <chk=sum(0..18)> -> 13 4A 01 00 02 <level> <flags> ... <chk> | HaloBattery (hardware); compx.md | high
 mchose-cizhou | command frame  | ff00:0001 (41e4/3837 boards) | output+input, id 0x4D | 32/64 | 4D 01 03 <len> <cmdLo> <cmdHi> 00 <seq> <data..> <xor(bytes 1..end)> | M HUB cizhou SDK | medium-high (framing high; per-command payload packing medium)
 mchose-cizhou | music lighting | ff00:0001 | output, id 0x4E | 64 | 4E <AA 55 AA 55 AA 55 filler> <RGB frame data> | M HUB cizhou SDK | medium
@@ -410,7 +410,7 @@ mchose-hid4d | device info/SN  | vendor page | feature, id 0x4D | 64 | 01 <flags
 | Shared Rongyuan program across Akko/MonsGeek/Attack Shark | high | byte-identical `akkoReleases.json`/`PawnIO_setup.exe` in official installers; same bundle served from `web.monsgeek.com` and `iotdriver.qmk.top`; identical FEA_CMD tables in the Attack Shark and MonsGeek bundles |
 | Rongyuan device table rows (this file) | high for VID:PID+chip names | read directly from the vendor's own web bundles (`3151`/`0461`/`25a7`/`05ac` rows with `yc*`/`ry5088`/`pan108*` names) |
 | MCHOSE G75 Pro/GX87 = `258a:010c` wired + `3554:fa09` dongle; K87 = `05ac:024f` + `fa09` | high | M HUB model-detection code (read directly) + aula.md vendor `KB.ini` for the same dongle + compx.md |
-| M HUB matches `3554:fa09` on usage page 0xFF04 (the anchor's 8-byte feature-6 collection) | high | vendor matcher code + owner's descriptor |
+| M HUB matches `3554:fa09` on usage page 0xFF04 (the anchor's 8-byte feature-6 collection) | high | vendor matcher code + test descriptor |
 | 20-byte `13 4a` battery frame and reply layout | high | HaloBattery hardware reports (#636, #378) + old M HUB bundle (compx.md) |
 | Contents of the `ff04:0002` 8-byte feature report 6 | **not established** | no public source; capture needed |
 | G5KB frame transport for G75 Pro/GX87/K87 | high (protocol) / medium (MCHOSE-specific blob write wrapper) | aula.md (vendor KB.ini + open-aula verified on F75) + M HUB blob schemas; the exact `06 …` write wrapper for the MCHOSE extended blob needs one capture |

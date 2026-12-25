@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! HID hotplug through `CM_Register_Notification` plus a debouncer thread (design D3).
+//! HID hotplug through `CM_Register_Notification` plus a debouncer thread.
 //!
 //! The CfgMgr32 callback runs on a system thread-pool thread and only sends a unit
 //! message. The debouncer waits until `debounce` passes with no new event and then calls

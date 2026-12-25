@@ -7,7 +7,7 @@ using Microsoft.UI.Dispatching;
 namespace Orlum.App.Services;
 
 /// <summary>
-/// Owns the single <see cref="OrlumClient"/> of the app (design D3): connect → trust check → hello →
+/// Owns the single <see cref="OrlumClient"/> of the app: connect → trust check → hello →
 /// subscribe, reconnect with backoff (1 s → 10 s). All properties change and all events fire on the UI
 /// thread, so pages can bind to it directly. Available as <see cref="App.Connection"/>.
 /// </summary>
@@ -100,7 +100,7 @@ public sealed partial class ConnectionService : ObservableObject
 
     /// <summary>
     /// Replace the active <c>events.subscribe</c> event list on the current connection and remember it for
-    /// future reconnects (design D8). Pass <c>null</c> for the daemon's default (non-volatile) event list.
+    /// future reconnects. Pass <c>null</c> for the daemon's default (non-volatile) event list.
     /// Automatically omits <see cref="EventNames.PropertyChanged"/> if the connected daemon does not
     /// advertise the <c>properties</c> capability.
     /// </summary>
