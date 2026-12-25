@@ -16,7 +16,7 @@ Keychron splits into two very different worlds. The current Q / V / K Pro / K Ma
 | SonixQMK documentation FAQ | https://github.com/SonixQMK/SonixDocs/blob/develop/FAQ.md | open source (repo docs) | Non-Pro K series = Sonix SN32 MCUs; community QMK fork; OpenRGB support requires flashing `sn32_master_orgb` firmware with `OPENRGB_ENABLE = YES` |
 | SonixQMK firmware fork | https://github.com/SonixQMK/qmk_firmware | GPL-2.0-or-later (QMK fork) | Community firmware for non-Pro K boards (K2, K4 v1/v2, K6, K8, C series, optical switch support) |
 | Keychron official QMK fork | https://github.com/Keychron/qmk_firmware | GPL-2.0-or-later (QMK fork) | Keychron publishes board sources (incl. newer K HE / Max boards) in their fork |
-| Orlum scan script + outputs | `D:\LightsmithRE\qmk\scan_via_keyboards.py` (own work, not in repo) | GPL-3.0-or-later (own) | Definition scan, counts, board table below |
+| Orlum scan script + outputs | `<research>\qmk\scan_via_keyboards.py` (own work, not in repo) | GPL-3.0-or-later (own) | Definition scan, counts, board table below |
 
 Files relied on that were **not** used for protocol facts: none.
 
@@ -137,7 +137,7 @@ What is known, honestly:
 
 ## VIA keyboards-repository scan (all vendors)
 
-The scan script `D:\LightsmithRE\qmk\scan_via_keyboards.py` (kept outside the repository) parsed **3516** definitions (`src/` v1/v2 format: 1484, `v3/` format: 2032) and classified each lighting menu. Primary classification of the whole repository:
+The scan script `<research>\qmk\scan_via_keyboards.py` (kept outside the repository) parsed **3516** definitions (`src/` v1/v2 format: 1484, `v3/` format: 2032) and classified each lighting menu. Primary classification of the whole repository:
 
 | Lighting menu | Definitions |
 | --- | --- |

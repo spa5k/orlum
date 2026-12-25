@@ -18,10 +18,10 @@ then Trinity, then the legacy control-transfer hubs.
 
 Open-source code (read from local clones of the upstream repositories):
 
-- liquidctl — https://github.com/liquidctl/liquidctl — local clone `D:\LightsmithRE\_src\liquidctl`, commit `292dc561361cfbc0cdee155c26662131fe160989` (2026-06-16). Licence: GPL-3.0-or-later. Files used:
+- liquidctl — https://github.com/liquidctl/liquidctl — local clone, commit `292dc561361cfbc0cdee155c26662131fe160989` (2026-06-16). Licence: GPL-3.0-or-later. Files used:
   - `liquidctl/driver/lianli_uni.py` — fan/PWM side of the Uni hubs
   - `docs/developer/protocol/lianli_uni.md` — fan protocol document
-- OpenRGB — https://gitlab.com/CalcProgrammer1/OpenRGB — local clone `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (2026-12-12). Raw file URL pattern: `https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/master/Controllers/LianLiController/<path>`. Files used, with the `SPDX-License-Identifier` tag read from the first 15 lines of each:
+- OpenRGB — https://gitlab.com/CalcProgrammer1/OpenRGB — local clone, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (2026-12-12). Raw file URL pattern: `https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/master/Controllers/LianLiController/<path>`. Files used, with the `SPDX-License-Identifier` tag read from the first 15 lines of each:
   - `Controllers/LianLiController/LianLiControllerDetect.cpp` — GPL-2.0-or-later
   - `Controllers/LianLiController/LianLiUniHubController/LianLiUniHubController.cpp` — GPL-2.0-or-later
   - `Controllers/LianLiController/LianLiUniHubController/LianLiUniHubController.h` — GPL-2.0-or-later

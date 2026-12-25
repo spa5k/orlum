@@ -21,7 +21,7 @@ Open-source code and protocol documents (read directly or via public raw URLs):
 
 - OpenRGB `Controllers/EKController/`
   (https://gitlab.com/CalcProgrammer1/OpenRGB/-/tree/master/Controllers/EKController; local clone
-  `D:\LightsmithRE\_src\OpenRGB` @ `fbe93df`, 2026-12-12). Four files, **all
+  @ `fbe93df`, 2026-12-12). Four files, **all
   `SPDX-License-Identifier: GPL-2.0-or-later`** (checked first 15 lines of each):
   - `EKController.h` — packet offsets, mode/speed enums (`GPL-2.0-or-later`)
   - `EKController.cpp` — 63-byte packet template and `SendUpdate` (`GPL-2.0-or-later`)

@@ -4,7 +4,7 @@ ASRock (USB vendor id `26ce`, PCI subsystem vendor `1849`) has three lighting pr
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later`**, so Orlum may port from them:
+OpenRGB (read-only clone); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later`**, so Orlum may port from them:
 
 - `Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBController.h` / `.cpp` - `SPDX-License-Identifier: GPL-2.0-or-later` (all USB commands, zone ids, LED-count table, RG-swap, chunked direct mode, commit)
 - `Controllers/ASRockPolychromeUSBController/ASRockPolychromeUSBControllerDetect.cpp` - `GPL-2.0-or-later` (VID `26ce`, PIDs `01a2`/`01a6`)

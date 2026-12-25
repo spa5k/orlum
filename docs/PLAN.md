@@ -74,35 +74,24 @@ directly without a daemon.
 
 ---
 
-## 3. Repository layout (Cargo workspace + native UI folders)
+## 3. Repository layout (Cargo workspace + Windows app)
 
 ```
 Orlum/
-├─ Cargo.toml                 # workspace
-├─ LICENSE                    # GPL-2.0-or-later
-├─ crates/
-│  ├─ orlum-core/           # device model, color types, layout/canvas, effect trait, errors
-│  ├─ orlum-drivers/        # bus backends + device drivers (feature-gated per bus)
-│  │  └─ src/{hid,usb,smbus,net,virtual}/...
-│  ├─ orlum-effects/        # built-in effects (static, breathing, wave, rainbow, ...)
-│  ├─ orlum-proto/          # IPC message types + framing + version handshake
-│  ├─ orlum-openrgb/        # OpenRGB SDK protocol: server (compat) + client (import)
-│  ├─ orlum-engine/         # registry, per-device workers, effect host, profiles (embeddable)
-│  ├─ orlumd/               # daemon binary: service/console modes, IPC server around the engine
-│  ├─ orlum-client/         # async client lib; UniFFI exports for Swift/C#
-│  ├─ orlum-mcp/            # MCP server for AI agents (exposed as `orlum mcp`)
-│  └─ orlum-cli/            # `orlum` CLI (daemon client, or --standalone embedding the engine)
-├─ ui/
-│  ├─ windows/                # WinUI 3, C#, .NET 10, Windows App SDK
-│  ├─ gtk/                    # gtk4-rs + libadwaita
-│  └─ macos/                  # SwiftUI Xcode project
-├─ packaging/
-│  ├─ windows/                # WiX/MSI (+ later MSIX), service registration, PawnIO
-│  ├─ linux/                  # udev rules, systemd unit, flatpak/deb
-│  └─ macos/                  # launchd plist, app bundle
-├─ docs/                      # this plan, protocol spec, driver-writing guide
-└─ tools/                     # capture/replay helpers, device probing scripts
+├─ crates/                    # the ten workspace members; see the crate map in AGENTS.md
+├─ ui/windows/                # WinUI 3 app (C#, .NET 10), its tests, and the design reference
+├─ assets/
+│  ├─ protocols/              # protocol packs: HID drivers described in TOML
+│  ├─ devices/                # device catalog and art
+│  ├─ brand/                  # logo and app icon
+│  └─ release/                # release and link-preview pictures, and the scripts that make them
+├─ skills/                    # agent skills that ship inside orlum.exe
+├─ docs/                      # this plan, user and protocol docs
+├─ openspec/                  # specs, changes in progress, archived changes
+└─ tools/                     # lint, doc and art scripts
 ```
+
+Planned and not there yet: `orlum-openrgb` (OpenRGB SDK server), `ui/gtk`, `ui/macos`, `packaging/`.
 
 ---
 
@@ -374,7 +363,7 @@ for quick scripts, debugging drivers, and machines where the service isn't insta
 #### 11.3b Redesigned Windows UI (phase 2, supersedes the page list above)
 
 The owner approved a new design, built as the mock-data sample
-`ui/windows/Orlum.Design` (screenshots in its `screenshots/` folder): a neutral
+`ui/windows/Orlum.Design` (deleted 2026-12-25; in the history up to `a51a917`): a neutral
 Windows 11 / Apple-like device app with one ink-blue accent (`#2F6BD9` light, `#7AA7F2`
 dark), centred grouped lists, monochrome device illustrations and plain language. The
 change `redesign-windows-ui` rebuilds `Orlum.App` on it:
@@ -793,7 +782,7 @@ These override 18b where they conflict.
 - **"Latest by default":**
   - OpenRGB interop targets SDK protocol 6, with v4/5 fallback.
   - Rust edition 2024, current stable, latest crate majors.
-- **The MVP spec** lives in `openspec/changes/mvp-0{1..5}-*`. Shared contracts are in
+- **The MVP spec** lives in `openspec/changes/archive/2026-12-25-mvp-0{1..5}-*`. Shared contracts are in
   `openspec/config.yaml`.
 
 ## 18d. Owner design decisions for phase 2 (2026-12-12)
@@ -839,7 +828,8 @@ Consequences recorded with these decisions:
   makes the daemon write `config.toml` (only the `[zones]` tables).
 - One new crate, `orlum-support`, and two new device kinds, `microphone` and
   `system`.
-- `ui/windows/Orlum.Design` stays in the repository as the visual reference only.
+- ~~`ui/windows/Orlum.Design` stays in the repository as the visual reference only.~~ Deleted
+  on 2026-12-25 by the owner's decision: the app has replaced it.
 
 ## 18e. Owner answers to the phase 2 questions (2026-12-12)
 - **Compx `3554:fa09`** is the owner's keyboard receiver. The Keyboard page has a real
@@ -1161,11 +1151,15 @@ do beyond lighting (such as the Superlight's extras), and support it.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
    scenes, art licensing~~ Answered: see §18e.
 3. ~~`Lightsmith.Samples` and `Lightsmith.SamplesPro`~~ Deleted (2026-12-25). They are in the
-   history from `5d144b5`; `Orlum.Design` stays as the design reference.
+   history from `5d144b5`. `Orlum.Design` is deleted too.
 4. ~~The repository slug used by `support report`~~ Answered (2026-12-15): the repository was
    renamed to `spa5k/orlum` (GitHub redirects the old name); every link now uses it.
-5. **GitHub Actions** is not starting jobs (billing or spending limit on the account).
-   CI has not run on GitHub since at least 2026-12-12.
+5. ~~GitHub Actions is not starting jobs~~ It runs again since 2026-12-25.
 6. **Owner checks still open:** see the unchecked tasks in `add-zone-resize-cli`,
-   `add-device-capabilities`, `add-device-support-kit` and `redesign-windows-ui`
+   `add-device-support-kit` and `redesign-windows-ui`
    (installed-service upgrade, hardware checks, GitHub labels, accessibility settings).
+7. **Left open in the archived MVP changes** (archived 2026-12-25 because the work is in use; each
+   `tasks.md` in `openspec/changes/archive/` still shows the open tasks): end-to-end tests that
+   drive the real binaries and the installed service, an MCP test over a restarting daemon, tests
+   that compare `docs/agents.md` with the code, the LampArray contention checks (no such device
+   here), a WLED controller on real hardware, and branch protection on `main`.

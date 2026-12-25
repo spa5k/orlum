@@ -4,7 +4,7 @@ Elgato (USB vendor id `0FD9`, a Corsair subsidiary) splits into three clean worl
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`) — every file listed was checked for its SPDX tag; **all are `GPL-2.0-or-later`**:
+OpenRGB (read-only clone) — every file listed was checked for its SPDX tag; **all are `GPL-2.0-or-later`**:
 
 - `Controllers/ElgatoKeyLightController/ElgatoKeyLightController.cpp` / `ElgatoKeyLightControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later`
 - `Controllers/ElgatoLightStripController/ElgatoLightStripController.cpp` / `ElgatoLightStripControllerDetect.cpp` — `GPL-2.0-or-later`

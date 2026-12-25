@@ -7,11 +7,10 @@ preview, switchable from anywhere, while every wire name and saved file stays co
 
 ## Requirements
 
-### Requirement: Scene is a user-facing name only
-User-facing text in the CLI help, the UI and the docs SHALL call a saved profile a
-"scene". IPC method names, notification names, wire field names, the `profiles\` folder,
-profile file names and MCP tool names SHALL NOT change, and existing clients and profile
-files SHALL keep working unmodified.
+### Requirement: People see one word, profile
+User-facing text in the CLI help, the UI and the docs SHALL call a saved look a "profile". IPC method names,
+notification names, wire field names, the capability `scene_meta`, the icon id `scene`, the `profiles\` folder, profile
+file names and MCP tool names SHALL NOT change, and existing clients and profile files SHALL keep working unmodified.
 
 #### Scenario: Old client
 - **WHEN** a client built before this change calls `profiles.list` and `profiles.load`
@@ -77,11 +76,10 @@ be kept.
 - **THEN** the new file contains both and `profiles.list` returns them
 
 ### Requirement: Scene previews
-Each valid `profiles.list` entry SHALL include `preview: {colors, lights_on}` where
-`colors` is 1 to 16 `#rrggbb` strings representing the saved lighting with brightness
-applied, and `lights_on` is false when every saved device is off. Effect sources SHALL
-be sampled with the daemon's own effect implementation. Computing previews SHALL NOT
-write to any device.
+Each valid `profiles.list` entry SHALL include `preview: {colors, lights_on, look?}` where `colors` is 1 to 16 `#rrggbb`
+strings representing the saved lighting with brightness applied, and `lights_on` is false when every saved device is
+off. `look: {source, brightness}` SHALL be present exactly when every lit device is saved with the same source. Effect
+sources SHALL be sampled with the daemon's own effect implementation. Computing previews SHALL NOT write to any device.
 
 #### Scenario: Static scene
 - **WHEN** a profile sets every device to static `#ff0000` at brightness 1.0
@@ -94,6 +92,14 @@ write to any device.
 #### Scenario: Effect scene
 - **WHEN** a profile uses `gradient` from `#ff0000` to `#0000ff`
 - **THEN** the preview colours run from red to blue
+
+#### Scenario: One look for every light
+- **WHEN** a profile has `fire` on two devices and a third one off
+- **THEN** its preview has `look.source` with the effect id `fire`
+
+#### Scenario: Different looks
+- **WHEN** a profile has `fire` on one device and a static colour on another
+- **THEN** its preview has no `look`
 
 #### Scenario: Invalid profile
 - **WHEN** a profile file fails validation
@@ -113,54 +119,84 @@ current. Switching scenes SHALL be a single `profiles.load` call, and devices re
 - **WHEN** a scene that includes a disconnected headset is loaded
 - **THEN** the result lists it as `absent` and the client reports the switch as successful
 
-### Requirement: scene CLI commands
-The CLI SHALL provide `orlum scene list`, `scene load <name>`, `scene save <name>`,
-`scene delete <name>` with the same arguments, exit codes and `--json` output as the
-corresponding `orlum profile` commands, which SHALL remain available. It SHALL add
-`scene edit <name>` with `--display-name`, `--icon`, `--order` and `--clear <field>`
-calling `profiles.set_meta`, and `--display-name`, `--icon`, `--order` on `scene save`.
+### Requirement: Profile CLI commands
+The CLI SHALL provide `orlum profile list`, `load <name>`, `save <name>`, `edit <name>` and `delete <name>`. `edit` SHALL
+accept `--display-name`, `--icon`, `--order` and `--clear <field>` and call `profiles.set_meta`; `save` SHALL accept the
+first three. Every form SHALL also work as `orlum scene ...` with the same arguments, exit codes and output.
 
 #### Scenario: Same JSON as profile
 - **WHEN** `orlum --json scene list` and `orlum --json profile list` run against the same daemon
 - **THEN** their stdout is identical
 
 #### Scenario: Edit
-- **WHEN** a user runs `orlum scene edit evening --display-name "Evening" --icon moon`
-- **THEN** the scene's metadata is updated and the command exits 0
+- **WHEN** a user runs `orlum profile edit evening --display-name "Evening" --icon moon`
+- **THEN** the profile's metadata is updated and the command exits 0
 
 #### Scenario: Unknown icon
 - **WHEN** `--icon` is not a documented icon id
 - **THEN** the command exits 2 with `invalid_params` and the hint lists the valid ids
 
 #### Scenario: Daemon without scene metadata
-- **WHEN** `scene edit` runs against a daemon whose hello capabilities lack `scene_meta`
+- **WHEN** `profile edit` runs against a daemon whose hello capabilities lack `scene_meta`
 - **THEN** it exits 8 with `unsupported`
 
-### Requirement: Starter scenes are created only on request
-The CLI SHALL provide `orlum scene starter [--force]`, which creates the scenes
-`lights-off`, `work`, `evening` and `gaming` with display names, icons and order for the
-currently connected lighting devices, and then restores the lighting that was active
-before the command ran. Existing scenes of those names SHALL be skipped unless `--force`
-is given. Neither the daemon nor any installer SHALL create scenes on its own.
+### Requirement: Ready-made profiles are added only on request
+`profiles.add` SHALL write the named ready-made profiles for every light connected now. It SHALL NOT write to any device
+or change the active profile. Existing profiles of those names SHALL be skipped unless `overwrite` is true, and an
+unknown name SHALL fail the whole call. `orlum profile add [<name>...] [--all] [--force]` SHALL do the same from the
+command line. Neither the daemon nor any installer SHALL create profiles on its own.
 
 #### Scenario: First use
-- **WHEN** no scenes exist and the user runs `orlum scene starter`
-- **THEN** four scenes exist afterwards and the devices show the same lighting as before
+- **WHEN** no profiles exist and the user runs `orlum profile add fireplace`
+- **THEN** the profile `fireplace` exists and the lights show the same as before
 
 #### Scenario: Existing scene kept
 - **WHEN** `work` already exists and `--force` is not given
 - **THEN** `work` is unchanged and the result lists it as skipped
+
+#### Scenario: Unknown name
+- **WHEN** a client adds `ocean` and `volcano`
+- **THEN** the call fails with `not_found`, the hint lists the names, and `ocean` is not created
 
 #### Scenario: No lighting devices
 - **WHEN** no lighting device is connected
 - **THEN** the command exits 3 with `not_found` and creates nothing
 
 ### Requirement: MCP wording
-The MCP tools `load_profile` and `save_profile` SHALL keep their names and schemas.
-Their descriptions SHALL state that a profile is what the app calls a scene, and the
-`not_found` hint of `load_profile` SHALL list each existing profile's name with its
-display name when one is set.
+The MCP tools `load_profile` and `save_profile` SHALL keep their names and schemas. The description of `load_profile`
+SHALL say that it also fits when the user speaks of a look or a scene, and its `not_found` hint SHALL list each existing
+profile's name with its display name when one is set.
 
 #### Scenario: Agent asked for a scene by display name
-- **WHEN** an agent calls `load_profile` with `name: "Evening"` and the profile is named `evening`
-- **THEN** the tool fails with `not_found` and the hint shows `evening ("Evening")`
+- **WHEN** an agent calls `load_profile` with `name: "Movie night"` and one profile has that display name
+- **THEN** the profile is applied
+
+#### Scenario: Unknown scene
+- **WHEN** an agent calls `load_profile` with `name: "party"` and no profile has that name or display name
+- **THEN** the tool fails with `not_found` and the hint shows each profile, such as `evening ("Evening")`
+
+### Requirement: Load a scene by display name
+`profiles.load` SHALL accept a profile name or, when no profile has that name, the display name
+of exactly one scene, ignoring case. `profiles.save`, `profiles.set_meta` and `profiles.delete`
+SHALL accept profile names only.
+
+#### Scenario: Display name
+- **WHEN** the scene `film` has the display name "Movie night" and a client loads `movie night`
+- **THEN** `film` is applied and becomes the active profile
+
+#### Scenario: Name wins
+- **WHEN** a scene is named `work` and another has the display name "Work"
+- **THEN** loading `Work` applies the scene named `work`
+
+#### Scenario: Two scenes with the same display name
+- **WHEN** two scenes have the display name a client loads
+- **THEN** the call fails with `invalid_params` and the hint lists both names
+
+### Requirement: List of ready-made profiles
+The daemon SHALL advertise the capability `ready_made_profiles` and return the ready-made profiles from
+`profiles.ready_made`, each with its name, display name, description, icon, source and brightness. `orlum profile add`
+without a name SHALL print that list.
+
+#### Scenario: Listing
+- **WHEN** a user runs `orlum profile add`
+- **THEN** it prints every ready-made profile and marks those the user already has
