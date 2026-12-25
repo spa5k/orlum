@@ -4,14 +4,17 @@
 //! add-broad-device-support, design D6. Experimental.
 //!
 //! The device index is found with a Root ping (`0xFF`, then `0x01` for the first device of
-//! a receiver); feature indices are looked up once at open. Colour zones come from 0x8070
-//! (or 0x8071) and are set with volatile "fixed colour" effects; the battery (0x1004 or
-//! 0x1000) and the current DPI (0x2201) are read-only properties. Nothing is restored at
-//! close: the volatile colour stays until the device resets or other software sets it.
+//! a Lightspeed receiver, up to `0x06` for a Unifying or Bolt one); feature indices are looked
+//! up once at open. Colour zones come from 0x8070 (or 0x8071) and are set with volatile "fixed
+//! colour" effects after software takes over the lights; closing gives them back. The battery
+//! is read-only; everything else a device can change is in [`settings`].
 //!
 //! Protocol notes: docs/protocols/logitech.md
 
+#[cfg(test)]
+pub(crate) mod fake;
 pub(crate) mod session;
+pub(crate) mod settings;
 
 use std::time::Duration;
 
@@ -26,6 +29,7 @@ use crate::hid::open_device;
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Frame, Stability, check_frame_len, ensure_open};
 use session::{Battery, Features, Lighting};
+use settings::{Link, Settings};
 
 /// Driver name.
 pub(crate) const DRIVER: &str = "logitech_hidpp";
@@ -146,7 +150,9 @@ pub(crate) struct HidppDevice {
     index: u8,
     lighting: Option<Lighting>,
     battery: Option<Battery>,
-    dpi_index: u8,
+    settings: Settings,
+    /// Software controls the lights now.
+    claimed: bool,
     /// Last colour set per zone (skip unchanged zones).
     last: Vec<Option<Rgb>>,
     closed: bool,
@@ -168,17 +174,17 @@ fn zone_names(lighting: &Lighting) -> Vec<String> {
 }
 
 impl HidppDevice {
-    /// Run the open sequence (Root ping, feature lookup, zone / battery discovery; reads
-    /// only) and build the device.
+    /// Run the open sequence (Root ping, feature lookup, zones, battery, settings; reads only) and build the device.
     pub(crate) fn open(mut transport: Box<dyn Transport>, meta: &Meta) -> Result<Self> {
         let t = transport.as_mut();
-        let index = session::find_device_index(t)?;
+        let index = session::find_device_index(t, session::device_indices(meta.pid))?;
         let features = Features::lookup(t, index)?;
         let lighting = Lighting::discover(t, index, features)?.filter(|l| !l.zones.is_empty());
         let battery = Battery::detect(t, index, features)?;
-        if lighting.is_none() && battery.is_none() {
+        let settings = Settings::discover(&mut Link { t, device: index })?;
+        if lighting.is_none() && battery.is_none() && settings.is_empty() {
             return Err(Error::unsupported(format!(
-                "{}: HID++ device has no colour LED or battery feature",
+                "{}: HID++ device has no lights, battery or settings Orlum knows",
                 meta.id
             )));
         }
@@ -221,18 +227,7 @@ impl HidppDevice {
                     .volatile(),
             );
         }
-        if features.adjustable_dpi != 0 {
-            properties.push(
-                PropertySpec::number(
-                    ids::POINTER_DPI,
-                    PropertyGroup::Pointer,
-                    "Pointer speed",
-                    0.0,
-                    65535.0,
-                )
-                .with_unit(PropertyUnit::Dpi),
-            );
-        }
+        properties.extend(settings.specs().cloned());
 
         let zones = lighting
             .as_ref()
@@ -277,6 +272,7 @@ impl HidppDevice {
             index,
             zones = info.zones.len(),
             battery = battery.is_some(),
+            properties = info.properties.len(),
             "HID++ device opened"
         );
         let last = vec![None; info.zones.len()];
@@ -286,10 +282,34 @@ impl HidppDevice {
             index,
             lighting,
             battery,
-            dpi_index: features.adjustable_dpi,
+            settings,
+            claimed: false,
             last,
             closed: false,
         })
+    }
+}
+
+impl HidppDevice {
+    /// Take over the lights before the first colour. A device that refuses gets the colour
+    /// anyway: some show it without.
+    fn claim_lights(&mut self) {
+        let Some(lighting) = self.lighting.as_ref().filter(|l| l.needs_claim) else {
+            return;
+        };
+        if self.claimed {
+            return;
+        }
+        self.claimed = true;
+        if let Err(error) = lighting.claim(self.transport.as_mut(), self.index, true) {
+            tracing::warn!(
+                device_id = %self.info.id,
+                bus = "hid",
+                driver = DRIVER,
+                %error,
+                "the device did not hand over its lights"
+            );
+        }
     }
 }
 
@@ -315,6 +335,7 @@ impl Device for HidppDevice {
         let Frame::Rgb(colors) = frame else {
             return Err(Error::invalid_params("HID++ devices take RGB frames"));
         };
+        self.claim_lights();
         let Some(lighting) = &self.lighting else {
             return Ok(());
         };
@@ -362,16 +383,18 @@ impl Device for HidppDevice {
                 ));
             }
         }
-        if self.dpi_index != 0
-            && wants(ids::POINTER_DPI)
-            && let Some(dpi) = session::read_dpi(t, self.index, self.dpi_index)?
-        {
-            out.push((
-                ids::POINTER_DPI.to_owned(),
-                ParamValue::Number(f64::from(dpi)),
-            ));
-        }
+        let device = self.index;
+        out.extend(self.settings.read(&mut Link { t, device }, wanted));
         Ok(out)
+    }
+
+    fn write_properties(&mut self, values: &[(String, ParamValue)]) -> Result<()> {
+        ensure_open(self.closed, &self.info.id)?;
+        let mut link = Link {
+            t: self.transport.as_mut(),
+            device: self.index,
+        };
+        self.settings.write(&mut link, values)
     }
 
     fn property_poll_interval(&self) -> Option<Duration> {
@@ -381,6 +404,18 @@ impl Device for HidppDevice {
     fn close(&mut self) -> Result<()> {
         if !self.closed {
             self.closed = true;
+            if self.claimed
+                && let Some(lighting) = &self.lighting
+                && let Err(error) = lighting.claim(self.transport.as_mut(), self.index, false)
+            {
+                tracing::debug!(
+                    device_id = %self.info.id,
+                    bus = "hid",
+                    driver = DRIVER,
+                    %error,
+                    "the device did not take its lights back"
+                );
+            }
             tracing::info!(
                 device_id = %self.info.id,
                 bus = "hid",
@@ -393,124 +428,4 @@ impl Device for HidppDevice {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::session::{INDEX_DIRECT, encode};
-    use super::*;
-    use crate::test_util::Shared;
-    use crate::transport::{RecordingTransport, TransportOp};
-    use std::sync::{Arc, Mutex};
-
-    fn reply(index: u8, function: u8, params: &[u8]) -> Vec<u8> {
-        encode(INDEX_DIRECT, index, function, params).to_vec()
-    }
-
-    fn meta() -> Meta {
-        Meta {
-            id: DeviceId::new("hid", VID, 0xC08B, "test").expect("id"),
-            vid: VID,
-            pid: 0xC08B,
-            product: Some("Gaming Mouse".into()),
-            location: "port".into(),
-            serial: None,
-            kind: DeviceKind::Mouse,
-        }
-    }
-
-    /// Root ping + feature lookups (name absent, 1000 battery absent, ...).
-    fn open_reads(features: [u8; 7]) -> Vec<Vec<u8>> {
-        let mut r = vec![reply(0x00, 1, &[4, 2, 0x5A])];
-        r.extend(features.iter().map(|&i| reply(0x00, 0, &[i])));
-        r
-    }
-
-    #[test]
-    fn mouse_with_two_8070_zones() {
-        // Features: name, 1000, 1001, 1004, 2201, 8070, 8071.
-        let mut reads = open_reads([0, 0, 0, 0, 0x09, 0x0B, 0]);
-        reads.extend([
-            reply(0x0B, 0, &[2]),
-            reply(0x0B, 1, &[0, 0x00, 0x01, 2]),
-            reply(0x0B, 2, &[0, 0, 0x00, 0x00]),
-            reply(0x0B, 2, &[0, 1, 0x00, 0x01]),
-            reply(0x0B, 1, &[1, 0x00, 0x02, 2]),
-            reply(0x0B, 2, &[1, 0, 0x00, 0x00]),
-            reply(0x0B, 2, &[1, 1, 0x00, 0x01]),
-        ]);
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
-        let mut dev = HidppDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
-        let names: Vec<&str> = dev.info().zones.iter().map(Zone::name).collect();
-        assert_eq!(names, ["Primary", "Logo"]);
-        assert_eq!(dev.info().modes[0].name, "Direct");
-        assert_eq!(dev.info().kind, DeviceKind::Mouse);
-        assert_eq!(dev.property_poll_interval(), None);
-        let props: Vec<String> = dev.properties().into_iter().map(|p| p.id).collect();
-        assert_eq!(props, [ids::POINTER_DPI]);
-
-        let red = Rgb { r: 255, g: 0, b: 0 };
-        let blue = Rgb { r: 0, g: 0, b: 255 };
-        {
-            let mut t = rec.lock().expect("lock");
-            t.clear();
-            t.push_read(reply(0x0B, 3, &[0]));
-            t.push_read(reply(0x0B, 3, &[1]));
-        }
-        dev.write_frame(Frame::Rgb(&[red, blue])).expect("frame");
-        dev.write_frame(Frame::Rgb(&[red, blue]))
-            .expect("unchanged");
-        let ops = rec.lock().expect("lock").take_ops();
-        let writes: Vec<Vec<u8>> = ops
-            .into_iter()
-            .filter_map(|op| match op {
-                TransportOp::Write(b) => Some(b),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            writes,
-            vec![
-                vec![
-                    0x11, 0xFF, 0x0B, 0x3A, 0, 1, 255, 0, 0, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-                ],
-                vec![
-                    0x11, 0xFF, 0x0B, 0x3A, 1, 1, 0, 0, 255, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-                ],
-            ]
-        );
-        dev.close().expect("close");
-    }
-
-    #[test]
-    fn battery_only_device_reads_properties() {
-        // Features: name, 1000, 1001, 1004, 2201, 8070, 8071.
-        let mut reads = open_reads([0, 0x05, 0, 0x06, 0, 0, 0]);
-        reads.push(reply(0x06, 0, &[0x0F, 0x02]));
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
-        let mut dev = HidppDevice::open(Box::new(Shared(rec.clone())), &meta()).expect("open");
-        assert!(dev.info().zones.is_empty());
-        assert_eq!(dev.property_poll_interval(), Some(POLL_INTERVAL));
-        rec.lock()
-            .expect("lock")
-            .push_read(reply(0x06, 1, &[42, 0x04, 0, 0]));
-        let values = dev
-            .read_properties(&[ids::BATTERY_LEVEL, ids::BATTERY_CHARGING])
-            .expect("read");
-        assert_eq!(
-            values,
-            vec![
-                (ids::BATTERY_LEVEL.to_owned(), ParamValue::Number(42.0)),
-                (ids::BATTERY_CHARGING.to_owned(), ParamValue::Bool(false)),
-            ]
-        );
-    }
-
-    #[test]
-    fn nothing_useful_is_not_published() {
-        let reads = open_reads([0, 0, 0x07, 0, 0x09, 0, 0]);
-        let rec = Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
-        let e = HidppDevice::open(Box::new(Shared(rec)), &meta())
-            .err()
-            .expect("not published");
-        assert_eq!(e.reason(), None);
-        assert_eq!(crate::classify_open_error(&e), None);
-    }
-}
+mod tests;
