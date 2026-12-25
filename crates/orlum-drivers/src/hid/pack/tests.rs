@@ -1252,6 +1252,173 @@ fn properties_read_with_match_skip_and_shared_exchange() {
     );
 }
 
+const WRITE_PACK: &str = r#"
+[params]
+dpi = 0
+dpi_max = 0
+idle = 0
+
+[[device]]
+name = "Mouse"
+kind = "mouse"
+vid = 0x1234
+pid = 0x0004
+params = { dpi = 1, dpi_max = 26000 }
+
+[[device]]
+name = "Wireless mouse"
+kind = "mouse"
+vid = 0x1234
+pid = 0x0005
+params = { dpi = 2, dpi_max = 6400, idle = 1 }
+
+[[property]]
+id = "pointer.dpi"
+when = "dpi & 1"
+unit = "dpi"
+step = 50
+request = { write = "feature", len = 8, data = [0x00, 0x85] }
+reply = { read = "feature", len = 8, match = [[1, 0x02]], skip = 2, wait_ms = 1 }
+value = { offset = 2, len = 2, endian = "be", min = 100, max = "dpi_max" }
+write = { persistence = "device", packets = [{ write = "feature", len = 8, data = [0x00, 0x05, "u16be(value)", "u16be(value)"] }], reply = { read = "feature", len = 8, match = [[1, 0x02]], skip = 2 } }
+
+[[property]]
+id = "pointer.dpi"
+when = "dpi & 2"
+unit = "dpi"
+step = 100
+reply = { read = "feature", len = 8 }
+value = { offset = 2, mul = 100, min = 100, max = "dpi_max" }
+write = { persistence = "daemon", packets = [{ len = 8, data = [0x00, 0x06, "value"] }] }
+
+[[property]]
+id = "power.auto_off_minutes"
+when = "idle"
+unit = "minutes"
+step = 1
+reply = { read = "feature", len = 8 }
+value = { offset = 2, len = 2, endian = "be", mul = 0.0166666667, min = 1, max = 15 }
+write = { persistence = "device", packets = [{ len = 8, data = [0x00, 0x07, "u16be(value)"] }] }
+
+[[example]]
+what = "property"
+property = "pointer.dpi"
+value = 1600
+expect = ["00 05 06 40 06 40 .."]
+
+[[example]]
+device = 1
+what = "property"
+property = "power.auto_off_minutes"
+value = 15
+expect = ["00 07 03 84 .."]
+"#;
+
+fn write_pack() -> &'static Pack {
+    leak(load(&format!("{HEAD}{WRITE_PACK}")))
+}
+
+fn open_device(pack: &'static Pack, dev: usize, reads: Vec<Vec<u8>>) -> (PackHidDevice, Handle) {
+    let handle: Handle = Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
+    let dev =
+        PackHidDevice::new(pack, dev, meta(), Box::new(Shared(handle.clone()))).expect("device");
+    (dev, handle)
+}
+
+#[test]
+fn each_device_gets_its_own_properties_and_ranges() {
+    let pack = write_pack();
+    assert!(check_examples(pack).is_empty());
+    let (wired, _) = open_device(pack, 0, Vec::new());
+    let props = wired.properties();
+    assert_eq!(props.len(), 1, "no idle time on the wired mouse");
+    assert_eq!((props[0].max, props[0].step), (Some(26000.0), Some(50.0)));
+    assert!(props[0].is_writable() && !props[0].volatile);
+    let (wireless, _) = open_device(pack, 1, Vec::new());
+    let props = wireless.properties();
+    assert_eq!(props[0].max, Some(6400.0));
+    assert_eq!(
+        props[0].persistence,
+        orlum_core::PropertyPersistence::Daemon
+    );
+    assert_eq!(props[1].id, "power.auto_off_minutes");
+}
+
+#[test]
+fn a_property_write_is_confirmed_by_the_device() {
+    let dpi = |v: f64| [("pointer.dpi".to_owned(), ParamValue::Number(v))];
+    let busy = vec![0x00, 0x01, 0, 0, 0, 0, 0, 0];
+    let done = vec![0x00, 0x02, 0x06, 0x40, 0, 0, 0, 0];
+    let (mut dev, h) = open_device(write_pack(), 0, vec![busy.clone(), done.clone(), done]);
+    dev.write_properties(&dpi(1600.0)).expect("write");
+    assert_eq!(
+        writes(&take(&h)),
+        [vec![0x00, 0x05, 0x06, 0x40, 0x06, 0x40, 0, 0]]
+    );
+    let values = dev.read_properties(&["pointer.dpi"]).expect("read");
+    assert_eq!(values[0].1, ParamValue::Number(1600.0));
+
+    // A mouse that never says "done" (asleep) is an error, not a silent success.
+    let (mut dev, _h) = open_device(write_pack(), 0, vec![busy.clone(), busy.clone(), busy]);
+    let e = dev.write_properties(&dpi(1600.0)).expect_err("asleep");
+    assert_eq!(e.code(), ErrorCode::DeviceIo);
+    // An unknown property sends nothing.
+    let (mut dev, h) = open_device(write_pack(), 0, Vec::new());
+    assert!(
+        dev.write_properties(&[("battery.level".to_owned(), ParamValue::Number(1.0))])
+            .is_err()
+    );
+    assert!(writes(&take(&h)).is_empty());
+}
+
+#[test]
+fn scaled_values_land_on_their_step() {
+    let reads = vec![vec![0x00, 0x00, 0x03, 0x84, 0, 0, 0, 0]];
+    let (mut dev, _h) = open_device(write_pack(), 1, reads);
+    let values = dev
+        .read_properties(&["power.auto_off_minutes"])
+        .expect("read");
+    assert_eq!(values[0].1, ParamValue::Number(15.0));
+}
+
+#[test]
+fn write_rules() {
+    let text = format!("{HEAD}{WRITE_PACK}");
+    // A pack from a file cannot change settings.
+    let e = parse("user.toml", &text, true).expect_err("user pack");
+    assert_eq!(e.field.as_deref(), Some("property[0].write"));
+    // Two properties with one id on one device.
+    let e = reject(&text.replace("when = \"dpi & 2\"", "when = \"dpi\""));
+    assert_eq!(e.field.as_deref(), Some("property[1].id"));
+    // A limit that names no parameter.
+    let e = reject(&text.replace(
+        "max = \"dpi_max\" }\nwrite = { persistence = \"device\"",
+        "max = \"nope\" }\nwrite = { persistence = \"device\"",
+    ));
+    assert_eq!(e.field.as_deref(), Some("property[0] (device[0])"));
+    // An example outside the range.
+    let e = reject(&text.replace("value = 1600", "value = 26050"));
+    assert_eq!(e.field.as_deref(), Some("example[0].value"));
+}
+
+#[test]
+fn every_writable_embedded_property_has_an_example() {
+    for pack in embedded() {
+        for (i, p) in pack.properties.iter().enumerate() {
+            let shown = pack
+                .examples
+                .iter()
+                .any(|e| matches!(&e.kind, ExampleKind::Property { index, .. } if *index == i));
+            assert!(
+                p.write.is_none() || shown,
+                "{}: property[{i}] '{}' is writable but has no example",
+                pack.id,
+                p.spec.id
+            );
+        }
+    }
+}
+
 #[test]
 fn unmatched_reply_makes_the_property_unavailable() {
     let pack = leak(load(&format!("{HEAD}{PROP_PACK}")));

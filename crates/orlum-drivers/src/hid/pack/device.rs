@@ -15,7 +15,9 @@ use orlum_core::{
 use super::render::{self, Layout, Packet};
 use super::schema::{ReadKind, ScopeKind, WriteKind};
 use super::validate::mode_params;
-use super::{Decode, Pack, PackDevice, PropertyRead, ZoneShapeSpec, ZoneSpec};
+use super::{
+    Decode, DeviceProperty, Pack, PackDevice, PropReply, PropertyRead, ZoneShapeSpec, ZoneSpec,
+};
 use crate::transport::Transport;
 use crate::{Device, Frame, check_frame_len, ensure_open};
 
@@ -34,6 +36,8 @@ pub(crate) struct PackHidDevice {
     pack: &'static Pack,
     dev: usize,
     info: DeviceInfo,
+    /// The pack's properties this device has, with its own ranges.
+    properties: Vec<DeviceProperty<'static>>,
     transport: Box<dyn Transport>,
     /// `init` was sent since open (or since the last hardware mode).
     initialized: bool,
@@ -109,7 +113,12 @@ pub(crate) fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> R
     .with_min_frame_interval(pack.min_frame_interval)
     .with_keepalive_interval(pack.keepalive)
     .with_model(dev.model.clone())
-    .with_properties(pack.properties.iter().map(|p| p.spec.clone()).collect());
+    .with_properties(
+        pack.device_properties(dev)?
+            .into_iter()
+            .map(|p| p.spec)
+            .collect(),
+    );
     info.validate()?;
     Ok(info)
 }
@@ -131,6 +140,7 @@ impl PackHidDevice {
             pack,
             dev,
             info,
+            properties: pack.device_properties(spec)?,
             transport,
             initialized: false,
             last: None,
@@ -225,6 +235,31 @@ impl PackHidDevice {
         Some(buf)
     }
 
+    /// Read until a report passes `good`, at most `skip` more times. Every report read is
+    /// added to `reads`.
+    fn read_reply(
+        &mut self,
+        r: &PropReply,
+        report_id: u8,
+        reads: &mut Vec<Vec<u8>>,
+        good: &dyn Fn(&[u8]) -> bool,
+    ) -> Option<Vec<u8>> {
+        let mut waited = reads.is_empty();
+        while reads.len() <= r.skip {
+            if !waited && !r.wait.is_zero() {
+                std::thread::sleep(r.wait);
+            }
+            waited = false;
+            let report = self.read(r.read, r.len, r.timeout, report_id)?;
+            let found = good(&report).then(|| report.clone());
+            reads.push(report);
+            if found.is_some() {
+                return found;
+            }
+        }
+        None
+    }
+
     fn zone_mask(&self, last: &[Rgb], colors: &[Rgb]) -> Vec<bool> {
         let mut at = 0;
         self.info
@@ -239,7 +274,8 @@ impl PackHidDevice {
     }
 }
 
-fn decode(p: &PropertyRead, reply: &[u8]) -> Option<ParamValue> {
+fn decode(prop: &DeviceProperty<'_>, reply: &[u8]) -> Option<ParamValue> {
+    let p = prop.def;
     let v = &p.value;
     let bytes = reply.get(v.offset..v.offset + v.len)?;
     let mut raw: u64 = match (bytes, v.big_endian) {
@@ -255,11 +291,14 @@ fn decode(p: &PropertyRead, reply: &[u8]) -> Option<ParamValue> {
     match &p.decode {
         Decode::Number => {
             let mut x = raw as f64 * v.mul + v.add;
-            if let Some(min) = v.min {
-                x = x.max(min);
-            }
-            if let Some(max) = v.max {
-                x = x.min(max);
+            let (min, max) = (prop.spec.min.unwrap_or(x), prop.spec.max.unwrap_or(x));
+            x = x.max(min).min(max);
+            // A scaled raw value lands next to its step (900 s * 1/60 is not quite 15 min).
+            if let Some(step) = prop.spec.step {
+                let snapped = min + ((x - min) / step).round() * step;
+                if (snapped - x).abs() < step * 1e-2 {
+                    x = snapped;
+                }
             }
             Some(ParamValue::Number(x))
         }
@@ -277,12 +316,14 @@ fn decode(p: &PropertyRead, reply: &[u8]) -> Option<ParamValue> {
     }
 }
 
-fn reply_matches(p: &PropertyRead, reply: &[u8]) -> bool {
-    p.reply
-        .matches
+fn matches(r: &PropReply, reply: &[u8]) -> bool {
+    r.matches
         .iter()
         .all(|(offset, value)| reply.get(*offset) == Some(value))
-        && reply.len() >= p.value.offset + p.value.len
+}
+
+fn reply_matches(p: &PropertyRead, reply: &[u8]) -> bool {
+    matches(&p.reply, reply) && reply.len() >= p.value.offset + p.value.len
 }
 
 impl Device for PackHidDevice {
@@ -402,17 +443,17 @@ impl Device for PackHidDevice {
 
     fn read_properties(&mut self, ids: &[&str]) -> Result<Vec<(String, ParamValue)>> {
         ensure_open(self.closed, &self.info.id)?;
-        let wanted: Vec<&'static PropertyRead> = self
-            .pack
+        let wanted: Vec<DeviceProperty<'static>> = self
             .properties
             .iter()
             .filter(|p| ids.contains(&p.spec.id.as_str()))
+            .cloned()
             .collect();
         // Properties with an identical request and reply read share one exchange.
-        let mut groups: Vec<Vec<&'static PropertyRead>> = Vec::new();
+        let mut groups: Vec<Vec<DeviceProperty<'static>>> = Vec::new();
         for p in wanted {
             match groups.iter_mut().find(|g| {
-                let q = g[0];
+                let (q, p) = (g[0].def, p.def);
                 q.request == p.request
                     && q.reply.read == p.reply.read
                     && q.reply.len == p.reply.len
@@ -425,7 +466,7 @@ impl Device for PackHidDevice {
         let params: &BTreeMap<String, i64> = &self.spec().params;
         let mut out = Vec::new();
         for group in groups {
-            let first = group[0];
+            let first = group[0].def;
             let mut report_id = first.reply.report_id.unwrap_or(0);
             if let Some(req) = &first.request
                 && let Some(packet) = render::render_request(req, params)?
@@ -452,18 +493,12 @@ impl Device for PackHidDevice {
             }
             let mut reads: Vec<Vec<u8>> = Vec::new();
             for p in group {
-                let mut found = reads.iter().find(|r| reply_matches(p, r)).cloned();
-                while found.is_none() && reads.len() <= p.reply.skip {
-                    let Some(r) = self.read(p.reply.read, p.reply.len, p.reply.timeout, report_id)
-                    else {
-                        break;
-                    };
-                    if reply_matches(p, &r) {
-                        found = Some(r.clone());
-                    }
-                    reads.push(r);
+                let good = |r: &[u8]| reply_matches(p.def, r);
+                let mut found = reads.iter().find(|r| good(r)).cloned();
+                if found.is_none() {
+                    found = self.read_reply(&p.def.reply, report_id, &mut reads, &good);
                 }
-                match found.as_deref().and_then(|r| decode(p, r)) {
+                match found.as_deref().and_then(|r| decode(&p, r)) {
                     Some(v) => out.push((p.spec.id.clone(), v)),
                     None => tracing::debug!(
                         device_id = %self.info.id,
@@ -478,8 +513,48 @@ impl Device for PackHidDevice {
         Ok(out)
     }
 
+    fn write_properties(&mut self, values: &[(String, ParamValue)]) -> Result<()> {
+        ensure_open(self.closed, &self.info.id)?;
+        let params: &BTreeMap<String, i64> = &self.spec().params;
+        // Render everything first, so a bad value sends nothing.
+        let mut writes = Vec::with_capacity(values.len());
+        for (id, value) in values {
+            let p = self
+                .properties
+                .iter()
+                .find(|p| p.spec.id == *id)
+                .ok_or_else(|| {
+                    Error::not_found(format!("device '{}' has no property '{id}'", self.info.id))
+                })?;
+            writes.push((p.def, render::render_write(p.def, params, value)?));
+        }
+        for (def, packets) in writes {
+            for packet in packets {
+                self.send(&packet)?;
+                let Some(reply) = def.write.as_ref().and_then(|w| w.reply.as_ref()) else {
+                    continue;
+                };
+                let report_id = reply
+                    .report_id
+                    .unwrap_or_else(|| packet.bytes.first().copied().unwrap_or(0));
+                let confirmed =
+                    self.read_reply(reply, report_id, &mut Vec::new(), &|r| matches(reply, r));
+                if confirmed.is_none() {
+                    return Err(Error::device_io(format!(
+                        "device '{}' did not confirm the new value of '{}'",
+                        self.info.id, def.spec.id
+                    ))
+                    .with_hint(
+                        "It may be asleep, switched off or out of range. Wake it and try again.",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn property_poll_interval(&self) -> Option<Duration> {
-        (!self.pack.properties.is_empty()).then_some(PROPERTY_POLL)
+        (!self.properties.is_empty()).then_some(PROPERTY_POLL)
     }
 
     fn close(&mut self) -> Result<()> {

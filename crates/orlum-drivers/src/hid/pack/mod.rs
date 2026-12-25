@@ -27,14 +27,14 @@ use sha2::Digest as _;
 
 use orlum_core::hex;
 use orlum_core::{
-    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, PropertySpec,
-    Result, Rgb,
+    ChannelOrder, DeviceId, DeviceInfo, DeviceKind, Direction, Error, ModeSettings, ParamValue,
+    PropertySpec, Result, Rgb,
 };
 
 pub use self::guard::{Declared, check_candidate, check_declared};
 
 use self::expr::{Checksum, Expr, Token};
-use self::schema::{CommitScope, InterfaceDef, PackStatus, ReadKind, ScopeKind, WriteKind};
+use self::schema::{CommitScope, InterfaceDef, Limit, PackStatus, ReadKind, ScopeKind, WriteKind};
 use super::{HidCandidate, HidInterface};
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Stability};
@@ -146,6 +146,8 @@ pub struct PropReply {
     pub matches: Vec<(usize, u8)>,
     /// Non-matching reports read and dropped before giving up.
     pub skip: usize,
+    /// Pause before each further read.
+    pub wait: Duration,
     pub report_id: Option<u8>,
 }
 
@@ -159,8 +161,8 @@ pub struct ValueDecode {
     pub shift: u32,
     pub mul: f64,
     pub add: f64,
-    pub min: Option<f64>,
-    pub max: Option<f64>,
+    pub min: Option<Limit>,
+    pub max: Option<Limit>,
 }
 
 /// What the raw value means.
@@ -172,14 +174,83 @@ pub enum Decode {
     Enum(BTreeMap<i64, String>),
 }
 
-/// A read-only property.
+/// How a property is written.
+#[derive(Debug, Clone)]
+pub struct PropertyWrite {
+    pub packets: Vec<Template>,
+    /// Read after each packet; nothing that matches means the write failed.
+    pub reply: Option<PropReply>,
+}
+
+/// A property of a pack.
 #[derive(Debug, Clone)]
 pub struct PropertyRead {
+    /// The descriptor before device parameters are applied (see [`PropertyRead::resolve`]).
     pub spec: PropertySpec,
+    /// The property exists only on devices where this is not 0.
+    pub when: Option<Expr>,
+    pub step: Option<Limit>,
+    pub write: Option<PropertyWrite>,
     pub request: Option<Template>,
     pub reply: PropReply,
     pub value: ValueDecode,
     pub decode: Decode,
+}
+
+/// A property as one device has it: its own range, and only if it has the property at all.
+#[derive(Debug, Clone)]
+pub(crate) struct DeviceProperty<'a> {
+    pub def: &'a PropertyRead,
+    pub spec: PropertySpec,
+}
+
+impl PropertyRead {
+    /// Apply a device's parameters. `None` when the device does not have the property.
+    pub(crate) fn resolve(
+        &self,
+        params: &BTreeMap<String, i64>,
+    ) -> Result<Option<DeviceProperty<'_>>> {
+        let lookup = |n: &str| params.get(n).copied();
+        let request_when = self.request.as_ref().and_then(|r| r.when.as_ref());
+        for when in [self.when.as_ref(), request_when].into_iter().flatten() {
+            if when.eval(&lookup)? == 0 {
+                return Ok(None);
+            }
+        }
+        let limit = |l: &Option<Limit>| match l {
+            None => Ok(None),
+            Some(Limit::Number(v)) => Ok(Some(*v)),
+            Some(Limit::Param(name)) => lookup(name)
+                .map(|v| Some(v as f64))
+                .ok_or_else(|| Error::invalid_params(format!("unknown parameter '{name}'"))),
+        };
+        let mut spec = self.spec.clone();
+        spec.min = limit(&self.value.min)?.or(spec.min);
+        spec.max = limit(&self.value.max)?.or(spec.max);
+        spec.step = limit(&self.step)?;
+        spec.check()?;
+        Ok(Some(DeviceProperty { def: self, spec }))
+    }
+
+    /// The raw wire value of `value`, the inverse of decoding.
+    pub(crate) fn encode(&self, value: &ParamValue) -> Option<i64> {
+        match (&self.decode, value) {
+            (Decode::Number, ParamValue::Number(v)) => {
+                let raw = ((v - self.value.add) / self.value.mul).round();
+                let max = if self.value.len == 1 { 255.0 } else { 65535.0 };
+                (0.0..=max).contains(&raw).then_some(raw as i64)
+            }
+            (Decode::Bool(true_values), ParamValue::Bool(on)) => Some(if *on {
+                true_values.first().copied().unwrap_or(1)
+            } else {
+                0
+            }),
+            (Decode::Enum(map), ParamValue::Enum(s)) => {
+                map.iter().find(|(_, v)| *v == s).map(|(k, _)| *k)
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Zone shape and size.
@@ -273,6 +344,8 @@ pub enum ExampleKind {
         index: usize,
         settings: ModeSettings,
     },
+    /// Writing `value` to the property at `index` in [`Pack::properties`].
+    Property { index: usize, value: ParamValue },
 }
 
 /// One expected packet: the bytes, and whether the rest of the packet must be padding.
@@ -314,6 +387,14 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// The properties device `dev` has, with its own ranges.
+    pub(crate) fn device_properties(&self, dev: &PackDevice) -> Result<Vec<DeviceProperty<'_>>> {
+        self.properties
+            .iter()
+            .filter_map(|p| p.resolve(&dev.params).transpose())
+            .collect()
+    }
+
     /// Driver stability: user packs are always experimental.
     pub fn stability(&self) -> Stability {
         if !self.user && self.status == PackStatus::Verified {
