@@ -26,9 +26,25 @@ declares a feature report of the pack's length, and the first one when none is k
 - **THEN** a Razer pack with `interface = { number = 3 }` opens the second one
 
 ### Requirement: Razer packs match OpenRazer
-Every writable property of a `razer_*` pack and the lighting frame of every Razer keyboard with a
-key matrix SHALL be compared in the tests with a recording of what OpenRazer sends.
+Every writable property of a `razer_*` pack, the lighting frame of every Razer keyboard with a
+key matrix and the lights of the mice in the recording SHALL be compared in the tests with a recording of what OpenRazer sends.
 
 #### Scenario: Setting without a recording
 - **WHEN** a writable property is added to a Razer device and is not in the recording
 - **THEN** the pack tests fail
+
+### Requirement: LED names in a matrix zone
+A matrix zone MAY name its LEDs with `led_names`. The number of names SHALL equal the number of
+LEDs in the zone, and the names SHALL be reported with the LEDs.
+
+#### Scenario: Mouse with a logo and a wheel
+- **WHEN** a zone of 2 LEDs has `led_names = ["Wheel", "Logo"]`
+- **THEN** the device reports those two names
+
+### Requirement: Device without lights in a pack with lights
+A device with `zones = []` SHALL have no zones, no direct control and no effects, and SHALL have at
+least one property.
+
+#### Scenario: Settings only
+- **WHEN** a mouse with `zones = []` is found by a pack that has a `[direct]` table
+- **THEN** its settings can be changed and a colour is refused as `unsupported`

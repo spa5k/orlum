@@ -75,10 +75,10 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | `nzxt_kraken_x3` | NZXT | experimental | 2 | per-LED colours; readings and settings: `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
 | `nzxt_kraken_z3` | NZXT | experimental | 1 | per-LED colours; readings and settings: `fans.fan_duty`, `fans.fan_speed`, `fans.pump_duty`, `fans.pump_speed`, `sensors.liquid_temperature` | `docs/protocols/nzxt.md` |
 | `nzxt_rgb_controller` | NZXT | experimental | 2 | per-LED colours | `docs/protocols/nzxt.md` |
-| `razer_chroma_ext` | Razer | experimental | 107 | per-LED colours; hardware modes; readings and settings: `battery.charging`, `battery.level`, `keys.switch_mode`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
-| `razer_chroma_onerow` | Razer | experimental | 7 | per-LED colours; readings and settings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
+| `razer_chroma_ext` | Razer | experimental | 130 | per-LED colours; hardware modes; readings and settings: `battery.charging`, `battery.level`, `keys.switch_mode`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
+| `razer_chroma_onerow` | Razer | experimental | 8 | per-LED colours; readings and settings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
 | `razer_chroma_std` | Razer | experimental | 49 | per-LED colours; readings and settings: `pointer.dpi`, `pointer.polling_rate_hz` | `docs/protocols/razer.md` |
-| `razer_mouse` | Razer | experimental | 77 | readings and settings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.wheel_acceleration`, `pointer.wheel_mode`, `pointer.wheel_smart_reel`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
+| `razer_mouse` | Razer | experimental | 53 | per-LED colours; readings and settings: `battery.charging`, `battery.level`, `pointer.dpi`, `pointer.polling_rate_hz`, `power.auto_off_minutes`, `power.low_battery_percent` | `docs/protocols/razer.md` |
 | `roccat_burst_kone_pro` | Roccat | experimental | 3 | per-LED colours | `docs/protocols/roccat.md` |
 | `roccat_burst_pro_air` | Roccat | experimental | 1 | per-LED colours | `docs/protocols/roccat.md` |
 | `roccat_horde_aimo` | Roccat | experimental | 1 | per-LED colours | `docs/protocols/roccat.md` |
@@ -638,18 +638,26 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Device | Kind | VID:PID |
 | --- | --- | --- |
 | Lian Li O11 Dynamic - Razer Edition | led_strip | `1532:0f13` |
+| Razer Abyssus Elite (D.Va Edition) | mouse | `1532:006a` |
+| Razer Abyssus Essential | mouse | `1532:006b` |
 | Razer Base Station Chroma | other | `1532:0f08` |
 | Razer Base Station V2 Chroma | other | `1532:0f20` |
 | Razer Basilisk | mouse | `1532:0064` |
 | Razer Basilisk Essential | mouse | `1532:0065` |
+| Razer Basilisk Mobile (Receiver) | mouse | `1532:00d4` |
+| Razer Basilisk Mobile (Wired) | mouse | `1532:00d3` |
 | Razer Basilisk Ultimate | mouse | `1532:0086` |
 | Razer Basilisk Ultimate (Wireless) | mouse | `1532:0088` |
 | Razer Basilisk V2 | mouse | `1532:0085` |
 | Razer Basilisk V3 | mouse | `1532:0099` |
+| Razer Basilisk V3 35K | mouse | `1532:00cb` |
 | Razer Basilisk V3 Pro (Wired) | mouse | `1532:00aa` |
 | Razer Basilisk V3 Pro (Wireless) | mouse | `1532:00ab` |
 | Razer Basilisk V3 Pro 35K (Wired) | mouse | `1532:00cc` |
 | Razer Basilisk V3 Pro 35K (Wireless) | mouse | `1532:00cd` |
+| Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired) | mouse | `1532:00d6` |
+| Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless) | mouse | `1532:00d7` |
+| Razer Basilisk V3 X HyperSpeed | mouse | `1532:00b9` |
 | Razer Basilisk V4 Pro (Wired) | mouse | `1532:00e2` |
 | Razer Basilisk V4 Pro (Wireless) | mouse | `1532:00e3` |
 | Razer BlackWidow 2019 | keyboard | `1532:0241` |
@@ -674,14 +682,22 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer BlackWidow V4 X | keyboard | `1532:0293` |
 | Razer Chroma HDK | led_strip | `1532:0f09` |
 | Razer Chroma PC Case Lighting Kit | led_strip | `1532:0f0e` |
+| Razer Cobra | mouse | `1532:00a3` |
+| Razer Cobra Pro (Wired) | mouse | `1532:00af` |
+| Razer Cobra Pro (Wireless) | mouse | `1532:00b0` |
 | Razer Core X | other | `1532:0f1a` |
 | Razer Cynosa Chroma | keyboard | `1532:022a` |
 | Razer Cynosa Chroma Pro | keyboard | `1532:022c` |
 | Razer Cynosa V2 | keyboard | `1532:025e` |
 | Razer DeathAdder Elite | mouse | `1532:005c` |
-| Razer DeathAdder V2 (Wired) | mouse | `1532:007c` |
-| Razer DeathAdder V2 (Wireless) | mouse | `1532:007d` |
+| Razer DeathAdder Essential | mouse | `1532:006e` |
+| Razer DeathAdder Essential (2021) | mouse | `1532:0098` |
+| Razer DeathAdder Essential (White Edition) | mouse | `1532:0071` |
+| Razer DeathAdder V2 | mouse | `1532:0084` |
+| Razer DeathAdder V2 Lite | mouse | `1532:00a1` |
 | Razer DeathAdder V2 Mini | mouse | `1532:008c` |
+| Razer DeathAdder V2 Pro (Wired) | mouse | `1532:007c` |
+| Razer DeathAdder V2 Pro (Wireless) | mouse | `1532:007d` |
 | Razer DeathStalker V2 | keyboard | `1532:0295` |
 | Razer DeathStalker V2 Pro (Wired) | keyboard | `1532:0292` |
 | Razer DeathStalker V2 Pro (Wireless) | keyboard | `1532:0290` |
@@ -719,6 +735,8 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer Leviathan V2 X | speaker | `1532:054a` |
 | Razer Mamba Elite | mouse | `1532:006c` |
 | Razer Mamba Hyperflux (Wired) | mouse | `1532:0069` |
+| Razer Mamba Wireless (Receiver) | mouse | `1532:0072` |
+| Razer Mamba Wireless (Wired) | mouse | `1532:0073` |
 | Razer Mouse Bungee V3 Chroma | other | `1532:0f1d` |
 | Razer Mouse Dock Chroma | other | `1532:007e` |
 | Razer Mouse Dock V2 Pro | other | `1532:00f1` |
@@ -726,11 +744,15 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer Naga Left Handed | mouse | `1532:008d` |
 | Razer Naga Pro (Wired) | mouse | `1532:008f` |
 | Razer Naga Pro (Wireless) | mouse | `1532:0090` |
+| Razer Naga Trinity | mouse | `1532:0067` |
+| Razer Naga V2 Pro (Wired) | mouse | `1532:00a7` |
+| Razer Naga V2 Pro (Wireless) | mouse | `1532:00a8` |
+| Razer Naga X | mouse | `1532:0096` |
 | Razer Nommo Chroma | speaker | `1532:0517` |
 | Razer Nommo Pro | speaker | `1532:0518` |
 | Razer Ornata | keyboard | `1532:021f` |
 | Razer Ornata Chroma | keyboard | `1532:021e` |
-| Razer Ornata Chroma V2 | keyboard | `1532:025d` |
+| Razer Ornata V2 | keyboard | `1532:025d` |
 | Razer Ornata V3 | keyboard | `1532:028f` |
 | Razer Ornata V3 Rev2 | keyboard | `1532:02a1` |
 | Razer Ornata V3 TKL | keyboard | `1532:02a3` |
@@ -741,6 +763,7 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer Tartarus Pro | keyboard | `1532:0244` |
 | Razer Tartarus V2 | keyboard | `1532:022b` |
 | Razer Viper | mouse | `1532:0078` |
+| Razer Viper 8KHz | mouse | `1532:0091` |
 | Razer Viper Mini | mouse | `1532:008a` |
 | Razer Viper Ultimate (Wired) | mouse | `1532:007a` |
 | Razer Viper Ultimate (Wireless) | mouse | `1532:007b` |
@@ -756,6 +779,7 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer Mamba 2015 (Wired) | mouse | `1532:0044` |
 | Razer Mamba 2015 (Wireless) | mouse | `1532:0045` |
 | Razer Mamba Tournament Edition | mouse | `1532:0046` |
+| Razer Naga Chroma | mouse | `1532:0053` |
 
 ### Razer Chroma (standard matrix) (`razer_chroma_std`, experimental)
 
@@ -811,61 +835,38 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer Core | other | `1532:0215` |
 | Razer Naga Hex V2 | mouse | `1532:0050` |
 
-### Razer mice (settings) (`razer_mouse`, experimental)
+### Razer mice (`razer_mouse`, experimental)
 
 | Device | Kind | VID:PID |
 | --- | --- | --- |
 | Razer Abyssus 2000 | mouse | `1532:005e` |
-| Razer Abyssus Elite (D.Va Edition) | mouse | `1532:006a` |
-| Razer Abyssus Essential | mouse | `1532:006b` |
 | Razer Abyssus V2 | mouse | `1532:005b` |
 | Razer Atheris (Receiver) | mouse | `1532:0062` |
-| Razer Basilisk Mobile (Receiver) | mouse | `1532:00d4` |
-| Razer Basilisk Mobile (Wired) | mouse | `1532:00d3` |
-| Razer Basilisk V3 35K | mouse | `1532:00cb` |
-| Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired) | mouse | `1532:00d6` |
-| Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless) | mouse | `1532:00d7` |
-| Razer Basilisk V3 X HyperSpeed | mouse | `1532:00b9` |
 | Razer Basilisk X HyperSpeed | mouse | `1532:0083` |
-| Razer Cobra | mouse | `1532:00a3` |
 | Razer Cobra HyperSpeed | mouse | `1532:00da` |
 | Razer Cobra HyperSpeed Receiver | mouse | `1532:00db` |
-| Razer Cobra Pro (Wired) | mouse | `1532:00af` |
-| Razer Cobra Pro (Wireless) | mouse | `1532:00b0` |
 | Razer DeathAdder 2000 | mouse | `1532:004f` |
 | Razer DeathAdder 2000 | mouse | `1532:005f` |
 | Razer DeathAdder 3500 | mouse | `1532:0054` |
 | Razer DeathAdder Chroma | mouse | `1532:0043` |
-| Razer DeathAdder Essential | mouse | `1532:006e` |
-| Razer DeathAdder Essential (2021) | mouse | `1532:0098` |
-| Razer DeathAdder Essential (White Edition) | mouse | `1532:0071` |
-| Razer DeathAdder V2 | mouse | `1532:0084` |
-| Razer DeathAdder V2 Lite | mouse | `1532:00a1` |
 | Razer DeathAdder V2 X HyperSpeed | mouse | `1532:009c` |
 | Razer DeathAdder V3 | mouse | `1532:00b2` |
 | Razer DeathAdder V3 HyperSpeed (Wired) | mouse | `1532:00c4` |
 | Razer DeathAdder V3 HyperSpeed (Wireless) | mouse | `1532:00c5` |
 | Razer DeathAdder V3 Pro (Wired) | mouse | `1532:00b6` |
-| Razer DeathAdder V3 Pro (Wired) | mouse | `1532:00c2` |
 | Razer DeathAdder V3 Pro (Wireless) | mouse | `1532:00b7` |
-| Razer DeathAdder V3 Pro (Wireless) | mouse | `1532:00c3` |
+| Razer DeathAdder V3 Pro HyperPolling (Wired) | mouse | `1532:00c2` |
+| Razer DeathAdder V3 Pro HyperPolling (Wireless) | mouse | `1532:00c3` |
 | Razer DeathAdder V4 Pro (Wired) | mouse | `1532:00be` |
 | Razer DeathAdder V4 Pro (Wireless) | mouse | `1532:00bf` |
 | Razer HyperPolling Wireless Dongle | mouse | `1532:00b3` |
 | Razer Imperator 2012 | mouse | `1532:002f` |
 | Razer Mamba 2012 (Wired) | mouse | `1532:0024` |
 | Razer Mamba 2012 (Wireless) | mouse | `1532:0025` |
-| Razer Mamba Wireless (Receiver) | mouse | `1532:0072` |
-| Razer Mamba Wireless (Wired) | mouse | `1532:0073` |
 | Razer Naga 2014 | mouse | `1532:0040` |
-| Razer Naga Chroma | mouse | `1532:0053` |
 | Razer Naga Epic Chroma (Wired) | mouse | `1532:003e` |
 | Razer Naga Epic Chroma (Wireless) | mouse | `1532:003f` |
-| Razer Naga Trinity | mouse | `1532:0067` |
 | Razer Naga V2 HyperSpeed (Receiver) | mouse | `1532:00b4` |
-| Razer Naga V2 Pro (Wired) | mouse | `1532:00a7` |
-| Razer Naga V2 Pro (Wireless) | mouse | `1532:00a8` |
-| Razer Naga X | mouse | `1532:0096` |
 | Razer Orochi (Wired) | mouse | `1532:0048` |
 | Razer Orochi 2013 | mouse | `1532:0039` |
 | Razer Orochi V2 (2026) (Receiver) | mouse | `1532:00e0` |
@@ -880,7 +881,6 @@ marked as experimental; switch it off with `orlum driver disable <driver>` (see
 | Razer Pro Click V2 Vertical Edition (Wired) | mouse | `1532:00c7` |
 | Razer Pro Click V2 Vertical Edition (Wireless) | mouse | `1532:00c8` |
 | Razer Taipan | mouse | `1532:0034` |
-| Razer Viper 8KHz | mouse | `1532:0091` |
 | Razer Viper Mini SE (Wired) | mouse | `1532:009e` |
 | Razer Viper Mini SE (Wireless) | mouse | `1532:009f` |
 | Razer Viper V2 Pro (Wired) | mouse | `1532:00a5` |

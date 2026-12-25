@@ -21,7 +21,8 @@
 # id) and RazerControllerDetect.cpp (Windows interface number, usage page, usage), both
 # SPDX GPL-2.0-or-later, @ fbe93df29f3362c0b9b787700989ee6106deb1b6. A device is listed only
 # when OpenRazer and OpenRGB give the same matrix size and OpenRGB gives a Windows interface
-# (DetectRazerControllers, Windows branch). Devices marked "OpenRGB only" have no OpenRazer
+# (DetectRazerControllers, Windows branch), except the mice at the end of the list, where a
+# comment says which of the two the values come from. Devices marked "OpenRGB only" have no OpenRazer
 # driver; their values all come from OpenRGB. Where the transaction ids differ, the
 # OpenRazer value is used (it is the devices' daily driver on Linux) and the device says so:
 # OpenRazer sends the custom frame of the BlackWidow V3 family with 0x1f and every effect
@@ -75,6 +76,8 @@ tid_low = 0x1f
 tid_low_wr = 0x1f
 scroll = 0
 wait = 10
+rate_8k = 0
+tid_rate2 = 0x1f
 key_rate = 0
 key_rate_8k = 0
 tid_key = 0x1f
@@ -234,7 +237,7 @@ params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1, dpi = 1, d
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
-name = "Razer DeathAdder V2 (Wired)"
+name = "Razer DeathAdder V2 Pro (Wired)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x007c
@@ -243,7 +246,7 @@ params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, dpi = 1, d
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
-name = "Razer DeathAdder V2 (Wireless)"
+name = "Razer DeathAdder V2 Pro (Wireless)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x007d
@@ -524,7 +527,7 @@ params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
-name = "Razer Ornata Chroma V2"
+name = "Razer Ornata V2"
 kind = "keyboard"
 vid = 0x1532
 pid = 0x025d
@@ -1089,6 +1092,237 @@ interface = { number = 2, usage_page = 0x01, usage = 0x02 }
 params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
 zones = [{ name = "Keyboard", rows = 5, cols = 16 }]
 
+# Mice OpenRazer has no frame command for, or a matrix of another size. The LED names are those
+# of OpenRGB.
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Abyssus Elite (D.Va Edition)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006a
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 7200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Abyssus Essential"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006b
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 7200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer Basilisk Mobile (Receiver)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d4
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1, battery = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer Basilisk Mobile (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d3
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1, battery = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+# OpenRazer has 13 columns, OpenRGB these 11 LEDs.
+[[device]]
+name = "Razer Basilisk V3 35K"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00cb
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 35000, rate = 1, scroll = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 11, led_names = ["Logo", "Scroll Wheel", "LED Strip 1", "LED Strip 2", "LED Strip 3", "LED Strip 4", "LED Strip 5", "LED Strip 6", "LED Strip 7", "LED Strip 8", "LED Strip 9"] }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d6
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 12, led_names = ["Scroll Wheel", "LED Strip 1", "LED Strip 2", "LED Strip 3", "LED Strip 4", "LED Strip 5", "LED Strip 6", "LED Strip 7", "LED Strip 8", "LED Strip 9", "LED Strip 10", "LED Strip 11"] }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d7
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 12, led_names = ["Scroll Wheel", "LED Strip 1", "LED Strip 2", "LED Strip 3", "LED Strip 4", "LED Strip 5", "LED Strip 6", "LED Strip 7", "LED Strip 8", "LED Strip 9", "LED Strip 10", "LED Strip 11"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Basilisk V3 X HyperSpeed"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00b9
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1, battery = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Scroll Wheel", rows = 1, cols = 1 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Cobra"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a3
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 8500, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Cobra Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00af
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 11, led_names = ["Logo", "Scroll Wheel", "Underglow 1", "Underglow 2", "Underglow 3", "Underglow 4", "Underglow 5", "Underglow 6", "Underglow 7", "Underglow 8", "Underglow 9"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Cobra Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00b0
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 11, led_names = ["Logo", "Scroll Wheel", "Underglow 1", "Underglow 2", "Underglow 3", "Underglow 4", "Underglow 5", "Underglow 6", "Underglow 7", "Underglow 8", "Underglow 9"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer DeathAdder Essential"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006e
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x05, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Logo", "Scroll Wheel"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one. It uses 0x3f for that.
+[[device]]
+name = "Razer DeathAdder Essential (2021)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0098
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Logo", "Scroll Wheel"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer DeathAdder Essential (White Edition)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0071
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x05, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Logo", "Scroll Wheel"] }]
+
+# OpenRazer has 1 column; OpenRGB these two LEDs, and 0x1f.
+[[device]]
+name = "Razer DeathAdder V2"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0084
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dpi = 1, dpi_max = 20000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Scroll Wheel", "Logo"] }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer DeathAdder V2 Lite"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a1
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x04, dpi = 1, dpi_max = 8500, rate = 1 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRazer has 16 columns, OpenRGB these two LEDs.
+[[device]]
+name = "Razer Mamba Wireless (Receiver)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0072
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, battery = 1, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Scroll Wheel", "Logo"] }]
+
+# OpenRazer has 16 columns, OpenRGB these two LEDs.
+[[device]]
+name = "Razer Mamba Wireless (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0073
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, battery = 1, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Scroll Wheel", "Logo"] }]
+
+# OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Naga Trinity"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0067
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 3, led_names = ["Scroll Wheel", "Logo", "Numpad"] }]
+
+# OpenRazer has 3 LEDs, OpenRGB 2 (logo, numpad).
+[[device]]
+name = "Razer Naga V2 Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a7
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+# OpenRazer has 3 LEDs, OpenRGB 2 (logo, numpad).
+[[device]]
+name = "Razer Naga V2 Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a8
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer Naga X"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0096
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Viper 8KHz"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0091
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 20000, tid_dpi = 0xff, rate_8k = 1, tid_rate2 = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
 [direct]
 order = "rgb"
 scope = "zone"
@@ -1177,6 +1411,21 @@ value = { offset = 9 }
 write = { persistence = "daemon", packets = [
   { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate", 0x00, 0x00, 0x00, 0x01, 0x00, 0x05, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
 ], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "rate_8k"
+type = "enum"
+map = { "64" = "125", "16" = "500", "8" = "1000", "4" = "2000", "2" = "4000", "1" = "8000" }
+labels = { "125" = "125 Hz", "500" = "500 Hz", "1000" = "1000 Hz", "2000" = "2000 Hz", "4000" = "4000 Hz", "8000" = "8000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate_rd", 0x00, 0x00, 0x00, 0x01, 0x00, 0xc0], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0xc0]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x00, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate2", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x40]], skip = 8, wait_ms = "wait" } }
 
 # Seconds on the wire, 60 to 900.
 [[property]]
@@ -1519,4 +1768,24 @@ property = "pointer.polling_rate_hz"
 value = "250"
 expect = [
   "00 00 9f 00 00 00 02 00 40 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 62 00",
+]
+
+# DeathAdder V2 and Viper 8KHz: the packets OpenRazer sends.
+[[example]]
+device = 121
+what = "frame"
+colors = ["#010203", "#010203"]
+expect = [
+  "00 00 3f 00 00 00 47 0f 03 00 00 00 00 01 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4a 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+[[example]]
+device = 129
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "8000"
+expect = [
+  "00 00 1f 00 00 00 02 00 40 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 43 00",
+  "00 00 ff 00 00 00 02 00 40 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 42 00",
 ]

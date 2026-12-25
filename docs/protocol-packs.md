@@ -185,11 +185,13 @@ may appear only once in a pack.
 | `name` | string | Unique within the device. |
 | `leds` | int | A linear zone, 1..=2048 LEDs. |
 | `rows`, `cols` | int | A matrix zone (instead of `leds`), at most 2048 LEDs in all. |
+| `led_names` | array | Optional, matrix zones only: the name of each LED, in LED order (default `<zone> R1C1` and so on). |
 | `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`orlum zone resize`). |
 | `params` | table | Zone variables, visible to templates when `direct.scope = "zone"`. |
 | `wire` | array | Optional wire id of each LED, in LED order (see [Wire tables](#wire-tables)). Integers and `"a..=b"` ranges, ids 0..=4095, each used once; as many ids as the zone has LEDs; not on resizable zones. |
 
-Every device of a pack with `[direct]` or `[[mode]]` needs at least one zone. A pack with only
+Every device of a pack with `[direct]` or `[[mode]]` needs at least one zone, or `zones = []`
+when the pack has `[[property]]` entries and this device has settings but no lights. A pack with only
 `[[property]]` entries may have none: its devices have no lights and show readings only. LEDs are numbered from 0 across the zones of a device,
 in order; matrix zones are row-major.
 

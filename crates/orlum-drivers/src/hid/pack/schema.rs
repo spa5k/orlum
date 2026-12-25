@@ -112,6 +112,9 @@ pub(crate) struct ZoneDef {
     /// Wire ids of the zone's LEDs, in LED order: integers or `"a..=b"` ranges.
     #[serde(default)]
     pub wire: Option<Vec<TokenDef>>,
+    /// Names of a matrix zone's LEDs, in LED order.
+    #[serde(default)]
+    pub led_names: Option<Vec<String>>,
 }
 
 /// Report type a packet is sent as.
