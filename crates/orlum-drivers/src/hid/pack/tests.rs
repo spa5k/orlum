@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use orlum_core::{DeviceId, ErrorCode, ModeSettings, ParamValue, Rgb};
 
-use super::device::{DeviceMeta, PackHidDevice};
+use super::device::{DeviceMeta, PackHidDevice, device_info};
 use super::render::{self, Layout};
 use super::*;
 use crate::test_util::{Shared, candidate};
@@ -1252,6 +1252,328 @@ fn properties_read_with_match_skip_and_shared_exchange() {
     );
 }
 
+const WRITE_PACK: &str = r#"
+[params]
+dpi = 0
+dpi_max = 0
+idle = 0
+
+[[device]]
+name = "Mouse"
+kind = "mouse"
+vid = 0x1234
+pid = 0x0004
+params = { dpi = 1, dpi_max = 26000 }
+
+[[device]]
+name = "Wireless mouse"
+kind = "mouse"
+vid = 0x1234
+pid = 0x0005
+params = { dpi = 2, dpi_max = 6400, idle = 1 }
+
+[[property]]
+id = "pointer.dpi"
+when = "dpi & 1"
+unit = "dpi"
+step = 50
+request = { write = "feature", len = 8, data = [0x00, 0x85] }
+reply = { read = "feature", len = 8, match = [[1, 0x02]], skip = 2, wait_ms = 1 }
+value = { offset = 2, len = 2, endian = "be", min = 100, max = "dpi_max" }
+write = { persistence = "device", packets = [{ write = "feature", len = 8, data = [0x00, 0x05, "u16be(value)", "u16be(value)"] }], reply = { read = "feature", len = 8, match = [[1, 0x02]], skip = 2 } }
+
+[[property]]
+id = "pointer.dpi"
+when = "dpi & 2"
+unit = "dpi"
+step = 100
+reply = { read = "feature", len = 8 }
+value = { offset = 2, mul = 100, min = 100, max = "dpi_max" }
+write = { persistence = "daemon", packets = [{ len = 8, data = [0x00, 0x06, "value"] }] }
+
+[[property]]
+id = "power.auto_off_minutes"
+when = "idle"
+unit = "minutes"
+step = 1
+reply = { read = "feature", len = 8 }
+value = { offset = 2, len = 2, endian = "be", mul = 0.0166666667, min = 1, max = 15 }
+write = { persistence = "device", packets = [{ len = 8, data = [0x00, 0x07, "u16be(value)"] }] }
+
+[[example]]
+what = "property"
+property = "pointer.dpi"
+value = 1600
+expect = ["00 05 06 40 06 40 .."]
+
+[[example]]
+device = 1
+what = "property"
+property = "power.auto_off_minutes"
+value = 15
+expect = ["00 07 03 84 .."]
+"#;
+
+fn write_pack() -> &'static Pack {
+    leak(load(&format!("{HEAD}{WRITE_PACK}")))
+}
+
+fn open_device(pack: &'static Pack, dev: usize, reads: Vec<Vec<u8>>) -> (PackHidDevice, Handle) {
+    let handle: Handle = Arc::new(Mutex::new(RecordingTransport::with_reads(reads)));
+    let dev =
+        PackHidDevice::new(pack, dev, meta(), Box::new(Shared(handle.clone()))).expect("device");
+    (dev, handle)
+}
+
+#[test]
+fn each_device_gets_its_own_properties_and_ranges() {
+    let pack = write_pack();
+    assert!(check_examples(pack).is_empty());
+    let (wired, _) = open_device(pack, 0, Vec::new());
+    let props = wired.properties();
+    assert_eq!(props.len(), 1, "no idle time on the wired mouse");
+    assert_eq!((props[0].max, props[0].step), (Some(26000.0), Some(50.0)));
+    assert!(props[0].is_writable() && !props[0].volatile);
+    let (wireless, _) = open_device(pack, 1, Vec::new());
+    let props = wireless.properties();
+    assert_eq!(props[0].max, Some(6400.0));
+    assert_eq!(
+        props[0].persistence,
+        orlum_core::PropertyPersistence::Daemon
+    );
+    assert_eq!(props[1].id, "power.auto_off_minutes");
+}
+
+#[test]
+fn a_property_write_is_confirmed_by_the_device() {
+    let dpi = |v: f64| [("pointer.dpi".to_owned(), ParamValue::Number(v))];
+    let busy = vec![0x00, 0x01, 0, 0, 0, 0, 0, 0];
+    let done = vec![0x00, 0x02, 0x06, 0x40, 0, 0, 0, 0];
+    let (mut dev, h) = open_device(write_pack(), 0, vec![busy.clone(), done.clone(), done]);
+    dev.write_properties(&dpi(1600.0)).expect("write");
+    assert_eq!(
+        writes(&take(&h)),
+        [vec![0x00, 0x05, 0x06, 0x40, 0x06, 0x40, 0, 0]]
+    );
+    let values = dev.read_properties(&["pointer.dpi"]).expect("read");
+    assert_eq!(values[0].1, ParamValue::Number(1600.0));
+
+    // A mouse that never says "done" (asleep) is an error, not a silent success.
+    let (mut dev, _h) = open_device(write_pack(), 0, vec![busy.clone(), busy.clone(), busy]);
+    let e = dev.write_properties(&dpi(1600.0)).expect_err("asleep");
+    assert_eq!(e.code(), ErrorCode::DeviceIo);
+    // An unknown property sends nothing.
+    let (mut dev, h) = open_device(write_pack(), 0, Vec::new());
+    assert!(
+        dev.write_properties(&[("battery.level".to_owned(), ParamValue::Number(1.0))])
+            .is_err()
+    );
+    assert!(writes(&take(&h)).is_empty());
+}
+
+#[test]
+fn scaled_values_land_on_their_step() {
+    let reads = vec![vec![0x00, 0x00, 0x03, 0x84, 0, 0, 0, 0]];
+    let (mut dev, _h) = open_device(write_pack(), 1, reads);
+    let values = dev
+        .read_properties(&["power.auto_off_minutes"])
+        .expect("read");
+    assert_eq!(values[0].1, ParamValue::Number(15.0));
+}
+
+#[test]
+fn write_rules() {
+    let text = format!("{HEAD}{WRITE_PACK}");
+    // A pack from a file cannot change settings.
+    let e = parse("user.toml", &text, true).expect_err("user pack");
+    assert_eq!(e.field.as_deref(), Some("property[0].write"));
+    // Two properties with one id on one device.
+    let e = reject(&text.replace("when = \"dpi & 2\"", "when = \"dpi\""));
+    assert_eq!(e.field.as_deref(), Some("property[1].id"));
+    // A limit that names no parameter.
+    let e = reject(&text.replace(
+        "max = \"dpi_max\" }\nwrite = { persistence = \"device\"",
+        "max = \"nope\" }\nwrite = { persistence = \"device\"",
+    ));
+    assert_eq!(e.field.as_deref(), Some("property[0] (device[0])"));
+    // An example outside the range.
+    let e = reject(&text.replace("value = 1600", "value = 26050"));
+    assert_eq!(e.field.as_deref(), Some("example[0].value"));
+}
+
+#[test]
+fn every_writable_embedded_property_has_an_example() {
+    for pack in embedded() {
+        for (i, p) in pack.properties.iter().enumerate() {
+            let shown = pack
+                .examples
+                .iter()
+                .any(|e| matches!(&e.kind, ExampleKind::Property { index, .. } if *index == i));
+            assert!(
+                p.write.is_none() || shown,
+                "{}: property[{i}] '{}' is writable but has no example",
+                pack.id,
+                p.spec.id
+            );
+        }
+    }
+}
+
+/// A report from the recordings (`hex:crc`) as it goes out on Windows: report id, 90 bytes with
+/// the crc in the last but one.
+fn razer_report(word: &str) -> Vec<u8> {
+    let (body, crc) = word.split_once(':').expect("crc");
+    let bytes = |h: &str| -> Vec<u8> {
+        let digit = |c: u8| u8::try_from(char::from(c).to_digit(16).expect("hex")).expect("digit");
+        let (pairs, _) = h.as_bytes().as_chunks::<2>();
+        pairs
+            .iter()
+            .map(|[hi, lo]| digit(*hi) << 4 | digit(*lo))
+            .collect()
+    };
+    let mut report = vec![0u8; 91];
+    let body = bytes(body);
+    report[1..=body.len()].copy_from_slice(&body);
+    report[89] = bytes(crc)[0];
+    report
+}
+
+fn razer_device(pid: u16) -> (&'static Pack, &'static PackDevice) {
+    embedded()
+        .iter()
+        .find_map(|p| {
+            let device = p.devices.iter().find(|d| d.vid == 0x1532 && d.pid == pid)?;
+            Some((p, device))
+        })
+        .unwrap_or_else(|| panic!("{pid:04x} is in no pack"))
+}
+
+#[test]
+fn razer_keyboard_frames_match_openrazer() {
+    let table = include_str!("testdata/razer_frames.txt");
+    let mut checked = 0;
+    for row in table.lines().filter(|l| !l.starts_with('#')) {
+        let mut words = row.split_whitespace();
+        let pid = u16::from_str_radix(words.next().expect("pid"), 16).expect("pid");
+        let (pack, device) = razer_device(pid);
+        let colors = vec![Rgb::new(1, 2, 3); device.default_led_count()];
+        let layout = Layout::default_for(device);
+        let sent: Vec<Vec<u8>> = render::render_frame(
+            pack.direct.as_ref().expect("direct"),
+            &layout,
+            &colors,
+            None,
+        )
+        .expect("render")
+        .into_iter()
+        .map(|p| p.bytes)
+        .collect();
+        let third_row = razer_report(words.next().expect("row"));
+        assert_eq!(sent.get(2), Some(&third_row), "{}", device.name);
+        let show = razer_report(words.next().expect("show"));
+        assert_eq!(sent.last(), Some(&show), "{}", device.name);
+        checked += 1;
+    }
+    assert!(checked > 90, "{checked} keyboards");
+}
+
+/// The lights of the Razer mice, set to one colour.
+#[test]
+fn razer_mouse_lights_match_openrazer() {
+    let table = include_str!("testdata/razer_mouse_lights.txt");
+    let mut checked = 0;
+    for row in table.lines().filter(|l| !l.starts_with('#')) {
+        let mut words = row.split_whitespace();
+        let pid = u16::from_str_radix(words.next().expect("pid"), 16).expect("pid");
+        let expected: Vec<Vec<u8>> = words.map(razer_report).collect();
+        let (pack, device) = razer_device(pid);
+        let colors = vec![Rgb::new(1, 2, 3); device.default_led_count()];
+        let sent: Vec<Vec<u8>> = render::render_frame(
+            pack.direct.as_ref().expect("direct"),
+            &Layout::default_for(device),
+            &colors,
+            None,
+        )
+        .expect("render")
+        .into_iter()
+        .map(|p| p.bytes)
+        .collect();
+        // For the mice with a "static" frame only the colours are recorded.
+        assert_eq!(sent.get(..expected.len()), Some(&expected[..]), "{pid:04x}");
+        assert!(sent.len() - expected.len() <= 1, "{pid:04x}");
+        checked += 1;
+    }
+    assert!(checked >= 25, "{checked} mice");
+}
+
+#[test]
+fn device_without_zones_in_a_pack_with_lights() {
+    let (pack, device) = razer_device(0x00c0);
+    assert!(pack.direct.is_some() && device.zones.is_empty());
+    let meta = DeviceMeta {
+        id: "hid:1532:00c0:test".parse().expect("id"),
+        location: "test".to_owned(),
+        serial: None,
+    };
+    let info = device_info(pack, device, &meta).expect("info");
+    assert!(info.modes.is_empty() && !info.caps.direct && !info.caps.per_led);
+    assert!(!info.properties.is_empty());
+    // Lights are never left out by mistake: `zones = []` has to be written down.
+    let lights = "[direct]\n[[direct.packet]]\nlen = 4\ndata = [0x01, \"r\", \"g\", \"b\"]\n";
+    let zones = "zones = [{ name = \"Logo\", leds = 1 }]\n";
+    let text = format!("{HEAD}{PROP_PACK}{lights}");
+    let pack = load(&text.replace(zones, "zones = []\n"));
+    assert!(pack.devices.iter().all(|d| d.zones.is_empty()));
+    assert_eq!(
+        reject(&text.replace(zones, "")).field.as_deref(),
+        Some("device[0].zones")
+    );
+}
+
+/// Every setting of every Razer mouse is sent byte for byte as OpenRazer sends it.
+#[test]
+fn razer_settings_match_openrazer() {
+    let table = include_str!("testdata/razer_settings.txt");
+    let mut checked = BTreeSet::new();
+    for row in table.lines().filter(|l| !l.starts_with('#')) {
+        let mut words = row.split_whitespace();
+        let (Some(pid), Some(id), Some(value)) = (words.next(), words.next(), words.next()) else {
+            panic!("bad row: {row}");
+        };
+        let expected: Vec<Vec<u8>> = words.map(razer_report).collect();
+        let pid = u16::from_str_radix(pid, 16).expect("pid");
+        let (pack, device) = razer_device(pid);
+        let props = pack.device_properties(device).expect("properties");
+        let prop = props
+            .iter()
+            .find(|p| p.spec.id == id)
+            .unwrap_or_else(|| panic!("{pid:04x} has no {id}"));
+        let value = prop.spec.parse_value(value).expect("value");
+        let value = prop.spec.validate(&value).expect("accepted value");
+        let sent: Vec<Vec<u8>> = render::render_write(prop.def, &device.params, &value)
+            .expect("render")
+            .into_iter()
+            .map(|p| p.bytes)
+            .collect();
+        assert_eq!(sent, expected, "{pid:04x} {id}");
+        checked.insert((pid, id.to_owned()));
+    }
+    // And nothing can be changed on a mouse that the recording does not cover.
+    for pack in embedded().iter().filter(|p| p.id.starts_with("razer_")) {
+        for d in &pack.devices {
+            for p in pack.device_properties(d).expect("properties") {
+                assert!(
+                    !p.spec.is_writable() || checked.contains(&(d.pid, p.spec.id.clone())),
+                    "{}: {} is not in razer_settings.txt",
+                    d.name,
+                    p.spec.id
+                );
+            }
+        }
+    }
+    assert!(checked.len() > 300, "{} settings", checked.len());
+}
+
 #[test]
 fn unmatched_reply_makes_the_property_unavailable() {
     let pack = leak(load(&format!("{HEAD}{PROP_PACK}")));
@@ -1331,6 +1653,27 @@ fn detector_table_order_and_matching() {
         crate::find_claim(&OneBus(table), &c),
         Some(crate::Claim::Gated(d)) if d.name() == "razer_chroma_ext"
     ));
+}
+
+/// With only an interface number to go by, the collection with the feature report is opened.
+#[test]
+fn the_collection_with_the_feature_report_is_opened() {
+    let pack = embedded()
+        .iter()
+        .find(|p| p.id == "razer_mouse")
+        .expect("razer_mouse");
+    let device = pack
+        .devices
+        .iter()
+        .find(|d| d.interface.number == Some(3) && d.interface.usage_page.is_none())
+        .expect("a mouse known by its interface number");
+    let interfaces = [(0, 0x01, 0x02), (3, 0x01, 0x06), (3, 0x0c, 0x01)];
+    let mut h = crate::test_util::hid_candidate(device.vid, device.pid, &interfaces);
+    let opened = |h: &HidCandidate| pack.find(h).map(|(_, i)| i.usage_page);
+    assert_eq!(opened(&h), Some(0x01), "nothing known: the first one");
+    h.interfaces[0].feature_reports = vec![(0, 91)];
+    h.interfaces[2].feature_reports = vec![(0, 91)];
+    assert_eq!(opened(&h), Some(0x0c));
 }
 
 struct TempDir(std::path::PathBuf);

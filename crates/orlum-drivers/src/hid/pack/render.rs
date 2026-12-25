@@ -6,11 +6,13 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use orlum_core::{ChannelOrder, Error, ModeSettings, Result, Rgb};
+use orlum_core::{ChannelOrder, Error, ModeSettings, ParamValue, Result, Rgb};
 
 use super::expr::{Channel, Expr, Token};
 use super::schema::{CommitScope, ScopeKind, WriteKind};
-use super::{Direct, Drain, Entry, Example, ExampleKind, Mode, Pack, PackDevice, Template};
+use super::{
+    Direct, Drain, Entry, Example, ExampleKind, Mode, Pack, PackDevice, PropertyRead, Template,
+};
 
 /// Built-in variables of direct packets (`init`, `packet`, `commit`, `release`).
 pub(crate) const CHUNK_VARS: &[&str] = &[
@@ -35,6 +37,9 @@ pub(crate) const ENTRY_VARS: &[&str] = &["index", "wire", "slot"];
 
 /// Built-in variables of mode packets, besides `c<N>.r`, `c<N>.g`, `c<N>.b`.
 pub(crate) const MODE_VARS: &[&str] = &["speed", "brightness", "direction"];
+
+/// The raw value in a property's write packets.
+pub(crate) const VALUE_VAR: &str = "value";
 
 /// `c<N>.r|g|b` -> `(N, channel index)`.
 pub(crate) fn color_var(name: &str) -> Option<(usize, usize)> {
@@ -828,7 +833,35 @@ pub(crate) fn render_request(
     render_template(t, &|n| params.get(n).copied(), &ChunkData::NONE)
 }
 
-/// The packets an `[[example]]` describes: `init` then the frame, or the mode packets.
+/// The packets that write `value` to property `p`.
+pub(crate) fn render_write(
+    p: &PropertyRead,
+    params: &BTreeMap<String, i64>,
+    value: &ParamValue,
+) -> Result<Vec<Packet>> {
+    let write = p
+        .write
+        .as_ref()
+        .ok_or_else(|| Error::unsupported(format!("property '{}' is read-only", p.spec.id)))?;
+    let raw = p.encode(value).ok_or_else(|| {
+        Error::invalid_params(format!("property '{}' cannot take this value", p.spec.id))
+    })?;
+    let lookup = |n: &str| {
+        if n == VALUE_VAR {
+            Some(raw)
+        } else {
+            params.get(n).copied()
+        }
+    };
+    let mut out = Vec::with_capacity(write.packets.len());
+    for t in &write.packets {
+        out.extend(render_template(t, &lookup, &ChunkData::NONE)?);
+    }
+    Ok(out)
+}
+
+/// The packets an `[[example]]` describes: `init` then the frame, the mode packets, or the
+/// packets of a property write.
 pub(crate) fn render_example(pack: &Pack, ex: &Example) -> Result<Vec<Packet>> {
     let dev = pack
         .devices
@@ -851,6 +884,13 @@ pub(crate) fn render_example(pack: &Pack, ex: &Example) -> Result<Vec<Packet>> {
                 .get(*index)
                 .ok_or_else(|| Error::invalid_params("example mode index out of range"))?;
             render_mode(mode, &dev.params, settings)
+        }
+        ExampleKind::Property { index, value } => {
+            let p = pack
+                .properties
+                .get(*index)
+                .ok_or_else(|| Error::invalid_params("example property index out of range"))?;
+            render_write(p, &dev.params, value)
         }
     }
 }

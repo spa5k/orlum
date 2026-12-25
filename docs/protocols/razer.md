@@ -523,6 +523,57 @@ disagree, this section wins.
   two projects. The packs follow OpenRazer and mark each such device with a comment.
 - **Seiren Emote.** The matrix size is unknown; the one public source contradicts itself.
 
+## Mice
+
+72 of the 113 mice have lights; 36 of them got theirs on 2026-12-25. The other 41 have settings
+only. How the 36 are lit, in order of preference:
+
+- **Lighting frames** (`razer_chroma_ext.toml`, 23 mice): DeathAdder V2 and Essential, Cobra,
+  Cobra Pro, Viper 8KHz, Naga Trinity, X and V2 Pro, Mamba Wireless, Basilisk V3 35K and Mobile,
+  Abyssus Essential and others. For some only OpenRGB sends frames; the pack says so.
+- **One-row frame** (`razer_chroma_onerow.toml`): Naga Chroma. OpenRazer sends the extended matrix
+  frame instead; not settled without hardware.
+- **One LED at a time** (`razer_mouse.toml`, 12 mice): Pro Click V2, Cobra HyperSpeed
+  (`0x0f 0x02`, effect 1), DeathAdder Chroma, Naga Epic Chroma, Mamba 2012, Abyssus V2
+  (`0x03 0x01`, then `0x03 0x02`). Storage 0, so nothing is kept in the mouse.
+
+## Settings
+
+Added by the openspec change `add-logitech-razer-features`. Pointer speed, polling rate, sleep,
+low battery warning, scroll wheel (Basilisk V3 family), and on keyboards the polling rate and the
+key response of the Huntsman V2. `razer_mouse.toml` has the mice that take no lighting frames
+and explains the parameters; the `razer_chroma_*` packs have the same settings for their devices.
+
+| Setting | Read | Write | Stored |
+| --- | --- | --- | --- |
+| Pointer speed | `0x04 0x85` | `0x04 0x05` `[1, X, Y (BE16)]` | in the mouse |
+| Polling rate (1000, 500, 125 Hz) | `0x00 0x85` | `0x00 0x05` `[1, 2 or 8]` | by Orlum |
+| Polling rate (up to 8000 Hz) | `0x00 0xc0` | `0x00 0x40` `[storage, code]`; mice twice (0, then 1), keyboards once | by Orlum |
+| Sleep | `0x07 0x83` | `0x07 0x03` `[seconds (BE16)]`, 60 to 900 | by Orlum |
+| Low battery warning | `0x07 0x81` | `0x07 0x01` `[0x0c to 0x3f]` | by Orlum |
+| Wheel mode, acceleration, smart reel | `0x02 0x94`, `0x96`, `0x97` | `0x02 0x14`, `0x16`, `0x17` | by Orlum |
+| Key response (typing, gaming) | `0x02 0x82` | `0x02 0x02`, then `0x02 0x15` to store it | in the keyboard |
+
+Every write is confirmed: the answer must have status `0x02` and the same class and command.
+
+**How it was checked.** OpenRazer's own functions (`razermouse_driver.c`, `razerkbd_driver.c`,
+`razerchromacommon.c` @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd) were compiled with the USB calls
+replaced by a recorder and run for every product id. The pack tests compare every setting of every
+Razer device (`testdata/razer_settings.txt`), the lighting frame of every keyboard
+(`testdata/razer_frames.txt`) and the lights of 25 mice (`testdata/razer_mouse_lights.txt`) with
+that recording, byte for byte. This proves Orlum sends what
+OpenRazer sends; it does not replace a test on hardware.
+
+**Keyboard matrix sizes.** Where OpenRazer and OpenRGB disagree, the size of OpenRGB's key map is
+used, because it was placed LED by LED; the pack says so at the device. Keyboards and laptops only
+OpenRazer knows use its size, and the interface its USB index stands for in the devices both know.
+
+Left out: mice whose speed is one byte with its own scale (Naga 2009 to Hex, Abyssus 1800,
+DeathAdder 1800 and 2013), mice that cannot be read (DeathAdder 3.5G, Orochi 2011), the Fn row
+switch of older Blades (it cannot be read back), the Orbweaver Chroma (no agreed key positions),
+and keyboards and Blades with one light for all keys: their only colour command may be stored in
+the device.
+
 ## Confidence
 
 | Claim | Confidence | Why |

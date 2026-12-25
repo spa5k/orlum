@@ -80,7 +80,8 @@ The format is deliberately small, and the validator enforces these rules:
   `save_to_flash` on a pack device (it answers `unsupported`).
 - Delays are capped at 100 ms, read timeouts at 1000 ms, reports at 4096 bytes and zones at
   2048 LEDs. Frames are sent at most every `min_frame_interval_ms`.
-- Properties are read-only.
+- A pack you load from a file can only read properties. Changing a setting on a device
+  (`write` in `[[property]]`) is reserved for the packs that ship with Orlum.
 - Unknown keys are errors, so a typo cannot silently change what is sent.
 - Every pack with `[direct]` or `[[mode]]` must carry `[[example]]` vectors that
   `orlum pack check` (and the test suite, for repository packs) compares byte for byte. A
@@ -184,11 +185,13 @@ may appear only once in a pack.
 | `name` | string | Unique within the device. |
 | `leds` | int | A linear zone, 1..=2048 LEDs. |
 | `rows`, `cols` | int | A matrix zone (instead of `leds`), at most 2048 LEDs in all. |
+| `led_names` | array | Optional, matrix zones only: the name of each LED, in LED order (default `<zone> R1C1` and so on). |
 | `resizable` | `[min, max]` | Linear zones only, `1 <= min <= leds <= max <= 2048`. The user can set the length (`orlum zone resize`). |
 | `params` | table | Zone variables, visible to templates when `direct.scope = "zone"`. |
 | `wire` | array | Optional wire id of each LED, in LED order (see [Wire tables](#wire-tables)). Integers and `"a..=b"` ranges, ids 0..=4095, each used once; as many ids as the zone has LEDs; not on resizable zones. |
 
-Every device of a pack with `[direct]` or `[[mode]]` needs at least one zone. A pack with only
+Every device of a pack with `[direct]` or `[[mode]]` needs at least one zone, or `zones = []`
+when the pack has `[[property]]` entries and this device has settings but no lights. A pack with only
 `[[property]]` entries may have none: its devices have no lights and show readings only. LEDs are numbered from 0 across the zones of a device,
 in order; matrix zones are row-major.
 
@@ -407,7 +410,7 @@ for you, first). Directions are `left`, `right`, `up`, `down`, `horizontal`, `ve
 `clockwise`, `counter_clockwise`, `inward`, `outward`. Selecting a hardware mode sends its
 packets once; returning to Direct sends `init` again before the next frame.
 
-## `[[property]]`: read-only values
+## `[[property]]`: readings and settings
 
 ```toml
 [[property]]
@@ -423,29 +426,52 @@ value = { offset = 10, len = 1, mul = 0.392157, min = 0, max = 100 }
 
 | Key | Notes |
 | --- | --- |
-| `id` | Unique. The group is taken from the first segment when it is one of `battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`/`mic`, `power`, `fans`/`fan`, `sensors`/`temp`/`load`; otherwise set `group` (`battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`, `power`, `fans`, `sensors`). |
+| `id` | Unique. The group is taken from the first segment when it is one of `battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`/`mic`, `power`, `fans`/`fan`, `sensors`/`temp`/`load`, `keys`, `lighting`; otherwise set `group` (`battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`, `power`, `fans`, `sensors`, `keys`, `lighting`). |
 | `label` | Default: the id. |
+| `when` | Optional expression over the parameters. The property exists only on devices where it is not 0. Several `[[property]]` tables may share an id when `when` picks at most one of them per device. |
+| `step` | Numbers: the step a written value must follow. A number or a parameter name. |
 | `request` | Optional template sent before reading (no colour tokens). |
 | `reply.read`, `reply.len`, `reply.timeout_ms` | How to read the answer (`input` or `feature`; timeout default 100, at most 1000). `report_id` sets byte 0 of a feature read (default: byte 0 of the request). |
 | `reply.match` | `[offset, byte]` pairs the reply must have. Replies that do not match are skipped. |
 | `reply.skip` | How many non-matching replies to skip before giving up (default 4, at most 16). |
+| `reply.wait_ms` | Pause before each further read after a reply that did not match (default 0, at most 50). A number or a parameter name. |
 | `value.offset`, `value.len` | 1 or 2 bytes of the reply; `endian = "le"` (default) or `"be"`. |
 | `value.mask`, `value.shift` | Applied to the raw value: `(raw & mask) >> shift` (mask at most 0xffff, shift at most 15). |
 | `value.mul`, `value.add` | Numbers: `raw * mul + add` (mul non-zero). |
-| `value.min`, `value.max` | Numbers: clamp, and the advertised range (default: the range the raw value can give). |
+| `value.min`, `value.max` | Numbers: clamp, and the advertised range (default: the range the raw value can give). A number or a parameter name, so each device can have its own. |
 | `true_values` | Bool: raw values that mean true (default: any non-zero value). |
 | `map` | Enum: `{ "0" = "Wired", "1" = "Wireless" }`; unknown raw values make the property unavailable. |
+| `labels` | Enum: display text of a value, `{ "1000" = "1000 Hz" }` (default: the value). |
+| `write` | Repository packs only: how a new value is sent, below. |
 
 Properties with the same `request` and reply settings share one exchange. A property whose
-reply never matches is left out of the result (unavailable), not an error. Pack properties
+reply never matches is left out of the result (unavailable), not an error. After three
+requests in a row without an answer the rest are not sent (the device is asleep). Pack properties
 are polled every 5 seconds while someone watches them.
+
+### `write`
+
+```toml
+write = { persistence = "device",
+          packets = [ { write = "feature", len = 91, data = [0x00, 0x00, "tid", 0, 0, 0, 0x07, 0x04, 0x05, 1, "u16be(value)", "u16be(value)"],
+                        checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 } ],
+          reply = { read = "feature", len = 91, match = [[1, 0x02]], skip = 8, wait_ms = 10 } }
+```
+
+| Key | Notes |
+| --- | --- |
+| `persistence` | `device`: the device keeps the value. `daemon`: the device forgets it, so Orlum keeps it and sets it again after a reconnect. |
+| `packets` | Templates with one more variable, `value`: the raw value (`(shown - add) / mul`, the `map` key of the option, or for a bool the first of `true_values`, else 1, and 0 for off). |
+| `reply` | Optional, the same keys as the property's `reply`: read after each packet. When nothing matches, the write fails with a hint that the device may be asleep. |
+
+A property with `mask` or `shift` cannot be written. Every writable property needs an example.
 
 ## `[[example]]`: test vectors
 
 ```toml
 [[example]]
 device = 0                 # index into [[device]] (default 0)
-what = "frame"             # "frame" or "mode"
+what = "frame"             # "frame", "mode" or "property"
 fill = "#000000"           # frame: colour for every LED (default black)
 colors = ["#ff0000", "00ff00"]   # frame: first LEDs; mode: the mode colours
 expect = [
@@ -459,6 +485,12 @@ colors = ["#ff8000"]
 speed = 10                 # optional
 brightness = 50            # optional
 direction = "left"         # optional
+expect = ["..."]
+
+[[example]]
+what = "property"          # the packets that write one value
+property = "pointer.dpi"
+value = 1600
 expect = ["..."]
 ```
 

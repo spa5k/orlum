@@ -113,6 +113,8 @@ public static class SearchIndex
         "power" or "sleep" => ["sleep", "auto off", "power off", "timeout", "standby"],
         "sensors" => ["temperature", "readings", "heat", "load"],
         "fans" => ["fan", "rpm", "cooling"],
+        "keys" => ["keyboard", "function keys", "polling rate"],
+        "brightness" => ["backlight", "dim", "brighter"],
         _ => [],
     };
 
@@ -121,6 +123,10 @@ public static class SearchIndex
     {
         PropertyIds.PointerDpi => ["dpi", "cpi", "sensitivity", "mouse speed"],
         PropertyIds.PointerPollingRateHz => ["polling rate", "report rate", "hz", "response time"],
+        "pointer.lift_off" => ["lod", "lift off distance"],
+        PropertyIds.PointerSettingsSource => ["onboard", "profile", "memory"],
+        "keys.media_first" => ["fn lock", "function keys", "f1", "fn"],
+        "keys.switch_mode" => ["key speed", "debounce", "optimization"],
         PropertyIds.BatteryLevel => ["battery", "charge", "power left"],
         PropertyIds.AudioSidetone or PropertyIds.AudioSidetoneLevel => ["sidetone", "hear my voice", "hear myself"],
         PropertyIds.AudioEqPreset => ["equalizer", "eq", "sound style", "preset"],
@@ -130,6 +136,9 @@ public static class SearchIndex
         PropertyIds.PowerAutoOffMinutes => ["sleep", "auto off", "timeout", "standby"],
         _ when PropertyIds.IsButtonAction(id) => ["remap", "button mapping", "keybinding"],
         _ when id.StartsWith("audio.eq.band", StringComparison.Ordinal) => ["equalizer", "eq", "bass", "treble"],
+        _ when id.StartsWith("pointer.wheel", StringComparison.Ordinal) => ["scroll", "wheel", "free spin"],
+        _ when id.StartsWith("keys.disable_", StringComparison.Ordinal) => ["disable", "lock", "game mode"],
+        _ when id.StartsWith("lighting.", StringComparison.Ordinal) => ["brightness", "backlight"],
         _ when id.StartsWith("temp.", StringComparison.Ordinal) => ["temperature", "heat", "degrees"],
         _ when id.StartsWith("load.", StringComparison.Ordinal) => ["usage", "load", "busy"],
         _ when id.StartsWith("fan.", StringComparison.Ordinal) => ["fan", "rpm", "cooling"],

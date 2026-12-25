@@ -30,6 +30,10 @@ public enum DeviceSectionKind
     Power,
     Sensors,
     Fans,
+    /// <summary>What a keyboard's keys do, and how often it reports them.</summary>
+    Keys,
+    /// <summary>Lighting settings beside the colours: brightness and the backlight.</summary>
+    Brightness,
     Other,
     /// <summary>The read-only battery, connection and pointer readings of a device without lighting.</summary>
     Status,
@@ -66,9 +70,11 @@ public static class DeviceSectionPlanner
     private static readonly DeviceSectionKind[] DefaultOrder =
     [
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Battery,
         DeviceSectionKind.Connection,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Audio,
         DeviceSectionKind.Microphone,
@@ -82,10 +88,12 @@ public static class DeviceSectionPlanner
     [
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Battery,
         DeviceSectionKind.Connection,
         DeviceSectionKind.Power,
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Audio,
         DeviceSectionKind.Microphone,
         DeviceSectionKind.Sensors,
@@ -101,8 +109,10 @@ public static class DeviceSectionPlanner
         DeviceSectionKind.Microphone,
         DeviceSectionKind.Power,
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Sensors,
         DeviceSectionKind.Fans,
         DeviceSectionKind.Other,
@@ -116,8 +126,10 @@ public static class DeviceSectionPlanner
         DeviceSectionKind.Connection,
         DeviceSectionKind.Power,
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Sensors,
         DeviceSectionKind.Fans,
         DeviceSectionKind.Other,
@@ -128,10 +140,12 @@ public static class DeviceSectionPlanner
         DeviceSectionKind.Sensors,
         DeviceSectionKind.Fans,
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Power,
         DeviceSectionKind.Battery,
         DeviceSectionKind.Connection,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Audio,
         DeviceSectionKind.Microphone,
@@ -141,12 +155,14 @@ public static class DeviceSectionPlanner
     private static readonly DeviceSectionKind[] CoolingHostOrder =
     [
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Sensors,
         DeviceSectionKind.Fans,
         DeviceSectionKind.Power,
         DeviceSectionKind.Battery,
         DeviceSectionKind.Connection,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Audio,
         DeviceSectionKind.Microphone,
@@ -159,9 +175,11 @@ public static class DeviceSectionPlanner
         DeviceSectionKind.Fans,
         DeviceSectionKind.Power,
         DeviceSectionKind.Lighting,
+        DeviceSectionKind.Brightness,
         DeviceSectionKind.Battery,
         DeviceSectionKind.Connection,
         DeviceSectionKind.Pointer,
+        DeviceSectionKind.Keys,
         DeviceSectionKind.Buttons,
         DeviceSectionKind.Audio,
         DeviceSectionKind.Microphone,
@@ -220,7 +238,7 @@ public static class DeviceSectionPlanner
                 {
                     continue;
                 }
-                var sectionKind = GroupToSection(spec.Group);
+                var sectionKind = GroupToSection(spec.Group, deviceKind);
                 if (!hasLighting && !spec.IsWritable && IsStatusReading(spec.Group))
                 {
                     readings.Add(spec);
@@ -284,9 +302,13 @@ public static class DeviceSectionPlanner
             HasCoolingReadings: hasCoolingReadings);
     }
 
-    /// <summary>Map a wire <see cref="PropertyGroup"/> to its page section kind.</summary>
-    public static DeviceSectionKind GroupToSection(PropertyGroup group) => group switch
+    /// <summary>
+    /// Map a wire <see cref="PropertyGroup"/> to its page section kind. A keyboard has no pointer: its polling rate
+    /// is with its keys.
+    /// </summary>
+    public static DeviceSectionKind GroupToSection(PropertyGroup group, string deviceKind = "") => group switch
     {
+        PropertyGroup.Pointer when deviceKind == DeviceKinds.Keyboard => DeviceSectionKind.Keys,
         PropertyGroup.Battery => DeviceSectionKind.Battery,
         PropertyGroup.Connection => DeviceSectionKind.Connection,
         PropertyGroup.Pointer => DeviceSectionKind.Pointer,
@@ -296,6 +318,8 @@ public static class DeviceSectionPlanner
         PropertyGroup.Power => DeviceSectionKind.Power,
         PropertyGroup.Sensors => DeviceSectionKind.Sensors,
         PropertyGroup.Fans => DeviceSectionKind.Fans,
+        PropertyGroup.Keys => DeviceSectionKind.Keys,
+        PropertyGroup.Lighting => DeviceSectionKind.Brightness,
         _ => DeviceSectionKind.Other,
     };
 
@@ -312,6 +336,8 @@ public static class DeviceSectionPlanner
         DeviceSectionKind.Power => "Power",
         DeviceSectionKind.Sensors => "Sensors",
         DeviceSectionKind.Fans => "Fans",
+        DeviceSectionKind.Keys => "Keys",
+        DeviceSectionKind.Brightness => "Brightness",
         DeviceSectionKind.Other => "Other settings",
         DeviceSectionKind.Status => "Status",
         _ => "Other settings",

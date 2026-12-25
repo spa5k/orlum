@@ -21,6 +21,20 @@ pub mod ids {
     pub const CONNECTION_LINK: &str = "connection.link";
     pub const POINTER_DPI: &str = "pointer.dpi";
     pub const POINTER_POLLING_RATE_HZ: &str = "pointer.polling_rate_hz";
+    pub const POINTER_SETTINGS_SOURCE: &str = "pointer.settings_source";
+    pub const POINTER_SPEED: &str = "pointer.speed";
+    pub const POINTER_LIFT_OFF: &str = "pointer.lift_off";
+    pub const POINTER_WHEEL_MODE: &str = "pointer.wheel_mode";
+    pub const POINTER_WHEEL_FREE_SPIN_AT: &str = "pointer.wheel_free_spin_at";
+    pub const POINTER_WHEEL_FORCE: &str = "pointer.wheel_force";
+    pub const POINTER_WHEEL_ACCELERATION: &str = "pointer.wheel_acceleration";
+    pub const POINTER_WHEEL_SMART_REEL: &str = "pointer.wheel_smart_reel";
+    pub const POINTER_WHEEL_INVERTED: &str = "pointer.wheel_inverted";
+    pub const POINTER_THUMB_WHEEL_INVERTED: &str = "pointer.thumb_wheel_inverted";
+    pub const LIGHTING_BRIGHTNESS: &str = "lighting.brightness";
+    pub const LIGHTING_BACKLIGHT_MODE: &str = "lighting.backlight_mode";
+    pub const KEYS_MEDIA_FIRST: &str = "keys.media_first";
+    pub const KEYS_SWITCH_MODE: &str = "keys.switch_mode";
     pub const AUDIO_SIDETONE: &str = "audio.sidetone";
     pub const AUDIO_SIDETONE_LEVEL: &str = "audio.sidetone_level";
     pub const AUDIO_EQ_PRESET: &str = "audio.eq_preset";
@@ -28,6 +42,7 @@ pub mod ids {
     pub const MIC_MUTE: &str = "mic.mute";
     pub const MIC_MONITOR: &str = "mic.monitor";
     pub const POWER_AUTO_OFF_MINUTES: &str = "power.auto_off_minutes";
+    pub const POWER_LOW_BATTERY_PERCENT: &str = "power.low_battery_percent";
 
     /// `buttons.<n>.action`.
     pub fn button_action(n: u32) -> String {
@@ -67,7 +82,25 @@ pub mod ids {
         "connection.link",
         "pointer.dpi",
         "pointer.polling_rate_hz",
+        "pointer.settings_source",
+        "pointer.speed",
+        "pointer.lift_off",
+        "pointer.wheel_mode",
+        "pointer.wheel_free_spin_at",
+        "pointer.wheel_force",
+        "pointer.wheel_acceleration",
+        "pointer.wheel_smart_reel",
+        "pointer.wheel_inverted",
+        "pointer.thumb_wheel_inverted",
         "buttons.<n>.action",
+        "buttons.<n>.actuation",
+        "buttons.<n>.rapid_trigger",
+        "buttons.<n>.haptics",
+        "keys.media_first",
+        "keys.switch_mode",
+        "keys.disable_<key>",
+        "lighting.brightness",
+        "lighting.backlight_mode",
         "audio.sidetone",
         "audio.sidetone_level",
         "audio.eq_preset",
@@ -76,6 +109,7 @@ pub mod ids {
         "mic.mute",
         "mic.monitor",
         "power.auto_off_minutes",
+        "power.low_battery_percent",
         "fan.<n>.rpm",
         "fan.<n>.duty",
         "temp.<name>",
@@ -134,6 +168,10 @@ pub enum PropertyGroup {
     Power,
     Fans,
     Sensors,
+    /// Keyboard behaviour (Fn row, keys turned off).
+    Keys,
+    /// Brightness and backlight kept by the device itself, apart from colours and modes.
+    Lighting,
     /// A group from a newer daemon.
     #[serde(other)]
     Unknown,
@@ -151,6 +189,8 @@ impl PropertyGroup {
             Self::Power => "power",
             Self::Fans => "fans",
             Self::Sensors => "sensors",
+            Self::Keys => "keys",
+            Self::Lighting => "lighting",
             Self::Unknown => "unknown",
         }
     }

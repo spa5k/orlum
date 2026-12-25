@@ -391,13 +391,15 @@ Well-known property ids:
 | --- | --- |
 | battery | `battery.level` (percent), `battery.charging` |
 | connection | `connection.type`, `connection.link` |
-| pointer | `pointer.dpi`, `pointer.polling_rate_hz` |
-| buttons | `buttons.<n>.action` (`click`, `right_click`, `middle_click`, `back`, `forward`, `dpi_cycle`, `none`) |
+| pointer | `pointer.dpi`, `pointer.polling_rate_hz`, `pointer.settings_source` (`device`, `software`), `pointer.speed` (percent), `pointer.lift_off` (`low`, `medium`, `high`), `pointer.wheel_mode` (`ratchet`, `free_spin`), `pointer.wheel_free_spin_at`, `pointer.wheel_force`, `pointer.wheel_acceleration`, `pointer.wheel_smart_reel`, `pointer.wheel_inverted`, `pointer.thumb_wheel_inverted` |
+| buttons | `buttons.<n>.action` (`click`, `right_click`, `middle_click`, `back`, `forward`, `dpi_cycle`, `none`), `buttons.<n>.actuation`, `buttons.<n>.rapid_trigger`, `buttons.<n>.haptics` |
+| keys | `keys.media_first`, `keys.switch_mode` (`typing`, `gaming`), `keys.disable_<key>` (e.g. `keys.disable_caps_lock`) |
+| lighting | `lighting.brightness`, `lighting.backlight_mode` |
 | audio | `audio.sidetone`, `audio.sidetone_level`, `audio.eq_preset`, `audio.eq.band<n>` (dB) |
 | microphone | `mic.gain`, `mic.mute`, `mic.monitor` |
 | sensors | `temp.<name>` (°C, e.g. `temp.cpu`, `temp.gpu`), `load.<name>` (percent, e.g. `load.cpu`, `load.memory`, `load.gpu`) |
 | fans | `fan.<n>.rpm`, `fan.<n>.duty` (percent) |
-| power | `power.auto_off_minutes` |
+| power | `power.auto_off_minutes`, `power.low_battery_percent` |
 
 Devices with properties but no lights (kind `system`, or a GPU seen only through its sensors)
 are not lighting targets: `set_color` and `apply_effect` leave them out of broad selectors and

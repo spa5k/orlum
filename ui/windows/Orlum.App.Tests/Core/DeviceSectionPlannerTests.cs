@@ -68,7 +68,7 @@ public sealed class DeviceSectionPlannerTests
         var props = new[] { Spec("battery.level", PropertyGroup.Battery), Spec("pointer.dpi", PropertyGroup.Pointer, writable: true) };
         Assert.Equal(
             [DeviceSectionKind.Lighting, DeviceSectionKind.Battery, DeviceSectionKind.Pointer],
-            Plan(DeviceKinds.Keyboard, [Zone("keys", 10)], props).Sections.Select(s => s.Kind));
+            Plan(DeviceKinds.Other, [Zone("keys", 10)], props).Sections.Select(s => s.Kind));
         Assert.Equal(
             [DeviceSectionKind.Pointer, DeviceSectionKind.Battery, DeviceSectionKind.Lighting],
             Plan(DeviceKinds.Mouse, [Zone("logo", 1)], props).Sections.Select(s => s.Kind));
@@ -85,6 +85,24 @@ public sealed class DeviceSectionPlannerTests
         var hidden = Plan(DeviceKinds.Gpu, [], [sensor], new HashSet<string> { "gpu.temp" });
         Assert.Equal(DevicePageMode.CantControlYet, hidden.Mode);
         Assert.False(hidden.HasCoolingReadings);
+    }
+
+    [Fact]
+    public void AKeyboardsPollingRateIsWithItsKeys_AndBrightnessFollowsLighting()
+    {
+        var props = new[]
+        {
+            Spec("pointer.polling_rate_hz", PropertyGroup.Pointer, writable: true),
+            Spec("keys.media_first", PropertyGroup.Keys, writable: true),
+            Spec("lighting.brightness", PropertyGroup.Lighting, writable: true),
+        };
+        var keyboard = Plan(DeviceKinds.Keyboard, [Zone("keys", 10)], props).Sections;
+        Assert.Equal([DeviceSectionKind.Lighting, DeviceSectionKind.Brightness, DeviceSectionKind.Keys], keyboard.Select(s => s.Kind));
+        Assert.Equal(["pointer.polling_rate_hz", "keys.media_first"], keyboard[2].Properties.Select(p => p.Id));
+
+        // Without colours the brightness is still there.
+        Assert.Equal([DeviceSectionKind.Brightness, DeviceSectionKind.Keys], Plan(DeviceKinds.Keyboard, [], props).Sections.Select(s => s.Kind));
+        Assert.Equal(DeviceSectionKind.Pointer, DeviceSectionPlanner.GroupToSection(PropertyGroup.Pointer, DeviceKinds.Mouse));
     }
 
     [Fact]
