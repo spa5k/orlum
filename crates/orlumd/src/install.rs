@@ -11,13 +11,14 @@ use orlum_core::{Error, Result};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, LPARAM, WPARAM};
 use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_EXPAND_SZ, REG_VALUE_TYPE,
-    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY, HKEY_LOCAL_MACHINE, HKEY_USERS, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_EXPAND_SZ,
+    REG_VALUE_TYPE, RegCloseKey, RegDeleteKeyValueW, RegEnumKeyExW, RegOpenKeyExW,
+    RegQueryValueExW, RegSetValueExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE,
 };
-use windows::core::PCWSTR;
+use windows::core::{PCWSTR, PWSTR};
 use windows_service::service::{
     Service, ServiceAccess, ServiceAction, ServiceActionType, ServiceErrorControl,
     ServiceFailureActions, ServiceFailureResetPeriod, ServiceInfo, ServiceStartType, ServiceState,
@@ -41,6 +42,7 @@ const CLI_EXE: &str = "orlum.exe";
 /// Window-less launcher of `orlum bridge run` (add-sdk-bridges D7); copied when present.
 const BRIDGE_EXE: &str = "orlum-bridge.exe";
 const WAIT: Duration = Duration::from_secs(10);
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const ENV_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
 const ERROR_ACCESS_DENIED: i32 = 5;
@@ -199,6 +201,7 @@ pub fn uninstall(purge: bool, keep_files: bool) -> Result<()> {
     }
 
     ui_install::remove_shortcut();
+    remove_run_values();
 
     let install_dir = install_dir()?;
     match path_remove(&install_dir) {
@@ -833,6 +836,43 @@ pub(crate) fn path_remove(install_dir: &Path) -> Result<bool> {
     }
     write_path(&key, &new_value, kind)?;
     Ok(true)
+}
+
+/// Remove "Start with Windows" of the app and of the SDK bridge for every signed-in user. Windows
+/// skips a value whose program is gone, so one left in another account does no harm.
+fn remove_run_values() {
+    for index in 0.. {
+        let mut name = [0_u16; 256];
+        let mut len = 256;
+        // SAFETY: `name` holds `len` units and both outlive the call; HKEY_USERS is always open.
+        let result = unsafe {
+            RegEnumKeyExW(
+                HKEY_USERS,
+                index,
+                Some(PWSTR(name.as_mut_ptr())),
+                &raw mut len,
+                None,
+                None,
+                None,
+                None,
+            )
+        };
+        if result.is_err() {
+            return; // no more users
+        }
+        let sid = String::from_utf16_lossy(name.get(..len as usize).unwrap_or_default());
+        let key = wide_str(&format!(r"{sid}\{RUN_KEY}"));
+        for value in ["Orlum", "Orlum Bridge"] {
+            let value = wide_str(value);
+            // SAFETY: both strings are NUL-terminated and outlive the call. A missing value is fine.
+            let result = unsafe {
+                RegDeleteKeyValueW(HKEY_USERS, PCWSTR(key.as_ptr()), PCWSTR(value.as_ptr()))
+            };
+            if result.is_ok() {
+                tracing::info!(user = %sid, "removed the Start with Windows entry");
+            }
+        }
+    }
 }
 
 pub(crate) fn broadcast_environment_change() {

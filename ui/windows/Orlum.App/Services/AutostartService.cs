@@ -39,6 +39,28 @@ public static class AutostartService
         }
     }
 
+    /// <summary>
+    /// Turn "Start with Windows" on the first time the installed app runs. A build that runs from its own folder, a
+    /// test instance and an app whose settings could not be read leave it alone.
+    /// </summary>
+    public static void ApplyDefault()
+    {
+        if (App.Connection.Instance is not null || App.Settings.Current.StartupDecided
+            || App.Settings.LoadedFromCorruptFile || SupportCliLocator.FindInstalledCliPath() is null)
+        {
+            return;
+        }
+        try
+        {
+            SetEnabled(true);
+            App.Settings.SetStartupDecided();
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
+        {
+            AppLog.Error("Turning on Start with Windows", e); // tried again at the next start
+        }
+    }
+
     /// <summary>Create or remove the <c>Orlum</c> Run value under HKCU.</summary>
     public static void SetEnabled(bool enabled)
     {

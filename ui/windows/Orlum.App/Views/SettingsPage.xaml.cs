@@ -167,6 +167,7 @@ public sealed partial class SettingsPage : ShellPage
         try
         {
             AutostartService.SetEnabled(enabled);
+            App.Settings.SetStartupDecided();
             App.Shell.Announce(enabled ? "Start with Windows turned on" : "Start with Windows turned off");
         }
         catch (Exception ex)

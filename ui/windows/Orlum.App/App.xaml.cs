@@ -143,6 +143,7 @@ public partial class App : Application
         _ = SensorHistory.Shared; // keep recent temperatures, loads and fan speeds for the charts from the start
 
         Updates = new UpdateService(_dispatcher);
+        AutostartService.ApplyDefault();
 
         MainWindow = new MainWindow();
         InstallerRestart.Attach(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow));

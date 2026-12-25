@@ -47,6 +47,7 @@ Close other lighting software (iCUE, Synapse, Armoury Crate, OpenRGB) first, so 
 | | |
 | --- | --- |
 | **Update** | In the app: **Settings > Updates**. In a terminal: `orlum update`. Opening a newer `.msi` works too. |
+| **Start with Windows** | On by default, quietly in the tray. Switch it off in **Settings**. Your lights work either way: the service starts with the PC. |
 | **Uninstall** | Windows **Settings > Apps > Installed apps > Orlum**. Your profiles stay in `%ProgramData%\Orlum`; delete that folder to remove them too. |
 | **Where it is** | `%ProgramFiles%\Orlum`, which only administrators can change. |
 
