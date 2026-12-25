@@ -334,6 +334,10 @@ pub(crate) struct PropReplyDef {
     pub matches: Vec<[i64; 2]>,
     #[serde(default = "default_skip")]
     pub skip: usize,
+    /// Pause before each further read after a reply that did not match (a device that is
+    /// still busy, or a wireless one that answers later).
+    #[serde(default)]
+    pub wait_ms: u64,
     /// Report id put in byte 0 of a feature read (default: byte 0 of the request, else 0).
     #[serde(default)]
     pub report_id: Option<u8>,
@@ -341,6 +345,14 @@ pub(crate) struct PropReplyDef {
 
 fn default_skip() -> usize {
     4
+}
+
+/// A number, or the name of a device parameter that holds it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum Limit {
+    Number(f64),
+    Param(String),
 }
 
 /// `value = { offset, len, endian, mask, shift, mul, add, min, max }`.
@@ -361,9 +373,30 @@ pub(crate) struct ValueDef {
     #[serde(default)]
     pub add: f64,
     #[serde(default)]
-    pub min: Option<f64>,
+    pub min: Option<Limit>,
     #[serde(default)]
-    pub max: Option<f64>,
+    pub max: Option<Limit>,
+}
+
+/// Where a pack property's written value lives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PersistKind {
+    /// The device keeps it.
+    Device,
+    /// The device forgets it; Orlum keeps it and sets it again.
+    Daemon,
+}
+
+/// `write = { persistence, packets, reply }` of a property (repository packs only).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PropWriteDef {
+    pub persistence: PersistKind,
+    pub packets: Vec<PacketDef>,
+    /// Read after each packet; the write fails when nothing matches.
+    #[serde(default)]
+    pub reply: Option<PropReplyDef>,
 }
 
 fn default_value_len() -> usize {
@@ -387,14 +420,24 @@ pub(crate) struct PropertyDef {
     pub unit: Option<PropertyUnit>,
     #[serde(default, rename = "type")]
     pub kind: PropKind,
+    /// The property exists only on devices where this parameter expression is not 0.
+    #[serde(default)]
+    pub when: Option<String>,
+    #[serde(default)]
+    pub step: Option<Limit>,
     #[serde(default)]
     pub request: Option<PacketDef>,
     pub reply: PropReplyDef,
     pub value: ValueDef,
     #[serde(default)]
+    pub write: Option<PropWriteDef>,
+    #[serde(default)]
     pub true_values: Vec<i64>,
     #[serde(default)]
     pub map: BTreeMap<String, String>,
+    /// Enum: display label of an option value (default: the value).
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
 }
 
 /// `[[example]] what`.
@@ -403,6 +446,16 @@ pub(crate) struct PropertyDef {
 pub(crate) enum ExampleWhat {
     Frame,
     Mode,
+    Property,
+}
+
+/// The value a property example writes.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum ExampleValue {
+    Bool(bool),
+    Number(f64),
+    Text(String),
 }
 
 /// `[[example]]`.
@@ -424,5 +477,9 @@ pub(crate) struct ExampleDef {
     pub brightness: Option<u32>,
     #[serde(default)]
     pub direction: Option<Direction>,
+    #[serde(default)]
+    pub property: Option<String>,
+    #[serde(default)]
+    pub value: Option<ExampleValue>,
     pub expect: Vec<String>,
 }

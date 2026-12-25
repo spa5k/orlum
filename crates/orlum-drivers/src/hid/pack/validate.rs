@@ -7,19 +7,20 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::Duration;
 
 use orlum_core::{
-    ChannelOrder, ModeParams, ModeSettings, PropertyGroup, PropertyOption, PropertySpec,
-    PropertyUnit, Rgb, parse_color,
+    ChannelOrder, ModeParams, ModeSettings, ParamValue, PropertyGroup, PropertyOption,
+    PropertyPersistence, PropertySpec, PropertyUnit, Rgb, parse_color,
 };
 
 use super::expr::{Checksum, Expr, Token};
-use super::render::{CHUNK_VARS, ENTRY_VARS, Layout, MODE_VARS, color_var, plan};
+use super::render::{CHUNK_VARS, ENTRY_VARS, Layout, MODE_VARS, VALUE_VAR, color_var, plan};
 use super::schema::{
-    ChecksumAlgo, ExampleWhat, InterfaceDef, PackFile, PacketDef, PropKind, ScopeKind, TokenDef,
-    ZoneDef,
+    ChecksumAlgo, ExampleValue, ExampleWhat, InterfaceDef, Limit, PackFile, PacketDef, PersistKind,
+    PropKind, PropReplyDef, ScopeKind, TokenDef, ZoneDef,
 };
 use super::{
     Decode, Direct, Drain, Entry, Example, ExampleKind, Expected, Mode, Pack, PackDevice,
-    PackProblem, PropReply, PropertyRead, Template, ValueDecode, ZoneShapeSpec, ZoneSpec,
+    PackProblem, PropReply, PropertyRead, PropertyWrite, Template, ValueDecode, ZoneShapeSpec,
+    ZoneSpec,
 };
 
 /// Largest zone, in LEDs.
@@ -30,6 +31,8 @@ pub(super) const MAX_REPORT_LEN: usize = 4096;
 pub(super) const MAX_DELAY_MS: u64 = 100;
 /// Largest reply timeout.
 pub(super) const MAX_TIMEOUT_MS: u64 = 1000;
+/// Largest `wait_ms` between two reads of a property reply.
+pub(super) const MAX_WAIT_MS: u64 = 50;
 /// Largest `skip`.
 pub(super) const MAX_SKIP: usize = 16;
 /// Largest wire id in a zone's `wire` table.
@@ -491,13 +494,7 @@ fn parse_int(s: &str) -> Option<i64> {
     }
 }
 
-fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<PropertyRead, Problem> {
-    let request = match &p.request {
-        None => None,
-        Some(r) => Some(compile_template(&format!("{field}.request"), r, false)?),
-    };
-    let r = &p.reply;
-    let rf = format!("{field}.reply");
+fn compile_reply(rf: &str, r: &PropReplyDef) -> Result<PropReply, Problem> {
     if !(1..=MAX_REPORT_LEN).contains(&r.len) {
         return bad(
             format!("{rf}.len"),
@@ -509,6 +506,9 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
             format!("{rf}.timeout_ms"),
             format!("at most {MAX_TIMEOUT_MS}"),
         );
+    }
+    if r.wait_ms > MAX_WAIT_MS {
+        return bad(format!("{rf}.wait_ms"), format!("at most {MAX_WAIT_MS}"));
     }
     if r.skip > MAX_SKIP {
         return bad(format!("{rf}.skip"), format!("at most {MAX_SKIP}"));
@@ -526,6 +526,66 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
         }
         matches.push((offset, value));
     }
+    Ok(PropReply {
+        read: r.read,
+        len: r.len,
+        timeout: Duration::from_millis(r.timeout_ms),
+        matches,
+        skip: r.skip,
+        wait: Duration::from_millis(r.wait_ms),
+        report_id: r.report_id,
+    })
+}
+
+/// `write` of a property: how it is sent and where the value lives.
+fn compile_write(
+    field: &str,
+    p: &super::schema::PropertyDef,
+    user: bool,
+) -> Result<Option<(PropertyWrite, PropertyPersistence)>, Problem> {
+    let Some(w) = &p.write else {
+        return Ok(None);
+    };
+    let wf = format!("{field}.write");
+    if user {
+        return bad(
+            &wf,
+            "packs from a file cannot change settings on a device, only read them",
+        );
+    }
+    if w.packets.is_empty() {
+        return bad(format!("{wf}.packets"), "list at least one packet");
+    }
+    if p.value.mask.is_some() || p.value.shift != 0 {
+        return bad(&wf, "a value with `mask` or `shift` cannot be written");
+    }
+    let reply = match &w.reply {
+        None => None,
+        Some(r) => Some(compile_reply(&format!("{wf}.reply"), r)?),
+    };
+    let persistence = match w.persistence {
+        PersistKind::Device => PropertyPersistence::Device,
+        PersistKind::Daemon => PropertyPersistence::Daemon,
+    };
+    let packets = compile_list(&format!("{wf}.packets"), &w.packets, false)?;
+    Ok(Some((PropertyWrite { packets, reply }, persistence)))
+}
+
+fn compile_property(
+    field: &str,
+    p: &super::schema::PropertyDef,
+    user: bool,
+) -> Result<PropertyRead, Problem> {
+    let request = match &p.request {
+        None => None,
+        Some(r) => Some(compile_template(&format!("{field}.request"), r, false)?),
+    };
+    let when = match &p.when {
+        None => None,
+        Some(w) => Some(Expr::parse(w).or_else(|e| bad(format!("{field}.when"), e.message()))?),
+    };
+    let r = &p.reply;
+    let reply = compile_reply(&format!("{field}.reply"), r)?;
     let v = &p.value;
     let vf = format!("{field}.value");
     if v.len != 1 && v.len != 2 {
@@ -560,8 +620,13 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
     }
     let raw_max = (mask.unwrap_or(if v.len == 1 { 0xff } else { 0xffff }) >> v.shift) as f64;
     let (a, b) = (v.add, raw_max * v.mul + v.add);
-    let min = v.min.unwrap_or_else(|| a.min(b));
-    let max = v.max.unwrap_or_else(|| a.max(b));
+    // Limits named after a parameter are filled in per device (`PropertyRead::resolve`).
+    let fixed = |l: &Option<Limit>| match l {
+        Some(Limit::Number(v)) => Some(*v),
+        _ => None,
+    };
+    let min = fixed(&v.min).unwrap_or_else(|| a.min(b));
+    let max = fixed(&v.max).unwrap_or_else(|| a.max(b));
     if !(min.is_finite() && max.is_finite() && min <= max) {
         return bad(&vf, "min must not be above max");
     }
@@ -573,8 +638,8 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
         shift: v.shift,
         mul: v.mul,
         add: v.add,
-        min: v.min,
-        max: v.max,
+        min: v.min.clone(),
+        max: v.max.clone(),
     };
     let group = match p.group {
         Some(PropertyGroup::Unknown) => return bad(format!("{field}.group"), "unknown group"),
@@ -610,7 +675,8 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
                 }
                 map.insert(key, value.clone());
                 if !options.iter().any(|o| o.value == *value) {
-                    options.push(PropertyOption::new(value.clone(), value.clone()));
+                    let label = p.labels.get(value).unwrap_or(value);
+                    options.push(PropertyOption::new(value.clone(), label.clone()));
                 }
             }
             (
@@ -623,21 +689,20 @@ fn compile_property(field: &str, p: &super::schema::PropertyDef) -> Result<Prope
         Some(PropertyUnit::Unknown) => return bad(format!("{field}.unit"), "unknown unit"),
         Some(u) => spec.with_unit(u),
         None => spec,
-    }
-    .volatile();
+    };
+    let (write, spec) = match compile_write(field, p, user)? {
+        Some((w, persistence)) => (Some(w), spec.writable(persistence)),
+        None => (None, spec.volatile()),
+    };
     spec.check()
         .or_else(|e| bad(format!("{field}.id"), e.message().to_owned()))?;
     Ok(PropertyRead {
         spec,
+        when,
+        step: p.step.clone(),
+        write,
         request,
-        reply: PropReply {
-            read: r.read,
-            len: r.len,
-            timeout: Duration::from_millis(r.timeout_ms),
-            matches,
-            skip: r.skip,
-            report_id: r.report_id,
-        },
+        reply,
         value,
         decode,
     })
@@ -915,16 +980,8 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
 
     // Properties.
     let mut properties = Vec::with_capacity(f.properties.len());
-    let mut prop_ids = BTreeSet::new();
     for (i, p) in f.properties.iter().enumerate() {
-        let field = format!("property[{i}]");
-        if !prop_ids.insert(p.id.clone()) {
-            return bad(
-                format!("{field}.id"),
-                format!("property '{}' is listed twice", p.id),
-            );
-        }
-        properties.push(compile_property(&field, p)?);
+        properties.push(compile_property(&format!("property[{i}]"), p, user)?);
     }
 
     // Per-device checks: variables in scope and token widths at the largest chunk.
@@ -1056,7 +1113,18 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 0,
             )?;
         }
+        check_device_properties(di, dev, &properties)?;
         for (pi, p) in properties.iter().enumerate() {
+            if let Some(w) = &p.write {
+                let known = |n: &str| n == VALUE_VAR || dev_known(n);
+                check_list(
+                    &format!("property[{pi}].write.packets"),
+                    &format!("device[{di}]"),
+                    &w.packets,
+                    &known,
+                    0,
+                )?;
+            }
             if let Some(req) = &p.request {
                 check_list(
                     &format!("property[{pi}].request"),
@@ -1145,6 +1213,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                     .or_else(|err| bad(&field, err.message().to_owned()))?;
                 ExampleKind::Mode { index, settings }
             }
+            ExampleWhat::Property => property_example(&field, e, dev, &properties)?,
         };
         if e.expect.is_empty() {
             return bad(format!("{field}.expect"), "list the expected packets");
@@ -1179,6 +1248,67 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
         properties,
         examples,
     })
+}
+
+/// The properties of one device: every limit resolves, and no id is there twice (several
+/// `[[property]]` tables may share an id when their `when` picks one of them per device).
+fn check_device_properties(
+    di: usize,
+    dev: &PackDevice,
+    properties: &[PropertyRead],
+) -> Result<(), Problem> {
+    let mut ids = BTreeSet::new();
+    for (pi, p) in properties.iter().enumerate() {
+        let active = p
+            .resolve(&dev.params)
+            .or_else(|e| bad(format!("property[{pi}] (device[{di}])"), e.message()))?;
+        if active.is_some() && !ids.insert(&p.spec.id) {
+            return bad(
+                format!("property[{pi}].id"),
+                format!("property '{}' is listed twice for device[{di}]", p.spec.id),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// A `what = "property"` example: one value written to one property.
+fn property_example(
+    field: &str,
+    e: &super::schema::ExampleDef,
+    dev: &PackDevice,
+    properties: &[PropertyRead],
+) -> Result<ExampleKind, Problem> {
+    let id = e
+        .property
+        .as_deref()
+        .ok_or_else(|| (format!("{field}.property"), "is required".to_owned()))?;
+    let value = match &e.value {
+        None => return bad(format!("{field}.value"), "is required"),
+        Some(ExampleValue::Bool(b)) => ParamValue::Bool(*b),
+        Some(ExampleValue::Number(n)) => ParamValue::Number(*n),
+        Some(ExampleValue::Text(s)) => ParamValue::Enum(s.clone()),
+    };
+    for (index, p) in properties
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.spec.id == id)
+    {
+        let active = p
+            .resolve(&dev.params)
+            .or_else(|err| bad(field, err.message()))?;
+        if let Some(active) = active {
+            let value = active
+                .spec
+                .validate(&value)
+                .or_else(|err| bad(format!("{field}.value"), err.message()))?;
+            return Ok(ExampleKind::Property { index, value });
+        }
+    }
+    bad(
+        format!("{field}.property"),
+        format!("the device has no property '{id}'"),
+    )
 }
 
 /// Rules for zone `wire` tables in a pack with `[direct]`: without `direct.entry` the tables
