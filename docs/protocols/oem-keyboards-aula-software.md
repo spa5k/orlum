@@ -1,8 +1,8 @@
 # Aula keyboard software — OEM driver programs and their protocol families
 
 Research note (static inspection only; nothing was run, installed or executed; no hardware touched).
-Covers the 17 official Aula keyboard installers in `D:\LightsmithRE\aula\vendor\dl2\`, unpacked
-under `D:\LightsmithRE\aula\vendor\unpacked\<model>\`. Builds on [`aula.md`](aula.md),
+Covers the 17 official Aula keyboard installers in `<research>\aula\vendor\dl2\`, unpacked
+under `<research>\aula\vendor\unpacked\<model>\`. Builds on [`aula.md`](aula.md),
 [`oem-keyboards.md`](oem-keyboards.md) and [`oem-keyboards-mchose-akko-attackshark.md`](oem-keyboards-mchose-akko-attackshark.md);
 only what those notes lack is added here.
 
@@ -27,10 +27,10 @@ program documented here; it stays with the BYCOMBO4/relay family of [`aula.md`](
 
 All 17 installers were downloaded earlier from Aula's official download pages (aulastar.com /
 aulagear.com download index; per-model download links on those pages) into
-`D:\LightsmithRE\aula\vendor\dl2\`. The download URLs were not recorded by the earlier helper
+`<research>\aula\vendor\dl2\`. The download URLs were not recorded by the earlier helper
 run — cite "the official Aula download pages for the model" as the source for each file.
 Files were never executed. SHA-256 of every download (also kept in
-`D:\LightsmithRE\aula\vendor\dl2-hashes.txt`, outside the repository):
+`<research>\aula\vendor\dl2-hashes.txt`, outside the repository):
 
 | File | Size (B) | SHA-256 |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Files were never executed. SHA-256 of every download (also kept in
 | `nova99.bin` | 129 544 600 | `72acd82c95febe38eeb08cc039240cbff2138037ea3d4dca0b632cf3087a4b62` |
 
 The `aidNNN` suffix in the file names is Aula site's article id for the model's download page.
-Unpacked trees live under `D:\LightsmithRE\aula\vendor\unpacked\<model>\` (never executed; the
+Unpacked trees live under `<research>\aula\vendor\unpacked\<model>\` (never executed; the
 three Electron apps' `app\resources\app.asar` were extracted to `asar-extract\` subfolders with
 a Python asar-header parser, also outside the repository).
 

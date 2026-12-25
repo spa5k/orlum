@@ -4,12 +4,11 @@
 
 Open-source RGB lighting control, written in Rust. Orlum was formerly called Lightsmith.
 
-- **One core, native UIs.** There's one daemon that owns your hardware, with
-  native apps on top: WinUI 3 on Windows, SwiftUI on macOS, GTK4 on Linux.
+- **One core, native app.** One service owns your hardware, with a native WinUI 3 app on top.
+  Linux and macOS are planned.
 - **Agent-controllable.** Everything can be driven from a JSON CLI, and AI
   agents can use the built-in MCP server (`orlum mcp`).
-- **Interoperable.** Optionally speaks the OpenRGB SDK protocol, so existing
-  tools can drive Orlum, and it can import devices from a running OpenRGB server.
+- **Works with OpenRGB.** Orlum can show and control the devices of a running OpenRGB server.
 
 > Status: **alpha, Windows 11 only** (service, CLI, MCP, WinUI 3 app). Expect bugs, and expect settings and
 > commands to change between alpha versions. Most device drivers are marked **Experimental**: they were written
@@ -230,8 +229,8 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
 - **Generic HID LampArray** — USB/Bluetooth devices exposing HID Usage Page `0x59` (compile-verified; no physical hardware test yet).
 - **WLED controllers** — networked strips over UDP DDP (`4048`), with automatic `_wled._tcp` mDNS discovery or manual `[[wled.device]]` hosts in `config.toml`.
 - **Experimental drivers** — on by default and marked "Experimental" in the app; written from public protocol notes and not yet confirmed on real hardware:
-  - **Protocol packs:** 104 TOML-described HID drivers covering 564 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Thermaltake, Lenovo Legion, Alienware monitors, Wooting, Cooler Master, Roccat, Ducky, Gigabyte and ASRock boards, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
-  - **Generic keyboards and mice:** QMK/VIA keyboards and Logitech HID++ devices.
+  - **Protocol packs:** 105 TOML-described HID drivers covering 675 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Thermaltake, Lenovo Legion, Alienware monitors, Wooting, Cooler Master, Roccat, Ducky, Gigabyte and ASRock boards, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
+  - **Generic keyboards and mice:** QMK/VIA keyboards, and Logitech HID++ devices with their settings (speed, polling rate, wheel, sidetone, backlight and more).
   - **OpenRGB bridge:** devices from a running OpenRGB SDK server.
   - **Vendor SDK bridges:** devices of a running iCUE, Razer Synapse, G HUB, SteelSeries GG, Armoury Crate or MSI Center, through `orlum bridge run` in your Windows session.
   - **Corsair native drivers:** current and older keyboards and mice, Commander Core, iCUE LINK hub, Hydro Platinum coolers (lighting only).

@@ -4,7 +4,7 @@ Almost every RGB-capable Razer device (keyboards, mice, mousepads, laptop matric
 
 ## Sources
 
-Open-source code (local read-only clones under `D:\LightsmithRE\_src\`):
+Open-source code (local read-only clones):
 
 | File | SPDX tag | Used for |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Web sources:
 
 ## Device table
 
-312 rows (311 PIDs from the OpenRazer/OpenRGB union plus the owner's Seiren V3 Mini). Transport column: "HID feature 90 B" = the 90-byte feature-report protocol described below; `iface` values quoted in the protocol-family section are per-device and shown in `D:\LightsmithRE\razer\razer_devices_full.tsv` (201 rows carry interface/usage data from OpenRGB detectors). Transaction ids per device are also in that file.
+312 rows (311 PIDs from the OpenRazer/OpenRGB union plus the owner's Seiren V3 Mini). Transport column: "HID feature 90 B" = the 90-byte feature-report protocol described below; `iface` values quoted in the protocol-family section are per-device and shown in `<research>\razer\razer_devices_full.tsv` (201 rows carry interface/usage data from OpenRGB detectors). Transaction ids per device are also in that file.
 
 | Device | Kind | VID:PID | Transport | Protocol family | Source |
 | --- | --- | --- | --- | --- | --- |

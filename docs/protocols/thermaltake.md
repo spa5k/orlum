@@ -4,7 +4,7 @@ Thermaltake (USB vendor id `264a`) is dominated by one protocol family: the TT R
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df`, 2026-12-12); every file below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**:
+OpenRGB (read-only clone, commit `fbe93df`, 2026-12-12); every file below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**:
 
 - `Controllers/ThermaltakeRiingController/ThermaltakeRiingControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later` (all Riing/Trio/Quad PIDs)
 - `Controllers/ThermaltakeRiingController/ThermaltakeRiingController/ThermaltakeRiingController.cpp` / `.h` — `GPL-2.0-or-later` (classic Riing protocol, init `FE 33`, colour `32 52`, firmware `33 50`)

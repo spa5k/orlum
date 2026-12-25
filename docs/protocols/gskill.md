@@ -6,7 +6,7 @@ G.Skill's RGB memory splits cleanly into two generations with completely differe
 
 ## Sources
 
-OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - files used from a read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
+OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - files used from a read-only shallow clone, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
 
 - `Controllers/ENESMBusController/ENESMBusControllerDetect.cpp` - ENE DRAM detection: address list, `0x77` presence read, mirror-register probe `0xA0`-`0xAF`, "Micron" skip, slot remap via registers `0x80F8`/`0x80F9`, DRAM-bus PCI-id gate.
 - `Controllers/ENESMBusController/ENESMBusController.h` / `.cpp` - ENE register map (`0x1000` device string incl. `DIMM_LED-0102`, `0x1C00` config table, `0x8000`/`0x8010` gen-1 colour blocks, `0x8020`-`0x8023` direct/mode/speed/direction, `0x80A0` apply (`0x01`) / save (`0xAA`), modes 0-14, speed 0x00 fastest - 0x04 slowest).

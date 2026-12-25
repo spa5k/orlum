@@ -43,8 +43,8 @@ Open-source code (fetched from GitHub raw URLs in this session; file contents re
 - mymymy1303/qt-deepcool — https://github.com/mymymy1303/qt-deepcool (licence not checked) —
   `deepcooldevice.cpp` VID/PID-to-name mapping table (used as cross-check for PID semantics).
 - liquidctl (https://github.com/liquidctl/liquidctl, GPL-3.0-or-later, local clone
-  `D:\LightsmithRE\_src\liquidctl` @ `292dc561361cfbc0cdee155c26662131fe160989`) and OpenRGB
-  (https://gitlab.com/CalcProgrammer1/OpenRGB, local clone `D:\LightsmithRE\_src\OpenRGB` @
+  @ `292dc561361cfbc0cdee155c26662131fe160989`) and OpenRGB
+  (https://gitlab.com/CalcProgrammer1/OpenRGB, local clone @
   `fbe93df29f3362c0b9b787700989ee6106deb1b6`) — searched for Deepcool/Castle/Captain/3633: **no
   Deepcool device is implemented in either project** (relevant negative result). liquidctl's
   `asetek.py` documents the generic Asetek 690LC USBXpress protocol (`2433:b200` — Corsair/EVGA/

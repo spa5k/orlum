@@ -8,6 +8,11 @@ Name each file `<vendor>-<model>.md` in lowercase kebab-case (for example `pixar
 
 Every HID driver implemented from a capture submission MUST reference its protocol notes file in its module-level doc comment (for example `//! Protocol notes: docs/protocols/<vendor>-<model>.md`).
 
+## Sources that are not in the repository
+
+Some notes name a file under `<research>\`. That is the author's folder of downloaded vendor packages
+and SDKs. They were read as data, never run, and are not part of the repository.
+
 ## Required sections
 
 Each protocol notes file MUST contain:

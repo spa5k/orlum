@@ -4,7 +4,7 @@ Roccat (USB vendor id `1e7d`; Turtle Beach, its parent since 2019, uses `10f5`) 
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**, so Orlum may port from any of them:
+OpenRGB (read-only clone); every file listed below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**, so Orlum may port from any of them:
 
 - `Controllers/RoccatController/RoccatControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later` (VIDs `0x1E7D` / `0x10F5` and every mouse/mat/headset PID below)
 - `Controllers/RoccatController/RoccatVulcanKeyboardController/RoccatVulcanKeyboardController.cpp` / `.h` / `RoccatVulcanKeyboardLayouts.h`, `RGBController_RoccatVulcanKeyboard.cpp` — `GPL-2.0-or-later` (all keyboard PIDs including Turtle Beach Vulcan II)
@@ -21,12 +21,12 @@ OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed b
 - `Controllers/RoccatController/RoccatHordeAimoController/RoccatHordeAimoController.cpp` / `.h`, `RGBController_RoccatHordeAimo.cpp` — `GPL-2.0-or-later`
 - Upstream: https://gitlab.com/CalcProgrammer1/OpenRGB
 
-HeadsetControl — GPL-3.0 (read-only clone at `D:\LightsmithRE\_src\HeadsetControl`):
+HeadsetControl — GPL-3.0 (read-only clone):
 
 - `lib/devices/roccat_elo_7_1_usb.hpp` (Elo 7.1 USB, 16-byte packets, 40 ms delays), `roccat_elo_7_1_air.hpp` (Elo 7.1 Air, 64-byte packets, 75 ms delays, inactive-time command)
 - Upstream: https://github.com/Codextream/HeadsetControl
 
-libratbag — MIT (read-only clone at `D:\LightsmithRE\_src\libratbag`):
+libratbag — MIT (read-only clone):
 
 - `data/devices/roccat-kone-xtd.device` (`usb:1e7d:2e22`), `roccat-kone-emp.device`, `roccat-kone-pure.device` (Kone[+] family, same feature-report style as Kone XTD)
 - Upstream: https://github.com/libratbag/libratbag

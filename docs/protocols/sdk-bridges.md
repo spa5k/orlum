@@ -32,10 +32,10 @@ Contents:
 
 | Source | Location | Used for |
 | --- | --- | --- |
-| `iCUESDK.h`, `iCUESDKGlobal.h`, `iCUESDKLedIdEnum.h` (iCUE SDK v4.0.84) | `D:\LightsmithRE\sdk\corsair\` (same files under `redist\iCUESDK\include\iCUESDK\`) | All declarations below |
-| "iCUE SDK - Overview and Reference", protocol version 18 | `D:\LightsmithRE\sdk\corsair\index.html`; online https://corsairofficial.github.io/cue-sdk ; PDF in `redist\iCUESDK\doc\` | Behaviour, error lists, EULA |
+| `iCUESDK.h`, `iCUESDKGlobal.h`, `iCUESDKLedIdEnum.h` (iCUE SDK v4.0.84) | `<research>\sdk\corsair\` (same files under `redist\iCUESDK\include\iCUESDK\`) | All declarations below |
+| "iCUE SDK - Overview and Reference", protocol version 18 | `<research>\sdk\corsair\index.html`; online https://corsairofficial.github.io/cue-sdk ; PDF in `redist\iCUESDK\doc\` | Behaviour, error lists, EULA |
 | Release archive `iCUESDK_4.0.84.zip` (published 2023-11-21) | https://github.com/CorsairOfficial/cue-sdk/releases | Package layout |
-| `iCUESDK.x64_2019.dll` 4.0.84.0 (export table, version resource, strings) | `D:\LightsmithRE\sdk\corsair\redist\iCUESDK\redist\x64\` | Exports, signer, imports |
+| `iCUESDK.x64_2019.dll` 4.0.84.0 (export table, version resource, strings) | `<research>\sdk\corsair\redist\iCUESDK\redist\x64\` | Exports, signer, imports |
 
 Licence: the GitHub repository has no licence file (GitHub API reports none). Headers, documentation and DLL are covered by the "On-Line End User License Agreement" printed at the end of the reference. Short quotes:
 
@@ -638,7 +638,7 @@ None from the SDK. Use the device-type string, for example `gamesense/rgb-per-ke
 
 | Source | Location | Used for |
 | --- | --- | --- |
-| `LogitechLEDLib.h` ("Logitech Gaming LED SDK", "Copyright (C) 2011-2014 Logitech. All rights reserved."), from `LED_SDK_9.00.zip` | `D:\LightsmithRE\sdk\logitech\sdk\LED\Include\` ; download https://www.logitechg.com/sdk/LED_SDK_9.00.zip linked from https://www.logitechg.com/en-us/innovation/developer-lab.html | Declarations |
+| `LogitechLEDLib.h` ("Logitech Gaming LED SDK", "Copyright (C) 2011-2014 Logitech. All rights reserved."), from `LED_SDK_9.00.zip` | `<research>\sdk\logitech\sdk\LED\Include\` ; download https://www.logitechg.com/sdk/LED_SDK_9.00.zip linked from https://www.logitechg.com/en-us/innovation/developer-lab.html | Declarations |
 | `LogitechGamingLEDSDK.pdf` ("Overview and Reference", (c) 2017 Logitech) | `...\LED\Doc\` | Behaviour, zones, bitmap map, EULA |
 | `LogitechGSDK.cs` | `...\LED\Include\` | Calling convention (`CallingConvention.Cdecl`), DLL name |
 | Samples `G910_SAMPLE`, `Logi_SetTargetZone_Sample_CPP` | `...\LED\Samples\` | Bitmap byte order, zone use |
@@ -785,8 +785,8 @@ None from the SDK. Use synthetic keys: `logitech-led/perkey-keyboard`, and `logi
 | Source | URL / location | Used for |
 | --- | --- | --- |
 | "ASUS Aura SDK v3.1 Developer's Guide" (doxygen, generated 2021-12-21) | https://www.asus.com/microsite/aurareadydevportal/index.html ; pages `installation.html`, `tips.html`, `tutorial_cpp.html`, `tutorial_python.html`, `namespace_aura_service_lib.html`, `class_aura_service_lib_1_1_aura_sdk.html`, `interface_aura_service_lib_1_1_i_aura_*.html`, `appendix_a.html` | Everything about the COM API |
-| ASUS Aura SDK page, FAQ PDF | https://www.asus.com/campaign/aura/us/SDK.php ; `D:\LightsmithRE\sdk\asus\ASUS_Aura_SDK_FAQ.pdf` | Scope |
-| `AuraSDK.zip` from https://www.asus.com/campaign/aura/us/download/AuraSDK.zip | `D:\LightsmithRE\sdk\asus\AuraSDK.zip` (docs, header and installer extracted unexecuted to `AuraSDK_zip\`) | Contains `AuraSDK/3.02.10/AuraServiceSetup.exe` (the "Lighting Service" installer, FileVersion 3.02.10, CompanyName "ASUSTeK Computer Inc.", signed; issuer string "DigiCert SHA2 Assured ID Code Signing CA") and the older, unrelated v2 C API (`sdk/AURALightingSDK.h`, `AURA_SDK.dll`, "AURA SDK Guide_2.0.0.pdf") |
+| ASUS Aura SDK page, FAQ PDF | https://www.asus.com/campaign/aura/us/SDK.php ; `<research>\sdk\asus\ASUS_Aura_SDK_FAQ.pdf` | Scope |
+| `AuraSDK.zip` from https://www.asus.com/campaign/aura/us/download/AuraSDK.zip | `<research>\sdk\asus\AuraSDK.zip` (docs, header and installer extracted unexecuted to `AuraSDK_zip\`) | Contains `AuraSDK/3.02.10/AuraServiceSetup.exe` (the "Lighting Service" installer, FileVersion 3.02.10, CompanyName "ASUSTeK Computer Inc.", signed; issuer string "DigiCert SHA2 Assured ID Code Signing CA") and the older, unrelated v2 C API (`sdk/AURALightingSDK.h`, `AURA_SDK.dll`, "AURA SDK Guide_2.0.0.pdf") |
 
 Licence: no licence text accompanies the developer guide or the zip (NOT FOUND). The page footer says "(c) ASUSTeK Computer Inc. All rights reserved." A client ships no ASUS file: it activates a COM class that ASUS software registered on the machine.
 
@@ -904,8 +904,8 @@ The SDK exposes no serial or id: only `Type`, `Name`, `Width`, `Height` and the 
 
 | Source | Location | Used for |
 | --- | --- | --- |
-| "Mystic Light Software Development Kit Reference Documentation", Version 1.0.0.08, Jan. 2022 | `D:\LightsmithRE\sdk\msi\sdk\Mystic_light_SDK_1.0.0.08\Mystic Light Software Development Kit_1.0.0.8.pdf` | Functions, status values |
-| Same document, Version 1.0.0.04, Sept. 2019 | `D:\LightsmithRE\sdk\msi\Mystic_Light_Software_Development_Kit.pdf` ; online https://storage-asset.msi.com/file/pdf/Mystic_Light_Software_Development_Kit.pdf | Comparison |
+| "Mystic Light Software Development Kit Reference Documentation", Version 1.0.0.08, Jan. 2022 | `<research>\sdk\msi\sdk\Mystic_light_SDK_1.0.0.08\Mystic Light Software Development Kit_1.0.0.8.pdf` | Functions, status values |
+| Same document, Version 1.0.0.04, Sept. 2019 | `<research>\sdk\msi\Mystic_Light_Software_Development_Kit.pdf` ; online https://storage-asset.msi.com/file/pdf/Mystic_Light_Software_Development_Kit.pdf | Comparison |
 | `MysticLight_Test(C++).cpp` ("Copyright (c) 2020 Micro-Star INT'L CO., LTD."), `MysticLight_Test(C#).cs` | `...\Mystic_light_SDK_1.0.0.08\Sample\` | Exact typedefs, calling convention, usage |
 | `MysticLight_SDK_x64.dll` 1.0.0.8 (export table, version resource, strings) | `...\Mystic_light_SDK_1.0.0.08\` | Exports, registry keys, signer |
 | SDK download page | https://www.msi.com/Landing/mystic-light-rgb-gaming-pc/download | Origin of `Mystic_light_SDK.zip` |
@@ -1015,7 +1015,7 @@ Orlum has no Wooting bridge (decision of 2026-12-13, design D6 of `add-sdk-bridg
 
 | Source | Location | Used for |
 | --- | --- | --- |
-| `wooting-rgb-sdk.h`, `wooting-usb.h`, `wooting-rgb-sdk.c`, `wooting-usb.c`, `README.md`, `LICENSE` | `D:\LightsmithRE\sdk\wooting\` ; upstream https://github.com/WootingKb/wooting-rgb-sdk (`src/`) | Everything below |
+| `wooting-rgb-sdk.h`, `wooting-usb.h`, `wooting-rgb-sdk.c`, `wooting-usb.c`, `README.md`, `LICENSE` | `<research>\sdk\wooting\` ; upstream https://github.com/WootingKb/wooting-rgb-sdk (`src/`) | Everything below |
 | Releases (latest v1.8.0, 2025-12-09; assets `wooting-rgb-sdk-v1.8.0-win-x64.zip`, `-win-x86.zip`) | https://github.com/WootingKb/wooting-rgb-sdk/releases | Prebuilt DLL |
 | Existing protocol note | `docs/protocols/wooting.md` in this repository | Full USB protocol tables |
 

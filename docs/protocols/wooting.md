@@ -163,7 +163,7 @@ Per-key direct: either one full frame per update (preferred; one report), or per
 ## Corrections found while writing the packs (round 3)
 
 Checked against the wooting-rgb-sdk source (MPL-2.0; the research copy under
-`D:\LightsmithRE\sdk\wooting` is byte-identical, by git blob hash, to upstream
+`<research>\sdk\wooting` is byte-identical, by git blob hash, to upstream
 `31aa94627b814e3e300e26300494dc035a898d07`) and OpenRGB `fbe93df2` while writing
 `assets/protocols/wooting/wooting_rgb.toml`. Where this section and the text above disagree,
 this section wins.

@@ -4,7 +4,7 @@ SteelSeries (USB vendor id `1038`) spans five distinct protocol worlds: (1) the 
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**, so Orlum may port from any of them:
+OpenRGB (read-only clone); every file listed below was checked for its SPDX tag in the first 15 lines — **all are `GPL-2.0-or-later`**, so Orlum may port from any of them:
 
 - `Controllers/SteelSeriesController/SteelSeriesControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later`
 - `Controllers/SteelSeriesController/SteelSeriesDevices.h` — `GPL-2.0-or-later` (VID 0x1038 and every PID quoted below)
@@ -35,7 +35,7 @@ rivalcfg — MIT licence (read upstream; not cloned locally, fetched raw files):
 - `rivalcfg/devices/rival100.py`, `rivalcfg/devices/rival3.py`, `rivalcfg/devices/rival310.py`, `rivalcfg/devices/aerox3.py` — MIT; confirm DPI tables, polling-rate commands and the save/firmware commands
 - Upstream: https://github.com/flozz/rivalcfg (licence: https://github.com/flozz/rivalcfg/blob/master/LICENSE, MIT)
 
-HeadsetControl — GPL-3.0 (read-only clone at `D:\LightsmithRE\_src\HeadsetControl`; `license` file = GPLv3):
+HeadsetControl — GPL-3.0 (read-only clone; `license` file = GPLv3):
 
 - `lib/devices/protocols/steelseries_protocol.hpp` — legacy (31-byte) and Nova (64-byte) SteelSeries headset protocol bases
 - `lib/devices/steelseries_arctis_7.hpp` (Arctis 7 / 7 2019 / Pro / Pro GameDAC), `steelseries_arctis_1.hpp` (Arctis 1 / 7X / 7P), `steelseries_arctis_9.hpp`, `steelseries_arctis_7_plus.hpp`, `steelseries_arctis_nova_7.hpp`, `steelseries_arctis_nova_3.hpp`, `steelseries_arctis_nova_5.hpp`, `steelseries_arctis_nova_pro_wireless.hpp`, `steelseries_arctis_pro_wireless.hpp`, `steelseries_arctis_gamebuds.hpp`
@@ -51,7 +51,7 @@ SteelSeries GG installer (static inspection only; downloaded from steelseries.co
 
 - Installer `SteelSeriesGGSetup.exe` 125.0.0.0 (NSIS-3 Unicode; contains `apps\engine\deviceSpecifications\*.edevice`, `apps\engine\HIDDLL.dll`, `apps\engine\SSEdevice.dll`)
 
-libratbag — MIT (read-only clone at `D:\LightsmithRE\_src\libratbag`), used to cross-check PIDs/DPI lists:
+libratbag — MIT (read-only clone), used to cross-check PIDs/DPI lists:
 
 - `data/devices/steelseries-rival-100.device`, `steelseries-rival-310.device`, `steelseries-rival-600.device`, `steelseries-rival-650-wireless.device`, `steelseries-sensei-310.device`, `steelseries-rival.device`, `steelseries-kinzu-v2*.device`, `steelseries-sensei-raw.device`
 - Upstream: https://github.com/libratbag/libratbag
@@ -367,7 +367,7 @@ Byte offsets below are given after the HID report id byte where OpenRGB builds p
 
 ## Vendor software
 
-- **Downloaded:** `SteelSeriesGGSetup.exe`, version 125.0.0.0, 438,336,504 bytes (~418 MB), from the official redirect `https://steelseries.com/gg/downloads/gg/latest/windows` (resolves to SteelSeries' own CDN). NSIS-3 Unicode installer, signed by SteelSeries ApS; uncompressed payload ≈ 1.1 GB. Extracted (never executed) with 7-Zip to `D:\LightsmithRE\steelseries\extract`.
+- **Downloaded:** `SteelSeriesGGSetup.exe`, version 125.0.0.0, 438,336,504 bytes (~418 MB), from the official redirect `https://steelseries.com/gg/downloads/gg/latest/windows` (resolves to SteelSeries' own CDN). NSIS-3 Unicode installer, signed by SteelSeries ApS; uncompressed payload ≈ 1.1 GB. Extracted (never executed) with 7-Zip to `<research>\steelseries\extract`.
 - **Packaging:** single NSIS setup that lays out `SteelSeriesGG.exe` (launcher) + `SteelSeriesGGClient.exe` (Electron shell, 180 MB), and per-app payloads: `apps\engine\` (SteelSeriesEngine.exe 16 MB, `prism\SteelSeriesPrism.exe`, `driver\win_driver_installer.exe`, HID driver packages), `apps\sonar`, `apps\moments`, `apps\performanceCoach`, `apps\threeDAT`, `cvgamesense\` (Python-based, `.pyd`), `shared\goose-sqlite.exe`, `updateService\`.
 - **Device database:** `apps\engine\deviceSpecifications\` — **489 `*.edevice` files**, one per device (e.g. `aerox-3.edevice`, `apex_7.edevice`, `qck-prism-cloth-xl.edevice`, `arctis_7_plus_rx.edevice`). Format: `-----BEGIN DESCRIPTOR-----` + base64 of an encrypted/obfuscated protobuf descriptor (no readable fields; not decoded — deliberately not attacked). Plain-text companions: `apps\engine\firmware\<id>\version.json` ({"firmware_version", "device_name"} — 300+ files naming devices like `aerox_3_wireless_bluetooth`), `apps\engine\configurationMigrations\*.migration` (Scheme-like config migration scripts keyed by device name), and the SQL migration files under `apps\engine\db\migrations\`.
 - **Loadable vendor DLLs:**

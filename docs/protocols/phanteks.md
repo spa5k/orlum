@@ -7,8 +7,8 @@ Phanteks is unlike the other brands in this survey: the majority of its RGB port
 - **NexTuxLinq** (MIT licence; independent Linux implementation of the Phanteks NexLinq app for Matrix900) — https://github.com/anoraknophobia/NexTuxLinq, in particular `docs/protocol.md`, whose Matrix900 USB protocol notes are marked Verified/Inferred/Unknown per claim. All Matrix900 byte-level facts below come from that document.
 - **KLand Studio** Phanteks LCD6-HD Linux reverse engineering (independent, methodology credit to NexTuxLinq): https://klandstudio.net/labs/phanteks-lcd6-linux/ — separate hardware, separate protocol; listed for completeness.
 - **Phanteks official** — NexLinq Hub product page https://phanteks.com/product/nexlinq-hub-black (hub specifications, ports, software links), NexLinq software page https://phanteks.com/nexlinq/, manual https://phanteks.com/manuals/NexLinq_Hub_Manual_v1.0.pdf and https://phanteks.com/manuals/NexLinq_Hub_V2_Manual_v1.0.pdf, software zip https://phanteks.com/NexLinq/Phanteks_NexLinq_Software.zip (v1.5.1.3, downloaded and statically unpacked), End-of-life list https://phanteks.com/eol/ (documents the RGB/D-RGB Expansion Hub PH-PWHUB_02 as hub/retail product).
-- **OpenRGB** (read-only clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df`, 2026-12-12): grep for `Phanteks` across the whole tree returns **no matches** — there is no Phanteks controller, no detector, and no SPDX-tagged Phanteks file. Nothing in OpenRGB may be cited for Phanteks.
-- libratbag, openrazer, HeadsetControl, VIA keyboards, liquidctl clones (all in `D:\LightsmithRE\_src\`): no Phanteks devices.
+- **OpenRGB** (read-only clone, commit `fbe93df`, 2026-12-12): grep for `Phanteks` across the whole tree returns **no matches** — there is no Phanteks controller, no detector, and no SPDX-tagged Phanteks file. Nothing in OpenRGB may be cited for Phanteks.
+- libratbag, openrazer, HeadsetControl, VIA keyboards, liquidctl (all from local clones): no Phanteks devices.
 
 ## Device table
 
