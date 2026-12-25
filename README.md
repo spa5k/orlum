@@ -37,7 +37,8 @@ It reads your devices too, not only their lights:
 
 ![Claude Code in a terminal. It dims every light to 30%, then reports the graphics card's temperature and the mouse's battery](docs/images/claude-status.png)
 
-- **Codex, Claude Desktop, Cursor and others:** add a stdio MCP server with the command `orlum` and the argument `mcp`.
+- **Claude Desktop:** download [Orlum-x64.mcpb](https://github.com/spa5k/orlum/releases/latest/download/Orlum-x64.mcpb) and open it.
+- **Codex, Cursor and others:** add a stdio MCP server with the command `orlum` and the argument `mcp`.
 - **No MCP?** `orlum skill install --agent claude` (or `codex`) teaches your agent the `orlum` command instead.
 - **Device not supported yet?** One of the skills helps your agent add it.
 

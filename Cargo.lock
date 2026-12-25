@@ -1281,7 +1281,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "orlum-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "clap",
  "embed-resource",
@@ -1306,7 +1306,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-client"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "orlum-core",
  "orlum-proto",
@@ -1320,7 +1320,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-core"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "csscolorparser",
  "directories",
@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-drivers"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "aes-gcm",
  "getrandom 0.4.4",
@@ -1354,7 +1354,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-effects"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "criterion",
  "orlum-core",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-engine"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "criterion",
  "crossbeam-channel",
@@ -1383,7 +1383,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-mcp"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "orlum-client",
  "orlum-core",
@@ -1400,7 +1400,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-proto"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "orlum-core",
  "serde",
@@ -1410,7 +1410,7 @@ dependencies = [
 
 [[package]]
 name = "orlum-support"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "fastrand",
  "orlum-core",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "orlumd"
-version = "0.1.0-alpha.1"
+version = "0.1.1-alpha.1"
 dependencies = [
  "clap",
  "embed-resource",

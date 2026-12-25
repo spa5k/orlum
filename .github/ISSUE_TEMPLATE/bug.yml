@@ -7,7 +7,7 @@ body:
     attributes:
       label: Orlum version
       description: Output of `orlum --version` and `orlumd --version`.
-      placeholder: "0.1.0-alpha.1"
+      placeholder: "0.1.1-alpha.1"
     validations:
       required: true
 

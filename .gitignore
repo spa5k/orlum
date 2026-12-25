@@ -10,3 +10,4 @@ ui/**/publish/
 # Release build output
 /stage/
 /*.msi
+/*.mcpb
