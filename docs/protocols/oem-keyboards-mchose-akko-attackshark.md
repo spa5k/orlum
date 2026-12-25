@@ -29,7 +29,7 @@ identity (`0x8F` model id or G5KB firmware password) has not been read first.
 ## Sources
 
 Vendor software and web bundles (all static inspection only; nothing was executed; all
-under `D:\LightsmithRE\oem-b\`; installers unpacked with 7-Zip, NSIS payloads only):
+under `<research>\oem-b\`; installers unpacked with 7-Zip, NSIS payloads only):
 
 | Artifact | URL (official host) | Size (B) | SHA-256 |
 | --- | --- | --- | --- |

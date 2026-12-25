@@ -4,7 +4,7 @@ Budget and enthusiast peripherals across dozens of brands (Redragon, Glorious, G
 
 ## Sources
 
-Open-source (read-only clones under `D:\LightsmithRE\_src\`; every OpenRGB SPDX tag below was read from the file's first 20 lines):
+Open-source (read-only clones; every OpenRGB SPDX tag below was read from the file's first 20 lines):
 
 - OpenRGB — https://gitlab.com/CalcProgrammer1/OpenRGB — `Controllers/`:
   - `SinowealthController/SinowealthControllerDetect.cpp` — `GPL-2.0-or-later`
@@ -36,7 +36,7 @@ Open-source (read-only clones under `D:\LightsmithRE\_src\`; every OpenRGB SPDX 
 - krisgfx9/Wireless-Device-Battery-Monitor — https://github.com/krisgfx9/Wireless-Device-Battery-Monitor — community drivers documenting Ninjutso Ten (`093a:eb01`/`e020`, feature reports on usage FF01:0001) and Ajazz receivers (`3151`/`093a`)
 - Oztturk/WraithLinux — https://github.com/Oztturk/WraithLinux — PixArt W1 Freestyle `093a:522c` confirmation (WebHID configurator ecosystem)
 - daugvinasr/apricott — https://github.com/daugvinasr/apricott — WebHID transport notes for PixArt-based Incott mice (feature-report based, sequential queue)
-- VIA keyboards repo (clone at `D:\LightsmithRE\_src\keyboards`) — QMK/VIA device database: Dark Project KD87A BFG Edition `342d:e393` (Westberry) and the general VIA raw-HID convention
+- VIA keyboards repo — QMK/VIA device database: Dark Project KD87A BFG Edition `342d:e393` (Westberry) and the general VIA raw-HID convention
 - usb.ids / linux-hardware.org — MosArt (062a) device list incl. Delux M618 Plus transceiver `062a:4c01`
 - Redragon vendor packages (see `redragon.md` Vendor software) corroborate Sinowealth `258a:0049` (K629) and Areson `25a7:fa7b/fa7c` (M914) identities
 

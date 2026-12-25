@@ -4,7 +4,7 @@ TeamGroup's T-FORCE RGB memory is three different problems. **T-Force Delta RGB 
 
 ## Sources
 
-OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - files used from a read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
+OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - files used from a read-only shallow clone, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
 
 - `Controllers/TForceXtreemController/TForceXtreemController.h` / `.cpp` - Xtreem register map (`0xE020` direct select, `0xE021`-`0xE023` mode/speed/direction, `0xE02F` apply, `0xE0F8`/`0xE0F9` slot remap, `0xE100` direct colours 45 bytes, `0xE300` effect colours), 15-LED constant, zig-zag LED offset mapping, mode enum 0-25, speed 0x00 fastest-0x04 slowest, apply value `0x01`.
 - `Controllers/TForceXtreemController/TForceXtreemControllerDetect.cpp` - JEDEC_TEAMGROUP + DDR4 detector registration, mirror probe `0x90`-`0xA0` expecting `i-0x80`, remap list `0x70`-`0x78`/`0x39`-`0x3D`, conflict check against ENE devices before remapping.

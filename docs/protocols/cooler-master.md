@@ -4,7 +4,7 @@ Cooler Master (USB vendor id `2516`) splits into several small protocol worlds r
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df`, 2026-12-12); every file below was checked for its SPDX tag in the first 15 lines — **all of them are `GPL-2.0-or-later`**, so Orlum may port from them. The task brief expected several Cooler Master files to be GPL-2.0-only; in the current upstream master **none are** — the whole folder carries `GPL-2.0-or-later`:
+OpenRGB (read-only clone, commit `fbe93df`, 2026-12-12); every file below was checked for its SPDX tag in the first 15 lines — **all of them are `GPL-2.0-or-later`**, so Orlum may port from them. The task brief expected several Cooler Master files to be GPL-2.0-only; in the current upstream master **none are** — the whole folder carries `GPL-2.0-or-later`:
 
 - `Controllers/CoolerMasterController/CoolerMasterControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later` (all PIDs, interface/usage-page registrations)
 - `Controllers/CoolerMasterController/CMARGBController/CMARGBController.cpp` / `.h` — `GPL-2.0-or-later` (2516:1011 protocol)

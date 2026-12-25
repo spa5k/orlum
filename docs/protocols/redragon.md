@@ -4,7 +4,7 @@ Redragon does not manufacture its own silicon: its budget and mid-range peripher
 
 ## Sources
 
-Open-source (read-only clones under `D:\LightsmithRE\_src\`; SPDX tags read from the first 20 lines of every file used):
+Open-source (read-only clones; SPDX tags read from the first 20 lines of every file used):
 
 - OpenRGB — https://gitlab.com/CalcProgrammer1/OpenRGB — `Controllers/`:
   - `RedragonController/RedragonControllerDetect.cpp` — `GPL-2.0-or-later`
@@ -183,7 +183,7 @@ Not listed for lack of a confirmed ID: K530/K617/K618/K630/K633/K641/K647/K652/K
 
 ## Vendor software
 
-All three packages were downloaded from the vendor's own site (redragon.com Shopify CDN), extracted statically (7-Zip / innoextract), and never executed. Work directory `D:\LightsmithRE\redragon\` (outside the repository).
+All three packages were downloaded from the vendor's own site (redragon.com Shopify CDN), extracted statically (7-Zip / innoextract), and never executed. Work directory `<research>\redragon\` (outside the repository).
 
 1. **Redragon K629-RGB keyboard software** — `K629-RGB_Setup_V1.6.6_20220820.zip`, 2,792,312 bytes — https://cdn.shopify.com/s/files/1/0655/1289/8735/files/K629-RGB_Setup_V1.6.6_20220820.zip — Inno Setup inside (`K629-RGB Setup V1.6.6 20220820.exe`, 2,911,550 bytes). Extracted payload: `KeyboardDrv.exe` (2,133,952 B, MFC GUI), `Lowerdev.dll` (57,856 B), `InitSetup.dll`, `Cfg.ini` (device database), `skins\*.png` UI assets, `Text\en\text.xml` strings, plus `localappdata\K622RGB\lang.ini`.
    - `Cfg.ini` device database (INI): `[OPT]` with `Title=Redragon K629-RGB`, **`VID=0x258A`, `PID=0x0049`**, appdir `K622RGB`, profile/UI geometry, and an effect table `LedOptN=idx, hw_effect_id, has_speed, has_light, direct, random, color` (21 rows, hardware effect ids 0–31, comment "//K916 RGB"); `[KEY]` section maps every key to screen position + HID keycode (`K2=54,10,80,39, 0x02,0x70,0x00,6,1`).

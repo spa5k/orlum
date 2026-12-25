@@ -4,7 +4,7 @@ MSI (Micro-Star, USB vendor `1462` / `0db0`, SteelSeries-made laptop keyboards u
 
 ## Sources
 
-OpenRGB read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB` (HEAD `fbe93df`, post-release_1.1). Every file below had its first 15 lines read for its SPDX tag; the tag is shown per file. All are **`GPL-2.0-or-later`** unless noted, so Orlum may port from them.
+OpenRGB read-only shallow clone (HEAD `fbe93df`, post-release_1.1). Every file below had its first 15 lines read for its SPDX tag; the tag is shown per file. All are **`GPL-2.0-or-later`** unless noted, so Orlum may port from them.
 
 Mystic Light motherboards:
 
@@ -31,15 +31,15 @@ Other MSI controllers (all `GPL-2.0-or-later`):
 - `Controllers/MSIFunctionLEDSuperIOController/*` (4 files) — X470 Gaming Pro Carbon function LED
 - `Controllers/MSIMysticLightSMBusController/*` (4 files) — SMBus Mystic Light (X470 Gaming Pro Carbon, address `0x29`)
 
-liquidctl (read-only clone at `D:\LightsmithRE\_src\liquidctl`), project licence GPL-3.0-or-later:
+liquidctl (read-only clone), project licence GPL-3.0-or-later:
 
 - `liquidctl/driver/msi.py` — `SPDX-License-Identifier: GPL-3.0-or-later` (MPG CoreLiquid K360 etc.)
 - `docs/developer/protocol/coreliquid.md` — CoreLiquid command tables (0xB0/0xB6 firmware, `0x52` lighting report, `0xD0` fan/display commands)
 
 MSI official:
 
-- Mystic Light SDK Reference Documentation v1.0.0.04, Sept. 2019 (PDF, 420,106 bytes), fetched from MSI's Mystic Light SDK page https://www.msi.com/Landing/mystic-light-SDK-for-MSI-partners (downloaded copy at `D:\LightsmithRE\msi\Mystic_Light_Software_Development_Kit.pdf`); document is marked "Confidential"
-- MSI Center installer 2.0.77.0 from https://www.msi.com/Landing/MSI-Center (downloaded copy at `D:\LightsmithRE\msi\center\MSI Center_2.0.77.0.exe`)
+- Mystic Light SDK Reference Documentation v1.0.0.04, Sept. 2019 (PDF, 420,106 bytes), fetched from MSI's Mystic Light SDK page https://www.msi.com/Landing/mystic-light-SDK-for-MSI-partners (downloaded copy at `<research>\msi\Mystic_Light_Software_Development_Kit.pdf`); document is marked "Confidential"
+- MSI Center installer 2.0.77.0 from https://www.msi.com/Landing/MSI-Center (downloaded copy at `<research>\msi\center\MSI Center_2.0.77.0.exe`)
 
 Other:
 

@@ -4,7 +4,7 @@ RGB memory modules are not USB devices: their LED controllers hang off the mothe
 
 ## Sources
 
-OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - all files used are from a read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
+OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - all files used are from a read-only shallow clone, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
 
 - `i2c_smbus/Windows/i2c_smbus_pawnio.cpp` / `.h` - Windows SMBus bus detection via PawnIO: module file names, `pawnio_*` call flow, `ioctl_smbus_xfer` / `ioctl_identity` / `ioctl_piix4_port_sel` / `ioctl_set_sleep_mode` / `ioctl_smbus_index` function names, global SMBus mutex, sleep-mode setting.
 - `i2c_smbus/i2c_smbus.h` / `.cpp` - the SMBus primitive set (write-quick, read/write byte, read/write byte-data, read/write word-data, read/write block-data, read/write i2c-block) layered on `i2c_smbus_xfer`.
