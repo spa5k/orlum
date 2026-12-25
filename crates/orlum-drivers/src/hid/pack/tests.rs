@@ -1419,6 +1419,62 @@ fn every_writable_embedded_property_has_an_example() {
     }
 }
 
+/// A report from the recordings (`hex:crc`) as it goes out on Windows: report id, 90 bytes with
+/// the crc in the last but one.
+fn razer_report(word: &str) -> Vec<u8> {
+    let (body, crc) = word.split_once(':').expect("crc");
+    let bytes = |h: &str| -> Vec<u8> {
+        (0..h.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&h[i..i + 2], 16).expect("hex"))
+            .collect()
+    };
+    let mut report = vec![0u8; 91];
+    let body = bytes(body);
+    report[1..=body.len()].copy_from_slice(&body);
+    report[89] = bytes(crc)[0];
+    report
+}
+
+fn razer_device(pid: u16) -> (&'static Pack, &'static PackDevice) {
+    embedded()
+        .iter()
+        .find_map(|p| {
+            let device = p.devices.iter().find(|d| d.vid == 0x1532 && d.pid == pid)?;
+            Some((p, device))
+        })
+        .unwrap_or_else(|| panic!("{pid:04x} is in no pack"))
+}
+
+#[test]
+fn razer_keyboard_frames_match_openrazer() {
+    let table = include_str!("testdata/razer_frames.txt");
+    let mut checked = 0;
+    for row in table.lines().filter(|l| !l.starts_with('#')) {
+        let mut words = row.split_whitespace();
+        let pid = u16::from_str_radix(words.next().expect("pid"), 16).expect("pid");
+        let (pack, device) = razer_device(pid);
+        let colors = vec![Rgb::new(1, 2, 3); device.default_led_count()];
+        let layout = Layout::default_for(device);
+        let sent: Vec<Vec<u8>> = render::render_frame(
+            pack.direct.as_ref().expect("direct"),
+            &layout,
+            &colors,
+            None,
+        )
+        .expect("render")
+        .into_iter()
+        .map(|p| p.bytes)
+        .collect();
+        let third_row = razer_report(words.next().expect("row"));
+        assert_eq!(sent.get(2), Some(&third_row), "{}", device.name);
+        let show = razer_report(words.next().expect("show"));
+        assert_eq!(sent.last(), Some(&show), "{}", device.name);
+        checked += 1;
+    }
+    assert!(checked > 90, "{checked} keyboards");
+}
+
 /// Every setting of every Razer mouse is sent byte for byte as OpenRazer sends it.
 #[test]
 fn razer_settings_match_openrazer() {
@@ -1429,31 +1485,9 @@ fn razer_settings_match_openrazer() {
         let (Some(pid), Some(id), Some(value)) = (words.next(), words.next(), words.next()) else {
             panic!("bad row: {row}");
         };
-        let expected: Vec<Vec<u8>> = words
-            .map(|w| {
-                let (body, crc) = w.split_once(':').expect("crc");
-                let bytes = |h: &str| -> Vec<u8> {
-                    (0..h.len())
-                        .step_by(2)
-                        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).expect("hex"))
-                        .collect()
-                };
-                // Report id, 90 bytes, the crc in the last but one.
-                let mut report = vec![0u8; 91];
-                let body = bytes(body);
-                report[1..=body.len()].copy_from_slice(&body);
-                report[89] = bytes(crc)[0];
-                report
-            })
-            .collect();
+        let expected: Vec<Vec<u8>> = words.map(razer_report).collect();
         let pid = u16::from_str_radix(pid, 16).expect("pid");
-        let (pack, device) = embedded()
-            .iter()
-            .find_map(|p| {
-                let device = p.devices.iter().find(|d| d.vid == 0x1532 && d.pid == pid)?;
-                Some((p, device))
-            })
-            .unwrap_or_else(|| panic!("{pid:04x} is in no pack"));
+        let (pack, device) = razer_device(pid);
         let props = pack.device_properties(device).expect("properties");
         let prop = props
             .iter()
@@ -1564,6 +1598,27 @@ fn detector_table_order_and_matching() {
         crate::find_claim(&OneBus(table), &c),
         Some(crate::Claim::Gated(d)) if d.name() == "razer_chroma_ext"
     ));
+}
+
+/// With only an interface number to go by, the collection with the feature report is opened.
+#[test]
+fn the_collection_with_the_feature_report_is_opened() {
+    let pack = embedded()
+        .iter()
+        .find(|p| p.id == "razer_mouse")
+        .expect("razer_mouse");
+    let device = pack
+        .devices
+        .iter()
+        .find(|d| d.interface.number == Some(3) && d.interface.usage_page.is_none())
+        .expect("a mouse known by its interface number");
+    let interfaces = [(0, 0x01, 0x02), (3, 0x01, 0x06), (3, 0x0c, 0x01)];
+    let mut h = crate::test_util::hid_candidate(device.vid, device.pid, &interfaces);
+    let opened = |h: &HidCandidate| pack.find(h).map(|(_, i)| i.usage_page);
+    assert_eq!(opened(&h), Some(0x01), "nothing known: the first one");
+    h.interfaces[0].feature_reports = vec![(0, 91)];
+    h.interfaces[2].feature_reports = vec![(0, 91)];
+    assert_eq!(opened(&h), Some(0x0c));
 }
 
 struct TempDir(std::path::PathBuf);

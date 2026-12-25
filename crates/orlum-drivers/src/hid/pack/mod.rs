@@ -434,17 +434,33 @@ impl Pack {
     }
 
     /// The first device entry matching the candidate's VID:PID with an interface that
-    /// passes its filter, and that interface.
+    /// passes its filter, and that interface. Where several collections pass it, the one that
+    /// declares the pack's feature report is taken: a filter that only knows the interface
+    /// number would otherwise open whichever collection comes first.
     pub fn find<'a>(&self, h: &'a HidCandidate) -> Option<(usize, &'a HidInterface)> {
         self.devices.iter().enumerate().find_map(|(i, d)| {
             if d.vid != h.vid || d.pid != h.pid {
                 return None;
             }
+            let passes = |iface: &&HidInterface| interface_matches(&d.interface, iface);
+            let len = self.feature_len();
             h.interfaces
                 .iter()
-                .find(|iface| interface_matches(&d.interface, iface))
+                .filter(passes)
+                .find(|iface| iface.feature_reports.iter().any(|r| Some(r.1) == len))
+                .or_else(|| h.interfaces.iter().find(passes))
                 .map(|iface| (i, iface))
         })
+    }
+
+    /// Length of the feature reports this pack sends, report id included.
+    fn feature_len(&self) -> Option<usize> {
+        let frames = self.direct.iter().flat_map(|d| &d.packet);
+        let reads = self.properties.iter().filter_map(|p| p.request.as_ref());
+        frames
+            .chain(reads)
+            .find(|t| t.write == WriteKind::Feature)
+            .map(|t| t.len)
     }
 }
 

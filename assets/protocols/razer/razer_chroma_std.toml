@@ -332,6 +332,152 @@ pid = 0x029d
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
 zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
 
+[[device]]
+name = "Razer BlackWidow Essential"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0237
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer BlackWidow Ultimate 2016"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0214
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer BlackWidow X Ultimate"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0217
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Blade 14 (2024)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b6
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 14 (2025)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02c5
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 15 (2023)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x029e
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 16 (2023)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x029f
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 16 (2025)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02c6
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Razer Blade 16 (2026)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02e0
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Razer Blade 17 (2022)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x028b
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 17 Pro (Early 2021)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x026e
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 18 (2023)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a0
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 18 (2024)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b8
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Blade 18 (2025)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02c7
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 19 }]
+
+[[device]]
+name = "Razer Blade 18 (2026)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02e1
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 19 }]
+
+[[device]]
+name = "Razer Blade Advanced (Late 2019)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x024b
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 22.
+[[device]]
+name = "Razer Blade Pro (Late 2016)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0210
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 25 }]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 22.
+[[device]]
+name = "Razer Blade Stealth"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0205
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
 [direct]
 order = "rgb"
 by_row = true
