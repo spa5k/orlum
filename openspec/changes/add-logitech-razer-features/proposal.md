@@ -10,7 +10,7 @@ speed, a Razer mouse only lights, and mice without lights were not supported at 
 ## What Changes
 
 - **Logitech HID++:** speed, lift-off distance, polling rate up to 8000 Hz, scroll wheel, thumb
-  wheel, click feel, sidetone, equalizer, sleep, brightness, backlight, Fn and lock keys. The
+  wheel, click feel, sidetone, sleep, brightness, backlight, Fn and lock keys. The
   driver takes the lights from the firmware before the first frame and gives them back.
 - **Razer mice:** speed, polling rate, sleep, low battery warning and scroll wheel; a new pack for
   77 mice without per-LED lighting.
@@ -25,4 +25,4 @@ Capabilities modified: `device-properties`, `generic-hid-drivers`, `protocol-pac
 
 - Writing the onboard profiles of any device, button remapping, macros, firmware.
 - Running or decompiling the vendor programs.
-- Showing the equalizer in the Windows app, which hides it by design (`redesign-windows-ui`).
+- The equalizer of Logitech headsets: the owner does not want it for now (2026-12-25).

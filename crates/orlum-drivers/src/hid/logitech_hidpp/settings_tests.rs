@@ -366,38 +366,14 @@ fn headset() {
     let fake = FakeHidpp::new()
         .with(feature::SIDETONE, 0, &[(0, &[], &[30]), (1, &[], &[])])
         .with(
-            feature::EQUALIZER,
-            0,
-            &[
-                (0, &[], &[8, 12, 0, 0, 0]),
-                (
-                    1,
-                    &[],
-                    &[0, 0, 32, 0, 64, 0, 125, 0, 250, 1, 244, 3, 232, 7, 208],
-                ),
-                (1, &[7], &[7, 0x0F, 0xA0]),
-                (2, &[], &[0, 0xFE, 3, 0, 0, 0, 0, 1]),
-                (3, &[], &[]),
-            ],
-        )
-        .with(
             feature::ADC_MEASUREMENT,
             3,
             &[(1, &[], &[15]), (2, &[], &[])],
         );
     let settings = discover(&fake);
-    let labels: Vec<&str> = settings.specs().map(|s| s.label.as_str()).collect();
-    assert_eq!(labels[1], "32 Hz");
-    assert_eq!(labels[8], "4000 Hz");
     let values = read_all(&settings, &fake);
     assert_eq!(values[0], num("audio.sidetone_level", 30));
-    assert_eq!(values[2], num("audio.eq.band2", -2));
     assert_eq!(values.last(), Some(&num("power.auto_off_minutes", 15)));
-    // The other bands go along unchanged.
-    assert_eq!(
-        sent(&settings, &fake, &[num("audio.eq.band1", -5)]),
-        (feature::EQUALIZER, 3, vec![2, 0xFB, 0xFE, 3, 0, 0, 0, 0, 1])
-    );
     assert_eq!(
         sent(&settings, &fake, &[num("audio.sidetone_level", 100)]),
         (feature::SIDETONE, 1, vec![100])

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
-//! Settings of a HID++ 2.0 device: pointer speed, report rate, scroll wheel, sidetone,
-//! equalizer, keys and so on (openspec change add-logitech-razer-features).
+//! Settings of a HID++ 2.0 device: pointer speed, report rate, scroll wheel, sidetone, keys
+//! and so on (openspec change add-logitech-razer-features).
 //!
 //! A HID++ device says itself which features it has, so there is no table of models. One
 //! [`Block`] is one feature the device answered for; it publishes one or more properties. All
@@ -40,7 +40,6 @@ pub(crate) mod feature {
     pub(crate) const EXTENDED_REPORT_RATE: u16 = 0x8061;
     pub(crate) const ONBOARD_PROFILES: u16 = 0x8100;
     pub(crate) const SIDETONE: u16 = 0x8300;
-    pub(crate) const EQUALIZER: u16 = 0x8310;
 }
 
 /// 0x8100 modes.
@@ -62,8 +61,6 @@ const WHEEL_RATCHET: &str = "ratchet";
 const WHEEL_INVERT: u8 = 0x04;
 /// 0x2205 pointer speed: 256 is 100 %.
 const POINTER_SPEED_RAW: (u16, u16) = (0x002E, 0x01FF);
-/// Prefix of a 0x8310 band write.
-const EQ_WRITE: u8 = 0x02;
 /// 0x4521 keys by mask bit.
 const DISABLED_KEYS: [(u8, &str, &str); 5] = [
     (0x01, "keys.disable_caps_lock", "Turn off Caps Lock"),
@@ -262,8 +259,6 @@ enum Kind {
     PointerSpeed,
     /// 0x8300.
     Sidetone,
-    /// 0x8310 with this many bands.
-    Equalizer(usize),
     /// 0x1F20 version 2.
     AutoOff,
     /// 0x8040: `switch` = can be turned off, `min` = lowest level when on.
@@ -313,7 +308,6 @@ const PROBES: &[&[(u16, Probe)]] = &[
     &[(feature::POINTER_SPEED, probe_pointer_speed)],
     &[(feature::ANALOG_BUTTONS, probe_analog)],
     &[(feature::SIDETONE, probe_sidetone)],
-    &[(feature::EQUALIZER, probe_equalizer)],
     &[(feature::ADC_MEASUREMENT, probe_auto_off)],
     &[
         (feature::BRIGHTNESS, probe_brightness),
@@ -626,61 +620,6 @@ fn probe_sidetone(link: &mut Link<'_>, index: u8, _version: u8) -> Result<Found>
     }))
 }
 
-fn probe_equalizer(link: &mut Link<'_>, index: u8, _version: u8) -> Result<Found> {
-    /// Frequencies per getFrequencies reply.
-    const PER_PAGE: usize = 7;
-    // [bands, range in dB, -, lowest, highest]; 0 for the last two means minus / plus range.
-    let Some([count, range, _, low, high, ..]) = link.ask(index, 0, &[])? else {
-        return Ok(None);
-    };
-    let bands = usize::from(count);
-    if bands == 0 || bands >= PARAMS_LEN {
-        return Ok(None);
-    }
-    let signed = |v: u8| f64::from(v.cast_signed());
-    let min = if low == 0 {
-        -f64::from(range)
-    } else {
-        signed(low)
-    };
-    let max = if high == 0 {
-        f64::from(range)
-    } else {
-        signed(high)
-    };
-    if min >= max {
-        return Ok(None);
-    }
-    let mut specs = Vec::with_capacity(bands);
-    let mut band = 0u8;
-    while specs.len() < bands {
-        let Some([_, freqs @ ..]) = link.ask(index, 1, &[band])? else {
-            return Ok(None);
-        };
-        for hz in freqs
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .take(PER_PAGE.min(bands - specs.len()))
-        {
-            let hz = u16::from_be_bytes(*hz);
-            band += 1;
-            specs.push(
-                number(
-                    &ids::eq_band(u32::from(band)),
-                    PropertyGroup::Audio,
-                    &format!("{hz} Hz"),
-                    min,
-                    max,
-                )
-                .with_step(1.0)
-                .with_unit(PropertyUnit::Db),
-            );
-        }
-    }
-    Ok(Some((Kind::Equalizer(bands), specs)))
-}
-
 fn probe_auto_off(link: &mut Link<'_>, index: u8, version: u8) -> Result<Found> {
     // Version 1 only measures the battery.
     if version < 2 || link.ask(index, 1, &[])?.is_none() {
@@ -858,14 +797,6 @@ fn to_u16(v: f64) -> u16 {
     v.round().clamp(0.0, f64::from(u16::MAX)) as u16
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "clamped to the range of i8 first"
-)]
-fn to_i8(v: f64) -> i8 {
-    v.round().clamp(f64::from(i8::MIN), f64::from(i8::MAX)) as i8
-}
-
 fn num(id: &str, v: impl Into<f64>) -> (String, ParamValue) {
     (id.to_owned(), ParamValue::Number(v.into()))
 }
@@ -896,7 +827,7 @@ impl Block {
         let i = self.index;
         let (function, params): (u8, &[u8]) = match &self.kind {
             Kind::Source | Kind::ExtendedRate => (2, &[]),
-            Kind::Dpi(_) | Kind::Equalizer(_) => (2, &[0]),
+            Kind::Dpi(_) => (2, &[0]),
             Kind::ExtendedDpi { .. } => (5, &[0]),
             Kind::SmartShift { get, .. } => (*get, &[]),
             Kind::Rate | Kind::Wheel | Kind::ThumbWheel | Kind::AutoOff => (1, &[]),
@@ -978,10 +909,6 @@ impl Block {
                 vec![num(ids::POINTER_SPEED, (raw * 100.0 / 256.0).round())]
             }
             Kind::Sidetone => vec![num(ids::AUDIO_SIDETONE_LEVEL, p[0].min(100))],
-            Kind::Equalizer(bands) => (1u32..)
-                .zip(p.iter().take(*bands))
-                .map(|(n, v)| num(&ids::eq_band(n), v.cast_signed()))
-                .collect(),
             Kind::AutoOff => vec![num(ids::POWER_AUTO_OFF_MINUTES, p[0])],
             Kind::Brightness { .. } => {
                 vec![num(
@@ -1136,18 +1063,6 @@ impl Block {
                     return Ok(());
                 };
                 link.set(i, 1, &[level])
-            }
-            Kind::Equalizer(bands) => {
-                // All bands go in one request.
-                let now = link.get(i, 2, &[0])?;
-                let mut out = vec![EQ_WRITE];
-                for (n, current) in (1u32..).zip(now.iter().take(*bands)) {
-                    out.push(match want.number(&ids::eq_band(n)) {
-                        Some(db) => to_i8(db).cast_unsigned(),
-                        None => *current,
-                    });
-                }
-                link.set(i, 3, &out)
             }
             Kind::AutoOff => {
                 let Some(minutes) = want.byte(ids::POWER_AUTO_OFF_MINUTES) else {
