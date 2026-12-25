@@ -63,7 +63,7 @@ public static class DeviceWording
             return product;
         }
         var bracket = own.IndexOf(" (", StringComparison.Ordinal);
-        return bracket > 0 && own.EndsWith(')') ? own[..bracket] : own;
+        return bracket > 0 && own.EndsWith(')', StringComparison.Ordinal) ? own[..bracket] : own;
     }
 
     /// <summary>How long ago a reading was taken, in words.</summary>

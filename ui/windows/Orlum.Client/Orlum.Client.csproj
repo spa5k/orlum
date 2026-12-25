@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Portable (no Windows SDK projection) so Orlum.App.Core and its tests can use the wire types; the
          named-pipe and service parts are marked Windows-only. -->
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <TargetPlatformMinVersion></TargetPlatformMinVersion>
     <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
     <RuntimeIdentifier></RuntimeIdentifier>
