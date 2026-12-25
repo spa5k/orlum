@@ -24,7 +24,7 @@ body:
     attributes:
       label: Support kit version
       description: Output of `orlum --version` (also included in `manifest.json`).
-      placeholder: "orlum 0.1.0"
+      placeholder: "orlum 0.1.0-alpha.1"
     validations:
       required: true
 
