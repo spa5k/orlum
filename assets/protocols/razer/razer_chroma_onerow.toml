@@ -55,6 +55,20 @@ tid_fx = 0xff
 battery = 0
 charging = 0
 tid_batt = 0xff
+# Settings (razer_mouse.toml explains them).
+dpi = 0
+dpi_max = 0
+dpi_from = 0
+tid_dpi = 0x1f
+rate = 0
+tid_rate = 0x1f
+tid_rate_rd = 0x1f
+idle = 0
+tid_idle = 0x1f
+low = 0
+tid_low = 0x1f
+tid_low_wr = 0x1f
+wait = 10
 
 [[device]]
 name = "Razer Firefly"
@@ -88,6 +102,7 @@ zones = [
   { name = "Logo", leds = 1 },
   { name = "Scroll Wheel", leds = 1 },
 ]
+params = { dpi = 1, dpi_max = 16000, tid_dpi = 0xff }
 
 # Transaction ids from OpenRazer; OpenRGB uses 0x3f for both.
 [[device]]
@@ -95,7 +110,7 @@ name = "Razer Mamba 2015 (Wired)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x0044
-params = { tid = 0x80, battery = 1, charging = 1 }
+params = { tid = 0x80, battery = 1, charging = 1, dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Chroma Zone", leds = 15 }]
 
 # Transaction ids from OpenRazer; OpenRGB uses 0x3f for both.
@@ -104,7 +119,7 @@ name = "Razer Mamba 2015 (Wireless)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x0045
-params = { tid = 0x80, tid_fx = 0x80, battery = 1, charging = 1 }
+params = { tid = 0x80, tid_fx = 0x80, battery = 1, charging = 1, dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Chroma Zone", leds = 15 }]
 
 # Wire order (OpenRazer razermouse_driver.h): 0-6 left side, 7-13 right side, 14 logo,
@@ -120,6 +135,7 @@ zones = [
   { name = "Logo", leds = 1 },
   { name = "Scroll Wheel", leds = 1 },
 ]
+params = { dpi = 1, dpi_max = 16000, tid_dpi = 0xff }
 
 [direct]
 order = "rgb"
@@ -146,7 +162,7 @@ id = "battery.level"
 label = "Battery"
 unit = "percent"
 request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x80], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "battery" }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x80]], skip = 8 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x80]], skip = 8, wait_ms = "wait" }
 value = { offset = 10, len = 1, mul = 0.39215686, min = 0, max = 100 }
 
 # Charging: argument 1 of the answer is 1 while charging.
@@ -155,9 +171,65 @@ id = "battery.charging"
 label = "Charging"
 type = "bool"
 request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x84], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "charging" }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x84]], skip = 8 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x84]], skip = 8, wait_ms = "wait" }
 value = { offset = 10, len = 1 }
 true_values = [1]
+
+# Pointer speed, the same in both directions, kept in the mouse (storage 1).
+[[property]]
+id = "pointer.dpi"
+label = "Pointer speed"
+when = "dpi"
+unit = "dpi"
+step = 50
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_dpi", 0x00, 0x00, 0x00, 0x07, 0x04, 0x85, "dpi_from"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x04], [8, 0x85]], skip = 8, wait_ms = "wait" }
+value = { offset = 10, len = 2, endian = "be", min = 100, max = "dpi_max" }
+write = { persistence = "device", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_dpi", 0x00, 0x00, 0x00, 0x07, 0x04, 0x05, 0x01, "u16be(value)", "u16be(value)"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x04], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "rate"
+type = "enum"
+map = { "8" = "125", "2" = "500", "1" = "1000" }
+labels = { "125" = "125 Hz", "500" = "500 Hz", "1000" = "1000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate_rd", 0x00, 0x00, 0x00, 0x01, 0x00, 0x85], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x85]], skip = 8, wait_ms = "wait" }
+value = { offset = 9 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate", 0x00, 0x00, 0x00, 0x01, 0x00, 0x05, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
+# Seconds on the wire, 60 to 900.
+[[property]]
+id = "power.auto_off_minutes"
+label = "Sleep when not used"
+when = "idle"
+unit = "minutes"
+step = 1
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_idle", 0x00, 0x00, 0x00, 0x02, 0x07, 0x83], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x83]], skip = 8, wait_ms = "wait" }
+value = { offset = 9, len = 2, endian = "be", mul = 0.016666666666666666, min = 1, max = 15 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_idle", 0x00, 0x00, 0x00, 0x02, 0x07, 0x03, "u16be(value)"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x03]], skip = 8, wait_ms = "wait" } }
+
+# 0x0c to 0x3f on the wire, 5 to 25 percent.
+[[property]]
+id = "power.low_battery_percent"
+label = "Low battery warning at"
+when = "low"
+unit = "percent"
+step = 5
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_low", 0x00, 0x00, 0x00, 0x01, 0x07, 0x81], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x81]], skip = 8, wait_ms = "wait" }
+value = { offset = 9, len = 1, mul = 0.39215686, min = 5, max = 25 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_low_wr", 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x01]], skip = 8, wait_ms = "wait" } }
 
 # Firefly (transaction id 0xff): 15 LEDs, then the apply report.
 [[example]]
@@ -225,4 +297,40 @@ colors = [
 expect = [
   "00 00 ff 00 00 00 32 03 0c 00 0f ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 ff 00 00 00 ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 32 ..",
   "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e ..",
+]
+
+[[example]]
+device = 3
+what = "property"
+property = "pointer.dpi"
+value = 1600
+expect = [
+  "00 00 ff 00 00 00 07 04 05 01 06 40 06 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 07 00",
+]
+
+[[example]]
+device = 4
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "500"
+expect = [
+  "00 00 3f 00 00 00 01 00 05 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 06 00",
+]
+
+[[example]]
+device = 4
+what = "property"
+property = "power.auto_off_minutes"
+value = 5
+expect = [
+  "00 00 ff 00 00 00 02 07 03 01 2c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 2b 00",
+]
+
+[[example]]
+device = 4
+what = "property"
+property = "power.low_battery_percent"
+value = 15
+expect = [
+  "00 00 ff 00 00 00 01 07 01 26 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 21 00",
 ]

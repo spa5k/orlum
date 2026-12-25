@@ -335,9 +335,9 @@ pub(crate) struct PropReplyDef {
     #[serde(default = "default_skip")]
     pub skip: usize,
     /// Pause before each further read after a reply that did not match (a device that is
-    /// still busy, or a wireless one that answers later).
+    /// still busy, or a wireless one that answers later). A number or a parameter name.
     #[serde(default)]
-    pub wait_ms: u64,
+    pub wait_ms: Option<Wait>,
     /// Report id put in byte 0 of a feature read (default: byte 0 of the request, else 0).
     #[serde(default)]
     pub report_id: Option<u8>,
@@ -345,6 +345,14 @@ pub(crate) struct PropReplyDef {
 
 fn default_skip() -> usize {
     4
+}
+
+/// Milliseconds, or the name of a device parameter that holds them.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Wait {
+    Ms(u64),
+    Param(String),
 }
 
 /// A number, or the name of a device parameter that holds it.

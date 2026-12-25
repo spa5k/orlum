@@ -42,6 +42,15 @@ keepalive_ms = 2500
 [params]
 tid = 0xff
 tid_fx = 0xff
+# Settings (razer_mouse.toml explains them).
+dpi = 0
+dpi_max = 0
+dpi_from = 0
+tid_dpi = 0x1f
+rate = 0
+tid_rate = 0x1f
+tid_rate_rd = 0x1f
+wait = 10
 
 # Transaction id from OpenRazer; OpenRGB uses 0x3f.
 [[device]]
@@ -58,7 +67,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0050
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x3f, tid_fx = 0x3f }
+params = { tid = 0x3f, tid_fx = 0x3f, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
 zones = [{ name = "Mouse", rows = 1, cols = 3 }]
 
 # Transaction id from OpenRazer; OpenRGB uses 0x3f.
@@ -343,6 +352,34 @@ data = [0x00, 0x00, "tid_fx", 0x00, 0x00, 0x00, 0x02, 0x03, 0x0a, 0x05, 0x00]
 checksum = { algo = "xor", from = 3, to = 88, at = 89 }
 reply = { read = "feature", len = 91 }
 
+# Pointer speed, the same in both directions, kept in the mouse (storage 1).
+[[property]]
+id = "pointer.dpi"
+label = "Pointer speed"
+when = "dpi"
+unit = "dpi"
+step = 50
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_dpi", 0x00, 0x00, 0x00, 0x07, 0x04, 0x85, "dpi_from"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x04], [8, 0x85]], skip = 8, wait_ms = "wait" }
+value = { offset = 10, len = 2, endian = "be", min = 100, max = "dpi_max" }
+write = { persistence = "device", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_dpi", 0x00, 0x00, 0x00, 0x07, 0x04, 0x05, 0x01, "u16be(value)", "u16be(value)"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x04], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "rate"
+type = "enum"
+map = { "8" = "125", "2" = "500", "1" = "1000" }
+labels = { "125" = "125 Hz", "500" = "500 Hz", "1000" = "1000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate_rd", 0x00, 0x00, 0x00, 0x01, 0x00, 0x85], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x85]], skip = 8, wait_ms = "wait" }
+value = { offset = 9 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate", 0x00, 0x00, 0x00, 0x01, 0x00, 0x05, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
 # BlackWidow Chroma (transaction id 0xff): six 22-LED rows, then the apply packet.
 [[example]]
 device = 0
@@ -397,4 +434,22 @@ expect = [
   "00 00 ff 00 00 00 46 03 0b ff 04 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 ac 00",
   "00 00 ff 00 00 00 46 03 0b ff 05 00 18 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 00 ad 00",
   "00 00 ff 00 00 00 02 03 0a 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0e 00",
+]
+
+[[example]]
+device = 1
+what = "property"
+property = "pointer.dpi"
+value = 1600
+expect = [
+  "00 00 3f 00 00 00 07 04 05 01 06 40 06 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 07 00",
+]
+
+[[example]]
+device = 1
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "500"
+expect = [
+  "00 00 3f 00 00 00 01 00 05 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 06 00",
 ]

@@ -424,7 +424,7 @@ value = { offset = 10, len = 1, mul = 0.392157, min = 0, max = 100 }
 
 | Key | Notes |
 | --- | --- |
-| `id` | Unique. The group is taken from the first segment when it is one of `battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`/`mic`, `power`, `fans`/`fan`, `sensors`/`temp`/`load`; otherwise set `group` (`battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`, `power`, `fans`, `sensors`). |
+| `id` | Unique. The group is taken from the first segment when it is one of `battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`/`mic`, `power`, `fans`/`fan`, `sensors`/`temp`/`load`, `keys`, `lighting`; otherwise set `group` (`battery`, `connection`, `pointer`, `buttons`, `audio`, `microphone`, `power`, `fans`, `sensors`, `keys`, `lighting`). |
 | `label` | Default: the id. |
 | `when` | Optional expression over the parameters. The property exists only on devices where it is not 0. Several `[[property]]` tables may share an id when `when` picks at most one of them per device. |
 | `step` | Numbers: the step a written value must follow. A number or a parameter name. |
@@ -432,7 +432,7 @@ value = { offset = 10, len = 1, mul = 0.392157, min = 0, max = 100 }
 | `reply.read`, `reply.len`, `reply.timeout_ms` | How to read the answer (`input` or `feature`; timeout default 100, at most 1000). `report_id` sets byte 0 of a feature read (default: byte 0 of the request). |
 | `reply.match` | `[offset, byte]` pairs the reply must have. Replies that do not match are skipped. |
 | `reply.skip` | How many non-matching replies to skip before giving up (default 4, at most 16). |
-| `reply.wait_ms` | Pause before each further read after a reply that did not match (default 0, at most 50). |
+| `reply.wait_ms` | Pause before each further read after a reply that did not match (default 0, at most 50). A number or a parameter name. |
 | `value.offset`, `value.len` | 1 or 2 bytes of the reply; `endian = "le"` (default) or `"be"`. |
 | `value.mask`, `value.shift` | Applied to the raw value: `(raw & mask) >> shift` (mask at most 0xffff, shift at most 15). |
 | `value.mul`, `value.add` | Numbers: `raw * mul + add` (mul non-zero). |
@@ -443,7 +443,8 @@ value = { offset = 10, len = 1, mul = 0.392157, min = 0, max = 100 }
 | `write` | Repository packs only: how a new value is sent, below. |
 
 Properties with the same `request` and reply settings share one exchange. A property whose
-reply never matches is left out of the result (unavailable), not an error. Pack properties
+reply never matches is left out of the result (unavailable), not an error. After three
+requests in a row without an answer the rest are not sent (the device is asleep). Pack properties
 are polled every 5 seconds while someone watches them.
 
 ### `write`

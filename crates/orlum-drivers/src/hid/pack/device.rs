@@ -244,10 +244,11 @@ impl PackHidDevice {
         reads: &mut Vec<Vec<u8>>,
         good: &dyn Fn(&[u8]) -> bool,
     ) -> Option<Vec<u8>> {
+        let wait = r.wait(&self.spec().params).unwrap_or_default();
         let mut waited = reads.is_empty();
         while reads.len() <= r.skip {
-            if !waited && !r.wait.is_zero() {
-                std::thread::sleep(r.wait);
+            if !waited && !wait.is_zero() {
+                std::thread::sleep(wait);
             }
             waited = false;
             let report = self.read(r.read, r.len, r.timeout, report_id)?;
@@ -293,10 +294,11 @@ fn decode(prop: &DeviceProperty<'_>, reply: &[u8]) -> Option<ParamValue> {
             let mut x = raw as f64 * v.mul + v.add;
             let (min, max) = (prop.spec.min.unwrap_or(x), prop.spec.max.unwrap_or(x));
             x = x.max(min).min(max);
-            // A scaled raw value lands next to its step (900 s * 1/60 is not quite 15 min).
+            // A scaled raw value lands next to its step: 900 s * 1/60 is not quite 15 min, and
+            // 15 % is 38 of 255, which is 14.9 %. Half a raw unit away is the same setting.
             if let Some(step) = prop.spec.step {
                 let snapped = min + ((x - min) / step).round() * step;
-                if (snapped - x).abs() < step * 1e-2 {
+                if (snapped - x).abs() <= v.mul.abs() / 2.0 {
                     x = snapped;
                 }
             }
@@ -325,6 +327,9 @@ fn matches(r: &PropReply, reply: &[u8]) -> bool {
 fn reply_matches(p: &PropertyRead, reply: &[u8]) -> bool {
     matches(&p.reply, reply) && reply.len() >= p.value.offset + p.value.len
 }
+
+/// Requests in a row without an answer after which a read stops.
+const GIVE_UP_AFTER: usize = 3;
 
 impl Device for PackHidDevice {
     fn info(&self) -> &DeviceInfo {
@@ -465,7 +470,19 @@ impl Device for PackHidDevice {
         }
         let params: &BTreeMap<String, i64> = &self.spec().params;
         let mut out = Vec::new();
+        let mut unanswered = 0;
         for group in groups {
+            // The device is asleep: every further request would only wait as long again.
+            if unanswered >= GIVE_UP_AFTER {
+                tracing::debug!(
+                    device_id = %self.info.id,
+                    bus = "hid",
+                    driver = %self.pack.id,
+                    "no answers; other properties not read"
+                );
+                break;
+            }
+            let answered_before = out.len();
             let first = group[0].def;
             let mut report_id = first.reply.report_id.unwrap_or(0);
             if let Some(req) = &first.request
@@ -508,6 +525,11 @@ impl Device for PackHidDevice {
                         "no matching reply; property unavailable"
                     ),
                 }
+            }
+            if out.len() > answered_before {
+                unanswered = 0;
+            } else {
+                unanswered += 1;
             }
         }
         Ok(out)
