@@ -1125,13 +1125,24 @@ Owner request: a code-quality pass, strict linting, and a plan to make future wo
   tracing spans, error sources, file splits, crate layering, app tests) are tasks in the
   OpenSpec change `improve-code-health`. Details: `docs/linting.md`.
 
+## 18l. First alpha release (2026-12-25)
+
+- **Version:** `0.1.0-alpha.1` in `Cargo.toml` and `ui/windows/Directory.Build.props`. The tag is
+  `v0.1.0-alpha.1`; a tag with a `-` is published as a GitHub pre-release.
+- **Dependencies** are current as of this date, including `mdns-sd` 0.23 and the test packages of
+  the Windows app.
+- **Before tagging:** GitHub Actions must be able to start jobs again (see the open questions),
+  because the release is built and published by `.github/workflows/release.yml`.
+- **After tagging:** run `docs/release-checklist.md` on a clean Windows 11 machine. `v0.1.0`
+  waits for that.
+
+## 19. Open questions
 
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
    scenes, art licensing~~ Answered: see §18e.
-3. **`Lightsmith.Samples` and `Lightsmith.SamplesPro`:** committed in `5d144b5` as design
-   references. They are not in `Orlum.sln` or the release; delete them once no longer needed.
-   (`Orlum.Design` stays as the reference.)
+3. ~~`Lightsmith.Samples` and `Lightsmith.SamplesPro`~~ Deleted (2026-12-25). They are in the
+   history from `5d144b5`; `Orlum.Design` stays as the design reference.
 4. ~~The repository slug used by `support report`~~ Answered (2026-12-15): the repository was
    renamed to `spa5k/orlum` (GitHub redirects the old name); every link now uses it.
 5. **GitHub Actions** is not starting jobs (billing or spending limit on the account).

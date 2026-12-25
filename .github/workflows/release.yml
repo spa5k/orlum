@@ -19,7 +19,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify tag matches workspace version
         run: |
@@ -71,7 +71,7 @@ jobs:
           RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p orlum-cli -p orlumd
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
@@ -169,9 +169,11 @@ jobs:
           $notesPath = Join-Path $distDir "release-notes.md"
 
           $notesTemplate = @'
+          ![The Orlum app](https://github.com/spa5k/orlum/raw/__TAG__/assets/release/release-hero.png)
+
           ## Orlum __TAG__ (Windows 11, x64)
 
-          > **Unsigned binaries / SmartScreen warning:** MVP releases ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
+          __STAGE__> **Unsigned binaries / SmartScreen warning:** releases currently ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
 
           ### Install
 
@@ -213,7 +215,19 @@ jobs:
           - **Uninstall (elevated):** `orlumd uninstall` removes the service, Start Menu shortcut, firewall rule, `PATH` entry, and `%ProgramFiles%\Orlum` (including `ui\`), keeping `%ProgramData%\Orlum` unless `--purge` is passed.
           '@
 
-          $notes = $notesTemplate.Replace('__TAG__', $tag).Replace('__ZIP__', $zipName)
+          # Pre-releases say what an early tester should expect.
+          $stage = ""
+          if ($tag -like "*-*") {
+            $stage = @(
+              "**This is an early test version.** Expect bugs, and expect settings and commands to change between versions.",
+              "",
+              "- Most device drivers are marked **Experimental**: they were written from protocol notes and have not run on the real hardware yet. They are on by default. If one misbehaves, switch it off with **Experimental support** on the device's page, or with ``orlum driver disable <driver>`` from an elevated terminal.",
+              "- Close other RGB software (iCUE, Synapse, MSI Center, OpenRGB and similar) while you test, so two programs do not drive the same lights.",
+              "- Something wrong, or a device that works? Open an issue: https://github.com/spa5k/orlum/issues/new/choose",
+              "", ""
+            ) -join "`n"
+          }
+          $notes = $notesTemplate.Replace('__STAGE__', $stage).Replace('__TAG__', $tag).Replace('__ZIP__', $zipName)
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText($notesPath, $notes, $utf8NoBom)
 
