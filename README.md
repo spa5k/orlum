@@ -1,5 +1,7 @@
 # Orlum
 
+![The Orlum app: a keyboard lit in sunset colours, with the profiles and home pages behind it](assets/release/release-hero.png)
+
 Open-source RGB lighting control, written in Rust. Orlum was formerly called Lightsmith.
 
 - **One core, native UIs.** There's one daemon that owns your hardware, with

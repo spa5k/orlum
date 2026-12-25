@@ -169,6 +169,8 @@ jobs:
           $notesPath = Join-Path $distDir "release-notes.md"
 
           $notesTemplate = @'
+          ![The Orlum app](https://github.com/spa5k/orlum/raw/__TAG__/assets/release/release-hero.png)
+
           ## Orlum __TAG__ (Windows 11, x64)
 
           __STAGE__> **Unsigned binaries / SmartScreen warning:** releases currently ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
