@@ -134,6 +134,7 @@ public sealed partial class HomePage : ShellPage
         App.Store.PropertyChanged += OnStorePropertyChanged;
         App.Store.Profiles.CollectionChanged += OnProfilesChanged;
         App.Properties.ValuesChanged += OnValuesChanged;
+        App.Updates.Changed += OnUpdateChanged;
         App.Properties.DescriptorsChanged += OnDescriptorsChanged;
         RebuildAll();
         LoadProblemsAsync().SafeFireAndForget("LoadProblems");
@@ -147,6 +148,7 @@ public sealed partial class HomePage : ShellPage
         App.Store.PropertyChanged -= OnStorePropertyChanged;
         App.Store.Profiles.CollectionChanged -= OnProfilesChanged;
         App.Properties.ValuesChanged -= OnValuesChanged;
+        App.Updates.Changed -= OnUpdateChanged;
         App.Properties.DescriptorsChanged -= OnDescriptorsChanged;
         foreach (var d in _watched)
         {
@@ -400,6 +402,8 @@ public sealed partial class HomePage : ShellPage
         }
     }
 
+    private void OnUpdateChanged(object? sender, EventArgs e) => UpdateAttention();
+
     private void UpdateAttention()
     {
         var items = new List<(AttentionWords Words, Action? Go)>();
@@ -427,11 +431,20 @@ public sealed partial class HomePage : ShellPage
                 () => App.Shell.NavigateTo(new NavRequest(NavKeys.AddDevice, Section: "troubleshooting"))));
         }
 
+        var problems = items.Count; // a newer version is news, not a problem
+        if (UpdateWords.Attention(App.Updates.Latest) is { } update)
+        {
+            items.Add((update, () => App.Shell.NavigateTo(new NavRequest(NavKeys.Settings, Section: "updates"))));
+        }
+
         _attentionRows.Items.Clear();
         foreach (var (words, go) in items)
         {
-            var icon = new FontIcon { Glyph = Glyphs.Warning };
-            ThemeBrushes.Bind(icon, IconElement.ForegroundProperty, Res.Brush.Warn);
+            var icon = new FontIcon { Glyph = _attentionRows.Items.Count < problems ? Glyphs.Warning : Glyphs.Update };
+            if (_attentionRows.Items.Count < problems)
+            {
+                ThemeBrushes.Bind(icon, IconElement.ForegroundProperty, Res.Brush.Warn);
+            }
             Button? button = null;
             if (go is not null && words.Action is not null)
             {
@@ -444,7 +457,7 @@ public sealed partial class HomePage : ShellPage
             _attentionRows.Items.Add(row);
         }
         _attention.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PageLayout.Subtitle = HomeWords.StatusLine(Entries().Count, items.Count);
+        PageLayout.Subtitle = HomeWords.StatusLine(Entries().Count, problems);
     }
 
     /// <summary>Look for devices again: reopens devices that failed, once the other app is closed or it is plugged in.</summary>

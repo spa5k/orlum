@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Getting Orlum from a git tag onto a user's Windows 11 machine. Covers version reporting, the tagged GitHub release with its zip artifact and license files, the documentation of the elevated service install (the install itself is owned by mvp-02), and the manual acceptance checklist that gates the MVP release.
+Getting Orlum from a git tag onto a user's Windows 11 machine. Covers version reporting, the tagged GitHub release with its installer and license files, the documentation of installing, updating and removing Orlum, and the manual acceptance checklist that gates the MVP release.
 
 ## Requirements
 
@@ -22,20 +22,27 @@ Both binaries SHALL embed the workspace version and the git commit at build time
 - **THEN** the build succeeds, and `--version` shows `(unknown)` as the commit
 
 ### Requirement: Tagged release workflow
-A GitHub Actions workflow SHALL run on pushed tags matching `v*`. It SHALL:
-1. verify that the tag equals `v` + the workspace version
-2. run the full test suite
-3. build `orlum.exe` and `orlumd.exe` in release mode for `x86_64-pc-windows-msvc` with `--locked` and a statically linked C runtime
-4. generate `THIRD-PARTY-LICENSES` for the release binaries' dependency graph
-5. publish a GitHub Release with the artifacts
+A GitHub Actions workflow SHALL run on pushed tags matching `v*`:
+1. check that the tag, the workspace and the Windows app have the same version
+2. run every check of the CI workflow
+3. build the binaries with `--locked` and a static C runtime, and the Windows app
+4. generate `THIRD-PARTY-LICENSES`
+5. build the installer, and install and remove it once
+6. publish a GitHub Release with the installer and its checksum
+
+Started by hand, it SHALL do the same without publishing.
 
 #### Scenario: Successful release
 - **WHEN** a maintainer pushes tag `v0.1.0` and the workspace version is `0.1.0`
-- **THEN** the workflow creates GitHub Release `v0.1.0` with the zip and the checksum file attached
+- **THEN** the workflow creates GitHub Release `v0.1.0` with the installer and the checksum file attached
 
 #### Scenario: Tag does not match the version
 - **WHEN** a maintainer pushes `v0.2.0` while `Cargo.toml` says `0.1.0`
 - **THEN** the workflow fails before building, with a message naming both versions, and no release is created
+
+#### Scenario: Run by hand
+- **WHEN** a maintainer starts the workflow by hand on a branch
+- **THEN** the installer and its checksum are built and shown in the log, and no release is created
 
 #### Scenario: Tests fail
 - **WHEN** any test fails in the release workflow
@@ -49,77 +56,29 @@ A GitHub Actions workflow SHALL run on pushed tags matching `v*`. It SHALL:
 - **WHEN** the tag contains a hyphen, such as `v0.1.0-rc.1`
 - **THEN** the GitHub Release is marked as a pre-release
 
-### Requirement: Release artifact contents
-The release SHALL attach `orlum-<version>-x86_64-pc-windows-msvc.zip` and `SHA256SUMS.txt` (the zip's SHA-256 in `sha256sum` format). The zip SHALL contain exactly, at its root: `orlum.exe`, `orlumd.exe`, `LICENSE` (GPL-3.0-or-later), `THIRD-PARTY-LICENSES` and `README.md`. `THIRD-PARTY-LICENSES` SHALL be UTF-8 text, generated with `cargo-about` or an equivalent, listing every third-party crate in the two binaries with its version, license expression and license text.
-
-#### Scenario: Zip listing
-- **WHEN** a user lists the contents of the release zip
-- **THEN** it contains exactly `orlum.exe`, `orlumd.exe`, `LICENSE`, `THIRD-PARTY-LICENSES` and `README.md`, and no directories
-
-#### Scenario: Third-party notices are complete
-- **WHEN** a reviewer compares `THIRD-PARTY-LICENSES` with `cargo tree --target x86_64-pc-windows-msvc -e normal` for the two binaries
-- **THEN** every third-party crate in the tree appears with its license text, including `rmcp` under Apache-2.0
-
-#### Scenario: Verify a download
-- **WHEN** a user downloads the zip and `SHA256SUMS.txt` and compares `Get-FileHash -Algorithm SHA256` with the listed hash
-- **THEN** the hashes match
-
-#### Scenario: Runs on a clean machine
-- **WHEN** the unzipped binaries run on a clean Windows 11 install with no Visual C++ redistributable
-- **THEN** `orlum --version` and `orlumd --version` succeed
-
-### Requirement: Service install is documented
-The README Install section and the release notes SHALL document mvp-02's install: verify the checksum, unzip anywhere, and run `orlumd install` from an elevated prompt, which copies both executables into `%ProgramFiles%\Orlum`, adds it to the machine PATH, creates the mDNS firewall rule and starts the service. They SHALL say that `orlum` then works from a new normal prompt and that the unzip folder can be deleted.
-
-#### Scenario: Install steps present
-- **WHEN** a user reads the Install section of the README
-- **THEN** they find "unzip anywhere", the elevated `orlumd install` step, what install puts in Program Files and on PATH, normal-prompt use of `orlum`, the `install --force` upgrade, and `orlumd uninstall [--purge]`
-
-#### Scenario: Install without elevation
-- **WHEN** a user follows the README but runs `orlumd install` from a non-elevated prompt
-- **THEN** the documented outcome matches the actual one: the command fails with `permission_denied` and exit 5, and the README tells them to reopen the terminal as administrator
-
-### Requirement: Upgrade and removal are documented
-The README and the release notes SHALL document upgrading with `orlumd install --force`, run elevated from the new release's unzip folder, and removal with elevated `orlumd uninstall`, with `--purge` to also delete `%ProgramData%\Orlum`.
-
-#### Scenario: Upgrade
-- **WHEN** a user with 0.1.0 installed follows the README to upgrade to 0.2.0
-- **THEN** the documented steps are: unzip 0.2.0 anywhere, run `orlumd install --force` from an elevated prompt there, and the documented outcome (service restarted on 0.2.0, profiles and state kept) matches the actual one
-
-#### Scenario: Install twice without force
-- **WHEN** a user runs `orlumd install` again on a machine where the service is installed
-- **THEN** the documented outcome matches the actual one: exit 9 (`already_exists`) with a hint naming `--force`
-
-### Requirement: Install location is explained
-The README and the release notes SHALL explain why the unzip location does not matter: the LocalSystem service runs only from `%ProgramFiles%\Orlum`, which only administrators can write, because `orlumd install` copies the binaries there. They SHALL NOT tell users to pick an admin-only unzip folder or warn about unzipping into Downloads.
-
-#### Scenario: Zip run from Downloads
-- **WHEN** a user unzips the release into `%USERPROFILE%\Downloads\orlum` and runs `orlumd install` there from an elevated prompt
-- **THEN** the README already explained that the service will run from `%ProgramFiles%\Orlum`, and the installed service's command line points there, not at Downloads
-
 ### Requirement: Unsigned binaries are disclosed
-The MVP release SHALL ship unsigned binaries, with no MSI. The README and the release notes SHALL warn that Windows SmartScreen or Mark-of-the-Web may block the first run. They SHALL explain how to unblock the binaries after verifying the checksum, either through the file Properties "Unblock" checkbox or `Unblock-File`, and SHALL stress verifying the checksum before installing, because the binary will run as LocalSystem.
+While the installer is unsigned, the README and the release notes SHALL say that Windows may show "Windows protected your PC", and tell users to compare the file with `SHA256SUMS.txt` before choosing "Run anyway", because it installs a service that runs as LocalSystem.
 
 #### Scenario: SmartScreen guidance present
 - **WHEN** a user reads the Install section of the README or the release notes
-- **THEN** they find the unsigned-binary warning, the checksum step and the unblock instructions, in that order before the install step
+- **THEN** they find the warning and the checksum step before the words "Run anyway"
 
 ### Requirement: MVP acceptance checklist
 The repository SHALL contain `docs/release-checklist.md`, a manual smoke test for a clean Windows 11 machine, with these steps in order:
-1. verify and unzip anywhere
-2. elevated `orlumd install`; service path under `%ProgramFiles%\Orlum`
-3. `orlum devices`, non-elevated, new prompt
-4. a color, `rainbow-wave`, profile save and load
-5. reboot: state restored before login
-6. `claude mcp add orlum -- orlum mcp`
-7. elevated `orlumd uninstall`
+1. verify the checksum and install; service path under `%ProgramFiles%\Orlum`
+2. `orlum devices`, non-elevated, new prompt
+3. a color, `rainbow-wave`, profile save and load
+4. reboot: state restored before login
+5. `claude mcp add orlum -- orlum mcp`
+6. update from the release before, from the app
+7. removal under Settings > Apps
 
 #### Scenario: Checklist executed for a release
 - **WHEN** a maintainer prepares the MVP release
 - **THEN** they run every checklist step on a clean Windows 11 machine and record pass/fail per step in the release notes or a linked issue
 
 #### Scenario: Non-elevated use after install
-- **WHEN** the tester opens a new normal prompt after the elevated install and runs `orlum devices`
+- **WHEN** the tester opens a new normal prompt after the install and runs `orlum devices`
 - **THEN** `orlum` is found on PATH in `%ProgramFiles%\Orlum`, lists the devices and exits 0, with no elevation prompt
 
 #### Scenario: Persistence after reboot
@@ -131,8 +90,8 @@ The repository SHALL contain `docs/release-checklist.md`, a manual smoke test fo
 - **THEN** Claude Code calls `set_color`, the devices turn blue, and `orlum --json daemon status` attributes the change to `mcp:<claude client name>` in `last_changes`
 
 #### Scenario: Uninstall step
-- **WHEN** the tester runs `orlumd uninstall` from an elevated prompt
-- **THEN** the service is stopped and removed, `%ProgramFiles%\Orlum` and its PATH entry are gone (or scheduled for deletion at reboot), `%ProgramData%\Orlum` remains unless `--purge` was given, and `orlum devices` run from the unzip folder then fails with `daemon_unavailable` (exit 4)
+- **WHEN** the tester removes Orlum under Settings > Apps
+- **THEN** the service, `%ProgramFiles%\Orlum`, its PATH entry, the shortcut and the firewall rule are gone, and `%ProgramData%\Orlum` remains
 
 ### Requirement: Checklist gates the MVP release
 No release SHALL be marked MVP-final (non-pre-release `v0.1.0`) until every checklist step passes and the per-step record is linked from the release notes.
@@ -140,3 +99,58 @@ No release SHALL be marked MVP-final (non-pre-release `v0.1.0`) until every chec
 #### Scenario: Checklist step fails
 - **WHEN** any step fails
 - **THEN** the release stays a pre-release, and the failure is filed as an issue linked from the checklist record
+
+### Requirement: Release files
+The release SHALL attach `Orlum-<version>-x64.msi` and `SHA256SUMS.txt` (`sha256sum` format). The installer SHALL hold `orlum.exe`, `orlumd.exe`, `orlum-bridge.exe`, `LICENSE`, `THIRD-PARTY-LICENSES` and the Windows app in `ui/`. `THIRD-PARTY-LICENSES` SHALL list every third-party crate of the binaries with its version, license expression and license text.
+
+#### Scenario: Installed files
+- **WHEN** a user installs the release
+- **THEN** `%ProgramFiles%\Orlum` holds `orlum.exe`, `orlumd.exe`, `orlum-bridge.exe`, `LICENSE`, `THIRD-PARTY-LICENSES` and the folder `ui`
+
+#### Scenario: Third-party notices are complete
+- **WHEN** a reviewer compares `THIRD-PARTY-LICENSES` with `cargo tree --target x86_64-pc-windows-msvc -e normal` for the binaries
+- **THEN** every third-party crate in the tree appears with its license text, including `rmcp` under Apache-2.0
+
+#### Scenario: Verify a download
+- **WHEN** a user downloads the installer and `SHA256SUMS.txt` and compares `Get-FileHash -Algorithm SHA256` with the listed hash
+- **THEN** the hashes match
+
+#### Scenario: Runs on a clean machine
+- **WHEN** the release is installed on a clean Windows 11 with no Visual C++ redistributable
+- **THEN** the service runs, and `orlum --version` and `orlumd --version` succeed
+
+### Requirement: Install is documented
+The README Install section, which the release notes link to, SHALL document the install in three steps (download the installer, open it, open Orlum), say that it sets up the app, the `orlum` command and the service, and ask to close other lighting software first.
+
+#### Scenario: Install steps present
+- **WHEN** a user reads the Install section of the README
+- **THEN** they can install Orlum without a terminal
+
+### Requirement: Updating and removal are documented
+The README SHALL document updating (Settings > Updates, `orlum update`, or a newer installer) and removal under Windows Settings > Apps, and say that profiles and settings stay in `%ProgramData%\Orlum` until that folder is deleted.
+
+#### Scenario: Upgrade
+- **WHEN** a user with 0.1.0 installed follows the README to upgrade to 0.2.0
+- **THEN** the service runs 0.2.0 and the profiles and state are kept
+
+### Requirement: Install folder is explained
+The README SHALL name `%ProgramFiles%\Orlum` as the install folder and say that only administrators can change it.
+
+#### Scenario: Installer run from Downloads
+- **WHEN** a user opens the installer in `%USERPROFILE%\Downloads`
+- **THEN** the service's command line points at `%ProgramFiles%\Orlum`, not at Downloads
+
+### Requirement: Windows installer
+The installer SHALL be a per-machine MSI that installs to `%ProgramFiles%\Orlum` with one choice to make (Install), offers to open the app at the end, and takes over an older version, including one made with `orlumd install`. The folder SHALL NOT be changeable. A failed install SHALL leave the PC as it was. Removal SHALL keep `%ProgramData%\Orlum`.
+
+#### Scenario: Over an install made with orlumd
+- **WHEN** a user opens the installer on a PC where `orlumd install` was used before
+- **THEN** the service runs the new version, Orlum is listed once under Settings > Apps, and the profiles are kept
+
+#### Scenario: Upgrade between test versions
+- **WHEN** a user with 0.1.0-alpha.1 opens the installer of 0.1.0-alpha.2
+- **THEN** it replaces the old version and one entry is left under Settings > Apps
+
+#### Scenario: Silent install
+- **WHEN** an administrator runs `msiexec /i Orlum-<version>-x64.msi /qn`
+- **THEN** Orlum is installed and its service runs, with no window shown

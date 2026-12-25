@@ -345,6 +345,7 @@ pub(crate) async fn run(cli: Cli, out: &Output) -> Result<()> {
             FixCommand::DynamicLighting { yes } => fix_dynamic_lighting(yes),
         },
         Command::Skill(args) => crate::skill::run(args, *out),
+        Command::Update(args) => crate::update::run(&args, *out),
         Command::Support(args) => crate::support::run(args, out).await,
         Command::Dev(args) => crate::dev::run(args, out),
         Command::Bridge(args) => {

@@ -88,6 +88,7 @@ public static class SearchIndex
         (NavKeys.Settings, "notifications", "Notifications", ["alerts", "toasts"]),
         (NavKeys.Settings, "notifications", "Low battery notification", ["battery warning", "alerts"]),
         (NavKeys.Settings, "notifications", "Device disconnected notification", ["unplugged", "out of range", "alerts"]),
+        (NavKeys.Settings, "updates", "Updates", ["update", "new version", "upgrade", "check for updates", "latest version"]),
         (NavKeys.Settings, "about", "About Orlum", ["version", "licence", "license", "source code"]),
         (NavKeys.Settings, "about", "Picture credits", ["artwork", "credits", "images", "attribution"]),
         (NavKeys.Settings, "service", "Service & diagnostics", ["service", "daemon", "diagnostics", "logs", "pipe", "who changed my lights", "warnings"]),
