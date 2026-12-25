@@ -34,9 +34,12 @@ impl Env {
         c
     }
 
+    /// `--allow-elevated`: GitHub's Windows runners are administrators, and the host refuses
+    /// an elevated token without it.
     fn start_host(&self) -> Child {
         self.cmd()
-            .args(["bridge", "run", "--instance", &self.instance])
+            .args(["bridge", "run", "--allow-elevated"])
+            .args(["--instance", &self.instance])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
