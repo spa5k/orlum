@@ -21,7 +21,8 @@
 # id) and RazerControllerDetect.cpp (Windows interface number, usage page, usage), both
 # SPDX GPL-2.0-or-later, @ fbe93df29f3362c0b9b787700989ee6106deb1b6. A device is listed only
 # when OpenRazer and OpenRGB give the same matrix size and OpenRGB gives a Windows interface
-# (DetectRazerControllers, Windows branch). Devices marked "OpenRGB only" have no OpenRazer
+# (DetectRazerControllers, Windows branch), except the mice at the end of the list, where a
+# comment says which of the two the values come from. Devices marked "OpenRGB only" have no OpenRazer
 # driver; their values all come from OpenRGB. Where the transaction ids differ, the
 # OpenRazer value is used (it is the devices' daily driver on Linux) and the device says so:
 # OpenRazer sends the custom frame of the BlackWidow V3 family with 0x1f and every effect
@@ -60,6 +61,27 @@ row0 = 0
 battery = 0
 charging = 0
 tid_batt = 0x3f
+# Settings (razer_mouse.toml explains them).
+dpi = 0
+dpi_max = 0
+dpi_from = 0
+tid_dpi = 0x1f
+rate = 0
+tid_rate = 0x1f
+tid_rate_rd = 0x1f
+idle = 0
+tid_idle = 0x1f
+low = 0
+tid_low = 0x1f
+tid_low_wr = 0x1f
+scroll = 0
+wait = 10
+rate_8k = 0
+tid_rate2 = 0x1f
+key_rate = 0
+key_rate_8k = 0
+tid_key = 0x1f
+key_mode = 0
 
 [[device]]
 name = "Razer Huntsman"
@@ -85,7 +107,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0099
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 26000, rate = 1, scroll = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 11 }]
 
 [[device]]
@@ -102,7 +124,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0059
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 16 }]
 
 [[device]]
@@ -111,7 +133,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x005a
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 16 }]
 
 [[device]]
@@ -121,6 +143,7 @@ vid = 0x1532
 pid = 0x005c
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+params = { dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
 
 [[device]]
 name = "Razer Lancehead Tournament Edition"
@@ -128,7 +151,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0060
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
 zones = [{ name = "Mouse", rows = 1, cols = 16 }]
 
 [[device]]
@@ -137,7 +160,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0064
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
 zones = [{ name = "Mouse", rows = 1, cols = 2 }]
 
 [[device]]
@@ -146,7 +169,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0065
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 6400, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 # OpenRGB only (OpenRazer has no driver for it).
@@ -165,7 +188,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x006c
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 16000, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 20 }]
 
 [[device]]
@@ -174,7 +197,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x006f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 16 }]
 
 [[device]]
@@ -183,7 +206,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0070
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 16 }]
 
 [[device]]
@@ -192,7 +215,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0078
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x04 }
+params = { led_id = 0x04, dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
@@ -201,7 +224,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x007a
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1, dpi = 1, dpi_max = 20000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
@@ -210,25 +233,25 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x007b
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0xff, charging = 1, dpi = 1, dpi_max = 20000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
-name = "Razer DeathAdder V2 (Wired)"
+name = "Razer DeathAdder V2 Pro (Wired)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x007c
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, dpi = 1, dpi_max = 20000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
-name = "Razer DeathAdder V2 (Wireless)"
+name = "Razer DeathAdder V2 Pro (Wireless)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x007d
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+params = { led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, dpi = 1, dpi_max = 20000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 [[device]]
@@ -246,7 +269,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0085
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, dpi = 1, dpi_max = 20000, rate = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 2 }]
 
 [[device]]
@@ -255,7 +278,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0086
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 20000, rate = 1, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 14 }]
 
 [[device]]
@@ -264,7 +287,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0088
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 20000, rate = 1, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Mouse", rows = 1, cols = 14 }]
 
 [[device]]
@@ -273,7 +296,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x008a
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { led_id = 0x04 }
+params = { led_id = 0x04, dpi = 1, dpi_max = 8500, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
 
 # Transaction id from OpenRazer; OpenRGB uses 0x1f.
@@ -284,6 +307,7 @@ vid = 0x1532
 pid = 0x008c
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 zones = [{ name = "Logo", rows = 1, cols = 1 }]
+params = { dpi = 1, dpi_max = 8500, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
 
 [[device]]
 name = "Razer Naga Left Handed"
@@ -291,7 +315,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x008d
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 20000, rate = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 3 }]
 
 [[device]]
@@ -300,7 +324,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x008f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 20000, rate = 1, idle = 1, low = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 3 }]
 
 [[device]]
@@ -309,7 +333,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0090
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 20000, rate = 1, idle = 1, low = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 3 }]
 
 # OpenRGB only (OpenRazer has no driver for it).
@@ -328,7 +352,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00aa
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 30000, rate = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 13 }]
 
 [[device]]
@@ -337,7 +361,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00ab
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 30000, rate = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 13 }]
 
 [[device]]
@@ -346,7 +370,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00cc
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 35000, rate = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 13 }]
 
 [[device]]
@@ -355,7 +379,7 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00cd
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, battery = 1, tid_batt = 0x1f, charging = 1, dpi = 1, dpi_max = 35000, rate = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
 zones = [{ name = "Mouse", rows = 1, cols = 13 }]
 
 # OpenRGB only (OpenRazer has no driver for it).
@@ -489,7 +513,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x025a
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1 }
+params = { tid = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x3f, charging = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 # Transaction id from OpenRazer; OpenRGB uses 0x3f.
@@ -499,11 +523,11 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x025c
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
-name = "Razer Ornata Chroma V2"
+name = "Razer Ornata V2"
 kind = "keyboard"
 vid = 0x1532
 pid = 0x025d
@@ -527,7 +551,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x026c
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f, key_mode = 1 }
 zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
 
 [[device]]
@@ -686,7 +710,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d2
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1, key_rate = 1, tid_key = 0x9f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 [[device]]
@@ -695,7 +719,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d4
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, key_rate = 1, tid_key = 0x1f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 [[device]]
@@ -704,7 +728,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d5
 interface = { number = 2, usage_page = 0x01, usage = 0x02 }
-params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, tid_batt = 0x9f, charging = 1, key_rate = 1, tid_key = 0x9f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 [[device]]
@@ -713,7 +737,7 @@ kind = "keyboard"
 vid = 0x1532
 pid = 0x02d7
 interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
-params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, tid_batt = 0x1f, charging = 1, key_rate = 1, tid_key = 0x1f }
 zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
 
 # OpenRGB only (OpenRazer has no driver for it).
@@ -909,6 +933,396 @@ interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0 }
 zones = [{ name = "LED Strip", rows = 1, cols = 15 }]
 
+# The usage page differs between firmware versions.
+[[device]]
+name = "Razer BlackWidow V4"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0287
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 23 },
+  { name = "Underglow", rows = 2, cols = 23, params = { row0 = 6 } },
+]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 16.
+[[device]]
+name = "Razer BlackWidow V4 75%"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a5
+interface = { number = 3, usage_page = 0x01, usage = 0x00 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f }
+zones = [{ name = "Keyboard", rows = 6, cols = 18 }]
+
+[[device]]
+name = "Razer BlackWidow V4 Mini HyperSpeed (Wired)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b9
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, charging = 1, tid_batt = 0x1f }
+zones = [{ name = "Keyboard", rows = 5, cols = 14 }]
+
+[[device]]
+name = "Razer BlackWidow V4 Mini HyperSpeed (Wireless)"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02ba
+interface = { number = 3 }
+params = { tid = 0x9f, tid_fx = 0x9f, led_id = 0x05, battery = 1, charging = 1, tid_batt = 0x9f }
+zones = [{ name = "Keyboard", rows = 5, cols = 14 }]
+
+# The usage page differs between firmware versions.
+[[device]]
+name = "Razer BlackWidow V4 Pro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x028d
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 23 },
+  { name = "Underglow", rows = 2, cols = 23, params = { row0 = 6 } },
+]
+
+[[device]]
+name = "Razer Cynosa Chroma Pro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x022c
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman Mini JP"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0269
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 15 }]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 8 x 22.
+[[device]]
+name = "Razer Huntsman V2 Analog"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x0266
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [
+  { name = "Keyboard", rows = 6, cols = 22 },
+  { name = "Underglow", rows = 3, cols = 22, params = { row0 = 6 } },
+]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 18.
+[[device]]
+name = "Razer Huntsman V2 Tenkeyless"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x026b
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, key_rate_8k = 1, tid_key = 0x1f, key_mode = 1 }
+zones = [{ name = "Keyboard", rows = 6, cols = 17 }]
+
+[[device]]
+name = "Razer Huntsman V3 HE Magnetic Tenkeyless 8KHz"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02ea
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman V3 Pro 8KHz"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02cf
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Huntsman V3 Pro Mini"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02b0
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 15 }]
+
+# Matrix size from the OpenRGB key map; OpenRazer uses 6 x 22.
+[[device]]
+name = "Razer Huntsman V3 Pro TKL"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02a7
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 19 }]
+
+[[device]]
+name = "Razer Joro"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02cd
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05, battery = 1, charging = 1, tid_batt = 0x1f }
+zones = [{ name = "Keyboard", rows = 6, cols = 16 }]
+
+[[device]]
+name = "Razer Ornata"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x021f
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 6, cols = 22 }]
+
+[[device]]
+name = "Razer Reclusa X Mini 65%"
+kind = "keyboard"
+vid = 0x1532
+pid = 0x02e3
+interface = { number = 2, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x05 }
+zones = [{ name = "Keyboard", rows = 5, cols = 16 }]
+
+# Mice OpenRazer has no frame command for, or a matrix of another size. The LED names are those
+# of OpenRGB.
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Abyssus Elite (D.Va Edition)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006a
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 7200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Abyssus Essential"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006b
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 7200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer Basilisk Mobile (Receiver)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d4
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1, battery = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer Basilisk Mobile (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d3
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1, battery = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+# OpenRazer has 13 columns, OpenRGB these 11 LEDs.
+[[device]]
+name = "Razer Basilisk V3 35K"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00cb
+interface = { number = 3, usage_page = 0x0c, usage = 0x01 }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 35000, rate = 1, scroll = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 11, led_names = ["Logo", "Scroll Wheel", "LED Strip 1", "LED Strip 2", "LED Strip 3", "LED Strip 4", "LED Strip 5", "LED Strip 6", "LED Strip 7", "LED Strip 8", "LED Strip 9"] }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d6
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 12, led_names = ["Scroll Wheel", "LED Strip 1", "LED Strip 2", "LED Strip 3", "LED Strip 4", "LED Strip 5", "LED Strip 6", "LED Strip 7", "LED Strip 8", "LED Strip 9", "LED Strip 10", "LED Strip 11"] }]
+
+[[device]]
+name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00d7
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 12, led_names = ["Scroll Wheel", "LED Strip 1", "LED Strip 2", "LED Strip 3", "LED Strip 4", "LED Strip 5", "LED Strip 6", "LED Strip 7", "LED Strip 8", "LED Strip 9", "LED Strip 10", "LED Strip 11"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Basilisk V3 X HyperSpeed"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00b9
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1, battery = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Scroll Wheel", rows = 1, cols = 1 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Cobra"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a3
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 8500, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Cobra Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00af
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 11, led_names = ["Logo", "Scroll Wheel", "Underglow 1", "Underglow 2", "Underglow 3", "Underglow 4", "Underglow 5", "Underglow 6", "Underglow 7", "Underglow 8", "Underglow 9"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Cobra Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00b0
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 11, led_names = ["Logo", "Scroll Wheel", "Underglow 1", "Underglow 2", "Underglow 3", "Underglow 4", "Underglow 5", "Underglow 6", "Underglow 7", "Underglow 8", "Underglow 9"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer DeathAdder Essential"
+kind = "mouse"
+vid = 0x1532
+pid = 0x006e
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x05, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Logo", "Scroll Wheel"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one. It uses 0x3f for that.
+[[device]]
+name = "Razer DeathAdder Essential (2021)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0098
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Logo", "Scroll Wheel"] }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer DeathAdder Essential (White Edition)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0071
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dsz_var = 1, dsz_fixed = 0, led_id = 0x05, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Logo", "Scroll Wheel"] }]
+
+# OpenRazer has 1 column; OpenRGB these two LEDs, and 0x1f.
+[[device]]
+name = "Razer DeathAdder V2"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0084
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { dpi = 1, dpi_max = 20000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Scroll Wheel", "Logo"] }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer DeathAdder V2 Lite"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a1
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, led_id = 0x04, dpi = 1, dpi_max = 8500, rate = 1 }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
+# OpenRazer has 16 columns, OpenRGB these two LEDs.
+[[device]]
+name = "Razer Mamba Wireless (Receiver)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0072
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, battery = 1, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Scroll Wheel", "Logo"] }]
+
+# OpenRazer has 16 columns, OpenRGB these two LEDs.
+[[device]]
+name = "Razer Mamba Wireless (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0073
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { led_id = 0x05, dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, battery = 1, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 2, led_names = ["Scroll Wheel", "Logo"] }]
+
+# OpenRGB uses 0x3f.
+[[device]]
+name = "Razer Naga Trinity"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0067
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 3, led_names = ["Scroll Wheel", "Logo", "Numpad"] }]
+
+# OpenRazer has 3 LEDs, OpenRGB 2 (logo, numpad).
+[[device]]
+name = "Razer Naga V2 Pro (Wired)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a7
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+# OpenRazer has 3 LEDs, OpenRGB 2 (logo, numpad).
+[[device]]
+name = "Razer Naga V2 Pro (Wireless)"
+kind = "mouse"
+vid = 0x1532
+pid = 0x00a8
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, tid_batt = 0x1f, idle = 1, low = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 3 }]
+
+# OpenRazer only.
+[[device]]
+name = "Razer Naga X"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0096
+interface = { number = 3 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, dpi = 1, dpi_max = 18000, rate = 1 }
+zones = [{ name = "Mouse", rows = 1, cols = 2 }]
+
+# OpenRGB only: OpenRazer sets these LEDs one by one.
+[[device]]
+name = "Razer Viper 8KHz"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0091
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x1f, tid_fx = 0x1f, dsz_var = 1, dsz_fixed = 0, led_id = 0x04, dpi = 1, dpi_max = 20000, tid_dpi = 0xff, rate_8k = 1, tid_rate2 = 0xff }
+zones = [{ name = "Logo", rows = 1, cols = 1 }]
+
 [direct]
 order = "rgb"
 scope = "zone"
@@ -957,7 +1371,7 @@ id = "battery.level"
 label = "Battery"
 unit = "percent"
 request = { write = "feature", len = 91, data = ["rid", 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x80], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "battery" }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x80]], skip = 8 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x80]], skip = 8, wait_ms = "wait" }
 value = { offset = 10, len = 1, mul = 0.39215686, min = 0, max = 100 }
 
 # Charging: argument 1 of the answer is 1 while charging.
@@ -966,9 +1380,163 @@ id = "battery.charging"
 label = "Charging"
 type = "bool"
 request = { write = "feature", len = 91, data = ["rid", 0x00, "tid_batt", 0x00, 0x00, 0x00, 0x02, 0x07, 0x84], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2, when = "charging" }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x84]], skip = 8 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x84]], skip = 8, wait_ms = "wait" }
 value = { offset = 10, len = 1 }
 true_values = [1]
+
+# Pointer speed, the same in both directions, kept in the mouse (storage 1).
+[[property]]
+id = "pointer.dpi"
+label = "Pointer speed"
+when = "dpi"
+unit = "dpi"
+step = 50
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_dpi", 0x00, 0x00, 0x00, 0x07, 0x04, 0x85, "dpi_from"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x04], [8, 0x85]], skip = 8, wait_ms = "wait" }
+value = { offset = 10, len = 2, endian = "be", min = 100, max = "dpi_max" }
+write = { persistence = "device", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_dpi", 0x00, 0x00, 0x00, 0x07, 0x04, 0x05, 0x01, "u16be(value)", "u16be(value)"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x04], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "rate"
+type = "enum"
+map = { "8" = "125", "2" = "500", "1" = "1000" }
+labels = { "125" = "125 Hz", "500" = "500 Hz", "1000" = "1000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate_rd", 0x00, 0x00, 0x00, 0x01, 0x00, 0x85], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x85]], skip = 8, wait_ms = "wait" }
+value = { offset = 9 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate", 0x00, 0x00, 0x00, 0x01, 0x00, 0x05, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x05]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "rate_8k"
+type = "enum"
+map = { "64" = "125", "16" = "500", "8" = "1000", "4" = "2000", "2" = "4000", "1" = "8000" }
+labels = { "125" = "125 Hz", "500" = "500 Hz", "1000" = "1000 Hz", "2000" = "2000 Hz", "4000" = "4000 Hz", "8000" = "8000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate_rd", 0x00, 0x00, 0x00, 0x01, 0x00, 0xc0], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0xc0]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x00, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_rate2", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x40]], skip = 8, wait_ms = "wait" } }
+
+# Seconds on the wire, 60 to 900.
+[[property]]
+id = "power.auto_off_minutes"
+label = "Sleep when not used"
+when = "idle"
+unit = "minutes"
+step = 1
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_idle", 0x00, 0x00, 0x00, 0x02, 0x07, 0x83], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x83]], skip = 8, wait_ms = "wait" }
+value = { offset = 9, len = 2, endian = "be", mul = 0.016666666666666666, min = 1, max = 15 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_idle", 0x00, 0x00, 0x00, 0x02, 0x07, 0x03, "u16be(value)"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x03]], skip = 8, wait_ms = "wait" } }
+
+# 0x0c to 0x3f on the wire, 5 to 25 percent.
+[[property]]
+id = "power.low_battery_percent"
+label = "Low battery warning at"
+when = "low"
+unit = "percent"
+step = 5
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_low", 0x00, 0x00, 0x00, 0x01, 0x07, 0x81], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x81]], skip = 8, wait_ms = "wait" }
+value = { offset = 9, len = 1, mul = 0.39215686, min = 5, max = 25 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_low_wr", 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x01]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.wheel_mode"
+label = "Scroll wheel"
+when = "scroll"
+type = "enum"
+map = { "0" = "ratchet", "1" = "free_spin" }
+labels = { "ratchet" = "In steps", "free_spin" = "Spins freely" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x94, 0x01], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x94]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x14, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x14]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.wheel_acceleration"
+label = "Scroll acceleration"
+when = "scroll"
+type = "bool"
+request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x96, 0x01], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x96]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x16, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x16]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.wheel_smart_reel"
+label = "Spin freely when scrolled fast"
+when = "scroll"
+type = "bool"
+request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x97, 0x01], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x97]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x17, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x17]], skip = 8, wait_ms = "wait" } }
+
+# Keyboards get the polling rate once, mice twice.
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "key_rate"
+type = "enum"
+map = { "64" = "125", "32" = "250", "16" = "500", "8" = "1000" }
+labels = { "125" = "125 Hz", "250" = "250 Hz", "500" = "500 Hz", "1000" = "1000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x01, 0x00, 0xc0], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0xc0]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x00, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x40]], skip = 8, wait_ms = "wait" } }
+
+[[property]]
+id = "pointer.polling_rate_hz"
+label = "Polling rate"
+when = "key_rate_8k"
+type = "enum"
+map = { "64" = "125", "32" = "250", "16" = "500", "8" = "1000", "4" = "2000", "2" = "4000", "1" = "8000" }
+labels = { "125" = "125 Hz", "250" = "250 Hz", "500" = "500 Hz", "1000" = "1000 Hz", "2000" = "2000 Hz", "4000" = "4000 Hz", "8000" = "8000 Hz" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x01, 0x00, 0xc0], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0xc0]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "daemon", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, "tid_key", 0x00, 0x00, 0x00, 0x02, 0x00, 0x40, 0x00, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x00], [8, 0x40]], skip = 8, wait_ms = "wait" } }
+
+# Optical switches (Huntsman V2): one report sets it, the second one stores it.
+[[property]]
+id = "keys.switch_mode"
+label = "Key response"
+when = "key_mode"
+type = "enum"
+map = { "20" = "typing", "0" = "gaming" }
+labels = { "typing" = "Typing", "gaming" = "Gaming" }
+request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x04, 0x02, 0x82], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
+reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x82]], skip = 8, wait_ms = "wait" }
+value = { offset = 10 }
+write = { persistence = "device", packets = [
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x04, 0x02, 0x02, 0x00, "value", 0x00, "value * 2"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x05, 0x02, 0x15, 0x01, 0x00, "value", 0x00, "value * 2"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
+], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x02]], skip = 8, wait_ms = "wait" } }
 
 # Basilisk V3 (transaction id 0x1f), one 11-LED row, then the apply packet.
 [[example]]
@@ -1109,4 +1677,115 @@ what = "mode"
 mode = "Spectrum"
 expect = [
   "07 00 1f 00 00 00 06 0f 02 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00",
+]
+
+[[example]]
+device = 2
+what = "property"
+property = "pointer.dpi"
+value = 1600
+expect = [
+  "00 00 1f 00 00 00 07 04 05 01 06 40 06 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 07 00",
+]
+
+[[example]]
+device = 2
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "500"
+expect = [
+  "00 00 1f 00 00 00 01 00 05 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 06 00",
+]
+
+[[example]]
+device = 2
+what = "property"
+property = "pointer.wheel_mode"
+value = "free_spin"
+expect = [
+  "00 00 1f 00 00 00 02 02 14 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 14 00",
+]
+
+[[example]]
+device = 2
+what = "property"
+property = "pointer.wheel_acceleration"
+value = true
+expect = [
+  "00 00 1f 00 00 00 02 02 16 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 16 00",
+]
+
+[[example]]
+device = 2
+what = "property"
+property = "pointer.wheel_smart_reel"
+value = true
+expect = [
+  "00 00 1f 00 00 00 02 02 17 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 17 00",
+]
+
+[[example]]
+device = 4
+what = "property"
+property = "power.auto_off_minutes"
+value = 5
+expect = [
+  "00 00 ff 00 00 00 02 07 03 01 2c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 2b 00",
+]
+
+[[example]]
+device = 4
+what = "property"
+property = "power.low_battery_percent"
+value = 15
+expect = [
+  "00 00 ff 00 00 00 01 07 01 26 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 21 00",
+]
+
+[[example]]
+device = 50
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "8000"
+expect = [
+  "00 00 1f 00 00 00 02 00 40 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 43 00",
+]
+
+[[example]]
+device = 50
+what = "property"
+property = "keys.switch_mode"
+value = "typing"
+expect = [
+  "00 00 1f 00 00 00 04 02 02 00 14 00 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38 00",
+  "00 00 1f 00 00 00 05 02 15 01 00 14 00 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 2f 00",
+]
+
+[[example]]
+device = 67
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "250"
+expect = [
+  "00 00 9f 00 00 00 02 00 40 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 62 00",
+]
+
+# DeathAdder V2 and Viper 8KHz: the packets OpenRazer sends.
+[[example]]
+device = 121
+what = "frame"
+colors = ["#010203", "#010203"]
+expect = [
+  "00 00 3f 00 00 00 47 0f 03 00 00 00 00 01 01 02 03 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4a 00",
+  "00 00 3f 00 00 00 0c 0f 02 00 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 09 00",
+]
+
+[[example]]
+device = 129
+what = "property"
+property = "pointer.polling_rate_hz"
+value = "8000"
+expect = [
+  "00 00 1f 00 00 00 02 00 40 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 43 00",
+  "00 00 ff 00 00 00 02 00 40 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 42 00",
 ]

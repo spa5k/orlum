@@ -42,7 +42,7 @@
       "orlumd": 1
     },
     "clippy::clone_on_ref_ptr": {
-      "orlum-drivers": 24,
+      "orlum-drivers": 23,
       "orlum-engine": 8,
       "orlumd": 1
     },
@@ -79,7 +79,7 @@
     },
     "clippy::multiple_unsafe_ops_per_block": {
       "orlum-client": 2,
-      "orlum-drivers": 38,
+      "orlum-drivers": 35,
       "orlum-engine": 2,
       "orlum-support": 2,
       "orlumd": 7

@@ -111,6 +111,29 @@ pub(crate) fn specs_for(
                 .with_unit(U::Hz)
                 .writable(P::Device),
             );
+            specs.push(
+                PropertySpec::enumeration(
+                    ids::POINTER_LIFT_OFF,
+                    G::Pointer,
+                    "Lift-off distance",
+                    vec![
+                        opt("low", "Low"),
+                        opt("medium", "Medium"),
+                        opt("high", "High"),
+                    ],
+                )
+                .with_hint("How high you can lift the mouse before it stops tracking.")
+                .writable(P::Daemon),
+            );
+            specs.push(
+                PropertySpec::enumeration(
+                    ids::POINTER_WHEEL_MODE,
+                    G::Pointer,
+                    "Scroll wheel",
+                    vec![opt("ratchet", "In steps"), opt("free_spin", "Spins freely")],
+                )
+                .writable(P::Daemon),
+            );
             for n in 1..=buttons {
                 let i = (n - 1) as usize;
                 let (label, default) = if buttons <= 5 || n <= 3 {
@@ -137,6 +160,24 @@ pub(crate) fn specs_for(
                 .with_unit(U::Minutes)
                 .writable(P::Device),
             );
+            specs.push(
+                PropertySpec::number(
+                    ids::POWER_LOW_BATTERY_PERCENT,
+                    G::Power,
+                    "Low battery warning at",
+                    5.0,
+                    25.0,
+                )
+                .with_step(5.0)
+                .with_unit(U::Percent)
+                .writable(P::Daemon),
+            );
+            set(ids::POINTER_LIFT_OFF, ParamValue::Enum("low".to_owned()));
+            set(
+                ids::POINTER_WHEEL_MODE,
+                ParamValue::Enum("ratchet".to_owned()),
+            );
+            set(ids::POWER_LOW_BATTERY_PERCENT, ParamValue::Number(15.0));
             set(
                 ids::CONNECTION_TYPE,
                 ParamValue::Enum("wireless_2g4".to_owned()),
@@ -309,7 +350,34 @@ pub(crate) fn specs_for(
                 );
             }
         }
-        VirtualKind::Strip | VirtualKind::Keyboard | VirtualKind::Dram => {}
+        VirtualKind::Keyboard => {
+            specs.push(
+                PropertySpec::enumeration(
+                    ids::POINTER_POLLING_RATE_HZ,
+                    G::Pointer,
+                    "Polling rate",
+                    vec![
+                        opt("125", "125 Hz"),
+                        opt("500", "500 Hz"),
+                        opt("1000", "1000 Hz"),
+                    ],
+                )
+                .writable(P::Daemon),
+            );
+            set(
+                ids::POINTER_POLLING_RATE_HZ,
+                ParamValue::Enum("1000".to_owned()),
+            );
+            for (id, label) in [
+                (ids::KEYS_MEDIA_FIRST, "Media keys without Fn"),
+                ("keys.disable_caps_lock", "Turn off Caps Lock"),
+                ("keys.disable_windows", "Turn off the Windows key"),
+            ] {
+                specs.push(PropertySpec::boolean(id, G::Keys, label).writable(P::Daemon));
+                set(id, ParamValue::Bool(false));
+            }
+        }
+        VirtualKind::Strip | VirtualKind::Dram => {}
     }
     (specs, values)
 }
