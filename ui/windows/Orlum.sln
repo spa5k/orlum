@@ -7,8 +7,6 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.Client", "Orlum.Clien
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App", "Orlum.App\Orlum.App.csproj", "{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.Design", "Orlum.Design\Orlum.Design.csproj", "{CC8C8E86-8308-4031-A083-9B2A2186551C}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App.Tests", "Orlum.App.Tests\Orlum.App.Tests.csproj", "{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Orlum.App.Core", "Orlum.App.Core\Orlum.App.Core.csproj", "{8D3E5A21-6C4B-4F1A-9B7E-2A5C0D9E4F31}"
@@ -27,10 +25,6 @@ Global
 		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Debug|x64.Build.0 = Debug|x64
 		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Release|x64.ActiveCfg = Release|x64
 		{6B1C9C9E-1E1F-4E57-9C3A-1F2E3D4C5B02}.Release|x64.Build.0 = Release|x64
-		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Debug|x64.ActiveCfg = Debug|x64
-		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Debug|x64.Build.0 = Debug|x64
-		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Release|x64.ActiveCfg = Release|x64
-		{CC8C8E86-8308-4031-A083-9B2A2186551C}.Release|x64.Build.0 = Release|x64
 		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.ActiveCfg = Debug|x64
 		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Debug|x64.Build.0 = Debug|x64
 		{4F7A2D61-3B8E-4C59-9E0D-7A1B5C3E2F10}.Release|x64.ActiveCfg = Release|x64

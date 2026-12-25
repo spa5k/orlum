@@ -18,7 +18,7 @@ The first Windows app (`add-windows-ui`) is a lighting control panel for people 
 - **Visual system**: neutral surfaces, one ink-blue accent (`#2F6BD9` light, `#7AA7F2` dark), centred grouped lists, monochrome device illustrations.
 - **Accessibility built in**, which the sample lacks: full keyboard navigation, Narrator names/roles/values for every custom control (segmented control, device illustration with callouts, key grid, EQ, scene switcher, charts), high contrast, reduced motion, text scaling.
 - **Migration** from the current pages, keeping the pipe client, trust check, reconnect logic, tray, single instance and autostart behaviour.
-- **`ui/windows/Orlum.Design` stays** as the visual reference and is not shipped.
+- **`ui/windows/Orlum.Design`**, the sample the design was approved on, is deleted once the app has replaced it (2026-12-25).
 
 ### Out of scope
 

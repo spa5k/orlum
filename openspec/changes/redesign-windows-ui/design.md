@@ -2,7 +2,7 @@
 
 ## Context
 
-- **Visual reference:** `ui/windows/Orlum.Design` (code-built WinUI 3 pages over the mock `State.cs`; `screenshots/01-home-*.png` … `12-settings-*.png`). Where it differs from this change — scenes on Home, editable light counts, art drawn in code, mock readings, automations, fan curves — **this change wins** (see its README).
+- **Visual reference:** `ui/windows/Orlum.Design`, deleted on 2026-12-25 and in the history up to `a51a917` (code-built WinUI 3 pages over the mock `State.cs`; `screenshots/01-home-*.png` … `12-settings-*.png`). Where it differs from this change — scenes on Home, editable light counts, art drawn in code, mock readings, automations, fan curves — **this change wins** (see its README).
 - **Existing app:** `ui/windows/Orlum.App` (WinUI 3, .NET 10, unpackaged, MVVM with CommunityToolkit, `ConnectionService`, `LightingStore`, `TrayService`, `ParamEditor`) and `Orlum.Client` (`add-windows-ui` design D3, D6).
 - **Data sources:** MVP IPC (`openspec/config.yaml`), `profiles.set_meta` + previews (`add-scenes`), `properties.*` (`add-device-capabilities`), the catalog (`add-device-catalog-assets`), `devices.resize_zone` is CLI-only (`add-zone-resize-cli`).
 - Owner decisions: docs/PLAN.md §18d #1–#3.

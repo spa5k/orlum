@@ -363,7 +363,7 @@ for quick scripts, debugging drivers, and machines where the service isn't insta
 #### 11.3b Redesigned Windows UI (phase 2, supersedes the page list above)
 
 The owner approved a new design, built as the mock-data sample
-`ui/windows/Orlum.Design` (screenshots in its `screenshots/` folder): a neutral
+`ui/windows/Orlum.Design` (deleted 2026-12-25; in the history up to `a51a917`): a neutral
 Windows 11 / Apple-like device app with one ink-blue accent (`#2F6BD9` light, `#7AA7F2`
 dark), centred grouped lists, monochrome device illustrations and plain language. The
 change `redesign-windows-ui` rebuilds `Orlum.App` on it:
@@ -828,7 +828,8 @@ Consequences recorded with these decisions:
   makes the daemon write `config.toml` (only the `[zones]` tables).
 - One new crate, `orlum-support`, and two new device kinds, `microphone` and
   `system`.
-- `ui/windows/Orlum.Design` stays in the repository as the visual reference only.
+- ~~`ui/windows/Orlum.Design` stays in the repository as the visual reference only.~~ Deleted
+  on 2026-12-25 by the owner's decision: the app has replaced it.
 
 ## 18e. Owner answers to the phase 2 questions (2026-12-12)
 - **Compx `3554:fa09`** is the owner's keyboard receiver. The Keyboard page has a real
@@ -1150,7 +1151,7 @@ do beyond lighting (such as the Superlight's extras), and support it.
 2. ~~Compx receiver, Mystic Light default, NVML, microphone process, replay, starter
    scenes, art licensing~~ Answered: see §18e.
 3. ~~`Lightsmith.Samples` and `Lightsmith.SamplesPro`~~ Deleted (2026-12-25). They are in the
-   history from `5d144b5`; `Orlum.Design` stays as the design reference.
+   history from `5d144b5`. `Orlum.Design` is deleted too.
 4. ~~The repository slug used by `support report`~~ Answered (2026-12-15): the repository was
    renamed to `spa5k/orlum` (GitHub redirects the old name); every link now uses it.
 5. ~~GitHub Actions is not starting jobs~~ It runs again since 2026-12-25.

@@ -454,20 +454,19 @@ animating while the window is hidden.
 - **THEN** no preview animation timer runs
 
 ### Requirement: Visual design
-The app SHALL follow the approved visual design in `ui/windows/Orlum.Design`:
+The app SHALL follow the approved visual design:
 neutral surfaces over Mica, a single ink-blue accent (`#2F6BD9` in light theme,
 `#7AA7F2` in dark theme), centred content in grouped lists and cards, monochrome device
 illustrations, and plain-language labels without technical terms where a plain word
-exists. Where the reference differs from this specification, this specification SHALL
-prevail.
+exists.
 
 #### Scenario: Plain language
 - **WHEN** a property is `audio.sidetone`
 - **THEN** its section is titled "Hear my voice"
 
-#### Scenario: Reference differs
-- **WHEN** the reference shows scene tiles on Home and a number box for light counts
-- **THEN** the app shows neither
+#### Scenario: Not on Home
+- **WHEN** Home is open
+- **THEN** it shows no scene tiles and no number box for light counts
 
 ### Requirement: Keyboard access
 Every action in the app SHALL be available from the keyboard. Tab order SHALL follow the
