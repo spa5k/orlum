@@ -7,3 +7,6 @@ obj/
 ui/**/bin/
 ui/**/obj/
 ui/**/publish/
+# Release build output
+/stage/
+/*.msi

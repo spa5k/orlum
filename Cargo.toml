@@ -55,6 +55,7 @@ ureq = { version = "3", features = ["json"] }
 mdns-sd = "0.23"
 rmcp = "3"
 schemars = "1"
+semver = "1"
 sha2 = "0.11"
 # DTLS 1.2 PSK client of the Hue driver (RustCrypto primitives).
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zeroize"] }
@@ -69,6 +70,12 @@ roxmltree = "0.21"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Build-time only: the Windows icon resource of the executables.
 embed-resource = "3"
+
+# Small release binaries. Not `panic = "abort"`: drivers clean up when a panic unwinds.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
 
 # Lint policy (docs/linting.md). Three tiers:
 #   enforced  - "warn" here; CI runs clippy with `-D warnings`, so any hit fails the build.

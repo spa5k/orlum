@@ -1,0 +1,131 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Orlum contributors -->
+<!-- The MSI only puts the files in place. The service, PATH, firewall rule, Start Menu shortcut and
+     data folder are the work of `orlumd install` and `orlumd uninstall`, run as custom actions. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Orlum" Manufacturer="Orlum contributors" Version="$(NumericVersion)"
+           UpgradeCode="6f0d6c1e-3b0b-4c0e-9a51-0c3f7b0e2d94" Scope="perMachine" InstallerVersion="500">
+    <SummaryInformation Description="Orlum RGB lighting control" />
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Orlum is already installed. Uninstall it first to go back to an older one." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="Orlum.ico" SourceFile="..\assets\brand\orlum\app-icon\orlum.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Orlum.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/spa5k/orlum" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/spa5k/orlum/issues" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Always write every file: the folder is Orlum's own, and test builds share version numbers. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <!-- The Id is not all capitals on purpose: the folder cannot be changed from the command line,
+         because the LocalSystem service must run from a folder only administrators can write. -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="InstallFolder" Name="Orlum" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Orlum">
+      <Files Directory="InstallFolder" Include="$(Stage)\**">
+        <Exclude Files="$(Stage)\orlumd.exe" />
+      </Files>
+      <Component Directory="InstallFolder">
+        <File Source="$(Stage)\orlumd.exe" />
+        <!-- Stops a running service before its files are replaced, also one from `orlumd install`. -->
+        <ServiceControl Id="Orlum" Name="Orlum" Stop="both" Wait="yes" />
+      </Component>
+    </Feature>
+
+    <SetProperty Id="SetUpService" Value="&quot;[InstallFolder]orlumd.exe&quot; install --force"
+                 Before="SetUpService" Sequence="execute" />
+    <CustomAction Id="SetUpService" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <SetProperty Id="RemoveService" Value="&quot;[InstallFolder]orlumd.exe&quot; uninstall --keep-files"
+                 Before="RemoveService" Sequence="execute" />
+    <!-- Must not block the removal, for example after `orlumd uninstall` was run by hand. -->
+    <CustomAction Id="RemoveService" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="SetUpService" Before="InstallFinalize" Condition="NOT REMOVE=&quot;ALL&quot;" />
+      <Custom Action="RemoveService" After="StopServices"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <UIRef Id="OrlumUI" />
+  </Package>
+
+  <!-- One page with an Install button, then progress, then "Open Orlum now". -->
+  <Fragment>
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.jpg" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.jpg" />
+    <Property Id="OPENAPP" Value="1" />
+    <!-- Runs from the last page, as the user who started the installer and not as administrator. -->
+    <SetProperty Id="WixShellExecTarget" Value="[InstallFolder]ui\Orlum.UI.exe" After="CostFinalize" Sequence="ui" />
+    <CustomAction Id="OpenApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+
+    <UI Id="OrlumUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI Semibold" Size="14" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI Semibold" Size="10" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+
+      <Dialog Id="InstallDlg" Width="370" Height="270" Title="Orlum Setup">
+        <Control Id="Install" Type="PushButton" X="236" Y="243" Width="56" Height="17" ElevationShield="yes" Default="yes" Text="&amp;Install">
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
+          <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Condition="OutOfDiskSpace = 1" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="135" Y="20" Width="220" Height="30" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Install Orlum" />
+        <Control Id="Description" Type="Text" X="135" Y="58" Width="220" Height="150" Transparent="yes" NoPrefix="yes"
+                 Text="This installs the Orlum app, the orlum command and the service that controls your lights.&#13;&#10;&#13;&#10;Close other lighting apps first, such as iCUE, Synapse, Armoury Crate or OpenRGB, so they do not fight over your devices.&#13;&#10;&#13;&#10;Orlum is free software under the GNU GPL, version 3 or later. It comes with no warranty." />
+      </Dialog>
+
+      <Dialog Id="DoneDlg" Width="370" Height="270" Title="Orlum Setup">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
+          <Publish Event="DoAction" Value="OpenApp" Order="1" Condition="OPENAPP = 1 AND NOT Installed" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <Control Id="Open" Type="CheckBox" X="10" Y="243" Width="200" Height="17" CheckBoxValue="1" Property="OPENAPP"
+                 Text="Open Orlum now" Hidden="yes" ShowCondition="NOT Installed" />
+        <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Installed" Type="Text" X="135" Y="20" Width="220" Height="30" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Bigger}Orlum is installed" Hidden="yes" ShowCondition="NOT Installed" />
+        <Control Id="Changed" Type="Text" X="135" Y="20" Width="220" Height="30" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Bigger}All done" Hidden="yes" ShowCondition="Installed" />
+        <Control Id="Where" Type="Text" X="135" Y="58" Width="220" Height="100" Transparent="yes" NoPrefix="yes"
+                 Text="Find it in the Start menu. The orlum command works in every new terminal." Hidden="yes" ShowCondition="NOT Installed" />
+        <Control Id="Kept" Type="Text" X="135" Y="58" Width="220" Height="100" Transparent="yes" NoPrefix="yes"
+                 Text="Orlum was removed. Your profiles and settings are still in [CommonAppDataFolder]Orlum, in case you come back."
+                 Hidden="yes" ShowCondition="REMOVE = &quot;ALL&quot;" />
+      </Dialog>
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <InstallUISequence>
+        <Show Dialog="InstallDlg" Before="MaintenanceWelcomeDlg" Condition="NOT Installed" />
+        <Show Dialog="DoneDlg" OnExit="success" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="DoneDlg" OnExit="success" />
+      </AdminUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

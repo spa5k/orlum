@@ -769,8 +769,7 @@ These override 18b where they conflict.
     clients rejected.
   - Clients verify the server is LocalSystem (or the same user in dev `run` mode).
   - Data lives in `%ProgramData%\Orlum`.
-  - `orlumd install` runs from an elevated prompt. There's still no MSI in the
-    MVP.
+  - `orlumd install` runs from an elevated prompt. (The MSI came with the first alpha, §18l.)
   - Per-user features come later via a user-session helper or tray app.
 - **Dynamic Lighting: take it over.**
   - MVP: detection, plus `orlum fix dynamic-lighting --yes` (registry values to
@@ -1125,8 +1124,19 @@ Owner request: a code-quality pass, strict linting, and a plan to make future wo
   `v0.1.0-alpha.1`; a tag with a `-` is published as a GitHub pre-release.
 - **Dependencies** are current as of this date, including `mdns-sd` 0.23 and the test packages of
   the Windows app.
-- **Before tagging:** GitHub Actions must be able to start jobs again (see the open questions),
-  because the release is built and published by `.github/workflows/release.yml`.
+- **To release:** set the version in both files, merge to `main`, then push the tag. The workflow
+  (`.github/workflows/release.yml`) checks the version, runs CI, builds the installer, installs and
+  removes it once, and publishes it.
+- **To try it first:** Actions > Release > Run workflow. It does the same and publishes nothing.
+- **One download:** `Orlum-<version>-x64.msi` (project in `installer/`) and `SHA256SUMS.txt`. There is no
+  zip. The MSI places the files; `orlumd install` and `uninstall --keep-files` do the rest.
+- **WiX stays on 5.0.2:** from version 6 its binaries come under a separate paid-maintenance agreement
+  that the owner has not accepted.
+- **Updates:** `orlum update` and Settings > Updates install the newest GitHub release (`docs/cli.md`). The
+  file name of the MSI and the `v<version>` tag are what they look for, so keep both.
+- **Signing** the MSI is what would remove the SmartScreen warning. Not done yet.
+- **Kept small** (openspec change `windows-installer`): link-time optimisation and no symbols in the
+  Rust programs, and only the WinUI part of the Windows App SDK in the app.
 - **After tagging:** run `docs/release-checklist.md` on a clean Windows 11 machine. `v0.1.0`
   waits for that.
 
