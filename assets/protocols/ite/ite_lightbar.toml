@@ -1,0 +1,68 @@
+# ITE 8291 laptop light bars (048d:6010 and 048d:7000), in TUXEDO and TongFang laptops.
+#
+# Protocol facts from the TUXEDO kernel driver tuxedo-drivers src/ite_8291_lb/ite_8291_lb.c
+# (SPDX GPL-2.0+, Copyright TUXEDO Computers GmbH), function ite8291_write_lightbar_mono().
+#
+# Interface: usage page 0xFF03, usage 0x02 with an unnumbered feature report of 9 bytes on
+# Windows. No source names the usage for these two ids; it is the one of their sibling 7001. A
+# bar with another interface does not match and nothing is sent to it.
+# - 6010: `14 00 01 R G B 00 00`, then `08 02 01 01 64 08 00 00` (one colour, brightness 100).
+# - 7000: `14 01 01 R G B 00 00`, then `08 21 01 01 64 01 00 00`.
+# Never sent: command 0x1A, which TUXEDO sends to switch the bar on. Its last byte is 1 and no
+# source says what it does; 7001 lights without it. If a bar stays dark, look there first.
+# TUXEDO also reduces green and blue on some laptop models; colours are sent as they are here.
+# Expected bytes were computed by hand from ite_8291_lb.c.
+
+schema = 1
+id = "ite_lightbar"
+name = "ITE 8291 laptop light bars"
+vendor = "ITE"
+status = "experimental"
+notes = "docs/protocols/ite-829x.md"
+
+[interface]
+usage_page = 0xff03
+usage = 0x02
+feature_report = { id = 0x00, len = 9 }
+
+[[zone]]
+name = "Light bar"
+leds = 1
+
+[[device]]
+name = "ITE laptop light bar (6010)"
+kind = "led_strip"
+vid = 0x048d
+pid = 0x6010
+params = { palette = 0x00, select = 0x02, flag = 0x08 }
+
+[[device]]
+name = "ITE laptop light bar (7000)"
+kind = "led_strip"
+vid = 0x048d
+pid = 0x7000
+params = { palette = 0x01, select = 0x21, flag = 0x01 }
+
+[direct]
+
+[[direct.packet]]
+write = "feature"
+len = 9
+data = [0x00, 0x14, "palette", 0x01, "colors"]
+
+[[direct.packet]]
+write = "feature"
+len = 9
+data = [0x00, 0x08, "select", 0x01, 0x01, 0x64, "flag", 0x00, 0x00]
+
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff8000"]
+expect = ["00 14 00 01 ff 80 00 00 00", "00 08 02 01 01 64 08 00 00"]
+
+[[example]]
+device = 1
+what = "frame"
+colors = ["#123456"]
+expect = ["00 14 01 01 12 34 56 00 00", "00 08 21 01 01 64 01 00 00"]

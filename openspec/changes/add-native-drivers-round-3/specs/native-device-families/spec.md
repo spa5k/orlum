@@ -43,6 +43,20 @@ the first frame with its init packets and each hardware mode it defines, and
 - **WHEN** `orlum dev pack check` runs on the repository
 - **THEN** it exits 0 and lists every pack
 
+### Requirement: Interface filter on a declared report
+A pack's interface filter SHALL be able to require an output or feature report that the interface
+declares, by report id and optionally by length. The check SHALL use only what the operating system
+already knows about the interface. An interface whose reports are not known SHALL NOT match such a
+filter.
+
+#### Scenario: Controller on Bluetooth
+- **WHEN** a DualSense is connected over Bluetooth, where it declares output report `0x31` and not `0x02`
+- **THEN** `sony_dualsense` does not claim it and nothing is sent to it
+
+#### Scenario: Controller on USB
+- **WHEN** a DualSense is connected over USB and declares output report `0x02`
+- **THEN** `sony_dualsense` matches it, whatever its USB interface number is
+
 ### Requirement: MSI legacy Mystic Light driver
 The experimental `msi_mysticlight_legacy` driver SHALL drive the 112, 162 and 185 byte `0x52`
 Mystic Light controllers by reading the report, changing only the static colour bytes of the

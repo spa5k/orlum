@@ -1,0 +1,89 @@
+# Sony DualShock 4 (both versions and the USB wireless adapter) over USB: light bar.
+#
+# Protocol facts from Linux drivers/hid/hid-playstation.c (SPDX GPL-2.0-or-later, Copyright
+# Sony Interactive Entertainment), SDL src/joystick/hidapi/SDL_hidapi_ps4.c (zlib; facts only)
+# and OpenRGB Controllers/SonyGamepadController/SonyDS4Controller/* and
+# SonyGamepadControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Interface: Generic Desktop / Game Pad, on the interface that declares output report 0x05.
+# Over Bluetooth the controller has output report 0x11 (with a CRC-32), so a controller on
+# Bluetooth does not match and nothing is sent to it.
+#
+# Output report 0x05, 32 bytes (DS4_OUTPUT_REPORT_USB_SIZE): byte 1 = 0x02 (light bar only),
+# R G B in bytes 6 to 8, the rest 0. OpenRGB sends 0x07 in byte 1, which also stops rumble
+# (bit 0) and sets blinking (bit 2); this pack follows the kernel and SDL.
+#
+# Volatile: no source has a save command. Expected bytes were computed by hand from the struct
+# in hid-playstation.c.
+
+schema = 1
+id = "sony_dualshock4"
+name = "Sony DualShock 4 (USB)"
+vendor = "Sony"
+status = "experimental"
+notes = "docs/protocols/sony-controllers.md"
+
+[interface]
+usage_page = 0x0001
+usage = 0x0005
+output_report = { id = 0x05 }
+
+[[zone]]
+name = "Lightbar"
+leds = 1
+
+[[device]]
+name = "Sony DualShock 4 (v1)"
+kind = "other"
+vid = 0x054c
+pid = 0x05c4
+model = "CUH-ZCT1"
+
+[[device]]
+name = "Sony DualShock 4 (v2)"
+kind = "other"
+vid = 0x054c
+pid = 0x09cc
+model = "CUH-ZCT2"
+
+[[device]]
+name = "Sony DualShock 4 USB Wireless Adapter"
+kind = "other"
+vid = 0x054c
+pid = 0x0ba0
+
+[direct]
+order = "rgb"
+
+# Set lightbar RGB only (valid_flag0 = 0x02: LED only; rumble and audio untouched).
+[[direct.packet]]
+len = 32
+data = [0x05, 0x02, 0x00, 0x00, 0x00, 0x00, "colors"]
+
+# Direct frame on DualShock 4 v1: #ff8000.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff8000"]
+expect = [
+  "05 02 00 00 00 00 ff 80 00 ..",
+]
+
+# Direct frame on DualShock 4 v2: #00aaff.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#00aaff"]
+expect = [
+  "05 02 00 00 00 00 00 aa ff ..",
+]
+
+# Direct frame on DualShock 4 USB Wireless Adapter: #123456.
+[[example]]
+device = 2
+what = "frame"
+colors = ["#123456"]
+expect = [
+  "05 02 00 00 00 00 12 34 56 ..",
+]

@@ -39,6 +39,10 @@ and covered by a unit test. The list is filled in as the packs land (see tasks 2
 - The `color_bytes:OFF:LEN` token: a byte window of the colour stream, for frames cut at byte
   offsets that are not LED boundaries (Ducky One 2 RGB / Shine 7: 40 colour bytes in the first
   report, 60 in the others).
+- `interface.output_report` and `interface.feature_report`: the interface must declare this report
+  (id, and length when given). Needed where the sources do not agree on the interface number (Sony
+  controllers, which also use other reports over Bluetooth) or on the report framing (ITE 8291).
+  Enumeration already reads the declared reports without opening the device.
 
 ## D3. Corsair code drivers
 
