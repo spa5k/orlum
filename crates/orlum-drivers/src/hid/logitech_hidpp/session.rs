@@ -24,8 +24,11 @@ pub(crate) const LONG_LEN: usize = 20;
 pub(crate) const PARAMS_LEN: usize = 16;
 /// Software id nibble carried in every request (replies echo it).
 pub(crate) const SW_ID: u8 = 0x0A;
-/// How long one request waits for its reply.
-pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(500);
+/// How long one request waits for its reply. Wireless devices that wake up take a while.
+pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_secs(1);
+/// How long a device index has to answer the first ping. Shorter: an empty receiver slot
+/// never answers on this collection.
+const PING_TIMEOUT: Duration = Duration::from_millis(500);
 /// Device index of a wired or Bluetooth-direct device.
 pub(crate) const INDEX_DIRECT: u8 = 0xFF;
 /// Device index of the first device paired to a receiver.
@@ -58,8 +61,11 @@ pub(crate) mod feature {
 pub(crate) const EFFECT_FIXED: u16 = 0x0001;
 /// Fixed-colour parameter byte after R, G, B: "no ramp" (change at once).
 const FIXED_NO_RAMP: u8 = 0x02;
-/// Persistence byte of set-effect requests: 0 = RAM only (volatile).
+/// Persistence byte of 0x8070 set-effect requests: 0 = RAM only (volatile).
 const VOLATILE: u8 = 0x00;
+/// Persistence byte of 0x8071 set-effect requests. With 0 the device answers but may keep its
+/// old colour; other software sends 1 for every colour (docs/protocols/logitech.md).
+const APPLY: u8 = 0x01;
 
 /// Outcome of one request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,7 +124,11 @@ pub(crate) fn encode(device: u8, feature_index: u8, function: u8, params: &[u8])
 
 /// Classify one input report against the request header; `None` when unrelated.
 fn classify(report: &[u8], device: u8, feature_index: u8, fn_sw: u8) -> Option<Reply> {
-    if report.len() < 7 || !matches!(report[0], REPORT_LONG | REPORT_SHORT) || report[1] != device {
+    if report.len() < 7 || !matches!(report[0], REPORT_LONG | REPORT_SHORT) {
+        return None;
+    }
+    // Some Bluetooth devices answer requests to 0xFF with index 0.
+    if report[1] != device && (report[1], device) != (0, INDEX_DIRECT) {
         return None;
     }
     if report[2] == feature_index && report[3] == fn_sw {
@@ -147,9 +157,20 @@ pub(crate) fn request(
     function: u8,
     params: &[u8],
 ) -> Result<Reply> {
+    request_within(t, REPLY_TIMEOUT, device, feature_index, function, params)
+}
+
+fn request_within(
+    t: &mut dyn Transport,
+    timeout: Duration,
+    device: u8,
+    feature_index: u8,
+    function: u8,
+    params: &[u8],
+) -> Result<Reply> {
     let out = encode(device, feature_index, function, params);
     t.write(&out)?;
-    let deadline = Instant::now() + REPLY_TIMEOUT;
+    let deadline = Instant::now() + timeout;
     let mut buf = [0u8; 64];
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
@@ -214,7 +235,7 @@ pub(crate) fn find_device_index(
 ) -> Result<u8> {
     const PING: u8 = 0x5A;
     for index in indices {
-        match request(t, index, 0x00, 1, &[0, 0, PING])? {
+        match request_within(t, PING_TIMEOUT, index, 0x00, 1, &[0, 0, PING])? {
             Reply::Ok(p) if p[0] >= 2 => return Ok(index),
             reply => tracing::debug!(
                 bus = "hid",
@@ -352,20 +373,23 @@ impl Lighting {
             device,
             self.feature_index,
             function,
-            &set_effect_params(z, c),
+            &set_effect_params(self.feature, z, c),
         )
         .map(drop)
     }
 }
 
-/// `[zone, effect index, R, G, B, no-ramp, 0 x6, persistence = volatile]`.
-pub(crate) fn set_effect_params(z: &LedZone, c: Rgb) -> [u8; 13] {
+/// `[zone, effect index, R, G, B, no-ramp, 0 x6, persistence]`.
+pub(crate) fn set_effect_params(feature: LightingFeature, z: &LedZone, c: Rgb) -> [u8; 13] {
     let mut p = [0u8; 13];
     p[0] = z.index;
     p[1] = z.fixed_effect;
     p[2..5].copy_from_slice(&c.to_array());
     p[5] = FIXED_NO_RAMP;
-    p[12] = VOLATILE;
+    p[12] = match feature {
+        LightingFeature::ColorLed => VOLATILE,
+        LightingFeature::RgbEffects => APPLY,
+    };
     p
 }
 
@@ -560,9 +584,10 @@ impl Battery {
                 level: soc.then_some(p[0].min(100)),
                 charging: matches!(p[2], 1 | 2),
             },
-            // GetBatteryLevelStatus: [level %, next level %, status].
+            // GetBatteryLevelStatus: [level %, next level %, status]. Level 0 is "not known",
+            // mostly while charging.
             Self::LevelStatus { .. } => BatteryReading {
-                level: Some(p[0].min(100)),
+                level: (p[0] != 0).then_some(p[0].min(100)),
                 charging: matches!(p[2], 1 | 2 | 4),
             },
         }))
@@ -665,6 +690,40 @@ mod tests {
     }
 
     #[test]
+    fn rgb_effects_colour_is_applied() {
+        let lighting = Lighting {
+            feature: LightingFeature::RgbEffects,
+            feature_index: 0x09,
+            zones: vec![LedZone {
+                index: 0,
+                location: 1,
+                fixed_effect: 1,
+            }],
+            needs_claim: true,
+        };
+        let mut t = RecordingTransport::with_reads([reply(0x01, 0x09, 1, &[0])]);
+        lighting
+            .set_color(&mut t, 0x01, 0, Rgb { r: 1, g: 2, b: 3 })
+            .expect("set");
+        assert_eq!(
+            writes(&t),
+            vec![vec![
+                0x11, 0x01, 0x09, 0x1A, 0x00, 0x01, 1, 2, 3, 0x02, 0, 0, 0, 0, 0, 0, 0x01, 0, 0, 0,
+            ]]
+        );
+    }
+
+    #[test]
+    fn bluetooth_reply_with_index_zero_counts() {
+        let mut t = RecordingTransport::with_reads([reply(0x00, 0x00, 1, &[4, 5, 0x5A])]);
+        let index = find_device_index(&mut t, device_indices(0xB023)).expect("index");
+        assert_eq!(index, INDEX_DIRECT);
+        // A receiver slot only takes its own replies.
+        let other = reply(0x00, 0x05, 1, &[1]);
+        assert_eq!(classify(&other, 0x01, 0x05, 0x1A), None);
+    }
+
+    #[test]
     fn discover_8070_finds_fixed_effect() {
         let mut t = RecordingTransport::with_reads([
             reply(0xFF, 0x0B, 0, &[2]),
@@ -745,6 +804,10 @@ mod tests {
             }
         );
         assert_eq!(&writes(&t)[0][..4], &[0x11, 0xFF, 0x05, 0x0A]);
+        // Charging, level not known.
+        let mut t = RecordingTransport::with_reads([reply(0xFF, 0x05, 0, &[0, 0, 1])]);
+        let r = b.read(&mut t, 0xFF).expect("read").expect("reading");
+        assert_eq!((r.level, r.charging), (None, true));
     }
 
     #[test]
