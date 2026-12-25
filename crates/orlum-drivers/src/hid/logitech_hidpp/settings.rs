@@ -32,7 +32,8 @@ pub(crate) mod feature {
     pub(crate) const ADJUSTABLE_DPI: u16 = 0x2201;
     pub(crate) const EXTENDED_DPI: u16 = 0x2202;
     pub(crate) const POINTER_SPEED: u16 = 0x2205;
-    pub(crate) const FN_INVERSION: u16 = 0x40A2;
+    pub(crate) const FN_INVERSION: u16 = 0x40A0;
+    pub(crate) const NEW_FN_INVERSION: u16 = 0x40A2;
     pub(crate) const FN_INVERSION_HOSTS: u16 = 0x40A3;
     pub(crate) const DISABLE_KEYS: u16 = 0x4521;
     pub(crate) const BRIGHTNESS: u16 = 0x8040;
@@ -315,6 +316,7 @@ const PROBES: &[&[(u16, Probe)]] = &[
     ],
     &[
         (feature::FN_INVERSION_HOSTS, probe_fn_keys_of_host),
+        (feature::NEW_FN_INVERSION, probe_fn_keys),
         (feature::FN_INVERSION, probe_fn_keys),
     ],
     &[(feature::DISABLE_KEYS, probe_disable_keys)],

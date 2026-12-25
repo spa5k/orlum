@@ -21,8 +21,7 @@ Protocol notes for the experimental `logitech_hidpp` driver
 | libratbag `src/hidpp20.c`, `src/hidpp20.h`, `src/hidpp-generic.c` at `f77322f9c8fa3d6ef27685628a5bed8080954ac9` | MIT | Message layout, Root, 0x1000, 0x1001, 0x2201, 0x8070 and 0x8071 function numbers and field offsets, error code names, LED location codes |
 | OpenRGB `Controllers/LogitechController/LogitechHIDPP20Controller/LogitechHIDPP20Controller.cpp` at `fbe93df29f3362c0b9b787700989ee6106deb1b6` (tagged `GPL-2.0-or-later`) | GPL-2.0-or-later | set-effect byte 1 is the effect *index*, the fixed-colour byte after R, G, B, the persistence byte (`0` = volatile), 0x1004 GetStatus bytes 2-3, 0x8070 software-control claim |
 | Public knowledge of 0x1004 GetCapabilities / GetStatus (state-of-charge flag, byte 0 = percent), 0x0005 function numbers and device type codes | - | Unified battery level, device name and type |
-
-| Solaar `lib/logitech_receiver/` at `e7304c4c` | GPL-2.0-or-later | Function numbers and layouts of the settings features (see [Settings](#settings)), receivers and their slots, battery voltage curve |
+| Solaar `lib/logitech_receiver/` at `e7304c4c` | GPL-2.0-or-later | Function numbers and layouts of the settings features (see [Settings](#settings)), receivers and their slots, battery voltage curve, the 0x8071 persistence byte, Bluetooth replies with index `0` |
 
 No capture submission. Nothing here is confirmed on hardware yet.
 
@@ -34,7 +33,8 @@ Request and reply (long): `[0x11, device index, feature index, function << 4 | s
   a receiver. The driver tries `0xFF`, then `0x01`.
 - Software id: the low nibble of byte 3, fixed to `0xA` by Orlum. Replies echo it.
 - A reply matches when report id is `0x11` (or `0x10`), and device index, feature index and
-  byte 3 equal the request's.
+  byte 3 equal the request's. Some Bluetooth devices answer a request to `0xFF` with index
+  `0x00`; that counts too.
 - HID++ 2.0 error: `[0x11, device, 0xFF, feature index, function|sw id, error code, ...]`.
   Codes: 1 unknown, 2 invalid argument, 3 out of range, 4 hardware error, 5 internal,
   6 invalid feature index, 7 invalid function, 8 busy, 9 unsupported. Mapped to `device_io`
@@ -43,7 +43,7 @@ Request and reply (long): `[0x11, device index, feature index, function << 4 | s
   Codes include 1 invalid sub id (the target is HID++ 1.0), 8 unknown device, 9 resource
   error.
 
-Every request waits up to 500 ms for its reply; other reports (notifications, replies to other
+Every request waits up to 1 s for its reply (the ping that looks for a device: 500 ms); other reports (notifications, replies to other
 software) are dropped.
 
 ## Features used
@@ -55,7 +55,7 @@ software) are dropped.
 | `0x0005` Device name and type | 0 getCount | - | [0] name length |
 | | 1 getDeviceName | [0] offset | up to 16 name bytes |
 | | 2 getDeviceType | - | [0] type: 0 keyboard, 3 mouse, 4 trackpad, 5 trackball, 8 headset (others: kind from HID usages) |
-| `0x1000` Battery level status | 0 getBatteryLevelStatus | - | [0] level %, [1] next level %, [2] status: 0 discharging, 1 recharging, 2 charging (final stage), 3 complete, 4 recharging slowly, 5+ errors |
+| `0x1000` Battery level status | 0 getBatteryLevelStatus | - | [0] level % (0 = not known), [1] next level %, [2] status: 0 discharging, 1 recharging, 2 charging (final stage), 3 complete, 4 recharging slowly, 5+ errors |
 | `0x1001` Battery voltage | 0 getBatteryVoltage | - | [0..1] millivolts (BE16), [2] flags. Percent comes from a discharge curve |
 | `0x1F20` ADC measurement | 0 | - | [0..1] millivolts (BE16), [2] flags; percent as for `0x1001` |
 | `0x1004` Unified battery | 0 getCapabilities | - | [0] supported level flags, [1] flags: bit 0 rechargeable, bit 1 state of charge in percent |
@@ -81,8 +81,12 @@ Parameters: `[zone, fixed-colour effect index, R, G, B, 0x02, 0 x6, persistence]
 - Byte 1 is the index of the fixed-colour effect in that zone's effect list (found with the
   effect info requests at open), not the effect id.
 - Byte 5 `0x02` is the fixed-colour "no ramp" option: the colour changes at once.
-- Byte 12 is persistence; Orlum always sends `0` (RAM only). `1` would also store the
-  effect in the device's flash and is never sent.
+- Byte 12 is persistence. For `0x8070` Orlum always sends `0` (RAM only); `1` would also store
+  the effect in the device's flash and is never sent.
+- For `0x8071` Orlum sends `1`. With `0` the device answers but may not show the colour
+  (OpenRGB). OpenRGB's older and newer drivers and Solaar all send `1` for every colour, live
+  updates too. Solaar calls this not stored, OpenRGB calls it stored; not settled without
+  hardware. After a close the firmware shows its own effect again either way.
 
 Example, wired device, 0x8070 at feature index `0x0B`, zone 0 with fixed colour at effect
 index 1, red: `11 FF 0B 3A 00 01 FF 00 00 02 00 00 00 00 00 00 00 00 00 00`.
@@ -111,7 +115,7 @@ daemon, which sends it again after a reconnect.
 | `0x1F20` version 2 | 1 / 2 `[minutes]` | `power.auto_off_minutes` |
 | `0x8040` Brightness | 1 / 2 `[level (BE16)]`, 3 / 4 on and off | `lighting.brightness` |
 | `0x1982` Backlight | 0 / 1 | `lighting.backlight_mode`, `lighting.brightness` |
-| `0x40A3`, `0x40A2` Fn inversion | 0 / 1 | `keys.media_first` |
+| `0x40A3`, `0x40A2`, `0x40A0` Fn inversion | 0 / 1 | `keys.media_first` |
 | `0x4521` Disable keys | 1 / 2 `[mask]` | `keys.disable_<key>` |
 
 **Speed and rate need the right source.** A mouse on its own memory may accept a speed or a rate
@@ -155,7 +159,7 @@ resets.
 
 ## Never sent
 
-- Set-effect requests with persistence other than `0`.
+- `0x8070` set-effect requests with persistence other than `0`.
 - 0x8071 NV config and power mode functions (`0x30`, `0x70`, `0x80`).
 - Writes to the onboard profiles (`0x8100` other than the mode), any DFU or firmware feature, any HID++ 1.0 register write to a receiver (pairing, unpairing).
 
@@ -168,7 +172,8 @@ resets.
 | 0x8070 getInfo / getZoneInfo / getZoneEffectInfo offsets | High | libratbag, OpenRGB agree |
 | set-effect byte 1 is the effect index | Medium-high | OpenRGB (newer, hardware-tested comments); libratbag passes the mode id, which equals the index when "fixed" is entry 1 |
 | Byte 5 `0x02` (no ramp) for fixed colour | Medium | OpenRGB, from captures |
-| Persistence byte 12: `0` volatile, `1` flash | Medium-high | libratbag comment (1 = RAM and flash) and OpenRGB (0 for live updates) |
+| `0x8070` persistence byte 12: `0` volatile, `1` flash | Medium-high | libratbag comment (1 = RAM and flash) and OpenRGB (0 for live updates) |
+| `0x8071` persistence byte 12 must be `1` | Medium-high | OpenRGB (two drivers) and Solaar send it; what the device stores is unclear |
 | 0x8070 and 0x8071 software-control claim before the first frame | Medium | OpenRGB and Solaar both send it; not seen on hardware |
 | Settings features: function numbers and layouts | Medium-high | Solaar, and libratbag where it has them; tested against a simulated device only |
 | 0x8071 cluster discovery and set layout | Medium | libratbag (discovery), OpenRGB (set). Power-mode handling that OpenRGB performs is not implemented |

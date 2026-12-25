@@ -112,7 +112,7 @@ fn rgb_effects_claim() {
         fake.take_log(),
         [
             (RGB, 5, vec![1, 3, 5]),
-            (RGB, 1, vec![0, 0, 255, 0, 0, 2]),
+            (RGB, 1, vec![0, 0, 255, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1]),
             (RGB, 5, vec![1]),
         ]
     );
