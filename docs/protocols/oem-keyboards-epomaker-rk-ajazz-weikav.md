@@ -7,7 +7,7 @@ protocol family each group of ids belongs to. Companion to the family index
 there (by-relay, g5kb, rongyuan, sonix04) are not repeated here.
 
 Everything here comes from static reading of official vendor downloads unpacked with 7-Zip
-under `D:\LightsmithRE\oem-a\` (never run or installed) and from saved pages of the vendors'
+under `<research>\oem-a\` (never run or installed) and from saved pages of the vendors'
 web configurators. No hardware was touched. "States" below means a vendor data file or
 JavaScript literally contains the fact; "inferred" means this note derives it.
 
@@ -34,7 +34,7 @@ exactly what a capture must record.
 
 ## Sources
 
-All files were downloaded before this run and sit in `D:\LightsmithRE\oem-a\<brand>\`
+All files were downloaded before this run and sit in `<research>\oem-a\<brand>\`
 (outside the repository). Where the exact download URL was not recorded, the vendor's
 official download page is named; the saved pages in each brand's `web\` folder document it.
 
@@ -619,4 +619,4 @@ agree.
   rows stay out until the `F6 0A` wrapper is byte-confirmed. Record `0c45:7044`
   (`fff3`) as a future capture target; do not claim it.
 - Nothing downloaded or extracted was committed; all facts above reference the vendor
-  files by name and path under `D:\LightsmithRE\oem-a\`.
+  files by name and path under `<research>\oem-a\`.

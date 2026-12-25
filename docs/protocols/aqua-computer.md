@@ -24,7 +24,7 @@ every write is a full read-modify-write of shared fan/pump configuration.
 Open-source code and protocol documents:
 
 - liquidctl `liquidctl/driver/aquacomputer.py` — https://github.com/liquidctl/liquidctl
-  (local clone `D:\LightsmithRE\_src\liquidctl` @ `292dc56`; file header
+  (local clone @ `292dc56`; file header
   **`SPDX-License-Identifier: GPL-3.0-or-later`**). Driver for D5 Next, Farbwerk, Farbwerk 360,
   Octo, Quadro: USB ids, status-report offsets/lengths, ctrl-report sizes, fan-ctrl substructure,
   CRC-16/USB checksum via crcmod's `crc-16-usb`. `set_color` is explicitly `NotSupportedByDriver`.
@@ -59,7 +59,7 @@ Open-source code and protocol documents:
   superseded by the in-kernel driver) — historical cross-check for Quadro sensor offsets. Under
   Orlum's porting rule this specific repository must not be ported; used as a source of
   facts only.
-- OpenRGB (local clone `D:\LightsmithRE\_src\OpenRGB` @ `fbe93df`, 2026-12-12): grep for
+- OpenRGB (local clone @ `fbe93df`, 2026-12-12): grep for
   `aqua`/`Aqua` across `Controllers/` returns **no matches** — OpenRGB implements no Aqua
   Computer device (relevant negative result).
 - Web pages:

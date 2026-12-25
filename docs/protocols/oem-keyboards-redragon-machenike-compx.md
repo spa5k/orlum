@@ -18,7 +18,7 @@ Redragon — download pages `https://redragonshop.com/pages/software` (official 
 | `redragonzone_K556_PRO.zip` | 4,387,943 | `9667E52EF7E4BD215A87F5CCE40762D244BBBE481A9E8DCB730117435FABCB79` | `https://www.redragonzone.com/fs/show/1766375694727489.zip` |
 | `redragonshop_K556_PRO_Software.zip` | 4,387,943 | `9667E52EF7E4BD215A87F5CCE40762D244BBBE481A9E8DCB730117435FABCB79` | `https://cdn.shopify.com/s/files/1/0012/4957/4961/files/K556_PRO_Software.zip?v=1678168178` — byte-identical to the redragonzone copy; inside: `Redragon K556RGB-PRO Setup V1.6.6 20230209(1).exe` + `UPDATE TOOL- 10 mins ECO.exe` |
 
-Work copies under `D:\LightsmithRE\oem-c\redragon\` (installers and extracted payloads stay outside the repository). The earlier K629-RGB / M914 packages documented in [`redragon.md`](redragon.md) (`D:\LightsmithRE\redragon\k629x`, `m914x`) were re-used for hash comparison.
+Work copies under `<research>\oem-c\redragon\` (installers and extracted payloads stay outside the repository). The earlier K629-RGB / M914 packages documented in [`redragon.md`](redragon.md) (`<research>\redragon\k629x`, `m914x`) were re-used for hash comparison.
 
 Machenike — download pages `https://global.machenike.com/pages/download` (selection widget backed by the official API `https://www.machenike.com/global/newdriver/getproduct|getseries|getmodel|getconfiguration|getDriverList`, files served from `https://driver.machenike.com/...` with time-limited signed URLs; also a "Mix Driver" at `https://aiupdate.thunderobot.com/mixdriver/mache/MixDrive.exe` — note the Thunderobot CDN hosts Machenike's driver infrastructure) and the WebHID web driver `https://webdriver.machenike.com/?lang=en`:
 
@@ -30,7 +30,7 @@ Machenike — download pages `https://global.machenike.com/pages/download` (sele
 | `Machenike_MKK_App_K500-B94.RGB.exe` | 3,377,496 | `5BAC1A0BC30DC0AC1E1AE0C5401D5DDBFEDB0A9A467728BDB0CADB4D95CE493C` | id 5287, "K500-B94", config id 631 (not unpacked; named as the other per-model app) |
 | `Machenike_KT68_SmartScreen_V2023.zip` (server `KT68V2023.zip`) | 13,874,966 | `72D6EFE88D544480375F23515F73DB7A0A6C86992E9B7F227A9A553EE2B1CCC8` | id 5291, "KT68 Smart Screen", config id 632 |
 
-Web-driver artifacts saved as data under `D:\LightsmithRE\oem-c\compx\machenike-webdrv\`: `index.html` (9,030 B), `v2.html` (2,013 B), `boot.js` (XOR key `witmod-app-0x5a`, magic `WMJ1`), `app.js.enc` (2,915,942 B) and the decoded `app.js.decoded.js` (2,915,938 B). The redragonzone download-page bundle `redragonzone-software-bundle.js` (5,701 B, SHA-256 `2E9DFD8B7D711AF9325487A75062830E0533D3E3E81DFD5DDCAEB874D0EC6F56`) is saved under `D:\LightsmithRE\oem-c\redragon\`.
+Web-driver artifacts saved as data under `<research>\oem-c\compx\machenike-webdrv\`: `index.html` (9,030 B), `v2.html` (2,013 B), `boot.js` (XOR key `witmod-app-0x5a`, magic `WMJ1`), `app.js.enc` (2,915,942 B) and the decoded `app.js.decoded.js` (2,915,938 B). The redragonzone download-page bundle `redragonzone-software-bundle.js` (5,701 B, SHA-256 `2E9DFD8B7D711AF9325487A75062830E0533D3E3E81DFD5DDCAEB874D0EC6F56`) is saved under `<research>\oem-c\redragon\`.
 
 Unpacking notes: the two Machenike RAR5 archives are mislabelled `.zip` on the server; both unpack with WinRAR `UnRAR.exe` (GBK filenames display as `?`). All Inno Setup installers unpack with `innoextract`. The `MKK_App_K500-B94.RGB.exe` was left packed (per-model duplicate of the same engine family; skipped to bound the work).
 

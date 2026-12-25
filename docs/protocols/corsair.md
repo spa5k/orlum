@@ -4,7 +4,7 @@ Corsair (USB vendor id `1B1C`) covers six quite different protocol worlds: (1) t
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines — **all of them are `GPL-2.0-or-later`**, so Orlum may port from them:
+OpenRGB (read-only clone); every file listed below was checked for its SPDX tag in the first 15 lines — **all of them are `GPL-2.0-or-later`**, so Orlum may port from them:
 
 - `Controllers/CorsairPeripheralController/CorsairPeripheralController.cpp` / `.h` / `CorsairPeripheralControllerDetect.cpp` — `SPDX-License-Identifier: GPL-2.0-or-later`
 - `Controllers/CorsairPeripheralController/CorsairK55RGBPROXTController.cpp` — `GPL-2.0-or-later`
@@ -24,7 +24,7 @@ OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed b
 - `Controllers/CorsairController/CorsairDeviceGuard.cpp` (system-wide Corsair HID mutex idea) — `GPL-2.0-or-later`
 - Upstream: https://gitlab.com/CalcProgrammer1/OpenRGB
 
-liquidctl — GPL-3.0-or-later project; protocol documents under `docs/developer/protocol/` (read-only clone at `D:\LightsmithRE\_src\liquidctl`):
+liquidctl — GPL-3.0-or-later project; protocol documents under `docs/developer/protocol/` (read-only clone):
 
 - `docs/developer/protocol/lighting_node_rgb.md` — Commander Pro / Lighting Node Pro command tables
 - `docs/developer/protocol/commander_core.md` — Commander Core / Core XT / ST command tables
@@ -32,7 +32,7 @@ liquidctl — GPL-3.0-or-later project; protocol documents under `docs/developer
 - `docs/developer/protocol/coolit.md` — H110i GT "Coolit" bulk protocol (neighbouring family)
 - Upstream: https://github.com/liquidctl/liquidctl
 
-HeadsetControl — GPL-3.0 (read-only clone at `D:\LightsmithRE\_src\HeadsetControl`):
+HeadsetControl — GPL-3.0 (read-only clone):
 
 - `lib/devices/corsair_device.hpp` (common sidetone/battery/lights packets), `corsair_virtuoso_xt.hpp` (Bragi property protocol on headsets), `corsair_void_v2w.hpp` (VOID/Virtuoso MAX/HS80 MAX wireless receivers), `corsair_void_rich.hpp` (older Void PIDs)
 - Upstream: https://github.com/ckb-next ... (HeadsetControl upstream: https://github.com/Codextream/HeadsetControl)

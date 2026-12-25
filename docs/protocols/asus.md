@@ -4,7 +4,7 @@ ASUS (USB vendor id `0b05`, plus legacy OEM id `195d` on two old peripherals) sp
 
 ## Sources
 
-OpenRGB (read-only clone at `D:\LightsmithRE\_src\OpenRGB`); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later` unless marked otherwise**, so Orlum may port from them:
+OpenRGB (read-only clone); every file listed below was checked for its SPDX tag in the first 15 lines - **all are `GPL-2.0-or-later` unless marked otherwise**, so Orlum may port from them:
 
 - `Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraUSBController.h` / `.cpp` - `SPDX-License-Identifier: GPL-2.0-or-later` (base class: config table `0xB0`, firmware `0x82`, direct `0x40`, apply flag `0x80`, 8-bit overflow `0x10`, 20 LEDs/packet)
 - `Controllers/AsusAuraUSBController/AsusAuraUSBController/AsusAuraMainboardController.h` / `.cpp` - `GPL-2.0-or-later` (effect `0x35`, colour `0x36`, commit `0x3F`, gen1 init `0x52 0x53`, config-table offsets `0x1B`/`0x1D`/`0x02`)

@@ -4,7 +4,7 @@ Gigabyte (and its gaming brand AORUS) splits into seven protocol worlds: (1) **R
 
 ## Sources
 
-OpenRGB read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB` (HEAD commit `fbe93df`, post-release_1.1). Every file below had its first 15 lines read for the SPDX tag; the tag is shown per file. Files marked **GPL-2.0-or-later** may be ported by Orlum; files marked **GPL-2.0-only** may not.
+OpenRGB read-only shallow clone (HEAD commit `fbe93df`, post-release_1.1). Every file below had its first 15 lines read for the SPDX tag; the tag is shown per file. Files marked **GPL-2.0-or-later** may be ported by Orlum; files marked **GPL-2.0-only** may not.
 
 GPU I²C controllers:
 
@@ -55,7 +55,7 @@ AORUS USB peripherals:
 - `Controllers/GigabyteAorusPCCaseController/*` (5 files, C300 Glass) — all `GPL-2.0-or-later`
 - `Controllers/GigabyteAorusLaptopController/*` (5 files) — all `GPL-2.0-or-later`
 
-liquidctl (read-only clone at `D:\LightsmithRE\_src\liquidctl`), project licence GPL-3.0-or-later:
+liquidctl (read-only clone), project licence GPL-3.0-or-later:
 
 - `liquidctl/driver/rgb_fusion2.py` — `SPDX-License-Identifier: GPL-3.0-or-later` (independent implementation of the IT5702/IT8297 feature-report protocol; confirms report id `0xCC`, init `0x60`, apply `0x28 FF`, channels `led1..led8` = `0x20..0x27`)
 

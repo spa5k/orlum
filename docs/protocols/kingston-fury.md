@@ -4,7 +4,7 @@ Kingston FURY is Kingston Technology's memory brand (the gaming line formerly so
 
 ## Sources
 
-OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - all files used are from a read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB`. **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged file was used.
+OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - all files used are from a read-only shallow clone. **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged file was used.
 
 - `Controllers/KingstonFuryDRAMController/KingstonFuryDRAMController.h` and `.cpp` - FURY-generation register map, transaction/apply registers, per-slot addressing, read/write retry and caching behaviour.
 - `Controllers/KingstonFuryDRAMController/KingstonFuryDRAMControllerDetect.cpp` - DDR4/DDR5 base addresses, "FURY" signature probe, model codes, DDR5 SPD variant/model offsets, SMBus registration for JEDEC Kingston ids.

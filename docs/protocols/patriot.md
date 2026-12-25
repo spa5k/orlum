@@ -4,7 +4,7 @@ Patriot's RGB DDR4 is two self-contained families sharing one SMBus address and 
 
 ## Sources
 
-OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - files used from a read-only shallow clone at `D:\LightsmithRE\_src\OpenRGB`, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
+OpenRGB, https://gitlab.com/CalcProgrammer1/OpenRGB - files used from a read-only shallow clone, commit `fbe93df29f3362c0b9b787700989ee6106deb1b6` (12 Dec 2026). **Licence check (first 15 lines of every file used): every file below carries `SPDX-License-Identifier: GPL-2.0-or-later`**; no GPL-2.0-only or untagged OpenRGB file was used.
 
 - `Controllers/PatriotViperController/PatriotViperController.h` / `.cpp` - Viper RGB register enum (`0x01` static/unlock, `0x03` mode, `0x30`-`0x34` direct colours, `0x35` apply, `0x3B`-`0x3F` effect colours, `0xFF` start frame), mode enum 0x00-0x08, speed ranges (normal `0xC8` slowest→`0x14` fastest; breathing `0xFF`→`0x00`), per-mode step/sub-step tables, keepalive thread, delay table, and the two-write tuple transport `ViperRegisterWrite`.
 - `Controllers/PatriotViperController/PatriotViperControllerDetect.cpp` - quick-write probe at `0x77`, SPD manufacturer-block signature `4D 49 43 53 59 53 5F 44` ("MICSYS_D"), slot bitmask, `REGISTER_I2C_DRAM_DETECTOR(..., JEDEC_PATRIOT, SPD_DDR4_SDRAM)`.
