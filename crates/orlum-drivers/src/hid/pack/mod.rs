@@ -35,7 +35,7 @@ pub use self::guard::{Declared, check_candidate, check_declared};
 
 use self::expr::{Checksum, Expr, Token};
 use self::schema::{
-    CommitScope, InterfaceDef, Limit, PackStatus, ReadKind, ScopeKind, Wait, WriteKind,
+    CommitScope, InterfaceDef, Limit, PackStatus, ReadKind, ReportDef, ScopeKind, Wait, WriteKind,
 };
 use super::{HidCandidate, HidInterface};
 use crate::transport::Transport;
@@ -362,11 +362,24 @@ impl PackDevice {
     }
 }
 
-/// Whether a HID interface passes a pack interface filter.
+/// Whether a HID interface passes a pack interface filter. An interface whose reports are not
+/// known does not pass a filter that asks for one.
 pub fn interface_matches(filter: &InterfaceDef, i: &HidInterface) -> bool {
     filter.usage_page.is_none_or(|p| p == i.usage_page)
         && filter.usage.is_none_or(|u| u == i.usage)
         && filter.number.is_none_or(|n| n == i.interface_number)
+        && filter
+            .output_report
+            .is_none_or(|r| declares(&i.output_reports, r))
+        && filter
+            .feature_report
+            .is_none_or(|r| declares(&i.feature_reports, r))
+}
+
+fn declares(reports: &[(u8, usize)], wanted: ReportDef) -> bool {
+    reports
+        .iter()
+        .any(|&(id, len)| id == wanted.id && wanted.len.is_none_or(|l| l == len))
 }
 
 /// What an `[[example]]` renders.

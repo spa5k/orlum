@@ -1676,6 +1676,51 @@ fn the_collection_with_the_feature_report_is_opened() {
     assert_eq!(opened(&h), Some(0x0c));
 }
 
+/// A filter on a declared report tells a controller on USB from the same one on Bluetooth.
+#[test]
+fn a_filter_can_ask_for_a_declared_report() {
+    let pack = embedded_pack("sony_dualsense");
+    let mut pad = crate::test_util::hid_candidate(0x054c, 0x0ce6, &[(3, 0x01, 0x05)]);
+    assert!(pack.find(&pad).is_none(), "reports not known");
+    pad.interfaces[0].output_reports = vec![(0x31, 78)];
+    assert!(pack.find(&pad).is_none(), "Bluetooth");
+    pad.interfaces[0].feature_reports = vec![(0x02, 48)];
+    assert!(pack.find(&pad).is_none(), "a feature report is not enough");
+    pad.interfaces[0].output_reports = vec![(0x02, 48)];
+    assert!(pack.find(&pad).is_some(), "USB");
+
+    // With a length, id and length must both be right.
+    let pack = embedded_pack("ite_8291");
+    let mut keyboard = crate::test_util::hid_candidate(0x048d, 0x600b, &[(1, 0xff03, 0x01)]);
+    for (reports, found) in [
+        (vec![], false),
+        (vec![(0x08, 8), (0x16, 8)], false),
+        (vec![(0x00, 8)], false),
+        (vec![(0x5a, 17), (0x00, 9)], true),
+    ] {
+        keyboard.interfaces[0].feature_reports = reports.clone();
+        assert_eq!(pack.find(&keyboard).is_some(), found, "{reports:?}");
+    }
+}
+
+#[test]
+fn a_filter_report_is_validated() {
+    let with = |report: &str| {
+        zone_pack(ZONE_DIRECT).replacen(
+            "usage_page = 0xff00",
+            &format!("usage_page = 0xff00, {report}"),
+            1,
+        )
+    };
+    load(&with("output_report = { id = 1 }"));
+    load(&with("feature_report = { id = 0, len = 9 }"));
+    let p = reject(&with("feature_report = { id = 0, len = 1 }"));
+    assert!(p.to_string().contains("feature_report.len"), "{p}");
+    reject(&with("output_report = { id = 256 }"));
+    reject(&with("output_report = { len = 9 }"));
+    reject(&with("output_report = { id = 1, length = 9 }"));
+}
+
 struct TempDir(std::path::PathBuf);
 
 impl TempDir {
