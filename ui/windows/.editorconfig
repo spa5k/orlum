@@ -44,7 +44,3 @@ generated_code = true
 # The client library has no UI thread: it must not capture a context.
 [Orlum.Client/**.cs]
 dotnet_diagnostic.CA2007.severity = warning
-
-# Throwaway design samples: not part of the product, not analysed.
-[Lightsmith.Samples*/**.cs]
-dotnet_analyzer_diagnostic.severity = none

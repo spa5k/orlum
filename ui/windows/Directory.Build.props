@@ -11,7 +11,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.0</Version>
+    <Version>0.1.0-alpha.1</Version>
     <Company>Orlum contributors</Company>
     <Product>Orlum</Product>
     <Copyright>Copyright (C) 2026 Orlum contributors. GPL-3.0-or-later.</Copyright>
@@ -22,9 +22,6 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <AnalysisMode>Recommended</AnalysisMode>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-  </PropertyGroup>
-  <!-- The Lightsmith.Samples* design references are not part of the product. -->
-  <PropertyGroup Condition="!$(MSBuildProjectName.StartsWith('Lightsmith'))">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

@@ -14,7 +14,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
 rust-version = "1.100"
@@ -52,7 +52,7 @@ windows = "0.101"
 windows-service = "0.8"
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 ureq = { version = "3", features = ["json"] }
-mdns-sd = "0.22"
+mdns-sd = "0.23"
 rmcp = "3"
 schemars = "1"
 sha2 = "0.11"

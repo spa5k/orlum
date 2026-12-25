@@ -1,5 +1,7 @@
 # Orlum
 
+![The Orlum app: a keyboard lit in sunset colours, with the profiles and home pages behind it](assets/release/release-hero.png)
+
 Open-source RGB lighting control, written in Rust. Orlum was formerly called Lightsmith.
 
 - **One core, native UIs.** There's one daemon that owns your hardware, with
@@ -9,7 +11,9 @@ Open-source RGB lighting control, written in Rust. Orlum was formerly called Lig
 - **Interoperable.** Optionally speaks the OpenRGB SDK protocol, so existing
   tools can drive Orlum, and it can import devices from a running OpenRGB server.
 
-> Status: **Windows 11 (service, CLI, MCP, WinUI 3 app)**. See [docs/PLAN.md](docs/PLAN.md).
+> Status: **alpha, Windows 11 only** (service, CLI, MCP, WinUI 3 app). Expect bugs, and expect settings and
+> commands to change between alpha versions. Most device drivers are marked **Experimental**: they were written
+> from protocol notes and have not run on the real hardware yet. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Screenshots
 
@@ -27,12 +31,12 @@ The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 
 ## Install
 
-> **Unsigned binaries:** MVP releases ship as unsigned `.zip` archives (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
+> **Unsigned binaries:** Alpha releases ship as unsigned `.zip` archives (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
 
 1. **Download and verify the checksum.** Download `orlum-<tag>-windows-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/spa5k/orlum/releases), then verify the archive hash in PowerShell:
 
    ```pwsh
-   Get-FileHash .\orlum-v0.1.0-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\orlum-v0.1.0-alpha.1-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 
@@ -41,8 +45,8 @@ The native WinUI 3 app, shown connected to a dev daemon with virtual devices:
 2. **Unblock and unzip anywhere.** Clear Mark-of-the-Web on the downloaded zip (right-click → **Properties** → check **Unblock**, or run `Unblock-File`) and extract it anywhere (for example `%USERPROFILE%\Downloads\orlum`):
 
    ```pwsh
-   Unblock-File .\orlum-v0.1.0-windows-x64.zip
-   Expand-Archive .\orlum-v0.1.0-windows-x64.zip -DestinationPath .\orlum
+   Unblock-File .\orlum-v0.1.0-alpha.1-windows-x64.zip
+   Expand-Archive .\orlum-v0.1.0-alpha.1-windows-x64.zip -DestinationPath .\orlum
    ```
 
    If you unzipped before unblocking, run `Unblock-File .\orlum.exe, .\orlumd.exe` inside the extracted folder.
