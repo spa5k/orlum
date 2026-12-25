@@ -1294,11 +1294,14 @@ dependencies = [
  "orlum-support",
  "orlumd",
  "roxmltree",
+ "semver",
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "sha2",
  "tokio",
  "tracing",
+ "ureq",
 ]
 
 [[package]]

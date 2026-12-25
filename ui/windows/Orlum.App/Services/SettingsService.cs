@@ -54,6 +54,13 @@ public sealed record UiSettings
     public AppThemePreference Theme { get; init; } = AppThemePreference.System;
     public bool KeepInTray { get; init; } = true;
     public NotificationSettings Notifications { get; init; } = new();
+
+    /// <summary>Ask GitHub once a day whether there is a newer Orlum (default: true). It is never installed by itself.</summary>
+    public bool CheckForUpdates { get; init; } = true;
+
+    /// <summary>The newer version the person was last notified about, so that each one is announced once.</summary>
+    public string? NotifiedUpdate { get; init; }
+
     public RememberedLighting? RememberedLighting { get; init; }
 
     /// <summary>User-edited friendly zone names: device id → (zone name → friendly name).</summary>
@@ -192,6 +199,10 @@ public sealed class SettingsService
     public UiSettings SetTheme(AppThemePreference theme) => Update(s => s with { Theme = theme });
 
     public UiSettings SetKeepInTray(bool keepInTray) => Update(s => s with { KeepInTray = keepInTray });
+
+    public UiSettings SetCheckForUpdates(bool enabled) => Update(s => s with { CheckForUpdates = enabled });
+
+    public UiSettings SetNotifiedUpdate(string version) => Update(s => s with { NotifiedUpdate = version });
 
     public UiSettings SetLowBatteryNotifications(bool enabled) =>
         Update(s => s with { Notifications = s.Notifications with { LowBattery = enabled } });

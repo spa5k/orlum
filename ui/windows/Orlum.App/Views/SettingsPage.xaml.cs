@@ -3,7 +3,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
-using System.Reflection;
 using Orlum.App.Controls;
 using Orlum.App.Services;
 using Orlum.Client;
@@ -31,7 +30,6 @@ public sealed partial class SettingsPage : ShellPage
     private const string LicenceUrl = SupportCliLocator.RepositoryUrl + "/blob/main/LICENSE";
 
     private readonly DispatcherQueueTimer _refreshTimer;
-    private readonly string _appVersion;
     private StatusResult? _lastStatus;
     private string _shownDiagnostics = "";
     private bool _syncingControls;
@@ -40,7 +38,6 @@ public sealed partial class SettingsPage : ShellPage
     public SettingsPage()
     {
         InitializeComponent();
-        _appVersion = ReadAppVersion();
 
         _refreshTimer = DispatcherQueue.CreateTimer();
         _refreshTimer.Interval = TimeSpan.FromSeconds(5);
@@ -58,10 +55,13 @@ public sealed partial class SettingsPage : ShellPage
         PageLayout.RegisterSection("startup", "Start with Windows", StartupRow);
         PageLayout.RegisterSection("tray", "Keep running in the tray", TrayRow);
         PageLayout.RegisterSection("notifications", "Notifications", NotificationsSection);
+        PageLayout.RegisterSection("updates", "Updates", UpdatesSection);
         PageLayout.RegisterSection("about", "About", AboutExpander);
         PageLayout.RegisterSection("service", "Service & diagnostics", ServiceExpander);
 
         App.Settings.Changed += OnSettingsChanged;
+        App.Updates.Changed += OnUpdateChanged;
+        RenderUpdate();
         App.Connection.PropertyChanged += OnConnectionPropertyChanged;
         App.Store.Devices.CollectionChanged += OnDevicesChanged;
         App.Store.Refreshed += OnStoreRefreshed;
@@ -83,6 +83,7 @@ public sealed partial class SettingsPage : ShellPage
         base.OnNavigatedFrom(e);
         _refreshTimer.Stop();
         App.Settings.Changed -= OnSettingsChanged;
+        App.Updates.Changed -= OnUpdateChanged;
         App.Connection.PropertyChanged -= OnConnectionPropertyChanged;
         App.Store.Devices.CollectionChanged -= OnDevicesChanged;
         App.Store.Refreshed -= OnStoreRefreshed;
@@ -133,6 +134,7 @@ public sealed partial class SettingsPage : ShellPage
                 AppThemePreference.Dark => ThemeDark,
                 _ => ThemeSystem,
             };
+            CheckForUpdatesSwitch.IsOn = s.CheckForUpdates;
             LowBatterySwitch.IsOn = s.Notifications.LowBattery;
             DeviceDisconnectedSwitch.IsOn = s.Notifications.DeviceDisconnected;
         }
@@ -200,6 +202,34 @@ public sealed partial class SettingsPage : ShellPage
         }
     }
 
+    // ------------------------------------------------------------------ updates
+
+    private void OnUpdateChanged(object? sender, EventArgs e) => RenderUpdate();
+
+    private void RenderUpdate()
+    {
+        var words = UpdateWords.For(App.Updates.State, App.Updates.Latest, App.AppVersion);
+        UpdateRow.Description = words.Detail;
+        UpdateButton.Content = words.Action;
+        UpdateButton.IsEnabled = !App.Updates.IsBusy;
+        UpdateProgress.IsActive = App.Updates.IsBusy;
+        UpdateProgress.Visibility = App.Updates.IsBusy ? Visibility.Visible : Visibility.Collapsed;
+        var notes = App.Updates.Latest?.Url;
+        UpdateNotesLink.NavigateUri = notes;
+        UpdateNotesLink.Visibility = notes is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnUpdateClicked(object sender, RoutedEventArgs e) =>
+        (App.Updates.Latest is null ? App.Updates.CheckAsync() : App.Updates.InstallAsync()).SafeFireAndForget("Updating");
+
+    private void OnCheckForUpdatesToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_syncingControls)
+        {
+            TrySaveSetting(() => App.Settings.SetCheckForUpdates(CheckForUpdatesSwitch.IsOn));
+        }
+    }
+
     private void OnLowBatteryToggled(object sender, RoutedEventArgs e)
     {
         if (!_syncingControls)
@@ -257,7 +287,7 @@ public sealed partial class SettingsPage : ShellPage
 
     private void BuildAbout()
     {
-        AboutExpander.Description = $"Version {_appVersion}";
+        AboutExpander.Description = $"Version {App.AppVersion}";
         var licence = Link("Read the licence", LicenceUrl, "Read Orlum's licence");
         var source = Link("github.com/spa5k/orlum", SupportCliLocator.RepositoryUrl, "Open Orlum's source code");
         AboutExpander.Items = new List<object>
@@ -570,17 +600,6 @@ public sealed partial class SettingsPage : ShellPage
     }
 
     // ------------------------------------------------------------------ formatting
-
-    private static string ReadAppVersion()
-    {
-        var asm = typeof(App).Assembly;
-        var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (infoVer is not null && infoVer.IndexOf('+', StringComparison.Ordinal) is >= 0 and var plus)
-        {
-            infoVer = infoVer[..plus];
-        }
-        return !string.IsNullOrWhiteSpace(infoVer) ? infoVer : asm.GetName().Version?.ToString(3) ?? "0.0.0";
-    }
 
     private static DateTimeOffset? TryParseTimestamp(string? raw) =>
         !string.IsNullOrWhiteSpace(raw)

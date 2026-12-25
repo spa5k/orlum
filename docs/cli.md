@@ -52,6 +52,7 @@ Every command accepts these flags (before or after the subcommand):
 | `bridge status` | The bridge host, and the state of every bridge and its devices |
 | `bridge autostart enable\|disable\|status` | Start the bridge host at every sign-in of the current user (one per-user Run value; no elevation) |
 | `fix dynamic-lighting [--yes]` | Show how to turn off Windows Dynamic Lighting (see [below](#windows-dynamic-lighting)) |
+| `update [--check]` | Install the latest version, or only look for one (see [Updates](#updates)) |
 | `skill list\|show <name>` | The agent skills built into this version |
 | `skill install [<name>] --agent claude\|codex \| --dir DIR [--force]` | Copy the skills to your AI agent's skills folder (see [agents.md](agents.md#agent-skills)). A file that is there and differs gives exit 9 unless `--force` is given |
 
@@ -600,6 +601,21 @@ Layout: `config.toml` (admin-writable in service scope, read at start), `state.t
 daemon's saved desired state), `profiles\` and `logs\` (daily files, 7 kept). The daemon is
 installed with `orlumd install` from an elevated prompt, or run in the foreground for
 development with `orlumd run` (`--virtual` adds the demo devices).
+
+## Updates
+
+`orlum update` asks GitHub for the newest [release](https://github.com/spa5k/orlum/releases). When there is one, it
+downloads the installer to the temporary folder, compares it with the SHA-256 GitHub publishes for it, and starts
+Windows Installer. Windows then asks for permission. The command returns as soon as the installer runs, because the
+installer replaces `orlum.exe` too.
+
+- `orlum update --check` only looks. It downloads and installs nothing.
+- Test versions such as `0.2.0-alpha.1` are offered only when you already run one.
+- Nothing about you or your PC is sent. GitHub sees your network address, as with any download.
+- With `--json`, `data` is `{"current", "latest", "url", "installer_started"}`; `latest` and `url` are `null` when you
+  have the latest version. Exit 10 (`rate_limited`) means GitHub gets too many requests from your network.
+
+The Windows app runs the same command: **Settings > Updates**. It looks once a day unless you switch that off.
 
 ## Instances
 
