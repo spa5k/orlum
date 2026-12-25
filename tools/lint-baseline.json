@@ -79,7 +79,7 @@
     },
     "clippy::multiple_unsafe_ops_per_block": {
       "orlum-client": 2,
-      "orlum-drivers": 38,
+      "orlum-drivers": 35,
       "orlum-engine": 2,
       "orlum-support": 2,
       "orlumd": 7
