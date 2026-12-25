@@ -50,7 +50,7 @@ You do not need to write Rust, and you are welcome to let an AI agent do the wor
    ast-grep scan
    pwsh tools/lint-ratchet.ps1
    ```
-   For a change to the Windows app, also `dotnet build ui/windows/Orlum.sln` and `dotnet test ui/windows/Orlum.sln`. The lint policy is in [docs/linting.md](docs/linting.md).
+   For a change to the Windows app, also `dotnet build ui/windows/Orlum.sln` and `dotnet test --solution ui/windows/Orlum.sln`. The lint policy is in [docs/linting.md](docs/linting.md).
 4. **Open a pull request** against `main`. Both the `windows` and `portable` CI jobs must pass.
 
 ## Licensing

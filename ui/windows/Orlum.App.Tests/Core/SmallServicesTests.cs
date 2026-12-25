@@ -106,7 +106,7 @@ public sealed class LatestWinsThrottleTests
         throttle.Post(4);
         Assert.True(throttle.IsActive);
         gate.SetResult();
-        await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal([1, 4], sent);
     }
@@ -129,7 +129,7 @@ public sealed class LatestWinsThrottleTests
         throttle.Post(1);
         await Task.Yield();
         throttle.Post(2);
-        await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.IsType<InvalidOperationException>(Assert.Single(errors));
     }
@@ -151,7 +151,7 @@ public sealed class LatestWinsThrottleTests
         gate.SetResult();
         for (var i = 0; i < 50 && throttle.IsActive; i++)
         {
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.False(throttle.IsActive);
