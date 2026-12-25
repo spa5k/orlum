@@ -97,7 +97,7 @@ hits and make it an `error`.
 
 `ui/windows/Directory.Build.props` turns on the .NET analyzers (`AnalysisLevel=latest`,
 `AnalysisMode=Recommended`), enforces code style at build time and makes every warning an
-error. The `Lightsmith.Samples*` design references are exempt. `ui/windows/.editorconfig`
+error. `ui/windows/.editorconfig`
 tunes the analyzers for a WinUI app: `ConfigureAwait` is required in `Orlum.Client` but off in
 the app (UI code must resume on the UI thread), and a few rules are advice only. Suppress a
 rule with `[SuppressMessage(..., Justification = "...")]`, never with `#pragma` alone.
