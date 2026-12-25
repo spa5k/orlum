@@ -475,6 +475,8 @@ fn group_from_id(id: &str) -> Option<PropertyGroup> {
         PropertyGroup::Power,
         PropertyGroup::Fans,
         PropertyGroup::Sensors,
+        PropertyGroup::Keys,
+        PropertyGroup::Lighting,
     ]
     .into_iter()
     .find(|g| g.as_str() == prefix)
@@ -507,9 +509,6 @@ fn compile_reply(rf: &str, r: &PropReplyDef) -> Result<PropReply, Problem> {
             format!("at most {MAX_TIMEOUT_MS}"),
         );
     }
-    if r.wait_ms > MAX_WAIT_MS {
-        return bad(format!("{rf}.wait_ms"), format!("at most {MAX_WAIT_MS}"));
-    }
     if r.skip > MAX_SKIP {
         return bad(format!("{rf}.skip"), format!("at most {MAX_SKIP}"));
     }
@@ -532,7 +531,7 @@ fn compile_reply(rf: &str, r: &PropReplyDef) -> Result<PropReply, Problem> {
         timeout: Duration::from_millis(r.timeout_ms),
         matches,
         skip: r.skip,
-        wait: Duration::from_millis(r.wait_ms),
+        wait_ms: r.wait_ms.clone(),
         report_id: r.report_id,
     })
 }

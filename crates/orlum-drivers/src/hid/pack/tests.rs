@@ -1419,6 +1419,72 @@ fn every_writable_embedded_property_has_an_example() {
     }
 }
 
+/// Every setting of every Razer mouse is sent byte for byte as OpenRazer sends it.
+#[test]
+fn razer_settings_match_openrazer() {
+    let table = include_str!("testdata/razer_settings.txt");
+    let mut checked = BTreeSet::new();
+    for row in table.lines().filter(|l| !l.starts_with('#')) {
+        let mut words = row.split_whitespace();
+        let (Some(pid), Some(id), Some(value)) = (words.next(), words.next(), words.next()) else {
+            panic!("bad row: {row}");
+        };
+        let expected: Vec<Vec<u8>> = words
+            .map(|w| {
+                let (body, crc) = w.split_once(':').expect("crc");
+                let bytes = |h: &str| -> Vec<u8> {
+                    (0..h.len())
+                        .step_by(2)
+                        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).expect("hex"))
+                        .collect()
+                };
+                // Report id, 90 bytes, the crc in the last but one.
+                let mut report = vec![0u8; 91];
+                let body = bytes(body);
+                report[1..=body.len()].copy_from_slice(&body);
+                report[89] = bytes(crc)[0];
+                report
+            })
+            .collect();
+        let pid = u16::from_str_radix(pid, 16).expect("pid");
+        let (pack, device) = embedded()
+            .iter()
+            .find_map(|p| {
+                let device = p.devices.iter().find(|d| d.vid == 0x1532 && d.pid == pid)?;
+                Some((p, device))
+            })
+            .unwrap_or_else(|| panic!("{pid:04x} is in no pack"));
+        let props = pack.device_properties(device).expect("properties");
+        let prop = props
+            .iter()
+            .find(|p| p.spec.id == id)
+            .unwrap_or_else(|| panic!("{pid:04x} has no {id}"));
+        let value = prop.spec.parse_value(value).expect("value");
+        let value = prop.spec.validate(&value).expect("accepted value");
+        let sent: Vec<Vec<u8>> = render::render_write(prop.def, &device.params, &value)
+            .expect("render")
+            .into_iter()
+            .map(|p| p.bytes)
+            .collect();
+        assert_eq!(sent, expected, "{pid:04x} {id}");
+        checked.insert((pid, id.to_owned()));
+    }
+    // And nothing can be changed on a mouse that the recording does not cover.
+    for pack in embedded().iter().filter(|p| p.id.starts_with("razer_")) {
+        for d in &pack.devices {
+            for p in pack.device_properties(d).expect("properties") {
+                assert!(
+                    !p.spec.is_writable() || checked.contains(&(d.pid, p.spec.id.clone())),
+                    "{}: {} is not in razer_settings.txt",
+                    d.name,
+                    p.spec.id
+                );
+            }
+        }
+    }
+    assert!(checked.len() > 300, "{} settings", checked.len());
+}
+
 #[test]
 fn unmatched_reply_makes_the_property_unavailable() {
     let pack = leak(load(&format!("{HEAD}{PROP_PACK}")));

@@ -27,6 +27,8 @@ pub mod ids {
     pub const POINTER_WHEEL_MODE: &str = "pointer.wheel_mode";
     pub const POINTER_WHEEL_FREE_SPIN_AT: &str = "pointer.wheel_free_spin_at";
     pub const POINTER_WHEEL_FORCE: &str = "pointer.wheel_force";
+    pub const POINTER_WHEEL_ACCELERATION: &str = "pointer.wheel_acceleration";
+    pub const POINTER_WHEEL_SMART_REEL: &str = "pointer.wheel_smart_reel";
     pub const POINTER_WHEEL_INVERTED: &str = "pointer.wheel_inverted";
     pub const POINTER_THUMB_WHEEL_INVERTED: &str = "pointer.thumb_wheel_inverted";
     pub const LIGHTING_BRIGHTNESS: &str = "lighting.brightness";
@@ -39,6 +41,7 @@ pub mod ids {
     pub const MIC_MUTE: &str = "mic.mute";
     pub const MIC_MONITOR: &str = "mic.monitor";
     pub const POWER_AUTO_OFF_MINUTES: &str = "power.auto_off_minutes";
+    pub const POWER_LOW_BATTERY_PERCENT: &str = "power.low_battery_percent";
 
     /// `buttons.<n>.action`.
     pub fn button_action(n: u32) -> String {
@@ -84,6 +87,8 @@ pub mod ids {
         "pointer.wheel_mode",
         "pointer.wheel_free_spin_at",
         "pointer.wheel_force",
+        "pointer.wheel_acceleration",
+        "pointer.wheel_smart_reel",
         "pointer.wheel_inverted",
         "pointer.thumb_wheel_inverted",
         "buttons.<n>.action",
@@ -102,6 +107,7 @@ pub mod ids {
         "mic.mute",
         "mic.monitor",
         "power.auto_off_minutes",
+        "power.low_battery_percent",
         "fan.<n>.rpm",
         "fan.<n>.duty",
         "temp.<name>",

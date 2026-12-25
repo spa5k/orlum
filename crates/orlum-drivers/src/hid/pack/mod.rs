@@ -34,7 +34,9 @@ use orlum_core::{
 pub use self::guard::{Declared, check_candidate, check_declared};
 
 use self::expr::{Checksum, Expr, Token};
-use self::schema::{CommitScope, InterfaceDef, Limit, PackStatus, ReadKind, ScopeKind, WriteKind};
+use self::schema::{
+    CommitScope, InterfaceDef, Limit, PackStatus, ReadKind, ScopeKind, Wait, WriteKind,
+};
 use super::{HidCandidate, HidInterface};
 use crate::transport::Transport;
 use crate::{Candidate, Detector, Device, Stability};
@@ -146,9 +148,22 @@ pub struct PropReply {
     pub matches: Vec<(usize, u8)>,
     /// Non-matching reports read and dropped before giving up.
     pub skip: usize,
-    /// Pause before each further read.
-    pub wait: Duration,
+    /// Pause before each further read, in milliseconds.
+    pub wait_ms: Option<Wait>,
     pub report_id: Option<u8>,
+}
+
+impl PropReply {
+    /// The pause for a device with these parameters. `None`: the parameter does not exist or
+    /// is not a wait between 0 and [`validate::MAX_WAIT_MS`].
+    pub(crate) fn wait(&self, params: &BTreeMap<String, i64>) -> Option<Duration> {
+        let ms = match &self.wait_ms {
+            None => 0,
+            Some(Wait::Ms(ms)) => *ms,
+            Some(Wait::Param(name)) => u64::try_from(*params.get(name)?).ok()?,
+        };
+        (ms <= validate::MAX_WAIT_MS).then_some(Duration::from_millis(ms))
+    }
 }
 
 /// How the raw value is taken from a reply.
@@ -229,6 +244,20 @@ impl PropertyRead {
         spec.max = limit(&self.value.max)?.or(spec.max);
         spec.step = limit(&self.step)?;
         spec.check()?;
+        let replies = [
+            Some(&self.reply),
+            self.write.as_ref().and_then(|w| w.reply.as_ref()),
+        ];
+        if replies
+            .into_iter()
+            .flatten()
+            .any(|r| r.wait(params).is_none())
+        {
+            return Err(Error::invalid_params(format!(
+                "wait_ms must be a whole number of at most {}, or a parameter with one",
+                validate::MAX_WAIT_MS
+            )));
+        }
         Ok(Some(DeviceProperty { def: self, spec }))
     }
 
