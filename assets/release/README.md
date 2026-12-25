@@ -2,6 +2,7 @@
 
 Pictures for the release page, link previews and posts. The app shown is the real one, running on
 demo devices; the device art and the logo are Orlum's own.
+Each picture has its own colour, set at the top of `src/cards.html`.
 
 | File | Size | Use |
 | --- | --- | --- |
