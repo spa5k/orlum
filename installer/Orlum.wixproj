@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Orlum contributors -->
 <!-- The Windows installer. Needs a folder with the built programs:
-     dotnet build installer -c Release -p:Version=0.1.0-alpha.1 -p:Stage=<folder> -o <out>
+     dotnet build installer -c Release -p:Version=0.1.1-alpha.1 -p:Stage=<folder> -o <out>
      WiX stays on 5.x: from 6.0 its binaries come under a separate paid-maintenance agreement. -->
 <Project Sdk="WixToolset.Sdk/5.0.2">
   <PropertyGroup>

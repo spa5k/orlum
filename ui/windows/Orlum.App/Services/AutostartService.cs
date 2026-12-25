@@ -40,20 +40,29 @@ public static class AutostartService
     }
 
     /// <summary>
-    /// Turn "Start with Windows" on the first time the installed app runs. A build that runs from its own folder, a
-    /// test instance and an app whose settings could not be read leave it alone.
+    /// Turn "Start with Windows" on when the installed app starts, unless the person switched it off. A build that runs
+    /// from its own folder, a test instance and an app whose settings could not be read leave it alone.
     /// </summary>
     public static void ApplyDefault()
     {
-        if (App.Connection.Instance is not null || App.Settings.Current.StartupDecided
-            || App.Settings.LoadedFromCorruptFile || SupportCliLocator.FindInstalledCliPath() is null)
+        if (App.Connection.Instance is not null || App.Settings.LoadedFromCorruptFile
+            || SupportCliLocator.FindInstalledCliPath() is null)
         {
             return;
         }
         try
         {
-            SetEnabled(true);
-            App.Settings.SetStartupDecided();
+            var settings = App.Settings.Current;
+            var present = IsEnabled();
+            var wanted = StartupChoice.Wanted(settings.StartWithWindows, settings.StartupDecided, present);
+            if (wanted && !present)
+            {
+                SetEnabled(true);
+            }
+            if (settings.StartWithWindows != wanted)
+            {
+                App.Settings.SetStartWithWindows(wanted);
+            }
         }
         catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
         {

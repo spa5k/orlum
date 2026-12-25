@@ -1,5 +1,5 @@
-# Builds the Windows installer. A pushed tag `v<version>` publishes it on GitHub; a run by hand
-# (Actions > Release > Run workflow) does everything except publishing.
+# Builds the Windows installer and the MCP bundle. A pushed tag `v<version>` publishes them on GitHub and
+# lists the bundle in the MCP Registry; a run by hand (Actions > Release > Run workflow) only builds and tests.
 name: Release
 
 on:
@@ -46,7 +46,9 @@ jobs:
     env:
       TAG: v${{ needs.version.outputs.version }}
       VERSION: ${{ needs.version.outputs.version }}
-      MSI: Orlum-x64.msi # same name every time, for the download link in the README
+      # The same names every time, for the download links in the README.
+      MSI: Orlum-x64.msi
+      MCPB: Orlum-x64.mcpb
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -73,8 +75,21 @@ jobs:
           Copy-Item LICENSE stage
           Get-Item stage/ui/Orlum.UI.exe, stage/ui/assets/devices/catalog.index.json, stage/THIRD-PARTY-LICENSES | Out-Null
           dotnet build installer -c Release -p:Version=$env:VERSION -p:Stage="$PWD/stage" -o .
-          "$((Get-FileHash $env:MSI).Hash.ToLower())  $env:MSI`n" | Set-Content SHA256SUMS.txt -NoNewline
-          Get-Item $env:MSI | Format-Table Name, Length
+
+      - name: MCP bundle
+        run: |
+          New-Item bundle -ItemType Directory | Out-Null
+          Copy-Item stage/orlum.exe, stage/LICENSE, stage/THIRD-PARTY-LICENSES bundle
+          Copy-Item assets/brand/orlum/app-icon/orlum-1024.png bundle/icon.png
+          (Get-Content mcp/manifest.json -Raw).Replace('__VERSION__', $env:VERSION) | Set-Content bundle/manifest.json
+          Compress-Archive bundle/* bundle.zip # an .mcpb file is a zip
+          Move-Item bundle.zip $env:MCPB
+
+      - name: Checksums
+        run: |
+          $sums = $env:MSI, $env:MCPB | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_`n" }
+          -join $sums | Set-Content SHA256SUMS.txt -NoNewline
+          Get-Item $env:MSI, $env:MCPB | Format-Table Name, Length
           Get-Content SHA256SUMS.txt
 
       - name: Install and remove it
@@ -96,4 +111,29 @@ jobs:
         run: |
           (Get-Content .github/release-notes.md -Raw).Replace('__TAG__', $env:TAG) | Set-Content notes.md
           # Never marked as a pre-release: GitHub's "latest" link, which the README uses, skips those.
-          gh release create $env:TAG $env:MSI SHA256SUMS.txt --title "Orlum $env:TAG" --notes-file notes.md --latest
+          gh release create $env:TAG $env:MSI $env:MCPB SHA256SUMS.txt --title "Orlum $env:TAG" --notes-file notes.md --generate-notes --latest
+
+  registry:
+    name: List it in the MCP Registry
+    if: github.ref_type == 'tag'
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # how the registry knows that this is the spa5k account
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PUBLISHER: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.42/mcp-publisher_linux_amd64.tar.gz
+      PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish
+        run: |
+          curl -fsSL "$PUBLISHER" -o publisher.tar.gz
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c
+          tar xzf publisher.tar.gz mcp-publisher
+          curl -fsSL "https://github.com/spa5k/orlum/releases/download/v$VERSION/Orlum-x64.mcpb" -o Orlum-x64.mcpb
+          sha256=$(sha256sum Orlum-x64.mcpb | cut -d' ' -f1)
+          sed -i "s/__VERSION__/$VERSION/g; s/__SHA256__/$sha256/" mcp/server.json
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish mcp/server.json

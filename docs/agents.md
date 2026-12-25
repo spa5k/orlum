@@ -58,9 +58,17 @@ claude mcp add orlum -- orlum mcp --standalone
 
 > Standalone mode takes the `Global\Orlum.HardwareOwner` mutex for the entire session and exits with code `7` (`ownership_conflict`) if the service or another Orlum daemon is running. Effects stop when the standalone MCP process exits.
 
+### Claude Desktop
+
+Install Orlum, then download
+[Orlum-x64.mcpb](https://github.com/spa5k/orlum/releases/latest/download/Orlum-x64.mcpb) and open it with
+Claude Desktop. The same bundle is `io.github.spa5k/orlum` in the
+[MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.spa5k). It holds its own copy of
+`orlum.exe`, which talks to the installed service.
+
 ### Generic MCP client configuration
 
-For Claude Desktop, Cursor, or any other stdio MCP client:
+For Cursor or any other stdio MCP client:
 
 ```json
 {
@@ -694,7 +702,7 @@ Tool error (`isError: true`):
   "error": {
     "code": "daemon_unavailable",
     "message": "the Orlum daemon is not running (no pipe \\\\.\\pipe\\orlum)",
-    "hint": "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`."
+    "hint": "The Orlum service is not running. If Orlum is not installed, ask the user to install it from https://github.com/spa5k/orlum#install. If it is, ask them to run `orlumd start` from an elevated prompt. Developers can run `orlumd run`."
   }
 }
 ```

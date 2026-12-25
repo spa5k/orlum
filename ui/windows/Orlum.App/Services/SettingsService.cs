@@ -54,11 +54,12 @@ public sealed record UiSettings
     public AppThemePreference Theme { get; init; } = AppThemePreference.System;
     public bool KeepInTray { get; init; } = true;
 
-    /// <summary>
-    /// "Start with Windows" was set once: by the app on its first start (on), or by the person. After that only the
-    /// person changes it.
-    /// </summary>
+    /// <summary>"Start with Windows": the app turns it on at its first start, after that only the person changes it.</summary>
+    public bool? StartWithWindows { get; init; }
+
+    /// <summary>What 0.1.0 saved instead of <see cref="StartWithWindows"/>: that it was set once, not to what.</summary>
     public bool StartupDecided { get; init; }
+
     public NotificationSettings Notifications { get; init; } = new();
 
     /// <summary>Ask GitHub once a day whether there is a newer Orlum (default: true). It is never installed by itself.</summary>
@@ -206,7 +207,8 @@ public sealed class SettingsService
 
     public UiSettings SetKeepInTray(bool keepInTray) => Update(s => s with { KeepInTray = keepInTray });
 
-    public UiSettings SetStartupDecided() => Update(s => s with { StartupDecided = true });
+    public UiSettings SetStartWithWindows(bool enabled) =>
+        Update(s => s with { StartWithWindows = enabled, StartupDecided = true });
 
     public UiSettings SetCheckForUpdates(bool enabled) => Update(s => s with { CheckForUpdates = enabled });
 

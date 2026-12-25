@@ -16,7 +16,7 @@ pub(crate) enum Topic {
     Profile,
 }
 
-pub(crate) const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`.";
+pub(crate) const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. If Orlum is not installed, ask the user to install it from https://github.com/spa5k/orlum#install. If it is, ask them to run `orlumd start` from an elevated prompt. Developers can run `orlumd run`.";
 
 pub(crate) const UNTRUSTED_SERVER_HINT: &str = "The Orlum pipe is served by a process that is neither the Orlum service nor the current user, so nothing was sent to it. Ask the user to check for a rogue process and reinstall the service (`orlumd install --force` from an elevated prompt).";
 

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.spa5k/orlum",
+  "title": "Orlum",
+  "description": "Control RGB lights and read temperatures and batteries on Windows 11. Needs the Orlum app.",
+  "version": "__VERSION__",
+  "websiteUrl": "https://github.com/spa5k/orlum",
+  "repository": { "url": "https://github.com/spa5k/orlum", "source": "github" },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/spa5k/orlum/releases/download/v__VERSION__/Orlum-x64.mcpb",
+      "fileSha256": "__SHA256__",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

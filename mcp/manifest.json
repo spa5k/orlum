@@ -1,0 +1,24 @@
+{
+  "manifest_version": "0.3",
+  "name": "orlum",
+  "display_name": "Orlum",
+  "version": "__VERSION__",
+  "description": "Control the RGB lights of your Windows 11 PC and room.",
+  "long_description": "Change colours, effects and profiles, and read temperatures and battery levels, through the Orlum service. Install Orlum first: https://github.com/spa5k/orlum#install",
+  "author": { "name": "Orlum contributors", "url": "https://github.com/spa5k/orlum" },
+  "repository": { "type": "git", "url": "https://github.com/spa5k/orlum.git" },
+  "homepage": "https://github.com/spa5k/orlum",
+  "documentation": "https://github.com/spa5k/orlum/blob/main/docs/agents.md",
+  "support": "https://github.com/spa5k/orlum/issues",
+  "icon": "icon.png",
+  "license": "GPL-3.0-or-later",
+  "keywords": ["rgb", "lighting", "keyboard", "windows"],
+  "server": {
+    "type": "binary",
+    "entry_point": "orlum.exe",
+    "mcp_config": { "command": "${__dirname}/orlum.exe", "args": ["mcp"] }
+  },
+  "tools_generated": true,
+  "prompts_generated": true,
+  "compatibility": { "platforms": ["win32"] }
+}
