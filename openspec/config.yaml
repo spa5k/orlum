@@ -283,15 +283,21 @@ context: |
     - persistence: device (stored in the device's own memory) | daemon (kept in
       state.toml and reapplied on reconnect) | none.
   - Groups: battery, connection, pointer, buttons, audio, microphone, power, fans,
-    sensors.
+    sensors, keys, lighting (settings beside the colours, such as brightness).
   - Well-known property ids (drivers use these when the meaning matches, and may add
     others under the same group prefixes):
     battery.level, battery.charging, connection.type (usb | wireless_2g4 |
     bluetooth), connection.link (connected | sleeping | disconnected),
-    pointer.dpi, pointer.polling_rate_hz, buttons.<n>.action, audio.sidetone,
-    audio.sidetone_level, audio.eq_preset, audio.eq.band<n>, mic.gain, mic.mute,
-    mic.monitor, power.auto_off_minutes, fan.<n>.rpm, fan.<n>.duty, temp.<name>,
-    load.<name>.
+    pointer.dpi, pointer.polling_rate_hz, pointer.settings_source (device | software),
+    pointer.speed, pointer.lift_off (low | medium | high), pointer.wheel_mode
+    (ratchet | free_spin), pointer.wheel_free_spin_at, pointer.wheel_force,
+    pointer.wheel_acceleration, pointer.wheel_smart_reel, pointer.wheel_inverted,
+    pointer.thumb_wheel_inverted, buttons.<n>.action, buttons.<n>.actuation,
+    buttons.<n>.rapid_trigger, buttons.<n>.haptics, keys.media_first,
+    keys.switch_mode (typing | gaming), keys.disable_<key>, lighting.brightness,
+    lighting.backlight_mode, audio.sidetone, audio.sidetone_level, audio.eq_preset,
+    audio.eq.band<n>, mic.gain, mic.mute, mic.monitor, power.auto_off_minutes,
+    power.low_battery_percent, fan.<n>.rpm, fan.<n>.duty, temp.<name>, load.<name>.
   - Methods: properties.get {selector?, ids?} returns {devices:[{id, values:{<prop
     id>: value}, unavailable:[<prop id>], last?:{<prop id>: {value, at}}}]}. `last`
     holds the value read earlier (and when, RFC 3339) of each unavailable id read

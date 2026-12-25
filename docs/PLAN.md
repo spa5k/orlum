@@ -1136,6 +1136,20 @@ Owner request: a code-quality pass, strict linting, and a plan to make future wo
 - **After tagging:** run `docs/release-checklist.md` on a clean Windows 11 machine. `v0.1.0`
   waits for that.
 
+## 18m. Logitech and Razer settings (2026-12-25)
+
+Owner request before the alpha: go through the vendor software, list the devices and what they can
+do beyond lighting (such as the Superlight's extras), and support it.
+
+- **Logitech** (`logitech_hidpp`): settings come from the features each device reports, not from a
+  list of models. See `docs/protocols/logitech.md`.
+- **Razer:** 77 more mice (settings only) and 34 more keyboards and laptops (lighting), settings for
+  111 devices. See `docs/protocols/razer.md`.
+- **The vendor programs were only read, never run,** and nothing from them is in the repository.
+- **Not confirmed on hardware:** the owner has none of these devices, so all of it stays
+  `experimental`.
+- Details and what is left out: openspec change `add-logitech-razer-features`.
+
 ## 19. Open questions
 
 1. ~~What RGB hardware do you own?~~ Answered: see `docs/hardware-inventory.md`.

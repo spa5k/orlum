@@ -262,6 +262,10 @@ impl PropertyRead {
     }
 
     /// The raw wire value of `value`, the inverse of decoding.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a whole number, checked to be within 0..=65535 first"
+    )]
     pub(crate) fn encode(&self, value: &ParamValue) -> Option<i64> {
         match (&self.decode, value) {
             (Decode::Number, ParamValue::Number(v)) => {

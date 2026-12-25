@@ -465,6 +465,8 @@ public static class PropertySections
     public static (string Title, string? Glyph, string? Description) Describe(PropertySpec spec, string deviceKind) => spec.Id switch
     {
         PropertyIds.PointerDpi => ("Pointer speed", "", null),
+        PropertyIds.PointerPollingRateHz when deviceKind == DeviceKinds.Keyboard =>
+            ("Polling rate", "\uE916", "How often the keyboard tells the PC which keys are down. Higher is faster."),
         PropertyIds.PointerPollingRateHz => ("Smoothness", "", "Smoother movement uses a little more battery."),
         PropertyIds.ConnectionType => ("Connected by", "", null),
         PropertyIds.ConnectionLink => ("Wireless link", null, null),
@@ -476,7 +478,20 @@ public static class PropertySections
         PropertyIds.PowerAutoOffMinutes => (deviceKind == DeviceKinds.Mouse ? "Go to sleep when not used" : "Turn off when not used", "", null),
         PropertyIds.BatteryCharging => ("Charging", Glyphs.Plug, null),
         _ when PropertyIds.IsButtonAction(spec.Id) => (spec.Label, null, null),
-        _ => (string.IsNullOrWhiteSpace(spec.Label) ? spec.Id : spec.Label, null, null),
+        _ => (string.IsNullOrWhiteSpace(spec.Label) ? spec.Id : spec.Label, GlyphFor(spec.Id), null),
+    };
+
+    /// <summary>The icon of a setting that keeps the service's own name, so its row lines up with the others.</summary>
+    private static string? GlyphFor(string id) => id switch
+    {
+        PropertyIds.PointerSettingsSource => "\uE950", // chip
+        "pointer.lift_off" => "\uE74A", // up
+        "power.low_battery_percent" => Glyphs.Battery,
+        _ when id.StartsWith("pointer.wheel", StringComparison.Ordinal) || id.StartsWith("pointer.thumb_wheel", StringComparison.Ordinal) => "\uE8CB", // up and down
+        _ when id.StartsWith("pointer.", StringComparison.Ordinal) || id.StartsWith("buttons.", StringComparison.Ordinal) => "\uE962", // mouse
+        _ when id.StartsWith("keys.", StringComparison.Ordinal) => "\uE765", // keyboard
+        _ when id.StartsWith("lighting.", StringComparison.Ordinal) => "\uE706", // brightness
+        _ => null,
     };
 
     private static string SavedOn(string deviceKind) => $"Saved on the {NavigationModel.KindNoun(deviceKind)}";

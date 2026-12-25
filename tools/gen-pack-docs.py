@@ -21,7 +21,7 @@ def what(pack):
         parts.append("hardware modes")
     props = sorted({p["id"] for p in pack.get("property", [])})
     if props:
-        parts.append("readings: " + ", ".join(f"`{p}`" for p in props))
+        parts.append("readings and settings: " + ", ".join(f"`{p}`" for p in props))
     return "; ".join(parts)
 
 

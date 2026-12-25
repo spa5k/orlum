@@ -1424,9 +1424,11 @@ fn every_writable_embedded_property_has_an_example() {
 fn razer_report(word: &str) -> Vec<u8> {
     let (body, crc) = word.split_once(':').expect("crc");
     let bytes = |h: &str| -> Vec<u8> {
-        (0..h.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&h[i..i + 2], 16).expect("hex"))
+        let digit = |c: u8| u8::try_from(char::from(c).to_digit(16).expect("hex")).expect("digit");
+        let (pairs, _) = h.as_bytes().as_chunks::<2>();
+        pairs
+            .iter()
+            .map(|[hi, lo]| digit(*hi) << 4 | digit(*lo))
             .collect()
     };
     let mut report = vec![0u8; 91];
