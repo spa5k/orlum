@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" fill="none">
-  <rect x="12" y="16" width="7" height="88" rx="2" fill="#010101"/>
-  <rect x="56" y="95" width="72" height="8" rx="1" fill="#010101"/>
-  <rect x="22" y="22" width="206" height="74" rx="10" fill="#020202" stroke="#010101" stroke-width="3"/>
-  <circle cx="62" cy="61" r="25" fill="#040404"/>
-  <circle cx="62" cy="61" r="7" fill="#030303" stroke="#010101" stroke-width="3"/>
-  <circle cx="125" cy="61" r="25" fill="#040404"/>
-  <circle cx="125" cy="61" r="7" fill="#030303" stroke="#010101" stroke-width="3"/>
-  <circle cx="188" cy="61" r="25" fill="#040404"/>
-  <circle cx="188" cy="61" r="7" fill="#030303" stroke="#010101" stroke-width="3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 240 120"><rect width="7" height="88" x="12" y="16" fill="#010101" rx="2"/><rect width="72" height="8" x="56" y="95" fill="#010101" rx="1"/><rect width="206" height="74" x="22" y="22" fill="#020202" stroke="#010101" stroke-width="3" rx="10"/><circle cx="62" cy="61" r="25" fill="#040404"/><circle cx="62" cy="61" r="7" fill="#030303" stroke="#010101" stroke-width="3"/><circle cx="125" cy="61" r="25" fill="#040404"/><circle cx="125" cy="61" r="7" fill="#030303" stroke="#010101" stroke-width="3"/><circle cx="188" cy="61" r="25" fill="#040404"/><circle cx="188" cy="61" r="7" fill="#030303" stroke="#010101" stroke-width="3"/></svg>

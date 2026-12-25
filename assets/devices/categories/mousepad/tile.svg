@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" fill="none">
-  <rect x="6" y="6" width="288" height="188" rx="16" fill="#020202" stroke="#050505" stroke-width="5"/>
-  <rect x="16" y="16" width="268" height="168" rx="10" fill="#030303"/>
-  <rect x="250" y="4" width="34" height="12" rx="4" fill="#040404" stroke="#010101" stroke-width="3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 300 200"><rect width="288" height="188" x="6" y="6" fill="#020202" stroke="#050505" stroke-width="5" rx="16"/><rect width="268" height="168" x="16" y="16" fill="#030303" rx="10"/><rect width="34" height="12" x="250" y="4" fill="#040404" stroke="#010101" stroke-width="3" rx="4"/></svg>
