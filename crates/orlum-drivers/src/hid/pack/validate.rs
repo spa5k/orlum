@@ -116,6 +116,24 @@ fn merged(base: &BTreeMap<String, i64>, over: &BTreeMap<String, i64>) -> BTreeMa
     m
 }
 
+/// The reports an interface filter asks for have a possible length.
+fn check_filter(device: &str, filter: &InterfaceDef) -> Result<(), Problem> {
+    for (key, report) in [
+        ("output_report", filter.output_report),
+        ("feature_report", filter.feature_report),
+    ] {
+        if let Some(len) = report.and_then(|r| r.len)
+            && !(2..=MAX_REPORT_LEN).contains(&len)
+        {
+            return bad(
+                format!("{device}.interface.{key}.len"),
+                format!("{len} is outside 2..={MAX_REPORT_LEN} (the id byte counts)"),
+            );
+        }
+    }
+    Ok(())
+}
+
 fn non_empty(field: &str, value: &str) -> Result<(), Problem> {
     if value.trim().is_empty() {
         return bad(field, "must not be empty");
@@ -800,6 +818,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
             );
         }
         let interface = d.interface.unwrap_or(f.interface);
+        check_filter(&field, &interface)?;
         if !seen.insert((d.vid, d.pid, interface)) {
             return bad(
                 &field,

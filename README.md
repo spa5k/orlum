@@ -229,7 +229,7 @@ See [docs/agents.md](docs/agents.md) for the JSON contract, MCP tools, and examp
 - **Generic HID LampArray** — USB/Bluetooth devices exposing HID Usage Page `0x59` (compile-verified; no physical hardware test yet).
 - **WLED controllers** — networked strips over UDP DDP (`4048`), with automatic `_wled._tcp` mDNS discovery or manual `[[wled.device]]` hosts in `config.toml`.
 - **Experimental drivers** — on by default and marked "Experimental" in the app; written from public protocol notes and not yet confirmed on real hardware:
-  - **Protocol packs:** 105 TOML-described HID drivers covering 675 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Thermaltake, Lenovo Legion, Alienware monitors, Wooting, Cooler Master, Roccat, Ducky, Gigabyte and ASRock boards, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
+  - **Protocol packs:** 112 TOML-described HID drivers covering 689 device ids (Razer, SteelSeries, NZXT, Corsair, HyperX, ASUS, Lian Li, Thermaltake, Lenovo Legion, Alienware monitors and keyboards, ITE laptop keyboards, Sony controllers over USB, Wooting, Cooler Master, Roccat, Ducky, Gigabyte and ASRock boards, Logitech/Astro and other headset battery readings). Full list: [docs/supported-devices-packs.md](docs/supported-devices-packs.md).
   - **Generic keyboards and mice:** QMK/VIA keyboards, and Logitech HID++ devices with their settings (speed, polling rate, wheel, sidetone, backlight and more).
   - **OpenRGB bridge:** devices from a running OpenRGB SDK server.
   - **Vendor SDK bridges:** devices of a running iCUE, Razer Synapse, G HUB, SteelSeries GG, Armoury Crate or MSI Center, through `orlum bridge run` in your Windows session.

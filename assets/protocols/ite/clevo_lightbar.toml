@@ -1,0 +1,167 @@
+# Clevo laptop light bar (048d:7001, an ITE 8291): one colour and hardware modes.
+#
+# Protocol facts from OpenRGB Controllers/ClevoLightbarController/* (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6
+# and the TUXEDO kernel driver tuxedo-drivers src/ite_8291_lb/ite_8291_lb.c (SPDX GPL-2.0+,
+# Copyright TUXEDO Computers GmbH).
+#
+# Interface: usage page 0xFF03, usage 0x02 (OpenRGB's detector), with an unnumbered feature
+# report of 9 bytes on Windows (see ite_8291.toml).
+# - colour: `14 00 01 R G B 00 00`, then `08 22 01 01 64 01 00 00` (one colour, brightness 100).
+# - modes: the colour, then `08 22 <mode> <speed> <brightness> 01 00 00`; speed 1 is the fastest.
+# Never sent: command 0x1A (its last byte is 1 and no source says what it does), so "Off" is
+# black at brightness 0 instead of OpenRGB's off sequence.
+# Expected bytes were computed by hand from ClevoLightbarController.cpp.
+
+schema = 1
+id = "clevo_lightbar"
+name = "Clevo laptop light bar"
+vendor = "Clevo"
+status = "experimental"
+notes = "docs/protocols/ite-829x.md"
+
+[interface]
+usage_page = 0xff03
+usage = 0x02
+feature_report = { id = 0x00, len = 9 }
+
+[[zone]]
+name = "Light bar"
+leds = 1
+
+[[device]]
+name = "Clevo laptop light bar (7001)"
+kind = "led_strip"
+vid = 0x048d
+pid = 0x7001
+
+[direct]
+order = "rgb"
+
+# Set colour (0x14 0x00 0x01 R G B), then apply mono mode (0x08 0x22 0x01 0x01 0x64 0x01).
+[[direct.packet]]
+write = "feature"
+len = 9
+data = [0x00, 0x14, 0x00, 0x01, "r", "g", "b", 0x00, 0x00]
+
+[[direct.packet]]
+write = "feature"
+len = 9
+data = [0x00, 0x08, 0x22, 0x01, 0x01, 0x64, 0x01, 0x00, 0x00]
+
+# Volatile hardware modes (speed 1..10 maps to protocol 0x0A..0x01; save byte 8 = 0x00).
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [1, 10]
+brightness = [0, 100]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x14, 0x00, 0x01, "c0.r", "c0.g", "c0.b", 0x00, 0x00] },
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x22, 0x02, "11 - speed", "brightness", 0x01, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Wave"
+speed = [1, 10]
+brightness = [0, 100]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x22, 0x03, "11 - speed", "brightness", 0x01, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Bounce"
+colors = 1
+speed = [1, 10]
+brightness = [0, 100]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x14, 0x00, 0x01, "c0.r", "c0.g", "c0.b", 0x00, 0x00] },
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x22, 0x04, "11 - speed", "brightness", 0x01, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Marquee"
+speed = [1, 10]
+brightness = [0, 100]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x22, 0x05, "11 - speed", "brightness", 0x01, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Scan"
+colors = 1
+speed = [1, 10]
+brightness = [0, 100]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x14, 0x00, 0x01, "c0.r", "c0.g", "c0.b", 0x00, 0x00] },
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x22, 0x06, "11 - speed", "brightness", 0x01, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Off"
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x14, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x22, 0x01, 0x01, 0x00, 0x01, 0x00, 0x00] },
+]
+
+[[example]]
+what = "frame"
+colors = ["#ff8000"]
+expect = [
+  "00 14 00 01 ff 80 00 00 00",
+  "00 08 22 01 01 64 01 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Breathing"
+colors = ["#123456"]
+speed = 4
+brightness = 80
+expect = [
+  "00 14 00 01 12 34 56 00 00",
+  "00 08 22 02 07 50 01 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Wave"
+speed = 8
+brightness = 100
+expect = ["00 08 22 03 03 64 01 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Bounce"
+colors = ["#00ff80"]
+speed = 5
+brightness = 64
+expect = [
+  "00 14 00 01 00 ff 80 00 00",
+  "00 08 22 04 06 40 01 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Marquee"
+speed = 10
+brightness = 50
+expect = ["00 08 22 05 01 32 01 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Scan"
+colors = ["#ff00ff"]
+speed = 1
+brightness = 100
+expect = [
+  "00 14 00 01 ff 00 ff 00 00",
+  "00 08 22 06 0a 64 01 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Off"
+expect = [
+  "00 14 00 01 00 00 00 00 00",
+  "00 08 22 01 01 00 01 00 00",
+]
