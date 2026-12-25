@@ -133,7 +133,7 @@ public sealed class OrlumClient : IAsyncDisposable, IDisposable
                     pipeHandle = new SafePipeHandle(handle.DangerousGetHandle(), ownsHandle: true);
                     handle.SetHandleAsInvalid(); // ownership moved to pipeHandle
                     PipeTrust.Verify(pipeHandle, instance);
-                    var stream = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, pipeHandle);
+                    var stream = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, pipeHandle);
                     pipeHandle = null; // ownership moved to stream
                     return stream;
                 }

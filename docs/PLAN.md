@@ -79,7 +79,7 @@ directly without a daemon.
 ```
 Orlum/
 ├─ crates/                    # the ten workspace members; see the crate map in AGENTS.md
-├─ ui/windows/                # WinUI 3 app (C#, .NET 10), its tests, and the design reference
+├─ ui/windows/                # WinUI 3 app (C#, .NET 11) and its tests
 ├─ assets/
 │  ├─ protocols/              # protocol packs: HID drivers described in TOML
 │  ├─ devices/                # device catalog and art
@@ -343,7 +343,7 @@ for quick scripts, debugging drivers, and machines where the service isn't insta
   - C#: `uniffi-bindgen-cs` (NordSecurity)
   - GTK: uses the crate directly
 
-### 11.3 Windows UI (`ui/windows`), WinUI 3 / C# / .NET 10
+### 11.3 Windows UI (`ui/windows`), WinUI 3 / C# / .NET 11
 - Windows App SDK, **unpackaged first** (simpler dev loop). MSIX comes later.
 - MVVM with CommunityToolkit.Mvvm. `orlum_client.dll` (Rust cdylib) plus the
   generated C# bindings.

@@ -112,7 +112,7 @@ public static partial class CatalogSvg
                         {
                             return $"event attribute '{an}' is not allowed";
                         }
-                        if (an == "href" && !value.StartsWith('#'))
+                        if (an == "href" && !value.StartsWith('#', StringComparison.Ordinal))
                         {
                             return "only local #id references are allowed";
                         }

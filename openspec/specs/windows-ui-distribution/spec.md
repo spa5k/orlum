@@ -8,7 +8,7 @@ user's machine through the existing `orlumd install`.
 ## Requirements
 
 ### Requirement: CLI-only build
-The UI SHALL build and publish with the .NET 10 SDK and the Visual Studio Build Tools
+The UI SHALL build and publish with the .NET 11 SDK and the Visual Studio Build Tools
 alone: `dotnet build ui/windows/Orlum.sln` and
 `dotnet publish ui/windows/Orlum.App -c Release -r win-x64` SHALL produce an
 unpackaged, self-contained app (`Orlum.UI.exe`) that runs without a separately

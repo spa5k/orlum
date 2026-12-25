@@ -32,6 +32,7 @@ dotnet_diagnostic.CA1848.severity = none     # LoggerMessage delegates: not wort
 dotnet_diagnostic.CA1062.severity = none     # nullable reference types cover argument checks
 dotnet_diagnostic.CA5392.severity = none     # DllImport search path: revisit with LibraryImport
 dotnet_diagnostic.CA1515.severity = none     # "make public types internal": XAML needs them public
+dotnet_diagnostic.CsWinRT1032.severity = none # trimming and AOT only: the app is published with neither
 dotnet_diagnostic.SYSLIB1054.severity = suggestion # LibraryImport migration later
 
 # Test method names use underscores (Method_State_Result).
