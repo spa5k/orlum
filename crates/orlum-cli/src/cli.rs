@@ -155,6 +155,9 @@ pub(crate) enum Command {
     /// Install the Orlum skills for your AI agent (Claude Code, Codex, ...).
     Skill(crate::skill::SkillArgs),
 
+    /// Install the latest version from GitHub, or only look for one with --check.
+    Update(crate::update::UpdateArgs),
+
     /// Collect descriptors, labelled captures, and redacted support bundles for unsupported devices.
     Support(crate::support::SupportArgs),
 

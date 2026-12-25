@@ -45,6 +45,9 @@ enum Command {
         /// Also delete the service data directory.
         #[arg(long)]
         purge: bool,
+        /// Leave the program files in place (for the MSI, which removes them itself).
+        #[arg(long, hide = true)]
+        keep_files: bool,
     },
     /// Start the installed service (elevated).
     Start,
@@ -67,7 +70,7 @@ fn dispatch(command: Command) -> Result<()> {
         #[cfg(windows)]
         Command::Install { force } => orlumd::install::install(force),
         #[cfg(windows)]
-        Command::Uninstall { purge } => orlumd::install::uninstall(purge),
+        Command::Uninstall { purge, keep_files } => orlumd::install::uninstall(purge, keep_files),
         #[cfg(windows)]
         Command::Start => orlumd::install::start(),
         #[cfg(windows)]

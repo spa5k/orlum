@@ -18,6 +18,7 @@ mod prop;
 mod skill;
 mod standalone;
 mod support;
+mod update;
 mod zone;
 
 use std::process::ExitCode;

@@ -1,246 +1,99 @@
+# Builds the Windows installer. A pushed tag `v<version>` publishes it on GitHub; a run by hand
+# (Actions > Release > Run workflow) does everything except publishing.
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
-
-env:
-  CARGO_TERM_COLOR: always
+  contents: read
 
 jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          rust=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          app=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' ui/windows/Directory.Build.props)
+          if [ "$rust" != "$app" ]; then
+            echo "::error::Cargo.toml says $rust, ui/windows/Directory.Build.props says $app"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$rust" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, the version is $rust"; exit 1
+          fi
+          echo "version=$rust" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
   release:
-    name: Build and publish Windows release
+    name: Build and publish
+    needs: [version, ci]
     runs-on: windows-latest
+    permissions:
+      contents: write
     defaults:
       run:
         shell: pwsh
+    env:
+      TAG: v${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
+      MSI: Orlum-${{ needs.version.outputs.version }}-x64.msi
     steps:
       - uses: actions/checkout@v7
-
-      - name: Verify tag matches workspace version
-        run: |
-          $tag = $env:GITHUB_REF_NAME
-          $tagVersion = $tag -replace '^v', ''
-          $inSection = $false
-          $cargoVersion = $null
-          foreach ($line in Get-Content -Path Cargo.toml) {
-            if ($line -match '^\s*\[workspace\.package\]\s*$') {
-              $inSection = $true
-              continue
-            }
-            if ($inSection -and $line -match '^\s*\[') {
-              break
-            }
-            if ($inSection -and $line -match '^\s*version\s*=\s*"([^"]+)"') {
-              $cargoVersion = $Matches[1]
-              break
-            }
-          }
-          if (-not $cargoVersion) {
-            Write-Error "Could not find [workspace.package] version in Cargo.toml."
-            exit 1
-          }
-          if ($tagVersion -ne $cargoVersion) {
-            Write-Error "Release tag '$tag' (version '$tagVersion') does not match Cargo.toml [workspace.package] version '$cargoVersion'."
-            exit 1
-          }
-          Write-Host "Verified release tag '$tag' matches workspace version '$cargoVersion'."
-
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-
-      - uses: Swatinem/rust-cache@v2
-
-      # Gate the release on the same checks as CI: a tag never ships untested code.
-      - name: Check formatting
-        run: cargo fmt --all --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Test workspace
-        run: cargo test --workspace --locked
-
-      - name: Build release binaries
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p orlum-cli -p orlumd
-
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
+      - uses: taiki-e/install-action@cargo-about
 
-      - name: Publish Windows UI
-        run: dotnet publish ui/windows/Orlum.App -c Release -r win-x64 -o dist/ui-publish
-
-      - name: Install cargo-about
-        uses: taiki-e/install-action@cargo-about
-
-      - name: Generate THIRD-PARTY-LICENSES
-        run: cargo about generate --locked about.hbs -o THIRD-PARTY-LICENSES
-
-      - name: Stage release archive and checksums
+      - name: Build
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          $zipName = "orlum-$tag-windows-x64.zip"
-          $distDir = Join-Path $PWD "dist"
-          $stageDir = Join-Path $distDir "stage"
-          $uiPublishDir = Join-Path $distDir "ui-publish"
-          $zipPath = Join-Path $distDir $zipName
-          $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
+          $PSNativeCommandUseErrorActionPreference = $true # stop at the first command that fails
+          cargo build --release --locked --target x86_64-pc-windows-msvc -p orlum-cli -p orlumd
+          dotnet publish ui/windows/Orlum.App -c Release -r win-x64 -o stage/ui
+          cargo about generate --locked about.hbs -o stage/THIRD-PARTY-LICENSES
 
-          Remove-Item -Path $stageDir, $zipPath, $sumsPath -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
-
-          $releaseDir = "target/x86_64-pc-windows-msvc/release"
-          Copy-Item -Path (Join-Path $releaseDir "orlum.exe") -Destination $stageDir
-          Copy-Item -Path (Join-Path $releaseDir "orlumd.exe") -Destination $stageDir
-          Copy-Item -Path (Join-Path $releaseDir "orlum-bridge.exe") -Destination $stageDir
-          Copy-Item -Path "LICENSE" -Destination $stageDir
-          Copy-Item -Path "THIRD-PARTY-LICENSES" -Destination $stageDir
-          Copy-Item -Path "README.md" -Destination $stageDir
-          Copy-Item -Path $uiPublishDir -Destination (Join-Path $stageDir "ui") -Recurse
-          # Built-in device catalog (add-device-catalog-assets): ui/assets/devices/.
-          & (Join-Path $releaseDir "orlum.exe") dev catalog check assets/devices
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & (Join-Path $releaseDir "orlum.exe") dev catalog index assets/devices --check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # dotnet publish already places the catalog in ui/assets/devices (Content link in Orlum.App.csproj);
-          # replace it with the checked copy so Copy-Item does not nest a second one at ui/assets/devices/devices.
-          $catalogDir = Join-Path $stageDir "ui/assets/devices"
-          Remove-Item -Path $catalogDir -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Path (Split-Path -Parent $catalogDir) -Force | Out-Null
-          Copy-Item -Path "assets/devices" -Destination $catalogDir -Recurse
-          if (Test-Path (Join-Path $catalogDir "devices")) { Write-Error "Nested ui/assets/devices/devices in staging."; exit 1 }
-
-          Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -Force
-
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
-          try {
-            $entries = @($archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Where-Object { -not $_.EndsWith('/') } | Sort-Object)
-          } finally {
-            $archive.Dispose()
+      - name: Installer
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($exe in 'orlum', 'orlumd', 'orlum-bridge') {
+            Copy-Item "target/x86_64-pc-windows-msvc/release/$exe.exe" stage
           }
-          $requiredRoot = @("LICENSE", "README.md", "THIRD-PARTY-LICENSES", "orlum-bridge.exe", "orlum.exe", "orlumd.exe" | Sort-Object)
-          $rootEntries = @($entries | Where-Object { $_ -notlike "ui/*" } | Sort-Object)
-          Write-Host "Zip root contents ($zipName):"
-          $rootEntries | ForEach-Object { Write-Host "  $_" }
-          Write-Host "Zip ui/ file count: $(($entries | Where-Object { $_ -like 'ui/*' }).Count)"
-          if (($rootEntries -join ",") -ne ($requiredRoot -join ",")) {
-            Write-Error "Unexpected root zip contents. Expected: $($requiredRoot -join ', '); got: $($rootEntries -join ', ')"
-            exit 1
-          }
-          if ($entries -notcontains "ui/Orlum.UI.exe") {
-            Write-Error "Missing ui/Orlum.UI.exe in zip archive."
-            exit 1
-          }
-          $catalogRequired = @("ui/assets/devices/catalog.index.json", "ui/assets/devices/ATTRIBUTION.md")
-          foreach ($kind in @("motherboard", "dram", "gpu", "keyboard", "mouse", "mousepad", "headset", "cooler", "fan_hub", "led_strip", "light", "speaker", "microphone", "system", "other")) {
-            $catalogRequired += "ui/assets/devices/categories/$kind/device.json"
-          }
-          foreach ($required in $catalogRequired) {
-            if ($entries -notcontains $required) {
-              Write-Error "Missing $required in zip archive."
-              exit 1
-            }
-          }
-          Write-Host "Zip device catalog file count: $(($entries | Where-Object { $_ -like 'ui/assets/devices/*' }).Count)"
+          Copy-Item LICENSE stage
+          Get-Item stage/ui/Orlum.UI.exe, stage/ui/assets/devices/catalog.index.json, stage/THIRD-PARTY-LICENSES | Out-Null
+          dotnet build installer -c Release -p:Version=$env:VERSION -p:Stage="$PWD/stage" -o .
+          "$((Get-FileHash $env:MSI).Hash.ToLower())  $env:MSI`n" | Set-Content SHA256SUMS.txt -NoNewline
+          Get-Item $env:MSI | Format-Table Name, Length
+          Get-Content SHA256SUMS.txt
 
-          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-          [System.IO.File]::WriteAllText($sumsPath, "$hash  $zipName`n", $utf8NoBom)
-          Write-Host "SHA256SUMS.txt: $hash  $zipName"
+      - name: Install and remove it
+        run: |
+          function Invoke-Msi($Action) {
+            $p = Start-Process msiexec -Wait -PassThru -ArgumentList $Action, $env:MSI, '/qn', '/l*v', 'msi.log'
+            if ($p.ExitCode) { Get-Content msi.log -Tail 80; throw "msiexec $Action failed: $($p.ExitCode)" }
+          }
+          Invoke-Msi '/i'
+          & "$env:ProgramFiles\Orlum\orlum.exe" --json daemon status
+          if ($LASTEXITCODE) { throw 'the service does not answer' }
+          Invoke-Msi '/x'
+          if ((Get-Service Orlum -ErrorAction Ignore) -or (Test-Path "$env:ProgramFiles\Orlum")) { throw 'the uninstall left something behind' }
 
-      - name: Publish GitHub Release
+      - name: Publish
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          $zipName = "orlum-$tag-windows-x64.zip"
-          $distDir = Join-Path $PWD "dist"
-          $zipPath = Join-Path $distDir $zipName
-          $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
-          $notesPath = Join-Path $distDir "release-notes.md"
-
-          $notesTemplate = @'
-          ![The Orlum app](https://github.com/spa5k/orlum/raw/__TAG__/assets/release/release-hero.png)
-
-          ## Orlum __TAG__ (Windows 11, x64)
-
-          __STAGE__> **Unsigned binaries / SmartScreen warning:** releases currently ship unsigned binaries (no MSI yet). Windows SmartScreen or Mark-of-the-Web may warn or block the first run. Because the `Orlum` Windows service runs as `LocalSystem`, **always verify the SHA-256 checksum before unblocking or installing**.
-
-          ### Install
-
-          1. **Verify the checksum** against `SHA256SUMS.txt`:
-             ```pwsh
-             Get-FileHash .\__ZIP__ -Algorithm SHA256
-             Get-Content .\SHA256SUMS.txt
-             ```
-          2. **Unblock and unzip anywhere** (for example `%USERPROFILE%\Downloads\orlum`):
-             ```pwsh
-             Unblock-File .\__ZIP__
-             Expand-Archive .\__ZIP__ -DestinationPath .\orlum
-             ```
-             *(Or right-click the zip → Properties → check **Unblock** before extracting.)*
-          3. **Install the service and app from an elevated (Administrator) terminal** in the extracted folder:
-             ```pwsh
-             .\orlumd.exe install
-             ```
-             This copies `orlumd.exe`, `orlum.exe`, and the Windows app (`ui\`) into `%ProgramFiles%\Orlum`, adds an `"Orlum"` Start Menu shortcut, adds `%ProgramFiles%\Orlum` to the machine `PATH`, creates the inbound `"Orlum (mDNS)"` Windows Firewall rule, registers the `Orlum` service (`LocalSystem`, automatic start), and starts it. Running without elevation exits `5` (`permission_denied`).
-          4. **Launch the app or run `orlum` from a new normal prompt** (no elevation required):
-             - Open **Orlum** from the Start Menu, or
-             - Run the CLI:
-               ```pwsh
-               orlum devices
-               ```
-
-          ### Where Orlum runs from
-
-          Where you unzip the release does not matter (and you can delete the unzip folder after installing). `orlumd install` copies both binaries and the `ui\` folder into the administrator-only `%ProgramFiles%\Orlum` folder and registers the `LocalSystem` service exclusively from `%ProgramFiles%\Orlum\orlumd.exe`.
-
-          ### Upgrade & Uninstall
-
-          - **Upgrade from the old name:** `orlumd install` moves an existing install made under the product's former name: it stops and removes the old service, shortcut, firewall rule, `PATH` entry and program folder, and copies the settings to the new data folders. The old data folders are kept.
-          - **Upgrade:** Verify, unblock, and unzip the new release anywhere, then run from an elevated prompt in the new folder:
-            ```pwsh
-            .\orlumd.exe install --force
-            ```
-            Stops the service, replaces both binaries and the `ui\` folder (printing a warning without failing the service upgrade if `Orlum.UI.exe` is running), and restarts the service while preserving state and profiles in `%ProgramData%\Orlum`. Running `orlumd install` without `--force` when already installed fails with `already_exists` (exit `9`).
-          - **Uninstall (elevated):** `orlumd uninstall` removes the service, Start Menu shortcut, firewall rule, `PATH` entry, and `%ProgramFiles%\Orlum` (including `ui\`), keeping `%ProgramData%\Orlum` unless `--purge` is passed.
-          '@
-
-          # Pre-releases say what an early tester should expect.
-          $stage = ""
-          if ($tag -like "*-*") {
-            $stage = @(
-              "**This is an early test version.** Expect bugs, and expect settings and commands to change between versions.",
-              "",
-              "- Most device drivers are marked **Experimental**: they were written from protocol notes and have not run on the real hardware yet. They are on by default. If one misbehaves, switch it off with **Experimental support** on the device's page, or with ``orlum driver disable <driver>`` from an elevated terminal.",
-              "- Close other RGB software (iCUE, Synapse, MSI Center, OpenRGB and similar) while you test, so two programs do not drive the same lights.",
-              "- Something wrong, or a device that works? Open an issue: https://github.com/spa5k/orlum/issues/new/choose",
-              "", ""
-            ) -join "`n"
-          }
-          $notes = $notesTemplate.Replace('__STAGE__', $stage).Replace('__TAG__', $tag).Replace('__ZIP__', $zipName)
-          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-          [System.IO.File]::WriteAllText($notesPath, $notes, $utf8NoBom)
-
-          $ghArgs = @(
-            "release", "create", $tag,
-            $zipPath, $sumsPath,
-            "--title", "Orlum $tag",
-            "--notes-file", $notesPath
-          )
-          if ($tag -like "*-*") {
-            $ghArgs += "--prerelease"
-          }
-          gh @ghArgs
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
+          (Get-Content .github/release-notes.md -Raw).Replace('__TAG__', $env:TAG) | Set-Content notes.md
+          $pre = @(if ($env:TAG -like '*-*') { '--prerelease' })
+          gh release create $env:TAG $env:MSI SHA256SUMS.txt --title "Orlum $env:TAG" --notes-file notes.md @pre

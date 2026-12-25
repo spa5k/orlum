@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Orlum.App.Services;
 using Microsoft.UI.Dispatching;
@@ -77,6 +78,12 @@ public partial class App : Application
     /// <summary>Device properties (descriptors, values, throttled writes, visibility-driven subscription).</summary>
     public static PropertyStore Properties { get; private set; } = null!;
 
+    /// <summary>Newer versions of Orlum, from its GitHub releases.</summary>
+    public static UpdateService Updates { get; private set; } = null!;
+
+    /// <summary>The version of this app, such as <c>0.1.0-alpha.1</c>.</summary>
+    public static string AppVersion { get; } = ReadAppVersion();
+
     /// <summary>The device catalog (art, callouts, connectors, zone layouts and friendly names).</summary>
     public static CatalogService Catalog => CatalogService.Shared;
 
@@ -135,7 +142,10 @@ public partial class App : Application
         new WindowsMicrophones(Store, Properties, _dispatcher).Start(); // the stores keep it alive
         _ = SensorHistory.Shared; // keep recent temperatures, loads and fan speeds for the charts from the start
 
+        Updates = new UpdateService(_dispatcher);
+
         MainWindow = new MainWindow();
+        InstallerRestart.Attach(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow));
         try
         {
             Tray = new TrayService(_dispatcher);
@@ -245,6 +255,17 @@ public partial class App : Application
         }
         MainWindow?.Close();
         Exit();
+    }
+
+    private static string ReadAppVersion()
+    {
+        var asm = typeof(App).Assembly;
+        var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (infoVer is not null && infoVer.IndexOf('+', StringComparison.Ordinal) is >= 0 and var plus)
+        {
+            infoVer = infoVer[..plus];
+        }
+        return !string.IsNullOrWhiteSpace(infoVer) ? infoVer : asm.GetName().Version?.ToString(3) ?? "0.0.0";
     }
 
     [DllImport("user32.dll")]
