@@ -137,6 +137,16 @@ zones = [
 ]
 params = { dpi = 1, dpi_max = 16000, tid_dpi = 0xff }
 
+# OpenRGB. OpenRazer sends the extended matrix frame (class 0x0f) instead.
+[[device]]
+name = "Razer Naga Chroma"
+kind = "mouse"
+vid = 0x1532
+pid = 0x0053
+interface = { number = 0, usage_page = 0x01, usage = 0x02 }
+params = { tid = 0x3f, tid_fx = 0x3f, dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [{ name = "Mouse", rows = 1, cols = 3, led_names = ["Scroll Wheel", "Logo", "Numpad"] }]
+
 [direct]
 order = "rgb"
 

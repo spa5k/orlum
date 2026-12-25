@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use orlum_core::{DeviceId, ErrorCode, ModeSettings, ParamValue, Rgb};
 
-use super::device::{DeviceMeta, PackHidDevice};
+use super::device::{DeviceMeta, PackHidDevice, device_info};
 use super::render::{self, Layout};
 use super::*;
 use crate::test_util::{Shared, candidate};
@@ -1475,6 +1475,59 @@ fn razer_keyboard_frames_match_openrazer() {
         checked += 1;
     }
     assert!(checked > 90, "{checked} keyboards");
+}
+
+/// The lights of the Razer mice, set to one colour.
+#[test]
+fn razer_mouse_lights_match_openrazer() {
+    let table = include_str!("testdata/razer_mouse_lights.txt");
+    let mut checked = 0;
+    for row in table.lines().filter(|l| !l.starts_with('#')) {
+        let mut words = row.split_whitespace();
+        let pid = u16::from_str_radix(words.next().expect("pid"), 16).expect("pid");
+        let expected: Vec<Vec<u8>> = words.map(razer_report).collect();
+        let (pack, device) = razer_device(pid);
+        let colors = vec![Rgb::new(1, 2, 3); device.default_led_count()];
+        let sent: Vec<Vec<u8>> = render::render_frame(
+            pack.direct.as_ref().expect("direct"),
+            &Layout::default_for(device),
+            &colors,
+            None,
+        )
+        .expect("render")
+        .into_iter()
+        .map(|p| p.bytes)
+        .collect();
+        // For the mice with a "static" frame only the colours are recorded.
+        assert_eq!(sent.get(..expected.len()), Some(&expected[..]), "{pid:04x}");
+        assert!(sent.len() - expected.len() <= 1, "{pid:04x}");
+        checked += 1;
+    }
+    assert!(checked >= 25, "{checked} mice");
+}
+
+#[test]
+fn device_without_zones_in_a_pack_with_lights() {
+    let (pack, device) = razer_device(0x00c0);
+    assert!(pack.direct.is_some() && device.zones.is_empty());
+    let meta = DeviceMeta {
+        id: "hid:1532:00c0:test".parse().expect("id"),
+        location: "test".to_owned(),
+        serial: None,
+    };
+    let info = device_info(pack, device, &meta).expect("info");
+    assert!(info.modes.is_empty() && !info.caps.direct && !info.caps.per_led);
+    assert!(!info.properties.is_empty());
+    // Lights are never left out by mistake: `zones = []` has to be written down.
+    let lights = "[direct]\n[[direct.packet]]\nlen = 4\ndata = [0x01, \"r\", \"g\", \"b\"]\n";
+    let zones = "zones = [{ name = \"Logo\", leds = 1 }]\n";
+    let text = format!("{HEAD}{PROP_PACK}{lights}");
+    let pack = load(&text.replace(zones, "zones = []\n"));
+    assert!(pack.devices.iter().all(|d| d.zones.is_empty()));
+    assert_eq!(
+        reject(&text.replace(zones, "")).field.as_deref(),
+        Some("device[0].zones")
+    );
 }
 
 /// Every setting of every Razer mouse is sent byte for byte as OpenRazer sends it.

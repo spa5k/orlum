@@ -1,7 +1,14 @@
-# Razer mice: pointer speed, polling rate, sleep, low battery warning, scroll wheel, battery.
+# Razer mice: pointer speed, polling rate, sleep, low battery warning, battery, and the lights of
+# the mice that take one colour per LED.
 #
-# This pack has no lighting. It covers the mice that are in none of the razer_chroma_* packs;
-# the mice in those have the same settings there.
+# It covers the mice that are in none of the razer_chroma_* packs; the mice in those have the
+# same settings there. A mouse with `zones = []` has no lights, or none that OpenRazer or OpenRGB
+# can set.
+#
+# Lights (param fx) come from OpenRazer's razer_attr_write_matrix_effect_static and
+# _static_common. OpenRazer stores the colour in the mouse (storage 1); here it is storage 0, as
+# OpenRGB sends the same commands (RazerController.cpp @ fbe93df29f3362c0b9b787700989ee6106deb1b6,
+# GPL-2.0-or-later). testdata/razer_mouse_lights.txt has the recorded packets.
 #
 # Protocol facts from OpenRazer (driver/razercommon.h, driver/razercommon.c,
 # driver/razerchromacommon.c, driver/razermouse_driver.c,
@@ -28,12 +35,16 @@
 
 schema = 1
 id = "razer_mouse"
-name = "Razer mice (settings)"
+name = "Razer mice"
 vendor = "Razer"
 status = "experimental"
 notes = "docs/protocols/razer.md"
+min_frame_interval_ms = 33
 
 [params]
+fx = 0
+led = 0x00
+tid_led = 0x1f
 dpi = 0
 dpi_max = 0
 dpi_from = 0
@@ -52,7 +63,6 @@ tid_idle = 0x1f
 low = 0
 tid_low = 0x1f
 tid_low_wr = 0x1f
-scroll = 0
 wait = 10
 
 [[device]]
@@ -62,22 +72,7 @@ vid = 0x1532
 pid = 0x005e
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 2000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer Abyssus Elite (D.Va Edition)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x006a
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 7200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer Abyssus Essential"
-kind = "mouse"
-vid = 0x1532
-pid = 0x006b
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 7200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Abyssus V2"
@@ -85,7 +80,11 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x005b
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 5000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+params = { fx = 2, tid_led = 0x3f, dpi = 1, dpi_max = 5000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [
+  { name = "Scroll Wheel", leds = 1, params = { led = 0x01 } },
+  { name = "Logo", leds = 1, params = { led = 0x04 } },
+]
 
 [[device]]
 name = "Razer Atheris (Receiver)"
@@ -94,54 +93,7 @@ vid = 0x1532
 pid = 0x0062
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 7200, rate = 1, battery = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff, wait = 50 }
-
-[[device]]
-name = "Razer Basilisk Mobile (Receiver)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00d4
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 18000, rate = 1, battery = 1, idle = 1, low = 1 }
-
-[[device]]
-name = "Razer Basilisk Mobile (Wired)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00d3
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 18000, rate = 1, battery = 1, idle = 1, low = 1 }
-
-[[device]]
-name = "Razer Basilisk V3 35K"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00cb
-interface = { number = 3 }
-params = { dpi = 1, dpi_max = 35000, rate = 1, scroll = 1 }
-
-[[device]]
-name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00d6
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
-
-[[device]]
-name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00d7
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff, scroll = 1 }
-
-[[device]]
-name = "Razer Basilisk V3 X HyperSpeed"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00b9
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 18000, rate = 1, battery = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Basilisk X HyperSpeed"
@@ -150,14 +102,7 @@ vid = 0x1532
 pid = 0x0083
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
-
-[[device]]
-name = "Razer Cobra"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00a3
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 8500, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Cobra HyperSpeed"
@@ -165,7 +110,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00da
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 26000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+params = { fx = 1, dpi = 1, dpi_max = 26000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Mouse", leds = 1 }]
 
 [[device]]
 name = "Razer Cobra HyperSpeed Receiver"
@@ -173,23 +119,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00db
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 26000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
-
-[[device]]
-name = "Razer Cobra Pro (Wired)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00af
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
-
-[[device]]
-name = "Razer Cobra Pro (Wireless)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00b0
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+params = { fx = 1, dpi = 1, dpi_max = 26000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = [{ name = "Mouse", leds = 1 }]
 
 [[device]]
 name = "Razer DeathAdder 2000"
@@ -198,6 +129,7 @@ vid = 0x1532
 pid = 0x004f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 2000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder 2000"
@@ -206,6 +138,7 @@ vid = 0x1532
 pid = 0x005f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 2000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder 3500"
@@ -214,6 +147,7 @@ vid = 0x1532
 pid = 0x0054
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 3500, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder Chroma"
@@ -221,47 +155,11 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0043
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 10000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer DeathAdder Essential"
-kind = "mouse"
-vid = 0x1532
-pid = 0x006e
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer DeathAdder Essential (2021)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0098
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer DeathAdder Essential (White Edition)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0071
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer DeathAdder V2"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0084
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 20000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f }
-
-[[device]]
-name = "Razer DeathAdder V2 Lite"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00a1
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 8500, rate = 1 }
+params = { fx = 2, tid_led = 0x3f, dpi = 1, dpi_max = 10000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = [
+  { name = "Scroll Wheel", leds = 1, params = { led = 0x01 } },
+  { name = "Logo", leds = 1, params = { led = 0x04 } },
+]
 
 [[device]]
 name = "Razer DeathAdder V2 X HyperSpeed"
@@ -270,6 +168,7 @@ vid = 0x1532
 pid = 0x009c
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 14000, rate = 1, battery = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V3"
@@ -278,6 +177,7 @@ vid = 0x1532
 pid = 0x00b2
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate_8k = 1 }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V3 HyperSpeed (Wired)"
@@ -286,6 +186,7 @@ vid = 0x1532
 pid = 0x00c4
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 26000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V3 HyperSpeed (Wireless)"
@@ -294,6 +195,7 @@ vid = 0x1532
 pid = 0x00c5
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 26000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V3 Pro (Wired)"
@@ -302,14 +204,16 @@ vid = 0x1532
 pid = 0x00b6
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
-name = "Razer DeathAdder V3 Pro (Wired)"
+name = "Razer DeathAdder V3 Pro HyperPolling (Wired)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x00c2
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V3 Pro (Wireless)"
@@ -318,14 +222,16 @@ vid = 0x1532
 pid = 0x00b7
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
-name = "Razer DeathAdder V3 Pro (Wireless)"
+name = "Razer DeathAdder V3 Pro HyperPolling (Wireless)"
 kind = "mouse"
 vid = 0x1532
 pid = 0x00c3
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, tid_rate2 = 0xff, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V4 Pro (Wired)"
@@ -334,6 +240,7 @@ vid = 0x1532
 pid = 0x00be
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 45000, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer DeathAdder V4 Pro (Wireless)"
@@ -342,6 +249,7 @@ vid = 0x1532
 pid = 0x00bf
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 45000, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer HyperPolling Wireless Dongle"
@@ -350,6 +258,7 @@ vid = 0x1532
 pid = 0x00b3
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, tid_rate2 = 0xff, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Imperator 2012"
@@ -358,6 +267,7 @@ vid = 0x1532
 pid = 0x002f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, dpi_from = 1, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Mamba 2012 (Wired)"
@@ -365,7 +275,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0024
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+params = { fx = 2, tid_led = 0x3f, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Scroll Wheel", leds = 1, params = { led = 0x01 } }]
 
 [[device]]
 name = "Razer Mamba 2012 (Wireless)"
@@ -373,23 +284,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x0025
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
-
-[[device]]
-name = "Razer Mamba Wireless (Receiver)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0072
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, battery = 1, tid_batt = 0x3f, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
-
-[[device]]
-name = "Razer Mamba Wireless (Wired)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0073
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 16000, tid_dpi = 0x3f, rate = 1, tid_rate = 0x3f, tid_rate_rd = 0x3f, battery = 1, tid_batt = 0x3f, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+params = { fx = 2, tid_led = 0x3f, dpi = 1, dpi_max = 6400, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [{ name = "Scroll Wheel", leds = 1, params = { led = 0x01 } }]
 
 [[device]]
 name = "Razer Naga 2014"
@@ -398,14 +294,7 @@ vid = 0x1532
 pid = 0x0040
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer Naga Chroma"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0053
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Naga Epic Chroma (Wired)"
@@ -413,7 +302,11 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x003e
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+params = { fx = 2, tid_led = 0x3f, dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [
+  { name = "Scroll Wheel", leds = 1, params = { led = 0x01 } },
+  { name = "Numpad", leds = 1, params = { led = 0x05 } },
+]
 
 [[device]]
 name = "Razer Naga Epic Chroma (Wireless)"
@@ -421,15 +314,11 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x003f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
-
-[[device]]
-name = "Razer Naga Trinity"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0067
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 16000, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+params = { fx = 2, tid_led = 0x3f, dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = [
+  { name = "Scroll Wheel", leds = 1, params = { led = 0x01 } },
+  { name = "Numpad", leds = 1, params = { led = 0x05 } },
+]
 
 [[device]]
 name = "Razer Naga V2 HyperSpeed (Receiver)"
@@ -438,30 +327,7 @@ vid = 0x1532
 pid = 0x00b4
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, idle = 1, low = 1, tid_low_wr = 0xff }
-
-[[device]]
-name = "Razer Naga V2 Pro (Wired)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00a7
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
-
-[[device]]
-name = "Razer Naga V2 Pro (Wireless)"
-kind = "mouse"
-vid = 0x1532
-pid = 0x00a8
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
-
-[[device]]
-name = "Razer Naga X"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0096
-interface = { number = 3 }
-params = { dpi = 1, dpi_max = 18000, rate = 1 }
+zones = []
 
 [[device]]
 name = "Razer Orochi (Wired)"
@@ -470,6 +336,7 @@ vid = 0x1532
 pid = 0x0048
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Orochi 2013"
@@ -478,6 +345,7 @@ vid = 0x1532
 pid = 0x0039
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 6400, tid_dpi = 0xff, dpi_from = 1, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Orochi V2 (2026) (Receiver)"
@@ -486,6 +354,7 @@ vid = 0x1532
 pid = 0x00e0
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 18000, rate = 1, battery = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff, wait = 50 }
+zones = []
 
 [[device]]
 name = "Razer Orochi V2 (Bluetooth)"
@@ -494,6 +363,7 @@ vid = 0x1532
 pid = 0x0095
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 18000, rate = 1, battery = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff, wait = 50 }
+zones = []
 
 [[device]]
 name = "Razer Orochi V2 (Receiver)"
@@ -502,6 +372,7 @@ vid = 0x1532
 pid = 0x0094
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 18000, rate = 1, battery = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff, wait = 50 }
+zones = []
 
 [[device]]
 name = "Razer Ouroboros"
@@ -510,6 +381,7 @@ vid = 0x1532
 pid = 0x0032
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff, battery = 1, tid_batt = 0xff, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Pro Click (Receiver)"
@@ -518,6 +390,7 @@ vid = 0x1532
 pid = 0x0077
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 16000, rate = 1, battery = 1, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Pro Click (Wired)"
@@ -526,6 +399,7 @@ vid = 0x1532
 pid = 0x0080
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 16000, rate = 1, battery = 1, charging = 1, idle = 1, tid_idle = 0xff, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Pro Click Mini (Receiver)"
@@ -534,6 +408,7 @@ vid = 0x1532
 pid = 0x009a
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 12000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Pro Click V2 (Wired)"
@@ -541,7 +416,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00d0
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+params = { fx = 1, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = [{ name = "Mouse", leds = 1 }]
 
 [[device]]
 name = "Razer Pro Click V2 (Wireless)"
@@ -549,7 +425,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00d1
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+params = { fx = 1, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = [{ name = "Mouse", leds = 1 }]
 
 [[device]]
 name = "Razer Pro Click V2 Vertical Edition (Wired)"
@@ -557,7 +434,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00c7
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+params = { fx = 1, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = [{ name = "Mouse", leds = 1 }]
 
 [[device]]
 name = "Razer Pro Click V2 Vertical Edition (Wireless)"
@@ -565,7 +443,8 @@ kind = "mouse"
 vid = 0x1532
 pid = 0x00c8
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+params = { fx = 1, dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = [{ name = "Mouse", leds = 1 }]
 
 [[device]]
 name = "Razer Taipan"
@@ -574,14 +453,7 @@ vid = 0x1532
 pid = 0x0034
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 8200, tid_dpi = 0xff, rate = 1, tid_rate = 0xff, tid_rate_rd = 0xff }
-
-[[device]]
-name = "Razer Viper 8KHz"
-kind = "mouse"
-vid = 0x1532
-pid = 0x0091
-interface = { number = 0, usage_page = 0x01, usage = 0x02 }
-params = { dpi = 1, dpi_max = 20000, tid_dpi = 0xff, tid_rate2 = 0xff, rate_8k = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper Mini SE (Wired)"
@@ -590,6 +462,7 @@ vid = 0x1532
 pid = 0x009e
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate_new = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper Mini SE (Wireless)"
@@ -598,6 +471,7 @@ vid = 0x1532
 pid = 0x009f
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V2 Pro (Wired)"
@@ -606,6 +480,7 @@ vid = 0x1532
 pid = 0x00a5
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Viper V2 Pro (Wireless)"
@@ -614,6 +489,7 @@ vid = 0x1532
 pid = 0x00a6
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1, tid_low = 0xff, tid_low_wr = 0xff }
+zones = []
 
 [[device]]
 name = "Razer Viper V3 HyperSpeed"
@@ -622,6 +498,7 @@ vid = 0x1532
 pid = 0x00b8
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 30000, rate = 1, battery = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V3 Pro (Wired)"
@@ -630,6 +507,7 @@ vid = 0x1532
 pid = 0x00c0
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V3 Pro (Wireless)"
@@ -638,6 +516,7 @@ vid = 0x1532
 pid = 0x00c1
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V3 Pro SE (Wired)"
@@ -646,6 +525,7 @@ vid = 0x1532
 pid = 0x00de
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V3 Pro SE (Wireless)"
@@ -654,6 +534,7 @@ vid = 0x1532
 pid = 0x00df
 interface = { number = 0, usage_page = 0x01, usage = 0x02 }
 params = { dpi = 1, dpi_max = 35000, rate = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V4 Pro (Wired)"
@@ -662,6 +543,7 @@ vid = 0x1532
 pid = 0x00e5
 interface = { number = 3 }
 params = { dpi = 1, dpi_max = 50000, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
 
 [[device]]
 name = "Razer Viper V4 Pro (Wireless)"
@@ -670,6 +552,37 @@ vid = 0x1532
 pid = 0x00e6
 interface = { number = 3 }
 params = { dpi = 1, dpi_max = 50000, rate_8k = 1, battery = 1, charging = 1, idle = 1, low = 1 }
+zones = []
+
+[direct]
+order = "rgb"
+scope = "zone"
+
+# One LED at a time (param fx). 1: the "static" effect of the extended matrix, class 0x0f.
+[[direct.packet]]
+when = "fx & 1"
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid_led", 0x00, 0x00, 0x00, 0x09, 0x0f, 0x02, 0x00, "led", 0x01, 0x00, 0x00, 0x01, "colors"]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+# 2: the colour of the LED, then its effect "static", class 0x03.
+[[direct.packet]]
+when = "fx & 2"
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid_led", 0x00, 0x00, 0x00, 0x05, 0x03, 0x01, 0x00, "led", "colors"]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
+
+[[direct.packet]]
+when = "fx & 2"
+write = "feature"
+len = 91
+data = [0x00, 0x00, "tid_led", 0x00, 0x00, 0x00, 0x03, 0x03, 0x02, 0x00, "led", 0x00]
+checksum = { algo = "xor", from = 3, to = 88, at = 89 }
+reply = { read = "feature", len = 91 }
 
 [[property]]
 id = "battery.level"
@@ -776,43 +689,24 @@ write = { persistence = "daemon", packets = [
   { write = "feature", len = 91, data = [0x00, 0x00, "tid_low_wr", 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
 ], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x07], [8, 0x01]], skip = 8, wait_ms = "wait" } }
 
-[[property]]
-id = "pointer.wheel_mode"
-label = "Scroll wheel"
-when = "scroll"
-type = "enum"
-map = { "0" = "ratchet", "1" = "free_spin" }
-labels = { "ratchet" = "In steps", "free_spin" = "Spins freely" }
-request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x94, 0x01], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x94]], skip = 8, wait_ms = "wait" }
-value = { offset = 10 }
-write = { persistence = "daemon", packets = [
-  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x14, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
-], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x14]], skip = 8, wait_ms = "wait" } }
+[[example]]
+device = 39
+what = "frame"
+colors = ["#010203"]
+expect = [
+  "00 00 1f 00 00 00 09 0f 02 00 00 01 00 00 01 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 00",
+]
 
-[[property]]
-id = "pointer.wheel_acceleration"
-label = "Scroll acceleration"
-when = "scroll"
-type = "bool"
-request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x96, 0x01], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x96]], skip = 8, wait_ms = "wait" }
-value = { offset = 10 }
-write = { persistence = "daemon", packets = [
-  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x16, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
-], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x16]], skip = 8, wait_ms = "wait" } }
-
-[[property]]
-id = "pointer.wheel_smart_reel"
-label = "Spin freely when scrolled fast"
-when = "scroll"
-type = "bool"
-request = { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x97, 0x01], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 }
-reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x97]], skip = 8, wait_ms = "wait" }
-value = { offset = 10 }
-write = { persistence = "daemon", packets = [
-  { write = "feature", len = 91, data = [0x00, 0x00, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x02, 0x17, 0x01, "value"], checksum = { algo = "xor", from = 3, to = 88, at = 89 }, delay_ms = 2 },
-], reply = { read = "feature", len = 91, match = [[1, 0x02], [7, 0x02], [8, 0x17]], skip = 8, wait_ms = "wait" } }
+[[example]]
+device = 9
+what = "frame"
+colors = ["#010203", "#010203"]
+expect = [
+  "00 00 3f 00 00 00 05 03 01 00 01 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 06 00",
+  "00 00 3f 00 00 00 03 03 02 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 00",
+  "00 00 3f 00 00 00 05 03 01 00 04 01 02 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 00",
+  "00 00 3f 00 00 00 03 03 02 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 06 00",
+]
 
 [[example]]
 device = 0
@@ -833,7 +727,7 @@ expect = [
 ]
 
 [[example]]
-device = 4
+device = 2
 what = "property"
 property = "power.auto_off_minutes"
 value = 5
@@ -842,7 +736,7 @@ expect = [
 ]
 
 [[example]]
-device = 4
+device = 2
 what = "property"
 property = "power.low_battery_percent"
 value = 15
@@ -851,34 +745,7 @@ expect = [
 ]
 
 [[example]]
-device = 7
-what = "property"
-property = "pointer.wheel_mode"
-value = "free_spin"
-expect = [
-  "00 00 1f 00 00 00 02 02 14 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 14 00",
-]
-
-[[example]]
-device = 7
-what = "property"
-property = "pointer.wheel_acceleration"
-value = true
-expect = [
-  "00 00 1f 00 00 00 02 02 16 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 16 00",
-]
-
-[[example]]
-device = 7
-what = "property"
-property = "pointer.wheel_smart_reel"
-value = true
-expect = [
-  "00 00 1f 00 00 00 02 02 17 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 17 00",
-]
-
-[[example]]
-device = 27
+device = 11
 what = "property"
 property = "pointer.polling_rate_hz"
 value = "8000"
@@ -888,7 +755,7 @@ expect = [
 ]
 
 [[example]]
-device = 66
+device = 42
 what = "property"
 property = "pointer.polling_rate_hz"
 value = "1000"

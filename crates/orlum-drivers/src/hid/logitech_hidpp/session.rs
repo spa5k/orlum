@@ -128,7 +128,8 @@ fn classify(report: &[u8], device: u8, feature_index: u8, fn_sw: u8) -> Option<R
         return None;
     }
     // Some Bluetooth devices answer requests to 0xFF with index 0.
-    if report[1] != device && (report[1], device) != (0, INDEX_DIRECT) {
+    let from = report[1];
+    if from != device && (from, device) != (0, INDEX_DIRECT) {
         return None;
     }
     if report[2] == feature_index && report[3] == fn_sw {

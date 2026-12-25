@@ -67,9 +67,11 @@ fn build_zone(z: &ZoneSpec) -> Result<Zone> {
         },
         ZoneShapeSpec::Matrix { rows, cols } => {
             let n = rows * cols;
-            let names = (0..n)
-                .map(|i| format!("{} R{}C{}", z.name, i / cols + 1, i % cols + 1))
-                .collect();
+            let names = z.led_names.clone().unwrap_or_else(|| {
+                (0..n)
+                    .map(|i| format!("{} R{}C{}", z.name, i / cols + 1, i % cols + 1))
+                    .collect()
+            });
             Zone::matrix(&z.name, cols, rows, (0..n).map(Some).collect(), names)
         }
     }
@@ -82,20 +84,25 @@ pub(crate) fn device_info(pack: &Pack, dev: &PackDevice, meta: &DeviceMeta) -> R
         .iter()
         .map(build_zone)
         .collect::<Result<Vec<_>>>()?;
+    // A device without zones has settings only, whatever the others in the pack have.
+    let lights = !zones.is_empty();
+    let direct = lights && pack.direct.is_some();
     let mut modes = Vec::new();
-    if pack.direct.is_some() {
+    if direct {
         modes.push(ModeInfo::new("Direct", ModeParams::default()));
     }
-    modes.extend(
-        pack.modes
-            .iter()
-            .map(|m| ModeInfo::new(m.name.clone(), mode_params(m))),
-    );
+    if lights {
+        modes.extend(
+            pack.modes
+                .iter()
+                .map(|m| ModeInfo::new(m.name.clone(), mode_params(m))),
+        );
+    }
     let mut caps = Caps::default();
-    caps.direct = pack.direct.is_some();
-    caps.per_led = pack.direct.is_some();
+    caps.direct = direct;
+    caps.per_led = direct;
     caps.resizable_zones = zones.iter().any(|z| z.resizable().is_some());
-    caps.hardware_modes = !pack.modes.is_empty();
+    caps.hardware_modes = lights && !pack.modes.is_empty();
     caps.hardware_brightness = false;
     caps.save_to_flash = false;
     caps.output_format = OutputFormat::Rgb;
@@ -369,7 +376,8 @@ impl Device for PackHidDevice {
 
     fn write_frame(&mut self, frame: Frame<'_>) -> Result<()> {
         ensure_open(self.closed, &self.info.id)?;
-        let direct = self.pack.direct.as_ref().ok_or_else(|| {
+        let direct = self.pack.direct.as_ref().filter(|_| self.info.caps.direct);
+        let direct = direct.ok_or_else(|| {
             Error::unsupported(format!(
                 "device '{}' has no direct mode; use a hardware mode",
                 self.info.id

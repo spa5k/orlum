@@ -523,12 +523,26 @@ disagree, this section wins.
   two projects. The packs follow OpenRazer and mark each such device with a comment.
 - **Seiren Emote.** The matrix size is unknown; the one public source contradicts itself.
 
+## Mice
+
+72 of the 113 mice have lights; 36 of them got theirs on 2026-12-25. The other 41 have settings
+only. How the 36 are lit, in order of preference:
+
+- **Lighting frames** (`razer_chroma_ext.toml`, 23 mice): DeathAdder V2 and Essential, Cobra,
+  Cobra Pro, Viper 8KHz, Naga Trinity, X and V2 Pro, Mamba Wireless, Basilisk V3 35K and Mobile,
+  Abyssus Essential and others. For some only OpenRGB sends frames; the pack says so.
+- **One-row frame** (`razer_chroma_onerow.toml`): Naga Chroma. OpenRazer sends the extended matrix
+  frame instead; not settled without hardware.
+- **One LED at a time** (`razer_mouse.toml`, 12 mice): Pro Click V2, Cobra HyperSpeed
+  (`0x0f 0x02`, effect 1), DeathAdder Chroma, Naga Epic Chroma, Mamba 2012, Abyssus V2
+  (`0x03 0x01`, then `0x03 0x02`). Storage 0, so nothing is kept in the mouse.
+
 ## Settings
 
 Added by the openspec change `add-logitech-razer-features`. Pointer speed, polling rate, sleep,
 low battery warning, scroll wheel (Basilisk V3 family), and on keyboards the polling rate and the
-key response of the Huntsman V2. `razer_mouse.toml` has the mice without per-LED lighting and
-explains the parameters; the `razer_chroma_*` packs have the same settings for their devices.
+key response of the Huntsman V2. `razer_mouse.toml` has the mice that take no lighting frames
+and explains the parameters; the `razer_chroma_*` packs have the same settings for their devices.
 
 | Setting | Read | Write | Stored |
 | --- | --- | --- | --- |
@@ -545,8 +559,9 @@ Every write is confirmed: the answer must have status `0x02` and the same class 
 **How it was checked.** OpenRazer's own functions (`razermouse_driver.c`, `razerkbd_driver.c`,
 `razerchromacommon.c` @ d2ef6275b0a4b8accc30df10993dd0c2ed7f26dd) were compiled with the USB calls
 replaced by a recorder and run for every product id. The pack tests compare every setting of every
-Razer device (`testdata/razer_settings.txt`) and the lighting frame of every keyboard
-(`testdata/razer_frames.txt`) with that recording, byte for byte. This proves Orlum sends what
+Razer device (`testdata/razer_settings.txt`), the lighting frame of every keyboard
+(`testdata/razer_frames.txt`) and the lights of 25 mice (`testdata/razer_mouse_lights.txt`) with
+that recording, byte for byte. This proves Orlum sends what
 OpenRazer sends; it does not replace a test on hardware.
 
 **Keyboard matrix sizes.** Where OpenRazer and OpenRGB disagree, the size of OpenRGB's key map is

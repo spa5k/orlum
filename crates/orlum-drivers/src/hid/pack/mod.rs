@@ -307,6 +307,8 @@ pub struct ZoneSpec {
     pub params: BTreeMap<String, i64>,
     /// Wire id of each LED (`wire` table), when the zone has one.
     pub wire: Option<Vec<usize>>,
+    /// Name of each LED of a matrix zone, when the pack gives them.
+    pub led_names: Option<Vec<String>>,
 }
 
 impl ZoneSpec {

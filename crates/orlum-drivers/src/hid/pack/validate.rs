@@ -196,11 +196,27 @@ fn compile_zone(
             Some(ids)
         }
     };
+    if let Some(names) = &z.led_names {
+        let f = format!("{field}.led_names");
+        let ZoneShapeSpec::Matrix { rows, cols } = shape else {
+            return bad(&f, "only a matrix zone (`rows` and `cols`) has LED names");
+        };
+        if names.len() != rows * cols {
+            return bad(
+                &f,
+                format!("lists {} names for {} LEDs", names.len(), rows * cols),
+            );
+        }
+        for (i, name) in names.iter().enumerate() {
+            non_empty(&format!("{f}[{i}]"), name)?;
+        }
+    }
     Ok(ZoneSpec {
         name: z.name.clone(),
         shape,
         params: merged(device_params, &z.params),
         wire,
+        led_names: z.led_names.clone(),
     })
 }
 
@@ -800,7 +816,9 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
         };
         // A property-only pack (battery and similar) describes a device without lights.
         let lights = f.direct.is_some() || !f.modes.is_empty();
-        if zone_defs.is_empty() && lights {
+        // `zones = []` says so in a pack where other devices have lights.
+        let settings_only = d.zones.as_ref().is_some_and(Vec::is_empty) && !f.properties.is_empty();
+        if zone_defs.is_empty() && lights && !settings_only {
             return bad(
                 format!("{field}.zones"),
                 "the device has no zones (add `zones` or pack-level [[zone]] tables)",
@@ -993,7 +1011,7 @@ fn compile(f: PackFile, label: &str, user: bool) -> Result<Pack, Problem> {
                 "a zone `wire` table needs a [direct] section",
             );
         }
-        if let Some(direct) = &direct {
+        if let Some(direct) = direct.as_ref().filter(|_| !dev.zones.is_empty()) {
             check_wire(di, dev, direct)?;
             let plans = plan(direct, &Layout::max_for(dev));
             let largest = |first: Option<bool>| {
