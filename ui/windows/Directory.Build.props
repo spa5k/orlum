@@ -22,9 +22,6 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <AnalysisMode>Recommended</AnalysisMode>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-  </PropertyGroup>
-  <!-- The Lightsmith.Samples* design references are not part of the product. -->
-  <PropertyGroup Condition="!$(MSBuildProjectName.StartsWith('Lightsmith'))">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

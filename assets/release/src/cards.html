@@ -7,22 +7,32 @@
 <title>Orlum release pictures</title>
 <style>
 @font-face { font-family: "Bricolage Grotesque"; src: url(BricolageGrotesque.woff2); font-weight: 400 800; }
-:root { --ink: #1a1714; --paper: #f7f3ec; --neutral: #a89e8f; }
+:root { --ink: #1a1714; --paper: #f7f3ec; }
 * { box-sizing: border-box; margin: 0; }
-html, body { background: var(--ink); overflow: hidden; }
-.card { position: relative; overflow: hidden; background: var(--ink); color: var(--paper); display: none;
+html, body { overflow: hidden; }
+.card { position: relative; overflow: hidden; background: var(--ground); color: var(--paper); display: none;
   font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
 .card.on { display: block; }
 .wide { width: 1600px; height: 900px; }
+.on-light { color: var(--ink); }
 
-/* The mark, huge, lit in the colours of the look on screen. */
+/* One ground per picture, so a row of them reads as a set of colours. */
+#og, #github { --ground: #33129e; }
+#hero { --ground: #a80f57; }
+#keyboard { --ground: #ff5b2e; }
+#profiles { --ground: #0836c9; }
+#devices { --ground: #06533f; }
+#themes { --ground: #cdbcff; }
+#agents { --ground: #ffb52e; }
+
+/* The mark, huge, lit against the ground. */
 .mark { position: absolute; }
 .mark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .mark svg.glow { filter: blur(70px); opacity: .55; }
 
 .logo { position: absolute; }
 h1 { position: absolute; font: 700 84px/0.98 "Bricolage Grotesque"; letter-spacing: -0.028em; text-wrap: balance; }
-p { position: absolute; font-size: 30px; line-height: 1.36; color: #d9d0c2; text-wrap: pretty; }
+p { position: absolute; font-size: 30px; line-height: 1.36; opacity: .88; text-wrap: pretty; }
 
 .win { position: absolute; border-radius: 12px; overflow: hidden; background: #202020;
   box-shadow: 0 0 0 1px rgb(255 255 255 / .13), 0 40px 90px rgb(0 0 0 / .55), 0 12px 28px rgb(0 0 0 / .4); }
@@ -39,10 +49,13 @@ p { position: absolute; font-size: 30px; line-height: 1.36; color: #d9d0c2; text
 
 <svg width="0" height="0" style="position:absolute">
   <defs>
-    <linearGradient id="sunset" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5b2bd9"/><stop offset=".38" stop-color="#ff2f7d"/><stop offset=".68" stop-color="#ff4a12"/><stop offset="1" stop-color="#ffa51f"/></linearGradient>
-    <linearGradient id="aurora" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6a14f0"/><stop offset=".45" stop-color="#00a8f0"/><stop offset="1" stop-color="#00f08a"/></linearGradient>
-    <linearGradient id="ocean" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0a1ec8"/><stop offset=".55" stop-color="#007df0"/><stop offset="1" stop-color="#00dcc0"/></linearGradient>
-    <linearGradient id="amber" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c4420e"/><stop offset=".5" stop-color="#f2a33a"/><stop offset="1" stop-color="#ffe0a3"/></linearGradient>
+    <linearGradient id="sunset" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff1f8f"/><stop offset=".5" stop-color="#ff4a3a"/><stop offset="1" stop-color="#ffb02e"/></linearGradient>
+    <linearGradient id="candy" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff4a12"/><stop offset=".5" stop-color="#ff7a1f"/><stop offset="1" stop-color="#ffd23f"/></linearGradient>
+    <linearGradient id="lemon" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff9a1a"/><stop offset=".5" stop-color="#ffc22e"/><stop offset="1" stop-color="#ffe45c"/></linearGradient>
+    <linearGradient id="lagoon" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0a7dff"/><stop offset=".5" stop-color="#00b8f5"/><stop offset="1" stop-color="#3df0d0"/></linearGradient>
+    <linearGradient id="lime" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#00b86b"/><stop offset=".5" stop-color="#7ddb2a"/><stop offset="1" stop-color="#e6f54a"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff4fa3"/><stop offset=".5" stop-color="#8a3cff"/><stop offset="1" stop-color="#4a1fe0"/></linearGradient>
+    <linearGradient id="cherry" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7a1f"/><stop offset=".5" stop-color="#ff3d5e"/><stop offset="1" stop-color="#e0189a"/></linearGradient>
     <path id="eclipse" d="M30.93 17.07 8.56 39.44C5.13 36 3 31.25 3 26C3 15.51 11.51 7 22 7C24.17 7 26.25 7.36 28.19 8.03C28.07 8.67 28 9.33 28 10C28 12.76 29.12 15.26 30.93 17.07ZM41 26C41 36.49 32.49 45 22 45C18.2 45 14.66 43.88 11.69 41.96L34.35 19.31C35.48 19.76 36.71 20 38 20C38.67 20 39.33 19.93 39.97 19.81C40.64 21.75 41 23.83 41 26ZM45 10C45 13.87 41.87 17 38 17C34.13 17 31 13.87 31 10C31 6.13 34.13 3 38 3C41.87 3 45 6.13 45 10Z"/>
   </defs>
 </svg>
@@ -66,7 +79,7 @@ p { position: absolute; font-size: 30px; line-height: 1.36; color: #d9d0c2; text
 
 <!-- Top of the release notes and the README. -->
 <section class="card wide" id="hero">
-  <div class="mark" data-light="sunset" style="left:520px;top:30px;width:1040px;height:1040px"></div>
+  <div class="mark" data-light="candy" style="left:520px;top:30px;width:1040px;height:1040px"></div>
   <img class="logo" src="../../brand/orlum/svg/lockup-reversed.svg" style="left:80px;top:64px;height:74px">
   <p style="left:80px;top:166px;width:400px">Your RGB, in one app.</p>
   <div class="win page" style="left:80px;top:300px;--w:900px"><img src="../shots/profiles.png"></div>
@@ -74,16 +87,16 @@ p { position: absolute; font-size: 30px; line-height: 1.36; color: #d9d0c2; text
   <div class="win" style="left:350px;top:220px;width:940px"><img src="../shots/keyboard.png"></div>
 </section>
 
-<section class="card wide" id="keyboard">
-  <div class="mark" data-light="sunset" style="left:560px;top:-100px;width:1120px;height:1120px"></div>
+<section class="card wide on-light" id="keyboard">
+  <div class="mark" data-light="lemon" style="left:560px;top:-100px;width:1120px;height:1120px"></div>
   <h1 style="left:80px;top:96px;width:520px">Paint it key by key.</h1>
   <p style="left:80px;top:300px;width:410px">Colour single keys, or let one of 18 effects run across the whole board.</p>
-  <img class="logo" src="../../brand/orlum/svg/lockup-reversed.svg" style="left:80px;bottom:76px;height:50px">
+  <img class="logo" src="../../brand/orlum/svg/lockup-ink.svg" style="left:80px;bottom:76px;height:50px">
   <div class="win page" style="left:640px;top:120px;--w:1264px"><img src="../shots/keyboard.png"></div>
 </section>
 
 <section class="card wide" id="profiles">
-  <div class="mark" data-light="ocean" style="left:540px;top:-90px;width:1120px;height:1120px"></div>
+  <div class="mark" data-light="lagoon" style="left:540px;top:-90px;width:1120px;height:1120px"></div>
   <h1 style="left:80px;top:96px;width:500px">20 looks, ready to&nbsp;go.</h1>
   <p style="left:80px;top:300px;width:410px">Fireplace, Ocean, Movie night. Switch every light at once, or save your own.</p>
   <img class="logo" src="../../brand/orlum/svg/lockup-reversed.svg" style="left:80px;bottom:76px;height:50px">
@@ -91,7 +104,7 @@ p { position: absolute; font-size: 30px; line-height: 1.36; color: #d9d0c2; text
 </section>
 
 <section class="card wide" id="devices">
-  <div class="mark" data-light="amber" style="left:560px;top:-90px;width:1120px;height:1120px"></div>
+  <div class="mark" data-light="lime" style="left:560px;top:-90px;width:1120px;height:1120px"></div>
   <h1 style="left:80px;top:96px;width:500px">More than the&nbsp;lights.</h1>
   <p style="left:80px;top:300px;width:420px">Mouse buttons and pointer speed, microphone volume, battery, temperatures. You see what your device supports.</p>
   <img class="logo" src="../../brand/orlum/svg/lockup-reversed.svg" style="left:80px;bottom:76px;height:50px">
@@ -99,20 +112,20 @@ p { position: absolute; font-size: 30px; line-height: 1.36; color: #d9d0c2; text
   <div class="win page" style="left:620px;top:410px;--w:1080px"><img src="../shots/mouse.png"></div>
 </section>
 
-<section class="card wide" id="themes">
-  <div class="mark" data-light="aurora" style="left:590px;top:40px;width:1040px;height:1040px"></div>
-  <img class="logo" src="../../brand/orlum/svg/lockup-reversed.svg" style="left:80px;top:58px;height:50px">
+<section class="card wide on-light" id="themes">
+  <div class="mark" data-light="violet" style="left:590px;top:40px;width:1040px;height:1040px"></div>
+  <img class="logo" src="../../brand/orlum/svg/lockup-ink.svg" style="left:80px;top:58px;height:50px">
   <h1 style="left:80px;top:142px;width:800px;font-size:64px">At home on Windows&nbsp;11.</h1>
   <p style="left:80px;top:220px;width:700px;font-size:28px">Light or dark, with your own accent colour.</p>
   <div class="win light" style="left:80px;top:310px;width:880px"><img src="../shots/home-light.png"></div>
   <div class="win" style="right:80px;top:400px;width:880px"><img src="../shots/lighting.png"></div>
 </section>
 
-<section class="card wide" id="agents">
-  <div class="mark" data-light="amber" style="left:560px;top:-90px;width:1120px;height:1120px"></div>
+<section class="card wide on-light" id="agents">
+  <div class="mark" data-light="cherry" style="left:560px;top:-90px;width:1120px;height:1120px"></div>
   <h1 style="left:80px;top:96px;width:520px">Script it, or&nbsp;just ask.</h1>
   <p style="left:80px;top:300px;width:420px">A command line with JSON output, and an MCP server for your AI agent.</p>
-  <img class="logo" src="../../brand/orlum/svg/lockup-reversed.svg" style="left:80px;bottom:76px;height:50px">
+  <img class="logo" src="../../brand/orlum/svg/lockup-ink.svg" style="left:80px;bottom:76px;height:50px">
   <div class="term" style="left:620px;top:134px;width:900px"><s># Warm white everywhere, at half brightness</s>
 <i>orlum</i> <b>color all 2700k --brightness 0.5</b>
 
