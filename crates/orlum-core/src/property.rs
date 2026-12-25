@@ -21,6 +21,17 @@ pub mod ids {
     pub const CONNECTION_LINK: &str = "connection.link";
     pub const POINTER_DPI: &str = "pointer.dpi";
     pub const POINTER_POLLING_RATE_HZ: &str = "pointer.polling_rate_hz";
+    pub const POINTER_SETTINGS_SOURCE: &str = "pointer.settings_source";
+    pub const POINTER_SPEED: &str = "pointer.speed";
+    pub const POINTER_LIFT_OFF: &str = "pointer.lift_off";
+    pub const POINTER_WHEEL_MODE: &str = "pointer.wheel_mode";
+    pub const POINTER_WHEEL_FREE_SPIN_AT: &str = "pointer.wheel_free_spin_at";
+    pub const POINTER_WHEEL_FORCE: &str = "pointer.wheel_force";
+    pub const POINTER_WHEEL_INVERTED: &str = "pointer.wheel_inverted";
+    pub const POINTER_THUMB_WHEEL_INVERTED: &str = "pointer.thumb_wheel_inverted";
+    pub const LIGHTING_BRIGHTNESS: &str = "lighting.brightness";
+    pub const LIGHTING_BACKLIGHT_MODE: &str = "lighting.backlight_mode";
+    pub const KEYS_MEDIA_FIRST: &str = "keys.media_first";
     pub const AUDIO_SIDETONE: &str = "audio.sidetone";
     pub const AUDIO_SIDETONE_LEVEL: &str = "audio.sidetone_level";
     pub const AUDIO_EQ_PRESET: &str = "audio.eq_preset";
@@ -67,7 +78,22 @@ pub mod ids {
         "connection.link",
         "pointer.dpi",
         "pointer.polling_rate_hz",
+        "pointer.settings_source",
+        "pointer.speed",
+        "pointer.lift_off",
+        "pointer.wheel_mode",
+        "pointer.wheel_free_spin_at",
+        "pointer.wheel_force",
+        "pointer.wheel_inverted",
+        "pointer.thumb_wheel_inverted",
         "buttons.<n>.action",
+        "buttons.<n>.actuation",
+        "buttons.<n>.rapid_trigger",
+        "buttons.<n>.haptics",
+        "keys.media_first",
+        "keys.disable_<key>",
+        "lighting.brightness",
+        "lighting.backlight_mode",
         "audio.sidetone",
         "audio.sidetone_level",
         "audio.eq_preset",
@@ -134,6 +160,10 @@ pub enum PropertyGroup {
     Power,
     Fans,
     Sensors,
+    /// Keyboard behaviour (Fn row, keys turned off).
+    Keys,
+    /// Brightness and backlight kept by the device itself, apart from colours and modes.
+    Lighting,
     /// A group from a newer daemon.
     #[serde(other)]
     Unknown,
@@ -151,6 +181,8 @@ impl PropertyGroup {
             Self::Power => "power",
             Self::Fans => "fans",
             Self::Sensors => "sensors",
+            Self::Keys => "keys",
+            Self::Lighting => "lighting",
             Self::Unknown => "unknown",
         }
     }

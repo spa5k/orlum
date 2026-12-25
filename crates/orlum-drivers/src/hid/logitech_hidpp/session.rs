@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Orlum contributors
 //! HID++ 2.0 session over the long-report collection: framing, reply matching, device
-//! index probing, feature lookup, colour LED zones, battery and DPI reads (openspec change
+//! index probing, feature lookup, colour LED zones and battery (openspec change
 //! add-broad-device-support, design D6). Pure protocol code over `&mut dyn Transport`;
 //! builds on every OS.
 //!
@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use orlum_core::{Error, Result, Rgb};
 
+use super::settings::feature::ADC_MEASUREMENT;
 use crate::transport::Transport;
 
 /// HID++ long report id.
@@ -29,6 +30,8 @@ pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 pub(crate) const INDEX_DIRECT: u8 = 0xFF;
 /// Device index of the first device paired to a receiver.
 pub(crate) const INDEX_RECEIVER_FIRST: u8 = 0x01;
+/// Device index of the last slot of a receiver.
+const INDEX_RECEIVER_LAST: u8 = 0x06;
 
 /// Sub id of a HID++ 2.0 error reply.
 const ERROR_20: u8 = 0xFF;
@@ -46,9 +49,9 @@ pub(crate) mod feature {
     pub(crate) const BATTERY_LEVEL_STATUS: u16 = 0x1000;
     pub(crate) const BATTERY_VOLTAGE: u16 = 0x1001;
     pub(crate) const UNIFIED_BATTERY: u16 = 0x1004;
-    pub(crate) const ADJUSTABLE_DPI: u16 = 0x2201;
     pub(crate) const COLOR_LED_EFFECTS: u16 = 0x8070;
     pub(crate) const RGB_EFFECTS: u16 = 0x8071;
+    pub(crate) const PER_KEY_LIGHTING: u16 = 0x8080;
 }
 
 /// Effect id of "fixed colour" in the 0x8070 / 0x8071 effect lists.
@@ -188,12 +191,29 @@ pub(crate) fn call(
     }
 }
 
-/// Find the device index that answers the Root ping (getProtocolVersion): `0xFF` first,
-/// then `0x01`. No HID++ 2.0 answer from either is the `offline` error (a receiver with its
+/// Receivers that several devices can be paired to (Unifying, Nano and Bolt). The others,
+/// Lightspeed among them, have one device in slot 1.
+const MULTI_DEVICE_RECEIVERS: [u16; 4] = [0xC52B, 0xC532, 0xC534, 0xC548];
+
+/// Device indices to try for the USB product `pid`: the device itself, then receiver slots.
+pub(crate) fn device_indices(pid: u16) -> impl Iterator<Item = u8> {
+    let last = if MULTI_DEVICE_RECEIVERS.contains(&pid) {
+        INDEX_RECEIVER_LAST
+    } else {
+        INDEX_RECEIVER_FIRST
+    };
+    std::iter::once(INDEX_DIRECT).chain(INDEX_RECEIVER_FIRST..=last)
+}
+
+/// Find the device index that answers the Root ping (getProtocolVersion), the first of
+/// `indices`. No HID++ 2.0 answer from any is the `offline` error (a receiver with its
 /// device off, asleep or not paired), so the device is retried later.
-pub(crate) fn find_device_index(t: &mut dyn Transport) -> Result<u8> {
+pub(crate) fn find_device_index(
+    t: &mut dyn Transport,
+    indices: impl Iterator<Item = u8>,
+) -> Result<u8> {
     const PING: u8 = 0x5A;
-    for index in [INDEX_DIRECT, INDEX_RECEIVER_FIRST] {
+    for index in indices {
         match request(t, index, 0x00, 1, &[0, 0, PING])? {
             Reply::Ok(p) if p[0] >= 2 => return Ok(index),
             reply => tracing::debug!(
@@ -206,7 +226,7 @@ pub(crate) fn find_device_index(t: &mut dyn Transport) -> Result<u8> {
         }
     }
     Err(
-        Error::device_io("no HID++ 2.0 device answered at device index 0xFF or 0x01")
+        Error::device_io("no HID++ 2.0 device answered")
             .with_reason(orlum_core::reason::OFFLINE)
             .with_hint(
                 "if this is a receiver, its paired device is off, asleep or out of range; Orlum tries again later",
@@ -227,9 +247,10 @@ pub(crate) struct Features {
     pub battery_level: u8,
     pub battery_voltage: u8,
     pub unified_battery: u8,
-    pub adjustable_dpi: u8,
+    pub adc: u8,
     pub color_led: u8,
     pub rgb_effects: u8,
+    pub per_key: u8,
 }
 
 impl Features {
@@ -241,9 +262,10 @@ impl Features {
             battery_level: get(feature::BATTERY_LEVEL_STATUS)?,
             battery_voltage: get(feature::BATTERY_VOLTAGE)?,
             unified_battery: get(feature::UNIFIED_BATTERY)?,
-            adjustable_dpi: get(feature::ADJUSTABLE_DPI)?,
+            adc: get(ADC_MEASUREMENT)?,
             color_led: get(feature::COLOR_LED_EFFECTS)?,
             rgb_effects: get(feature::RGB_EFFECTS)?,
+            per_key: get(feature::PER_KEY_LIGHTING)?,
         })
     }
 }
@@ -273,6 +295,8 @@ pub(crate) struct Lighting {
     pub feature: LightingFeature,
     pub feature_index: u8,
     pub zones: Vec<LedZone>,
+    /// Software has to take over the lights before its colours show.
+    pub needs_claim: bool,
 }
 
 impl Lighting {
@@ -280,12 +304,31 @@ impl Lighting {
     /// else 0x8071. Zones without a fixed-colour effect are left out.
     pub(crate) fn discover(t: &mut dyn Transport, device: u8, f: Features) -> Result<Option<Self>> {
         if f.color_led != 0 {
-            return discover_8070(t, device, f.color_led).map(Some);
+            let mut lighting = discover_8070(t, device, f.color_led)?;
+            // Keyboards with per-key lights (0x8080) take zone colours as they are, and a
+            // claim alone would stop their keys.
+            lighting.needs_claim = f.per_key == 0;
+            return Ok(Some(lighting));
         }
         if f.rgb_effects != 0 {
             return discover_8071(t, device, f.rgb_effects).map(Some);
         }
         Ok(None)
+    }
+
+    /// Take over the lights (`true`) or give them back to the device (`false`). Volatile.
+    pub(crate) fn claim(&self, t: &mut dyn Transport, device: u8, on: bool) -> Result<()> {
+        let flag = u8::from(on);
+        match self.feature {
+            LightingFeature::ColorLed => {
+                call(t, device, self.feature_index, 8, &[flag, flag]).map(drop)
+            }
+            // [set, who renders (3 = software), flags: effects and stored settings].
+            LightingFeature::RgbEffects => {
+                let params = if on { [1, 3, 5] } else { [1, 0, 0] };
+                call(t, device, self.feature_index, 5, &params).map(drop)
+            }
+        }
     }
 
     /// Set zone `zone` (position in [`Lighting::zones`]) to a fixed colour, volatile.
@@ -353,6 +396,7 @@ fn discover_8070(t: &mut dyn Transport, device: u8, index: u8) -> Result<Lightin
         feature: LightingFeature::ColorLed,
         feature_index: index,
         zones,
+        needs_claim: true,
     })
 }
 
@@ -384,6 +428,7 @@ fn discover_8071(t: &mut dyn Transport, device: u8, index: u8) -> Result<Lightin
         feature: LightingFeature::RgbEffects,
         feature_index: index,
         zones,
+        needs_claim: true,
     })
 }
 
@@ -407,6 +452,43 @@ pub(crate) enum Battery {
     Unified { index: u8, soc: bool },
     /// 0x1000.
     LevelStatus { index: u8 },
+    /// 0x1001, a voltage.
+    Voltage { index: u8 },
+    /// 0x1F20, a voltage.
+    Adc { index: u8 },
+}
+
+/// (millivolts, percent) of a lithium-polymer cell while it discharges.
+const DISCHARGE_CURVE: [(u16, u8); 13] = [
+    (4186, 100),
+    (4067, 90),
+    (3989, 80),
+    (3922, 70),
+    (3859, 60),
+    (3811, 50),
+    (3778, 40),
+    (3751, 30),
+    (3717, 20),
+    (3671, 10),
+    (3646, 5),
+    (3579, 2),
+    (3500, 0),
+];
+
+/// Estimated charge for a battery voltage, between the points of [`DISCHARGE_CURVE`].
+pub(crate) fn percent_from_millivolts(mv: u16) -> u8 {
+    let mut above: Option<(u16, u8)> = None;
+    for (v, percent) in DISCHARGE_CURVE {
+        if mv >= v {
+            let Some((v_high, p_high)) = above else {
+                return percent;
+            };
+            let part = u32::from(mv - v) * u32::from(p_high - percent) / u32::from(v_high - v);
+            return percent.saturating_add(u8::try_from(part).unwrap_or(0));
+        }
+        above = Some((v, percent));
+    }
+    0
 }
 
 /// One battery reading.
@@ -418,8 +500,7 @@ pub(crate) struct BatteryReading {
 }
 
 impl Battery {
-    /// Pick the battery feature (0x1004 before 0x1000). 0x1001 alone gives nothing: there is
-    /// no documented voltage-to-percent curve.
+    /// Pick the battery feature: a real level (0x1004, 0x1000) before a voltage.
     pub(crate) fn detect(t: &mut dyn Transport, device: u8, f: Features) -> Result<Option<Self>> {
         if f.unified_battery != 0 {
             let caps = call(t, device, f.unified_battery, 0, &[])?;
@@ -433,6 +514,14 @@ impl Battery {
                 index: f.battery_level,
             }));
         }
+        if f.battery_voltage != 0 {
+            return Ok(Some(Self::Voltage {
+                index: f.battery_voltage,
+            }));
+        }
+        if f.adc != 0 {
+            return Ok(Some(Self::Adc { index: f.adc }));
+        }
         Ok(None)
     }
 
@@ -440,7 +529,7 @@ impl Battery {
     pub(crate) fn has_level(self) -> bool {
         match self {
             Self::Unified { soc, .. } => soc,
-            Self::LevelStatus { .. } => true,
+            Self::LevelStatus { .. } | Self::Voltage { .. } | Self::Adc { .. } => true,
         }
     }
 
@@ -449,12 +538,23 @@ impl Battery {
     pub(crate) fn read(self, t: &mut dyn Transport, device: u8) -> Result<Option<BatteryReading>> {
         let (index, function) = match self {
             Self::Unified { index, .. } => (index, 1),
-            Self::LevelStatus { index } => (index, 0),
+            Self::LevelStatus { index } | Self::Voltage { index } | Self::Adc { index } => {
+                (index, 0)
+            }
         };
         let Reply::Ok(p) = request(t, device, index, function, &[])? else {
             return Ok(None);
         };
+        let from_voltage = |charging| BatteryReading {
+            level: Some(percent_from_millivolts(u16::from_be_bytes([p[0], p[1]]))),
+            charging,
+        };
         Ok(Some(match self {
+            // [millivolts (BE16), flags: bit 7 charging].
+            Self::Voltage { .. } => from_voltage(p[2] & 0x80 != 0),
+            // [millivolts (BE16), flags: bit 0 headset is on, bit 1 charging].
+            Self::Adc { .. } if p[2] & 0x01 == 0 => return Ok(None),
+            Self::Adc { .. } => from_voltage(p[2] & 0x02 != 0),
             // GetStatus: [soc %, level flags, charging status, external power].
             Self::Unified { soc, .. } => BatteryReading {
                 level: soc.then_some(p[0].min(100)),
@@ -467,16 +567,6 @@ impl Battery {
             },
         }))
     }
-}
-
-/// 0x2201 getSensorDpi for sensor 0; `Ok(None)` on a HID++ error or timeout.
-pub(crate) fn read_dpi(t: &mut dyn Transport, device: u8, index: u8) -> Result<Option<u16>> {
-    let Reply::Ok(p) = request(t, device, index, 2, &[0])? else {
-        return Ok(None);
-    };
-    let dpi = u16::from_be_bytes([p[1], p[2]]);
-    let default = u16::from_be_bytes([p[3], p[4]]);
-    Ok(Some(if dpi == 0 { default } else { dpi }))
 }
 
 /// 0x0005 getDeviceNameCount + getDeviceName chunks.
@@ -559,6 +649,7 @@ mod tests {
                 location: 2,
                 fixed_effect: 1,
             }],
+            needs_claim: false,
         };
         let mut t = RecordingTransport::with_reads([reply(0x01, 0x0B, 3, &[1])]);
         lighting
@@ -663,7 +754,7 @@ mod tests {
             // HID++ 1.0 error from the receiver: unknown device.
             vec![0x10, 0x01, 0x8F, 0x00, 0x1A, 0x08, 0x00],
         ]);
-        let e = find_device_index(&mut t).expect_err("offline");
+        let e = find_device_index(&mut t, device_indices(0xC54D)).expect_err("offline");
         assert_eq!(e.reason(), Some("offline"));
         assert_eq!(
             orlum_core::DeviceStatus::Offline,
@@ -675,10 +766,45 @@ mod tests {
     fn receiver_slot_one_answers() {
         let mut t =
             RecordingTransport::with_reads([Vec::new(), reply(0x01, 0x00, 1, &[4, 2, 0x5A])]);
-        assert_eq!(find_device_index(&mut t).expect("index"), 0x01);
+        let index = find_device_index(&mut t, device_indices(0xC54D)).expect("index");
+        assert_eq!(index, 0x01);
         let w = writes(&t);
         assert_eq!(&w[0][..7], &[0x11, 0xFF, 0x00, 0x1A, 0, 0, 0x5A]);
         assert_eq!(&w[1][..4], &[0x11, 0x01, 0x00, 0x1A]);
+    }
+
+    #[test]
+    fn only_shared_receivers_have_more_slots() {
+        assert_eq!(device_indices(0xC54D).collect::<Vec<_>>(), [0xFF, 1]);
+        assert_eq!(
+            device_indices(0xC548).collect::<Vec<_>>(),
+            [0xFF, 1, 2, 3, 4, 5, 6]
+        );
+    }
+
+    #[test]
+    fn voltage_becomes_a_percentage() {
+        for (mv, percent) in [
+            (4300, 100),
+            (4186, 100),
+            (4067, 90),
+            (4028, 85),
+            (3811, 50),
+            (3500, 0),
+            (3000, 0),
+        ] {
+            assert_eq!(percent_from_millivolts(mv), percent, "{mv} mV");
+        }
+        // 3.811 V, charging.
+        let mut t = RecordingTransport::with_reads([reply(0xFF, 0x05, 0, &[0x0E, 0xE3, 0x80])]);
+        let b = Battery::Voltage { index: 0x05 };
+        let r = b.read(&mut t, 0xFF).expect("read").expect("reading");
+        assert_eq!(r.level, Some(50));
+        assert!(r.charging);
+        // A headset that is switched off has no reading.
+        let mut t = RecordingTransport::with_reads([reply(0xFF, 0x05, 0, &[0, 0, 0])]);
+        let b = Battery::Adc { index: 0x05 };
+        assert_eq!(b.read(&mut t, 0xFF).expect("read"), None);
     }
 
     #[test]
