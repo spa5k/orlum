@@ -79,6 +79,6 @@ public sealed class BoardConnectorsTests
         Assert.False(BoardConnectors.CanRestore(TwoHeaders, new StaticSource(["#ff0000", "#0000ff", "#00ff00", "#00ff00", "#00ff00"])));
         Assert.False(BoardConnectors.CanRestore(TwoHeaders, null));
         Assert.False(BoardConnectors.CanRestore(TwoHeaders, new ExternalSource()));
-        Assert.False(BoardConnectors.CanRestore(TwoHeaders, new UnknownSource("x", JsonDocument.Parse("{}").RootElement)));
+        Assert.False(BoardConnectors.CanRestore(TwoHeaders, new UnknownSource("x", JsonElement.Parse("{}"))));
     }
 }
