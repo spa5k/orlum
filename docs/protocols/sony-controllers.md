@@ -48,8 +48,9 @@ protocol is selected by report id, not by PID. Third-party pads generally clone 
 
 ### DualSense output report (USB, report id `0x02`)
 
-- Transport: HID output report (`hid_write`), interface 0, no explicit usage-page filter needed for
-  detection (the only interface with report id `0x02` output is the extended one).
+- Transport: HID output report (`hid_write`), usage page `0x01`, usage `0x05`. The sources do not
+  agree on the USB interface number, so Orlum looks for the interface that declares output report
+  `0x02`.
 - Report id: `0x02`. Total length 63 bytes in the Linux driver; OpenRGB successfully sends the shorter
   48-byte form (report id + 47-byte common section). Sending the full 63-byte form is safest.
 - Colour byte order: RGB.
@@ -72,7 +73,10 @@ protocol is selected by report id, not by PID. Third-party pads generally clone 
 | 0x2D | 3 | Lightbar colour | R, G, B |
 | 0x2E.. | 15 | Reserved | `0x00` (to total 63) |
 
-Static whole-device colour (lightbar only has one zone):
+Static whole-device colour, as OpenRGB sends it. Orlum follows the kernel driver instead: one report
+with valid flag 2 = `0x02` and lightbar setup `0x02`, then valid flag 1 = `0x04` with the colour, so
+rumble, triggers, audio and the mute LED are left alone.
+
 
 1. Zero-fill the 63-byte report, write report id `0x02`.
 2. Valid flag 1 (`0x55`), valid flag 2 (`0xFF`), lightbar setup `0x02`.
@@ -117,7 +121,8 @@ Sequence for one static colour is the same as USB, plus the CRC step.
 
 ### DualShock 4 output report (USB, report id `0x05`)
 
-- Transport: HID output report, interface 0.
+- Transport: HID output report, usage page `0x01`, usage `0x05`; Orlum looks for the interface that
+  declares output report `0x05`.
 - Report id: `0x05`. Linux sends 32 bytes; OpenRGB sends the 11-byte short form, which is accepted.
 - Colour byte order: RGB.
 - Checksum: none over USB. Keep-alive: not needed.

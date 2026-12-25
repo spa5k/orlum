@@ -173,10 +173,26 @@ A pack needs at least one of `[direct]`, `[[mode]]` or `[[property]]`.
 | `params` | table | no | Override or add variables for this device. |
 | `zones` | array | no | Replaces the pack-level `[[zone]]` list. |
 
-The interface filter has three optional keys, `usage_page`, `usage` and `number` (the USB
-interface number). Each key that is set must match; an empty filter matches any interface of
-the device. The pack opens the first matching interface only. The same `vid`/`pid` and filter
-may appear only once in a pack.
+The interface filter has five optional keys. Each key that is set must match; an empty filter
+matches any interface of the device. The pack opens the first matching interface only. The same
+`vid`/`pid` and filter may appear only once in a pack.
+
+| Key | Matches |
+| --- | --- |
+| `usage_page`, `usage` | The usage of the HID collection. |
+| `number` | The USB interface number (-1 over Bluetooth). |
+| `output_report`, `feature_report` | A report the interface must declare: `{ id = 0x02 }`, or `{ id = 0x00, len = 9 }` to ask for a length too. `id` is 0 for a device without report ids; `len` (2..=4096) counts the id byte. |
+
+Use the report keys when the sources do not agree on the interface, or to leave out a connection
+that needs other packets. The reports are read from what Windows already knows, so nothing is
+sent to find out. An interface whose reports are not known does not match:
+
+```toml
+[interface]                      # a DualSense on USB; over Bluetooth it has report 0x31 instead
+usage_page = 0x0001
+usage = 0x0005
+output_report = { id = 0x02 }
+```
 
 ### Zones
 

@@ -1,0 +1,247 @@
+# ITE 8291 per-key laptop keyboards (048d:6004, 600a, 600b), in Clevo, TongFang and TUXEDO
+# laptops.
+#
+# Protocol facts from OpenRGB Controllers/ClevoKeyboardController/* (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6
+# and the TUXEDO kernel driver tuxedo-drivers src/ite_8291/ite_8291.c (SPDX GPL-2.0+,
+# Copyright TUXEDO Computers GmbH). ite8291r3-ctl (GPL-2.0-only) was used for facts only.
+#
+# Interface: usage page 0xFF03, usage 0x01 (OpenRGB's detector).
+# Report framing: a command is 8 bytes without a report id (ite8291r3-ctl writes wValue
+# 0x0300). OpenRGB and TUXEDO pass the command byte where the report id belongs. On Windows an
+# unnumbered report is a 0 byte and then the 8 bytes, so the filter asks for exactly that: a
+# feature report with id 0 and 9 bytes. A board that declares something else does not match and
+# nothing is sent to it.
+#
+# - init: `08 02 33 00 32 00 00 00` (on, per-key mode 0x33, brightness 0x32 = maximum).
+# - frame, for each row: `16 00 <row>`, then a 65-byte output report: two 0 bytes and the blue,
+#   green and red values of the 21 columns. The controller's row 0 is the bottom key row.
+# - modes: `08 02 <mode> <speed> <brightness> 08 <direction> 00`. 0x0A is the slowest speed. OpenRGB
+#   always sends 0x08 as the colour byte, which means changing colours, so the modes have no
+#   colour setting.
+# Byte 7 of command 0x08 saves to flash when it is 1. It is always 0 here.
+#
+# Boards differ in which LED is under Enter, left Shift and the ISO backslash.
+# Left out: 048d:ce00 (one revision is a four-zone keyboard with another protocol, and a pack
+# cannot see the revision) and 048d:6006 (only ite8291r3-ctl lists it).
+# Expected bytes were computed by hand from ClevoKeyboardController.cpp.
+
+schema = 1
+id = "ite_8291"
+name = "ITE 8291 laptop keyboards"
+vendor = "ITE"
+status = "experimental"
+notes = "docs/protocols/ite-829x.md"
+min_frame_interval_ms = 50
+
+[interface]
+usage_page = 0xff03
+usage = 0x01
+feature_report = { id = 0x00, len = 9 }
+
+[[zone]]
+name = "Keyboard"
+rows = 6
+cols = 21
+
+[[device]]
+name = "ITE 8291 laptop keyboard (6004)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0x6004
+
+[[device]]
+name = "ITE 8291 laptop keyboard (600a)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0x600a
+
+[[device]]
+name = "ITE 8291 laptop keyboard (600b)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0x600b
+
+[direct]
+by_row = true
+
+[[direct.init]]
+write = "feature"
+len = 9
+data = [0x00, 0x08, 0x02, 0x33, 0x00, 0x32, 0x00, 0x00, 0x00]
+
+# Announce the row, then its blue, green and red values. Row 0 is the top row here.
+[[direct.packet]]
+write = "feature"
+len = 9
+data = [0x00, 0x16, 0x00, "5 - row"]
+
+[[direct.packet]]
+len = 65
+data = [0x00, 0x00, "blues:21", "greens:21", "reds:21"]
+
+[[mode]]
+name = "Wave"
+speed = [0, 10]
+brightness = [0, 50]
+directions = ["right", "left", "up", "down"]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x03, "10 - speed", "brightness", 0x08, "direction + 1", 0x00] },
+]
+
+[[mode]]
+name = "Rainbow"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x05, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Breathing"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x02, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Reactive"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x04, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Ripple"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x06, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Marquee"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x09, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Raindrop"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x0a, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Aurora"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x0e, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Spark"
+speed = [0, 10]
+brightness = [0, 50]
+packets = [
+  { write = "feature", len = 9, data = [0x00, 0x08, 0x02, 0x11, "10 - speed", "brightness", 0x08, 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Off"
+packets = [{ write = "feature", len = 9, data = [0x00, 0x08, 0x01] }]
+
+# Escape red, F1 green, F2 blue, F3 #123456, the rest black. The top row is controller row 5.
+[[example]]
+what = "frame"
+colors = ["#ff0000", "#00ff00", "#0000ff", "#123456"]
+expect = [
+  "00 08 02 33 00 32 00 00 00",
+  "00 16 00 05 00 00 00 00 00",
+  "00 00 00 00 ff 56 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 00 34 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 00 00 12 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "00 16 00 04 00 00 00 00 00",
+  "00 00 ..",
+  "00 16 00 03 00 00 00 00 00",
+  "00 00 ..",
+  "00 16 00 02 00 00 00 00 00",
+  "00 00 ..",
+  "00 16 00 01 00 00 00 00 00",
+  "00 00 ..",
+  "00 16 00 00 00 00 00 00 00",
+  "00 00 ..",
+]
+
+[[example]]
+what = "mode"
+mode = "Wave"
+speed = 6
+brightness = 40
+direction = "left"
+expect = ["00 08 02 03 04 28 08 02 00"]
+
+[[example]]
+what = "mode"
+mode = "Rainbow"
+speed = 5
+brightness = 50
+expect = ["00 08 02 05 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Breathing"
+speed = 5
+brightness = 50
+expect = ["00 08 02 02 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Reactive"
+speed = 5
+brightness = 50
+expect = ["00 08 02 04 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Ripple"
+speed = 5
+brightness = 50
+expect = ["00 08 02 06 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Marquee"
+speed = 5
+brightness = 50
+expect = ["00 08 02 09 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Raindrop"
+speed = 5
+brightness = 50
+expect = ["00 08 02 0a 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Aurora"
+speed = 5
+brightness = 50
+expect = ["00 08 02 0e 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Spark"
+speed = 5
+brightness = 50
+expect = ["00 08 02 11 05 32 08 00 00"]
+
+[[example]]
+what = "mode"
+mode = "Off"
+expect = ["00 08 01 00 00 00 00 00 00"]

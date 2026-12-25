@@ -1,0 +1,114 @@
+# Sony DualSense and DualSense Edge over USB: light bar and battery.
+#
+# Protocol facts from Linux drivers/hid/hid-playstation.c (SPDX GPL-2.0-or-later, Copyright
+# Sony Interactive Entertainment), SDL src/joystick/hidapi/SDL_hidapi_ps5.c (zlib; facts only)
+# and OpenRGB Controllers/SonyGamepadController/SonyDualSenseController/* and
+# SonyGamepadControllerDetect.cpp (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6.
+#
+# Interface: Generic Desktop / Game Pad. The sources do not agree on the USB interface number,
+# so the filter asks for what the protocol needs instead: an interface that declares output
+# report 0x02. Over Bluetooth the controller has output report 0x31 (with a CRC-32), so a
+# controller on Bluetooth does not match and nothing is sent to it.
+#
+# Output report 0x02, 48 bytes (report id and the 47-byte common block, as OpenRGB sends it):
+# - init, dualsense_reset_leds() in the kernel: valid_flag2 (byte 39) = 0x02, lightbar_setup
+#   (byte 42) = 0x02.
+# - frame: valid_flag1 (byte 2) = 0x04, light bar only, and R G B in bytes 45 to 47. The flags
+#   for rumble, triggers, audio and the mute LED stay 0. OpenRGB sets all of them (0x0F, 0x55),
+#   which stops rumble in a running game; this pack follows the kernel.
+# Battery: input report 0x01, byte 53 (status 0): low nibble is the level in tenths, high
+# nibble 1 while charging. The kernel shows level * 10 + 5, at most 100.
+#
+# Left out: the five player LEDs (the console or the game sets them).
+# Volatile: no source has a save command. Expected bytes were computed by hand from the struct
+# in hid-playstation.c.
+
+schema = 1
+id = "sony_dualsense"
+name = "Sony DualSense (USB)"
+vendor = "Sony"
+status = "experimental"
+notes = "docs/protocols/sony-controllers.md"
+
+[interface]
+usage_page = 0x0001
+usage = 0x0005
+output_report = { id = 0x02 }
+
+[[zone]]
+name = "Lightbar"
+leds = 1
+
+[[device]]
+name = "Sony DualSense"
+kind = "other"
+vid = 0x054c
+pid = 0x0ce6
+
+[[device]]
+name = "Sony DualSense Edge"
+kind = "other"
+vid = 0x054c
+pid = 0x0df2
+
+[direct]
+order = "rgb"
+
+# dualsense_reset_leds in the kernel driver: take over the light bar. Rumble and audio are untouched.
+[[direct.init]]
+len = 48
+data = [
+  0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x02,
+]
+
+# Lightbar colour only: valid_flag0 = 0x00, valid_flag1 = 0x04, RGB at bytes 45..47.
+[[direct.packet]]
+len = 48
+data = [
+  0x02, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, "colors",
+]
+
+# Battery, from the input report the controller sends all the time while it is on USB.
+[[property]]
+id = "battery.level"
+label = "Battery"
+unit = "percent"
+reply = { read = "input", len = 64, timeout_ms = 250, match = [[0, 0x01]], skip = 4 }
+value = { offset = 53, mask = 0x0f, mul = 10, add = 5, min = 0, max = 100 }
+
+[[property]]
+id = "battery.charging"
+label = "Charging"
+type = "bool"
+reply = { read = "input", len = 64, timeout_ms = 250, match = [[0, 0x01]], skip = 4 }
+value = { offset = 53, mask = 0xf0, shift = 4 }
+true_values = [1]
+
+# Direct frame on DualSense: init clears startup lightbar state, then lightbar set to #ff8000.
+[[example]]
+device = 0
+what = "frame"
+colors = ["#ff8000"]
+expect = [
+  "02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 ..",
+  "02 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff 80 00",
+]
+
+# Direct frame on DualSense Edge: #123456.
+[[example]]
+device = 1
+what = "frame"
+colors = ["#123456"]
+expect = [
+  "02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 02 ..",
+  "02 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 12 34 56",
+]

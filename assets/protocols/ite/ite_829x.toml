@@ -1,0 +1,295 @@
+# ITE 829x per-key laptop keyboard (048d:8910), in Clevo and TUXEDO laptops.
+#
+# Protocol facts from OpenRGB Controllers/ClevoKeyboardController/* (all SPDX GPL-2.0-or-later)
+# @ fbe93df29f3362c0b9b787700989ee6106deb1b6
+# and the TUXEDO kernel driver tuxedo-drivers src/ite_829x/ite_829x.c (SPDX GPL-2.0+,
+# Copyright TUXEDO Computers GmbH).
+#
+# Interface: usage page 0xFF89, usage 0xCC (OpenRGB's detector).
+# Every command is a 6-byte feature report `cc <command> d0 d1 d2 d3`:
+# - frame: `cc 09 0a 00 00 00` (brightness, speed), then `cc 01 <id> R G B` for each of the
+#   120 LEDs, id = row << 5 | column. OpenRGB sends the brightness with every frame too. 121
+#   reports take a while, so frames are 250 ms apart.
+# - modes: `cc 00 <animation>`, the colour slots 0x15 (wave), 0x16 (snake), 0x17 (scan),
+#   `cc 0a aa R G B` (breathing) and `cc 0b aa R G B` (flashing), then `cc 09 <brightness>
+#   <speed>`, as in OpenRGB's SetEffect829x().
+#
+# Never sent: command 0x20, which saves to the BIOS.
+# Expected bytes were computed by hand from ClevoKeyboardController.cpp.
+
+schema = 1
+id = "ite_829x"
+name = "ITE 829x laptop keyboards"
+vendor = "ITE"
+status = "experimental"
+notes = "docs/protocols/ite-829x.md"
+min_frame_interval_ms = 250
+
+[interface]
+usage_page = 0xff89
+usage = 0xcc
+
+[[zone]]
+name = "Keyboard"
+rows = 6
+cols = 20
+wire = ["0..=19", "32..=51", "64..=83", "96..=115", "128..=147", "160..=179"]
+
+[[device]]
+name = "ITE 829x laptop keyboard (8910)"
+kind = "keyboard"
+vid = 0x048d
+pid = 0x8910
+
+[direct]
+order = "rgb"
+chunk = 1
+first_chunk = 1
+entry = ["wire", "r", "g", "b"]
+
+# The first LED of every frame, after brightness 0x0A (the maximum) and speed 0.
+[[direct.first_packet]]
+write = "feature"
+len = 6
+data = [0xcc, 0x09, 0x0a, 0x00, 0x00, 0x00]
+
+[[direct.first_packet]]
+write = "feature"
+len = 6
+data = [0xcc, 0x01, "entries"]
+
+# Set one LED colour: [0xCC, 0x01, led_id, R, G, B].
+[[direct.packet]]
+write = "feature"
+len = 6
+data = [0xcc, 0x01, "entries"]
+
+# Volatile hardware modes (command 0x20 BIOS save is never used).
+[[mode]]
+name = "Spectrum Cycle"
+speed = [0, 10]
+brightness = [0, 10]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x00, 0x02, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Wave"
+colors = 1
+speed = [0, 10]
+brightness = [0, 10]
+directions = ["up", "down", "left", "right"]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x00, 0x04, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x15, "0xa5 + direction", "c0.r", "c0.g", "c0.b"] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Rainbow Wave"
+speed = [0, 10]
+brightness = [0, 10]
+directions = ["up", "down", "left", "right"]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x00, 0x04, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x15, "0x75 + direction", 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Breathing"
+colors = 1
+speed = [0, 10]
+brightness = [0, 10]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x0a, 0xaa, "c0.r", "c0.g", "c0.b"] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Flashing"
+colors = 1
+speed = [0, 10]
+brightness = [0, 10]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x0b, 0xaa, "c0.r", "c0.g", "c0.b"] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Random"
+speed = [0, 10]
+brightness = [0, 10]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x00, 0x09, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Scan"
+colors = 2
+speed = [0, 10]
+brightness = [0, 10]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x00, 0x0a, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x17, 0xa1, "c0.r", "c0.g", "c0.b"] },
+  { write = "feature", len = 6, data = [0xcc, 0x17, 0xa2, "c1.r", "c1.g", "c1.b"] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Snake"
+colors = 1
+speed = [0, 10]
+brightness = [0, 10]
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x00, 0x0b, 0x00, 0x00, 0x00] },
+  { write = "feature", len = 6, data = [0xcc, 0x16, 0xa1, "c0.r", "c0.g", "c0.b"] },
+  { write = "feature", len = 6, data = [0xcc, 0x09, "brightness", "speed", 0x00, 0x00] },
+]
+
+[[mode]]
+name = "Off"
+packets = [
+  { write = "feature", len = 6, data = [0xcc, 0x09, 0x00, 0x00, 0x00, 0x00] },
+]
+
+# Direct frame: brightness + 120 LED writes; row 0 col 0 (#ff8000), row 0 col 1 (#123456), row 1 col 0 (#00ff00, wire 0x20).
+[[example]]
+what = "frame"
+colors = [
+  "#ff8000", "#123456", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000", "#000000",
+  "#00ff00",
+]
+expect = [
+  "cc 09 0a 00 00 00",
+  "cc 01 00 ff 80 00", "cc 01 01 12 34 56", "cc 01 02 00 00 00", "cc 01 03 00 00 00",
+  "cc 01 04 00 00 00", "cc 01 05 00 00 00", "cc 01 06 00 00 00", "cc 01 07 00 00 00",
+  "cc 01 08 00 00 00", "cc 01 09 00 00 00", "cc 01 0a 00 00 00", "cc 01 0b 00 00 00",
+  "cc 01 0c 00 00 00", "cc 01 0d 00 00 00", "cc 01 0e 00 00 00", "cc 01 0f 00 00 00",
+  "cc 01 10 00 00 00", "cc 01 11 00 00 00", "cc 01 12 00 00 00", "cc 01 13 00 00 00",
+  "cc 01 20 00 ff 00", "cc 01 21 00 00 00", "cc 01 22 00 00 00", "cc 01 23 00 00 00",
+  "cc 01 24 00 00 00", "cc 01 25 00 00 00", "cc 01 26 00 00 00", "cc 01 27 00 00 00",
+  "cc 01 28 00 00 00", "cc 01 29 00 00 00", "cc 01 2a 00 00 00", "cc 01 2b 00 00 00",
+  "cc 01 2c 00 00 00", "cc 01 2d 00 00 00", "cc 01 2e 00 00 00", "cc 01 2f 00 00 00",
+  "cc 01 30 00 00 00", "cc 01 31 00 00 00", "cc 01 32 00 00 00", "cc 01 33 00 00 00",
+  "cc 01 40 00 00 00", "cc 01 41 00 00 00", "cc 01 42 00 00 00", "cc 01 43 00 00 00",
+  "cc 01 44 00 00 00", "cc 01 45 00 00 00", "cc 01 46 00 00 00", "cc 01 47 00 00 00",
+  "cc 01 48 00 00 00", "cc 01 49 00 00 00", "cc 01 4a 00 00 00", "cc 01 4b 00 00 00",
+  "cc 01 4c 00 00 00", "cc 01 4d 00 00 00", "cc 01 4e 00 00 00", "cc 01 4f 00 00 00",
+  "cc 01 50 00 00 00", "cc 01 51 00 00 00", "cc 01 52 00 00 00", "cc 01 53 00 00 00",
+  "cc 01 60 00 00 00", "cc 01 61 00 00 00", "cc 01 62 00 00 00", "cc 01 63 00 00 00",
+  "cc 01 64 00 00 00", "cc 01 65 00 00 00", "cc 01 66 00 00 00", "cc 01 67 00 00 00",
+  "cc 01 68 00 00 00", "cc 01 69 00 00 00", "cc 01 6a 00 00 00", "cc 01 6b 00 00 00",
+  "cc 01 6c 00 00 00", "cc 01 6d 00 00 00", "cc 01 6e 00 00 00", "cc 01 6f 00 00 00",
+  "cc 01 70 00 00 00", "cc 01 71 00 00 00", "cc 01 72 00 00 00", "cc 01 73 00 00 00",
+  "cc 01 80 00 00 00", "cc 01 81 00 00 00", "cc 01 82 00 00 00", "cc 01 83 00 00 00",
+  "cc 01 84 00 00 00", "cc 01 85 00 00 00", "cc 01 86 00 00 00", "cc 01 87 00 00 00",
+  "cc 01 88 00 00 00", "cc 01 89 00 00 00", "cc 01 8a 00 00 00", "cc 01 8b 00 00 00",
+  "cc 01 8c 00 00 00", "cc 01 8d 00 00 00", "cc 01 8e 00 00 00", "cc 01 8f 00 00 00",
+  "cc 01 90 00 00 00", "cc 01 91 00 00 00", "cc 01 92 00 00 00", "cc 01 93 00 00 00",
+  "cc 01 a0 00 00 00", "cc 01 a1 00 00 00", "cc 01 a2 00 00 00", "cc 01 a3 00 00 00",
+  "cc 01 a4 00 00 00", "cc 01 a5 00 00 00", "cc 01 a6 00 00 00", "cc 01 a7 00 00 00",
+  "cc 01 a8 00 00 00", "cc 01 a9 00 00 00", "cc 01 aa 00 00 00", "cc 01 ab 00 00 00",
+  "cc 01 ac 00 00 00", "cc 01 ad 00 00 00", "cc 01 ae 00 00 00", "cc 01 af 00 00 00",
+  "cc 01 b0 00 00 00", "cc 01 b1 00 00 00", "cc 01 b2 00 00 00", "cc 01 b3 00 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Spectrum Cycle"
+speed = 5
+brightness = 8
+expect = [
+  "cc 00 02 00 00 00",
+  "cc 09 08 05 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Wave"
+colors = ["#ff8000"]
+speed = 4
+brightness = 10
+direction = "left"
+expect = [
+  "cc 00 04 00 00 00",
+  "cc 15 a7 ff 80 00",
+  "cc 09 0a 04 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Rainbow Wave"
+speed = 6
+brightness = 9
+direction = "right"
+expect = [
+  "cc 00 04 00 00 00",
+  "cc 15 78 00 00 00",
+  "cc 09 09 06 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Breathing"
+colors = ["#00aaff"]
+speed = 3
+brightness = 7
+expect = [
+  "cc 0a aa 00 aa ff",
+  "cc 09 07 03 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Flashing"
+colors = ["#ff00ff"]
+speed = 2
+brightness = 10
+expect = [
+  "cc 0b aa ff 00 ff",
+  "cc 09 0a 02 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Random"
+speed = 7
+brightness = 6
+expect = [
+  "cc 00 09 00 00 00",
+  "cc 09 06 07 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Scan"
+colors = ["#ff0000", "#0000ff"]
+speed = 5
+brightness = 10
+expect = [
+  "cc 00 0a 00 00 00",
+  "cc 17 a1 ff 00 00",
+  "cc 17 a2 00 00 ff",
+  "cc 09 0a 05 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Snake"
+colors = ["#00ff00"]
+speed = 8
+brightness = 10
+expect = [
+  "cc 00 0b 00 00 00",
+  "cc 16 a1 00 ff 00",
+  "cc 09 0a 08 00 00",
+]
+
+[[example]]
+what = "mode"
+mode = "Off"
+expect = ["cc 09 00 00 00 00"]

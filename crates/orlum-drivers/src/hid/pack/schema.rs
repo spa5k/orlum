@@ -72,6 +72,23 @@ pub struct InterfaceDef {
     pub usage: Option<u16>,
     #[serde(default)]
     pub number: Option<i32>,
+    /// The interface must declare this output report.
+    #[serde(default)]
+    pub output_report: Option<ReportDef>,
+    /// The interface must declare this feature report.
+    #[serde(default)]
+    pub feature_report: Option<ReportDef>,
+}
+
+/// A report an interface must declare to pass the filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReportDef {
+    /// Report id; 0 for a device without report ids.
+    pub id: u8,
+    /// Length including the id byte. Any length when not set.
+    #[serde(default)]
+    pub len: Option<usize>,
 }
 
 /// `[[device]]`.

@@ -1049,13 +1049,17 @@ gaps, with no further questions. These decisions were made by the manager of the
     sources disagree on whether a packet saves.
   - Razer Seiren V3 Mini: no lighting to support. The owner confirmed it has only the red/green mute LED, matching `docs/protocols/razer.md`; no capture needed.
   - Written as packs but held back after the author's own review found claims the sources do
-    not support (branch `t3/protocol-packs-round3`, not merged): Sony DualSense and DualShock 4
-    over USB (HID interface filter unconfirmed, one invented init packet), ITE 8291 and the
-    Clevo light bar (8 or 9 byte report framing unconfirmed), ITE 829x (an init packet no
-    source sends), Lenovo Legion Go (the colour command is a profile write), Legion legacy
-    per-key (LED ids of all layouts merged), Alienware AW410K / AW510K (a mode sent without its
-    commit) and the Fifine microphones (the command byte is the firmware-update trigger on the
-    chip vendor's stock firmware). Each needs a capture or a second source before it ships.
+    not support. Checked again on 2026-12-25, and most now ship with the doubtful parts removed
+    (task 2.8): Sony DualSense and DualShock 4 over USB, ITE 829x, ITE 8291, the ITE and Clevo
+    light bars, and Alienware AW410K / AW510K (per-key colours, no hardware modes). Where the
+    sources left the interface or the report length open, the pack asks for the report the
+    protocol needs (`output_report` / `feature_report` in the interface filter), so a device
+    that is different is not opened.
+  - Still held back, each for a reason a filter cannot solve: Lenovo Legion Go (the colour
+    command is a profile write), Legion legacy per-key (the keyboard has to be asked for its
+    layout, which needs a code driver), the Fifine microphones and the BM88 Pro (the command
+    byte is the firmware-update trigger on the chip vendor's stock firmware) and the ITE 8297
+    light bar (`048d:8297` is also the lighting controller of Gigabyte boards).
   - Not packable: Alienware AW-ELC zones, Lenovo Spectrum keyboards, Legion tower boards,
     AW3423DWF, and Bluetooth Sony controllers (CRC-32).
   - SteelSeries Apex Pro TKL, Apex 9 TKL and Apex 9 Mini: need a firmware-version probe.

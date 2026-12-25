@@ -78,14 +78,17 @@ appears in any source used here — MSI laptops in OpenRGB use SteelSeries/other
 - Transport: two channel types combined.
   - **Control**: HID class **feature report** (SET_REPORT, bmRequestType `0x21`, bRequest `0x09`,
     wValue `0x0300`, wIndex = interface 1), **8 bytes**, no report id.
+    Windows shows an unnumbered report with a leading `0x00`, so 9 bytes in all; the packs open an
+    interface only when it declares exactly that.
   - **Data**: plain **interrupt OUT writes** of **65 bytes** (64 data bytes + hidapi/report-id leading
     byte `0x00` when using hidapi; ite8291r3-ctl writes 65 raw bytes of which byte 0 is `0x00`).
 - Usage page: `0xFF03`, usage `0x01` (OpenRGB detection for PID `0x600B`); interface 1 carries the
   lighting HID collection.
 - Colour byte order in row data: **B, G, R per key** (reversed RGB).
 - Checksum: none. Keep-alive: none.
-- Matrix: 6 rows × 21 columns. Row data layout: byte 0 `0x00`, bytes 1–21 blue, 22–42 green, 43–63 red
-  (one byte per column, 21 columns), byte 64 `0x00`.
+- Matrix: 6 rows × 21 columns. Row data layout: bytes 0 and 1 `0x00`, bytes 2–22 blue, 23–43
+  green, 44–64 red (one byte per column, 21 columns), counted in the 65-byte write. Row 0 is the
+  bottom key row.
 
 Control packet layout (8 bytes):
 
@@ -157,6 +160,9 @@ the user colour for breathing/blink. Direct per-key colour is simply a stream of
 (cleared with `0x20 0x00`). Orlum must never send `0x20`. Everything else is volatile.
 
 ### ITE 8297 lightbar (`048d:8297`)
+
+Orlum has no pack for it: `048d:8297` is also the lighting controller of Gigabyte boards
+([gigabyte.md](gigabyte.md)), and nothing tells the two apart without sending something.
 
 - Transport: HID **feature report**, 64 bytes, no meaningful report id (Linux writes byte 0 = `0xCC` as
   report id).
