@@ -108,7 +108,6 @@ daemon, which sends it again after a reconnect.
 | `0x2205` Pointer speed | 0 / 1 `[speed (BE16)]`, 256 = 100 % | `pointer.speed` |
 | `0x1B0C` Analog buttons | 2 / 1 `[button, press depth, rapid trigger, haptics]`, levels in bits 2-7 | `buttons.<n>.actuation`, `.rapid_trigger`, `.haptics` |
 | `0x8300` Sidetone | 0 / 1 `[level]` | `audio.sidetone_level` |
-| `0x8310` Equalizer | 2 / 3 `[2, band 1, band 2, ...]`, dB | `audio.eq.band<n>` |
 | `0x1F20` version 2 | 1 / 2 `[minutes]` | `power.auto_off_minutes` |
 | `0x8040` Brightness | 1 / 2 `[level (BE16)]`, 3 / 4 on and off | `lighting.brightness` |
 | `0x1982` Backlight | 0 / 1 | `lighting.backlight_mode`, `lighting.brightness` |
@@ -120,7 +119,7 @@ and then ignore it. After such a write the driver reads the value back; if the m
 the write fails with a hint to set `pointer.settings_source` to `software`. While the source is
 `device`, kept speeds and rates are not sent.
 
-Not done: `0x8090` mode status and `0x80E0` (jump assist), for which no open source was found;
+Not done: the equalizer (`0x8310`; the owner does not want it for now), `0x8090` mode status and `0x80E0` (jump assist), for which no open source was found;
 button remapping; the onboard profiles themselves.
 
 ## Sequences the driver uses
