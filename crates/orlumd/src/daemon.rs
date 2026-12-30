@@ -17,8 +17,12 @@ use orlum_engine::{Engine, EngineOptions, HostMode};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
+#[cfg(windows)]
 use crate::security::SecurityAttrs;
+#[cfg(windows)]
 use crate::server::{self, PipeListener};
+#[cfg(unix)]
+use crate::unix_server::{self, SocketListener};
 
 /// Bound for on-exit behavior, provider flush and device close.
 pub const SHUTDOWN_DEADLINE: Duration = Duration::from_secs(3);
@@ -115,6 +119,14 @@ impl Daemon {
         reason = "public API: being async keeps callers inside the tokio runtime that the accept loop and engine spawn onto"
     )]
     pub async fn start(opts: DaemonOptions) -> Result<Self> {
+        // Off Windows the daemon always runs as its user (add-macos-app D1).
+        #[cfg(not(windows))]
+        if opts.mode == DaemonMode::Service {
+            return Err(Error::unsupported(
+                "the service mode exists only on Windows",
+            )
+            .with_hint("run the daemon with `orlumd run`, or install the launchd agent with `orlumd install`"));
+        }
         let instance = resolve_instance(opts.instance.as_deref())?;
         let paths = match &opts.data_root {
             Some(root) => Paths::from_root(root.clone()),
@@ -133,9 +145,15 @@ impl Daemon {
                 .log_level
                 .clone()
                 .or_else(|| (!env_set).then(|| config.daemon.log_level.clone()));
+            #[cfg(windows)]
+            let console = opts.mode == DaemonMode::Run;
+            // Under launchd stderr is `launchd.log`, which nothing rotates: log to files only.
+            #[cfg(not(windows))]
+            let console = opts.mode == DaemonMode::Run
+                && std::env::var_os("ORLUM_AGENT").is_none_or(|v| v.is_empty());
             Some(logging::init(LogOptions {
                 app: "orlumd",
-                console: opts.mode == DaemonMode::Run,
+                console,
                 file: true,
                 logs_dir: Some(paths.logs_dir()),
                 level,
@@ -144,7 +162,11 @@ impl Daemon {
             None
         };
 
+        #[cfg(windows)]
         let pipe_name = orlum_client::pipe_name::pipe_name(instance.as_deref());
+        // The socket path (design D3); it does not follow the data root.
+        #[cfg(unix)]
+        let pipe_name = orlum_client::pipe_name::endpoint(instance.as_deref())?;
         tracing::info!(
             version = orlum_core::version::VERSION_STRING.as_str(),
             pid = std::process::id(),
@@ -191,11 +213,16 @@ impl Daemon {
             .map_err(|e| describe_conflict(e, instance.as_deref(), &pipe_name))?;
 
         // 3. First pipe instance (squatting check). The guard is released on error by drop.
+        #[cfg(windows)]
         let security = match opts.mode {
             DaemonMode::Service => SecurityAttrs::service_pipe()?,
             DaemonMode::Run => SecurityAttrs::run_mode_pipe()?,
         };
+        #[cfg(windows)]
         let (listener, first) = PipeListener::bind(&pipe_name, security)?;
+        // 3. The socket (stale-socket handling, design D4). Released on error by drop.
+        #[cfg(unix)]
+        let listener = SocketListener::bind(std::path::Path::new(&pipe_name))?;
 
         // 4. Engine (no I/O until `start`), accept loop, then scan.
         let (effects, effect_warnings) = orlum_engine::effect_host::host_from_config(&config);
@@ -233,9 +260,17 @@ impl Daemon {
             ProfilesHandler::new(Arc::clone(&engine), ProfileStore::new(paths.profiles_dir()));
 
         let (stop_tx, stop_rx) = watch::channel(false);
+        #[cfg(windows)]
         let accept = tokio::spawn(server::accept_loop(
             listener,
             first,
+            Arc::clone(&engine),
+            handler,
+            stop_rx,
+        ));
+        #[cfg(unix)]
+        let accept = tokio::spawn(unix_server::accept_loop(
+            listener,
             Arc::clone(&engine),
             handler,
             stop_rx,
@@ -344,6 +379,7 @@ fn resolve_instance(flag: Option<&str>) -> Result<Option<String>> {
 }
 
 /// Make an ownership conflict name its holder: the running service, or a daemon on our pipe.
+#[cfg(windows)]
 fn describe_conflict(e: Error, instance: Option<&str>, pipe_name: &str) -> Error {
     if e.code() != ErrorCode::OwnershipConflict {
         return e;
@@ -361,6 +397,27 @@ fn describe_conflict(e: Error, instance: Option<&str>, pipe_name: &str) -> Error
             "an Orlum daemon is already running (pid {pid}) on {pipe_name}"
         ))
         .with_hint("stop that daemon first (Ctrl+C in its console)");
+    }
+    Error::ownership_conflict("another Orlum process owns the hardware")
+        .with_hint("stop the other Orlum process (for example `orlum --standalone watch`) first")
+}
+
+/// Make an ownership conflict name its holder: a daemon on our socket, or another process.
+#[cfg(unix)]
+fn describe_conflict(e: Error, instance: Option<&str>, socket: &str) -> Error {
+    if e.code() != ErrorCode::OwnershipConflict {
+        return e;
+    }
+    if unix_server::socket_in_use(std::path::Path::new(socket)) {
+        let hint = if instance.is_none() && cfg!(target_os = "macos") {
+            "stop it with `orlumd stop` (the launchd agent) or Ctrl+C in its terminal"
+        } else {
+            "stop that daemon first (Ctrl+C in its terminal)"
+        };
+        return Error::ownership_conflict(format!(
+            "an Orlum daemon is already running on {socket}"
+        ))
+        .with_hint(hint);
     }
     Error::ownership_conflict("another Orlum process owns the hardware")
         .with_hint("stop the other Orlum process (for example `orlum --standalone watch`) first")

@@ -8,6 +8,16 @@ Wire contract between `orlumd` and all clients (CLI, MCP, native UIs).
 - Created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and `PIPE_REJECT_REMOTE_CLIENTS`.
 - **DACL:** Service mode grants `SYSTEM` and `Administrators` full access and `Interactive Users` (`S-1-5-4`) read/write (without `FILE_CREATE_PIPE_INSTANCE`). Foreground `run` mode is owner-only.
 - **Client trust check:** Before sending any bytes, clients verify via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Orlum` service PID) or the same user; otherwise they fail locally with `permission_denied` / `untrusted_server`.
+- **Hardware ownership (Windows):** the process that drives hardware holds the named mutex `Global\Orlum.HardwareOwner` (`-<instance>` appended for an instance).
+
+On macOS the daemon is a per-user launchd agent and the transport is a Unix domain socket. Framing, handshake, methods, notifications and limits (64 connections) are the same as on the pipe.
+
+- **Unix domain socket (macOS):** `~/Library/Application Support/Orlum/orlum.sock` (or `orlum-<instance>.sock` when `ORLUM_INSTANCE` is set). The folder is `0700`, the socket `0600`. The path does not follow `ORLUM_HOME`. A path longer than the 103 bytes `sun_path` allows fails with `usage`.
+- **Binding:** a socket file with a live server makes the daemon fail with `permission_denied` / `pipe_name_taken`; a socket nobody listens on is stale and removed. The daemon removes its socket when it stops.
+- **Peer check (server):** the daemon closes any connection whose peer user id is not its own.
+- **Client trust check (macOS):** before sending any bytes, clients check that the server's user id is their own or `0` (root); otherwise they fail locally with `permission_denied` / `untrusted_server`.
+- **Hardware ownership (macOS):** an exclusive lock on `orlum.lock` (or `orlum-<instance>.lock`) next to the socket. The file stays; the lock ends with the process.
+- **Privilege (macOS):** the daemon runs as `orlumd run` for its one user, so every client counts as elevated: `devices.resize_zone`, `drivers.set` and `packs.*` never fail with `not_elevated`.
 
 ## Framing
 
@@ -116,7 +126,7 @@ Calling a contract method whose capability is not advertised fails with `-32006`
 }
 ```
 
-`mode` is `service | run | standalone`; `scan` is `running | complete`; all timestamps are RFC 3339 UTC strings.
+`mode` is `service | run | standalone` (on macOS always `run` or `standalone`: the launchd agent runs `orlumd run`); `scan` is `running | complete`; all timestamps are RFC 3339 UTC strings.
 
 ## Zone resize (`devices.resize_zone`)
 

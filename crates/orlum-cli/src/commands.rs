@@ -32,6 +32,7 @@ enum FixMode {
     ManualOnly,
 }
 
+#[cfg(windows)]
 const FIX_MODE: FixMode = FixMode::ManualOnly;
 
 /// Exact manual steps to turn off Windows Dynamic Lighting for the current user.
@@ -565,6 +566,14 @@ async fn effect_run(
     interrupt().await.map_err(interrupt_error)
 }
 
+/// Hint of the `keepalive_required` warning: run the daemon, which keeps writing.
+#[cfg(windows)]
+const KEEPALIVE_HINT: &str = "Run the Orlum daemon (`orlumd install` from an elevated prompt, or `orlumd run`) to keep it lit.";
+/// Hint of the `keepalive_required` warning: on macOS `orlumd install` needs no elevation.
+#[cfg(not(windows))]
+const KEEPALIVE_HINT: &str =
+    "Run the Orlum daemon (`orlumd install`, or `orlumd run`) to keep it lit.";
+
 /// Print a mutation result and apply the contract exit rule.
 pub(crate) fn mutation_exit(
     result: &MutationResult,
@@ -611,10 +620,7 @@ pub(crate) fn mutation_exit(
                             d.id,
                             interval.as_millis()
                         ),
-                        hint: Some(
-                            "Run the Orlum daemon (`orlumd install` from an elevated prompt, or `orlumd run`) to keep it lit."
-                                .to_owned(),
-                        ),
+                        hint: Some(KEEPALIVE_HINT.to_owned()),
                     });
                 }
             }
@@ -739,6 +745,7 @@ fn event_names(events: Option<Vec<String>>) -> Result<Option<Vec<String>>> {
 }
 
 /// `fix dynamic-lighting`: runs in the user's own context, needs no daemon, never prompts.
+#[cfg(windows)]
 fn fix_dynamic_lighting(yes: bool) -> Result<()> {
     if !yes {
         return Err(
@@ -753,6 +760,14 @@ fn fix_dynamic_lighting(yes: bool) -> Result<()> {
         )
         .with_hint(DYNAMIC_LIGHTING_MANUAL_STEPS)),
     }
+}
+
+/// `fix dynamic-lighting` off Windows: the setting does not exist here (add-macos-app D12).
+#[cfg(not(windows))]
+fn fix_dynamic_lighting(_yes: bool) -> Result<()> {
+    Err(Error::unsupported(
+        "Windows Dynamic Lighting exists only on Windows; there is nothing to turn off on this system",
+    ))
 }
 
 /// `orlum mcp [--standalone]`: serve MCP on stdio until stdin closes. Stdout carries only

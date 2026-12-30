@@ -490,6 +490,26 @@ fn restricted_key_folder_has_no_users_entry() {
     keystore::create_private_dir(&path, true).unwrap();
 }
 
+/// macOS and Linux: only the user can open the key folder and read the key files (D11).
+#[cfg(unix)]
+#[test]
+fn key_folder_and_files_are_private_to_the_user() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new("mode");
+    let store = dir.store();
+    store.save(&sample("192.168.1.20")).unwrap();
+    let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(store.dir()), 0o700);
+    assert_eq!(mode(&store.dir().join("aabbccfffe000002.toml")), 0o600);
+    // Rewriting the key keeps the file private.
+    assert!(
+        store
+            .update_host("aabbccfffe000002", "192.168.1.21")
+            .unwrap()
+    );
+    assert_eq!(mode(&store.dir().join("aabbccfffe000002.toml")), 0o600);
+}
+
 #[test]
 fn nothing_prints_a_key() {
     let dir = TempDir::new("redact");

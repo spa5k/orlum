@@ -2,18 +2,28 @@
 //! `HidTransport`: the driver [`Transport`] over a hidapi device, plus open-failure
 //! classification (design D5).
 //!
-//! HID I/O is Windows-only. Elsewhere [`open_interface`] fails with `unsupported` and a
-//! [`HidTransport`] can never exist, so drivers need no per-OS open code.
+//! HID I/O exists on Windows and macOS (`transport_macos.rs`). Elsewhere [`open_interface`]
+//! fails with `unsupported` and a [`HidTransport`] can never exist, so drivers need no per-OS
+//! open code.
 
 #[cfg(windows)]
 use std::ffi::CString;
+#[cfg(not(target_os = "macos"))]
 use std::time::Duration;
 
 #[cfg(windows)]
 use hidapi::{HidDevice, HidError};
+#[cfg(not(target_os = "macos"))]
 use orlum_core::{Error, Result};
 
+#[cfg(not(target_os = "macos"))]
 use crate::transport::Transport;
+
+#[cfg(target_os = "macos")]
+#[path = "transport_macos.rs"]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::{HidTransport, open_interface};
 
 #[cfg(windows)]
 const ERROR_FILE_NOT_FOUND: i32 = 2;
@@ -91,7 +101,7 @@ pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
 }
 
 /// Open the HID interface at `path` read/write: HID devices are not supported on this OS.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn open_interface(path: &str, what: &str) -> Result<HidTransport> {
     let _ = path;
     Err(
@@ -107,12 +117,12 @@ pub struct HidTransport {
 }
 
 /// [`Transport`] over one opened HID interface; uninhabited on this OS.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub struct HidTransport {
     never: std::convert::Infallible,
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl HidTransport {
     /// Raw report descriptor.
     pub fn report_descriptor(&self) -> Result<Vec<u8>> {
@@ -121,14 +131,14 @@ impl HidTransport {
 }
 
 // Drivers drop the transport explicitly to close the device early, as on Windows.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Drop for HidTransport {
     fn drop(&mut self) {
         match self.never {}
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Transport for HidTransport {
     fn write(&mut self, _data: &[u8]) -> Result<usize> {
         match self.never {}

@@ -25,10 +25,11 @@ You do not need to write Rust, and you are welcome to let an AI agent do the wor
 
 ## Development Setup
 
-- **OS:** Windows 11 for the full workspace build (portable crates also build on Linux).
+- **OS:** Windows 11 or macOS for the full workspace build (portable crates also build on Linux). Windows-only code (the service, SMBus, SDK bridges, the Windows app) is compiled only on Windows, so a change to it needs a Windows machine or the `windows` CI job.
 - **Rust:** Install via [rustup](https://rustup.rs/). `rust-toolchain.toml` selects the stable toolchain with `rustfmt` and `clippy` automatically.
 - **Tools:** PowerShell 7 (`pwsh`), `cargo-deny` (`cargo install cargo-deny`) and [ast-grep](https://ast-grep.github.io/) (`cargo install ast-grep`).
 - **Windows app:** the .NET 10 SDK and Visual Studio Build Tools with the Windows SDK.
+- **macOS app:** Xcode with Swift 6. The app is the Swift package `ui/macos` (targets `OrlumKit`, `OrlumAppCore` and `Orlum`).
 
 ## Workflow
 
@@ -38,6 +39,12 @@ You do not need to write Rust, and you are welcome to let an AI agent do the wor
    $env:ORLUM_HOME = "$env:TEMP\orlum-dev"; $env:ORLUM_INSTANCE = "dev"
    cargo run -p orlumd -- run --virtual     # terminal 1
    cargo run -p orlum-cli -- devices        # terminal 2, same two variables
+   ```
+   On macOS the instance has its own socket and lock in `~/Library/Application Support/Orlum/`:
+   ```sh
+   cargo run -p orlumd -- run --virtual --instance dev          # terminal 1
+   ORLUM_INSTANCE=dev cargo run -p orlum-cli -- devices         # terminal 2
+   cd ui/macos && ORLUM_INSTANCE=dev swift run Orlum            # the app, against the same instance
    ```
 3. **Run the CI checks locally** before opening a pull request:
    ```pwsh
@@ -50,8 +57,10 @@ You do not need to write Rust, and you are welcome to let an AI agent do the wor
    ast-grep scan
    pwsh tools/lint-ratchet.ps1
    ```
-   For a change to the Windows app, also `dotnet build ui/windows/Orlum.sln` and `dotnet test ui/windows/Orlum.sln`. The lint policy is in [docs/linting.md](docs/linting.md).
-4. **Open a pull request** against `main`. Both the `windows` and `portable` CI jobs must pass.
+   For a change to the Windows app, also `dotnet build ui/windows/Orlum.sln` and `dotnet test ui/windows/Orlum.sln`. On macOS, skip the two `pwsh` steps (CI runs them on Windows); for a change to the macOS app, also run `swift build` and `swift test` in `ui/macos`. The lint policy is in [docs/linting.md](docs/linting.md).
+
+   On macOS, keep Windows code compiling: add `cfg(target_os = "macos")` or `cfg(unix)` code next to the Windows code instead of restructuring it, and run `tools/check-windows.sh` (after `rustup target add x86_64-pc-windows-msvc`). It runs clippy for the Windows target over the whole workspace; it does not link or run tests.
+4. **Open a pull request** against `main`. The `windows`, `macos` and `portable` CI jobs must pass.
 
 ## Licensing
 

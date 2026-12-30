@@ -10,7 +10,7 @@ use orlumd::runtime::{self, RunArgs};
 #[command(
     name = "orlumd",
     version = orlum_core::version::VERSION_STRING.as_str(),
-    about = "The Orlum daemon and Windows service"
+    about = "The Orlum daemon (a Windows service, or a launchd agent on macOS)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -31,24 +31,26 @@ enum Command {
         #[arg(long, hide = true)]
         instance: Option<String>,
     },
-    /// Service entry point used by the Service Control Manager.
+    /// Service entry point used by the Windows Service Control Manager.
     #[command(hide = true)]
     Service,
-    /// Install and start the Orlum service (and Windows app if present) (elevated).
+    /// Install and start Orlum: the Windows service and app (elevated), or the launchd agent on
+    /// macOS (no elevation).
     Install {
-        /// Upgrade an existing installation in place.
+        /// Upgrade or rewrite an existing installation in place.
         #[arg(long)]
         force: bool,
     },
-    /// Stop and remove the Orlum service, app, and Start Menu shortcut (elevated).
+    /// Stop and remove Orlum: the Windows service, app and Start Menu shortcut (elevated), or the
+    /// launchd agent on macOS.
     Uninstall {
-        /// Also delete the service data directory.
+        /// Also delete the data directory.
         #[arg(long)]
         purge: bool,
     },
-    /// Start the installed service (elevated).
+    /// Start the installed service (elevated) or launchd agent (macOS).
     Start,
-    /// Stop the installed service (elevated).
+    /// Stop the installed service (elevated) or launchd agent (macOS).
     Stop,
 }
 
@@ -72,10 +74,18 @@ fn dispatch(command: Command) -> Result<()> {
         Command::Start => orlumd::install::start(),
         #[cfg(windows)]
         Command::Stop => orlumd::install::stop(),
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        Command::Install { force } => orlumd::launchd::install(force),
+        #[cfg(target_os = "macos")]
+        Command::Uninstall { purge } => orlumd::launchd::uninstall(purge),
+        #[cfg(target_os = "macos")]
+        Command::Start => orlumd::launchd::start(),
+        #[cfg(target_os = "macos")]
+        Command::Stop => orlumd::launchd::stop(),
+        #[cfg(not(any(windows, target_os = "macos")))]
         Command::Install { .. } | Command::Uninstall { .. } | Command::Start | Command::Stop => {
             Err(orlum_core::Error::unsupported(
-                "service management is only available on Windows",
+                "service management is only available on Windows and macOS",
             ))
         }
     }

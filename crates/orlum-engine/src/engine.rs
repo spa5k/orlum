@@ -229,6 +229,12 @@ impl Engine {
                 smbus.module_dirs.push(opts.paths.root().join("pawnio"));
                 drivers_cfg.smbus = Some(smbus);
             }
+            // No SMBus backend exists off Windows; `config::load` turned the setting into a
+            // warning (add-macos-app D12), so no bus is built that could only fail its scans.
+            #[cfg(not(windows))]
+            {
+                drivers_cfg.smbus = None;
+            }
         }
         // The default backend is the Hue driver; a host (or a test) may supply its own.
         let hue: Arc<dyn HueBackend> = match opts.hue_backend {

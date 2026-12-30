@@ -215,6 +215,10 @@ pub(super) async fn run(args: RunArgs, instance: Option<String>) -> Result<()> {
 }
 
 #[cfg(not(windows))]
+#[expect(
+    clippy::unused_async,
+    reason = "same signature as the Windows bridge host"
+)]
 pub(super) async fn run(_args: RunArgs, _instance: Option<String>) -> Result<()> {
     Err(Error::unsupported("the bridge host runs on Windows only"))
 }

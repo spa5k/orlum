@@ -131,6 +131,8 @@ pub(super) fn run(_action: AutostartAction, _out: &Output) -> Result<()> {
 mod tests {
     use super::*;
 
+    // Windows paths: on other systems a backslash is part of a file name.
+    #[cfg(windows)]
     #[test]
     fn run_value_text() {
         let cli = Path::new(r"C:\Program Files\Orlum\orlum.exe");

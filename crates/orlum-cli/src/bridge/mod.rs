@@ -6,8 +6,24 @@
 //! connection and runs every enabled bridge on its own thread (design D1). `bridge status`
 //! and `bridge autostart` are ordinary commands.
 
+// The Run value, the watchdog and the launcher exist for the Windows bridge host; elsewhere only
+// their unit tests use them.
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "autostart is a Windows feature; off Windows only tests use parts of it"
+    )
+)]
 mod autostart;
 mod status;
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(
+        dead_code,
+        reason = "the bridge host runs on Windows only; off Windows only tests use it"
+    )
+)]
 mod supervisor;
 mod worker;
 

@@ -9,7 +9,7 @@ Open-source RGB lighting control, written in Rust. Orlum was formerly called Lig
 - **Interoperable.** Optionally speaks the OpenRGB SDK protocol, so existing
   tools can drive Orlum, and it can import devices from a running OpenRGB server.
 
-> Status: **Windows 11 (service, CLI, MCP, WinUI 3 app)**. See [docs/PLAN.md](docs/PLAN.md).
+> Status: **Windows 11 (service, CLI, MCP, WinUI 3 app)** and **macOS (launchd agent, CLI, MCP, SwiftUI app; build from source)**. See [docs/PLAN.md](docs/PLAN.md) and [macOS](#macos).
 
 ## Screenshots
 
@@ -134,6 +134,48 @@ orlum zone resize <device> <zone> --default     # back to the driver default
   .\Orlum.UI.exe              # terminal 2, same two env vars set
   ```
 
+## macOS
+
+Orlum also runs on macOS; the app needs macOS 14 or later. There is no download yet: no signed or notarised release and no installer. Build it from source.
+
+You need a stable Rust toolchain no older than `rust-version` in `Cargo.toml` (`rustup` reads `rust-toolchain.toml`), and Xcode with Swift 6 for the app.
+
+```sh
+cargo build --release -p orlumd -p orlum-cli
+./target/release/orlumd run --virtual      # try it in a terminal with demo devices; Ctrl+C stops it
+```
+
+```sh
+./target/release/orlum devices             # in a second terminal
+```
+
+To run Orlum at every login, install the launchd agent. It needs no password and no `sudo`:
+
+```sh
+./target/release/orlumd install            # writes ~/Library/LaunchAgents/io.github.spa5k.orlum.daemon.plist and starts the daemon
+./target/release/orlumd stop               # stop it; `orlumd start` starts it again
+./target/release/orlumd uninstall          # remove the agent; add --purge to delete the data too
+```
+
+The agent runs the `orlumd` you installed it from, so do not move or delete that file; after a rebuild, run `orlumd install --force`. Data lives in `~/Library/Application Support/Orlum/` (`config.toml`, `state.toml`, `profiles/`, `logs/`), and so do the socket the CLI and the app use and the ownership lock.
+
+**The app.** `ui/macos` is a SwiftUI app laid out like System Settings: devices in the sidebar, a page per device, Lighting, Profiles, a menu bar item. If Orlum is not running it offers **Turn On Orlum**, which installs or starts the agent. During development, run it against a test instance:
+
+```sh
+./target/release/orlumd run --virtual --instance dev       # terminal 1
+cd ui/macos && ORLUM_INSTANCE=dev swift run Orlum           # terminal 2
+```
+
+`ui/macos/tools/bundle.sh` builds `Orlum.app` with `orlumd` and `orlum` inside it; see `ui/macos/README.md`.
+
+**What works on macOS:** the daemon, the CLI and `orlum mcp`, profiles and effects, network lights (WLED, Hue and the others) and virtual devices. USB HID devices are found, grouped and opened without taking them from the system, but this is not yet tested on real hardware.
+
+**What does not, yet:**
+
+- Keyboards and mice: Orlum can open their lighting only after you allow `orlumd` under **System Settings > Privacy & Security > Input Monitoring**; until then the device shows `access_denied` with that hint. The build is signed ad hoc, so the permission is lost whenever the binary changes; allow it again after a rebuild.
+- Windows-only: SMBus (memory and motherboard lighting), vendor SDK bridges, host and graphics card sensors, Windows Dynamic Lighting, and USB capture in the device support kit.
+- In the app: painting single keys, microphone controls, device pictures and **Add a device**.
+
 ## Usage
 
 ```pwsh
@@ -185,10 +227,10 @@ Failure writes nothing to stdout and one JSON document to **stderr**:
 | `1` | `internal` | Unexpected internal error |
 | `2` | `invalid_params` / `usage` | Bad CLI flag, color, selector, brightness, or parameter |
 | `3` | `not_found` | Unknown device, mode, effect, or profile, or selector matched nothing |
-| `4` | `daemon_unavailable` | Service/daemon not running, pipe busy, or request timed out |
-| `5` | `permission_denied` | Access denied, not elevated, or untrusted pipe server (`untrusted_server`) |
+| `4` | `daemon_unavailable` | Service/daemon not running, pipe or socket busy, or request timed out |
+| `5` | `permission_denied` | Access denied, not elevated, or untrusted pipe or socket server (`untrusted_server`) |
 | `6` | `device_io` | Device read or write failed |
-| `7` | `ownership_conflict` | Another Orlum process owns the hardware mutex |
+| `7` | `ownership_conflict` | Another Orlum process owns the hardware mutex (the lock file on macOS) |
 | `8` | `unsupported` | Operation unsupported by the device, daemon, or build |
 | `9` | `already_exists` | Profile already exists (use `--force`) or service already installed |
 | `10` | `rate_limited` | Too many lighting changes in an MCP session |
@@ -200,7 +242,7 @@ Failure writes nothing to stdout and one JSON document to **stderr**:
 
 ### Standalone mode and local development
 
-- **`--standalone`** runs an in-process engine as the current user using `%LOCALAPPDATA%\Orlum\` (or `ORLUM_HOME`). It takes the machine-wide hardware ownership mutex (exiting `7` with `ownership_conflict` if the service or daemon is running), never reads or writes `state.toml`, and skips on-exit behavior. Static colors and hardware modes stay on devices after exit; software effects run only while `orlum --standalone effect run <effect> <selector>` stays running.
+- **`--standalone`** runs an in-process engine as the current user using `%LOCALAPPDATA%\Orlum\` (`~/Library/Application Support/Orlum/` on macOS, or `ORLUM_HOME`). It takes the hardware ownership mutex, on macOS a lock file (exiting `7` with `ownership_conflict` if the service or daemon is running), never reads or writes `state.toml`, and skips on-exit behavior. Static colors and hardware modes stay on devices after exit; software effects run only while `orlum --standalone effect run <effect> <selector>` stays running.
 - **Virtual devices (development):** Virtual devices are disabled by default. Run a foreground user-mode daemon with demo devices via `orlumd run --virtual`, test standalone commands with `orlum --standalone --virtual devices`, or set `[virtual] enabled = true` in `config.toml`.
 
 ## Use with AI agents
@@ -268,11 +310,13 @@ See the [Device support user guide](docs/device-support/README.md) and the [Main
 
 ## Building from source
 
-Requires Windows 11 and a stable Rust toolchain (configured via `rust-toolchain.toml`):
+Requires Windows 11 or macOS and a stable Rust toolchain (configured via `rust-toolchain.toml`):
 
 ```pwsh
 cargo build --workspace
 ```
+
+On macOS, the app is built with `swift build` in `ui/macos` (see [macOS](#macos)).
 
 ## Documentation
 

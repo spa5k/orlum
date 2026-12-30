@@ -84,8 +84,8 @@ Argument errors (unknown command, missing argument, `--param` without `=`) use t
 | 1 | `internal` | Unexpected internal error |
 | 2 | `invalid_params`, `usage` | Bad argument, color, selector or parameter |
 | 3 | `not_found` | Unknown device, mode, effect, profile or Hue bridge, or a selector that matched nothing |
-| 4 | `daemon_unavailable` | Daemon not running, pipe busy, or a request timed out |
-| 5 | `permission_denied` | Access denied, the pipe server is not trusted (`untrusted_server`), or the Hue link button was not pressed |
+| 4 | `daemon_unavailable` | Daemon not running, pipe or socket busy, or a request timed out |
+| 5 | `permission_denied` | Access denied, the pipe or socket server is not trusted (`untrusted_server`), or the Hue link button was not pressed |
 | 6 | `device_io` | A device write failed |
 | 7 | `ownership_conflict` | Another Orlum process owns the hardware |
 | 8 | `unsupported` | The daemon, device or build does not support the operation |
@@ -318,8 +318,8 @@ looks squashed, set the real count:
   kept.
 - **Elevation:** against the Windows service, run it from an elevated terminal (Run as
   administrator). Otherwise it exits 5 (`permission_denied`, reason `not_elevated`) and changes
-  nothing. With `orlumd run` and `--standalone` the current user may run it (standalone
-  writes the user-scope `config.toml`).
+  nothing. With `orlumd run` (and so on macOS, where the launchd agent runs `orlumd run`) and
+  `--standalone` the current user may run it (standalone writes the user-scope `config.toml`).
 - A count outside the zone's range exits 2 (`invalid_params`, reason `out_of_range`; the hint
   gives the range). A zone with a fixed number of lights exits 8 (`unsupported`). An unknown
   device or zone exits 3. A count that is not a whole number exits 2 (`usage`).
@@ -367,7 +367,7 @@ devices are marked `(experimental)` in `orlum devices` (`"experimental": true` w
   and other settings in the file are kept.
 - **Elevation:** against the Windows service, `driver enable|disable` and `pack
   try|keep|remove` need an elevated terminal, otherwise they exit 5 (`permission_denied`, reason
-  `not_elevated`) and change nothing.
+  `not_elevated`) and change nothing. On macOS they need no elevation.
 - An unknown driver or pack exits 3. `pack try` exits 2 for a pack with a problem, 3 when no
   connected device matches, and 9 when the id is taken, or when a verified driver or one that you
   switched on by name drives the device. Nothing is sent in any of these cases. See
@@ -460,8 +460,8 @@ and the name it was given in the Hue app. `--json` prints the `hue.discover`/`hu
   exits 3 (`not_found`, reason `no_bridge`).
 - **Which pairing counts.** Keys are stored per Orlum instance: the Windows service keeps
   them in `%ProgramData%\Orlum\hue\`, `orlumd run` and `--standalone` in
-  `%LOCALAPPDATA%\Orlum\hue\` (or `%ORLUM_HOME%\hue\`). Pair against the daemon you
-  will use.
+  `%LOCALAPPDATA%\Orlum\hue\` (or `%ORLUM_HOME%\hue\`), and on macOS
+  `~/Library/Application Support/Orlum/hue/`. Pair against the daemon you will use.
 - The `hue` commands wait up to 20 seconds for each answer (longer with a higher `--timeout`):
   a discovery alone takes up to 3 seconds, and pairing adds its own attempt and a rescan.
 
@@ -485,10 +485,11 @@ command.
 
 `orlum --standalone` runs the engine in the CLI's own process as the current user:
 
-- It takes the machine-wide hardware ownership mutex first. If the daemon or the service already
-  owns the hardware it exits 7 and asks you to drop `--standalone`.
-- It uses the user data directory (`%LOCALAPPDATA%\Orlum\`, or `ORLUM_HOME`) and reads
-  its `config.toml`.
+- It takes the hardware ownership mutex first (on macOS the lock file `orlum.lock` next to the
+  socket). If the daemon or the service already owns the hardware it exits 7 and asks you to
+  drop `--standalone`.
+- It uses the user data directory (`%LOCALAPPDATA%\Orlum\`, on macOS
+  `~/Library/Application Support/Orlum/`, or `ORLUM_HOME`) and reads its `config.toml`.
 - It never reads or writes `state.toml`: only the requested change is applied, and on-exit
   behavior is skipped. Static colors and hardware modes stay on the devices after exit, but a
   daemon started later does not know about them.
@@ -514,7 +515,7 @@ never prompts and requires `--yes`; without it nothing is read or written and th
 exits 2. In the current build the setting cannot be changed automatically: with `--yes` nothing
 is changed, the hint holds the exact manual steps (`Settings > Personalization > Dynamic
 Lighting > turn off 'Use Dynamic Lighting on my devices'`) and the command exits 8
-(`unsupported`).
+(`unsupported`). On macOS there is no such setting and the command exits 8.
 
 ## SDK bridges
 
@@ -523,7 +524,8 @@ SteelSeries GG, Armoury Crate, MSI Center). Those SDKs work only inside a signed
 session, and the Orlum service runs outside one. The **bridge host** closes the gap: it is
 a normal user program that loads the SDKs, connects to the service, and carries colour frames
 from the service to the vendor app. Bridge devices show up on the `sdk` bus like any other
-device.
+device. The bridge host exists on Windows only; on macOS `orlum bridge run` exits 8
+(`unsupported`).
 
 Every bridge is experimental: none has been confirmed against the vendor's software yet. They do
 nothing until the bridge host runs. To use them:
@@ -584,6 +586,7 @@ offers.
 | `bridge_id_mismatch` | `hue pair` | The bridge at `--host` has another id than `--bridge` named; it was paired anyway |
 | `bridge_host_missing` | `devices`, `daemon status` | An `sdk_*` driver is enabled by name but no bridge host is attached; the hint names `orlum bridge run` |
 | `config_invalid`, `config_unknown_key`, `config_parse_error`, `config_unsupported_schema` | `daemon status` | `config.toml` problems; defaults are used |
+| `config_unsupported_on_this_system` | `daemon status` | A Windows-only setting is on (`[smbus] enabled`, `[sensors] enabled`); it is ignored on this system |
 
 Warnings never change the exit code. In human mode they are `warning:` lines (plus `hint:`) on
 stderr.
@@ -594,18 +597,45 @@ stderr.
 | --- | --- |
 | Windows service | `%ProgramData%\Orlum\` |
 | `orlumd run` and `orlum --standalone` | `%LOCALAPPDATA%\Orlum\` |
+| macOS: the launchd agent, `orlumd run` and `orlum --standalone` | `~/Library/Application Support/Orlum/` |
 | Any mode with `ORLUM_HOME` set | `%ORLUM_HOME%\` |
 
 Layout: `config.toml` (admin-writable in service scope, read at start), `state.toml` (the
 daemon's saved desired state), `profiles\` and `logs\` (daily files, 7 kept). The daemon is
-installed with `orlumd install` from an elevated prompt, or run in the foreground for
-development with `orlumd run` (`--virtual` adds the demo devices).
+installed with `orlumd install` (see [The daemon](#the-daemon-orlumd)), or run in the foreground
+for development with `orlumd run` (`--virtual` adds the demo devices).
+
+## The daemon (`orlumd`)
+
+| Command | Windows | macOS |
+| --- | --- | --- |
+| `orlumd run [--virtual] [--log-level <LEVEL>]` | Run the daemon in the foreground as the current user | The same |
+| `orlumd install [--force]` | Copy to `%ProgramFiles%\Orlum`, register and start the `Orlum` service (elevated) | Write `~/Library/LaunchAgents/io.github.spa5k.orlum.daemon.plist` for the `orlumd` you ran, and start it (no elevation) |
+| `orlumd uninstall [--purge]` | Stop and remove the service, app and shortcut (elevated) | Stop and remove the launchd agent |
+| `orlumd start` / `orlumd stop` | Start or stop the service (elevated) | Start or stop the launchd agent |
+
+- On Windows the four management commands exit 5 (`permission_denied`) without elevation. On
+  macOS they never ask for a password.
+- `install` with an existing installation exits 9 (`already_exists`); `--force` upgrades or
+  rewrites it. `uninstall` keeps the data directory unless `--purge` is given.
+- On macOS `--purge` deletes only `~/Library/Application Support/Orlum`. It never deletes a
+  folder named by `ORLUM_HOME`, and it exits 7 (`ownership_conflict`) without deleting
+  anything while another Orlum process (`orlum --standalone`, a daemon of a test instance)
+  still holds a lock in that folder.
+- On macOS `start`, `stop` and `uninstall` exit 3 (`not_found`) when the agent is not
+  installed. The agent runs `orlumd run`, so `daemon status` reports `mode` `run`. It logs to
+  the daily log files in `logs/` only; `logs/launchd.log` holds what the process prints
+  before logging starts, such as a startup failure. The agent names the `orlumd` binary it was
+  installed from: after moving it, `orlumd start` exits 3 and says so, and
+  `orlumd install --force` from the new place repairs it (the app does this by itself).
+- `orlumd run` stops on Ctrl+C. On macOS `SIGTERM` and `SIGHUP` stop it too.
 
 ## Instances
 
 `ORLUM_INSTANCE=<name>` or `--instance <name>` (1-32 characters from `a-z`, `0-9`, `-`)
 selects an isolated test instance: the pipe `\\.\pipe\orlum-<name>` and the ownership mutex
-`Global\Orlum.HardwareOwner-<name>`. A test instance only sees virtual devices, so tests and
+`Global\Orlum.HardwareOwner-<name>`, or on macOS the socket `orlum-<name>.sock` and the lock
+`orlum-<name>.lock` in `~/Library/Application Support/Orlum/`. A test instance only sees virtual devices, so tests and
 experiments never touch real hardware or a running service.
 
 ## Device support kit (`support` and `dev`)
@@ -614,6 +644,10 @@ The `support` command group runs strictly in the invoking user's process, does n
 Orlum service, never makes network requests, and stores local session data under
 `%LOCALAPPDATA%\Orlum\support\<session-id>\` (or `%ORLUM_HOME%\support\`). Every command
 supports `--json`, never prompts, and uses the shared `orlum.v1` envelope and error codes.
+
+On macOS sessions live in `~/Library/Application Support/Orlum/support/`. Device enumeration,
+probing and capture control are Windows-only there: `support enumerate` lists no devices. Capture
+import, marks, analysis, redaction and bundles are portable code.
 
 See [docs/device-support/README.md](device-support/README.md) for the user guide and
 [docs/agents/device-support.md](agents/device-support.md) for the AI agent playbook.

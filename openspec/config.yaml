@@ -15,10 +15,11 @@ context: |
   - OpenRGB interop (post-MVP; targets the LATEST SDK protocol, v6, by default, with
     v4/5 fallback)
   - the canvas editor, layers/blend modes, the undo stack and WASM plugins
-  - Linux/macOS builds
+  - Linux/macOS builds (macOS came later, with add-macos-app: see "macOS contracts"
+    below; Linux is still out of scope)
 
-  Designs must not preclude Linux/macOS (keep OS code behind cfg/traits), but MVP
-  specs and tasks target Windows. Default to the latest stable versions of the
+  Designs must not preclude Linux (keep OS code behind cfg/traits). MVP specs and
+  tasks target Windows; macOS has its own block below. Default to the latest stable versions of the
   toolchain and crates: Rust edition 2024, MSRV = current stable, latest major
   versions of deps.
 
@@ -604,6 +605,114 @@ context: |
   enable|disable|status`. Autostart is one value under the current user's Run key
   naming the window-less launcher `orlum-bridge.exe` (a second binary of the
   orlum-cli package); no elevation.
+
+  ---------------------------------------------------------------------------------
+  macOS contracts (added 2026-12-18; change add-macos-app). Everything above stays
+  valid and is not renamed; it describes Windows. The wire protocol is the same on
+  both systems. Code shared by every Unix is cfg(unix), but only macOS is tested or
+  promised.
+
+  Process model (macOS):
+  - `orlumd` runs as a per-user launchd agent, label `io.github.spa5k.orlum.daemon`,
+    which runs `orlumd run`. The daemon therefore reports `mode: "run"`, uses the user
+    data directory, and treats its one user as privileged: devices.resize_zone,
+    drivers.set and packs.* need no elevation. `DaemonMode::Service` is refused with
+    unsupported.
+  - `orlumd install [--force] | uninstall [--purge] | start | stop` manage the agent and
+    never need elevation.
+    - `install` writes `~/Library/LaunchAgents/io.github.spa5k.orlum.daemon.plist`
+      naming the invoked `orlumd` binary (no copy), with RunAtLoad, KeepAlive
+      {SuccessfulExit = false}, stderr to `<data_root>/logs/launchd.log`,
+      ORLUM_AGENT=1 (the daemon then logs to its log files only, because nothing
+      rotates launchd.log), and ORLUM_HOME when the installing shell had it; then
+      `launchctl bootstrap
+      gui/<uid>`. An existing plist is already_exists (exit 9); `--force` boots out
+      and rewrites it.
+    - `uninstall` boots out and removes the plist, and keeps the data directory
+      unless `--purge` is given. `--purge` deletes only
+      `~/Library/Application Support/Orlum`, never a folder named by ORLUM_HOME, and
+      fails with ownership_conflict (exit 7) while another process holds a `*.lock`
+      file in that folder.
+    - `start` loads or kickstarts the agent; `stop` sends SIGTERM. Both, and
+      `uninstall`, fail with not_found (exit 3) when the agent is not installed.
+      `start` also fails with not_found when the plist names a binary that is gone.
+  - SIGINT, SIGTERM and SIGHUP stop the daemon (exit 0). Wake from sleep is found by
+    comparing the wall clock with the monotonic clock every 2 s; a jump of more than
+    5 s sends HostEvent::Resume. There is no Suspend event.
+
+  IPC (macOS):
+  - **Transport.** Unix domain socket
+    `~/Library/Application Support/Orlum/orlum.sock`, or `orlum-<instance>.sock` when
+    ORLUM_INSTANCE is set. Folder mode 0700, socket mode 0600. Other Unix (untested):
+    `$XDG_RUNTIME_DIR/orlum/`, else `/tmp/orlum-<uid>/`.
+  - The socket path never follows ORLUM_HOME, so a client needs no knowledge of the
+    daemon's data root (as on Windows).
+  - A path longer than `sun_path` allows (103 bytes on macOS) is a usage error.
+  - `orlum_client::pipe_name::endpoint(instance)` returns the pipe name on Windows and
+    the socket path on Unix.
+  - **Binding.** A socket path with a live server is permission_denied, reason
+    `pipe_name_taken`; a socket nobody listens on is stale and removed. The daemon
+    removes its socket at shutdown.
+  - **Trust, both ways.** The server closes a connection whose peer uid is not its
+    own. The client checks, before sending any byte, that the server's uid is its own
+    or 0 (root); otherwise permission_denied, reason `untrusted_server`.
+  - Framing, handshake, methods, notifications and the 64-connection limit are the
+    same as on the pipe.
+
+  Device ownership (macOS):
+  - An exclusive, non-blocking lock (`File::try_lock`) on `orlum.lock` or
+    `orlum-<instance>.lock` next to the socket. The daemon, `orlum --standalone` and
+    `orlum mcp --standalone` take it; a held lock is ownership_conflict (exit 7). The
+    file is never deleted; the lock goes with the process.
+  - `ownership::lock_path(instance)` gives the path; `mutex_name()` still returns the
+    Windows name.
+
+  Files (macOS):
+  - User scope: `~/Library/Application Support/Orlum/` (`orlumd run`, the launchd
+    agent, standalone). Service scope resolves to `/Library/Application Support/Orlum/`
+    and is unused. ORLUM_HOME overrides both. Same layout as on Windows.
+  - Hue keys: `<data_root>/hue/`, folder 0700, files 0600.
+
+  HID bus (macOS):
+  - hidapi's IOKit backend with the `macos-shared-device` feature: devices are never
+    opened exclusively, so a keyboard keeps typing.
+  - Enumeration opens no device. The IOHIDDevice entries of one physical device are
+    grouped by transport, VID:PID and the IORegistry `LocationID` (USB port chain),
+    else the serial, else the entry's path. Report lists come from each entry's
+    ReportDescriptor property. Device ids follow the rule above: serial, else a hash
+    of the location, `#<n>` for identical siblings.
+  - Hotplug: the IOHIDDevice list is polled every 2 s; a change notifies the engine.
+  - Open errors: kIOReturnNotPermitted / kIOReturnNotPrivileged are permission_denied,
+    reason `access_denied`, hint naming System Settings > Privacy & Security > Input
+    Monitoring; kIOReturnExclusiveAccess is busy; kIOReturnNoDevice /
+    kIOReturnNotAttached are offline.
+  - Keyboard and mouse collections need the user to allow `orlumd` under Input
+    Monitoring. With ad hoc signing the grant is lost when the binary changes.
+  - IOKit calls live in one module (`orlum-drivers` `hid/iokit.rs`), each `unsafe`
+    with a `// SAFETY:` comment.
+  - The network bus (WLED, Hue, other network lights, mDNS) and the virtual bus work
+    as on Windows.
+
+  Windows-only features (fail with unsupported, or a warning, never stop the daemon):
+  - The service control manager, SMBus, SDK bridges (`orlum bridge`), the `os` sensor
+    bus, Windows Dynamic Lighting (`orlum fix dynamic-lighting` exits 8), and the
+    support kit's capture control. `[smbus] enabled = true` and
+    `[sensors] enabled = true` become `daemon.status` warnings with code
+    `config_unsupported_on_this_system`.
+
+  macOS app (`ui/macos`):
+  - A Swift package (swift-tools 6, macOS 14 or later), not an Xcode project. Targets:
+    OrlumKit (socket, framing, JSON-RPC, wire types), OrlumAppCore (stores,
+    navigation, search, wording; no SwiftUI views), Orlum (the SwiftUI app). Bundle
+    id `io.github.spa5k.orlum`; not sandboxed.
+  - Talks to the same socket with the same framing and handshake (client kind `ui`),
+    and makes the same server uid check before sending.
+  - Starts the daemon with the bundled `orlumd install` (or `orlumd start`); no
+    password is asked. It finds `orlumd` at `Contents/Helpers/orlumd`, else
+    ORLUM_DAEMON_PATH, else next to its executable, else on PATH.
+  - Not there yet: per-key painting, microphone controls read from the system, device
+    pictures from the catalog, "Add a device" (protocol packs). No Developer ID
+    signing, notarisation or installer.
 
 rules:
   proposal:

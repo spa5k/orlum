@@ -8,6 +8,8 @@ mod pipe;
 pub mod pipe_name;
 #[cfg(windows)]
 pub mod scm;
+#[cfg(unix)]
+mod socket;
 #[cfg(windows)]
 pub mod trust;
 

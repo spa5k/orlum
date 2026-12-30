@@ -64,7 +64,8 @@ pub struct Client {
 }
 
 impl Client {
-    /// Connect to `\\.\pipe\orlum[-instance]`, verify the server, then run `daemon.hello`.
+    /// Connect to the daemon (`\\.\pipe\orlum[-instance]` on Windows, the socket of
+    /// [`crate::pipe_name::endpoint`] on Unix), verify the server, then run `daemon.hello`.
     pub async fn connect(opts: ConnectOptions) -> Result<Self> {
         let instance = match opts.instance.clone() {
             Some(i) => {
@@ -76,9 +77,12 @@ impl Client {
         Self::connect_pipe(instance, opts).await
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, unix))]
     async fn connect_pipe(instance: Option<String>, opts: ConnectOptions) -> Result<Self> {
+        #[cfg(windows)]
         let pipe = crate::pipe::open(instance.as_deref(), opts.connect_timeout).await?;
+        #[cfg(unix)]
+        let pipe = crate::socket::open(instance.as_deref(), opts.connect_timeout).await?;
         let conn = PipeConn::start(pipe, opts.request_timeout);
         let hello = Request::Hello(orlum_proto::types::HelloParams {
             protocol: PROTOCOL_VERSION,
@@ -102,7 +106,7 @@ impl Client {
         })
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, unix)))]
     async fn connect_pipe(_instance: Option<String>, _opts: ConnectOptions) -> Result<Client> {
         let _ = PipeConn::start::<tokio::io::DuplexStream>;
         Err(Error::daemon_unavailable(

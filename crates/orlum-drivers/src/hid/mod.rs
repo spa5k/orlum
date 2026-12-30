@@ -2,7 +2,8 @@
 //! HID bus: enumeration, interface merging, stable ids, hotplug and the generic LampArray
 //! driver (openspec change mvp-03-hardware, design D1–D7).
 //!
-//! The OS parts (hidapi, CfgMgr32) are Windows-only; on other OSes the bus scans nothing.
+//! The OS parts are hidapi plus CfgMgr32 on Windows and hidapi plus the IORegistry on macOS
+//! (add-macos-app D9); on other OSes the bus scans nothing.
 
 pub(crate) mod by_relay;
 pub(crate) mod corsair;
@@ -11,8 +12,16 @@ pub mod descriptor;
 mod devnode;
 #[cfg(windows)]
 mod enumerate;
+#[cfg(target_os = "macos")]
+mod enumerate_macos;
+#[cfg(target_os = "macos")]
+mod hidapi_macos;
 #[cfg(windows)]
 mod hotplug;
+#[cfg(target_os = "macos")]
+mod hotplug_macos;
+#[cfg(target_os = "macos")]
+mod iokit;
 pub(crate) mod lamparray;
 pub(crate) mod logitech_hidpp;
 pub mod msi_mysticlight;
@@ -146,7 +155,7 @@ impl HidCandidate {
 }
 
 /// Open the HID collection `iface` of `h` read/write for a driver. `label` names it in
-/// errors as "<label> interface of <device id>". Fails with `unsupported` off Windows.
+/// errors as "<label> interface of <device id>". Fails with `unsupported` off Windows and macOS.
 pub fn open_device(
     h: &HidCandidate,
     iface: &HidInterface,
@@ -188,7 +197,11 @@ pub fn scan_candidates() -> Result<Vec<HidCandidate>> {
     {
         enumerate::scan()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        enumerate_macos::scan()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Ok(Vec::new())
     }
@@ -200,6 +213,8 @@ struct HidBus {
     packs: pack::PackTable,
     #[cfg(windows)]
     hotplug: std::sync::Mutex<Option<hotplug::Hotplug>>,
+    #[cfg(target_os = "macos")]
+    hotplug: std::sync::Mutex<Option<hotplug_macos::Hotplug>>,
 }
 
 impl Bus for HidBus {
@@ -234,7 +249,20 @@ impl Bus for HidBus {
                 Err(error) => tracing::warn!(bus = "hid", %error, "HID hotplug unavailable"),
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            let mut slot = self
+                .hotplug
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // Stop any previous watcher before starting the new one.
+            slot.take();
+            match hotplug_macos::Hotplug::start(notify) {
+                Ok(h) => *slot = Some(h),
+                Err(error) => tracing::warn!(bus = "hid", %error, "HID hotplug unavailable"),
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = notify;
     }
 }
@@ -246,6 +274,8 @@ pub fn bus(cfg: &HidConfig) -> Box<dyn Bus> {
         cfg: cfg.clone(),
         packs: pack::PackTable::new(cfg),
         #[cfg(windows)]
+        hotplug: std::sync::Mutex::new(None),
+        #[cfg(target_os = "macos")]
         hotplug: std::sync::Mutex::new(None),
     })
 }

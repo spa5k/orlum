@@ -27,7 +27,8 @@ zeroize = { workspace = true, optional = true }
 orlum-proto = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
-# hidapi is only built with its `windows-native` backend; other OSes get a stub HID bus.
+# hidapi with its `windows-native` backend. macOS has its own table below; other OSes get a
+# stub HID bus.
 hidapi = { workspace = true, optional = true }
 windows = { workspace = true, optional = true, features = [
     "Win32_Foundation",
@@ -55,10 +56,24 @@ windows = { workspace = true, optional = true, features = [
     "Win32_System_JobObjects",
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# hidapi's IOKit backend; `macos-shared-device` never opens a device exclusively, so a
+# keyboard keeps typing while Orlum drives its lighting (add-macos-app D9).
+hidapi = { workspace = true, optional = true, features = ["macos-shared-device"] }
+io-kit-sys = { workspace = true, optional = true }
+core-foundation = { workspace = true, optional = true }
+
 [features]
 default = ["virtual", "hid", "net", "os-sensors", "smbus", "sdk"]
 virtual = []
-hid = ["dep:hidapi", "dep:windows", "dep:toml", "dep:sha2"]
+hid = [
+    "dep:hidapi",
+    "dep:windows",
+    "dep:io-kit-sys",
+    "dep:core-foundation",
+    "dep:toml",
+    "dep:sha2",
+]
 net = [
     "dep:ureq",
     "dep:serde_json",

@@ -1,11 +1,12 @@
 ---
 name: orlum
-description: Control RGB lighting and device settings on this Windows PC with Orlum - colors, effects, profiles (scenes), brightness, mouse DPI, headset sidetone, battery and temperatures. Use when the user asks to change, save or check their lights ("make my keyboard red", "turn the lights off", "movie mode"), asks about a mouse, keyboard or headset setting, or asks how warm or busy the PC is. For a device Orlum does not light yet, use orlum-add-device.
+description: Control RGB lighting and device settings on this Windows PC or Mac with Orlum - colors, effects, profiles (scenes), brightness, mouse DPI, headset sidetone, battery and temperatures. Use when the user asks to change, save or check their lights ("make my keyboard red", "turn the lights off", "movie mode"), asks about a mouse, keyboard or headset setting, or asks how warm or busy the PC is. For a device Orlum does not light yet, use orlum-add-device.
 ---
 
 # Orlum
 
-Orlum runs as a Windows service. You reach it in one of two ways, both with the same result:
+Orlum runs as a Windows service, or on macOS as a launchd agent of the signed-in user. You reach
+it in one of two ways, both with the same result:
 
 - **MCP tools**, if your session has them (`list_devices`, `set_color`, `apply_effect`, ...).
 - **The `orlum` command**, always with `--json`. It never prompts. Success is one JSON line on
@@ -86,10 +87,10 @@ options; a value in between is refused, and the hint says what fits.
 
 | You see | Do |
 | --- | --- |
-| `daemon_unavailable` (exit 4) | The service is stopped. Ask the user to run `orlumd start` in an administrator terminal. |
+| `daemon_unavailable` (exit 4) | The service is stopped. Ask the user to run `orlumd start` in an administrator terminal (on macOS a normal one; `orlumd install` if Orlum was never installed). |
 | `not_found` (exit 3) | List devices or profiles again and use a real name. |
 | `busy` device, or a `vendor_software_running` warning | Another lighting app holds the device. Ask the user to close it. |
 | Device `unsupported`, or missing from the list | Use the `orlum-add-device` skill. |
-| Only part of a strip lights up | The light count is wrong. Give the user `orlum zone resize <id> "<zone>" <count>` to run in an administrator terminal. |
+| Only part of a strip lights up | The light count is wrong. Give the user `orlum zone resize <id> "<zone>" <count>` to run in an administrator terminal (on macOS a normal one). |
 
 Do not use `--standalone` while the service runs: it fails with exit 7.

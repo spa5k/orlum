@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Guide for coding agents working in Orlum (GPL-3.0-or-later Rust RGB lighting controller for Windows 11).
+Guide for coding agents working in Orlum (GPL-3.0-or-later Rust RGB lighting controller for Windows 11 and macOS).
 
 New here? The `orlum-contribute` skill (`.claude/skills/`, `.agents/skills/`) is the short path: which
 kind of change to make, how to test without hardware, and what a pull request needs. The skills
-in `skills/` are a product feature: they ship inside `orlum.exe` (`orlum skill`) for users' agents.
+in `skills/` are a product feature: they ship inside the `orlum` binary (`orlum skill`) for users' agents.
 Keep them true when you change a command they name.
 
 ## CI Commands (run in order)
@@ -20,6 +20,19 @@ pwsh tools/check-spdx.ps1
 ast-grep test --skip-snapshot-tests
 ast-grep scan
 pwsh tools/lint-ratchet.ps1
+```
+
+On macOS (no `pwsh` needed), run the same without the two `pwsh` steps, then the Swift package (the `macos` CI job runs clippy, test and both Swift commands):
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo deny check
+ast-grep test --skip-snapshot-tests
+ast-grep scan
+tools/check-windows.sh
+(cd ui/macos && swift build && swift test)
 ```
 
 The lint policy is strict and documented in `docs/linting.md`. In short:
@@ -51,13 +64,13 @@ All ten workspace members live under `crates/` (edition 2024, `license = "GPL-3.
 | `orlum-effects` | lib | `Effect` trait and built-in effects |
 | `orlum-engine` | lib | Per-device workers, registry, desired state, request handler |
 | `orlum-proto` | lib | IPC wire types, framing, and JSON-RPC session |
-| `orlum-client` | lib | Named-pipe and embedded client backends |
+| `orlum-client` | lib | Named-pipe (Windows), Unix-socket (macOS) and embedded client backends |
 | `orlum-cli` | bin (`orlum`) | CLI binary (`--json`, `--standalone`, `mcp` subcommand) |
-| `orlumd` | bin (`orlumd`) | Windows service and foreground dev daemon |
+| `orlumd` | bin (`orlumd`) | Windows service, macOS launchd agent, and foreground dev daemon |
 | `orlum-mcp` | lib | MCP server library, invoked via `orlum mcp` |
 | `orlum-support` | lib | Device support kit: passive enumeration, sessions, capture control, pcap analyzer, redaction, bundling, replay, scaffolding |
 
-Lint rules: `#![forbid(unsafe_code)]` in `orlum-core`, `orlum-proto`, `orlum-effects`, and the portable modules of `orlum-support`; every `unsafe` block elsewhere requires a `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks = "deny"`).
+Lint rules: `#![forbid(unsafe_code)]` in `orlum-core`, `orlum-proto`, `orlum-effects`, and the portable modules of `orlum-support`; every `unsafe` block elsewhere requires a `// SAFETY:` comment (`clippy::undocumented_unsafe_blocks = "deny"`). The macOS platform code has `unsafe` only in the IOKit module `crates/orlum-drivers/src/hid/iokit.rs`; keep it there.
 
 ## Shared Contracts
 
@@ -95,9 +108,19 @@ Resolved by `orlum_core::paths::Paths::resolve(Scope)`:
 
 - **Service scope** (`orlumd` Windows service): `%ProgramData%\Orlum\`
 - **User scope** (`orlumd run`, `orlum --standalone`): `%LOCALAPPDATA%\Orlum\`
+- **macOS** (always user scope: the launchd agent runs `orlumd run`): `~/Library/Application Support/Orlum/`. The socket (`orlum[-<instance>].sock`) and the ownership lock (`orlum[-<instance>].lock`) live there too, and do not follow `ORLUM_HOME`.
 - **Override** (tests and custom environments): `ORLUM_HOME` overrides both scopes.
 
 Layout under the resolved root: `config.toml` (admin-writable only in service scope), `state.toml`, `profiles\<name>.toml`, `logs\`, `devices.toml` (cache of each device's last kind, name and model).
+
+## macOS
+
+macOS support came with `openspec/changes/add-macos-app` (contracts: "macOS contracts" in `openspec/config.yaml`). The daemon is a per-user launchd agent (`io.github.spa5k.orlum.daemon`) that runs `orlumd run`; clients use a Unix socket instead of the pipe; ownership is a file lock instead of the mutex. The SwiftUI app is the Swift package `ui/macos`.
+
+- **Develop:** `cargo run -p orlumd -- run --virtual --instance dev` in one terminal, `ORLUM_INSTANCE=dev cargo run -p orlum-cli -- devices` in another. The app: `ORLUM_INSTANCE=dev swift run Orlum` in `ui/macos`. `orlumd install|uninstall|start|stop` manage the agent and need no elevation.
+- **Check Windows from the Mac.** macOS work adds `cfg(target_os = "macos")` / `cfg(unix)` siblings next to the Windows code and does not restructure code that Windows compiles. After any change to a crate, run `tools/check-windows.sh` (needs `rustup target add x86_64-pc-windows-msvc`): it runs clippy for the Windows target over the whole workspace with warnings as errors. It type-checks only; linking and the tests run in the `windows` CI job.
+- **Windows-only features** (SMBus, SDK bridges, the `os` sensor bus, Dynamic Lighting, capture control) fail with `unsupported` or a `daemon.status` warning on macOS; they never stop the daemon.
+- **Input Monitoring.** Opening a keyboard or mouse collection needs the user to allow `orlumd` under System Settings > Privacy & Security > Input Monitoring. With ad hoc signing the grant is lost when the binary changes. HID on macOS is not yet tested on real hardware.
 
 ## Vendor and System Libraries
 

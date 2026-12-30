@@ -95,7 +95,17 @@ mod smbus_tests {
         let (cfg, warnings) = load_str(&format!(
             "[smbus]\nenabled = true\nallow_remap = true\npiix4_aux_port = true\nmodule_dirs = [\"{dir}\"]\n"
         ));
+        #[cfg(windows)]
         assert!(warnings.is_empty(), "{warnings:?}");
+        // Off Windows the one warning says SMBus is not available (add-macos-app D12).
+        #[cfg(not(windows))]
+        assert!(
+            warnings.len() == 1
+                && warnings
+                    .iter()
+                    .all(|w| w.code == platform::UNSUPPORTED_ON_THIS_SYSTEM),
+            "{warnings:?}"
+        );
         assert!(cfg.smbus.enabled);
         assert!(cfg.smbus.allow_remap);
         assert!(cfg.smbus.piix4_aux_port);

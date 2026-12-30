@@ -37,7 +37,90 @@ pub fn mutex_name(instance: Option<&str>) -> String {
 pub struct OwnershipGuard {
     #[cfg(windows)]
     inner: Option<imp::Holder>,
+    /// The locked `orlum[-<instance>].lock` (Unix); the lock goes with the open file.
+    #[cfg(unix)]
+    _lock: std::fs::File,
     name: String,
+}
+
+/// Path of the Unix hardware ownership lock (design D6): `orlum.lock`, or
+/// `orlum-<instance>.lock`, next to the daemon socket in [`orlum_core::paths::runtime_dir`].
+#[cfg(unix)]
+pub fn lock_path(instance: Option<&str>) -> Result<std::path::PathBuf> {
+    Ok(orlum_core::paths::runtime_dir()?.join(lock_file_name(instance)))
+}
+
+#[cfg(unix)]
+fn lock_file_name(instance: Option<&str>) -> String {
+    match instance {
+        Some(i) => format!("orlum-{i}.lock"),
+        None => "orlum.lock".to_owned(),
+    }
+}
+
+/// Open (creating it `0600` if needed) and exclusively lock `path` without blocking. A lock
+/// held by another open file is `ownership_conflict`. The file is never deleted; the lock is
+/// released when the returned file is closed, however the process ends.
+#[cfg(unix)]
+fn lock_file(path: &std::path::Path) -> Result<std::fs::File> {
+    use std::fs::TryLockError;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    use orlum_core::Error;
+
+    // The lock belongs to the file, not to its name. If the file is deleted and made again
+    // between our open and our lock, we would hold a lock that nobody else can see: check
+    // that the name still leads to the locked file, and start again if it does not.
+    for _ in 0..4 {
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .open(path)
+            .map_err(|e| {
+                Error::internal(format!("cannot open the ownership lock {}", path.display()))
+                    .with_source(e)
+            })?;
+        match file.try_lock() {
+            Ok(()) if is_file_at(&file, path) => {
+                tracing::debug!(lock = %path.display(), "acquired hardware ownership lock");
+                return Ok(file);
+            }
+            Ok(()) => {
+                tracing::debug!(lock = %path.display(), "ownership lock file was replaced; retrying");
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(Error::ownership_conflict(
+                    "another Orlum process already owns the hardware",
+                )
+                .with_hint("stop the other Orlum process (or the Orlum daemon) first"));
+            }
+            Err(TryLockError::Error(e)) => {
+                return Err(Error::internal(format!(
+                    "cannot lock the ownership lock {}",
+                    path.display()
+                ))
+                .with_source(e));
+            }
+        }
+    }
+    Err(Error::internal(format!(
+        "the ownership lock {} keeps being replaced",
+        path.display()
+    )))
+}
+
+/// Whether `path` still names the open `file` (same device and inode).
+#[cfg(unix)]
+fn is_file_at(file: &std::fs::File, path: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    match (file.metadata(), std::fs::metadata(path)) {
+        (Ok(open), Ok(named)) => open.dev() == named.dev() && open.ino() == named.ino(),
+        _ => false,
+    }
 }
 
 impl OwnershipGuard {
@@ -52,14 +135,29 @@ impl OwnershipGuard {
                 name,
             })
         }
-        #[cfg(not(windows))]
+        #[cfg(unix)]
+        {
+            let _ = (mode, name);
+            orlum_core::paths::ensure_runtime_dir()?;
+            Self::acquire_at(&lock_path(instance)?)
+        }
+        #[cfg(not(any(windows, unix)))]
         {
             let _ = mode;
             Ok(Self { name })
         }
     }
 
-    /// Name of the held mutex.
+    /// Take the lock at an explicit path (Unix; tests and [`OwnershipGuard::acquire`]).
+    #[cfg(unix)]
+    pub fn acquire_at(path: &std::path::Path) -> Result<Self> {
+        Ok(Self {
+            _lock: lock_file(path)?,
+            name: path.display().to_string(),
+        })
+    }
+
+    /// Name of the held mutex (Windows) or the path of the held lock file (Unix).
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -266,5 +364,42 @@ mod imp {
                 LocalFree(Some(HLOCAL(self.0.0)));
             }
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use orlum_core::ErrorCode;
+
+    use super::*;
+
+    #[test]
+    fn lock_names() {
+        assert_eq!(lock_file_name(None), "orlum.lock");
+        assert_eq!(lock_file_name(Some("dev")), "orlum-dev.lock");
+        let p = lock_path(Some("dev")).unwrap();
+        assert!(p.ends_with("orlum-dev.lock"));
+        assert_eq!(
+            p.parent(),
+            Some(orlum_core::paths::runtime_dir().unwrap().as_path())
+        );
+    }
+
+    #[test]
+    fn second_acquire_fails_and_drop_frees() {
+        let dir = std::env::temp_dir().join(format!("orlum-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("orlum-t.lock");
+
+        let first = OwnershipGuard::acquire_at(&path).unwrap();
+        let err = OwnershipGuard::acquire_at(&path).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::OwnershipConflict);
+        drop(first);
+        let again = OwnershipGuard::acquire_at(&path).unwrap();
+        assert_eq!(again.name(), path.display().to_string());
+        drop(again);
+        // The file stays; only the lock goes.
+        assert!(path.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

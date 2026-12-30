@@ -61,6 +61,32 @@ jobs:
       - name: Test Windows UI
         run: dotnet test ui/windows/Orlum.sln -c Release -p:Platform=x64
 
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test workspace
+        run: cargo test --workspace
+
+      - name: Build macOS app
+        working-directory: ui/macos
+        run: swift build
+
+      - name: Test macOS app
+        working-directory: ui/macos
+        run: swift test
+
   portable:
     name: Portable crates (Ubuntu)
     runs-on: ubuntu-latest

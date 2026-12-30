@@ -16,9 +16,21 @@ pub(crate) enum Topic {
     Profile,
 }
 
+#[cfg(windows)]
 pub(crate) const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum service is not running. Ask the user to start it with `orlumd start` or install it with `orlumd install` (both from an elevated prompt), or to run `orlum mcp --standalone` on a machine without the service. Developers can run `orlumd run`.";
+/// Off Windows the daemon is the user's launchd agent: no elevation (add-macos-app D2).
+#[cfg(not(windows))]
+pub(crate) const DAEMON_UNAVAILABLE_HINT: &str = "The Orlum daemon is not running. Ask the user to start it with `orlumd start`, or to install it with `orlumd install` if it was never installed (no administrator rights needed), or to run `orlum mcp --standalone` on a machine without the daemon. Developers can run `orlumd run`.";
 
+#[cfg(windows)]
 pub(crate) const UNTRUSTED_SERVER_HINT: &str = "The Orlum pipe is served by a process that is neither the Orlum service nor the current user, so nothing was sent to it. Ask the user to check for a rogue process and reinstall the service (`orlumd install --force` from an elevated prompt).";
+#[cfg(not(windows))]
+pub(crate) const UNTRUSTED_SERVER_HINT: &str = "The Orlum socket is served by a process of another user, so nothing was sent to it. Ask the user to check for a rogue process, stop it, and start Orlum again (`orlumd start`).";
+
+#[cfg(windows)]
+const TIMEOUT_HINT: &str = "The Orlum service is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start` from an elevated prompt.";
+#[cfg(not(windows))]
+const TIMEOUT_HINT: &str = "The Orlum daemon is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start`.";
 
 /// Build the JSON error object `{"ok":false,"error":{code,message,hint,...}}`.
 ///
@@ -51,7 +63,7 @@ fn hint_for(err: &Error, topic: Topic) -> String {
     let own = err.hint().map(str::to_owned);
     match err.code() {
         ErrorCode::DaemonUnavailable => match err.reason() {
-            Some(orlum_core::reason::TIMEOUT) => "The Orlum service is not responding (no answer within 5 seconds). Retry shortly; if it persists, ask the user to restart it with `orlumd stop` and `orlumd start` from an elevated prompt.".to_owned(),
+            Some(orlum_core::reason::TIMEOUT) => TIMEOUT_HINT.to_owned(),
             Some(orlum_core::reason::BUSY) => own.unwrap_or_else(|| "The service is busy; retry in a moment.".into()),
             _ => DAEMON_UNAVAILABLE_HINT.to_owned(),
         },

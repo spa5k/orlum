@@ -51,6 +51,9 @@ clap = { version = "4", features = ["derive"] }
 windows = "0.101"
 windows-service = "0.8"
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }
+# macOS only: IORegistry reads of the HID bus (location, report descriptor, hotplug polling).
+io-kit-sys = "0.5"
+core-foundation = "0.10"
 ureq = { version = "3", features = ["json"] }
 mdns-sd = "0.22"
 rmcp = "3"
@@ -65,6 +68,8 @@ pcap-file = "3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde_path_to_error = "0.1"
 roxmltree = "0.21"
+# Unix only: the effective user id (socket peer check, launchd domain).
+nix = { version = "0.32", default-features = false, features = ["user"] }
 # Benches only (dev-dependency).
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Build-time only: the Windows icon resource of the executables.

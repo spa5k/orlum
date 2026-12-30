@@ -32,6 +32,8 @@ mod hue;
 mod net_light;
 mod on_exit;
 mod openrgb;
+#[cfg(not(windows))]
+mod platform;
 mod rongyuan;
 mod sensors;
 mod smbus;
@@ -222,6 +224,8 @@ pub fn load_str(text: &str) -> (EngineConfig, Vec<Warning>) {
             other => warnings.push(unknown(other)),
         }
     }
+    #[cfg(not(windows))]
+    platform::windows_only(&cfg, &mut warnings);
 
     (cfg, warnings)
 }

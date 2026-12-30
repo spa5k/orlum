@@ -1,6 +1,6 @@
 # Orlum for AI Agents
 
-Single reference for AI agents, MCP hosts, and scripts controlling Orlum on Windows 11.
+Single reference for AI agents, MCP hosts, and scripts controlling Orlum on Windows 11 and macOS.
 
 ## Overview
 
@@ -9,7 +9,7 @@ Orlum exposes two machine-friendly interfaces over the same lighting engine:
 - **MCP server (`orlum mcp`)** — a stdio Model Context Protocol server with 15 schema-described tools: eight for lighting and device settings (`list_devices`, `get_state`, `set_color`, `apply_effect`, `load_profile`, `save_profile`, `get_properties`, `set_property`) and seven for [device support](#device-support-tools-and-prompt).
 - **JSON CLI (`orlum --json`)** — deterministic JSON envelopes on stdout/stderr with stable exit codes `0`–`10` and zero interactive prompts.
 
-By default, both connect to the `Orlum` Windows service over the local named pipe `\\.\pipe\orlum`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:orlum-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
+By default, both connect to the `Orlum` Windows service over the local named pipe `\\.\pipe\orlum`, or on macOS to the per-user launchd agent over the Unix socket `~/Library/Application Support/Orlum/orlum.sock`. Talking to the service keeps animated effects running after the agent disconnects, persists state across reboots, and records attribution (`mcp:<client-name>` or `cli:orlum-cli`) in `daemon.status` and `get_state`. Passing `--standalone` runs an embedded in-process engine on machines without the service.
 
 Recommended agent flow:
 
@@ -21,7 +21,7 @@ Recommended agent flow:
 ## Agent skills
 
 Orlum carries two skills (`SKILL.md` folders) that teach an agent the commands below without
-reading this whole page. They are built into `orlum.exe`, so they match the installed version
+reading this whole page. They are built into the `orlum` binary, so they match the installed version
 and need no download:
 
 | Skill | For |
@@ -30,8 +30,8 @@ and need no download:
 | `orlum-add-device` | A device Orlum does not light yet: turn on a driver, write a protocol pack, or record what the vendor app sends |
 
 ```pwsh
-orlum skill install --agent claude     # %USERPROFILE%\.claude\skills
-orlum skill install --agent codex      # %USERPROFILE%\.agents\skills
+orlum skill install --agent claude     # %USERPROFILE%\.claude\skills (~/.claude/skills on macOS)
+orlum skill install --agent codex      # %USERPROFILE%\.agents\skills (~/.agents/skills on macOS)
 orlum skill install --dir <folder>     # any other agent's skills folder
 ```
 
@@ -42,7 +42,7 @@ an Orlum update, run the same command with `--force`.
 
 ### Claude Code
 
-With Orlum installed (`%ProgramFiles%\Orlum` on `PATH`):
+With Orlum installed (`%ProgramFiles%\Orlum` on `PATH`; on macOS, `orlum` on your `PATH` and the agent installed with `orlumd install`):
 
 ```pwsh
 claude mcp add orlum -- orlum mcp
@@ -56,7 +56,7 @@ On a machine without the `Orlum` Windows service installed, use standalone mode 
 claude mcp add orlum -- orlum mcp --standalone
 ```
 
-> Standalone mode takes the `Global\Orlum.HardwareOwner` mutex for the entire session and exits with code `7` (`ownership_conflict`) if the service or another Orlum daemon is running. Effects stop when the standalone MCP process exits.
+> Standalone mode takes the `Global\Orlum.HardwareOwner` mutex (on macOS the lock file `~/Library/Application Support/Orlum/orlum.lock`) for the entire session and exits with code `7` (`ownership_conflict`) if the service or another Orlum daemon is running. Effects stop when the standalone MCP process exits.
 
 ### Generic MCP client configuration
 
@@ -73,7 +73,7 @@ For Claude Desktop, Cursor, or any other stdio MCP client:
 }
 ```
 
-Add `"--standalone"` to `"args"` only if no Orlum service or daemon is running. If `orlum` is not on the client's `PATH`, set `"command"` to `"C:\\Program Files\\Orlum\\orlum.exe"`.
+Add `"--standalone"` to `"args"` only if no Orlum service or daemon is running. If `orlum` is not on the client's `PATH`, set `"command"` to `"C:\\Program Files\\Orlum\\orlum.exe"`, or on macOS to the full path of your `orlum` binary.
 
 ### Lifecycle guarantees
 
@@ -145,12 +145,12 @@ IPC, CLI, and MCP share one error-code table. MCP tool calls do not define MCP-o
 | `invalid_params` | `2` | Invalid argument, selector, color, brightness, or parameter value |
 | `usage` | `2` | CLI argument syntax error (maps to `invalid_params` in MCP) |
 | `not_found` | `3` | Unknown device, mode, effect, or profile, or selector matched nothing |
-| `daemon_unavailable` | `4` | Service/daemon not running, pipe busy, or request timed out |
-| `permission_denied` | `5` | Access denied, command not elevated, or untrusted pipe server (`untrusted_server`) |
+| `daemon_unavailable` | `4` | Service/daemon not running, pipe or socket busy, or request timed out |
+| `permission_denied` | `5` | Access denied, command not elevated, or untrusted pipe or socket server (`untrusted_server`) |
 | `device_io` | `6` | Hardware I/O failure reading or writing a device |
-| `ownership_conflict` | `7` | Another Orlum process owns `Global\Orlum.HardwareOwner` |
+| `ownership_conflict` | `7` | Another Orlum process owns `Global\Orlum.HardwareOwner` (macOS: `orlum.lock`) |
 | `unsupported` | `8` | Operation unsupported by the target device, daemon capability, or build |
-| `already_exists` | `9` | Profile already exists without `--force`/`overwrite: true`, or service already installed |
+| `already_exists` | `9` | Profile already exists without `--force`/`overwrite: true`, or service or launchd agent already installed |
 | `rate_limited` | `10` | Per-session MCP lighting change rate limit exceeded (10 calls/s, burst 10) |
 
 ## Selectors
@@ -697,7 +697,7 @@ Tool error (`isError: true`):
 }
 ```
 
-**Recovery:** ask the user to run `orlumd start` (or `orlumd install` if not yet installed) from an elevated terminal, or run `orlumd run` during development, or switch to `--standalone` (`orlum mcp --standalone`) on a machine without the service. In MCP mode, the server stays alive and reconnects automatically on the next tool call once the service is up.
+**Recovery:** ask the user to run `orlumd start` (or `orlumd install` if not yet installed) from an elevated terminal, or run `orlumd run` during development, or switch to `--standalone` (`orlum mcp --standalone`) on a machine without the service. On macOS the messages name the socket instead of the pipe, and `orlumd start` / `orlumd install` need no elevation. In MCP mode, the server stays alive and reconnects automatically on the next tool call once the service is up.
 
 ### 7. Handle `rate_limited`
 
@@ -734,7 +734,7 @@ orlum --json color "kind:keyboard, kind:mouse" blue
 ## Limits and policy
 
 - **Advisory, not a security boundary.** Client names (`clientInfo.name`, sanitized to at most 64 characters with control characters stripped, or `unknown` if omitted), change attribution (`mcp:<client-name>` in `daemon.status` `last_changes` and `get_state` `last_change`), and the per-session rate limit (10 calls/s, burst 10, shared by `set_color`, `apply_effect` and `set_property`) are **advisory only**.
-- **Access model.** Access to the `Orlum` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `orlumd run`). Any interactive user on the machine can reach the service directly through `orlum`, and `orlum mcp` grants no capabilities beyond what `orlum` already has for that user. No MCP tool requires elevation.
+- **Access model.** Access to the `Orlum` service is governed by the Windows named pipe DACL (`SYSTEM` and `Administrators` full access, `Interactive Users` read/write; owner-only in `orlumd run`). Any interactive user on the machine can reach the service directly through `orlum`. On macOS the socket is `0600` in a `0700` folder and the daemon accepts only its own user. `orlum mcp` grants no capabilities beyond what `orlum` already has for that user. No MCP tool requires elevation.
 - **User responsibility.** If a user points their agent at Orlum, what the agent does is up to them. Agents should confirm with the user before overwriting an existing profile (`save_profile` with `overwrite: true`).
 - **No per-LED streaming.** Single lights can be set to a static colour with `led:<device-id>/<zone-name>/<led-name>`, but there is no per-LED animation stream.
 
@@ -773,8 +773,9 @@ lights up, or an effect looks compressed or cut off. `list_devices` reports each
 `led_count` and `resizable` range, so compare it with what the user describes.
 
 There is **no MCP tool** to change a count, on purpose: the change is rare, persistent and
-machine-wide, and against the Windows service it needs an elevated terminal. Give the user the
-command to run themselves, from an elevated terminal (Run as administrator):
+machine-wide, and against the Windows service it needs an elevated terminal (on macOS a normal
+terminal). Give the user the command to run themselves, on Windows from an elevated terminal (Run
+as administrator):
 
 ```sh
 orlum zone resize <device-id> "<zone>" <count>
@@ -790,15 +791,16 @@ Experimental drivers are on by default; their devices carry `"experimental": tru
 `orlum driver disable|enable <name>` switches a driver off and on, and `orlum pack try <file>` runs a
 protocol pack for ten minutes. Both work without a restart. There is **no MCP tool** for them, on
 purpose: they let untested code talk to hardware, and against the Windows service they need an
-elevated terminal. Give the user the command. The `orlum-add-device` skill (`orlum skill install`)
+elevated terminal (on macOS a normal one). Give the user the command. The `orlum-add-device` skill (`orlum skill install`)
 has the whole path; the commands are in [cli.md](cli.md#drivers-and-protocol-packs).
 
 ## Troubleshooting
 
-- **Service not running (`daemon_unavailable`, exit `4`):** Run `orlum daemon status` to check connectivity. Ask the user to start the service (`orlumd start`) or install it (`orlumd install`) from an elevated prompt. If no service is installed, use `--standalone` (`orlum mcp --standalone`), or `orlumd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`).
-- **Untrusted pipe server (`permission_denied`, `reason: "untrusted_server"`, exit `5`):** Before writing any data to `\\.\pipe\orlum`, `orlum-client` verifies via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Orlum` service PID) or as the current user. If another process squats the pipe, nothing is sent and both CLI and MCP fail with `untrusted_server`. Check for a rogue process holding the pipe and reinstall the service with `orlumd install --force` from an elevated prompt.
-- **Non-elevated install (`permission_denied`, `reason: "not_elevated"`, exit `5`):** `orlumd install`, `uninstall`, `start`, and `stop` require Administrator privileges. Reopen the terminal as Administrator and re-run. Everyday `orlum` and `orlum mcp` calls do not require elevation.
-- **Hardware ownership conflict (`ownership_conflict`, exit `7`):** Only one Orlum process can hold `Global\Orlum.HardwareOwner`. If `orlum --standalone`, `orlum mcp --standalone`, or `orlumd run` exits `7`, drop `--standalone` to talk to the running service, or stop the other Orlum instance.
+- **Service not running (`daemon_unavailable`, exit `4`):** Run `orlum daemon status` to check connectivity. Ask the user to start the service (`orlumd start`) or install it (`orlumd install`) from an elevated prompt. If no service is installed, use `--standalone` (`orlum mcp --standalone`), or `orlumd run` for foreground development. Requests time out after 5 seconds (`reason: "timeout"`). On macOS: `orlumd start`, or `orlumd install` if the launchd agent is not installed, in a normal terminal.
+- **Untrusted pipe server (`permission_denied`, `reason: "untrusted_server"`, exit `5`):** Before writing any data to `\\.\pipe\orlum`, `orlum-client` verifies via `GetNamedPipeServerProcessId` that the server runs as `LocalSystem` (or matches the running `Orlum` service PID) or as the current user. If another process squats the pipe, nothing is sent and both CLI and MCP fail with `untrusted_server`. Check for a rogue process holding the pipe and reinstall the service with `orlumd install --force` from an elevated prompt. On macOS the client compares the socket server's user id with its own (root is also accepted); a server of another user is refused the same way.
+- **Non-elevated install (`permission_denied`, `reason: "not_elevated"`, exit `5`):** `orlumd install`, `uninstall`, `start`, and `stop` require Administrator privileges. Reopen the terminal as Administrator and re-run. Everyday `orlum` and `orlum mcp` calls do not require elevation. On macOS none of these commands needs elevation.
+- **Hardware ownership conflict (`ownership_conflict`, exit `7`):** Only one Orlum process can hold `Global\Orlum.HardwareOwner`. If `orlum --standalone`, `orlum mcp --standalone`, or `orlumd run` exits `7`, drop `--standalone` to talk to the running service, or stop the other Orlum instance. On macOS the lock is `orlum.lock` in `~/Library/Application Support/Orlum/`; it is released when its process ends.
+- **Keyboard or mouse `access_denied` on macOS:** the user must allow `orlumd` under System Settings > Privacy & Security > Input Monitoring, then restart Orlum (`orlumd stop`, `orlumd start`). An ad hoc signed build loses the permission when the binary changes.
 - **Busy devices or competing software:** Check `conflicts` in `list_devices` (or `warning:` lines in `orlum devices`). Devices held exclusively by vendor software (e.g. iCUE, SignalRGB, OpenRGB, Armoury Crate, MSI Center, G HUB, Synapse, NZXT CAM, L-Connect) report status `busy` and outcome `deferred` until the conflicting software is closed. Relay the device's `hint` to the user.
 
 ## Device support tools and prompt

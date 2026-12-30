@@ -41,6 +41,10 @@ its `orlum` block in the second output:
 
 A wireless device can show up under its receiver's name.
 
+On macOS `support enumerate` lists no devices yet. Find the `vid` and `pid` with
+`system_profiler SPUSBHostDataType`, look them up in `orlum --json pack list --built-in`, and go
+on from step 2 or 3.
+
 ## 2. Test a driver that exists
 
 These drivers were written from protocol notes and never tried on the real device. They are on by
@@ -55,8 +59,9 @@ second color. Go to step 5 with the answer, good or bad.
 - It lights wrongly, and you have evidence for other bytes: write a pack (step 4). It takes the
   device over from the untested driver for the trial.
 
-Both commands need an administrator terminal and work at once, without a restart. Some network
-and SDK drivers answer with a `restart_required` warning; its hint says how.
+Both commands need an administrator terminal on Windows (a normal one on macOS) and work at once,
+without a restart. Some network and SDK drivers answer with a `restart_required` warning; its hint
+says how.
 
 ## 3. No driver: is it a known protocol?
 
@@ -79,8 +84,8 @@ them. From OpenRGB, use only files marked `GPL-2.0-or-later`.
   model first.
 - **Neither:** tell the user that it will not work today and let them choose:
 
-  - **Record what the vendor app sends.** This needs USBPcap, a capture driver, and some guided
-    clicking. It is what support can be built from, and its analysis is evidence for a pack.
+  - **Record what the vendor app sends.** This needs Windows, USBPcap (a capture driver), and some
+    guided clicking. It is what support can be built from, and its analysis is evidence for a pack.
   - **Send a request without a recording.** Quick, but someone else has to have the device.
 
 Both of these are in `references/device-support.md`. Both end in a redacted bundle that the user reviews
@@ -106,7 +111,7 @@ orlum --json pack check <id>.toml     # sends nothing; exit 2 lists each problem
 
 Before trying it, show the user the pack, what it will send, and where the bytes come from.
 Trying it is their decision and their step. With the vendor's app closed and the device plugged
-in, in an administrator terminal:
+in, in an administrator terminal (on macOS a normal one):
 
 ```sh
 orlum pack try <id>.toml
@@ -122,8 +127,8 @@ While it runs:
 - `orlum --json devices`: the device is listed with status `ok`.
 - One plain color, then a second one. Ask the user what they see after each.
 
-Then the user decides, in the Orlum app (Devices > Add a device has Keep and Remove for it) or
-again in the administrator terminal:
+Then the user decides, in the Windows app (Devices > Add a device has Keep and Remove for it) or
+again in the terminal:
 
 ```sh
 orlum pack keep <id>       # it looks right: store it, and load it at every start
